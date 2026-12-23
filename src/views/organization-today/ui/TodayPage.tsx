@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useMemo, useRef, type KeyboardEvent, type Ref } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale } from 'use-intl';
 
@@ -6,7 +6,10 @@ import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session'
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { folderRoles } from '@/shared/lib/organization/folder-roles';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -16,7 +19,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
-import { StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 
 import { useClaimsRead } from '../model/use-claims-read';
 import { useKeepNote } from '../model/use-keep-note';
@@ -50,8 +53,6 @@ const DAY_AREAS = "[grid-template-areas:'risks'_'side'_'rest'] @[60rem]/today:[g
  * detail at the right; Escape closes it and gives the focus back to its row.
  */
 export function TodayPage() {
-  const words = useTodayWords();
-  const { t } = words;
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const vaultLoading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
@@ -62,9 +63,12 @@ export function TodayPage() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const readRoot = organizationFolder && !nothingRead && !vaultLoading ? rootPath : null;
   const seatSlug = useOrganizationSeat(readRoot);
+  const problems = useFolderProblems(readRoot, vault.manifest);
+  const words = useTodayWords(useMemo(() => holderUnread(problems), [problems]));
+  const { t } = words;
   const read = useTodayRead(readRoot, vault.manifest, seatSlug);
   const locale = useLocale();
-  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale, problems), [locale, problems, vault.manifest]);
   const toast = useToast();
 
   const handle = vault.handle;
@@ -72,9 +76,12 @@ export function TodayPage() {
   const keepNote = useKeepNote({ rootPath, removeFile, onChanged: read.reread });
 
   const today = read.value;
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  // The open risk waits for the person's return, by Back or by the menu.
+  const [openKey, setOpenKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:today-risk`, null);
   const openIndex = today && openKey !== null ? today.risks.findIndex((risk) => riskKey(risk) === openKey) : -1;
   const openRisk = openIndex >= 0 && today ? today.risks[openIndex] ?? null : null;
+  // The day and an open risk keep their own places, so closing a risk returns to where the day stood.
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:today${openRisk ? `:${riskKey(openRisk)}` : ''}`);
   const leadOpenRef = useRef<HTMLButtonElement | null>(null);
   const rowsRef = useRef<HTMLElement | null>(null);
   const focusIntent = useFocusIntent();
@@ -83,7 +90,7 @@ export function TodayPage() {
   const open = useCallback((index: number) => {
     const risk = today?.risks[index];
     if (risk) setOpenKey(riskKey(risk));
-  }, [today]);
+  }, [setOpenKey, today]);
   /** Closes the open risk and hands the focus back to its row in the day's own list, once it is drawn again. */
   const close = useCallback(() => {
     const index = openIndex;
@@ -92,7 +99,7 @@ export function TodayPage() {
     focusIntent.focus(() =>
       (index === 0 ? null : rowsRef.current?.querySelector<HTMLElement>(`[data-testid="today-risk-row"][data-index="${index}"]`)) ?? leadOpenRef.current,
     );
-  }, [focusIntent, openIndex]);
+  }, [focusIntent, openIndex, setOpenKey]);
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || !openRisk || event.defaultPrevented) return;
     event.stopPropagation();
@@ -117,7 +124,7 @@ export function TodayPage() {
   const shown = state === 'day' || state === 'calm';
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -140,7 +147,8 @@ export function TodayPage() {
         <div className={cn(PAGE_FRAME, '@container/today flex flex-col gap-6', shown ? 'pb-16' : PAGE_STAGE_FILL)}>
           {/* A sentence of its own, so it still reads whole if the page's title is one day left to the rail. */}
           {shown ? <p data-testid="today-purpose" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('today.purpose')}</p> : null}
-          {shown ? <TodayField folder={rootPath} label={t('today.field.label')} what={t('today.field.what', { read: t('readSources') })} disabled={!rootPath} onKeep={keepNote} /> : null}
+          {shown ? <TodayField folder={rootPath} label={t('today.field.label')} what={t('today.field.what')} disabled={!rootPath} onKeep={keepNote} /> : null}
+          {shown ? <UnreadFilesNote problems={problems} /> : null}
           {state === 'loading' || state === 'reading' ? (
             <WaitStage mark="reading" delayed data-testid="today-reading" className={PAGE_WAIT_LIFT} title={t('today.reading')} />
           ) : state === 'failed' ? (

@@ -15,6 +15,7 @@ import type { DialEvidence, DialLabels } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { MapLensMark, MapLensView } from "../frame-draw/lens/lens-view";
 import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
+import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import type { SelectionSource } from "../../model/camera/flat-selection-camera";
 import { type TierRevealConfig, type ZoomTier } from "../../model/visibility/tier-visibility";
 import type { ClusterBarLabels } from "../../render/cluster-chips/control-placement";
@@ -46,6 +47,11 @@ export interface UseTopologyLoopArgs {
    */
   overviewFit?: "spine" | "full";
   fitViewToken: number;
+  /** See the same name on `OntologyMapProps`. */
+  roomFitToken?: number;
+  indexExpanded?: boolean;
+  /** See the same name on `OntologyMapProps`. */
+  lensOpen?: boolean;
   /** See the same name on `OntologyMapProps`. */
   heldCamera?: HeldMapCamera | null;
   /** See the same name on `OntologyMapProps`. */
@@ -240,6 +246,8 @@ export interface UseTopologyLoopArgs {
   impactLens?: boolean;
   /** The person's selection's impact, which Flat lights beyond the selection's own lines and Neural spreads through. */
   selectionImpact?: NeuralImpact | null;
+  /** The folder whose agents' marks Flat draws; null for a map no agent works in. */
+  agentMarksFolder?: string | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatPlacedStore?: FlatPlacedStore | null;
   loadProgress?: { read: number; total: number;
@@ -275,6 +283,8 @@ export interface FlatDialFrameProps {
   selectionImpact: NeuralImpact | null;
   /** The lens Flat draws over its graph, kept after it closes until its dim has lifted. */
   lens: MapLensView | null;
+  /** The agents' marks over Flat and their clocks. */
+  agent: AgentMotion | null;
   onChange: ((state: FlatDialState) => void) | undefined;
   sent: FlatDialState | null;
 }

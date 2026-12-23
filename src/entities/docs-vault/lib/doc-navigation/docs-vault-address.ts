@@ -10,6 +10,9 @@ interface DocsVaultAddressInput {
 /** `via` for a document opened from Review; Review itself remembers its tab and its chosen row. */
 export const OPENED_FROM_REVIEW = 'review';
 
+/** `via` for a document opened from Needs you; that screen itself remembers the row it was opened at. */
+export const OPENED_FROM_NEEDS_YOU = 'needsYou';
+
 const OPENED_FROM_PROJECT = /^project:(.+)$/;
 
 /** `via` for a document opened from a project's Domains page. */

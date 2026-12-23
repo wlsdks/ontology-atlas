@@ -220,19 +220,6 @@ function Rows({
   const format = useFormatter();
   const unitWord = (unit: 'tokens' | 'minutes') => (unit === 'tokens' ? t('unit.context') : t('unit.turnTime'));
   return group.rows.map((row) => {
-    if (row.group === 'before') {
-      return (
-        <li key={row.kind} data-kind={row.kind} className={cn(ROW_LINE, ROW_GRID, 'px-2.5 py-3')}>
-          <span />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <Title text={kindTitle(t, row.kind)} selected={false} />
-            <SubLine segments={[t(`kinds.${row.kind}.trigger`)]} />
-          </span>
-          <ShareBar share={null} scaleMax={scaleMax} threshold={RAISE_BAR} tone="act" />
-          <Figure value={DASH} unit={unitWord(row.unit)} strong={false} />
-        </li>
-      );
-    }
     if (row.group === 'below') {
       return (
         <li key={row.kind} data-kind={row.kind} data-testid="harness-improve-below" className={cn(ROW_LINE, ROW_GRID, 'min-h-10 px-2.5 py-1.5')}>
@@ -297,7 +284,7 @@ function Rows({
 }
 
 /**
- * The seven-pattern board: one group per standing (to measure, proposals, kept, the rest), each
+ * The seven-pattern board: one group per standing (proposals, kept, the rest), each
  * row a habit with its share of the week on one scale against the 2% bar. Proposals and kept
  * changes are options of one pane: a press, the arrow keys, Home and End select one for the detail.
  */
@@ -319,7 +306,7 @@ export function ImproveBoard({
   return (
     <div
       data-testid="harness-improve-board"
-      className="@container/board flex flex-col"
+      className="@container/board -mx-2.5 flex flex-col"
       onKeyDown={(event) => moveInPane(event, (key) => onSelect(key as BoardKey))}
     >
       {board.groups.map((group, index) => {

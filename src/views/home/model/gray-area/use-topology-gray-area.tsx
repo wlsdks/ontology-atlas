@@ -24,7 +24,8 @@ interface Options {
   routeState: HomeRouteState;
   setRouteState: (updater: Partial<HomeRouteState> | ((current:HomeRouteState)=>HomeRouteState))=>void;
   onOpen:()=>void;
-  onPrepare:(packet:string,contextLabel:string,basis?:{snapshot:GrayAreaSnapshot;projectUid:string;sourceRoot:string})=>void;
+  /** Absent while nobody in the chat could answer. */
+  onPrepare?:(packet:string,contextLabel:string,basis?:{snapshot:GrayAreaSnapshot;projectUid:string;sourceRoot:string})=>void;
   onChooseScope?:()=>void;
   runtime?:{id:string;label:string}|null;
   busy?:boolean;
@@ -111,19 +112,19 @@ export function useTopologyGrayArea({docs,nodes,selectedSlug,memberSlugs,vaultPa
         const doc=docs.find(item=>item.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
       }).join(' · ');
       setOpen(false);onAnalyze(text,snapshot,selection.projectUid!,guard,sourceRoot,label);
-    }:undefined} onPrepare={(packet,candidate,snapshot,sourceRoot)=>{
+    }:undefined} onPrepare={onPrepare?(packet,candidate,snapshot,sourceRoot)=>{
       const subject=[candidate.slug,candidate.relatedSlug].filter((slug):slug is string=>Boolean(slug)).map(slug=>{
         const doc=docs.find(d=>d.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
       }).join(' · ');
       const question=t(candidate.kind==='missing-link'?'readImport':candidate.kind==='changed-source'?'readDrift':'readGap');
       const basis=snapshot&&sourceRoot&&selection.projectUid?{snapshot,projectUid:selection.projectUid,sourceRoot}:undefined;
       setOpen(false);onPrepare(`${t('draftLead',{subject:oneLine(subject),question})}\n\nScope:\n\n${packet}`,t('draftContext',{subject}),basis);
-    }} onPrepareImprovement={(request,candidate,snapshot,sourceRoot)=>{
+    }:undefined} onPrepareImprovement={onPrepare?(request,candidate,snapshot,sourceRoot)=>{
       if(!selection.projectUid||!sourceRoot)return;
       const subject=[candidate.slug,candidate.relatedSlug].filter(Boolean).map(slug=>{
         const doc=docs.find(item=>item.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
       }).join(' · ');
       setOpen(false);onPrepare(request,t('draftContext',{subject}),{snapshot,projectUid:selection.projectUid,sourceRoot});
-    }} onExited={()=>{if(trigger.current?.isConnected)trigger.current.focus();else {const entry=document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');if(entry)entry.focus();else focusMapCanvasWhenReady();}}}/>:null,
+    }:undefined} onExited={()=>{if(trigger.current?.isConnected)trigger.current.focus();else {const entry=document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');if(entry)entry.focus();else focusMapCanvasWhenReady();}}}/>:null,
   };
 }

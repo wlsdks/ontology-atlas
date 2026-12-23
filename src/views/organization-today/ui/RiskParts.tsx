@@ -14,7 +14,7 @@ import type { TodayWords } from './today-words';
 /** The words "copy what to ask" puts on the clipboard: what it is about, why it matters, what it rests on, and whom to ask. */
 export function askText(risk: OrganizationRisk, words: TodayWords): string {
   const reasons = risk.reasons.map((reason) => {
-    const said = reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer);
+    const said = words.reasonAnswer(reason);
     const step = reason.step ? ` (${words.t(`steps.${reason.step}`)})` : '';
     return `- ${words.says(reason.says)}: ${said}${step}`;
   });
@@ -98,7 +98,7 @@ export function RiskLead({ risk, today, words, onOpen, onCopy, openRef }: {
                 {words.says(reason.says)}
                 {': '}
                 <span className="text-[color:var(--color-text-secondary)]">
-                  {reason.answer === null ? words.t('today.risks.nobodySaid') : words.answer(reason.says, reason.answer)}
+                  {words.reasonAnswer(reason)}
                 </span>
               </span>
             </li>

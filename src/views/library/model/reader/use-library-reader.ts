@@ -1,39 +1,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { type LocalVaultState } from "@/entities/vault-session";
+import { useDocumentDraftScope, type LocalVaultState } from "@/entities/vault-session";
 import { useDocumentDetail } from "@/features/document-detail";
-import type { LibraryOriginalLink, VaultDoc, VaultManifest } from "@/entities/docs-vault";
+import type { LibraryOriginalLink, VaultManifest } from "@/entities/docs-vault";
 import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
+import { useHeldDocument } from "@/widgets/docs-vault";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
 import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
 import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
-import { useCitedPassage } from "../../lib/sources/use-cited-passage";
-import { useSourceOutline } from "../../lib/sources/use-source-outline";
-import { useAnswerHistory } from "../../lib/questions/use-answer-history";
 import { advisoryReportSlugs } from "../check-report/check-report-outline";
 import { useWikiReaderFacts } from "./use-wiki-reader-facts";
 import { useSavedAnswerFocus } from "./use-saved-answer-focus";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
-  reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, sourceCitation, docs, model, locale,
+  reducedMotion, localVault, manifest, selected, model, locale,
 }: {
   reducedMotion: boolean;
   locale: string;
-  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles'>;
-  nativeVaultRootPath: string | null;
+  localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles' | 'status'>;
   manifest: VaultManifest | null;
-  hasFolder: boolean;
   selected: LibrarySelection;
-  sourceCitation: { path: string; anchor?: string } | null;
-  docs: VaultDoc[];
   model: LibraryUiModel;
 }) {
   const opened = selected;
-  const selectedWikiDoc = useMemo(() => {
-    if (opened?.kind !== "wiki") return null;
-    return manifest?.docs.find((doc) => doc.slug === opened.slug) ?? null;
-  }, [manifest, opened]);
+  const pageAddress = opened?.kind === "wiki" ? opened.slug : null;
+  const foundWikiDoc = useMemo(
+    () => (pageAddress === null ? null : manifest?.docs.find((doc) => doc.slug === pageAddress) ?? null),
+    [manifest, pageAddress],
+  );
+  const draftScope = useDocumentDraftScope();
+  const { doc: selectedWikiDoc, isGone: pageIsGone } = useHeldDocument({
+    vaultScope: draftScope, address: pageAddress, found: foundWikiDoc, isRead: localVault.status === "loaded",
+  });
   const selectedPage = selectedWikiDoc ? model.pagesBySlug.get(selectedWikiDoc.slug) : undefined;
   const selectedOriginals = useMemo<readonly LibraryOriginalLink[]>(() => {
     if (!selectedPage || selectedPage.sourcePaths.length === 0) return EMPTY_ORIGINALS;
@@ -44,20 +43,8 @@ export function useLibraryReader({
     if (opened?.kind !== "source") return null;
     return model.sources.find((row) => row.path === opened.path) ?? null;
   }, [model.sources, opened]);
-  const citedPassage = useCitedPassage({
-    citation: sourceCitation?.path === selectedSource?.path ? sourceCitation : null,
-    rootPath: nativeVaultRootPath,
-    mtime: selectedSource?.mtime,
-    enabled: hasFolder && selectedSource !== null,
-  });
-  const sourceOutlineState = useSourceOutline({
-    path: selectedSource?.path ?? null,
-    rootPath: nativeVaultRootPath,
-    mtime: selectedSource?.mtime,
-    enabled: hasFolder,
-  });
   const selectedAnswer = selectedWikiDoc && isRetainedAnswerPath(selectedWikiDoc.slug) ? selectedWikiDoc : null;
-  const answerHistory = useAnswerHistory(selectedAnswer, docs, model.pageFacts);
+  const answerStanding = selectedAnswer ? selectedPage?.answer ?? null : null;
   const { answerRefreshButtonRef, pendingAnswerFocus } = useSavedAnswerFocus(opened, selectedAnswer?.slug ?? null);
 
   const { articleScrollRef, activeHeadingSlug, setActiveHeadingSlug } = useDocReadingScrollSpy(
@@ -134,7 +121,7 @@ export function useLibraryReader({
   const facts = useWikiReaderFacts({
     docs: manifest?.docs ?? EMPTY_ORIGINALS, locale, page: selectedWikiDoc, originals: selectedOriginals,
     describes: selectedPage?.describes ?? EMPTY_ORIGINALS,
-    hashes: model.hashes,
+    hashes: model.hashes, pagesBySlug: model.pagesBySlug,
   });
   const getDocContent = useMemo<((slug: string) => Promise<string>) | undefined>(() => {
     if (localVault.fileHandles.size === 0) return undefined;
@@ -155,8 +142,8 @@ export function useLibraryReader({
   }, [localVault.imageHandles]);
 
   return {
-    opened, selectedWikiDoc, selectedOriginals, selectedSource, citedPassage, sourceOutlineState,
-    selectedAnswer, answerHistory, answerRefreshButtonRef, pendingAnswerFocus, articleScrollRef,
+    opened, draftScope, selectedWikiDoc, pageIsGone, selectedOriginals, selectedSource,
+    selectedAnswer, answerStanding, answerRefreshButtonRef, pendingAnswerFocus, articleScrollRef,
     activeHeadingSlug, setActiveHeadingSlug, backToTop, reportSpy, reportBackToTop,
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,
     advisorySlugs, handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs,

@@ -1,14 +1,14 @@
-import { ActionFeedbackGlyph, type ActionFeedbackState } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
+import type { ActionFeedbackState } from '@/shared/motion/status-glyphs/ActionFeedbackGlyph';
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, type useTranslations } from "use-intl";
 
-import { ArrowLeft, CloudDownload, FilePlus2, LayoutDashboard, Search, X } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, X } from "lucide-react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibraryUiModel, LintFinding } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
-import { Chip, RowButton, Tooltip } from "@/shared/ui";
+import { Chip, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import {
   readLibraryIndexQuery,
@@ -26,9 +26,10 @@ import { narrowSources, pagesMatching, sourcesMatching } from "../../model/index
 import { wikiDayText } from "../../model/index-column/wiki-day-text";
 import { wikiViewValues } from "../../model/index-column/wiki-view-values";
 import { INDEX_HOME_ROW_TEST_ID, type IndexHomeRow } from "../../model/index-column/index-home-row";
+import { AddSourcesMenu } from "./AddSourcesMenu";
 import { IndexGlyph } from "./IndexGlyph";
 import { IndexSearchField } from "./IndexSearchField";
-import { INDEX_CHIP_TIP, INDEX_LIST_INSET, INDEX_QUIET_INSET, INDEX_ROW_INSET } from "./index-column-layout";
+import { INDEX_LIST_INSET, INDEX_ROW_INSET } from "./index-column-layout";
 import { EmptySearchNote, ListNote, OtherSegmentLink } from "./index-list-notes";
 import { NewPageControl } from "./NewPageControl";
 import { SourceRow } from "./SourceRow";
@@ -37,7 +38,7 @@ import { WikiViewRows } from "./WikiViewRows";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /** A source row before it is measured: one line of `text-body` in `RowButton` with its inset. */
-const SOURCE_ROW_ESTIMATE_PX = 36;
+const SOURCE_ROW_ESTIMATE_PX = 32;
 /** Every page the wiki list can show for one query; the app's search command caps at the same. */
 const LIBRARY_INDEX_HITS = 5000;
 const NO_SOURCES: ReadonlySet<string> = new Set();
@@ -90,8 +91,12 @@ export interface LibrarySectionProps {
     /** A check finished and this person has not opened the report since. */
     unseen?: boolean;
   } | null;
+  /** The wiki's log: whether it is open, and the press that opens it. */
+  log: { open: boolean; onOpen: () => void };
   /** The first row of either list: the tab's home, and the way out of an open page. */
   home?: IndexHomeRow | null;
+  /** Asks the words nothing was named with of the documents themselves, on the Wiki's home. */
+  onAskInside: (question: string) => void;
   /** Which list the index shows: the inactive one renders nothing, so its rows leave the tab order. */
   segment: LibraryIndexSegment;
   /** Moves the index between the Wiki's pages and its separate Sources place. */
@@ -99,6 +104,8 @@ export interface LibrarySectionProps {
   busy: boolean;
   /** Sources the Continue request in flight named; their rows show it running, then their check draws. */
   runningSources?: ReadonlySet<string>;
+  /** Sources that came in with the last Add, until the person leaves Sources. */
+  justAdded?: ReadonlySet<string>;
   /** The state the band's press narrows the list to, or null for every source. */
   stateFilter?: LibrarySourceRow["state"] | null;
   /** The folder or file type picked on the Sources home, which narrows the list with a chip. */
@@ -124,11 +131,14 @@ export function LibrarySection({
   findings = NO_FINDINGS,
   readingCount = null,
   report = null,
+  log,
   home = null,
+  onAskInside,
   segment,
   onSegmentChange,
   busy,
   runningSources = NO_SOURCES,
+  justAdded = NO_SOURCES,
   stateFilter = null,
   groupFilter = null,
   t,
@@ -227,7 +237,7 @@ export function LibrarySection({
         </div>
         {home ? (
           // The Sources list's own row, so the home stands on the same text line as the doors and files under it.
-          <div className={`flex flex-col pb-1 ${INDEX_LIST_INSET}`}>
+          <div className={`flex flex-col ${INDEX_LIST_INSET}`}>
             <RowButton
               data-testid={INDEX_HOME_ROW_TEST_ID}
               active={home.active}
@@ -242,60 +252,15 @@ export function LibrarySection({
             </RowButton>
           </div>
         ) : null}
-        {/* Three plain rows on the same text line, Add files first; only the current row above wears a container. */}
-        <div data-testid="library-source-actions" className="flex flex-col gap-0.5 px-3 pb-2">
-          <Tooltip content={t("sources.addTooltip")} {...INDEX_CHIP_TIP}>
-            <RowButton
-              data-testid="library-add-files"
-              aria-busy={addFilesFeedback === 'working' || undefined}
-              onClick={onAddFiles}
-              disabled={busy}
-              size="sm"
-              tone="default"
-              hoverSurface="lift"
-              hoverInk="strong"
-              className={cn("w-full justify-start", INDEX_QUIET_INSET)}
-            >
-              <IndexGlyph><ActionFeedbackGlyph state={addFilesFeedback} icon={<FilePlus2 size={ICON_SIZE.sm} aria-hidden />} size={ICON_SIZE.sm} /></IndexGlyph>
-              <span className="min-w-0 truncate">{t("sources.add")}</span>
-            </RowButton>
-          </Tooltip>
-          <Tooltip content={t("sources.findTooltip")} {...INDEX_CHIP_TIP}>
-            <RowButton
-              data-testid="library-find-documents"
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                onFindDocuments();
-              }}
-              disabled={busy}
-              size="sm"
-              tone="default"
-              hoverSurface="lift"
-              hoverInk="strong"
-              className={cn("w-full justify-start", INDEX_QUIET_INSET)}
-            >
-              <IndexGlyph><Search size={ICON_SIZE.sm} aria-hidden /></IndexGlyph>
-              <span className="min-w-0 break-keep">{t("sources.find")}</span>
-            </RowButton>
-          </Tooltip>
-          <Tooltip content={t("sources.importTooltip")} {...INDEX_CHIP_TIP}>
-            <RowButton
-              data-testid="library-import-open"
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                onImportFromService();
-              }}
-              disabled={busy}
-              size="sm"
-              tone="default"
-              hoverSurface="lift"
-              hoverInk="strong"
-              className={cn("w-full justify-start", INDEX_QUIET_INSET)}
-            >
-              <IndexGlyph><CloudDownload size={ICON_SIZE.sm} aria-hidden /></IndexGlyph>
-              <span className="min-w-0 break-keep">{t("sources.import")}</span>
-            </RowButton>
-          </Tooltip>
+        <div className="flex-none pb-3">
+          <AddSourcesMenu
+            feedback={addFilesFeedback}
+            busy={busy}
+            onAddFiles={onAddFiles}
+            onFindDocuments={onFindDocuments}
+            onImportFromService={onImportFromService}
+            t={t}
+          />
         </div>
 
         {hasSources ? (
@@ -324,7 +289,7 @@ export function LibrarySection({
               data-phase={search.phase}
               data-window={`${sourceWindow.start}-${sourceWindow.end}`}
               aria-label={t("sources.listAria")}
-              className={`flex flex-col gap-0.5 ${INDEX_LIST_INSET}`}
+              className={`flex flex-col ${INDEX_LIST_INSET}`}
               // Only the rows in view are in the DOM (`useWindowedRows`); the pads stand in for the rest so the scroller's height is the whole list's.
               style={sourceWindow.before || sourceWindow.after ? { paddingTop: sourceWindow.before, paddingBottom: sourceWindow.after } : undefined}
             >
@@ -341,6 +306,7 @@ export function LibrarySection({
                     hit={hit}
                     hitOpen={Boolean(hit && active && selectedSourceAnchor === hit.anchor)}
                     running={runningSources.has(row.path)}
+                    justAdded={justAdded.has(row.path)}
                     needle={needle}
                     tabIndex={sourceRoving.tabIndexOf(rowIndex)}
                     onFocusRow={() => sourceRoving.onRowFocus(rowIndex)}
@@ -366,7 +332,7 @@ export function LibrarySection({
               </div>
             ) : null}
             {listsNothing ? (
-              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
             ) : null}
           </>
         ) : (
@@ -404,6 +370,8 @@ export function LibrarySection({
         home={home}
         logLabel={t("wikiIndex.views.log")}
         logValue={logValue}
+        logOpen={log.open}
+        onOpenLog={log.onOpen}
         checkLabel={t("report.title")}
         checkValue={checkValue}
         checkOpen={report?.open ?? false}
@@ -426,7 +394,7 @@ export function LibrarySection({
         </ListNote>
       ) : null}
       {listsNothing && model.wikiPages.length > 0 ? (
-        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
       ) : null}
       <WikiIndex
         model={model}

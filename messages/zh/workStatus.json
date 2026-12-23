@@ -90,9 +90,6 @@
     "title": "这台电脑上还没有编程智能体",
     "action": "准备智能体"
   },
-  "empty": {
-    "body": "在 {repo} 的某个文件夹中启动 Claude Code 或 Codex，它正在做的事会显示在这里。"
-  },
   "notRepository": "文件夹 {folder} 不是 Git 仓库",
   "notRepositoryBody": "请选择包含项目 .git 的文件夹。",
   "gitRefused": "Git 无法读取 {repo}",
@@ -158,11 +155,6 @@
     "finished": "{age} 前结束",
     "ran": "{age} 前运行",
     "failed": "{age} 前失败"
-  },
-  "start": {
-    "none": {
-      "title": "没有正在运行的代理"
-    }
   },
   "act": {
     "leftover": {
@@ -249,7 +241,12 @@
       "outside": "它的文件夹在此仓库文件夹之外，由创建它的应用管理",
       "changed": "Atlas 检查之后发生了变化",
       "gitStopped": "Git 在删除前停止了。在终端运行 git worktree remove 可以看到原因。",
-      "morePaths": "{paths} 等 {more} 个"
+      "morePaths": "{paths} 等 {more} 个",
+      "main": "这是主检出，不会清理",
+      "base": "它就在 {base} 分支上",
+      "noWork": "没有自己的提交：还没有提交过，或 {base} 已直接推进到它。",
+      "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
+      "unmatched": "无法与 Git 自己的记录对应"
     },
     "putBack": {
       "button": "放回",
@@ -410,5 +407,32 @@
   "say": {
     "waits": "{session}，等你决定：{question}",
     "loadBack": "Atlas 又能读取这台电脑的负载了。"
+  },
+  "idle": {
+    "title": "现在这个文件夹里没有智能体在工作",
+    "titleOfRead": "现在这个文件夹里没有 Claude Code 或 Codex 在工作",
+    "body": "启动智能体后，它的工作会显示在这里。",
+    "bodyOfRead": "启动其中一个，它的工作会显示在这里。在终端运行的其他智能体，Atlas 不读取。",
+    "noAgentBody": "准备好 Claude Code 或 Codex 后，它的工作会显示在这里。",
+    "offTitle": "没有在读取哪些智能体在工作",
+    "offBody": "打开后，Atlas 会读取这台电脑上 Claude Code 的会话列表。不写入，也不发送任何内容。",
+    "offAction": "打开会话状态",
+    "unreadTitle": "无法读取哪些智能体在工作",
+    "copy": "复制命令",
+    "copied": "已复制",
+    "copyFailed": "未能复制",
+    "lastCommit": "最近提交 {age}",
+    "days": "{days} 天",
+    "files": "未提交的文件",
+    "inGit": "在 Git 中查看",
+    "changed": "已修改",
+    "removed": "已删除",
+    "added": "新文件",
+    "more": "另外 {count} 个",
+    "elsewhere": "{branch} {count} 个",
+    "servers": "仍在运行的开发服务器",
+    "inResources": "在资源中查看",
+    "nothing": "没有未提交的文件，也没有仍在运行的开发服务器。",
+    "noFiles": "没有未提交的文件。"
   }
 }

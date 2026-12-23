@@ -1000,3 +1000,4 @@ composed, not declared by the WebView; reverse by keeping slice 5 out of the mer
   and takes 0.31 to 0.38 s. Three shapes stay slow and can pass the 10 s deadline: 20,000
   capabilities in one chain (7.4 to 8.1 s in Neural), and, with nothing folded, a ring of 20,000
   children (34 s) and a map of 20,000 (6.8 to 8.7 s, from 60 to 68 s before).
+- 2026-12-23: `read_source_outline` is gone with the structure list it filled; a source is drawn from `read_source_units`.

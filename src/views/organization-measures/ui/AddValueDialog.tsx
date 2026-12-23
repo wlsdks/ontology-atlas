@@ -1,18 +1,19 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
 
-import { valueDraftReady, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
+import { valueDraftMissing, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
 
 /** Where a value goes: a goal, and its measure, or `null` for a goal without one whose name is typed. */
 export interface AddValueTarget {
@@ -57,6 +58,8 @@ export function AddValueDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
+  const knownFailure = useKnownFailure();
   const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
   const valueId = useId();
@@ -77,8 +80,11 @@ export function AddValueDialog({
     setDraft((current) => ({ ...current, ...next }));
     if (refusal?.field === field) setRefusal(null);
   };
-  useUnsavedText([draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
-  const ready = valueDraftReady(draft, today) && !saving;
+  useUnsavedText([target.measure ? '' : draft.name, draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
+  const missing = valueDraftMissing(draft, today);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure?.unit ?? null;
 
@@ -104,6 +110,7 @@ export function AddValueDialog({
       setSaving(false);
     }
   };
+  const generalReason = knownFailure(refusal?.code);
   const saveOnEnter = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || isImeComposing(event)) return;
     event.preventDefault();
@@ -120,7 +127,7 @@ export function AddValueDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} size="md" labelledBy={titleId} testId="measure-add-value-dialog" initialFocus="first">
+    <Dialog open onClose={close} size="md" labelledBy={titleId} testId="measure-add-value-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {target.measure
@@ -169,7 +176,6 @@ export function AddValueDialog({
         <div className="flex flex-wrap items-start gap-4">
           <Input
             type="date"
-            size="sm"
             label={t('measures.addValue.when')}
             value={draft.when}
             max={today}
@@ -179,7 +185,6 @@ export function AddValueDialog({
             className="w-44"
           />
           <Input
-            size="sm"
             inputMode="numeric"
             autoComplete="off"
             label={t('measures.addValue.sample')}
@@ -205,7 +210,7 @@ export function AddValueDialog({
 
         <Textarea
           label={t('measures.sentenceLabel')}
-          placeholder={t('measures.addValue.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'measures.addValue.sentencePlaceholderSeen' : 'measures.addValue.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}
@@ -231,15 +236,17 @@ export function AddValueDialog({
         {refusal?.field === 'general' ? (
           <div className="flex min-w-0 flex-col gap-1">
             {fieldAlert('general')}
+            {generalReason ? <p className="text-label leading-label text-[color:var(--color-danger-text)]">{generalReason}</p> : null}
             <FailureDetails label={tFailure('details')} raw={refusal.code} />
           </div>
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-add-value-cancel">
+          <MissingAnswerLine missing={missing} />
+          <Button variant="ghost" size="sm" onClick={close} data-testid="measure-add-value-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-add-value-save">
+          <Button size="sm" busy={saving} busyLabel={tForm('saving')} disabled={missing !== null} onClick={() => void save()} data-testid="measure-add-value-save">
             {t('measures.addValue.add')}
           </Button>
         </DialogFooter>

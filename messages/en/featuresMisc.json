@@ -12,6 +12,8 @@
     "addedKind": "{kind} added outside: {name}",
     "edited": "Changed outside: {name}",
     "editedKind": "{kind} changed outside: {name}",
+    "removed": "Removed outside: {name}",
+    "removedKind": "{kind} removed outside: {name}",
     "digestAdded": "{breakdown} added",
     "digestModified": "{breakdown} edited",
     "digestRemoved": "{count} removed",
@@ -20,7 +22,14 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": ", ",
-    "outside": "Changed outside: {changes}",
+    "outsideMany": "{count, plural, one {# document} other {# documents}} changed outside",
+    "openRecent": "See the latest",
     "open": "Open document"
+  },
+  "folderGone": {
+    "says": "The folder {folder} is not there any more. It may have been moved or deleted, so nothing can be saved in it now. Text you were typing is still here, and work goes on by itself once the folder is back.",
+    "lookAgain": "Look again",
+    "stillGone": "Looked just now: it is still not there.",
+    "openAnother": "Open another folder"
   }
 }

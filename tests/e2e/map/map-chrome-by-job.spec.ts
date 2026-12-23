@@ -225,7 +225,7 @@ async function expectLegendClearOfCamera(page: Page, label: string) {
   expect(Math.max(...keys), `${label}: a legend key runs under the camera group`).toBeLessThanOrEqual(cameraLeft);
 }
 
-type LegendSample = { width: number; keys: number };
+type LegendSample = { staleEnd: number; keys: number };
 type LegendWindow = Window & { __legendSamples?: LegendSample[]; __staleKeyEntrances?: string[]; __releaseEvidence?: () => void };
 
 /**
@@ -256,7 +256,7 @@ async function holdEvidenceAndSampleLegend(page: Page): Promise<void> {
       // Laid out and not hidden, at any opacity: a route still fading in shows what it holds.
       if (legend?.checkVisibility({ visibilityProperty: true })) {
         samples.push({
-          width: legend.getBoundingClientRect().width,
+          staleEnd: legend.querySelector('[data-legend-slot="stale"]')!.getBoundingClientRect().right - legend.getBoundingClientRect().left,
           keys: legend.querySelectorAll("[data-legend-key]").length,
         });
       }
@@ -301,13 +301,14 @@ test("arrives on the map's own ground with its legend whole, then seats every le
   await expect(legend.locator("[data-legend-key]")).toHaveCount(4, { timeout: 60_000 });
   await waitForAnimationsDone(legend);
   await page.evaluate(() => (window as LegendWindow).__releaseEvidence!());
-  // Every resting Flat key, the stale one included once the evidence is measured.
-  await expect(legend.locator("[data-legend-key]")).toHaveCount(5, { timeout: 60_000 });
+  // Every resting Flat key, the stale one included once the evidence is measured; what else the answer
+  // calls for (a dashed circle, a concept without a mark) stands after it.
+  await expect(legend.locator('[data-legend-slot="stale"][data-legend-key]')).toHaveCount(1, { timeout: 60_000 });
   await waitForAnimationsDone(legend);
   const samples = await page.evaluate(() => (window as LegendWindow).__legendSamples!);
   expect(samples[0]?.keys, "the legend first shows with its keys").toBeGreaterThanOrEqual(4);
-  const widths = samples.map((s) => s.width);
-  expect(Math.max(...widths) - Math.min(...widths), "the legend's width from its first frame to the stale key's arrival").toBeLessThanOrEqual(1);
+  const ends = samples.map((s) => s.staleEnd);
+  expect(Math.max(...ends) - Math.min(...ends), "where the stale key ends, from the legend's first frame to the key's arrival").toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => (window as LegendWindow).__staleKeyEntrances), "the stale key fades in").toHaveLength(1);
 
   await page.setViewportSize({ width: 1040, height: 720 });

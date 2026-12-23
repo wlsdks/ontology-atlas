@@ -4,6 +4,7 @@ import { useDataSourceMode } from '@/entities/vault-session';
 import type { ChangedConcept, CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
 import { evidenceStatesOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
 import { sameEntries, useGitAnswer, useOpenFolderRoot, type GitAnswer, type GitQuestion } from './git-answers';
+import { useReviewedEvidence } from './reviewed-evidence';
 
 type MapEvidenceState = 'current' | 'stale' | 'unknown';
 
@@ -20,6 +21,10 @@ export interface StaleEvidencePath {
   commit: string | null;
   /** The repository `path` was looked for in. */
   source: CodeSource;
+  /** The concept's own document; null when another document only names it. */
+  docSlug: string | null;
+  /** The day a person said the document still holds after the file was deleted. */
+  reviewedOn?: string;
 }
 
 export interface MapEvidence {
@@ -45,7 +50,7 @@ const CONCEPT_STATES: GitQuestion<MapEvidence> = {
     if (reply.answer === 'unreadable') return 'unreadable';
     if (reply.answer === 'no-paths') return { value: NO_PATHS };
     const { nodes } = folder.ontology;
-    return { value: measured(reply, (at) => nodes[at]?.id) };
+    return { value: measured(reply, (at) => nodes[at]) };
   },
   isSame: (shown, next) =>
     shown.availability === next.availability &&
@@ -62,21 +67,23 @@ interface Measured {
   sources: readonly CodeSource[];
 }
 
-function measured(reply: Measured, idAt: (at: number) => string | undefined): MapEvidence {
+function measured(reply: Measured, nodeAt: (at: number) => { id: string; sourceSlug: string; hasOwnDocument: boolean } | undefined): MapEvidence {
   const states = new Map<string, MapEvidenceState>();
   const movedPaths = new Map<string, string>();
   const stalePaths = new Map<string, StaleEvidencePath>();
   for (const at of reply.current) {
-    const id = idAt(at);
+    const id = nodeAt(at)?.id;
     if (id !== undefined) states.set(id, 'current');
   }
   for (const { concept, firstPath, source: at, ...stale } of reply.changed) {
-    const id = idAt(concept);
+    const node = nodeAt(concept);
     const source = reply.sources[at];
-    if (id === undefined || !source) continue;
+    if (!node || !source) continue;
+    const { id } = node;
+    const docSlug = node.hasOwnDocument ? node.sourceSlug : null;
     states.set(id, 'stale');
     movedPaths.set(id, firstPath ?? stale.path);
-    stalePaths.set(id, { ...stale, source });
+    stalePaths.set(id, { ...stale, source, docSlug });
   }
   const cited = reply.sources.filter((source) => source.cited);
   const unreached = cited.filter((source) => !source.reached);
@@ -91,13 +98,14 @@ function sameStalePath(a: StaleEvidencePath, b: StaleEvidencePath): boolean {
     a.changedAt === b.changedAt &&
     a.documentChangedAt === b.documentChangedAt &&
     a.commit === b.commit &&
+    a.docSlug === b.docSlug &&
     a.source.root === b.source.root
   );
 }
 
 /**
  * How the open folder's concepts stand on the code they cite, judged by Rust with the rule
- * `validate_vault` uses. A concept in neither map is unknown. `nodes` are the folder's concepts as
+ * `validate_vault` uses, less what a person reviewed since (`reviewed-evidence.ts`). A concept in neither map is unknown. `nodes` are the folder's concepts as
  * the screen has them; with none there is nothing to measure.
  */
 export function useMapEvidenceStates({
@@ -111,12 +119,12 @@ export function useMapEvidenceStates({
   const root = useOpenFolderRoot();
   const hasNodes = Boolean(nodes?.length);
   const answer = useGitAnswer(isLocal && root && enabled && hasNodes ? CONCEPT_STATES : null);
-  return useMemo(() => {
+  return useReviewedEvidence(useMemo(() => {
     if (!isLocal || !root) return APP_ONLY;
     if (!enabled) return READING;
     if (!hasNodes) return NO_PATHS;
     return answer.value ?? unmeasured(answer);
-  }, [isLocal, root, enabled, hasNodes, answer]);
+  }, [isLocal, root, enabled, hasNodes, answer]));
 }
 
 function unmeasured({ status }: GitAnswer<MapEvidence>): MapEvidence {

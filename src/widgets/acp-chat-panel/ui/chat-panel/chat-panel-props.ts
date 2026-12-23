@@ -107,22 +107,34 @@ export interface HeldRequest {
   vaultRoot: string | null;
 }
 
-export interface AnswerFold {
+/** The answer to `request` is read somewhere else on the screen, so the conversation keeps one line of it. */
+export type AnswerFold = {
   request: string;
+} & ({
   line: string;
   doorLabel: string;
   onOpen: () => void;
-}
+} | {
+  /**
+   * It stands in the reader beside the conversation: a report, or a new answer to a saved question.
+   * The conversation keeps its first sentence and says where the rest is.
+   */
+  inReader: 'report' | 'answer';
+  /** Opens it, where the conversation covers the reader or the reader moved on; null while it is in sight. */
+  onOpen: (() => void) | null;
+})
 
 export interface NoticeActions {
+  /** Opens a wiki page the agent wrote; without it the path leads to the Wiki. */
   openPage: (path: string) => void;
-  askNext: () => void;
 }
 
 interface WriteJudgement {
   ok: boolean;
   problems: ReadonlyArray<{ code: string; message: string; line?: number }>;
 }
+
+export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
 
 export interface AcpChatPanelProps {
   runtimeId: string;
@@ -201,6 +213,8 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
+  onSessionTold?: (told: AcpSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */
   onTurnToolActivityChange?: (activity: AcpTurnToolActivity | null) => void;
   onTerminalToolObservation?: (event: Extract<AcpEvent, { kind: 'tool' }>) => void;

@@ -5,9 +5,7 @@
 //! `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
-use rustix::process::Pid;
-#[cfg(target_os = "macos")]
-use rustix::process::{WaitId, WaitIdOptions};
+use rustix::process::{Pid, WaitId, WaitIdOptions};
 use std::io;
 use std::process::Child;
 use std::time::{Duration, Instant};
@@ -22,7 +20,6 @@ pub(super) fn pid(raw: u32) -> io::Result<Pid> {
 }
 
 /// How a child ended.
-#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Exit {
     /// It returned this code.
@@ -35,13 +32,25 @@ pub(crate) enum Exit {
 /// `Child::wait` the exited child keeps its number, and the group it leads keeps that number
 /// too, so a signal to its group after this reaches no process that took the number since;
 /// `Child::try_wait` would collect it and let the number go.
-#[cfg(target_os = "macos")]
 pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
     let status = rustix::process::waitid(
         WaitId::Pid(pid(child.id())?),
         WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
     )?;
     Ok(status.map(|status| status.exit_status().map_or(Exit::Signalled, Exit::Code)))
+}
+
+/// Waits until `child` has exited, without collecting it, so its number and its group's stay its own
+/// until `Child::wait`, as [`exit_uncollected`] reads it.
+pub(crate) fn wait_uncollected(child: &Child) -> io::Result<()> {
+    let child = pid(child.id())?;
+    rustix::io::retry_on_intr(|| {
+        rustix::process::waitid(
+            WaitId::Pid(child),
+            WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+        )
+    })?;
+    Ok(())
 }
 
 /// Sends `signal` to every process in the group `group`.
@@ -59,8 +68,13 @@ pub(crate) const GROUP_END_WAIT: Duration = Duration::from_secs(5);
 /// alone would leave the lock files of a `git` on disk, and every later `git` would refuse to run
 /// beside them.
 pub(crate) fn end_group(leader: &mut Child, wait: Duration) {
+    let _ = signal_group(leader.id(), Signal::TERM);
+    outwait_group(leader, wait);
+}
+
+/// The rest of [`end_group`], for a group that has had its `TERM`.
+pub(crate) fn outwait_group(leader: &mut Child, wait: Duration) {
     let group = leader.id();
-    let _ = signal_group(group, Signal::TERM);
     let until = Instant::now() + wait;
     // An error says that no process is left which this one may signal.
     while probe_group(group).is_ok() {
@@ -171,7 +185,6 @@ mod tests {
         }
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn an_exit_read_without_collecting_leaves_the_child_and_its_number_held() {
         let mut child = std::process::Command::new("/bin/sh")

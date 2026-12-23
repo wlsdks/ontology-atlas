@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
-import { LargeCopyConfirm } from '@/features/library';
+import { LargeCopyConfirm, reportAddSourcesFailure } from '@/features/library';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { revealTauriSourcesFolder } from '@/shared/lib/vault-folder/native-vault/tauri-library-sources';
@@ -57,7 +57,7 @@ export function useAddSources({ rootPath, readNow, drops }: {
       return true;
     } catch (error) {
       for (const slug of tried) unmarkSelfWrite(slug);
-      toast.show(tLibrary('sources.failedReason', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+      reportAddSourcesFailure(error, { t: tLibrary, toast });
       return false;
     }
   };

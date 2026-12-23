@@ -4,6 +4,7 @@ import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/t
 import type { SaveOver } from '@/shared/lib/vault-folder/native-vault/vault-edit-protocol';
 
 import { saveConflict } from './save-conflict';
+import { askTextCommand } from './text-commands';
 
 /**
  * A folder in memory behind the app's own file commands, which answer as `src-tauri/src/vault` does:
@@ -97,6 +98,8 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         else held.delete(path);
         return null;
       }
+      case 'read_note_texts':
+        return askTextCommand(command, args);
       case 'vault_edit_check_text':
         return args.text;
       // src-tauri/src/vault/library_collections.rs:read_library_collections

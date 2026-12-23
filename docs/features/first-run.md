@@ -37,11 +37,18 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   (`DoorExampleRow`): its data chunks are fetched on the press, never before, and sent to the app,
   which holds them in memory and reads them as any folder; nothing is written to the computer:
   not to disk, IndexedDB or the recent-folder list. While it is open the folder
-  chip reads "Example · Online store" with **Open my folder**, the rail shows Map, Domains
+  chip reads "Example · Online store" with **Open my folder** (⌘O), Back leads out of it to the
+  start screen (`use-back-leaves-example.ts`), the rail shows Map, Domains
   and Review, an edit shows the sample notice, and answers on Review's Unverified tab are disabled
   with the reason. A failed fetch keeps the door and says so, with Try again;
 - **New**: three cards of one height, Code, FDE and Empty, pressed by 1, 2 and
-  3. Code explains itself, then its **Choose code folder** button picks the project and confirms `<project>/atlas` (below). FDE and
+  3. Code opens the system's folder window at once, then asks one question that
+  names the project and shows `<project>/atlas`; cancelling the window comes back
+  to the cards. Enter creates. When an agent is ready the question also names it
+  and the company its reading goes to, because Create starts it; without that
+  line nothing starts, and the map's start screen says the same beside its own
+  button. A project that has a map goes on with it, and an `atlas` folder that
+  holds something else offers the project as it is or another folder. FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above. A code
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
@@ -112,9 +119,13 @@ every Markdown file whose `kind:` is `project`, `domain`, `capability`, `element
 `document` into `.ontology-atlas/removed/<UTC stamp>/` at its original relative path; each
 copy is written before its original is removed, and a failure stops the run with the rest in
 place. The vault README, `wiki/`, `sources/`, `planning/`, dot-folders, agent files and every
-file without a `kind:` are never touched. The success toast's Undo moves that reset's files
-back, skipping any path that holds a file again; the copies stay in the sidecar folder, so
-they can also be put back by hand. The empty map then shows its start screen.
+file without a `kind:` are never touched. The success toast offers Undo, and the same
+Settings row keeps it until it is used or the next clear, across a restart: it is read from the
+newest folder under `removed/`. Only what a clear can move is offered and put back, so a file that
+came with a shared folder (an agent's instructions, a folder dated ahead) is passed over. A clear
+that stopped partway goes on in its folder when pressed again, so one Undo covers both. Undo moves
+that clear's files back, skipping any path that holds a file again; one that cannot come back does
+not stop the rest, and the message counts both. Those copies stay in the sidecar folder. The empty map then shows its start screen.
 
 The starter card keeps its folder-opening action, and nothing on it unfolds in
 place; it offers no bundled sample. Under the folder action one row of quiet text buttons

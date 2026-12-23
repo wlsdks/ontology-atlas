@@ -62,12 +62,6 @@
       "witness": "fast-check"
     },
     {
-      "key": "frontend:runtime:exports:src/features/library/index.ts:retainedAnswerHeads",
-      "reason": "The questions list test builds real answer heads through the reducer instead of hand-made ones; test files are not runtime entries, so the lane cannot see this consumer.",
-      "consumer": "src/views/library/ui/questions/LibraryQuestions.test.tsx",
-      "witness": "retainedAnswerHeads"
-    },
-    {
       "key": "frontend:runtime:exports:src/shared/motion/stagger.ts:resetStaggerSessionForTests",
       "reason": "Tests clear the once-per-session stagger memory between cases; test files are not runtime entries, so the lane cannot see this consumer.",
       "consumer": "src/shared/motion/stagger.test.tsx",

@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { Presentation } from 'lucide-react';
 
 import type { ChatSuggestion } from '@/features/acp-session';
@@ -13,12 +12,10 @@ type PresentationState = ReturnType<typeof usePresentation>;
 
 interface TranscriptOffersProps {
   t: ChatT;
-  stoppedWithoutAnswer: boolean;
   presentation: Pick<
     PresentationState,
-    'presentationTrace' | 'presentationBlocked' | 'presentationVisible' | 'heldPresentationTrace' | 'openPresentation'
+    'presentationOfferRef' | 'presentationTrace' | 'presentationBlocked' | 'presentationVisible' | 'heldPresentationTrace' | 'openPresentation'
   >;
-  presentationOfferRef: RefObject<HTMLButtonElement | null>;
   showPostTurnSuggestions: boolean;
   postTurnSuggestionsHeld: readonly ChatSuggestion[];
   canSend: boolean;
@@ -29,9 +26,7 @@ interface TranscriptOffersProps {
 
 export function TranscriptOffers({
   t,
-  stoppedWithoutAnswer,
   presentation,
-  presentationOfferRef,
   showPostTurnSuggestions,
   postTurnSuggestionsHeld,
   canSend,
@@ -39,18 +34,9 @@ export function TranscriptOffers({
   onDoneWithSuggestions,
   onEscapeSuggestions,
 }: TranscriptOffersProps) {
-  const { presentationTrace, presentationBlocked, presentationVisible, heldPresentationTrace, openPresentation } = presentation;
+  const { presentationOfferRef, presentationTrace, presentationBlocked, presentationVisible, heldPresentationTrace, openPresentation } = presentation;
   return (
     <>
-      {stoppedWithoutAnswer ? (
-        <p
-          data-testid="acp-turn-stopped"
-          role="status"
-          className="px-1 py-1 text-label leading-label text-[color:var(--color-text-tertiary)]"
-        >
-          {t('stoppedBeforeAnswer')}
-        </p>
-      ) : null}
       <Surface
         as="section"
         open={presentationTrace !== null && !presentationVisible}

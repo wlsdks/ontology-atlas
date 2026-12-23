@@ -1,19 +1,20 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
 
-import { targetDraftReady, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
+import { targetDraftMissing, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
 
 /** The measure a target is set for: its goal, its name and its unit. */
 export interface SetTargetTarget {
@@ -55,10 +56,13 @@ export function SetTargetDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const tForm = useTranslations('settings.projectForm.actions');
+  const knownFailure = useKnownFailure();
   const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
   const valueId = useId();
   const valueLabelId = useId();
+  const judgedHelpId = useId();
   const choices = basisChoices(roles.length);
   const [draft, setDraft] = useState<TargetDraft>(() => ({
     bound: 'at_most',
@@ -75,7 +79,10 @@ export function SetTargetDialog({
     if (refusal?.field === field) setRefusal(null);
   };
   useUnsavedText([draft.value, draft.judged, draft.sentence].some((text) => text.trim() !== ''));
-  const ready = targetDraftReady(draft) && !saving;
+  // Escape, a press outside and Cancel ask first while something typed would go.
+  const close = () => closeKeepingUnsavedText(onClose);
+  const missing = targetDraftMissing(draft);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure.unit;
 
@@ -100,6 +107,7 @@ export function SetTargetDialog({
       setSaving(false);
     }
   };
+  const generalReason = knownFailure(refusal?.code);
   const saveOnEnter = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || isImeComposing(event)) return;
     event.preventDefault();
@@ -116,7 +124,7 @@ export function SetTargetDialog({
   };
 
   return (
-    <Dialog open onClose={onClose} size="md" labelledBy={titleId} testId="measure-set-target-dialog" initialFocus="first">
+    <Dialog open onClose={close} size="md" labelledBy={titleId} testId="measure-set-target-dialog" initialFocus="first">
       <div className="flex flex-col gap-5">
         <h2 id={titleId} className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t('measures.setTarget.title', { name: target.measure.name })}
@@ -139,7 +147,7 @@ export function SetTargetDialog({
                 onKeyDown={saveOnEnter}
                 error={refusalAt('value')}
                 data-testid="measure-set-target-number"
-                className="w-36 tabular-nums"
+                className="w-44 tabular-nums"
               />
               {unit ? (
                 <span data-testid="measure-set-target-unit" className="flex h-[var(--control-h-md)] items-center text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -165,17 +173,21 @@ export function SetTargetDialog({
           {fieldAlert('bound')}
         </div>
 
-        <Input
-          type="date"
-          size="sm"
-          label={t('measures.setTarget.judged')}
-          hint={t('measures.setTarget.judgedHelp')}
-          value={draft.judged}
-          onChange={(event) => change({ judged: event.target.value }, 'judged')}
-          error={refusalAt('judged')}
-          data-testid="measure-set-target-judged"
-          className="w-44"
-        />
+        <div className="flex flex-col gap-1">
+          <Input
+            type="date"
+            label={t('measures.setTarget.judged')}
+            placeholder={t('measures.setTarget.judgedPlaceholder')}
+            aria-describedby={judgedHelpId}
+            value={draft.judged}
+            onChange={(event) => change({ judged: event.target.value }, 'judged')}
+            error={refusalAt('judged')}
+            data-testid="measure-set-target-judged"
+            className="w-44"
+          />
+          {/* Its own line, not the field's hint, so it does not wrap at the field's width. */}
+          <p id={judgedHelpId} className="text-label leading-label text-[color:var(--color-text-quaternary)]">{t('measures.setTarget.judgedHelp')}</p>
+        </div>
 
         <HowYouKnowFields
           roles={roles}
@@ -190,7 +202,7 @@ export function SetTargetDialog({
 
         <Textarea
           label={t('measures.sentenceLabel')}
-          placeholder={t('measures.setTarget.sentencePlaceholder')}
+          placeholder={t(draft.basis === 'seen' ? 'measures.setTarget.sentencePlaceholderSeen' : 'measures.setTarget.sentencePlaceholder')}
           rows={2}
           autoGrow
           maxRows={4}
@@ -216,15 +228,17 @@ export function SetTargetDialog({
         {refusal?.field === 'general' ? (
           <div className="flex min-w-0 flex-col gap-1">
             {fieldAlert('general')}
+            {generalReason ? <p className="text-label leading-label text-[color:var(--color-danger-text)]">{generalReason}</p> : null}
             <FailureDetails label={tFailure('details')} raw={refusal.code} />
           </div>
         ) : null}
 
         <DialogFooter>
-          <Button variant="ghost" size="sm" onClick={onClose} data-testid="measure-set-target-cancel">
+          <MissingAnswerLine missing={missing} />
+          <Button variant="ghost" size="sm" onClick={close} data-testid="measure-set-target-cancel">
             {t('map.hand.cancel')}
           </Button>
-          <Button size="sm" disabled={!ready} aria-busy={saving || undefined} onClick={() => void save()} data-testid="measure-set-target-save">
+          <Button size="sm" busy={saving} busyLabel={tForm('saving')} disabled={missing !== null} onClick={() => void save()} data-testid="measure-set-target-save">
             {t('measures.setTarget.save')}
           </Button>
         </DialogFooter>

@@ -1,7 +1,7 @@
 import { useLocale, useTranslations } from 'use-intl';
 import { useTransition } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { isAppLocale, LOCALE_NAME_KEY, LOCALE_STORAGE_KEY } from '@/i18n/locales';
+import { isAppLocale, LOCALE_NAME_KEY, LOCALE_OWN_NAME, LOCALE_STORAGE_KEY } from '@/i18n/locales';
 import { routing } from '@/i18n/routing';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -10,10 +10,12 @@ import { writeStoredText } from '@/shared/lib/preferences/preference-storage/bro
 export interface LocaleSwitchProps {
   locales?: readonly string[];
   onSwitchStart?: (nextLocale: string) => void;
+  /** Show each language's own name where there is room, else its two-letter code. */
+  ownNames?: boolean;
 }
 
 /** Persists the choice in localStorage so the root `/` redirect picks it up next visit. */
-export function LocaleSwitch({ onSwitchStart, locales = routing.locales }: LocaleSwitchProps = {}) {
+export function LocaleSwitch({ onSwitchStart, locales = routing.locales, ownNames = false }: LocaleSwitchProps = {}) {
   const t = useTranslations('locale');
   const locale = useLocale();
   const navigate = useNavigate();
@@ -44,9 +46,10 @@ export function LocaleSwitch({ onSwitchStart, locales = routing.locales }: Local
       value={locale}
       busy={isPending}
       onChange={(next) => switchTo(next)}
-      options={locales.flatMap((code) => {
+      options={locales.flatMap((code): { value: string; label: string; ariaLabel?: string }[] => {
         const nameKey = (LOCALE_NAME_KEY as Record<string, string>)[code];
         if (!nameKey || !t.has(nameKey)) return [];
+        if (ownNames && isAppLocale(code)) return [{ value: code, label: LOCALE_OWN_NAME[code] }];
         const label = code.toUpperCase();
         return [{ value: code, label, ariaLabel: `${label} ${t(nameKey)}` }];
       })}

@@ -2,9 +2,10 @@
 //! all at quit.
 
 use super::AcpSessions;
-use super::agent_process::terminate_tree;
+use super::agent_process::{end_tree, terminate_tree};
 use super::registry::{Holder, Turn};
 use crate::child_process::process_key::ProcessKey;
+use std::process::Child;
 use tauri::{AppHandle, Manager, Runtime};
 
 /// Sessions chosen to end, each with the process it was started as.
@@ -67,6 +68,18 @@ impl AcpSessions {
             return Ok(());
         };
         terminate(key)?;
+        self.forget_stopped(session_id, key)
+    }
+
+    /// Ends an agent whose page went while it started, and forgets it. Nothing waits for `child` yet,
+    /// so this thread collects it.
+    pub(super) fn end_start(
+        &self,
+        session_id: &str,
+        mut child: Child,
+        key: ProcessKey,
+    ) -> Result<(), String> {
+        end_tree(&mut child, key).map_err(|err| format!("failed to end {}: {err}", key.pid()))?;
         self.forget_stopped(session_id, key)
     }
 

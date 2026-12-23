@@ -44,3 +44,39 @@ test("a double-click keeps the selection and does not undo it", async ({ page })
   await waitForMapStill(page, { what: "camera" });
   expect(await selected()).toBe("domain:order");
 });
+
+test("the second press reaches the map when the first opened a panel under the pointer", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });
+  await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => document.fonts.ready);
+  await waitForMapStill(page);
+  const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
+  const domains = () =>
+    page.evaluate(() => (window as unknown as { __atlasMap: Probe }).__atlasMap.dial().clusters.map((cluster) => ({ id: cluster.domainId, ...cluster.chip })));
+  // Brings the rightmost domain to where the panel opens, clear of the window's edge.
+  const rightmost = (await domains()).toSorted((a, b) => b.x - a.x)[0]!;
+  const target = canvas.width - 220;
+  const ground = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height - 24 };
+  await page.mouse.move(ground.x, ground.y);
+  await page.mouse.down();
+  await page.mouse.move(ground.x + target - rightmost.x, ground.y, { steps: 12 });
+  await page.mouse.move(ground.x + target - rightmost.x, ground.y + 1);
+  await page.mouse.up();
+  await waitForMapStill(page, { what: "camera" });
+  const at = (await domains()).find((domain) => domain.id === rightmost.id)!;
+  const point = { x: canvas.x + at.x, y: canvas.y + at.y };
+
+  await page.mouse.click(point.x, point.y);
+  await expect(page.getByTestId("map-detail-panel")).toBeVisible();
+  const box = (await page.getByTestId("map-detail-panel").boundingBox())!;
+  expect(point.x, "the panel did not open under the pointer").toBeGreaterThan(box.x);
+  await page.mouse.click(point.x, point.y);
+  await waitForMapStill(page, { what: "camera" });
+  expect(await page.evaluate(() => (window as unknown as { __atlasMap: Probe }).__atlasMap.selection().nodeId)).toBe(rightmost.id);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The window closed with the gesture, so the panel answers again.
+  await page.getByTestId("map-detail-panel-close").click();
+  await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
+});

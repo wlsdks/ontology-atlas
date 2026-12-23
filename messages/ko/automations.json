@@ -1,6 +1,5 @@
 {
   "blockedActions": "작업 {count}건을 막았어요.",
-  "ghostExample": "예: {name}",
   "toolActivity": "도구 기록",
   "showAll": "전체 보기",
   "showMoreRuns": "실행 {count}건 더 보기",
@@ -16,7 +15,7 @@
   "staleLabel": "리뷰 필요",
   "writtenLabel": "수정한 파일",
   "scopeLabel": "리뷰 범위",
-  "noNextRun": "일시 정지 중에는 실행하지 않아요",
+  "noNextRun": "일시 중지 중에는 실행하지 않아요",
   "nextRunAt": "다음 · {time}",
   "allowHere": {
     "waiting": "이 폴더에서는 켜져 있지만 이 컴퓨터에서는 아직 허용하지 않아서 여기서는 실행되지 않아요. 아래 내용 그대로 실행하려면 허용하세요.",
@@ -32,16 +31,13 @@
     "button": "이 컴퓨터에서 허용"
   },
   "title": "자동화",
-  "lede": "반복할 점검을 예약하고 결과를 확인해요. Atlas가 켜져 있는 동안 이 컴퓨터에서 실행돼요.",
-  "stageTitle": "예약 점검",
-  "stageBody": "코딩 에이전트가 정해진 때마다 문서를 쓴 뒤 코드가 바뀐 개념을 다시 읽고, 리뷰할 것만 남겨요.",
-  "stageNote": "점검은 아무것도 바꾸지 않아요. 다시 확인이 고친 내용은 실행 기록에 남고, 거기서 한 번 눌러 되돌려요.",
+  "lede": "반복할 일을 예약하고 결과를 확인해요. Atlas가 켜져 있는 동안 이 컴퓨터에서 실행돼요.",
   "tabsAria": "자동화 종류",
   "tabs": {
     "ontology": "온톨로지",
     "documents": "문서"
   },
-  "loadingTitle": "예약 점검을 불러오는 중",
+  "loadingTitle": "자동화를 불러오는 중",
   "malformedTitle": "예약 파일을 확인해야 해요",
   "malformedDescription": "로컬 예약 파일을 읽지 못해 그대로 두었어요. 고친 뒤 새로고침하세요.",
   "unavailableTitle": "이 폴더의 예약을 읽지 못했어요",
@@ -100,7 +96,8 @@
     "redrafted": "초안 갱신",
     "refused": "차단됨",
     "failed": "실패",
-    "asleep": "꺼짐"
+    "asleep": "꺼짐",
+    "nothing": "확인한 것 없음"
   },
   "cadence": {
     "hour": "매시간",
@@ -162,9 +159,6 @@
       "cadence": "주기",
       "last": "마지막 결과"
     }
-  },
-  "scene": {
-    "reviewTray": "리뷰 대기"
   },
   "runStopped": "이 실행은 끝나기 전에 멈췄어요.",
   "stage": {
@@ -272,8 +266,12 @@
         "hint": "에이전트가 온톨로지와 코드를 읽고 작은 변경 하나를 제안해요."
       },
       "leaveForReview": {
-        "name": "리뷰로 남기기",
+        "name": "실행 기록에 남기기",
         "hint": "실행에서 찾은 내용을 실행 기록에 남겨요. 파일은 바뀌지 않아요."
+      },
+      "leaveInReview": {
+        "name": "리뷰에 올리기",
+        "hint": "새로 찾은 것을 리뷰 화면에 올려요. 파일은 바뀌지 않아요."
       },
       "writeDraft": {
         "name": "위키 초안 쓰기",
@@ -301,14 +299,16 @@
       "importDraft": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 {service}를 읽고 새로 생기거나 바뀐 문서를 한 번에 최대 {limit, plural, other {#개}}까지 sources/에 복사한 뒤, 그 문서로 위키 문서를 초안으로 써요. 온톨로지는 바꾸지 않아요.",
       "reviewOntology": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 온톨로지와 코드를 읽고 작은 개선 하나를 실행 기록에 제안해요. 파일은 바뀌지 않고, 제안은 지도에서 직접 적용해요.",
       "recheckMark": "Atlas가 열려 있는 동안 {cadence}, 에이전트가 문서보다 코드가 나중에 바뀐 개념을 최대 {limit, plural, other {#개}}까지 다시 읽어요. 아직 맞는 개념에는 Atlas가 evidence_checked를 기록하고, 체크아웃된 브랜치에 그 문서를 커밋해요. 푸시는 하지 않아요. 실행 기록에서 한 번 눌러 이 실행을 되돌릴 수 있어요.",
-      "checkMapReview": "{cadence}, Atlas가 열려 있는 동안 정해진 규칙으로 모든 개념을 내 파일과 Git에 비교하고, 새로 생긴 것을 리뷰 화면의 리뷰할 것 탭에 올려요. 에이전트도 AI도 실행하지 않고, 이 컴퓨터 밖으로 나가는 것도 없어요. 문서는 바꾸지 않아요."
+      "checkMapReview": "{cadence}, Atlas가 열려 있는 동안 정해진 규칙으로 모든 개념을 내 파일과 Git에 비교하고, 새로 생긴 것을 리뷰 화면의 리뷰할 것 탭에 올려요. 에이전트도 AI도 실행하지 않고, 이 컴퓨터 밖으로 나가는 것도 없어요. 문서는 바꾸지 않아요.",
+      "checkSourcesNothing": "저장한 답은 위키에서 따로 리뷰해서, 이 자동화는 확인할 문서가 없어요. 다른 폴더를 고르세요."
     },
     "noAgent": "이 컴퓨터에 준비된 코딩 에이전트가 없어요. 자동화는 저장할 수 있지만, 에이전트 설정에서 로그인하기 전까지 실행은 멈춰요.",
     "agentUnknown": "코딩 에이전트에 로그인되어 있는지 확인하지 못했어요. 자동화는 저장할 수 있어요. 에이전트 설정에서 확인해 주세요.",
     "running": "지금 실행 중이에요. 저장한 변경은 다음 실행부터 적용돼요.",
     "lastFailed": "지난 실행이 실패했어요. 이유는 실행 기록에 있어요.",
     "kindChanges": "이 자동화가 하는 일이 바뀌어요. 저장하면 이 컴퓨터에서 허용해요.",
-    "otherServices": "함께 읽는 서비스"
+    "otherServices": "함께 읽는 서비스",
+    "importName": "{service}에서 가져오기"
   },
   "mapCheck": {
     "defaultName": "매일 밤 지도 점검",
@@ -367,11 +367,21 @@
       "lede": "아래에서 하나를 골라 시작하세요. 추가하면 automations/에 읽고 고칠 수 있는 파일로 들어가요.",
       "others": "다른 시작점"
     },
-    "add": "계획으로 저장 (아직 실행되지 않아요)",
+    "add": "계획으로 저장",
     "adding": "저장하는 중…",
     "added": "{path} 파일로 추가했어요",
     "addFailed": "추가하지 못했어요. 다시 해 보세요.",
     "alreadyThere": "이 폴더에 이미 {path} 파일이 있어서 그대로 뒀어요.",
+    "undo": "되돌리기",
+    "undone": "되돌렸어요",
+    "undoFailed": "그 뒤에 파일이 바뀌어서 되돌리지 않았어요.",
+    "openFile": "파일을 열어 고치기",
+    "remove": "삭제",
+    "removeTitle": "“{title}” 자동화를 삭제할까요?",
+    "removeBody": "이 폴더에서 {path} 파일을 지워요.",
+    "removeFailed": "삭제하지 못했어요. 읽은 뒤에 파일이 바뀌었을 수 있어요.",
+    "removed": "{path} 파일을 삭제했어요",
+    "cancel": "취소",
     "block": {
       "start": "시작",
       "read": "읽기",
@@ -548,6 +558,25 @@
       "sectionNoBlockOwns": "“## {heading}” 단락의 주인인 AI 단계가 없어요.",
       "repeatedSection": "“## {heading}” 단락이 두 번 있어요.",
       "unclosedFence": "“## {heading}” 단락에서 코드 블록이 닫히지 않아요."
-    }
-  }
+    },
+    "handLine": "마지막으로 직접 바꾼 내용",
+    "letGo": "닫기",
+    "undoRefused": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
+  },
+  "start": {
+    "title": "정해진 시간에 무엇을 할까요?",
+    "body": "Atlas가 열려 있는 동안 이 컴퓨터에서 실행돼요. 시간은 다음 화면에서 골라요.",
+    "agent": {
+      "used": "에이전트 사용",
+      "missing": "에이전트 필요",
+      "none": "에이전트 없이"
+    },
+    "change": {
+      "commitsMarks": "확인 기록을 커밋해요",
+      "changesNothing": "아무것도 바꾸지 않아요",
+      "addsSourcesAndDrafts": "자료와 위키 초안을 더해요"
+    },
+    "onlyInGit": "Git 저장소에서만 돼요"
+  },
+  "noAgentShort": "에이전트 없음"
 }

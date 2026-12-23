@@ -112,6 +112,9 @@ test("under a path lens a concept outside the lens draws no disc and answers no 
   const dial = await openGraph(page, "mode=path&pathFrom=domain%3Afulfillment&pathTo=capability%3Acarrier-integration&", storefrontSampleFiles());
   await expect(page.getByTestId("ontology-map")).toHaveAttribute("data-map-lens", "path");
   await waitForMapStill(page);
+  // The path is framed close up, where the concepts beside it show dimmed; from the whole map they are not drawn.
+  await page.keyboard.press("0");
+  await waitForMapStill(page);
   const nodes = await page.evaluate(() => window.__atlasMap!.nodes().filter((n) => n.kind === "capability"));
   const discs = new Set((await readDial(page)).discs.map((d) => d.id));
   const outside = nodes.filter((n) => n.alpha === 0);

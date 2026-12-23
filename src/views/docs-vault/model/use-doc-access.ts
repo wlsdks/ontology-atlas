@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useLocalVaultState } from '@/entities/vault-session';
+import { readWholeNotes, useDocumentEditing } from '@/widgets/docs-vault';
 import { vaultImageUrl } from '@/shared/lib/library/vault-image-url';
-import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 
 function readVaultFileText(handles: Pick<Map<string, { getFile(): Promise<File> }>, 'get'>) {
   return async (slug: string) => {
@@ -16,22 +16,16 @@ function readVaultFileText(handles: Pick<Map<string, { getFile(): Promise<File> 
 export function useDocAccess({
   isLocalSourceLoaded,
   selectedSlug,
+  vaultScope,
 }: {
   isLocalSourceLoaded: boolean;
   selectedSlug: string | null;
+  vaultScope: string;
 }) {
   const localVault = useLocalVaultState('example', 'fileHandles', 'imageHandles');
-  const [editing, setEditing] = useState(false);
-  /** A document made by hand a moment ago: it opens in the editor, since the person came to write it. */
-  const [writeOnOpen, setWriteOnOpen] = useState<string | null>(null);
-  // Opening another document, or losing write access, ends the edit; adjusted during render, so the
-  // editor never paints over the next document.
-  const [editScope, setEditScope] = useState({ selectedSlug, isLocalSourceLoaded });
-  if (editScope.selectedSlug !== selectedSlug || editScope.isLocalSourceLoaded !== isLocalSourceLoaded) {
-    setEditScope({ selectedSlug, isLocalSourceLoaded });
-    setEditing(isLocalSourceLoaded && writeOnOpen !== null && writeOnOpen === selectedSlug);
-    if (writeOnOpen === selectedSlug) setWriteOnOpen(null);
-  }
+  // The bundled example reads like a folder but takes no write: every edit control stands down.
+  const canEditCurrent = isLocalSourceLoaded && !localVault.example;
+  const { editing, setEditing, openAtLine, setWriteOnOpen } = useDocumentEditing({ vaultScope, slug: selectedSlug, canEdit: canEditCurrent });
   const getDocContent = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {
@@ -50,19 +44,11 @@ export function useDocAccess({
     };
   }, [localVault.imageHandles]);
 
-  // The bundled example reads like a folder but takes no write: every edit control stands down.
-  const canEditCurrent = isLocalSourceLoaded && !localVault.example;
   const editResolver = useMemo<
     ((slug: string) => Promise<string>) | undefined
   >(() => {
     if (!canEditCurrent) return undefined;
-    // The editor saves the whole file, so it starts only from text that is the file's bytes.
-    const handles = localVault.fileHandles;
-    return async (slug: string) => {
-      const fh = handles.get(slug);
-      if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      return readStrictUtf8Text(await fh.getFile(), `${slug}.md`);
-    };
+    return readWholeNotes(localVault.fileHandles);
   }, [canEditCurrent, localVault.fileHandles]);
-  return { getDocContent, resolveImage, canEditCurrent, example: localVault.example, editResolver, editing, setEditing, setWriteOnOpen };
+  return { getDocContent, resolveImage, canEditCurrent, example: localVault.example, editResolver, editing, setEditing, openAtLine, setWriteOnOpen };
 }

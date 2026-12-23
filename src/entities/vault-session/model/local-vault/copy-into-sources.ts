@@ -1,7 +1,7 @@
 import { editorHoldsText } from '@/entities/docs-vault';
-import { createFile, removeFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
+import { createFile, removeFile, versionOf, type SeenVersion } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
-import { folderNameOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderPathOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isNotFoundError } from '@/shared/lib/vault-folder/not-found';
 
 const SOURCES_DIR = 'sources';
@@ -34,15 +34,20 @@ export async function fileAt(root: FileSystemDirectoryHandle, path: string): Pro
   return folder.getFileHandle(name);
 }
 
-/** What the file holds; `null` when it is no UTF-8 text or is not there. */
-async function textOf(root: FileSystemDirectoryHandle, path: string): Promise<string | null> {
+/** The version of the file at `path` now; `null` while none is there. */
+export async function seenAt(root: FileSystemDirectoryHandle, path: string): Promise<SeenVersion | null> {
   try {
-    const seen = await versionOf(await (await fileAt(root, path)).getFile());
-    return 'text' in seen ? seen.text : null;
+    return await versionOf(await (await fileAt(root, path)).getFile());
   } catch (error) {
     if (isNotFoundError(error)) return null;
     throw error;
   }
+}
+
+/** What the file holds; `null` when it is no UTF-8 text or is not there. */
+async function textOf(root: FileSystemDirectoryHandle, path: string): Promise<string | null> {
+  const seen = await seenAt(root, path);
+  return seen && 'text' in seen ? seen.text : null;
 }
 
 /** `notes/a.md`, then `notes/a (2).md`: the names a copy may take when another file holds the first. */
@@ -101,7 +106,7 @@ async function copyOne(root: FileSystemDirectoryHandle, target: string, text: st
 export async function takeBack(root: FileSystemDirectoryHandle, written: readonly WrittenFile[]): Promise<string[]> {
   const kept: string[] = [];
   for (const { path, text } of written) {
-    if (editorHoldsText(folderNameOnDisk(root), path)) {
+    if (editorHoldsText(folderPathOnDisk(root), path)) {
       kept.push(path);
       continue;
     }

@@ -154,7 +154,7 @@ export function DeskJevConsent({ jev }: { jev: ReturnType<typeof useDeskJev> }) 
       <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{selection.citation.path}#{selection.citation.anchor}</p>
       <pre data-testid="question-desk-jev-payload" className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] p-[var(--card-pad)] font-mono text-label leading-label">{selection.payload}</pre>
       <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('jev.keyNote')}</p>
-      <div className="flex justify-end gap-2"><Button variant="ghost" disabled={jev.sending} onClick={jev.cancel}>{t('jev.cancel')}</Button><Button variant="primary" disabled={jev.sending} onClick={() => void jev.send()} data-testid="question-desk-jev-send">{jev.sending ? t('jev.sending') : t('jev.send')}</Button></div>
+      <div className="flex justify-end gap-2"><Button variant="ghost" disabled={jev.sending} onClick={jev.cancel}>{t('jev.cancel')}</Button><Button variant="primary" busy={jev.sending} busyLabel={t('jev.sending')} onClick={() => void jev.send()} data-testid="question-desk-jev-send">{t('jev.send')}</Button></div>
     </div> : null}
   </Dialog>;
 }

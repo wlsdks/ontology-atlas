@@ -39,11 +39,14 @@ const lineAt = (page: Page, minutes: number, agosS: readonly number[]) =>
 test.describe("Monitor's timeline", () => {
   failOnConsoleNoise();
 
-  test("says from when it recorded in the first minute, and draws no line before that", async ({ page }) => {
+  test("begins the time at its first reading, and leaves the time before it empty once a longer span is chosen", async ({ page }) => {
     await openTimeline(page, { recordedS: 50 });
-    await expect(page.getByTestId("timeline-plot")).toContainText("Recorded from 09:32");
+    await expect(page.getByTestId("timeline-plot")).not.toContainText("Recorded from");
+    expect(await lineAt(page, 50 / 60, [48, 25, 2])).toEqual([true, true, true]);
     await expect(page.getByTestId("timeline-span").getByRole("radio", { checked: true })).toHaveText("5 min");
-    expect(await lineAt(page, 5, [280, 120, 60, 40, 20])).toEqual([false, false, false, true, true]);
+    await page.getByTestId("timeline-span").getByRole("radio", { name: "15 min" }).click();
+    await expect(page.getByTestId("timeline-plot")).toContainText("Recorded from 09:32");
+    expect(await lineAt(page, 15, [280, 120, 60, 40, 20])).toEqual([false, false, false, true, true]);
   });
 
   test("breaks the line at a failed sample and while the page was hidden, and says so", async ({ page }) => {

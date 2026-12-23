@@ -40,18 +40,20 @@ pub(crate) fn count<T>(items: impl Iterator<Item = T>) -> u32 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CensusRow {
     pub concept: u32,
+    pub domains: u32,
     pub capabilities: u32,
     pub elements: u32,
 }
 
 impl CensusRow {
     pub fn total(&self) -> u32 {
-        self.capabilities + self.elements
+        self.domains + self.capabilities + self.elements
     }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Holding {
+    domains: u32,
     capabilities: u32,
     elements: u32,
 }
@@ -59,12 +61,14 @@ struct Holding {
 impl Holding {
     fn of(kind: ConceptKind) -> Self {
         Self {
+            domains: u32::from(kind == ConceptKind::Domain),
             capabilities: u32::from(kind == ConceptKind::Capability),
             elements: u32::from(kind == ConceptKind::Element),
         }
     }
 
     fn add(&mut self, other: Self) {
+        self.domains += other.domains;
         self.capabilities += other.capabilities;
         self.elements += other.elements;
     }
@@ -85,22 +89,31 @@ pub fn domain_census(
         .zip(0..)
         .filter_map(|(&slot, concept)| {
             let kind = graph.concept(slot).kind;
-            let own = Holding::of(kind);
             kinds.contains(&kind).then(|| {
-                let holding = match project_at(graph, slot) {
+                let own = Holding::of(kind);
+                let (holding, itself) = match project_at(graph, slot) {
                     Some(project) => {
                         let held = project_metrics(graph, project);
-                        Holding {
+                        let holding = Holding {
+                            domains: held.domains,
                             capabilities: held.capabilities,
                             elements: held.elements,
-                        }
+                        };
+                        // Another note can give a project's address another kind, outside itself.
+                        let belongs = graph
+                            .concept(slot)
+                            .projects
+                            .iter()
+                            .any(|id| **id == *project);
+                        (holding, if belongs { own } else { Holding::default() })
                     }
-                    None => holdings[slot],
+                    None => (holdings[slot], own),
                 };
                 let row = CensusRow {
                     concept,
-                    capabilities: holding.capabilities - own.capabilities,
-                    elements: holding.elements - own.elements,
+                    domains: holding.domains - itself.domains,
+                    capabilities: holding.capabilities - itself.capabilities,
+                    elements: holding.elements - itself.elements,
                 };
                 (slot, row)
             })

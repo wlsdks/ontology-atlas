@@ -2,9 +2,11 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+mod left_out;
 mod rpc;
 pub(crate) mod scope;
 
+use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
     digest, excerpt_source_path, observe_scoped_source, read_text, resolve_binding,
@@ -145,184 +147,214 @@ fn selected_scope(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
+fn read_evidence(
+    vault_path: &str,
+    checked: &CheckedVault<'_>,
+    project_slug: String,
+    selected_uids: Vec<String>,
+    binding: scope::BoundSource,
+    body_digest: String,
+) -> Result<Value, String> {
+    let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
+    let graph = reader.call(
+        "compile_ontology",
+        json!({"nodesLimit":500,"edgesLimit":500}),
+    )?;
+    if graph
+        .pointer("/nodesPagination/hasMore")
+        .and_then(Value::as_bool)
+        == Some(true)
+        || graph
+            .pointer("/edgesPagination/hasMore")
+            .and_then(Value::as_bool)
+            == Some(true)
+    {
+        return Err("graph_limit".into());
+    }
+    let nodes = rows(&graph, "nodes");
+    let edges = rows(&graph, "edges");
+    let (mut scope, contained) = selected_scope(&nodes, &edges, &project_slug, &selected_uids)?;
+    let mut source_folders: Vec<_> = nodes
+        .iter()
+        .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
+        .filter_map(|n| {
+            let path = Path::new(string(n, "path"));
+            if string(n, "path").is_empty() || !safe_source_path(path) {
+                return None;
+            }
+            let parent = path.parent()?.to_string_lossy();
+            Some(if parent.is_empty() {
+                ".".into()
+            } else {
+                parent.into_owned()
+            })
+        })
+        .collect();
+    source_folders.sort();
+    source_folders.dedup();
+    if source_folders.is_empty() || source_folders.len() > 16 {
+        return Err("scope_limit".into());
+    }
+    drop(reader);
+    let source = observe_scoped_source(&binding.root, &source_folders)?;
+    let imports_available = !source.limited;
+    let mut reader = EvidenceReader::start(checked.folder(), &source)?;
+    let import_result = if imports_available {
+        reader
+            .call("infer_imports", json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))
+            // This one reads code, so its refusal is about the code folder, not the ontology.
+            .map_err(|code| if code == "reader_refused" { "source_unavailable".into() } else { code })?
+    } else {
+        json!({})
+    };
+    if imports_available
+        && import_result
+            .pointer("/readBoundary/contract")
+            .and_then(Value::as_str)
+            != Some("confinedSourceReads:v1")
+    {
+        return Err("reader_boundary_unavailable".into());
+    }
+    let imports = rows(&import_result, "edges");
+    let scope_paths: HashSet<_> = nodes
+        .iter()
+        .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
+        .map(|n| string(n, "path"))
+        .filter(|p| !p.is_empty())
+        .collect();
+    let mut implicated_paths = HashSet::new();
+    for edge in &imports {
+        if scope_paths.contains(string(edge, "from")) || scope_paths.contains(string(edge, "to")) {
+            implicated_paths.insert(string(edge, "from"));
+            implicated_paths.insert(string(edge, "to"));
+        }
+    }
+    for node in &nodes {
+        if contained.contains(string(node, "slug"))
+            && implicated_paths.contains(string(node, "path"))
+            && !scope.iter().any(|s| s == string(node, "slug"))
+        {
+            scope.push(string(node, "slug").into());
+        }
+    }
+    scope.sort();
+    scope.dedup();
+    if scope.len() > 40 {
+        return Err("scope_limit".into());
+    }
+    let mut documents = Vec::new();
+    for chunk in scope.chunks(20) {
+        let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
+        for row in rows(&result, "concepts") {
+            if row.get("ok").and_then(Value::as_bool) == Some(false)
+                || row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true)
+                || row.get("body").is_none()
+            {
+                return Err("scope_changed".into());
+            }
+            let fm = row.get("frontmatter").ok_or("scope_invalid")?;
+            documents.push(json!({"uid":string(&row,"uid"),"slug":string(&row,"slug"),"title":string(fm,"title"),"kind":string(fm,"kind"),"path":fm.get("path"),"body":string(&row,"body"),"bodyDigest":digest(string(&row,"body").as_bytes())}));
+        }
+    }
+    let growth = reader.call(
+        "query_ontology",
+        json!({"operation":"growth_plan","limit":100}),
+    )?;
+    let next_reads = growth
+        .get("nextReads")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let recorded_reads: Vec<_> = rows(&next_reads, "rows")
+        .into_iter()
+        .filter(|r| scope.iter().any(|s| s == string(r, "slug")))
+        .collect();
+    let mut source_paths: Vec<String> = documents
+        .iter()
+        .map(|n| string(n, "path").to_string())
+        .filter(|p| !p.is_empty())
+        .collect();
+    source_paths.sort();
+    source_paths.dedup();
+    let witnesses_limited = source_paths.len() > 16;
+    source_paths.truncate(16);
+    let witnesses: Vec<Value> = source_paths
+        .iter()
+        .map(|path| source_witness(&binding.root, &source, path))
+        .collect();
+    let drift = read_drift(vault_path, &binding.root.to_string_lossy(), &documents);
+    let basis = EvidenceBasis {
+        project_slug,
+        selected_uids,
+        source_id: binding.source_id,
+        source_fingerprint: source.fingerprint,
+        source_roots: source_folders.clone(),
+        graph_digest: string(&graph, "graphHash").into(),
+        body_digest,
+        binding_digest: binding.binding_digest,
+    };
+    if !check_basis(vault_path, &basis, &witnesses)? {
+        return Err("changed_during_read".into());
+    }
+    let mut limits = vec![
+        "static_imports_only",
+        "implementation_parent_folders_only_other_callers_unmeasured",
+        "two_recorded_dependency_hops",
+        "source_ranges_only",
+        "historical_gaps_unverified",
+    ];
+    if !imports_available {
+        limits.push("source_scan_unavailable");
+    }
+    if witnesses_limited {
+        limits.push("witness_file_limit");
+    }
+    let files_scanned = import_result
+        .get("filesScanned")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let mut identity = serde_json::to_vec(&basis).map_err(|_| "scope_invalid")?;
+    identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "scope_invalid")?);
+    Ok(json!({
+        "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
+        "nodes":documents,"edges":edges,"imports":imports,"drift":drift,"recordedReads":recorded_reads,"witnesses":witnesses,
+        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
+    }))
+}
+
+/// The evidence of one check. A document whose `uid` does not tell it apart is left out and named
+/// under `leftOut`, in the answer and beside the `code` of a refusal it may have caused.
 #[tauri::command(async)]
 pub fn read_gray_area_evidence(
     vault_path: String,
     project_slug: String,
     selected_uids: Vec<String>,
     expected_binding_digest: String,
-) -> Result<Value, String> {
+) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path)?;
-        let binding = resolve_binding(&vault, &project_slug)?;
-        verify_identity(&binding)?;
+        let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
+        let binding = resolve_binding(&vault, &project_slug).map_err(Value::String)?;
+        verify_identity(&binding).map_err(Value::String)?;
         if binding.binding_digest != expected_binding_digest {
-            return Err("binding_changed".into());
+            return Err(json!("binding_changed"));
         }
-        let body_digest = vault_digest(&vault)?;
-        let mut reader = EvidenceReader::start(&vault, &scope::SourceObservation::empty())?;
-        let graph = reader.call(
-            "compile_ontology",
-            json!({"nodesLimit":500,"edgesLimit":500}),
-        )?;
-        if graph
-            .pointer("/nodesPagination/hasMore")
-            .and_then(Value::as_bool)
-            == Some(true)
-            || graph
-                .pointer("/edgesPagination/hasMore")
-                .and_then(Value::as_bool)
-                == Some(true)
-        {
-            return Err("graph_limit".into());
-        }
-        let nodes = rows(&graph, "nodes");
-        let edges = rows(&graph, "edges");
-        let (mut scope, contained) = selected_scope(&nodes, &edges, &project_slug, &selected_uids)?;
-        let mut source_folders: Vec<_> = nodes
-            .iter()
-            .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
-            .filter_map(|n| {
-                let path = Path::new(string(n, "path"));
-                if string(n, "path").is_empty() || !safe_source_path(path) {
-                    return None;
-                }
-                let parent = path.parent()?.to_string_lossy();
-                Some(if parent.is_empty() {
-                    ".".into()
-                } else {
-                    parent.into_owned()
-                })
-            })
-            .collect();
-        source_folders.sort();
-        source_folders.dedup();
-        if source_folders.is_empty() || source_folders.len() > 16 {
-            return Err("scope_limit".into());
-        }
-        drop(reader);
-        let source = observe_scoped_source(&binding.root, &source_folders)?;
-        let imports_available = !source.limited;
-        let mut reader = EvidenceReader::start(&vault, &source)?;
-        let import_result = if imports_available {
-            reader.call("infer_imports", json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))?
-        } else {
-            json!({})
-        };
-        if imports_available
-            && import_result
-                .pointer("/readBoundary/contract")
-                .and_then(Value::as_str)
-                != Some("confinedSourceReads:v1")
-        {
-            return Err("reader_boundary_unavailable".into());
-        }
-        let imports = rows(&import_result, "edges");
-        let scope_paths: HashSet<_> = nodes
-            .iter()
-            .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
-            .map(|n| string(n, "path"))
-            .filter(|p| !p.is_empty())
-            .collect();
-        let mut implicated_paths = HashSet::new();
-        for edge in &imports {
-            if scope_paths.contains(string(edge, "from"))
-                || scope_paths.contains(string(edge, "to"))
-            {
-                implicated_paths.insert(string(edge, "from"));
-                implicated_paths.insert(string(edge, "to"));
-            }
-        }
-        for node in &nodes {
-            if contained.contains(string(node, "slug"))
-                && implicated_paths.contains(string(node, "path"))
-                && !scope.iter().any(|s| s == string(node, "slug"))
-            {
-                scope.push(string(node, "slug").into());
-            }
-        }
-        scope.sort();
-        scope.dedup();
-        if scope.len() > 40 {
-            return Err("scope_limit".into());
-        }
-        let mut documents = Vec::new();
-        for chunk in scope.chunks(20) {
-            let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
-            for row in rows(&result, "concepts") {
-                if row.get("ok").and_then(Value::as_bool) == Some(false)
-                    || row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true)
-                    || row.get("body").is_none()
-                {
-                    return Err("scope_changed".into());
-                }
-                let fm = row.get("frontmatter").ok_or("scope_invalid")?;
-                documents.push(json!({"uid":string(&row,"uid"),"slug":string(&row,"slug"),"title":string(fm,"title"),"kind":string(fm,"kind"),"path":fm.get("path"),"body":string(&row,"body"),"bodyDigest":digest(string(&row,"body").as_bytes())}));
-            }
-        }
-        let growth = reader.call(
-            "query_ontology",
-            json!({"operation":"growth_plan","limit":100}),
-        )?;
-        let next_reads = growth
-            .get("nextReads")
-            .cloned()
-            .unwrap_or_else(|| json!({}));
-        let recorded_reads: Vec<_> = rows(&next_reads, "rows")
-            .into_iter()
-            .filter(|r| scope.iter().any(|s| s == string(r, "slug")))
-            .collect();
-        let mut source_paths: Vec<String> = documents
-            .iter()
-            .map(|n| string(n, "path").to_string())
-            .filter(|p| !p.is_empty())
-            .collect();
-        source_paths.sort();
-        source_paths.dedup();
-        let witnesses_limited = source_paths.len() > 16;
-        source_paths.truncate(16);
-        let witnesses: Vec<Value> = source_paths
-            .iter()
-            .map(|path| source_witness(&binding.root, &source, path))
-            .collect();
-        let drift = read_drift(&vault_path, &binding.root.to_string_lossy(), &documents);
-        let basis = EvidenceBasis {
+        // Taken before the notes may be copied, so words saved in between never pass as the ones read.
+        let body_digest = vault_digest(&vault).map_err(Value::String)?;
+        let checked = CheckedVault::of(&vault).map_err(Value::String)?;
+        read_evidence(
+            &vault_path,
+            &checked,
             project_slug,
             selected_uids,
-            source_id: binding.source_id,
-            source_fingerprint: source.fingerprint,
-            source_roots: source_folders.clone(),
-            graph_digest: string(&graph, "graphHash").into(),
+            binding,
             body_digest,
-            binding_digest: binding.binding_digest,
-        };
-        if !check_basis(&vault_path, &basis, &witnesses)? {
-            return Err("changed_during_read".into());
-        }
-        let mut limits = vec![
-            "static_imports_only",
-            "implementation_parent_folders_only_other_callers_unmeasured",
-            "two_recorded_dependency_hops",
-            "source_ranges_only",
-            "historical_gaps_unverified",
-        ];
-        if !imports_available {
-            limits.push("source_scan_unavailable");
-        }
-        if witnesses_limited {
-            limits.push("witness_file_limit");
-        }
-        let files_scanned = import_result
-            .get("filesScanned")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
-        let mut identity = serde_json::to_vec(&basis).map_err(|_| "scope_invalid")?;
-        identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "scope_invalid")?);
-        Ok(json!({
-            "contract":"grayAreaEvidence:v1","snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
-            "nodes":documents,"edges":edges,"imports":imports,"drift":drift,"recordedReads":recorded_reads,"witnesses":witnesses,
-            "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":rows(&import_result,"unresolved").len(),"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":next_reads.get("limited").and_then(Value::as_bool).unwrap_or(true),"recordedReadsTotal":next_reads.get("total").and_then(Value::as_u64).unwrap_or(0),"limits":limits}
-        }))
+        )
+        .map_err(|code| {
+            if checked.left_out().is_empty() {
+                Value::String(code)
+            } else {
+                json!({"code":code,"leftOut":checked.left_out()})
+            }
+        })
     })
 }
 
@@ -516,9 +548,8 @@ mod unsupported_platform_tests {
                 vec!["node".into()],
                 "unmeasured".into()
             )
-            .err()
-            .as_deref(),
-            Some("unsupported_platform")
+            .unwrap_err(),
+            json!("unsupported_platform")
         );
         assert_eq!(
             check_gray_area_evidence(path, basis, vec![])

@@ -91,7 +91,7 @@ const GIT_RECORDED = {
  * Hashes are what the app reads: `hash_vault_files` and every import answer each file's real
  * sha256 (`null` for a file that is not there), never a placeholder.
  *
- * The text of a source: `read_source_units`, `read_source_passage` and `read_source_outline` are
+ * The text of a source: `read_source_units` and `read_source_passage` are
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
@@ -1243,8 +1243,7 @@ export async function installDesktopRailRuntime(
             return slow(stamped.buffer);
           }
           case "read_source_units":
-          case "read_source_passage":
-          case "read_source_outline": {
+          case "read_source_passage": {
             if (!target) return gone();
             const path = relative(args.relativePath);
             return afterHeldReads([path], async () => {

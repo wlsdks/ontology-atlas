@@ -5,6 +5,7 @@
 
 #[cfg(test)]
 mod bindings_tests;
+mod code_folders;
 mod shared_reads;
 #[cfg(test)]
 mod tests;
@@ -15,12 +16,13 @@ use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
     CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
-    GitFacts, SourceChoice, cited_by, doc_dates,
+    FileConcepts, GitFacts, SourceChoice, cited_by, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
 use tokio::sync::OnceCell;
 
+use self::code_folders::HeldCodeFolders;
 use self::shared_reads::{Look, SharedReads};
 use super::protocol::OpenVaultIdentity;
 use super::session::HeldFolders;
@@ -31,6 +33,8 @@ use crate::git::kept_dates::KeptDates;
 
 static READS: LazyLock<SharedReads<GitRead>> = LazyLock::new(SharedReads::default);
 static DATES: LazyLock<SharedReads<DatesRead>> = LazyLock::new(SharedReads::default);
+static CODE_FOLDERS: LazyLock<SharedReads<HeldCodeFolders>> = LazyLock::new(SharedReads::default);
+static FILE_CONCEPTS: LazyLock<SharedReads<HeldFileConcepts>> = LazyLock::new(SharedReads::default);
 
 /// One folder at one revision, and what Git said of its notes that cite code and of that code.
 struct GitRead {
@@ -47,6 +51,12 @@ struct GitRead {
 enum GitEvidence {
     States,
     StaleNotes,
+}
+
+/// One folder at one revision: which concept holds a file, and the code folders files lie in.
+struct HeldFileConcepts {
+    concepts: FileConcepts,
+    folders: Arc<HeldCodeFolders>,
 }
 
 /// One folder at one revision, and when each of its notes last changed. Apart from [`GitRead`], so
@@ -72,6 +82,10 @@ pub(crate) async fn open_vault_evidence_states(
             let (_, rows) = taken(&folders, webview.label(), at).await?;
             return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
         }
+        EvidenceQuestion::ConceptsOf { paths, from } => {
+            let held = file_concepts(&folders, webview.label(), at, look).await?;
+            return run_blocking(move || Ok(held.answer(&paths, from.as_deref()))).await;
+        }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
     };
@@ -95,6 +109,41 @@ pub(crate) async fn open_vault_doc_dates(
         return Ok(DocDatesReply::HistoryMoving);
     };
     run_blocking(move || Ok(doc_dates(&read.rows, read.facts.as_ref(), &question))).await
+}
+
+/// The table files are looked up in, made once for each revision and `look`. The code folders are read
+/// once for each `look`: no revision moves them, so a folder an agent is writing runs no Git. A kept
+/// table is given only while the window holds the folder it is of.
+async fn file_concepts(
+    folders: &HeldFolders,
+    window: &str,
+    at: OpenVaultIdentity,
+    look: u32,
+) -> Result<Arc<HeldFileConcepts>, String> {
+    let look = Look {
+        open_id: at.open_id,
+        revision: at.revision,
+        look,
+    };
+    let (root, rows) = taken(folders, window, at).await?;
+    let making = async {
+        let reading = run_blocking(move || Ok(Some(HeldCodeFolders::of(&root))));
+        let every_revision = Look {
+            revision: 0,
+            ..look
+        };
+        let read = CODE_FOLDERS.read(window, every_revision, reading);
+        let folders = read.await?.ok_or("read-failed")?;
+        run_blocking(move || {
+            Ok(Some(HeldFileConcepts {
+                concepts: FileConcepts::of(&rows, folders.choice()),
+                folders,
+            }))
+        })
+        .await
+    };
+    let made = FILE_CONCEPTS.read(window, look, making).await?;
+    made.ok_or_else(|| "read-failed".to_string())
 }
 
 /// The read every screen of this window shares at `at` and `look`; `None` when history moved under
@@ -150,6 +199,26 @@ async fn taken(
         Ok((folder.root_path().to_path_buf(), EvidenceRows::of(folder)))
     });
     Ok(taken.await?)
+}
+
+/// Whether a file named by its whole path has no concept, as one in a worktree not read yet has none.
+fn leaves_a_file_open(answer: &EvidenceReply, paths: &[String], from: Option<&str>) -> bool {
+    let EvidenceReply::ConceptsOf { concepts } = answer else {
+        return false;
+    };
+    let mut files = concepts.iter().zip(paths);
+    files.any(|(concept, path)| {
+        concept.is_none() && (from.is_some() || Path::new(path).is_absolute())
+    })
+}
+
+impl HeldFileConcepts {
+    fn answer(&self, paths: &[String], from: Option<&str>) -> EvidenceReply {
+        self.folders.with_current(
+            |folders| self.concepts.answer(folders, paths, from),
+            |answer| !leaves_a_file_open(answer, paths, from),
+        )
+    }
 }
 
 impl GitRead {

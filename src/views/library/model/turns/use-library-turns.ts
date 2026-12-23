@@ -23,7 +23,9 @@ import {
   describeWikiProblem,
   planQuestionDeskReportFile,
   questionDeskReportFileCurrent,
+  WIKI_TEMPLATE_SLUG,
   buildFixBrief,
+  isRetainedAnswerPath,
   buildAnswerPage,
   judgeAnswerPage,
   createWikiFile,
@@ -93,7 +95,7 @@ interface DeskReportOfTurn {
 
 export function useLibraryTurns({
   t, locale, toast, failureSentence, markSelfWrite, unmarkSelfWrite, workVaultScope,
-  latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, latestSelectedRef,
+  latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen, latestSelectedRef,
   skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
   docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent, captureAnswerRefresh,
   receiveAnswerRefresh, knownSlugs, workActivity,
@@ -109,6 +111,8 @@ export function useLibraryTurns({
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
   setSelected: Dispatch<SetStateAction<LibrarySelection>>;
+  /** Opens a page in the editor once the folder lists it. */
+  writeOnOpen: (slug: string) => void;
   latestSelectedRef: RefObject<LibrarySelection>;
   skipReaderFocusRef: RefObject<boolean>;
   setTurnRunning: Dispatch<SetStateAction<boolean>>;
@@ -176,18 +180,24 @@ export function useLibraryTurns({
   // A new document or source list judges the shown write again.
   const judgedFolder = useMemo(() => ({ docs, sources: model.sources }), [docs, model.sources]);
   const judgeWrite = usePageWriteVerdict(nativeVaultRootPath, judgedFolder);
-  const pendingFixRef = useRef<LintFinding | null>(null);
+  const pendingFixRef = useRef<readonly LintFinding[]>([]);
   const handleFix = useCallback(
-    (finding: LintFinding) => {
+    (findings: readonly LintFinding[]) => {
       if (!nativeVaultRootPath) return;
-      pendingFixRef.current = finding;
-      agent.start(buildFixBrief({ finding, locale, vaultRoot: nativeVaultRootPath }), "fix");
+      pendingFixRef.current = findings;
+      agent.start({
+        kind: "fix",
+        shown: t("request.fix", { count: findings.length }),
+        text: buildFixBrief({
+          findings, locale, vaultRoot: nativeVaultRootPath, hasTemplate: model.pagesBySlug.has(WIKI_TEMPLATE_SLUG),
+        }),
+      });
     },
-    [agent, locale, nativeVaultRootPath],
+    [agent, locale, model.pagesBySlug, nativeVaultRootPath, t],
   );
 
   const handleNewPage = useNewWikiPage({
-    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected,
+    t, toast, failureSentence, handle, knownSlugs, markSelfWrite, unmarkSelfWrite, setSelected, writeOnOpen,
   });
 
   const handleFileAnswer = useCallback(async (answerOverride?: string) => {
@@ -204,7 +214,12 @@ export function useLibraryTurns({
       now: new Date(),
       knownSources: model.sources.map((row) => row.path),
       pagesForSource: (path: string) =>
-        [...model.pagesBySlug.values()].filter((page) => page.sourcePaths.includes(path)).map(({ slug }) => slug),
+        // The page about a source names it first; one that only cites it is about something else.
+        model.wikiPages.filter((page) => page.sourcePaths[0] === path && !isRetainedAnswerPath(page.slug)).map(({ slug }) => slug),
+      words: {
+        askedWhileReading: (link: string) => t("wiki.answerPage.askedWhileReading", { link }),
+        seeAlso: (links: string) => t("wiki.answerPage.seeAlso", { links }),
+      },
     };
     // Lock the exact answer synchronously; two presses before a React commit still
     // create only one write. A later answer can be filed independently.
@@ -251,7 +266,8 @@ export function useLibraryTurns({
           : current,
       );
       setFileAnswerNote(null);
-      toast.show(t("wiki.fileAnswerDone", { page: page.slug }), "success", {
+      const title = filed.question.trim();
+      toast.show(t("wiki.fileAnswerDone", { page: title }), "success", {
         label: t("wiki.undo"),
         onClick: () => {
             void deleteWikiFile(handle, page.path, page.text).then(
@@ -259,7 +275,7 @@ export function useLibraryTurns({
               FILED_ANSWERS.delete(filed);
               setLastAnswer((current) => restoreFiledAnswer(current, filed, answerGenerationRef.current !== turnAtFileStart));
               setSelected((current) => (current?.kind === "wiki" && current.slug === page.slug ? null : current));
-              toast.show(t("wiki.undone", { page: page.slug }), "success");
+              toast.show(t("wiki.undone", { page: title }), "success");
             },
             (error: unknown) =>
               toast.show(t(error instanceof ChangedOnDiskError ? "wiki.undoChanged" : "wiki.undoFailed"), "error"),
@@ -275,7 +291,7 @@ export function useLibraryTurns({
     } finally {
       setFilingAnswer((current) => current === filed ? null : current);
     }
-  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.pagesBySlug, model.sources, nativeVaultRootPath, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
+  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.sources, model.wikiPages, nativeVaultRootPath, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
 
   const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {
@@ -357,7 +373,7 @@ export function useLibraryTurns({
   );
 
   const pageBodyRef = useRef<HTMLDivElement | null>(null);
-  const { checkRun, candidates, findings, fixedKeys, openCandidates, reportHeadings, reportDoorCount } = useWikiCheckReport({
+  const { checkRun, candidates, findings, openFindings, fixedKeys, openCandidates, reportHeadings, reportDoorCount } = useWikiCheckReport({
     workVaultScope, docs, model, t,
   });
   const latestDocsRef = useRef(docs);
@@ -477,10 +493,10 @@ export function useLibraryTurns({
           receipts.reduce(completeLibraryWork, clearLibraryWork(current)),
         );
         const lastAgentText = [...completion.events].reverse().find((event) => event.kind === "agent")?.text ?? null;
-        if (kind === "fix" && pendingFixRef.current) {
-          const key = findingKey(pendingFixRef.current);
-          pendingFixRef.current = null;
-          workRuns.markHandled(workVaultScope, key);
+        if (kind === "fix") {
+          const mended = pendingFixRef.current;
+          pendingFixRef.current = [];
+          for (const finding of mended) workRuns.markHandled(workVaultScope, findingKey(finding));
         }
         if (kind === "lint" && page.onShow()) page.showReport();
         if (kind === "ask") {
@@ -520,10 +536,11 @@ export function useLibraryTurns({
   const handlePropose = useCallback(
     (candidate: LintNodeCandidate) => {
       try {
-        agent.start(
-          buildProposeNodeBrief({ candidate, locale, vaultRoot: nativeVaultRootPath ?? "" }),
-          "propose",
-        );
+        agent.start({
+          kind: "propose",
+          shown: t("request.propose", { name: candidate.name }),
+          text: buildProposeNodeBrief({ candidate, locale, vaultRoot: nativeVaultRootPath ?? "" }),
+        });
       } catch (error) {
         reportWebviewError("error", error);
         toast.show(t("wiki.compileFailed"), "error");
@@ -534,17 +551,21 @@ export function useLibraryTurns({
 
   const handleLint = useCallback(() => {
     try {
-      agent.start(
-        buildLintBrief({
+      agent.start({
+        kind: "lint",
+        shown: t("request.check"),
+        text: buildLintBrief({
           pages: model.wikiPages,
           findings: new Map(
-            [...model.verdicts].filter(([, verdict]) => !verdict.ok).map(([slug, verdict]) => [slug, verdict.problems]),
+            model.wikiPages.flatMap(({ slug }) => {
+              const verdict = model.verdicts.get(slug);
+              return verdict && !verdict.ok ? [[slug, verdict.problems] as const] : [];
+            }),
           ),
           locale,
           vaultRoot: nativeVaultRootPath ?? "",
         }),
-        "lint",
-      );
+      });
     } catch (error) {
       reportWebviewError("error", error);
       toast.show(t("wiki.compileFailed"), "error");
@@ -574,7 +595,7 @@ export function useLibraryTurns({
     filingAnswer, setFilingAnswer, fileAnswerNote,
     setFileAnswerNote, consumedOpeningNonceRef, judgeWrite, pendingFixRef, fixedKeys,
     handleFix, handleNewPage, handleFileAnswer, handleFileReport, autoDecide, pageBodyRef,
-    candidates, findings, openCandidates, reportHeadings,
+    candidates, findings, openFindings, openCandidates, reportHeadings,
     reportDoorCount, latestDocsRef, handleTurnStarted, hasOntology, handlePropose, handleLint,
     compileBlocked, compileTransfer, agentOnlyReason: agentOnlyReason(agent.route, t),
   };

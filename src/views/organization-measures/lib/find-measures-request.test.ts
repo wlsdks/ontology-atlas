@@ -38,7 +38,7 @@ const stepWords = (text: string) => text.split('\n').filter((line) => /^\d+\. /.
 /** A document citing `sources` through one claim each. */
 function cited(slug: string, type: OverviewDocument['type'], sources: string[]): OverviewDocument {
   const claims = sources.map((source) => ({ basis: 'written', by: null, when: '2026-11-01', since: null, until: null, ruledOut: null, source, quote: 'words', quoteChecked: true }));
-  return { slug, type, title: slug, summary: '', relations: [{ says: 'wanted_by', one: false, answers: [{ answer: '', to: null, standing: true, retired: null, claims }] }], openQuestions: [], hasReading: false } as OverviewDocument;
+  return { slug, type, title: slug, summary: '', relations: [{ says: 'wanted_by', one: false, answers: [{ answer: '', to: null, standing: true, retired: null, claims, claimIds: [] }] }], openQuestions: [], hasReading: false } as OverviewDocument;
 }
 
 const overviewOf = (documents: OverviewDocument[], sourcesUnread: string[] = []) => ({ documents, sourcesUnread }) as unknown as OrganizationOverview;

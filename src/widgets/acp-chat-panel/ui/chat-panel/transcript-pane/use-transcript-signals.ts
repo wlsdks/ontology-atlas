@@ -62,5 +62,5 @@ export function useTranscriptSignals({
   useEffect(() => {
     restoreTranscript();
   }, [firstEventId, restoreTranscript]);
-  return { lastUserEventIndex, hasCompletedAgentAnswer, showPostTurnSuggestions, postTurnSuggestionsHeld };
+  return { lastUserEventIndex, showPostTurnSuggestions, postTurnSuggestionsHeld };
 }

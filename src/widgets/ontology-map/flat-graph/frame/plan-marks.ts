@@ -7,14 +7,12 @@ import type { GraphMotion } from "../motion";
 import { endAtFar } from "./exit-tags";
 import { hueOf, loadMarkInk, ownerInkShare, ownerStepBack, loadGlowShare, screenOf, fanShare, alongSpoke, screenAt, onScreen, discRadius, dotRadius, segmentOnScreen, lensHidden } from "./place";
 import { crowdClear } from "./push-crowd";
-import { DRAWN_INK, ROOM_GONE_PX, ROOM_WHOLE_PX, type Disc, type Segment, type Arc, LINE_KINDS, REST_ARC, type Light, segments, dots, discs, glows, lights, arcMarks, chordPool, alphaCache, frameChords, shownElements, cacheFor, L, F as frameState, movedRoom, scratch } from "./state";
+import { DOT_ALPHA, DRAWN_INK, ROOM_GONE_PX, ROOM_WHOLE_PX, type Disc, type Segment, type Arc, LINE_KINDS, REST_ARC, type Light, segments, dots, discs, glows, lights, arcMarks, chordPool, alphaCache, frameChords, shownElements, cacheFor, L, F as frameState, movedRoom, scratch } from "./state";
 
 // A module-local name: see `F` in ./state.
 const F = frameState;
 
 const FOCUS_GLOW_ALPHA = 0.4;
-
-const DOT_ALPHA = 0.7;
 
 export function disc(id: string, at: Point, r: number, hue: string, ink: number, focus: boolean, state: Disc["state"]): Disc {
   const d = discs.take();
@@ -118,6 +116,11 @@ function litHue(id: string, domainId: string, domainHue: string): string {
   return lit <= tint ? domainHue : sunk(F.tokens.inks.project, F.tokens.inks.name, lit);
 }
 
+/** The state a disc other than a domain's capability draws: to review, else plain, since only a capability is compared with code. O(1). */
+export function titleState(id: string): Disc["state"] {
+  return F.evidence?.stateOf(id) === "stale" ? "stale" : "current";
+}
+
 /** One domain's disc, its capability discs and links, and any element fan that draws. O(members). */
 export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projectInk: number): void {
   const { P, attention, contextMode } = F;
@@ -135,7 +138,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
     L.segments.add(s);
   }
   if (!domainHidden && onScreen(at)) {
-    const d = discAt(c.domainId, at, hue, c.domainId === attention.focusId, "current");
+    const d = discAt(c.domainId, at, hue, c.domainId === attention.focusId, titleState(c.domainId));
     const r = discRadius(c.domainId);
     if (d.r !== r) d.r = r;
     const discInk = ink * ownerInkShare(c.domainId);
@@ -183,8 +186,11 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
 }
 
 /** The items whose element fans draw although dots are hidden: lit, lifted, required or the agent's. O(lit + lifted). */
-export function markExpandedItems(lit: ReadonlySet<string> | null, required: ReadonlySet<string>, agentId: string | null, lifted: ReadonlyMap<string, unknown> | null = null): void {
+let outs: ReadonlyMap<string, number> = new Map();
+
+export function markExpandedItems(lit: ReadonlySet<string> | null, required: ReadonlySet<string>, agentOuts: ReadonlyMap<string, number>, lifted: ReadonlyMap<string, unknown> | null = null): void {
   expandedItems.clear();
+  outs = agentOuts;
   const model = F.model;
   const add = (id: string) => {
     const owner = model.capabilityOf.get(id);
@@ -197,11 +203,11 @@ export function markExpandedItems(lit: ReadonlySet<string> | null, required: Rea
   if (lit) for (const id of lit) add(id);
   if (lifted) for (const id of lifted.keys()) add(id);
   for (const id of required) add(id);
-  if (agentId) add(agentId);
+  for (const id of agentOuts.keys()) add(id);
 }
 
 function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
-  const { P, input, attention, contextMode } = F;
+  const { P, attention, contextMode } = F;
   const alphas = cacheFor(alphaCache, F.layout);
   loadMarkInk(it.direct ? it.domainId : it.id);
   const itemInk = scratch[0]!;
@@ -210,7 +216,7 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
     const elementId = it.elementIds[i]!;
     const lit = attention.lit?.has(elementId) === true;
     const shows = lit || (!contextMode && attention.lifted.has(elementId));
-    const uncovered = lensHidden(elementId) ? 0 : Math.max(F.dotAlpha, shows ? F.focusness : 0, fanShare(elementId), F.required.has(elementId) || elementId === input.agentFocusNodeId ? 1 : 0);
+    const uncovered = lensHidden(elementId) ? 0 : Math.max(F.dotAlpha, shows ? F.focusness : 0, fanShare(elementId), F.required.has(elementId) ? 1 : 0, outs.get(elementId) ?? 0);
     if (uncovered <= DRAWN_INK) continue;
     const elementAt = screenOf(elementId);
     const visible = onScreen(elementAt);

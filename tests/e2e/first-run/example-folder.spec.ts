@@ -79,11 +79,30 @@ test('closing the example from another screen returns to the start screen and st
 });
 
 /** Leaving the app is leaving the example: the next launch finds the door and the same records. */
+/** Settings › General, where the view mode is chosen. */
+async function openGeneralSettings(page: Page) {
+  await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+  await page.getByTestId('app-settings-nav-screen').click();
+}
+
 async function expectNothingStored(page: Page, before: string) {
   await page.goto('/en/?guides=off');
   await expect(page.getByTestId('door-example')).toBeVisible();
   expect(await storedState(page)).toBe(before);
 }
+
+test('Back leaves the example for the start screen, from the map and from another screen', async ({ page }) => {
+  await openExample(page, 'en');
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  await page.getByTestId('door-example-open').click();
+  await page.getByTestId('app-nav-rail-item-projects').click();
+  await expect(page).toHaveURL(/\/en\/project/);
+  await page.goBack();
+  await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+});
 
 test('the door opens the example as a read-only map, named Example, in General, on the reading rail', async ({ page }) => {
   await openExample(page, 'en');
@@ -95,8 +114,8 @@ test('the door opens the example as a read-only map, named Example, in General, 
   expect(await railItems.evaluateAll((items) => items.map((item) => item.getAttribute('data-testid')))).toEqual(
     ['map', 'projects', 'changes'].map((id) => `app-nav-rail-item-${id}`),
   );
-  await page.getByTestId('topology-view-3d').click();
-  await expect(page.getByTestId('topology-view-menu-words-general')).toHaveAttribute('aria-checked', 'true');
+  await openGeneralSettings(page);
+  await expect(page.getByTestId('app-settings-popover').getByRole('radio', { name: 'General', exact: true })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
 
   await page.getByTestId('vault-switch-chip').click();
@@ -132,8 +151,9 @@ test('opening and leaving the example changes nothing stored on the computer', a
   await navigateInApp(page, '/en/?p=capabilities/refund&guides=off');
   await expect(page.getByTestId('map-detail-panel')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByTestId('topology-view-3d').click();
-  await page.getByTestId('topology-view-menu-words-developer').click();
+  await openGeneralSettings(page);
+  await page.getByTestId('app-settings-popover').getByRole('radio', { name: 'Developer', exact: true }).click();
+  await page.keyboard.press('Escape');
   await navigateInApp(page, '/en/changes/?guides=off');
   await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toBeVisible();
@@ -149,12 +169,11 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
 
   await navigateInApp(page, '/en/changes/?guides=off');
   await page.getByTestId('recheck-row').filter({ hasText: 'Account Closure' }).click();
-  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Open the document of Account Closure' }).click();
+  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Decide Account Closure in its document' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
-  await expect(page.getByTestId('docs-example-read-only')).toContainText('The example is read only.');
+  await expect(page.getByTestId('docs-example-label')).toHaveAttribute('title', /The example is read only\./);
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
-  await expect(page.getByTestId('docs-local-synced')).toHaveCount(0);
-  await expect(page.getByTestId('docs-editor-mode')).toHaveCount(0);
+  await expect(page.getByTestId('docs-edit')).toHaveCount(0);
   await expect(page.getByTestId('docs-file-rename')).toHaveCount(0);
   await expect(page.getByTestId('doc-review-action')).toHaveCount(0);
   // An edit attempted from the keyboard: the shortcut, typed words and a save.

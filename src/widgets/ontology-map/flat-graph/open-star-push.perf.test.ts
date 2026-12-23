@@ -154,7 +154,7 @@ function cameraOn(model: DialModel, centreId: string, free: Free) {
       nodeScreen: (id) => { const p = graph.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, toScreen, scale, zoomRatio,
       viewportWidth: W, viewportHeight: H, freeRect: free,
       mapTokens: { canvasBgNear: "#101014" } as unknown as OntologyMapTokens, dialTokens: {} as DialFrameInput["dialTokens"], labels: LABELS, evidence: null,
-      hoveredNodeId: null, focusedNodeId: centreId, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1, hubCount: null,
+      hoveredNodeId: null, focusedNodeId: centreId, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1,
       now, reducedMotion: false, domainAppear: 1, elementLabel: (id) => id,
     };
   };

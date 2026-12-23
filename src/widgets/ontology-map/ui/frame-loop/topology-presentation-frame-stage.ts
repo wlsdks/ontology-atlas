@@ -431,6 +431,7 @@ export function createPresentationFrameStage({ domeRuntimeRef,
             clusterBarLabels: getClusterBarLabels(),
             dial: flatDialRef.current,
         });
+        flatDialRef.current.agent?.endFrame();
         reportFlatDial(flatDialRef.current, dialFrameSummary());
         // Record which lens state this frame drew; the idle gate compares
         // against it next frame to decide whether the lens changed.

@@ -371,3 +371,171 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
         Err(GitUnknown::NotCompared)
     );
 }
+
+/// `id fit` for each path as the app answers it, or an empty text.
+fn holders(held: &HeldFileConcepts, paths: &[&Path]) -> Vec<String> {
+    let paths: Vec<String> = paths
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let EvidenceReply::ConceptsOf { concepts } = held.answer(&paths, None) else {
+        panic!("concepts");
+    };
+    let told = |found: Option<folder_answers::evidence::FileConcept>| {
+        found.map_or_else(String::new, |found| {
+            format!("{} {:?}", found.concept, found.fit)
+        })
+    };
+    concepts.into_iter().map(told).collect()
+}
+
+fn held_file_concepts(vault: &Path) -> HeldFileConcepts {
+    let folders = Arc::new(HeldCodeFolders::of(vault));
+    HeldFileConcepts {
+        concepts: FileConcepts::of(&rows(vault), folders.choice()),
+        folders,
+    }
+}
+
+#[test]
+fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktree_is_gone() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts");
+    let repo = root.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, 0, &["init", "-q", "-b", "main"]);
+    commit(
+        &repo,
+        1,
+        &[("map/capabilities/pay.md", PAY), ("src/pay.ts", "pay(1)\n")],
+    );
+    let held = held_file_concepts(&repo.join("map"));
+    let (inside, beside) = (repo.join(".trees/one"), root.join("two"));
+    let asked = [
+        &*repo.join("src/pay.ts"),
+        &*inside.join("src/pay.ts"),
+        &*beside.join("src/pay.ts"),
+        &*root.join("other/src/pay.ts"),
+        &*beside.join("map/capabilities/pay.md"),
+    ];
+    let pay = "capability:pay Exact";
+    assert_eq!(holders(&held, &asked), [pay, "", "", "", ""]);
+
+    for (branch, folder) in [("one", ".trees/one"), ("two", "../two")] {
+        git(&repo, 2, &["worktree", "add", "-q", "-b", branch, folder]);
+    }
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
+
+    git(&repo, 3, &["worktree", "remove", "--force", "../two"]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, "", pay]);
+}
+
+#[test]
+fn a_folder_in_no_repository_is_its_own_code_folder() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-plain");
+    std::fs::create_dir_all(root.join("capabilities")).unwrap();
+    std::fs::write(root.join("capabilities/pay.md"), PAY).unwrap();
+    let held = held_file_concepts(&root);
+    assert_eq!(
+        holders(&held, &[&root.join("src/pay.ts"), Path::new("src/pay.ts")]),
+        ["capability:pay Exact", "capability:pay Exact"]
+    );
+}
+
+/// A repository with a map and the file its one concept names, for worktrees to be made of.
+fn plant_shop(repo: &Path) {
+    std::fs::create_dir_all(repo).unwrap();
+    git(repo, 0, &["init", "-q", "-b", "main"]);
+    commit(
+        repo,
+        1,
+        &[("map/capabilities/pay.md", PAY), ("src/pay.ts", "pay(1)\n")],
+    );
+}
+
+const PAY_HELD: &str = "capability:pay Exact";
+
+/// Git makes a worktree's record, then writes in it where the worktree lies.
+#[test]
+fn a_worktree_asked_about_while_git_makes_it_has_its_concept_a_second_later() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-half-made");
+    let repo = root.join("repo");
+    plant_shop(&repo);
+    let held = held_file_concepts(&repo.join("map"));
+    let asked = [&*repo.join(".trees/one/src/pay.ts")];
+    assert_eq!(holders(&held, &asked), [""]);
+    git(
+        &repo,
+        2,
+        &["worktree", "add", "-q", "-b", "one", ".trees/one"],
+    );
+    let place = repo.join(".git/worktrees/one/gitdir");
+    let unwritten = repo.join(".git/worktrees/one/gitdir.lock");
+    std::fs::rename(&place, &unwritten).unwrap();
+    assert_eq!(holders(&held, &asked), [""]);
+    std::fs::rename(&unwritten, &place).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(holders(&held, &asked), [PAY_HELD]);
+}
+
+#[test]
+fn a_moved_worktree_is_found_where_it_lies_now() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-moved");
+    let repo = root.join("repo");
+    plant_shop(&repo);
+    git(&repo, 2, &["worktree", "add", "-q", "-b", "one", "../one"]);
+    let held = held_file_concepts(&repo.join("map"));
+    assert_eq!(holders(&held, &[&root.join("one/src/pay.ts")]), [PAY_HELD]);
+    git(&repo, 3, &["worktree", "move", "../one", "../two"]);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(holders(&held, &[&root.join("two/src/pay.ts")]), [PAY_HELD]);
+}
+
+/// The map's repository had a worktree there; the connected code's has one now, and the map's concept
+/// says nothing of that repository.
+#[test]
+fn a_worktree_folder_used_again_by_another_repository_is_that_one_s() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-reused");
+    let (repo, code) = (root.join("repo"), root.join("code"));
+    plant_shop(&repo);
+    let shop = "---\nkind: project\ntitle: Shop\n---\n";
+    commit(&repo, 2, &[("map/projects/shop.md", shop)]);
+    std::fs::create_dir_all(&code).unwrap();
+    git(&code, 0, &["init", "-q", "-b", "main"]);
+    commit(&code, 1, &[("src/pay.ts", "pay(1)\n")]);
+    crate::git::test_support::connect(&repo.join("map"), &[("projects/shop", &code)]);
+
+    git(&repo, 3, &["worktree", "add", "-q", "-b", "one", "../one"]);
+    let held = held_file_concepts(&repo.join("map"));
+    let asked = [&*root.join("one/src/pay.ts")];
+    assert_eq!(holders(&held, &asked), [PAY_HELD]);
+    git(&repo, 4, &["worktree", "remove", "--force", "../one"]);
+    assert_eq!(holders(&held, &asked), [PAY_HELD]);
+    git(&code, 5, &["worktree", "add", "-q", "-b", "one", "../one"]);
+    assert_eq!(holders(&held, &asked), [""]);
+}
+
+#[test]
+fn a_folder_the_window_let_go_is_not_answered_for_from_what_was_kept() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-let-go");
+    std::fs::write(root.join("pay.md"), PAY).unwrap();
+    let folders = HeldFolders::default();
+    let window = "file-concepts-let-go";
+    let open = |open_id: u32| {
+        let vault = VaultRoot::open(&root).unwrap();
+        let hears = Box::new(|_: FolderMessage| {});
+        let going = Arc::new(Cancellation::default());
+        folders.start(window, vault, open_id, going, hears).unwrap()
+    };
+    let ask = |at: OpenVaultIdentity| {
+        let asked = file_concepts(&folders, window, at, 0);
+        tauri::async_runtime::block_on(asked).map(|_| ())
+    };
+    let first = open(1);
+    assert_eq!(ask(first), Ok(()));
+    assert_eq!(ask(first), Ok(()));
+    let second = open(2);
+    assert_eq!(ask(first), Err("stale-open".to_string()));
+    assert_eq!(ask(second), Ok(()));
+    folders.forget_window(window);
+    assert_eq!(ask(second), Err("stale-open".to_string()));
+}

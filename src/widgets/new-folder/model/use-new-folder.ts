@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useLocalVault, useVaultCreateFlow } from '@/entities/vault-session';
@@ -32,8 +32,7 @@ export function newFolderShape(kind: NewFolderPlacedKind, holds: NewFolderHolds)
 
 /**
  * The three ways to make a folder, held by a host that outlives the steps: the first-run screen,
- * or the shell behind the switcher's New dialog, which closes before a picker or the code confirm
- * opens. Later outcomes go through a toast, because the screen that pressed is gone by then.
+ * or the shell behind the switcher's New dialog, which closes before the code confirm opens. Later outcomes go through a toast, because the screen that pressed is gone by then.
  * `onCodeCreated` runs once a code project's `atlas` folder opened.
  */
 export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: ProjectVaultLocation) => void } = {}) {
@@ -56,7 +55,7 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
     created: homeCreated,
     starterFailed,
   });
-  const { prepare, handoff } = useCodeProjectHandoff();
+  const { agent: codeAgent, prepare, handoff } = useCodeProjectHandoff();
   const codeHandoff = useCallback(
     (location: ProjectVaultLocation) => {
       onCodeCreated?.(location);
@@ -67,12 +66,7 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
   const codeProject = useBuildFromCode({ openRecord: vault.openRecent, handoff: codeHandoff });
   const { chooseProject } = codeProject;
 
-  /* Code explains what it will do before any picker opens; Continue is the press that picks. */
-  const [codeExplaining, setCodeExplaining] = useState(false);
-  const explainCode = useCallback(() => setCodeExplaining(true), []);
-  const cancelCode = useCallback(() => setCodeExplaining(false), []);
   const chooseCode = useCallback(() => {
-    setCodeExplaining(false);
     setActionError(null);
     prepare();
     void chooseProject();
@@ -104,14 +98,13 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
           : null;
 
   return {
-    /** The explainer is up: Continue runs `chooseCode`, Cancel `cancelCode`. */
-    codeExplaining,
-    explainCode,
-    cancelCode,
+    /** Code: the system's folder window at once, then the confirm. */
     chooseCode,
     create,
     /** The confirm dialog's state; the host renders `BuildFromCodeConfirmDialog` with it. */
     codeProject,
+    /** The agent that starts reading once Create is pressed, for the confirm to name. */
+    codeAgent,
     busy,
     codeChoosing,
     homeBusy,

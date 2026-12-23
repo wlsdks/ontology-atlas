@@ -36,6 +36,11 @@ export interface CanvasActivityFlags {
    */
   trailMotionActive: boolean;
   lightActive: boolean;
+  /**
+   * One of the agents' marks is arriving or leaving on Flat. Like the lights it paints only while it
+   * runs: held through the grace, a read a second would keep the map painting for a whole turn.
+   */
+  agentMotionActive: boolean;
   /** Neural's signal is still travelling its focus's lit axons (`isNeuralSignalTravelling`). */
   neuralSignalTravelling: boolean;
 }
@@ -75,12 +80,13 @@ export function isCanvasActive(flags: CanvasActivityFlags): boolean {
     flags.trailLensSettling ||
     flags.trailMotionActive ||
     flags.neuralSignalTravelling ||
-    flags.lightActive
+    flags.lightActive ||
+    flags.agentMotionActive
   );
 }
 
 export function extendsGrace(flags: CanvasActivityFlags): boolean {
-  return isCanvasActive({ ...flags, lightActive: false });
+  return isCanvasActive({ ...flags, lightActive: false, agentMotionActive: false });
 }
 
 export function isSceneActive(flags: CanvasActivityFlags): boolean {

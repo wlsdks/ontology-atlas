@@ -7,9 +7,8 @@ import {
   isTextArriving,
   isTurnStillWanted,
   lastUserEventIndexOf,
-  stoppedWithoutAnswer,
+  stoppedTurnOf,
   turnClockPhaseOf,
-  turnWorkPhaseOf,
 } from './turn-state';
 
 const row = (id: string, kind: string) => ({ id, kind }) as never;
@@ -40,21 +39,24 @@ describe('turn clock', () => {
   });
 });
 
-describe('stoppedWithoutAnswer', () => {
-  const events = [row('u1', 'user')];
-  const stopped = { busy: false, events, lastUserEventIndex: 0, cancelledWaitTurnId: 'u1', hasCompletedAgentAnswer: false };
+describe('stoppedTurnOf', () => {
+  const stopped = { busy: false, events: [row('u1', 'user')], lastUserEventIndex: 0, cancelledWaitTurnId: 'u1' };
 
-  it('is true when the stopped turn has no answer and no tool call after it', () => {
-    expect(stoppedWithoutAnswer(stopped)).toBe(true);
+  it('says the turn stopped before the answer while nothing had come back', () => {
+    expect(stoppedTurnOf(stopped)).toBe('beforeAnswer');
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('h1', 'thought')] })).toBe('beforeAnswer');
   });
 
-  it('is false while busy, for another turn, with an answer, or after a tool ran', () => {
-    expect(stoppedWithoutAnswer({ ...stopped, busy: true })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, cancelledWaitTurnId: 'u0' })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, cancelledWaitTurnId: null })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, hasCompletedAgentAnswer: true })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, events: [row('u1', 'user'), row('t1', 'tool')] })).toBe(false);
-    expect(stoppedWithoutAnswer({ ...stopped, lastUserEventIndex: -1 })).toBe(false);
+  it('says it stopped midway after a tool ran or text arrived', () => {
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('t1', 'tool')] })).toBe('midway');
+    expect(stoppedTurnOf({ ...stopped, events: [row('u1', 'user'), row('a1', 'agent')] })).toBe('midway');
+  });
+
+  it('says nothing while busy, for another turn, or without a stop', () => {
+    expect(stoppedTurnOf({ ...stopped, busy: true })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, cancelledWaitTurnId: 'u0' })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, cancelledWaitTurnId: null })).toBeNull();
+    expect(stoppedTurnOf({ ...stopped, lastUserEventIndex: -1 })).toBeNull();
   });
 });
 
@@ -64,34 +66,6 @@ describe('isTurnStillWanted', () => {
     expect(isTurnStillWanted('u1', 'u1', null)).toBe(false);
     expect(isTurnStillWanted('u1', null, 'boom')).toBe(false);
     expect(isTurnStillWanted(null, null, null)).toBe(false);
-  });
-});
-
-describe('turnWorkPhaseOf', () => {
-  const base = {
-    turnStillWanted: true,
-    busy: true,
-    hasPendingPermission: false,
-    turnSilent: false,
-    status: 'thinking' as const,
-    watchedTurnId: 'u1',
-    lastUserEventId: 'u1',
-    hasCompletedAgentAnswer: false,
-  };
-
-  it('works while the agent runs, but not behind a waiting card or a silence notice', () => {
-    expect(turnWorkPhaseOf(base)).toBe('working');
-    expect(turnWorkPhaseOf({ ...base, hasPendingPermission: true })).toBeNull();
-    expect(turnWorkPhaseOf({ ...base, turnSilent: true })).toBeNull();
-    expect(turnWorkPhaseOf({ ...base, turnStillWanted: false })).toBeNull();
-  });
-
-  it('is done only for a turn this panel watched, once its answer is in', () => {
-    const finished = { ...base, busy: false, status: 'ready' as const, hasCompletedAgentAnswer: true };
-    expect(turnWorkPhaseOf(finished)).toBe('done');
-    expect(turnWorkPhaseOf({ ...finished, watchedTurnId: 'u0' })).toBeNull();
-    expect(turnWorkPhaseOf({ ...finished, hasCompletedAgentAnswer: false })).toBeNull();
-    expect(turnWorkPhaseOf({ ...finished, status: 'starting' })).toBeNull();
   });
 });
 

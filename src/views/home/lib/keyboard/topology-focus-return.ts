@@ -1,4 +1,4 @@
-export type TopologyFocusReturnTarget = "row" | "search" | "tab";
+export type TopologyFocusReturnTarget = "row" | "list" | "tab";
 
 function focusIfPossible(element: HTMLElement | null): boolean {
   if (!element) return false;
@@ -6,32 +6,27 @@ function focusIfPossible(element: HTMLElement | null): boolean {
   return element.ownerDocument.activeElement === element;
 }
 
+/** The closed row marked as holding the selection; read it before the selection is let go. */
+export function rowHoldingSelection(root: ParentNode = document): string | null {
+  return root.querySelector<HTMLElement>("[data-index-row][data-holds-selection]")?.dataset.indexRow ?? null;
+}
+
+/**
+ * Hands focus back to the concept list: the first of `rowIds` it shows, else the row Tab enters it
+ * by, else its fold button, else the tab it folds into. Never its search field, where the map's
+ * letter keys would type.
+ */
 export function restoreTopologyFocusAfterDatasheetClose(
-  selectedNodeId: string | null,
+  rowIds: readonly (string | null)[],
   root: ParentNode = document,
 ): TopologyFocusReturnTarget | null {
-  if (selectedNodeId) {
-    const rows = root.querySelectorAll<HTMLElement>("[data-index-row]");
-    for (const row of rows) {
-      if (
-        row.dataset.indexRow === selectedNodeId &&
-        focusIfPossible(row)
-      ) {
-        return "row";
-      }
-    }
+  const rows = [...root.querySelectorAll<HTMLElement>("[data-index-row]")];
+  for (const id of rowIds) {
+    if (id !== null && focusIfPossible(rows.find((row) => row.dataset.indexRow === id) ?? null)) return "row";
   }
-
-  const search = root.querySelector<HTMLElement>(
-    '[data-testid="topology-index-search"]',
-  );
-  if (focusIfPossible(search)) return "search";
-
-  const tab = root.querySelector<HTMLElement>(
-    '[data-testid="topology-index-tab"]',
-  );
-  if (focusIfPossible(tab)) return "tab";
-
+  if (focusIfPossible(rows.find((row) => row.tabIndex === 0) ?? null)) return "row";
+  if (focusIfPossible(root.querySelector<HTMLElement>('[data-testid="topology-index-fold"]'))) return "list";
+  if (focusIfPossible(root.querySelector<HTMLElement>('[data-testid="topology-index-tab"]'))) return "tab";
   return null;
 }
 

@@ -23,7 +23,8 @@ use serde::{Deserialize, Serialize};
 pub use code_entry::{CodeEntry, CodeEntryAsked, CodeRange, ask_code_entry};
 pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningGaps};
 pub use document_problems::{
-    DocumentDraft, DocumentIssue, DocumentProblems, IssueSeverity, MisfiledReference,
+    DocumentDraft, DocumentIssue, DocumentProblems, HeadFault, IssueSeverity, MisfiledReference,
+    UnreadLine,
 };
 pub use note_details::{NoteDetails, NoteHeading};
 pub use position_set::PositionSet;
@@ -97,6 +98,8 @@ pub enum ValidationAnswer {
     Gaps(MeaningGaps),
     Reviews {
         rows: Vec<ReviewQueueRow>,
+        /// The slugs of the documents whose approval still describes what they say.
+        current: Vec<String>,
     },
     Review {
         standing: ReviewStanding,
@@ -181,9 +184,10 @@ impl FolderAsked {
             ValidationQuestion::Gaps => {
                 ValidationAnswer::Gaps(document_lists::meaning_gaps(&notes))
             }
-            ValidationQuestion::Reviews => ValidationAnswer::Reviews {
-                rows: reviews::review_queue(&notes, &reader),
-            },
+            ValidationQuestion::Reviews => {
+                let (rows, current) = reviews::reviews(&notes, &reader);
+                ValidationAnswer::Reviews { rows, current }
+            }
             ValidationQuestion::Review { slug } => ValidationAnswer::Review {
                 standing: reviews::review_standing(note_of(&notes, &slug)?, &reader),
             },

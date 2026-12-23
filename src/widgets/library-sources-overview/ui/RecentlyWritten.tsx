@@ -38,7 +38,7 @@ export function RecentlyWritten({
   dayText: (day: number) => string;
   sourceExists: (path: string) => boolean;
   onOpenPage: (slug: string) => void;
-  /** The write button's label, when the app can press it; null on the web. */
+  /** The write button's label; null where it cannot be pressed: on the web, or while the agent writes. */
   firstStep: string | null;
   /** The write button waits for a coding agent, so the first step asks for one before the press. */
   needsAgent: boolean;
@@ -46,7 +46,7 @@ export function RecentlyWritten({
   reserve: boolean;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
-  const { pages, anyPage } = recent;
+  const { pages, total } = recent;
   return (
     <section aria-labelledby="sources-recent-title" data-testid="sources-recent" className="mt-6 flex-none">
       <div className="flex items-baseline gap-2.5 border-b border-[color:var(--color-divider)] px-4 pb-2">
@@ -54,7 +54,7 @@ export function RecentlyWritten({
           {t("sourcesHome.recent.title")}
         </h3>
         {pages.length > 0 || reserve ? (
-          <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.order")}</span>
+          <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.order")}{total > pages.length ? ` · ${t("sourcesHome.recent.shown", { total, count: pages.length })}` : null}</span>
         ) : null}
       </div>
       {pages.length > 0 || reserve ? (
@@ -93,7 +93,7 @@ export function RecentlyWritten({
             );
           })}
         </ol>
-      ) : anyPage ? (
+      ) : total > 0 ? (
         <p className="px-4 py-4 text-body leading-body text-[color:var(--color-text-tertiary)]">{t("sourcesHome.recent.empty")}</p>
       ) : firstStep !== null ? (
         <FirstPageSteps action={firstStep} needsAgent={needsAgent} t={t} />

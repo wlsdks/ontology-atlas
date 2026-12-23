@@ -108,6 +108,31 @@ describe('a drag on the organization map', () => {
   /** How many screen pixels a node's drawn radius spans: the distance between two documents' points sets the scale. */
   const pixelsPerWorld = () => (hook().pointOf('b')!.x - hook().pointOf('a')!.x) / 200;
 
+  it('keeps the fitted map clear of a note laid over its top, and leaves a view the person moved where it is', () => {
+    const tall = [doc('a', 0), { ...doc('b', 200), y: 900 }];
+    const { frames, props, view, canvas } = restingMap({ documents: tall, selectedSlug: null, topInsetPx: 0 });
+    expect(hook().pointOf('a')!.y).toBeLessThan(160);
+    view.rerender(<OrganizationMap {...props} topInsetPx={160} />);
+    frames.step(400);
+    const fitted = hook().pointOf('a')!;
+    expect(fitted.y).toBeGreaterThan(160);
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 700, clientY: 300 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 680, clientY: 280 });
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 660, clientY: 260 });
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 660, clientY: 260 });
+    frames.step(400);
+    const moved = hook().pointOf('a')!;
+    expect(moved.y).not.toBeCloseTo(fitted.y, 0);
+    view.rerender(<OrganizationMap {...props} topInsetPx={220} />);
+    frames.step(400);
+    expect(hook().pointOf('a')!.y).toBeCloseTo(moved.y, 1);
+  });
+
+  it('draws a folder of two near documents no larger than their own size', () => {
+    restingMap({ documents: [doc('a', 0), { ...doc('b', 200), x: 20 }], selectedSlug: null });
+    expect(hook().pointOf('b')!.x - hook().pointOf('a')!.x).toBeLessThanOrEqual(20.001);
+  });
+
   it('starts a relation from a drag that begins on the selected ring, and moves the node from one on its disc', () => {
     const { frames, heard, canvas } = restingMap();
     const centre = hook().pointOf('a')!;

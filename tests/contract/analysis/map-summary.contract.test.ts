@@ -9,9 +9,9 @@ const shop: WrittenNote[] = [
   { slug: "shop", title: "Shop", frontmatter: { kind: "project", domains: ["domains/payments", "domains/orders"] } },
   { slug: "domains/payments", title: "Payments", frontmatter: { kind: "domain", capabilities: ["capabilities/refund"] } },
   { slug: "domains/orders", title: "Orders", frontmatter: { kind: "domain" } },
-  { slug: "capabilities/refund", title: "Refund", frontmatter: { kind: "capability", domain: "domains/payments", elements: ["elements/refund-ts"], relates: ["domains/orders"] } },
+  { slug: "capabilities/refund", title: "Refund", frontmatter: { kind: "capability", domain: "domains/payments", elements: ["elements/refund-ts", "elements/ledger-ts"], relates: ["domains/orders"] } },
   { slug: "elements/refund-ts", title: "refund.ts", frontmatter: { kind: "element" } },
-  { slug: "wiki/notes", title: "Notes", frontmatter: { kind: "domain" } },
+  { slug: "wiki/notes", title: "Notes", frontmatter: {} },
   { slug: "README", title: "Read me", frontmatter: { kind: "vault-readme" } },
 ];
 
@@ -35,22 +35,22 @@ function largeVault(domains: number, capabilities: number, elements: number, tit
 }
 
 describe("the map summary Rust keeps of a folder", () => {
-  it("counts the map's concepts per kind, adding up to the folder's concept count", async () => {
+  it("counts the map's concepts per kind, one no note defines among them, adding up to the folder's concept count", async () => {
     const summary = await mapSummaryOf(shop);
-    expect(summary.counts).toEqual({ project: 1, domain: 2, capability: 1, element: 1 });
+    expect(summary.counts).toEqual({ project: 1, domain: 2, capability: 1, element: 2 });
     const total = Object.values(summary.counts).reduce((sum, count) => sum + count, 0);
     expect(total).toBe((await folderOfDocs(shop)).manifest.contents!.conceptCount);
   });
 
   it("puts the project first, names the first ring, and keeps containment and relations", async () => {
     const picture = readVaultMapSummary(await mapSummaryOf(shop))!;
-    expect(picture.nodes.map((node) => node.kind)).toEqual(["project", "domain", "domain", "capability", "element"]);
+    expect(picture.nodes.map((node) => node.kind)).toEqual(["project", "domain", "domain", "capability", "element", "element"]);
     expect([...picture.labels.values()].sort()).toEqual(["Orders", "Payments"]);
-    expect([...picture.held!.entries()].map(([index, total]) => [picture.labels.get(index), total]).sort()).toEqual([["Orders", 0], ["Payments", 2]]);
-    // Four containment edges, parent first, then the capability's relation to the other domain.
-    expect(picture.edges).toHaveLength(5);
-    expect(picture.treeEdgeCount).toBe(4);
-    for (const [parent, child] of picture.edges.slice(0, 4)) expect(parent).toBeLessThan(child);
+    expect([...picture.held!.entries()].map(([index, total]) => [picture.labels.get(index), total]).sort()).toEqual([["Orders", 0], ["Payments", 3]]);
+    // Five containment edges, parent first, then the capability's relation to the other domain.
+    expect(picture.edges).toHaveLength(6);
+    expect(picture.treeEdgeCount).toBe(5);
+    for (const [parent, child] of picture.edges.slice(0, 5)) expect(parent).toBeLessThan(child);
   });
 
   it("is the same summary for the same files in any order", async () => {

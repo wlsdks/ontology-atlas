@@ -103,9 +103,9 @@ export function tileMaterial(
   light: number,
 ): Material {
   if (selected || kind !== "capability") {
-    return material(T, selected ? "sel" : kind, light, () => {
+    return material(T, selected ? "sel" : "title", light, () => {
       const ground = rgbOf(T.ground);
-      const pair = selected ? T.faceSelected : kind === "domain" ? T.faceDomain : T.faceProject;
+      const pair = selected ? T.faceSelected : T.faceDomain;
       const flat = mix(solid(pair[0], ground), solid(pair[1], ground), 0.5);
       return [flat, mix(flat, WHITE, 0.07)];
     });
@@ -125,6 +125,9 @@ export function trustRim(T: HexBoardTokens, trust: TileTrust, checkFirst: boolea
   if (trust === "unchecked") return { color: T.rimUnknown, width: 1, dashed: true, alpha: 1 };
   return { color: neutral, width: 1, dashed: false, alpha: 1 };
 }
+
+/** The project's second ring, stronger than a domain's (0.35), so the root tile reads apart in the same ink. */
+export const PROJECT_INNER_RING_ALPHA = 0.8;
 
 /** A changed tile outside "check first" keeps its amber rim a step back, so the numbered five lead. */
 const CHANGED_RIM_ALPHA = 0.4;

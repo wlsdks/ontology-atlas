@@ -2,6 +2,8 @@ import { lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
+import type { useTopologyPreferences } from "../../model/use-topology-preferences";
+import { MapLineKey } from "../map-readouts/TopologyScopeReadout";
 import type { useTopologyRouteControls } from "../../model/route-state/use-topology-route-controls";
 
 
@@ -21,30 +23,33 @@ interface TopologyUtilityOverlaysProps {
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen">;
+  topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "neural" | "hexBoard">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "closeCreateNode">;
 }
 
 export function TopologyUtilityOverlays({
   ontologySearchOpen, setOntologySearchOpen, shortcutsOpen, setShortcutsOpen, docsDrawerOpen,
-  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls,
+  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls, topologyPreferences,
 
 }: TopologyUtilityOverlaysProps) {
-  const { createNodeOpen } = topologyAuthoring;
+  const { createNodeOpen, closeCreateNode } = topologyAuthoring;
   const { handleSelect } = topologyNavigationActions;
   const { selectedProject } = topologyRouteControls;
+  // The create card stands where the found concept's panel would, and keeps what was typed for its return.
+  const selectFound = (id: string) => {
+    if (createNodeOpen) closeCreateNode();
+    handleSelect(id, { exitPath: 'when-complete' });
+  };
 
   return (<>
     <SilentSuspense>
       <MountedGlobalSearch
         onMap
         onSelectionFocus={(keyboard) => { focusMapCanvasWhenReady(keyboard); }}
-        open={!createNodeOpen && ontologySearchOpen}
-        onOpenChange={(next) => {
-          if (createNodeOpen && next) return;
-          setOntologySearchOpen(next);
-        }}
-        onSelectNode={(node) => handleSelect(node.id, { exitPath: 'when-complete' })}
-        onSelectProject={(project) => handleSelect(project.slug, { exitPath: 'when-complete' })}
+        open={ontologySearchOpen}
+        onOpenChange={setOntologySearchOpen}
+        onSelectNode={(node) => selectFound(node.id)}
+        onSelectProject={(project) => selectFound(project.slug)}
       />
     </SilentSuspense>
     <SilentSuspense>
@@ -52,6 +57,7 @@ export function TopologyUtilityOverlays({
         open={!createNodeOpen && shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
         returnFocusSelector={'[data-testid="topology-shortcuts-help-button"]'}
+        mapLines={topologyPreferences.hexBoard ? null : <MapLineKey view={topologyPreferences.neural ? "neural" : "flat"} />}
       />
     </SilentSuspense>
     <SilentSuspense>

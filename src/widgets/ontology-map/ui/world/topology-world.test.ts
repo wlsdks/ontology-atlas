@@ -221,6 +221,11 @@ describe("buildTopologyWorld with the Flat dial", () => {
         expect(dialOverviewFit(plain)).toBeUndefined();
         expect(buildTopologyWorld(nodes, edges, fullTokens, undefined, null).nodes.map((n) => [n.x, n.y])).toEqual(plain.nodes.map((n) => [n.x, n.y]));
     });
+    it("draws a folder of only its project as the Flat graph does: one disc at the middle", () => {
+        const world = buildTopologyWorld([mapNode("p", "project")], [], fullTokens, "disc", input());
+        expect(world.dial?.model.projectId).toBe("p");
+        expect(world.dial?.scene.positions.get("p")).toEqual({ x: 0, y: 0 });
+    });
     it("builds no dial for a graph without a domain", () => {
         const world = buildTopologyWorld([mapNode("p", "project"), mapNode("c", "capability")], [edge("p", "c", "contains")], fullTokens, "disc", input());
         expect(world.dial).toBeNull();

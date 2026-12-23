@@ -120,7 +120,7 @@ describe("buildOntologyMapGraph — regression: OntologyMap must not be mounted 
       edge({ id: "e2", from: "dom", to: "cap", type: "contains" }),
       edge({ id: "e3", from: "cap", to: "el", type: "contains" }),
     ];
-    const held = { capabilityCount: 1, elementCount: 1, total: 2 };
+    const held = { domainCount: 0, capabilityCount: 1, elementCount: 1, total: 2 };
     const counts = (census: Map<string, typeof held> | null) =>
       Object.fromEntries(buildOntologyMapGraph(nodes, edges, { census }).nodes.map((n) => [n.id, n.descendantCount]));
 

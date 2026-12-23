@@ -13,7 +13,9 @@ import { expect } from 'vitest';
 
 import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { folderOnDisk, HeldOpen } from '@/entities/vault-session/model/held-folder/held-open';
+import { VaultConflictError } from '@/entities/vault-session/model/local-vault/vault-identity-guards';
 import { readVaultSidecarStatuses } from '@/entities/vault-session/model/local-vault/vault-sidecars';
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createTauriVaultHandle } from '@/shared/lib/vault-folder/native-vault/tauri-vault-handle';
 import { applyFirstRunSeen } from '@/shared/lib/preferences/first-run-seen';
 import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/screen-searches';
@@ -26,6 +28,7 @@ import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
 import enMessages from '../../messages/en.json';
 import koMessages from '../../messages/ko.json';
 import { renderScreenInRouter } from './app-router';
+import { checkNoteTextIn } from './text-commands';
 import { createLibraryBridge, LIBRARY_VAULT_ROOT, type LibraryBridge, type LibraryBridgeOptions } from './library-bridge';
 
 // The toast region captures the pointer on a press inside it. jsdom knows only its mouse (pointer 1)
@@ -100,11 +103,11 @@ async function openHeldFolder(bridge: LibraryBridge): Promise<() => Promise<Fixe
   return () => folderState(open, handle);
 }
 
-function Folder({ initial, bridge, read, children }: { initial: FixedVault; bridge: LibraryBridge; read: () => Promise<FixedVault>; children: ReactNode }) {
+function Folder({ initial, bridge, read, ownSaves, children }: { initial: FixedVault; bridge: LibraryBridge; read: () => Promise<FixedVault>; ownSaves: ReadonlyMap<string, number>; children: ReactNode }) {
   const [vault, setVault] = useState(initial);
   useEffect(() => bridge.onChange(() => {
-    void read().then((next) => setVault((previous) => ({ ...previous, ...next })));
-  }), [bridge, read]);
+    void read().then((next) => setVault((previous) => ({ ...previous, ...next, selfEditTimestamps: new Map(ownSaves) })));
+  }), [bridge, ownSaves, read]);
   return <FixedLocalVault vault={vault}>{children}</FixedLocalVault>;
 }
 
@@ -137,19 +140,27 @@ function setWindowWidth(width: number | undefined) {
 
 /**
  * The folder's page writes, with the checks the app's writer makes before it writes: an unchanged
- * time and text when the caller names them, and no page over one already there.
+ * time and text when the caller names them, and no page over one already there. A save keeps the
+ * file's line endings and byte order mark by Rust's own rule, and is noted in `ownSaves`.
  */
-const pageWrites = (bridge: LibraryBridge) => ({
+const pageWrites = (bridge: LibraryBridge, ownSaves: Map<string, number>) => ({
   saveDoc: async (slug: string, content: string, seen: { expectedText: string; expectedMtime?: number }) => {
     const relativePath = `${slug}.md`;
-    const text = bridge.text(relativePath);
-    if (text === undefined) throw new Error(`Local vault: no file handle for "${slug}"`);
+    const bytes = bridge.files.get(relativePath);
+    if (bytes === undefined) throw new Error(`Local vault: no file handle for "${slug}"`);
+    const before = new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
     if (seen.expectedMtime !== undefined && seen.expectedMtime !== bridge.mtimes.get(relativePath)) throw new Error(`"${slug}" changed on disk`);
-    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content, over: { text: seen.expectedText } });
+    if (withoutByteOrderMark(before) !== seen.expectedText) throw new VaultConflictError(slug, Number.NaN, bridge.mtimes.get(relativePath) ?? 0);
+    const written = await checkNoteTextIn({}, { rootPath: bridge.root, slug, text: content, before });
+    await bridge.invoke('write_vault_text_file', { rootPath: bridge.root, relativePath, content: written, over: { text: before } });
+    ownSaves.set(slug, bridge.mtimes.get(relativePath)!);
+    return withoutByteOrderMark(written);
   },
   createDoc: async (slug: string, content: string) => {
     const created = await bridge.invoke('create_vault_text_file', { rootPath: bridge.root, relativePath: `${slug}.md`, content });
     if (!created) throw new Error(`Document already exists: "${slug}"`);
+    ownSaves.set(slug, bridge.mtimes.get(`${slug}.md`)!);
+    return content;
   },
 });
 
@@ -201,7 +212,8 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
   await detectAcpRuntimes({ probeLogin: true, force: true });
   if (vectorChoice) localStorage.setItem(VECTOR_CHOICE_KEY, JSON.stringify({ [bridge.root]: vectorChoice }));
   const read = await openHeldFolder(bridge);
-  const initial = { ...ACTIONS, ...pageWrites(bridge), ...(await read()) } as FixedVault;
+  const ownSaves = new Map<string, number>();
+  const initial = { ...ACTIONS, ...pageWrites(bridge, ownSaves), selfEditTimestamps: new Map(), ...(await read()) } as FixedVault;
   const visit = async (to = address) => {
     window.history.replaceState(null, '', to);
     const view = await renderScreenInRouter(
@@ -209,7 +221,7 @@ export async function openLibrary({ address = '/en/library/', storage = {}, firs
         <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages} timeZone="UTC">
           <ToastProvider notificationsLabel="Notifications">
             <TooltipProvider delayDuration={0}>
-              <Folder initial={initial} bridge={bridge} read={read}>
+              <Folder initial={initial} bridge={bridge} read={read} ownSaves={ownSaves}>
                 <AcpChatPanelKeeper />
                 <LibraryRoundsProvider>
                   <LibraryFolderMirror />
@@ -260,6 +272,18 @@ export function press(element: HTMLElement) {
 /** Lets the page take the answers already on their way, as a frame would. */
 export async function settle() {
   await act(async () => {});
+}
+
+/**
+ * Asks the question desk and has the agent summarise what it found. Summarize takes a press once the
+ * answer it stands under is of the folder as it is now; the desk searches again by itself until then.
+ */
+export async function askForSummary(question: string) {
+  fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: question } });
+  press(screen.getByTestId('question-desk-search'));
+  const summarize = await screen.findByTestId('question-desk-summarize');
+  await waitFor(() => expect(summarize).toBeEnabled());
+  press(summarize);
 }
 
 /** Waits until `command` was sent `count` times. */

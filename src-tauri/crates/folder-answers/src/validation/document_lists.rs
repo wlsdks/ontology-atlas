@@ -8,7 +8,7 @@ use answer_format::whitespace::trim;
 use folder_views::{Collection, Document, FolderDocuments, document_address};
 use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
-use vault_document::schema::missing_expected_fields;
+use vault_document::schema::{KNOWN_KINDS, kind_absent_by_contract, missing_expected_fields};
 
 use super::position_set::PositionSet;
 
@@ -45,7 +45,8 @@ pub struct ListCounts {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentLists {
-    /// The documents that state one of the kinds a person may write.
+    /// The documents that state one of the kinds a person may write, and those the app cannot read as
+    /// one: left out, a slip in a file would take it from the list and the search that find it.
     pub concepts: PositionSet,
     /// The ontology list; the guides are every other document.
     pub ontology: PositionSet,
@@ -70,6 +71,19 @@ fn listed(row: &DocumentRow) -> Document<'_, Arc<str>> {
     }
 }
 
+/// Whether the file may be a concept the app cannot read: its frontmatter never closes, or it states
+/// a kind that is none of the known ones.
+fn is_unread_concept(row: &DocumentRow) -> bool {
+    let is_kind_unread = || {
+        row.frontmatter.get("kind").is_some_and(|kind| {
+            !kind
+                .as_text()
+                .is_some_and(|kind| KNOWN_KINDS.contains(&trim(kind)))
+        })
+    };
+    !kind_absent_by_contract(&row.slug) && (row.frontmatter_unclosed.is_some() || is_kind_unread())
+}
+
 /// O(notes).
 pub(super) fn document_lists(
     notes: &[Arc<DocumentRow>],
@@ -88,7 +102,11 @@ pub(super) fn document_lists(
         _ => preferred,
     };
     DocumentLists {
-        concepts: PositionSet::of(places().map(|place| folder.is_authorable(place))),
+        concepts: PositionSet::of(
+            places()
+                .zip(notes)
+                .map(|(place, row)| folder.is_authorable(place) || is_unread_concept(row)),
+        ),
         ontology: PositionSet::of(
             places().map(|place| folder.collection(place) == Some(Collection::Ontology)),
         ),
@@ -121,18 +139,25 @@ pub struct MeaningGaps {
     pub domain: PositionSet,
 }
 
-/// O(notes): the definition was judged when each note was read.
+/// O(notes): the definition was judged when each note was read. A header with a line that cannot be
+/// read leaves nothing unsaid: that line is what to put right, and what it holds is not known.
 pub(super) fn meaning_gaps(notes: &[Arc<DocumentRow>]) -> MeaningGaps {
     let lacks_definition = |row: &DocumentRow| {
         let mut findings = row.meaning_findings.iter().flatten();
         findings.any(|code| *code == "definition-missing")
     };
+    let is_read =
+        |row: &DocumentRow| row.diagnostics.is_empty() && row.frontmatter_unclosed.is_none();
     let lacks_domain = |row: &DocumentRow| {
         let kind = trim(row.frontmatter.text("kind").unwrap_or_default());
         missing_expected_fields(kind, &row.frontmatter).contains(&"domain")
     };
     MeaningGaps {
-        definition: PositionSet::of(notes.iter().map(|row| lacks_definition(row))),
-        domain: PositionSet::of(notes.iter().map(|row| lacks_domain(row))),
+        definition: PositionSet::of(
+            notes
+                .iter()
+                .map(|row| is_read(row) && lacks_definition(row)),
+        ),
+        domain: PositionSet::of(notes.iter().map(|row| is_read(row) && lacks_domain(row))),
     }
 }

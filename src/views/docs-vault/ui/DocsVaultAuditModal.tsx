@@ -1,106 +1,72 @@
 import { badgeClass } from "@/shared/ui/badge-class";
 import type { useTranslations } from "use-intl";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Bot, Check, Clipboard, GitCompareArrows, HardDrive, Network } from "lucide-react";
+import { Clipboard, GitCompareArrows, HardDrive, Network, TriangleAlert } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { EXIT_TRANSITION, MOTION, useExitLockout } from "@/shared/motion";
 import { Link } from '@/shared/ui/routing/link';
-import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
-import { CloseButton, controlClass, useToast } from "@/shared/ui";
-import {
-  DOGFOOD_MCP_WALK_CHECK_COUNT,
-  DOGFOOD_MCP_WALK_COMMAND,
-} from "@/entities/knowledge-graph";
+import { CloseButton, controlClass } from "@/shared/ui";
 import type { VaultManifest } from "@/entities/docs-vault";
+import type { ProblemCounts } from "@/shared/lib/open-vault/validation-protocol";
 import type { SkillParityModel, SkillParityRow } from "../lib/agent-files/skill-parity";
 import { walkNoticeLines } from "../lib/vault-walk/walk-notice";
-import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-
-const SOURCE_VAULT_RUNTIME_REPLAY_MARKERS = [
-  "relation_name_parity",
-  "pattern_walk/project_map",
-] as const;
 
 export interface DocsVaultAuditModalProps {
   skillParity?: SkillParityModel | null;
   onCopySkillParityHandoff?: (rows: SkillParityRow[]) => void;
   open: boolean;
   manifest: VaultManifest;
-  nodeCount: number;
-  edgeCount: number;
-  graphAddress: AppAddress;
+  /** The concepts and relations the map draws. */
+  conceptCount: number;
+  relationCount: number;
+  /** Documents whose kind the map does not draw. */
+  offMapCount: number;
+  /** `null` until Rust answers. */
+  problems: ProblemCounts | null;
+  documentAddress: (slug: string) => AppAddress;
   onClose: () => void;
   t: ReturnType<typeof useTranslations<"docsVault">>;
   tSkillParity: ReturnType<typeof useTranslations<"skillParity">>;
 }
 
-/**
- * The docs check modal. The proof markers (`SOURCE_VAULT_RUNTIME_REPLAY_MARKERS`) and the
- * graph-check copy are the agent handoff contract and stay literal. Open state is not persisted.
- */
+/** What the app reads from the open folder, and the documents a person has to correct. Open state is not persisted. */
 export function DocsVaultAuditModal({
   skillParity = null,
   onCopySkillParityHandoff,
   open,
   manifest,
-  nodeCount,
-  edgeCount,
-  graphAddress,
+  conceptCount,
+  relationCount,
+  offMapCount,
+  problems,
+  documentAddress,
   onClose,
   tSkillParity,
   t,
 }: DocsVaultAuditModalProps) {
-  const toast = useToast();
-  const { state: gateCopyState, copy: copyGate } = useCopyFeedback(1500);
-  const copiedGate = gateCopyState === "copied";
   const dialogRef = useDialogFocusTrap<HTMLDivElement>({ open, onEscape: onClose, initialFocus: "first" });
   const { ref: scrimLockoutRef, onAnimationStart: scrimLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
 
   // Inline framer sits outside the global reduced-motion layer, so it branches here.
   const reducedMotion = useReducedMotion();
 
-  const sourceLabel = t("sourceContract.filesLocalValue", { count: manifest.docs.length });
-
   const cells = [
     {
       key: "files",
       icon: HardDrive,
       label: t("sourceContract.filesLabel"),
-      value: sourceLabel,
+      value: t("sourceContract.filesValue", { count: manifest.docs.length }),
       // A limited or skipped walk is said beside the document count, or the count reads as complete.
       body: [t("sourceContract.filesBody"), ...walkNoticeLines(manifest, t)].join(" "),
-      chip: t("sourceContract.filesChip"),
-      address: DESTINATION_ADDRESS.docs,
-      cta: t("sourceContract.filesCta"),
     },
     {
       key: "graph",
       icon: Network,
       label: t("sourceContract.graphLabel"),
-      value: t("sourceContract.graphValue", { nodes: nodeCount, edges: edgeCount }),
-      body: t("sourceContract.graphBody"),
-      chip: t("sourceContract.graphChip"),
-      address: graphAddress,
-      cta: t("sourceContract.graphCta"),
-    },
-    {
-      key: "agent",
-      icon: Bot,
-      label: t("sourceContract.agentLabel"),
-      value: t("sourceContract.agentValue", {
-        count: DOGFOOD_MCP_WALK_CHECK_COUNT,
-      }),
-      body: t("sourceContract.agentBody"),
-      chip: t("sourceContract.agentChip"),
-      address: DESTINATION_ADDRESS.map,
-      cta: t("sourceContract.agentCta"),
-      copyText: DOGFOOD_MCP_WALK_COMMAND,
-      copyCta: t("sourceContract.agentCopyGate"),
-      copyAriaLabel: t("sourceContract.agentCopyGateAriaLabel"),
-      copySuccess: t("sourceContract.agentCopyGateSuccess"),
-      proofMarkers: SOURCE_VAULT_RUNTIME_REPLAY_MARKERS,
+      value: t("sourceContract.graphValue", { nodes: conceptCount, edges: relationCount }),
+      body: [t("sourceContract.graphBody"), ...(offMapCount > 0 ? [t("sourceContract.graphLeftOut", { count: offMapCount })] : [])].join(" "),
     },
   ] as const;
 
@@ -110,11 +76,6 @@ export function DocsVaultAuditModal({
    */
   const skillParityRows = skillParity?.rows ?? [];
   const disagreeing = skillParityRows.filter((row) => row.verdict !== "agreed");
-
-  async function handleCopyGate(text: string, successMessage: string) {
-    const ok = await copyGate(text);
-    toast.show(ok ? successMessage : t("sourceContract.copyFailed"), ok ? "success" : "error");
-  }
 
   return (
     <AnimatePresence>
@@ -176,70 +137,58 @@ export function DocsVaultAuditModal({
               />
             </div>
 
-            {cells.map((cell) => {
-              const Icon = cell.icon;
-              return (
-                <div
-                  key={cell.key}
-                  className="grid items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 grid-cols-[36px_1fr_auto]"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-indigo-line-a20)] bg-[color:var(--color-indigo-a06)] text-[color:var(--color-indigo-pale-a90)]">
-                    <Icon size={14} aria-hidden />
+            {problems && problems.documentsWithErrors > 0 ? (
+              <div
+                data-testid="docs-audit-problems"
+                className="grid items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5 grid-cols-[36px_1fr]"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-amber-source-a35)] bg-[color:var(--color-amber-source-a12)] text-[color:var(--color-amber-source-a90)]">
+                  <TriangleAlert size={ICON_SIZE.md} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <span className="text-label text-[color:var(--color-text-tertiary)]">
+                    {t("sourceContract.problemsLabel")}
                   </span>
-                  <div className="min-w-0">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-pale-a82)]">
-                        {cell.label}
-                      </span>
-                      <span className={badgeClass({ shape: "micro", className: "border border-[color:var(--color-indigo-line-a20)] bg-[color:var(--color-indigo-a06)] font-mono uppercase tracking-[var(--tracking-caps-08)] text-[color:var(--color-text-quaternary)]" })}>
-                        {cell.chip}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
-                      {cell.value}
+                  <p className="mt-0.5 truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
+                    {t("sourceContract.problemsValue", { count: problems.documentsWithErrors })}
+                  </p>
+                  <p className="mt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                    {t("sourceContract.problemsBody")}
+                  </p>
+                  <ul className="mt-1.5 flex flex-col gap-1">
+                    {problems.withErrors.map(({ slug, title }) => (
+                      <li key={slug} className="min-w-0">
+                        <Link
+                          {...documentAddress(slug)}
+                          onClick={onClose}
+                          className={controlClass({ shape: "link", tone: "secondary", className: "max-w-full text-label" })}
+                        >
+                          {title ? <span className="truncate">{title}</span> : null}
+                          <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{slug}.md</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {problems.withErrors.length < problems.documentsWithErrors ? (
+                    <p className="mt-1 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                      {t("sourceContract.problemsMore", { shown: problems.withErrors.length, count: problems.documentsWithErrors })}
                     </p>
-                    <p className="mt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-                      {cell.body}
-                    </p>
-                    {"proofMarkers" in cell ? (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {cell.proofMarkers.map((marker) => (
-                          <span key={marker}
-                            className={badgeClass({ shape: "micro", className: "border border-[color:var(--color-indigo-line-a15)] bg-[color:var(--color-indigo-a06)] font-mono text-[color:var(--color-text-quaternary)]" })}
-                          >
-                            {marker}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="flex min-w-0 flex-wrap gap-1.5 col-span-1 ml-0 flex-col items-end">
-                    <Link
-                      {...cell.address}
-                      className={controlClass({ shape: "chip", size: "sm", tone: "secondary", className: "min-w-0 border-[color:var(--color-divider)] hover:border-[color:var(--color-indigo-line-a40)] hover:text-[color:var(--color-text-primary)]" })}
-                    >
-                      {cell.cta}
-                    </Link>
-                    {"copyText" in cell ? (
-                      <button
-                        type="button"
-                        aria-label={cell.copyAriaLabel}
-                        onClick={() => void handleCopyGate(cell.copyText, cell.copySuccess)}
-                        className={controlClass({
-                          shape: "chip",
-                          size: "sm",
-                          className:
-                            "min-w-0 gap-1 font-mono uppercase tracking-[var(--tracking-caps-08)] hover:border-[color:var(--color-indigo-line-a40)] hover:text-[color:var(--color-text-primary)]",
-                        })}
-                      >
-                        {copiedGate ? <Check size={ICON_SIZE.sm} aria-hidden /> : <Clipboard size={ICON_SIZE.sm} aria-hidden />}
-                        <span className="truncate">{cell.copyCta}</span>
-                      </button>
-                    ) : null}
-                  </div>
+                  ) : null}
                 </div>
-              );
-            })}
+              </div>
+            ) : null}
+            {cells.map(({ key, icon: Icon, label, value, body }) => (
+              <div key={key} className="grid grid-cols-[36px_1fr] items-start gap-3 border-t border-[color:var(--color-divider)] px-4 py-3.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-indigo-line-a20)] bg-[color:var(--color-indigo-a06)] text-[color:var(--color-indigo-pale-a90)]">
+                  <Icon size={ICON_SIZE.md} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <span className="text-label text-[color:var(--color-text-tertiary)]">{label}</span>
+                  <p className="mt-0.5 text-body font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{value}</p>
+                  <p className="mt-0.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{body}</p>
+                </div>
+              </div>
+            ))}
 
             {skillParityRows.length > 0 ? (
               <div

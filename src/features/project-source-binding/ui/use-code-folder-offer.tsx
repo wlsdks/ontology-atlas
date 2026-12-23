@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
-import { Button, PREVIEW_STAGE_LINK_CLASS } from '@/shared/ui';
+import { Button, CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
@@ -112,16 +112,16 @@ export function useCodeFolderOffer({ vaultHandle, projectSlug, docs, nodes, onCo
       pick,
       folder: found ? { name: folderName(found), path: found, testId: 'code-folder-found' } : undefined,
       action: found
-        ? <Button variant="primary" size="lg" disabled={source.busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
+        ? <Button variant="primary" size="lg" busy={source.busy} data-testid="code-folder-use" onClick={() => { void source.runNextAction({ rootPath: found }); }}>
             <FolderCode size={ICON_SIZE.lg} aria-hidden />
             {t('useThis')}
           </Button>
-        : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} disabled={source.busy || !source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
+        : <Button variant="primary" size="lg" className={cn(!source.proposalSettled && 'invisible')} busy={source.busy} disabled={!source.proposalSettled} data-testid="code-folder-pick" onClick={pick}>
             <FolderCode size={ICON_SIZE.lg} aria-hidden />
             {t('connect')}
           </Button>,
       link: found
-        ? <button type="button" className={PREVIEW_STAGE_LINK_CLASS} disabled={source.busy} data-testid="code-folder-pick" onClick={pick}>{t('chooseOther')}</button>
+        ? <button type="button" className={CONNECT_STAGE_LINK_CLASS} disabled={source.busy} data-testid="code-folder-pick" onClick={pick}>{t('chooseOther')}</button>
         : undefined,
       note: source.error
         ? <span role="alert" data-testid="code-folder-error" data-failure-code={source.error} className="text-[color:var(--color-danger-text)]">{t('failed')}</span>

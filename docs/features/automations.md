@@ -12,44 +12,51 @@ routes: [/automations]
 
 A wiki folder's and an organization folder's rail carry an Automations tile; a codebase folder's
 rail, and the rail with no folder open, do not. There the page opens by address, with `g u`, from
-Settings › Folder › Scheduled checks and from a run's doors, and no rail tile is active on it. A
+Settings › Folder › Automations and from a run's doors, and no rail tile is active on it. A
 running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
-The installed app keeps Ontology and Documents in separate tabs. A lane with schedules is one
+The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki and no concept
+opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
 table panel, a run history under it and the three facts after that. Every schedule row has one
 height and never unfolds: the name with its state (Scheduled, Paused, Off on this Mac, Running),
 the cadence with the next run under it, the latest result with its one-sentence summary (cut to
-one line, the full sentence on hover) and its time, and at the right end **Run now** and a `…`
+one line, the full sentence on hover; a run that found no agent says only that) and its time, and at the right end **Run now** and a `…`
 menu holding Edit, Pause or Resume, and Remove. The menu opens above its trigger, right edges
 aligned. Remove asks under the row before it removes, and focus returns to the menu's button
 when the question is cancelled. Pressing a row, or Enter on it, selects it: the run history then
 reads "Run history · <name>", shows only that schedule's runs, and a **Show all** chip clears the
 selection. The row's own buttons never select it. With nothing selected the history shows every
-run of the lane. An empty lane presents one first schedule action. While a lane has no schedule, or the screen cannot hold one yet, the page is
-one stage centred in the window: an artwork of an example schedule (its name marked "e.g. …", with
-the default cadence) drawn as a real row, over a dial whose hand passes the run mark, Moru reading on
-each pass, and a "Waiting for review" tray that takes one proposal per pass up to three and then
-clears; then a title, two sentences (what a schedule leaves behind, and that a check changes
-nothing while a recheck's edits are undone from Run history) and the one action. The scene loops while visible;
-under reduced motion it rests with one proposal waiting. Saving the first schedule fades the stage into the list while the new row
-rises. The new-schedule button keeps its place in the header bar. The header bar starts at the page
+run of the lane. While a lane has no schedule the page
+asks one question, "Choose what to run on a schedule", over a row for each thing the lane can run:
+Recheck concepts whose code changed, Propose one ontology improvement and Check the map by fixed
+rules on Ontology; Check sources against the wiki and Import from a connected service on Documents.
+A row is a button as wide as the page: the block's own name and sentence, and at its right whether a
+run uses an agent and what it changes in the folder, both read from the chain the row starts on.
+With no agent on the computer the rows stay and say "Needs an agent". Outside a Git repository the
+recheck says it works only in one and cannot be pressed. Pressing a row opens the builder on that
+block. There is no other button: **New automation** joins the header bar once one automation
+exists. Saving the first one fades the rows into the list while the new row rises. The header bar starts at the page
 gutter like every destination's; the body wears the 960px column centred at every width, as Agents does.
 Without a folder, the installed app opens a folder in place.
-Cancelling a new schedule, or pressing Escape in the builder, returns to the list without writing
-and returns keyboard focus to the header action in both lanes.
+Cancelling a new schedule, or pressing Escape in the builder, returns without writing, with
+keyboard focus on the row that opened it in an empty lane, else on the header action.
 
 **New automation** and Edit open one builder in place of the list, in the same column: three
 blocks joined left to right, **When → Do → Then**. When is On a schedule; Do is Check sources
 against the wiki, Import from a connected service, Recheck concepts whose code changed,
-Propose one ontology improvement or Check the map by fixed rules; Then is Leave it for review, Write wiki drafts or Mark concepts
-still accurate. Pressing a block shows, at the column's right inset, its settings (cadence,
+Propose one ontology improvement or Check the map by fixed rules; Then is List it in Run history
+(List it in Review after the map check, whose findings go there), Write wiki drafts or Mark
+concepts still accurate. A new automation takes its Do block's name, an import the service's.
+Folders carry the Wiki's words (Wiki pages, Sources), a path only beside a folder inside them.
+Saved answers are not offered, since the Wiki reviews them on their own and a run judges none; a
+stored automation that names them keeps them ticked and the builder says it has no page to check. Pressing a block shows, at the column's right inset, its settings (cadence,
 folders, service with scope and query and the folders an import writes into, concepts per run,
 focus) with **Change block**, or the slot's blocks to pick from; a Then block shows its slot's
 blocks at once. An import saved with several services names each one and lists the extra ones
 read-only, keeping them as saved. The tab picks only the
-default chain: Ontology starts on Propose one ontology improvement → Leave it for review, every
-six hours; Documents on Check sources → Leave it for review, every hour. Under the chain one
+default chain: Ontology starts on Propose one ontology improvement → List it in Run history, every
+six hours; Documents on Check sources → List it in Run history, every hour. Under the chain one
 sentence, **What will happen**, says the cadence, what a run reads and writes and what it never
 writes, with the agent-run cost under it; for a new source check it adds that saving starts a
 run at once, or at its next due time while another run holds the turn. Only six chains save,
@@ -72,7 +79,7 @@ moves to the new version as the save starts, so the old version cannot start a r
 file is written, and it moves back if the save fails. A pass checks the allowance again just
 before its agent turn, and does not start the turn for a version this Mac no longer allows.
 
-A missing schedule file is a valid empty collection and offers the first schedule action.
+A missing schedule file is a valid empty collection and offers the rows of an empty lane.
 Unreadable or malformed files remain protected from overwrite; when Atlas cannot read
 `.ontology-atlas/rounds.json`, as after the folder moved, the screen names that file and asks
 to check the folder is where Atlas opened it, instead of asking for the file to be fixed.
@@ -81,7 +88,8 @@ commits. A link that names a schedule (`?round=<id>`) selects that schedule's ro
 
 A document schedule is a rule the Library keeps on its own while Atlas is open on this Mac:
 what to check, how often, and what it may write. **Pages still match their sources** hashes
-every cited source and runs the page check with no agent turn; when a page went stale it either
+every cited source and runs the page check with no agent turn. Limited to folders, it counts a
+page when the page, or a source it cites, is inside one. When a page went stale it either
 marks it or spends one agent turn redrafting only the stale sources, and the new page waits as
 a draft. **Documents from a service** is one agent turn per pass through one attached connector:
 re-read what the service sent, bring in what is new (capped), and redraft the pages that
@@ -99,7 +107,12 @@ a **Tool activity** button that opens the record in a centred dialog; a long his
 runs at a time with a button for the next ten. The Documents lane draws the ledger of passes on
 a time axis, newest first,
 with columns for time, schedule and result. A held pass is one quiet line; a pass that found a
-stale page, wrote, refused or failed is a card naming its pages, each a press into Wiki; a pass
+stale page, wrote, refused or failed is a card. A stale one leads with the cause: the changed
+source by name, then the pages resting on it, grouped by source when several changed. A page
+opens in the Wiki, a source in the Wiki's Sources. The newest run of a schedule also offers
+**Write again in Wiki**, which opens the Sources overview, where the agent request is. A run
+that found no page to judge says so instead of "No changes", and the run a save starts reads
+"first run after saving", not "run manually". A pass
 in flight stands at the top while it runs. Sleep gaps stay out until the person ticks the
 checkbox that counts them, which appears only when a gap was recorded. Before any document
 pass has run, or with only sleep gaps recorded, nothing is drawn: the schedule list already
@@ -202,7 +215,7 @@ exception above: a folder cannot hand this Mac a schedule that commits. Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
 
-The nightly map check is the chain Check the map by fixed rules → Leave it for review
+The nightly map check is the chain Check the map by fixed rules → List it in Review
 (`src/views/automations/ui/map-check/`). The tool that decides it is Rust's `run_map_check`: fixed
 rules over the concepts, their files and Git, with no agent, no AI and no document write. Picking the
 block on a new automation sets every day at 03:00 unless the cadence was already changed, and
@@ -238,7 +251,7 @@ every schedule above.
 A due check waits while the computer is busy. One due for a day no longer waits for the load, but still
 for the first two minutes after the app opens and while memory is short.
 
-### `/automations` in an organization folder — block automations, read only
+### `/automations` in an organization folder — block automations, not run yet
 
 An organization folder has no code and no ontology for the schedules above to check, so its
 Automations tab is a screen of its own (`src/views/automations/ui/organization/`); every other
@@ -253,13 +266,19 @@ between columns and rows, so a line never crosses a block or a word. A chain wid
 column narrows its blocks until every column is in sight, and scrolls inside its frame, the cut
 side fading, only below the narrowest block; a block grows with the app's text size. Under it one sentence, composed from the
 sentence parts Rust gives, names the start, what is read, each AI step, each way of each branch
-and each thing made or sent, in the person's language. A refused file shows each refusal with
+and each thing made or sent, in the person's language. Beside the file's path, **Open the
+file to edit it** opens it in the document editor, and **Remove** deletes it after a question,
+with Undo while nothing has taken its place; confirming removes only the file as it stood when
+the question opened. The last file added or removed stays undoable on the page after the toast,
+also after leaving, until it is undone, replaced, closed, or its file is no longer what was left. There is no editing of the blocks themselves here
+yet. The chosen automation and the page's place wait for the person's return. A refused file shows each refusal with
 the block and field it names, and its neighbours still draw. A folder with no automation yet
-shows the ready-made one that fits an organization folder (*After a meeting*) drawn large and the
-other five as small chains in cards of one height, each with its sentence and **Add to this
-folder**, which writes that file to `automations/<name>.md`: the page sends only the name and
+shows the six ready-made ones as the same rows an empty lane above shows, each with its sentence
+and, at its right, that it is saved as a plan that does not run yet. Pressing a row writes that file to `automations/<name>.md`: the page sends only the name and
 the app's language, Rust holds the text, and a file already there is kept and the add refused
-with that said beside the button. With the app in Korean the six are the Korean files (titles,
+with that said under the row. The toast after an add offers Undo, which removes the file
+only while it still is what was added, and the new one is chosen. A folder with automations
+keeps the ready-made ones it does not hold under its own list, as small chains. With the app in Korean the six are the Korean files (titles,
 questions, AI step names and instructions in Korean); every other language reads the English
 ones. One line says that Atlas does not run automations yet; there is no Run, switch or
 schedule on this screen.

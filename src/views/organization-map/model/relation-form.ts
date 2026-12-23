@@ -1,4 +1,4 @@
-import { basisReady, dayReady, sentenceReady } from '@/shared/lib/organization/hand-statement';
+import { dayReady, missingBasis, missingSentence, type MissingAnswer } from '@/shared/lib/organization/hand-statement';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 export interface RelationDraft {
@@ -11,9 +11,11 @@ export interface RelationDraft {
   sentence: string;
 }
 
-/** Whether the form can pass the write's own checks, so Add relation is offered only then. */
-export function relationDraftReady(draft: RelationDraft, today: string): boolean {
-  if (draft.option === null || !basisReady(draft.basis, draft.by)) return false;
-  if (draft.basis === 'said' && !dayReady(draft.when, today)) return false;
-  return sentenceReady(draft.sentence);
+/** The first answer the write's own checks would miss, or `null` once Add relation is offered. */
+export function relationDraftMissing(draft: RelationDraft, today: string): MissingAnswer | null {
+  if (draft.option === null) return 'relation';
+  const basis = missingBasis(draft.basis, draft.by);
+  if (basis) return basis;
+  if (draft.basis === 'said' && !dayReady(draft.when, today)) return 'when';
+  return missingSentence(draft.sentence);
 }

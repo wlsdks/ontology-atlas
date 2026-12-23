@@ -46,17 +46,22 @@ export interface TopologyIndexTreeRowProps {
   activeRowId: string | null;
   changedSlugs: ReadonlySet<string>;
   agentAttributedNodeId?: string | null;
+  /** What an agent's work says of a concept, spoken after its name while its mark stands on the map. */
+  agentNotes?: ReadonlyMap<string, string>;
   /**
    * Domain size from the graph BFS census, used instead of the tree walk, which loses multi-parent
    * nodes.
    */
   domainCensus?: ReadonlyMap<string, DomainCensusRow> | null;
-  labels: TopologyIndexTreeRowLabels & { censusConcepts?: string };
-  projectCount?: number | null;
+  labels: TopologyIndexTreeRowLabels;
   query?: string;
   onAddInGroup?: IndexAddConcept;
   addLabels?: IndexAddLabels;
 }
+
+/** One rule for every row's number: the concepts inside it through any number of steps, itself left out. */
+const conceptsInside = (entry: OntologyTreeNode): number =>
+  entry.children.reduce((count, child) => count + 1 + conceptsInside(child), 0);
 
 export function TopologyIndexTreeRow({
   entry,
@@ -71,9 +76,9 @@ export function TopologyIndexTreeRow({
   activeRowId,
   changedSlugs,
   agentAttributedNodeId = null,
+  agentNotes,
   domainCensus = null,
   labels,
-  projectCount = null,
   query,
   onAddInGroup,
   addLabels,
@@ -87,11 +92,11 @@ export function TopologyIndexTreeRow({
   const holdsSelection = selectionHolderId === node.id;
   const fresh = changedSlugs.has(node.id);
   const agentAttributed = agentAttributedNodeId !== null && agentAttributedNodeId === node.id;
+  const agentNote = agentNotes?.get(node.id);
   const eyebrow = useLatinEyebrow("tracking-[var(--tracking-caps-08)]");
   const isDomain = node.kind === "domain";
   const censusRow = domainCensus?.get(node.id) ?? null;
-  const projectCensus = node.kind === "project" && projectCount !== null;
-  const count = projectCensus ? projectCount : censusRow ? censusRow.total : hasChildren ? children.length : null;
+  const count = censusRow ? censusRow.total : hasChildren ? conceptsInside(entry) : null;
   const {
     mounted: branchMounted,
     open: branchOpen,
@@ -177,6 +182,7 @@ export function TopologyIndexTreeRow({
                 {labels.agentBadge}
               </span>
             ) : null}
+            {agentNote ? <span className="sr-only">{agentNote}</span> : null}
             {holdsSelection && labels.holdsSelection ? (
               <span className="sr-only">{labels.holdsSelection}</span>
             ) : null}
@@ -208,9 +214,7 @@ export function TopologyIndexTreeRow({
             // Explains why domain badges sum past the census (multi-membership counts more than
             // once); the scope word leads when present.
             title={
-              projectCensus
-                ? labels.censusConcepts ? `${count} ${labels.censusConcepts}` : undefined
-                : isDomain
+              isDomain
                 ? labels.subtotalTitle
                   ? `${labels.subtotalTitle} ${count} · ${labels.domainCountTitle}`
                   : labels.domainCountTitle
@@ -261,9 +265,9 @@ export function TopologyIndexTreeRow({
               activeRowId={activeRowId}
               changedSlugs={changedSlugs}
               agentAttributedNodeId={agentAttributedNodeId}
+              agentNotes={agentNotes}
               domainCensus={domainCensus}
               labels={labels}
-              projectCount={projectCount}
               query={query}
               onAddInGroup={onAddInGroup}
               addLabels={addLabels}

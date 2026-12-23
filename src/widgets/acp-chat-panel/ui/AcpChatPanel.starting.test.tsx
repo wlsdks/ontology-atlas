@@ -1,5 +1,5 @@
 /**
- * Starting a tool and sending the first request: download progress, the turn stage, held and
+ * Starting a tool and sending the first request: download progress, the conversation's last line, held and
  * opening requests; what a request sends; one adapter per folder and conversation.
  * The fake agent and boot helpers live in `tests/helpers/acp-chat-panel-harness.tsx`.
  */
@@ -18,10 +18,8 @@ import {
   startUserTurn,
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
-import { CELEBRATION_MOTIONS } from '@/shared/ui/marks/moru/moru-rows';
 import { endingLosesWords } from '@/shared/lib/navigation/unsaved-text';
 import { keptPanels } from '../model/kept-panels';
-import { TURN_DONE_HOLD_MS } from './chat-panel/turn/TurnWorkStage';
 import { AcpChatPanel } from './AcpChatPanel';
 
 afterEach(resetPanelHarness);
@@ -120,7 +118,6 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     );
     const waiting = await screen.findByTestId('acp-starting');
     expect(waiting.textContent).toContain('starting.title');
-    expect(screen.getAllByTestId('brand-waiting-mark')).toHaveLength(1);
     // No download, so nothing claims one — and no invented megabytes.
     expect(waiting.textContent).not.toContain('firstRun.title');
     expect(screen.queryByTestId('acp-first-run-progress')).toBeNull();
@@ -128,95 +125,69 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
     expect(screen.queryByTestId('acp-chat-empty')).toBeNull();
   });
 
-  it('shows the turn at work from the send on, names the open call and the reported plan, and keeps one finished row', async () => {
+  it('ends the conversation with one line that says what is happening now, then how long it took', async () => {
     const update = (body: Record<string, unknown>) =>
       act(() => emit({ jsonrpc: '2.0', method: 'session/update', params: { update: body } }));
+    const tail = () => screen.getByTestId('acp-turn-tail');
     await bootSession();
+    expect(screen.queryByTestId('acp-turn-tail')).toBeNull();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'First question' } });
     expect(endingLosesWords(), 'an unsent message is lost with the app').toBe(true);
     fireEvent.click(screen.getByTestId('acp-chat-send'));
     expect(endingLosesWords()).toBe(false);
-    const stage = await screen.findByTestId('acp-turn-work');
-    expect(stage).toHaveAttribute('data-work-kind', 'thinking');
-    expect(within(stage).getAllByTestId('moru-floor-cell')).toHaveLength(1);
-    expect(within(stage).getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+    await waitFor(() => expect(tail()).toHaveTextContent('work.thinking'));
 
+    // An open call is the live line itself, so the tail gives way and never moves.
     update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'mcp__atlas-vault__read_source', kind: 'read', status: 'in_progress', rawInput: { path: 'src/app/page.tsx' } });
-    await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-kind', 'reading'));
-    expect(screen.getByTestId('acp-turn-work-now')).toHaveTextContent('tool.readSource');
-    expect(screen.getByTestId('acp-turn-work-detail')).toHaveTextContent('page.tsx');
-    update({
-      sessionUpdate: 'plan',
-      entries: [
-        { content: 'Read the code', priority: 'high', status: 'completed' },
-        { content: 'Record the paths', priority: 'high', status: 'pending' },
-      ],
-    });
-    await waitFor(() =>
-      expect(within(screen.getByTestId('acp-turn-work')).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50'),
-    );
-
-    // Answer text does not end the work: the turn is still running.
+    await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'blank'));
     update({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed' });
+    update({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: '**Comparing the domains**' } });
+    await waitFor(() => expect(tail()).toHaveTextContent('Comparing the domains'));
     update({ sessionUpdate: 'agent_message_chunk', content: { text: 'Here is the answer.' } });
-    await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-kind', 'answering'));
+    await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'blank'));
     act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
-    await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-phase', 'done'));
-    expect(CELEBRATION_MOTIONS).toContain(screen.getByTestId('moru-floor-cell').getAttribute('data-moru-motion'));
+    await waitFor(() => expect(tail()).toHaveTextContent('work.took'));
+    expect(within(tail()).getByTestId('acp-chat-turn-thoughts')).toBeInTheDocument();
 
-    // The next turn takes the row back to work; a permission request and Stop both clear it.
+    // The next turn takes the line back; a card and Stop both blank it.
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Second question' } });
     fireEvent.click(screen.getByTestId('acp-chat-send'));
-    await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-phase', 'working'));
+    await waitFor(() => expect(tail()).toHaveTextContent('work.thinking'));
     act(() => emit(permissionRequest('/somewhere/else.md')));
     await screen.findByTestId('acp-permission-card');
-    await waitFor(() => expect(screen.queryByTestId('acp-turn-work')).toBeNull());
+    expect(tail()).toHaveAttribute('data-tail', 'blank');
     fireEvent.click(screen.getByTestId('acp-permission-reject'));
-    await screen.findByTestId('acp-turn-work');
+    await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'live'));
     fireEvent.click(screen.getByTestId('acp-chat-stop'));
-    await waitFor(() => expect(screen.queryByTestId('acp-turn-work')).toBeNull());
+    await waitFor(() => expect(tail()).toHaveAttribute('data-tail', 'blank'));
     // The adapter has not acknowledged Stop; the UI does not fabricate a terminal state.
     expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking');
     act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    expect(screen.queryByTestId('acp-turn-work')).toBeNull();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Third question' } });
-    fireEvent.click(screen.getByTestId('acp-chat-send'));
-    await screen.findByTestId('acp-turn-work');
+    await waitFor(() => expect(within(tail()).getByRole('status')).toHaveTextContent('stoppedBeforeAnswer'));
+    expect(screen.queryByTestId('acp-turn-took')).toBeNull();
   });
 
-  it('reads as thinking again once the agent said a sentence and went quiet', async () => {
+  it('says it is thinking again once the agent said a sentence and went quiet', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       await bootSession();
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Question' } });
-      fireEvent.click(screen.getByTestId('acp-chat-send'));
-      await screen.findByTestId('acp-turn-work');
+      await startUserTurn('Question');
       act(() => emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { text: 'I will read the map first.' } } } }));
-      await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-kind', 'answering'));
+      await waitFor(() => expect(screen.getByTestId('acp-turn-tail')).toHaveAttribute('data-tail', 'blank'));
       await vi.advanceTimersByTimeAsync(5_000);
-      await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-kind', 'thinking'));
+      await waitFor(() => expect(screen.getByTestId('acp-turn-tail')).toHaveAttribute('data-tail', 'live'));
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('folds the finished stage away after its dance', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      await bootSession();
-      expect(screen.queryByTestId('acp-turn-work')).toBeNull();
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Question' } });
-      fireEvent.click(screen.getByTestId('acp-chat-send'));
-      await screen.findByTestId('acp-turn-work');
-      act(() => emit({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { text: 'Answer.' } } } }));
-      act(() => replyTo('session/prompt', { stopReason: 'end_turn' }));
-      await waitFor(() => expect(screen.getByTestId('acp-turn-work')).toHaveAttribute('data-work-phase', 'done'));
-      await vi.advanceTimersByTimeAsync(TURN_DONE_HOLD_MS + 1_000);
-      await waitFor(() => expect(screen.queryByTestId('acp-turn-work')).toBeNull());
-    } finally {
-      vi.useRealTimers();
-    }
+  it('announces the state word alone, never the time that ticks beside it', async () => {
+    await bootSession();
+    await startUserTurn('Question');
+    const elapsed = await screen.findByTestId('acp-turn-elapsed');
+    expect(elapsed.closest('[aria-live]')).toBeNull();
+    expect(screen.getByText('status.thinking').closest('[aria-live]')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByTestId('acp-turn-tail').closest('[aria-live]')).toBeNull();
   });
 
   it('holds a request pressed while the agent starts, shows it, and sends it once when ready', async () => {
@@ -367,7 +338,6 @@ describe('first download: a starting indicator alone is not enough (2026-08-19)'
   it('the waiting indicator disappears when ready', async () => {
     await bootSession();
     expect(screen.queryByTestId('acp-starting')).toBeNull();
-    expect(screen.queryByTestId('brand-waiting-mark')).toBeNull();
   });
 
   /* A door's first turn waits for `ready`: a prompt sent into a starting session is swallowed. */
@@ -487,13 +457,13 @@ it('shows only live agent-reported plan counts and labels denominator changes',a
  await bootSession();
  const entry=(status='pending')=>({content:'Read a current condition.',priority:'high',status});
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed')]}}});
- expect(screen.queryByTestId('acp-reported-plan')).toBeNull();
+ expect(screen.queryByTestId('acp-turn-progress')).toBeNull();
  await startUserTurn('Investigate this question.');
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed'),entry(),entry()]}}});
- await waitFor(()=>expect(screen.getByTestId('acp-reported-plan')).toHaveTextContent('"done":1,"total":3'));
+ await waitFor(()=>expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('"done":1,"total":3'));
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed'),entry('completed')]}}});
- await waitFor(()=>expect(screen.getByTestId('acp-reported-plan')).toHaveTextContent('continuation.replanned'));
- expect(screen.getByTestId('acp-reported-plan')).toHaveTextContent('"done":2,"total":2');
+ await waitFor(()=>expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('continuation.replanned'));
+ expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('"done":2,"total":2');
 });
 
 /* What goes to the agent: a seated request, a typed sentence and a suggestion row. */
@@ -816,5 +786,14 @@ describe('chat panel: the presentation over a finished answer', () => {
     fireEvent.click(screen.getByTestId('acp-presentation-open'));
     fireEvent.click(await screen.findByTestId('acp-presentation-ask'));
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
+  });
+
+  it('gives focus back to its opener after it was read long enough for the opener to leave', async () => {
+    const presentation = await openPresentation();
+    await waitFor(() => expect(presentation).toHaveFocus());
+    await waitFor(() => expect(screen.queryByTestId('acp-presentation-open')).toBeNull());
+
+    fireEvent.keyDown(presentation, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus());
   });
 });

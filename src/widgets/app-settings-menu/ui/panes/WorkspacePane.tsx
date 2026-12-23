@@ -5,11 +5,13 @@ import { useTranslations } from 'use-intl';
 import { Link } from '@/shared/ui/routing/link';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { createVaultFileRoundStore } from '@/entities/library-round';
+import { createVaultFileMapCheckStore, createVaultFileRoundStore } from '@/entities/library-round';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
+import { folderCountsLabel } from '@/features/vault-switch';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
+import { listAutomations } from '@/shared/lib/automations/tauri-automations';
 import { cn } from '@/shared/lib/cn';
 import { createVaultFileProjectSourceStore } from '@/shared/lib/project-source/project-source-store';
 import { gitStatus, type GitStatusResult } from '@/shared/lib/git/tauri-git';
@@ -55,9 +57,26 @@ const wasRead = (status: 'ok' | 'missing' | 'malformed' | 'unavailable' | 'newer
 
 const NOTHING_READ: Kept = { rounds: null, projectSources: null, git: null };
 
+/** Every automation the Automations screen lists for the folder: an organization folder keeps files of its own, any other its schedules. */
+async function readAutomations(
+  handle: FileSystemDirectoryHandle,
+  root: string | null,
+  organization: boolean,
+): Promise<{ count: number; paused: number } | 'failed'> {
+  if (organization) {
+    const listing = root ? await listAutomations(root, 'organization') : null;
+    return listing ? { count: listing.automations.length + listing.notListed, paused: 0 } : 'failed';
+  }
+  const [rounds, mapChecks] = await Promise.all([createVaultFileRoundStore(handle).read(), createVaultFileMapCheckStore(handle).read()]);
+  if (!wasRead(rounds.status) || !wasRead(mapChecks.status)) return 'failed';
+  const schedules = [...rounds.state.rounds, ...mapChecks.state.rounds];
+  return { count: schedules.length, paused: schedules.filter(({ enabled }) => !enabled).length };
+}
+
 function useKeptInFolder(
   handle: FileSystemDirectoryHandle | null,
   root: string | null,
+  organization: boolean,
 ): Kept {
   const [kept, setKept] = useState<{ handle: FileSystemDirectoryHandle; value: Kept } | null>(null);
   useEffect(() => {
@@ -74,16 +93,9 @@ function useKeptInFolder(
       .read()
       .then((result) => merge({ projectSources: wasRead(result.status) ? result.bindings.length : 'failed' }))
       .catch(() => merge({ projectSources: 'failed' }));
-    void createVaultFileRoundStore(handle)
-      .read()
-      .then(({ status, state }) =>
-        merge({
-          rounds: wasRead(status)
-            ? { count: state.rounds.length, paused: state.rounds.filter((round) => !round.enabled).length }
-            : 'failed',
-        }),
-      )
-      .catch(() => merge({ rounds: 'failed' }));
+    void readAutomations(handle, root, organization)
+      .catch(() => 'failed' as const)
+      .then((rounds) => merge({ rounds }));
     if (root) {
       void gitStatus(root)
         .then((status) => merge({ git: status && status.initialized ? status : 'none' }))
@@ -92,7 +104,7 @@ function useKeptInFolder(
     return () => {
       cancelled = true;
     };
-  }, [handle, root]);
+  }, [handle, organization, root]);
   return kept && kept.handle === handle ? kept.value : NOTHING_READ;
 }
 
@@ -105,6 +117,7 @@ export function WorkspacePane({
 }) {
   const t = useTranslations('settingsFolder');
   const tNav = useTranslations('nav');
+  const tSwitch = useTranslations('vaultSwitch');
   const tPicker = useTranslations('featuresMisc.localVaultPicker');
   const toast = useToast();
   const revealFailure = useRevealFailure();
@@ -127,7 +140,6 @@ export function WorkspacePane({
   const validation = isLoaded ? problemCaptionCounts(problems) : null;
 
   const connectors = useVaultConnectors(loadedHandle);
-  const kept = useKeptInFolder(loadedHandle, vaultRootPath);
 
   const vaultAddress = DESTINATION_ADDRESS.docs;
   const handleVaultNavigate = (event: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -145,6 +157,14 @@ export function WorkspacePane({
   };
 
   const contents = contentsOfFolder(localVault.manifest);
+  const kept = useKeptInFolder(loadedHandle, vaultRootPath, contents.folderKind === 'fde');
+  // The folder lists' own words, so one folder reads the same number here and on the start screen.
+  const counts = folderCountsLabel(
+    contents.folderKind === 'fde'
+      ? { ...contents, organization: { documents: contents.organizationDocumentCount, sources: contents.sourceCount } }
+      : contents,
+    tSwitch,
+  );
   const folderCaption =
     localVault.status === 'error'
       ? localVault.errorCode === 'grant-needed'
@@ -161,12 +181,11 @@ export function WorkspacePane({
         : isLoaded
           ? validation
             ? t('folderDocCountIssues', {
-                docs: contents.docCount,
-                concepts: contents.conceptCount,
+                counts,
                 errors: validation.errorCount,
                 warnings: validation.warningCount,
               })
-            : t('folderDocCount', { docs: contents.docCount, concepts: contents.conceptCount })
+            : counts
           : undefined;
 
   const reading = t('kept.reading');
@@ -213,8 +232,6 @@ export function WorkspacePane({
   return (
     <div className="grid min-w-0 gap-4" data-testid="app-settings-workspace-pane">
       <SettingsGroup>
-        <VaultShapeSettings />
-        <OntologyResetSettings />
         <SettingsRow
           testId="app-settings-workspace-folder"
           settingId="folder"
@@ -256,12 +273,13 @@ export function WorkspacePane({
               ) : (
                 <Chip
                   size="lg"
-                  tone="accent"
+                  tone="strong"
                   hoverSurface="lift"
+                  hoverBorder="strong"
                   onClick={() => void open()}
                   disabled={vaultBusy}
                   data-testid="app-settings-open-folder"
-                  className="shrink-0 border-[color:var(--color-indigo-line-a32)]"
+                  className="shrink-0 border-[color:var(--color-border-soft)]"
                 >
                   {vaultBusy
                     ? t('folderOpening')
@@ -364,6 +382,7 @@ export function WorkspacePane({
               </div>
             ))
           : null}
+        <VaultShapeSettings />
         <SettingsRow
           testId="app-settings-vault-docs"
           settingId="folder-documents"
@@ -393,24 +412,33 @@ export function WorkspacePane({
               testId="app-settings-block-import"
               settingId="folder-import"
               label={trigger.label}
-              caption={trigger.status ?? trigger.caption}
-              captionTone={trigger.statusKind === 'error' ? 'danger' : 'neutral'}
+              caption={trigger.error ?? trigger.imported?.status ?? trigger.caption}
+              captionTone={trigger.error ? 'danger' : 'neutral'}
               control={
-                <Chip
-                  size="lg"
-                  tone="secondary"
-                  data-testid="block-import-open"
-                  onClick={trigger.onPick}
-                  disabled={trigger.disabled}
-                  title={trigger.title}
-                  className={DETAIL_TOGGLE_CHIP}
-                >
-                  {trigger.action}
-                </Chip>
+                <>
+                  {trigger.imported ? (
+                    <Chip size="lg" tone="secondary" data-testid="block-import-undo" onClick={trigger.imported.onUndo} className={DETAIL_TOGGLE_CHIP}>
+                      {trigger.imported.undoLabel}
+                    </Chip>
+                  ) : null}
+                  <Chip
+                    size="lg"
+                    tone="secondary"
+                    data-testid="block-import-open"
+                    onClick={trigger.onPick}
+                    disabled={trigger.disabled}
+                    title={trigger.title}
+                    className={DETAIL_TOGGLE_CHIP}
+                  >
+                    {trigger.action}
+                  </Chip>
+                </>
               }
             />
           )}
         />
+        {/* Last: the one row that takes something away. */}
+        <OntologyResetSettings />
       </SettingsGroup>
 
       {vaultRootPath ? <MeaningSearchSettings rootPath={vaultRootPath} /> : null}

@@ -17,7 +17,6 @@ export function usePermissionAnswer(reviewStateKey: string) {
   const failed = outcome === 'failed';
   const settled = outcome === 'done';
   const [receiptKey, setReceiptKey] = useState<string | null>(null);
-  const [answerInReach, setAnswerInReach] = useState<'allow' | 'reject' | null>(null);
   const receiptReady = settled && receiptKey === reviewStateKey;
   useEffect(() => {
     if (!settled) return;
@@ -37,5 +36,5 @@ export function usePermissionAnswer(reviewStateKey: string) {
   };
   const showReceipt = () => setReceiptKey(reviewStateKey);
 
-  return { answered, outcome, failed, settled, receiptReady, showReceipt, answerInReach, setAnswerInReach, answerWith };
+  return { answered, outcome, failed, settled, receiptReady, showReceipt, answerWith };
 }

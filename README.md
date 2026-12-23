@@ -79,7 +79,7 @@ Also in a code folder:
 - **Review**’s Unverified tab gathers every open question the concept documents record; your agent settles what the code can answer, and the rest waits for you. [Unverified](docs/features/unknowns.md)
 - **Agent setup** connects coding agents over MCP, and holds the app's own chat and the models you set up. [Agent setup](docs/features/agents.md)
 - **Fill in the code features missing from the map** sends your agent request after request until the features found in the code are on the map, or you stop it.
-- **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Scheduled checks**. [Automations](docs/features/automations.md)
+- **Automations** runs checks on a schedule and shows what each run found; open it from **Settings** › **Ontology folder** › **Automations**. [Automations](docs/features/automations.md)
 - **Harness** also has **Improve**, up to three proposed notes from how your Claude Code sessions went, and **Conflicts**, branches in your worktrees that will collide. Both run on macOS. [Harness](docs/features/harness.md)
 - **Search by meaning** in the Wiki finds passages in other words or another language, with a model on your computer; it is off until you set it up. [Wiki](docs/features/library/workspace.md)
 - **Needs you** lists what only you decide in one place: an agent stopped on a permission, a Claude Code session waiting, and open decisions; each row opens where it is decided. Press `g` then `y`. [Needs you](docs/features/for-you.md)

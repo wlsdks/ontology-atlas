@@ -55,7 +55,7 @@ export function ReportLeftOut({ leftOut }: { leftOut: LeftOutCounts }) {
         >
           {t('report.leftOut.questions', { count: leftOut.openQuestions })}
         </LeftOutRow>
-        <LeftOutRow kind="measures" count={leftOut.measuresWithoutValue} mark={<VerdictMark kind="no-readings" word={false} />}>
+        <LeftOutRow kind="measures" count={leftOut.measuresWithoutValue} mark={<VerdictMark kind="no-readings" />}>
           {t('report.leftOut.measures', { count: leftOut.measuresWithoutValue })}
         </LeftOutRow>
         <LeftOutRow kind="readings" count={leftOut.readings} mark={<NotebookPen size={14} strokeWidth={1.75} className="text-[color:var(--color-text-tertiary)]" />}>

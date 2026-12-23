@@ -89,6 +89,16 @@ function isTooltip(domElement: Element): boolean {
 }
 
 /**
+ * A menu or popover floats over the map until it closes, and nothing measures again when it does:
+ * counted once, its box held names off a side of the map that was already free. The inspector is a
+ * popover too, but declares itself a side panel.
+ */
+function floatsOverMap(domElement: Element): boolean {
+  const surface = domElement.closest('[data-transient-surface="menu"], [data-transient-surface="anchored"]');
+  return surface !== null && surface.closest('[data-topology-camera-obstacle="side-panel"]') === null;
+}
+
+/**
  * Hidden while the canvas is not. The shell prepares the next screen whole in a slot hidden from
  * readers, so a map measuring there counts the panels it will arrive with.
  */
@@ -97,10 +107,34 @@ function isHiddenBeside(canvas: Element, domElement: Element): boolean {
   return hidden !== null && !hidden.contains(canvas);
 }
 
+const clips = (overflow: string) => overflow === 'hidden' || overflow === 'clip' || overflow === 'auto' || overflow === 'scroll';
+
+/**
+ * What of a box its clipping ancestors leave on screen. The chat's dock folds by narrowing a frame
+ * round a panel of fixed width: measured whole, the hidden panel covered the map it had just given
+ * back, and the map stayed fitted to a stamp beside nothing. O(depth).
+ */
+function shownRect(domElement: Element, box: DOMRect): Rect | null {
+  let { left, top, right: end, bottom: foot } = box;
+  let position = getComputedStyle(domElement).position;
+  for (let parent = domElement.parentElement; parent && position !== 'fixed'; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (position === 'absolute' && style.position === 'static') continue;
+    if (clips(style.overflowX) || clips(style.overflowY)) {
+      const frame = parent.getBoundingClientRect();
+      if (clips(style.overflowX)) [left, end] = [Math.max(left, frame.left), Math.min(end, frame.right)];
+      if (clips(style.overflowY)) [top, foot] = [Math.max(top, frame.top), Math.min(foot, frame.bottom)];
+      if (end <= left || foot <= top) return null;
+    }
+    position = style.position;
+  }
+  return { x: left, y: top, width: end - left, height: foot - top };
+}
+
 /**
  * Measures from the DOM what covers the canvas. Hidden, zero-size, near-transparent, collapsed
  * or `aria-hidden` boxes are skipped, as are the canvas's ancestors and descendants. A modal is
- * not a panel, nor is a tooltip; `data-topology-camera-obstacle="none"` opts a non-modal
+ * not a panel, nor is a tooltip, a menu or a popover; `data-topology-camera-obstacle="none"` opts a non-modal
  * transient surface out.
  */
 export function collectCanvasObstacles(
@@ -123,7 +157,7 @@ export function collectCanvasObstacles(
     if (domElement.closest('.sr-only')) continue;
     if (isHiddenBeside(canvas, domElement)) continue;
     if (domElement.closest('[aria-modal="true"], [data-topology-camera-obstacle="none"]')) continue;
-    if (isTooltip(domElement)) continue;
+    if (isTooltip(domElement) || floatsOverMap(domElement)) continue;
     const style = getComputedStyle(domElement);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     if (Number(style.opacity) < 0.05) continue;
@@ -132,11 +166,12 @@ export function collectCanvasObstacles(
     if (out.some((r) => (!cameraObstacle || r.cameraObstacle === cameraObstacle) && r.x <= box.x && r.y <= box.y && r.x + r.width >= box.right && r.y + r.height >= box.bottom)) {
       continue;
     }
+    const shown = shownRect(domElement, box);
+    if (shown === null || shown.x + shown.width <= canvasRect.x || shown.x >= canvasRect.x + canvasRect.width) continue;
+    if (shown.y + shown.height <= canvasRect.y || shown.y >= canvasRect.y + canvasRect.height) continue;
+    if (shown.width < MIN_SIDE || shown.height < MIN_SIDE) continue;
     out.push({
-      x: box.x,
-      y: box.y,
-      width: box.width,
-      height: box.height,
+      ...shown,
       ...(cameraObstacle ? { cameraObstacle } : {}),
     });
   }

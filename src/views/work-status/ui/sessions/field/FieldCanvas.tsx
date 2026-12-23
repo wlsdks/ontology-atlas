@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { createFrameLoop, frameTween } from '@/shared/lib/scheduling/frame-loop';
+import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import { MOTION } from '@/shared/motion';
 
 import type { FieldGeometry } from './field-geometry';
@@ -10,7 +10,6 @@ import { nextGlowAtMs, risenWith, type Risen } from './field-glow';
 import { onlyOf, type Mark } from './field-marks';
 import { clearedContext, paintGround, paintLights, readInks, type FieldInks } from './field-paint';
 
-const QUIET_MS = MOTION.settle.duration * 1000;
 const FILTER_MS = MOTION.base.duration * 1000;
 
 const subscribeScreen = (listener: () => void) => {
@@ -51,24 +50,12 @@ export function FieldCanvas({ field, width, height, marks, isUnlit, only, isDimm
   }, []);
 
   const shown = useMemo(() => onlyOf(marks, only), [marks, only]);
-  const awake = useMemo(() => [...new Set(shown.map(mark => field.home[mark.dot]!))].sort((a, b) => a - b).join(), [shown, field]);
 
-  const stood = useRef<{ field: FieldGeometry; quiet: Float32Array } | null>(null);
   useLayoutEffect(() => {
-    if (!inks) return undefined;
-    const isAwake = new Set(awake.split(',').filter(Boolean).map(Number));
-    const target = Float32Array.from(field.plates, (_, plate) => (isAwake.has(plate) ? 0 : 1));
-    const from = stood.current?.field === field ? stood.current.quiet : target;
-    const paint = (turned: number) => {
-      const quiet = target.map((end, plate) => from[plate]! + (end - from[plate]!) * turned);
-      stood.current = { field, quiet };
-      const context = clearedContext(ground.current!, width, height);
-      if (context) paintGround(context, field, inks, quiet);
-    };
-    const isMoving = !still && from.some((value, plate) => value !== target[plate]);
-    paint(isMoving ? 0 : 1);
-    return isMoving ? frameTween(QUIET_MS, paint) : undefined;
-  }, [inks, field, width, height, awake, still, pixelRatio]);
+    if (!inks) return;
+    const context = clearedContext(ground.current!, width, height);
+    if (context) paintGround(context, field, inks);
+  }, [inks, field, width, height, pixelRatio]);
 
   const lit = useRef<{ generation: number; risen: Risen; shown: readonly Mark[]; only: string | null } | null>(null);
   useLayoutEffect(() => {

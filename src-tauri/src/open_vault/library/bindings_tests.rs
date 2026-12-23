@@ -5,12 +5,13 @@
 use std::path::Path;
 
 use folder_answers::library::{
-    AlikeFolders, CheckFinding, CheckFindingCode, LibraryPage, LibraryQuestion, LibraryReader,
-    LibraryReply, LibraryRows, LibrarySource, LibraryWriteUp, MeasuredSource, PageVerdict,
-    PickedGroups, RoundCheck, RoundScope, SourceCompileState, SourceProgress, SourceProgressPoint,
-    SourceProgressUnit, SourcesByState, SourcesTable, TableAsked, TableColumn, TableGrouping,
-    TablePick, TableRow, TableRowKind, TableSort, WikiColumn, WikiRow, WikiRowGroup, WikiRowReason,
-    WriteUpFreshness, ZoneOffset,
+    AlikeFolders, AnswerHistoryProblem, AnswerStanding, CheckFinding, CheckFindingCode, CitedPlace,
+    CitingPage, LibraryPage, LibraryQuestion, LibraryReader, LibraryReply, LibraryRows,
+    LibrarySource, LibraryWriteUp, MeasuredSource, PageVerdict, PickedGroups, RoundCheck,
+    RoundScope, SourceCompileState, SourceProgress, SourceProgressPoint, SourceProgressUnit,
+    SourcesByState, SourcesTable, TableAsked, TableColumn, TableGrouping, TablePick, TableRow,
+    TableRowKind, TableSort, WikiColumn, WikiRow, WikiRowGroup, WikiRowReason, WriteUpFreshness,
+    ZoneOffset,
 };
 use ts_rs::{Config, TS};
 
@@ -52,6 +53,8 @@ fn generated_bindings() -> String {
         declaration::<LibraryWriteUp>(&config),
         declaration::<WriteUpFreshness>(&config),
         declaration::<LibraryPage>(&config),
+        declaration::<AnswerStanding>(&config),
+        declaration::<AnswerHistoryProblem>(&config),
         declaration::<PageVerdict>(&config),
         declaration::<SourceProgress>(&config),
         declaration::<SourcesByState>(&config),
@@ -61,6 +64,8 @@ fn generated_bindings() -> String {
         declaration::<WikiRowGroup>(&config),
         declaration::<WikiRow>(&config),
         declaration::<WikiRowReason>(&config),
+        declaration::<CitedPlace>(&config),
+        declaration::<CitingPage>(&config),
         declaration::<SourcesTable>(&config),
         declaration::<TableRow>(&config),
         declaration::<TableRowKind>(&config),

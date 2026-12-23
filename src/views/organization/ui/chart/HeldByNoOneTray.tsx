@@ -10,17 +10,18 @@ import { MARK } from './HoldingMarks';
 
 /**
  * The tray: decisions nobody stands as deciding, systems nobody stands as owning, work nobody is
- * said to do, each a dotted mark by its short name under the count. One tab stop.
+ * said to do, each a dotted mark by its short name under the count. A second tray of the same shape holds those
+ * whose holder's file could not be read. One tab stop.
  */
-export function HeldByNoOneTray({ holdings }: { holdings: readonly ChartHolding[] }) {
+export function HeldByNoOneTray({ title, holdings }: { title: string; holdings: readonly ChartHolding[] }) {
   const t = useTranslations('organization');
   const { light, press } = useChartPress();
   if (holdings.length === 0) return null;
   return (
-    <div role="group" aria-label={t('chart.heldByNoOne')} data-chart-region="tray" data-testid="organization-chart-tray" className="flex min-w-0 flex-col gap-2 rounded-panel border border-dashed border-[color:var(--color-text-quaternary)] p-3">
+    <div role="group" aria-label={title} data-chart-region="tray" data-testid="organization-chart-tray" className="flex min-w-0 flex-col gap-2 rounded-panel border border-dashed border-[color:var(--color-text-quaternary)] p-3">
       {/* Framed and titled like "Not placed" beside it, so the count reads as this group's and not a stray number. */}
       <p className="flex items-baseline gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-        {t('chart.heldByNoOne')}
+        {title}
         <span className="tabular-nums text-[color:var(--color-text-secondary)]">{holdings.length}</span>
       </p>
       <span className="flex min-w-0 flex-wrap content-start items-center gap-1.5">

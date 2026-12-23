@@ -9,6 +9,10 @@ import type {
 import type { FixAgentStart } from "../../src/shared/lib/agent-chat/tauri-acp";
 import type { CheckPrepared, FixStarted } from "../../src/shared/lib/workarounds/tauri-workarounds";
 
+/** The count names a capability by its document, as Rust does; the map draws it under its own id. */
+export const documentOfNode = (id: string) => id.replace(/^capability:/, "capabilities/");
+export const nodeOfDocument = (slug: string) => slug.replace(/^capabilities\//, "capability:");
+
 /**
  * The workarounds lens's commands for a faked app runtime (`src-tauri/src/workarounds.rs`), laid over
  * the runtime `installDesktopRailRuntime` fakes: every other command goes on to it. A count waits

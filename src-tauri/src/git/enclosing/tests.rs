@@ -108,15 +108,19 @@ fn a_binding_file_that_cannot_be_parsed_is_never_guessed_past() {
 }
 
 #[test]
-fn a_folder_deeper_in_the_work_tree_is_not_atlas_made() {
-    let project = Project::with_vault("deeper", &["docs", "atlas"]);
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
-}
-
-#[test]
-fn a_folder_not_named_atlas_is_not_atlas_made() {
-    let project = Project::with_vault("named", &["ontology"]);
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+fn any_folder_inside_a_granted_work_tree_reads_it() {
+    for (label, below) in [
+        ("top", &[] as &[&str]),
+        ("deeper", &["docs", "atlas"]),
+        ("named", &["ontology"]),
+    ] {
+        let project = Project::with_vault(label, below);
+        assert_eq!(
+            enclosing(&project.vault, "storefront"),
+            Enclosing::WorkTree(project.root.clone()),
+            "{label}"
+        );
+    }
 }
 
 #[test]
@@ -293,5 +297,11 @@ fn the_just_start_container_is_never_taken_for_a_project() {
         enclosing_beside(&project.vault, "storefront", Some(&project.root)),
         Enclosing::Nothing,
         "a folder named atlas in ~/Ontology Atlas leaves the container alone"
+    );
+    let tracked = Project::new("container-tracked");
+    assert_eq!(
+        enclosing_beside(&tracked.vault, "storefront", Some(&tracked.root)),
+        Enclosing::Nothing,
+        "nor is a container someone keeps in Git one project's history"
     );
 }

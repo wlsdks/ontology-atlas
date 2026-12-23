@@ -159,9 +159,9 @@
     "sections": {
       "navigation": "탐색",
       "topology": "지도",
-      "searchPalette": "검색 팔레트",
+      "searchPalette": "검색",
       "hubRail": "허브 바",
-      "docsPalette": "온톨로지 문서 · 팔레트"
+      "docsPalette": "온톨로지 문서 · 검색"
     },
     "rows": {
       "walkNeighbors": "이어진 개념으로 이동",
@@ -175,9 +175,9 @@
       "goTo_agents": "에이전트 설정으로",
       "goTo_mcp": "MCP로",
       "goTo_git": "Git으로",
-      "openSearchPalette": "검색 팔레트 열기",
+      "openSearchPalette": "검색 열기",
       "openSettings": "설정 열기",
-      "toggleDocsDrawer": "온톨로지 문서 빠른 보기 열기/닫기 (편집 권한 시)",
+      "toggleDocsDrawer": "온톨로지 문서 빠른 보기 열기·닫기",
       "addConcept": "개념 추가",
       "undoHandChange": "직접 한 마지막 변경 되돌리기",
       "showShortcuts": "키보드 단축키 보기·닫기",
@@ -188,20 +188,20 @@
       "wheelZoom": "확대·축소",
       "keyZoom": "확대 · 축소 한 단계",
       "keyFit": "지도 전체 맞춤",
-      "rightClickContext": "컨텍스트 메뉴: 문서 열기 · 관계 편집 · 프롬프트 복사 · 경로 찾기 · 자세히 보기",
+      "rightClickContext": "메뉴 열기: 문서 열기 · 관계 편집 · 프롬프트 복사 · 경로 찾기 · 자세히 보기",
       "moveBetweenResults": "결과 간 이동",
       "openSelectedResult": "선택한 결과 열기",
       "close": "닫기",
       "prevHub": "이전·다음 허브 선택",
       "firstHub": "첫 허브로",
       "lastHub": "마지막 허브로",
-      "openPaletteSearchCmdTag": "팔레트 열기 (검색 · 명령 · 태그)",
-      "openPaletteAlias": "팔레트 열기 (별명)",
+      "openPaletteSearchCmdTag": "검색 열기 (문서 · 명령 · 태그)",
+      "openPaletteAlias": "검색 열기 (다른 키)",
       "openCommandMode": "명령 열기: 고정, 파일 경로 복사, 이름 바꾸기, 인쇄 등",
-      "openPalette": "팔레트 열기",
-      "queryCommandPrefix": "검색어 앞에 넣어 명령 모드",
-      "queryTagPrefix": "검색어 앞에 넣어 태그 모드",
-      "cyclePaletteMode": "팔레트 내 모드 순환 전환",
+      "openPalette": "검색 열기",
+      "queryCommandPrefix": "맨 앞에 쓰면 명령을 찾아요",
+      "queryTagPrefix": "맨 앞에 쓰면 태그를 찾아요",
+      "cyclePaletteMode": "문서 · 명령 · 태그 사이 전환",
       "moveExecuteClose": "이동 · 실행 · 닫기",
       "scrollHeading": "목차가 현재 소제목을 따라가요",
       "clickToc": "목차·역참조·태그 칩 → 해당 위치로",
@@ -235,7 +235,7 @@
     "scrollRegionLabel": "단축키 목록"
   },
   "hint": {
-    "relayoutLabel": "자동 정렬",
+    "relayoutLabel": "다시 정렬",
     "expandAllAriaLabel": "모든 개념 펼치기",
     "expandAllTitle": "접힌 개념을 모두 펼치고 화면에 맞추기",
     "expandAllLabel": "전체 펼치기",
@@ -258,14 +258,7 @@
     "searchTitle": "개념 검색",
     "searchLabel": "검색",
     "viewLabel": "보기",
-    "viewMenuShape": "지도 모양",
-    "viewMenuSets": "개념 묶음",
-    "viewMenuRecent": "최근 바뀐 개념 밝게",
-    "viewMenuLayout": "배치",
-    "replayLabel": "만들어진 순서 재생",
-    "replayStopLabel": "재생 멈추기",
-    "replayHint": "개념이 생긴 순서대로 다시 그려요",
-    "replayUnavailableHint": "평면 지도에서 재생할 수 있어요",
-    "manageSetsLabel": "개념 묶음 관리…"
+    "viewMenuRecent": "최근 {days, number}일에 바뀐 것 밝게",
+    "manageSetsLabel": "개념 묶음…"
   }
 }

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
 import koMessages from '../../../../../messages/ko.json';
 import type { ProblemCounts } from '@/shared/lib/open-vault/validation-protocol';
+import type { FolderContents } from '@/shared/lib/open-vault/open-vault-protocol';
 import { WorkspacePane } from './WorkspacePane';
 
 const env = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const env = vi.hoisted(() => ({
   push: vi.fn(),
   gitStatus: vi.fn(),
   roundsRead: vi.fn(),
+  mapCheckRead: vi.fn(),
+  listAutomations: vi.fn(),
   sourcesRead: vi.fn(),
   connectors: {
     status: 'ready' as string,
@@ -23,7 +26,7 @@ const env = vi.hoisted(() => ({
 const vault = vi.hoisted(() => ({
   status: 'loaded' as string,
   handle: { name: 'atlas-vault' } as { name: string } | null,
-  manifest: { docs: [] as unknown[] },
+  manifest: { docs: [] } as { docs: unknown[]; contents?: FolderContents },
   recentVaults: [] as { id: string; name: string; desktopRootPath?: string }[],
   errorCode: null as string | null,
   open: vi.fn(),
@@ -41,7 +44,9 @@ vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.conn
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
 vi.mock('@/entities/library-round', () => ({
   createVaultFileRoundStore: () => ({ read: env.roundsRead }),
+  createVaultFileMapCheckStore: () => ({ read: env.mapCheckRead }),
 }));
+vi.mock('@/shared/lib/automations/tauri-automations', () => ({ listAutomations: env.listAutomations }));
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: () => ({ read: env.sourcesRead }),
 }));
@@ -91,6 +96,8 @@ beforeEach(() => {
     status: 'ok',
     state: { rounds: [{ enabled: true }, { enabled: false }, { enabled: true }] },
   });
+  env.mapCheckRead.mockReset().mockResolvedValue({ status: 'missing', state: { rounds: [] } });
+  env.listAutomations.mockReset().mockResolvedValue({ automations: [{}, {}], notListed: 1 });
   env.sourcesRead.mockReset().mockResolvedValue({ status: 'ok', bindings: [{}] });
   env.gitStatus.mockReset().mockResolvedValue({ initialized: true, branch: 'main', hasOrigin: true });
   vault.status = 'loaded';
@@ -129,5 +136,44 @@ describe('the Ontology folder pane', () => {
     expect(await screen.findByTestId('app-settings-recent-vault-forget-failed')).toHaveTextContent(
       'Could not remove older from the list. Try again.',
     );
+  });
+
+  it('counts the scheduled map check among the automations, alone or beside the others', async () => {
+    env.mapCheckRead.mockResolvedValue({ status: 'ok', state: { rounds: [{ enabled: true }] } });
+    env.roundsRead.mockResolvedValue({ status: 'missing', state: { rounds: [] } });
+    mount();
+    expect(await screen.findByText('1 automation')).toBeInTheDocument();
+  });
+
+  it('counts the automations an organization folder keeps, not the schedules of a code folder', async () => {
+    vault.manifest = { docs: [], contents: { folderKind: 'fde', shape: { map: false, wiki: false, organization: true, organizationDocuments: true }, docCount: 1, conceptCount: 0, organizationDocumentCount: 1, sourceCount: 0 } as FolderContents };
+    mount();
+    expect(await screen.findByText('3 automations')).toBeInTheDocument();
+  });
+
+  it('says it could not read the automations when the map check is the unreadable one', async () => {
+    env.mapCheckRead.mockResolvedValue({ status: 'malformed', state: { rounds: [] } });
+    mount();
+    expect(await screen.findByTestId('app-settings-folder-door-schedules')).toHaveTextContent(enMessages.settingsFolder.kept.readFailed);
+  });
+
+  it('counts an organization folder in its documents and sources, as the start screen does', async () => {
+    vault.manifest = {
+      docs: [],
+      contents: {
+        docCount: 65,
+        conceptCount: 0,
+        organizationDocumentCount: 58,
+        sourceCount: 5,
+        folderKind: 'fde',
+        shape: { map: false, wiki: false, organization: true, organizationDocuments: true, sources: false },
+      },
+    };
+    env.connectors.connectors = [];
+    mount();
+    expect(screen.getByTestId('app-settings-workspace-folder')).toHaveTextContent('58 organization documents · 5 sources');
+    expect(screen.getByTestId('app-settings-workspace-folder')).not.toHaveTextContent('65');
+    // The row counts what was added for chats, never the folder's own server in `.mcp.json`.
+    expect(screen.getByTestId('app-settings-folder-door-connectors')).toHaveTextContent(/added for chats in this app.*None added/);
   });
 });

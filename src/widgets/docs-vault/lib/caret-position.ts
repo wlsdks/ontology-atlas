@@ -97,3 +97,12 @@ export function clampMenuToBox({
   const left = Math.max(gap, Math.min(caret.left, box.width - menu.width - gap));
   return { top, left };
 }
+
+/** Scrolls the text so the line `index` stands on is the first one read, or in the middle of the view. */
+export function scrollToOffset(textarea: HTMLTextAreaElement, index: number, at: 'top' | 'middle'): void {
+  const { top, lineHeight } = caretPoint(textarea, index);
+  const above = at === 'top'
+    ? parseFloat(getComputedStyle(textarea).paddingTop) || 0
+    : (textarea.clientHeight - lineHeight) / 2;
+  textarea.scrollTop += top - above;
+}

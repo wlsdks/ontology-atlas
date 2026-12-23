@@ -2,7 +2,7 @@ import { editorHoldsText } from '@/entities/docs-vault';
 import { createFile, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
-import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { folderPathOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { WIKI_DIR } from '@/shared/lib/library/wiki-page-schema';
 
 async function folderOf(vault: FileSystemDirectoryHandle, relPath: string, create: boolean) {
@@ -20,7 +20,7 @@ async function folderOf(vault: FileSystemDirectoryHandle, relPath: string, creat
  * it yet, refused the same way. Folders created on the way stay too.
  */
 export async function deleteWikiFile(vault: FileSystemDirectoryHandle, relPath: string, written: string): Promise<void> {
-  if (editorHoldsText(folderNameOnDisk(vault), relPath)) {
+  if (editorHoldsText(folderPathOnDisk(vault), relPath)) {
     throw new ChangedOnDiskError(relPath, Number.NaN, Number.NaN, `${relPath} has unsaved text in the editor`);
   }
   const { folder, name } = await folderOf(vault, relPath, false);

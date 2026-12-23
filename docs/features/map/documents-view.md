@@ -23,10 +23,19 @@ the map, and from the full detail without its concept). `/library/?tab=ontology`
 `?tab=collections` replace themselves with `/docs/`, keeping every other key and the fragment.
 No node click opens it: the map's compact panel stays the first read.
 
+Concept sets are made, edited and deleted on this page, in the editor the map's list opens
+(2026-12-23). A folder without a set lists six of its concepts, each a button that starts a set from
+it. Delete takes one press and its notice offers Undo for ten seconds, on the map too; Undo returns
+the set to its place in `.ontology-atlas/library-collections.json` and leaves every set changed
+since as it is.
+
 The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
 `domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
-architecture-profile metadata do not make an ordinary file an ontology node. Its tree, search,
-counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
+architecture-profile metadata do not make an ordinary file an ontology node. A file whose
+frontmatter never closes, or whose `kind` is empty or not one of the known ones, stays in the
+list and the search too, outside `wiki/`, `organization/` and `deliverables/`: the app could not
+read which kind was meant. Its tree, search,
+counts, pinned and recent lists, restored tabs (each named in the app's language as it is now), palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 
 `/docs` without a slug, with a missing slug, or with an ontology-node slug opens the concept
@@ -38,7 +47,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)
 
 #### Header (always visible)
-- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which counts the folder's files, concepts and relations. The open folder is named and switched only in the title bar
+- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which names the documents with a problem, each a link to it, counts the folder's files, concepts and relations, and leads to the documents and the map. The open folder is named and switched only in the title bar
 - From `lg`, with the list open, the list's search, order and new tools stand after that button as 36px tiles over the list column; the list starts with its own rows (2026-10-15)
 - Folder management lives in Settings → Ontology folder (B2 2026-07 — the vault tools dropdown was retired)
 - **Palette button** (`⌘K`)
@@ -52,6 +61,9 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Visible when `source=local && (status='error' || status='permission-needed')`
 - Shows error message · "Open picker" button to reauth/re-pick
 - Stops the silent server-fallback that was confusing users
+
+#### When the open folder is gone
+On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands at the open folder's path, moved or deleted while the app runs, a strip under the screen names the folder and offers **Look again** and **Open another folder**. The screen and the words typed in it stay as they were, and a save that fails for it brings no notice beside the strip, which alone says what to do. Atlas looks when the window comes back, once a minute, and after a write that failed; while the folder is gone it looks every five seconds and reads the folder again by itself once it is back.
 
 #### Sidebar (`DocsSidebarBody`, persistent 280px pane on lg+, docs-vault-final spec)
 - One row at the top points at `/library`, where Sources and Wiki went on 2026-09-06.
@@ -72,8 +84,10 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Hamburger button → overlay drawer with the same `DocsSidebarBody` contents
 
 #### Content area
-- **view=doc** (the only view): editor (when editing) or viewer + `DocMetaBar` (word count, reading minutes, tags, updated date) + `DocFrontmatterBlock` (2026-07-18 — renders `kind`/`slug`/`title`/`display_<locale>`/`domain`/`depends_on`/`evidence` directly on the page, only when the doc has a `kind:`; the visible proof that "frontmatter is the graph". In a writable local vault, an inline "Edit kind / domain / title / names" action turns this into a quick-patch: kind/domain are typed `<select>`s, title and one display name per app language (`display_ko`, `display_en`; an emptied name is removed) are inputs, saved through the same conflict-guarded `updateFrontmatter` path the map and other vault writers use — no raw YAML hand-editing for the most-corrected fields. A kind change on a document filed under its old kind's folder moves it into the new kind's folder in the same save, with every referrer rewritten, and says so before Save; the "outside its kind folder" warning carries that move as a one-press remedy. Moved or not, a document that lists it in the list for its old kind (`capabilities:` …) lists it in the list for the new kind instead when its own kind keeps one (spec §5, the same rule as MCP `rename_concept` with `newKind`); the form names each such document and what happens to its list before Save, and a notice names them again after. An entry whose referrer keeps no list for the new kind stays where it was, and that referrer's page flags it — as it flags any entry sitting in a list for another kind. A refused save is said in the form in the reader's language, never the thrown English. A reference the folder has no document for — e.g. after a delete — is marked on its line and named in a warning, as the compiler's `dangling-graph-reference` is) + optional inspector (`DocsVaultDocOutlinePanel`) + bottom **backlinks strip** (2026-07-18, full pane width, dedup'd single source — replaces the earlier duplicate backlinks surfaces)
-- **Reading head** (2026-10-15): the reading column opens with the file's address as a mono eyebrow, then the document's name as the page h1 when the body has no H1 of its own, decided from that body as it paints, so name and body arrive together; the file doors, the preview/edit switch and the sync state stand on that line and end on the column's edge. While the editor holds text the file does not, Preview draws that text and the state reads "Not saved yet" instead of "Synced · local".
+- **view=doc** (the only view): editor (when editing) or the reading column (`ui/document-head/`: head, band, text, end). The head's "{n} properties" opens the properties sheet (`DocFrontmatterBlock`): every frontmatter field, word count, reading minutes, revision, tags and the last edit. In a writable local vault, an inline "Edit kind / domain / title / names" action turns this into a quick-patch: kind/domain are typed `<select>`s, title and one display name per app language (`display_ko`, `display_en`; an emptied name is removed) are inputs, saved through the same conflict-guarded `updateFrontmatter` path the map and other vault writers use — no raw YAML hand-editing for the most-corrected fields. A kind change on a document filed under its old kind's folder moves it into the new kind's folder in the same save, with every referrer rewritten, and says so before Save; the "outside its kind folder" warning carries that move as a one-press remedy. Moved or not, a document that lists it in the list for its old kind (`capabilities:` …) lists it in the list for the new kind instead when its own kind keeps one (spec §5, the same rule as MCP `rename_concept` with `newKind`); the form names each such document and what happens to its list before Save, and a notice names them again after. An entry whose referrer keeps no list for the new kind stays where it was, and that referrer's page flags it — as it flags any entry sitting in a list for another kind. A refused save is said in the form in the reader's language, never the thrown English. A reference the folder has no document for — e.g. after a delete — is marked on its line and named in a warning, as the compiler's `dangling-graph-reference` is) + optional inspector (`DocsVaultDocOutlinePanel`)
+- **Head**: the file's path with Rename, Delete and Edit at its right end; the document's name, which is the text's own first `#` heading and is then not drawn a second time; one line of kind, domain, the day it last changed, its properties and, unless the way back already leads there, "Show on the map". A document off the map says so there, and offers a kind when it has none. Words typed and never saved are drawn in the text, and "You have unsaved text" stands before Edit.
+- **Band**: at most one, over the text. A head that cannot be read names its line and what is wrong with it, shows the line, and "Fix line {n}" opens the editor there with the line selected. Else a question left for a person, with "Mark as decided", which says that it removes the question. Else a text that changed after a person said it was right, with "Still right".
+- **End of the text**: what the text still lacks in one line, what the folder check found, the documents that name this one (three, then the rest on asking), and "Still right" for a reader, or the day someone said so. While the head cannot be read, only the linked documents stand there.
 - **File doors** (2026-09-26): on the reading head in a writable local vault, **Rename** opens a dialog that asks for a new name (not a slug path), shows the address it becomes and how many referrers are rewritten with it, and moves the file keeping its own `slug:` in step (the MCP `rename_concept` rule); text that was typed and not saved goes with it and still saves as an edit of the moved file (`vault_edit_moved_text`); **Delete** opens an alert dialog naming the documents that still point at the file before anything is removed — their references are left in place, as MCP `delete_concept` leaves them with `force`, and flagged on each referrer's page. Both refuse a file changed elsewhere since it was shown (`expectedMtime`). The palette's rename/delete commands open the same dialogs.
 
 #### Unified palette (`⌘K`, `DocsVaultUnifiedPalette`)
@@ -86,13 +100,21 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Doc rows are `<Link>` (⌘-click → new tab)
 
 #### Editor mode (`DocsVaultEditor`, local only)
-- Top bar: slug eyebrow · dirty indicator · saved flash · Preview toggle · Save · Cancel
-- Save contract: `Auto backup` shows whether an unsaved local draft exists; `Final save` shows whether the markdown file on disk still needs the Save button / `⌘S`
+- One bar: the format buttons at the left; at the right one word for how the text stands (Saved, Not saved, Saving, Could not save), Side by side, Close and Save (⌘S), which is off while nothing changed
+- The text stands on the reading column, and opens at its own first line with the caret there
+- The question a document waits on, or the line that could not be read, stays above the text while it is written (`note`, `openAtLine` of `DocsVaultEditor`)
+- Leaving the editor with words not saved and coming back, by a tab, another document or another screen, opens the editor with the caret and the scroll where they were; after a restart the document opens to read
+- Unsaved words are kept by the folder's full path and the file (`documentDraftScope`, the one key Documents, the Wiki and full detail share), so two folders of one name never share them. Words an older version kept by the folder's name alone are taken over only when they were made from exactly the text the file holds here and no other known folder has the name; any other stay in storage and are shown nowhere
+- A save drops only the words it wrote: what was typed while it ran stays, as an edit of the file as saved, though the person has left
+- When the file is deleted or renamed outside while words are held, the editor stays and says the document is no longer in the folder, with **Copy** and **Save as a new document**, which writes the words at the file's old address. A concept that was renamed keeps its `uid:`, so these words get one of their own. Once they are let go of, the screen says the file is missing as it does without them
+- The file's line endings and byte order mark stay as they are: a one-character edit changes one line in Git (`src-tauri/crates/vault-edit/src/text_shape.rs`)
+- The editor's head says **Saved** or **Not saved**: whether the file on disk still needs Save (`⌘S`)
 - Format toolbar: Bold / Italic / Code / H1-3 / Bullet / Numbered / Checkbox / Quote / Link
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
 - Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
-- Inline error red banner on save failure
+- Inline error red banner on save failure; when the operating system refuses the write it names the file that was not saved (the map says why beside its description editor, until the next save)
+- When the saved file's kind or head cannot be read, that line above the text says so and stays until a save mends it
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty
 

@@ -1,5 +1,5 @@
 import type { HarnessReport } from '@/entities/agent-files';
-import { hookFilePattern, SCOPE_NAMES, SCOPE_REACH, type ReachScope, type ScopeReach } from '@/entities/agent-scopes';
+import { hookFilePattern, SCOPE_REACH, type ReachScope, type ScopeReach } from '@/entities/agent-scopes';
 import type {
   HarnessScopes,
   ScopeFile,
@@ -29,7 +29,7 @@ export type WhereCount =
 export interface WhereRow {
   key: string;
   scope: ReachScope;
-  name: string;
+  name: MessageRef;
   reach: ScopeReach;
   picked: boolean;
   /**
@@ -189,13 +189,15 @@ function git(kind: WhereKind, scope: ReachScope, scopes: HarnessScopes | null): 
   return local && (local.tracked || !local.ignored) ? ref('git.localTracked') : ref('git.local');
 }
 
+const capital = (word: string) => `${word[0]!.toUpperCase()}${word.slice(1)}`;
+
 function differs(tool: ScopeTool, kind: WhereKind, scope: ReachScope): Pick<WhereRow, 'differs' | 'differsLabel'> {
   const same = (key: string) => ({ differs: ref(`same.${key}`), differsLabel: 'sameName' as const });
   if (tool === 'claude-code' && kind === 'skills') {
-    return same(`claudeSkills${SCOPE_NAMES[scope]}`);
+    return same(`claudeSkills${capital(scope)}`);
   }
   if (tool === 'claude-code' && kind === 'subagents') {
-    return same(`claudeSubagents${SCOPE_NAMES[scope]}`);
+    return same(`claudeSubagents${capital(scope)}`);
   }
   if (tool === 'codex' && kind === 'skills') return same('codexSkills');
   const plain = (key: string) => ({ differs: ref(`differs.${key}`), differsLabel: 'differs' as const });
@@ -320,7 +322,7 @@ export function whereRows({
   for (const scope of STACKS[tool][kind]) {
     const base = {
       scope,
-      name: SCOPE_NAMES[scope],
+      name: ref(`name.${scope}`),
       reach: SCOPE_REACH[scope],
       caption: caption(tool, kind, scope),
       affects: affects(tool, kind, scope),
@@ -435,14 +437,14 @@ export function projectListed(report: HarnessReport, tool: ScopeTool): ProjectLi
 
 /** The combining rule's message keys for one tool and kind. */
 export function combineKeys(tool: ScopeTool, kind: WhereKind): { lead: string; body: string } {
-  const name = `${tool === 'codex' ? 'codex' : 'claude'}${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+  const name = `${tool === 'codex' ? 'codex' : 'claude'}${capital(kind)}`;
   return { lead: `scopes.combine.${name}.lead`, body: `scopes.combine.${name}.body` };
 }
 
 /** What one kind is, in the tool's words. */
 export function whatKey(tool: ScopeTool, kind: WhereKind): string {
   if (kind === 'subagents' || kind === 'instructions') {
-    return `scopes.what.${tool === 'codex' ? 'codex' : 'claude'}${kind[0]!.toUpperCase()}${kind.slice(1)}`;
+    return `scopes.what.${tool === 'codex' ? 'codex' : 'claude'}${capital(kind)}`;
   }
   return `scopes.what.${kind}`;
 }

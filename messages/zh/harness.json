@@ -119,6 +119,14 @@
     "open": "设置所在位置",
     "title": "{tool} 设置所在位置",
     "toolAria": "代理工具",
+    "name": {
+      "managed": "组织",
+      "system": "系统",
+      "admin": "管理员",
+      "user": "用户",
+      "project": "项目",
+      "local": "本地"
+    },
     "kindsAria": "设置类型",
     "kind": {
       "hooks": "钩子",
@@ -187,22 +195,22 @@
     },
     "differs": {
       "fixed": "你的文件无法覆盖或关闭它。Atlas 只显示，不能修改。",
-      "user": "与 Project 不同，队友不会收到它。与 Local 不同，它也适用于你的其他仓库。",
-      "userCodex": "与 Project 不同，队友不会收到它，而且它也适用于你的其他仓库。",
-      "project": "与 User、Local 不同，在这里修改会改变整个团队的设置。",
-      "projectCodex": "与 User 不同，在这里修改会改变整个团队的设置。",
-      "local": "与 Project 不同，队友看不到它。与 User 不同，它只留在此仓库中。",
+      "user": "与项目不同，队友不会收到它。与本地不同，它也适用于你的其他仓库。",
+      "userCodex": "与项目不同，队友不会收到它，而且它也适用于你的其他仓库。",
+      "project": "与用户、本地不同，在这里修改会改变整个团队的设置。",
+      "projectCodex": "与用户不同，在这里修改会改变整个团队的设置。",
+      "local": "与项目不同，队友看不到它。与用户不同，它只留在此仓库中。",
       "managedInstructions": "它会和你的文件一起被读取。你的文件无法移除或覆盖它。",
-      "picked": "使用此文件夹的会话会把此文件当作 User 读取，以代替 {file}。关闭应用后，它会从此列表中移除。",
-      "home": "使用此文件夹的会话会把此文件当作 User 读取，以代替 {file}。"
+      "picked": "使用此文件夹的会话会把此文件当作用户设置读取，以代替 {file}。关闭应用后，它会从此列表中移除。",
+      "home": "使用此文件夹的会话会把此文件当作用户设置读取，以代替 {file}。"
     },
     "same": {
-      "claudeSkillsManaged": "同名时，它会先于 User 和 Project 的技能被使用。",
-      "claudeSkillsUser": "即使 Project 中有同名技能，也会使用你的 User 技能。你的结果可能与队友不同。",
-      "claudeSkillsProject": "如果 User 中有同名技能，则使用那一个。",
-      "claudeSubagentsManaged": "同名时，它会先于 Project 和 User 的子代理被使用。",
-      "claudeSubagentsUser": "如果 Project 中有同名子代理，则使用那一个。这与技能正好相反。",
-      "claudeSubagentsProject": "即使你的 User 中有同名子代理，也会使用这个 Project 的。",
+      "claudeSkillsManaged": "同名时，它会先于用户和项目的技能被使用。",
+      "claudeSkillsUser": "即使项目中有同名技能，也会使用你的用户技能。你的结果可能与队友不同。",
+      "claudeSkillsProject": "如果用户文件夹中有同名技能，则使用那一个。",
+      "claudeSubagentsManaged": "同名时，它会先于项目和用户的子代理被使用。",
+      "claudeSubagentsUser": "如果项目中有同名子代理，则使用那一个。这与技能正好相反。",
+      "claudeSubagentsProject": "即使你的用户文件夹中有同名子代理，也会使用这个项目的。",
       "codexSkills": "其他文件夹中有同名技能时，两者都会显示。"
     },
     "now": {
@@ -238,7 +246,7 @@
       "localWorktree": "在 linked worktree 中，Claude Code 读取 main checkout 里的这个文件。"
     },
     "another": {
-      "note": "如果会话通过 {variable} 使用其他设置文件夹，请选择该文件夹中的 {fileName}。在关闭应用之前，它会和 User 文件一起显示。",
+      "note": "如果会话通过 {variable} 使用其他设置文件夹，请选择该文件夹中的 {fileName}。在关闭应用之前，它会和用户设置文件一起显示。",
       "action": "显示其他设置文件"
     },
     "picked": "自己选择的文件",
@@ -253,10 +261,10 @@
     },
     "finding": {
       "toolGap": "{toolA} 有可以在此仓库中阻止操作的钩子，而 {toolB} 没有，所以 {toolB} 在那一刻不会被阻止。",
-      "allOff": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过 User、Project、Local 文件中的钩子。组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
-      "allOffFolder": "{file} 设置了 disableAllHooks，所以使用 {folder} 的 Claude Code 会话会跳过 User、Project、Local 文件中的钩子。使用其他设置文件夹的会话和组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
+      "allOff": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过用户、项目、本地文件中的钩子。组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
+      "allOffFolder": "{file} 设置了 disableAllHooks，所以使用 {folder} 的 Claude Code 会话会跳过用户、项目、本地文件中的钩子。使用其他设置文件夹的会话和组织管理的钩子仍会运行。从 {file} 中删除那一行即可重新启用。",
       "allOffManaged": "{file} 设置了 disableAllHooks，所以 Claude Code 在这里会跳过所有钩子，包括组织管理的钩子。只有那个托管文件能重新启用它们。",
-      "managedOnly": "组织只允许它自己的钩子，所以 Claude Code 会跳过 User、Project、Local 文件中的 {count} 个钩子。",
+      "managedOnly": "组织只允许它自己的钩子，所以 Claude Code 会跳过用户、项目、本地文件中的 {count} 个钩子。",
       "localTracked": "Git 可以提交 {file}。要让它只留在这台电脑上，请把 .claude/settings.local.json 加入 .gitignore。",
       "worktreeLocal": "{folder} 是 linked worktree。Claude Code 读取的是 main checkout 中的 {mainFile}，而不是 {file}。",
       "codexInline": "{file} 中也为 {events} 定义了钩子。Atlas 只显示事件，不显示命令。"
@@ -300,19 +308,19 @@
     "combine": {
       "claudeHooks": {
         "lead": "每个文件里的钩子都会运行。",
-        "body": "Managed、User、Project、Local 之间不会互相覆盖或关闭对方的钩子；同一个钩子出现在两个文件里只运行一次。在 Claude Code 中信任此文件夹之前，Claude Code 会暂缓所有钩子。"
+        "body": "组织、用户、项目、本地之间不会互相覆盖或关闭对方的钩子；同一个钩子出现在两个文件里只运行一次。在 Claude Code 中信任此文件夹之前，Claude Code 会暂缓所有钩子。"
       },
       "codexHooks": {
         "lead": "每个文件里的钩子都会运行。",
-        "body": "它们互不覆盖，同一条命令出现在两个文件里可能运行两次。新增或修改的钩子在 /hooks 中审核之前，Codex 会跳过它。Codex 没有 Local 文件。"
+        "body": "它们互不覆盖，同一条命令出现在两个文件里可能运行两次。新增或修改的钩子在 /hooks 中审核之前，Codex 会跳过它。Codex 没有本地设置。"
       },
       "claudePermissions": {
         "lead": "所有文件的规则合并为一个列表。",
-        "body": "Claude Code 按 deny、ask、allow 的顺序检查，第一条匹配的规则决定结果。你自己的文件无法覆盖 Managed 规则。"
+        "body": "Claude Code 按 deny、ask、allow 的顺序检查，第一条匹配的规则决定结果。你自己的文件无法覆盖组织规则。"
       },
       "claudeSkills": {
         "lead": "同名的技能只会使用一个。",
-        "body": "Managed 优先于 User，User 优先于 Project，所以你的 User 技能会取代同名的 Project 技能。"
+        "body": "组织优先于用户，用户优先于项目，所以你的用户技能会取代同名的项目技能。"
       },
       "codexSkills": {
         "lead": "Codex 会列出每个文件夹中的技能。",
@@ -320,7 +328,7 @@
       },
       "claudeSubagents": {
         "lead": "同名的子代理只会使用一个。",
-        "body": "顺序是 Managed、Project、User，所以 Project 子代理会取代你同名的 User 子代理。这与技能正好相反。"
+        "body": "顺序是组织、项目、用户，所以项目子代理会取代你同名的用户子代理。这与技能正好相反。"
       },
       "codexSubagents": {
         "lead": "Codex 文档没有说明同名时使用哪一个。",

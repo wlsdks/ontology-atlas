@@ -55,13 +55,13 @@ const EDIT_TRIGGER = '[data-testid="map-detail-panel-edit-menu-trigger"]';
  */
 export function OntologyMapDetailPanel({
   nodeId,
-  slug,
   title,
   kind,
   owner,
   definition,
   definitionUnread = false,
   review,
+  waiting = null,
   summaryStaleness = null,
   summaryHistoryUnavailable = false,
   powered,
@@ -82,6 +82,7 @@ export function OntologyMapDetailPanel({
   onRename,
   onSaveDescription,
   undocumented = false,
+  unreadableDocument = null,
   deleteConcept,
   askedEdit = null,
   onAskedEditTaken,
@@ -191,6 +192,13 @@ export function OntologyMapDetailPanel({
   const judgmentItems: JudgmentItem[] = [
     ...(review?.raised
       ? [{ id: "raised" as const, line: tReview("docChipRaised"), note: review.raised.note, action: openDocument }]
+      : []),
+    ...(waiting
+      ? [{
+          id: "waiting" as const,
+          line: waiting.questions > 0 ? tPanel("waiting.questions", { count: waiting.questions }) : tPanel("waiting.kept"),
+          action: { label: tPanel(waiting.questions > 0 ? "waiting.answer" : "waiting.decide"), emphasis: "needs-you" as const, address: waiting.address },
+        }]
       : []),
     ...(review?.changedSinceReview
       ? [{ id: "changed-since-review" as const, line: tReview("changedPlain"), action: openDocument }]
@@ -353,6 +361,7 @@ export function OntologyMapDetailPanel({
             <DeleteConfirm
               title={title}
               referrers={deleteConcept.referrers}
+              left={deleteConcept.left}
               onDelete={deleteConcept.onDelete}
               onDone={endEdit}
             />
@@ -495,6 +504,7 @@ export function OntologyMapDetailPanel({
                 <MeaningZone
                   definition={definition}
                   undocumented={undocumented}
+                  unreadable={unreadableDocument ? { address: unreadableDocument, label: labels.actionDocument } : null}
                   onWrite={undocumented && onSaveDescription ? () => setEditMode("describe") : undefined}
                 />
               )}
@@ -518,7 +528,6 @@ export function OntologyMapDetailPanel({
           />
         </div>
         <PanelFooter
-          slug={slug}
           labels={labels}
           onAskAgent={onAskAgent}
           documentAction={isDocument && documentAddress ? { address: documentAddress, filled: !lead && emphasis === "open-document" } : null}
@@ -619,12 +628,11 @@ function InPlaceEditor({
       ) : (
         <Input {...fieldProps} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
       )}
-      <div className="flex items-center gap-2">
-        <span className="mr-auto text-label text-[color:var(--map-panel-text-quaternary)]">{t("keysHint")}</span>
+      <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onDone} disabled={saving}>
           {t("cancel")}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving} data-testid={`${testId}-save`}>
+        <Button variant="primary" size="sm" onClick={() => void save()} busy={saving} busyLabel={t("saving")} data-testid={`${testId}-save`}>
           {t("save")}
         </Button>
       </div>
@@ -632,21 +640,43 @@ function InPlaceEditor({
   );
 }
 
-/** Names what still points here before the file goes; the toast's Undo brings it back. */
+const DELETE_FACT = "text-label leading-label text-[color:var(--map-panel-text-tertiary)]";
+
+type NamedDocument = { slug: string; title: string };
+
+function NamedList({ rows, testId }: { rows: readonly NamedDocument[]; testId: string }) {
+  const t = useTranslations("conceptPanel.edit");
+  const shown = rows.slice(0, 5);
+  return (
+    <ul data-testid={testId} className="flex flex-col gap-0.5 text-label text-[color:var(--map-panel-text-secondary)]">
+      {shown.map((row) => (
+        <li key={row.slug} className="truncate">
+          {row.title}
+        </li>
+      ))}
+      {rows.length > shown.length ? (
+        <li className="text-[color:var(--map-panel-text-quaternary)]">{t("deleteMore", { count: rows.length - shown.length })}</li>
+      ) : null}
+    </ul>
+  );
+}
+
+/** Names what still points here, and what stays without its parent, before the file goes; the toast's Undo brings it back. */
 function DeleteConfirm({
   title,
   referrers,
+  left,
   onDelete,
   onDone,
 }: {
   title: string;
-  referrers: readonly { slug: string; title: string }[];
+  referrers: readonly NamedDocument[];
+  left: readonly NamedDocument[];
   onDelete: () => Promise<void>;
   onDone: () => void;
 }) {
   const t = useTranslations("conceptPanel.edit");
   const [deleting, setDeleting] = useState(false);
-  const shown = referrers.slice(0, 5);
   const confirm = async () => {
     setDeleting(true);
     try {
@@ -669,20 +699,15 @@ function DeleteConfirm({
       className="mx-[var(--map-panel-pad)] mb-3 flex flex-col gap-2 rounded-[var(--chrome-radius-inner)] border border-[color:var(--map-panel-divider)] p-3"
     >
       <p className="text-body font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">{t("deleteTitle", { title })}</p>
-      <p className="text-label leading-label text-[color:var(--map-panel-text-tertiary)]">
-        {referrers.length > 0 ? t("deleteReferrers", { title, count: referrers.length }) : t("deleteNoReferrers")}
-      </p>
-      {shown.length > 0 ? (
-        <ul data-testid="map-detail-panel-delete-referrers" className="flex flex-col gap-0.5 text-label text-[color:var(--map-panel-text-secondary)]">
-          {shown.map((referrer) => (
-            <li key={referrer.slug} className="truncate">
-              {referrer.title}
-            </li>
-          ))}
-          {referrers.length > shown.length ? (
-            <li className="text-[color:var(--map-panel-text-quaternary)]">{t("deleteMore", { count: referrers.length - shown.length })}</li>
-          ) : null}
-        </ul>
+      {referrers.length > 0 || left.length === 0 ? (
+        <p className={DELETE_FACT}>{referrers.length > 0 ? t("deleteReferrers", { title, count: referrers.length }) : t("deleteNoReferrers")}</p>
+      ) : null}
+      {referrers.length > 0 ? <NamedList rows={referrers} testId="map-detail-panel-delete-referrers" /> : null}
+      {left.length > 0 ? (
+        <>
+          <p className={DELETE_FACT}>{t("deleteLeft", { count: left.length })}</p>
+          <NamedList rows={left} testId="map-detail-panel-delete-left" />
+        </>
       ) : null}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onDone} disabled={deleting} autoFocus>

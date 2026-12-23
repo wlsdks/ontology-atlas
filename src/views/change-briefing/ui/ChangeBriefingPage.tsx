@@ -135,7 +135,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
   const reviews = useReviewMark();
-  const recheck = useRecheck(runner, reviews.marks);
+  const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread);
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
@@ -208,7 +208,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
-  const { capabilityGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, { digest: view === 'digest', files: section === 'files' });
+  const { capabilityGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, vaultPath, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? capabilityGroups : null;
   const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
   const activeFileOrigin = fileOrigin?.scope === scopeKey ? fileOrigin : null;
@@ -555,6 +555,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   </section>;
   const digestStatus = byRelease ? null : seekingLatest ? 'loading' : status === 'empty' ? null : status;
   const repositoryName = (sourceChoice ?? (data?.sourceRoot || (readProject ? null : root)))?.split('/').at(-1);
+  /* The bar already opens with the folder's name: a repository of the same name is not said again, only the way to another. */
+  const crumbRepository = repositoryName && repositoryName !== vault.handle?.name ? repositoryName : null;
   /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
      with no scroll padding under it, so it shares the wait's centre. */
   const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
@@ -566,8 +568,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
       tabs={tabs}
       /* The repository continues the bar's breadcrumb, after the same quiet slash the folder's name ends in. */
       meta={sourceMissing || showsRecheck ? undefined : <span className="flex items-baseline gap-2">
-        <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>
-        <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{repositoryName || git('chooseRepository')}</Button>
+        {crumbRepository && <span aria-hidden className="text-body leading-body text-[color:var(--color-text-quaternary)]">/</span>}
+        <Button variant="ghost" size="sm" aria-label={repositoryName ? `${repositoryName}, ${git('changeRepository')}` : undefined} onClick={() => void chooseRepository()}>{crumbRepository ?? git(repositoryName ? 'changeRepository' : 'chooseRepository')}</Button>
       </span>}
       actions={<>
         {sourceMissing || showsRecheck ? null : <Button ref={originalsButtonRef} variant="ghost" size="sm" aria-pressed={view === 'originals'} data-testid="change-originals" onClick={view === 'originals' ? backToSummary : openOriginals}>{digestCopy('originals')}</Button>}

@@ -23,7 +23,7 @@ const NOTHING: FolderContents = {
   organizationDocumentCount: 0,
   sourceCount: 0,
   folderKind: null,
-  shape: { map: false, wiki: false, organization: false, organizationDocuments: false },
+  shape: { map: false, wiki: false, organization: false, organizationDocuments: false, sources: false },
 };
 
 /** Nothing for no folder, whose screens are the codebase's. */

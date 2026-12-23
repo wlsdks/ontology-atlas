@@ -9,7 +9,7 @@ const certainty = (parts: Partial<AnswerCertainty>): AnswerCertainty => ({
   step: 'stated', voices: [], newest: '2026-12-03', daysOld: 7, fresh: true, differing: [], ...parts,
 });
 const answer = (parts: Partial<OverviewAnswer>): OverviewAnswer => ({
-  answer: 'Claims lead', to: 'organization/roles/claims-lead', standing: true, retired: null, claims: [], ...parts,
+  answer: 'Claims lead', to: 'organization/roles/claims-lead', standing: true, retired: null, claims: [], claimIds: [], ...parts,
 });
 
 describe('the step mark beside an answer in Organization', () => {

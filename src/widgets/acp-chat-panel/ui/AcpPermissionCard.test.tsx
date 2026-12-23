@@ -57,28 +57,6 @@ const alwaysWith = (targets: unknown[]) => [
   },
 ];
 
-describe('permission card: Moru acts the ask and the answer within reach', () => {
-  const clip = () => screen.getByTestId('acp-permission-moru').querySelector('[data-ask-clip="current"] [data-testid="brand-waiting-mark"]')?.getAttribute('data-moru-motion');
-
-  it('plays a different clip for an ask inside the folder, one outside it, and each answer under the pointer', () => {
-    const { unmount } = render(card('edit', '/vault/notes/a.md', [], '/vault'));
-    const inside = clip();
-    fireEvent.pointerEnter(screen.getByTestId('acp-permission-allow'));
-    const allowing = clip();
-    fireEvent.pointerLeave(screen.getByTestId('acp-permission-allow'));
-    fireEvent.pointerEnter(screen.getByTestId('acp-permission-reject'));
-    const rejecting = clip();
-    fireEvent.pointerLeave(screen.getByTestId('acp-permission-reject'));
-    expect(clip()).toBe(inside);
-    unmount();
-
-    render(card('edit', '/etc/hosts', [], '/vault'));
-    const outside = clip();
-
-    expect(new Set([inside, outside, allowing, rejecting]).size).toBe(4);
-  });
-});
-
 describe('permission card: says what is about to happen, not only where', () => {
   it('an edit and a read look different on screen', () => {
     const { unmount } = render(card('edit'));
@@ -789,7 +767,7 @@ describe('permission card: shows the document verdict before writing', () => {
     expect(block.getAttribute('data-ok')).toBe('false');
     expect(block.textContent).toContain('2건');
     expect(block.textContent).toContain('uncited-fact:12');
-    expect(block.textContent).toContain('Facts의 12번째 줄에 근거가 없어요.');
+    expect(block.textContent).toContain('Facts의 12행에 근거가 없어요.');
     expect(block.textContent).not.toContain('machine');
     expect(block.textContent).toContain('citation-target-missing');
 

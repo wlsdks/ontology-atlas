@@ -44,15 +44,22 @@
   "olderWord": "Earlier word",
   "copyAsk": "Copy what to ask",
   "copied": "Copied",
-  "nobodySaid": "Nobody has said",
+  "nobodySaidOf": "{says, select, in {Nobody has said which team it is in} owned_by {Nobody has said who owns it} done_by {Nobody has said who does it} decided_by {Nobody has said who decides it} promised_by {Nobody has said who promised it} promised_to {Nobody has said who it was promised to} due {Nobody has said when it is due} state {Nobody has said how the promise stands} wanted_by {Nobody has said who wants it} other {{relation}: nobody has said}}",
   "paperNamesGone": "The paper names {title}, which no longer exists",
   "nobodyNamed": "Nobody named",
   "daysLate": "{count, plural, one {# day late} other {# days late}}",
   "due": "Due {date}",
   "hasReading": "You wrote your own reading in this document.",
   "quoteUnchecked": "Quote not checked: this file cannot be read here",
+  "noteOf": "Note {n}, {date}",
   "setAside": "{count} claims are set aside",
   "setAsideReason": "{count} claims are set aside: {reason}",
+  "setAsideReasonCount": "{reason} ({count})",
+  "unread": {
+    "line": "{count, plural, one {# file could not be read, so what it says is missing here:} other {# files could not be read, so what they say is missing here:}}",
+    "more": "and {count} more",
+    "holder": "Its holder's file could not be read"
+  },
   "repair": "Have them corrected",
   "stance": "{says, select, opposed_by {Opposed by} other {Wanted by}} {subject} · said by {speaker}",
   "openQuestions": "Open questions",
@@ -74,6 +81,7 @@
     "endedUnknown": "Ended, date unknown",
     "notPlaced": "Not placed",
     "heldByNoOne": "Held by no one",
+    "holderUnread": "Holder's file could not be read",
     "holds": {
       "decides": "Decides",
       "owns": "Owns",
@@ -174,7 +182,8 @@
     "nothingBody": "It fills as accounts differ, paper stops matching practice and promises pass their date.",
     "back": "Back to the report",
     "measure": {
-      "values": "From {baseline} on {from} to {latest} on {to}",
+      "values": "It went from {baseline} on {from} to {latest} on {to}",
+      "valuesSame": "It was {baseline} on both {from} and {to}",
       "byBasis": "{baselineBasis}: {baseline} ({from}). {latestBasis}: {latest} ({to}).",
       "basis": {
         "written": "On paper",
@@ -198,6 +207,7 @@
   },
   "errors": {
     "fileChanged": "The file changed while you were deciding. It was read again; decide once more.",
+    "changedSince": "The file was changed since, so nothing was undone.",
     "notUtf8": "This file is not UTF-8 text, so Atlas will not rewrite it.",
     "refused": "That answer no longer stands. The folder was read again.",
     "failed": "Atlas could not write the file."
@@ -293,7 +303,14 @@
     "other": "It does not fit the shape"
   },
   "sourceQuote": {
-    "close": "Close"
+    "close": "Close",
+    "missing": "The quote is not in this file's text.",
+    "missingInPart": "The quote is not in the part of this file that Atlas read.",
+    "partAround": "This file is long, so only the part around the quote is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
+    "partStart": "This file is long, so only its start is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
+    "partRead": "Atlas read only part of this file. To read the rest, open the file itself.",
+    "noText": "Atlas has no text for this kind of file. To read it, open the file itself.",
+    "noTextPdf": "Atlas does not turn a PDF into text. To read it, open the file itself."
   },
   "measures": {
     "title": "Measures",
@@ -328,6 +345,8 @@
       "met": "Met",
       "notMet": "Not met",
       "notYet": "Not yet",
+      "notYetOutside": "Outside so far",
+      "notYetInside": "Inside so far",
       "notReadSince": "Past its day",
       "cannotSay": "Cannot say",
       "noTarget": "No target",
@@ -377,6 +396,7 @@
       "sample": "Cases counted (optional)",
       "samplePlaceholder": "e.g. 120",
       "sentencePlaceholder": "e.g. Heard in the weekly meeting that last month averaged 12 days",
+      "sentencePlaceholderSeen": "e.g. Saw in the weekly report that last month averaged 12 days",
       "sentenceHelp": "Saved as a dated note and linked as where this number comes from.",
       "add": "Record",
       "added": "Number recorded",
@@ -401,8 +421,10 @@
       "value": "Target",
       "valuePlaceholder": "A number, such as 10",
       "judged": "Judged on",
+      "judgedPlaceholder": "Pick a day",
       "judgedHelp": "Optional: the day it is judged",
       "sentencePlaceholder": "Where the target comes from, in one sentence",
+      "sentencePlaceholderSeen": "Where you saw this target, in one sentence",
       "sentenceHelp": "Saved as a dated note the target quotes.",
       "save": "Set target",
       "set": "Target set",
@@ -558,7 +580,7 @@
       "nameLabel": "Name",
       "added": "{title} added",
       "drawRelation": "Draw relation",
-      "pickLine": "Press the node to connect from {title}",
+      "pickLine": "Press the node to connect from {title}, or find it by name",
       "pickNone": "{to} cannot be connected to {from}. Press another node",
       "pickCancel": "Cancel",
       "relationTitle": "Connect {from} and {to}",
@@ -573,15 +595,37 @@
       "when": "When",
       "sentence": "One sentence",
       "sentencePlaceholder": "What you heard or saw, in one sentence",
+      "sentencePlaceholderSeen": "What you saw, in one sentence",
       "sentenceHelp": "Say how the organization runs: who decides, owns, does or promised what.",
       "sentenceCount": "{count} of {max} characters",
       "addRelation": "Add relation",
       "relationAdded": "Relation added",
       "cancel": "Cancel",
-      "handLine": "Added by hand just now",
+      "handLine": "Your last change by hand",
       "undone": "Undone",
       "showIt": "Show it",
+      "missing": {
+        "relation": "Choose the relation first.",
+        "name": "Type the measure's name first.",
+        "value": "Type a number first.",
+        "when": "Choose a day up to today first.",
+        "basis": "Choose how you know it first.",
+        "by": "Choose who told you first.",
+        "sentence": "Write one sentence first, at least four characters.",
+        "sentenceLong": "Shorten the sentence first."
+      },
       "codeLabel": "Code: {code}",
+      "mayHaveChanged": "The file may have changed since it was read.",
+      "remove": {
+        "action": "Remove",
+        "title": "Remove “{title}”?",
+        "file": "The file {path} is deleted.",
+        "named": "{count, plural, one {This document names it. What it says of this one then points at a document that does not exist.} other {These # documents name it. What they say of this one then points at a document that does not exist.}}",
+        "notNamed": "No other document names it.",
+        "more": "and {count} more",
+        "done": "{title} removed",
+        "failed": "It was not removed."
+      },
       "refusal": {
         "type": "Choose one of the seven types.",
         "title": "A name is needed, at most 120 characters.",
@@ -639,7 +683,14 @@
         "label": "Description",
         "placeholder": "Say what this is in a sentence or two",
         "saved": "Description saved",
-        "failed": "The description was not saved. The file may have changed since it was read."
+        "failed": "The description was not saved."
+      },
+      "notSo": {
+        "action": "This is not so",
+        "label": "This is not so: {relation}, {answer}",
+        "hint": "{count, plural, one {# statement in {title} will be marked as ruled out. It stays in the document.} other {# statements in {title} will be marked as ruled out. They stay in the document.}}",
+        "standsAgain": "{answers} will stand again.",
+        "done": "Ruled out"
       }
     },
     "find": {
@@ -647,6 +698,8 @@
       "placeholder": "Find a document",
       "pickingPlaceholder": "The way from {title} to…",
       "pickingLabel": "Find the document the way from {title} goes to",
+      "joiningPlaceholder": "Connect {title} to…",
+      "joiningLabel": "Find the document to connect {title} to",
       "none": "No document is named like this",
       "listLabel": "Documents"
     },
@@ -691,12 +744,13 @@
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",
-      "kept": "Kept as a note. The next “{read}” takes it into the records ({file}).",
+      "kept": "Kept as a note. It joins the records once a coding agent reads it.",
       "undo": "Undo",
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
-      "failed": "The note was not kept: {reason}",
-      "what": "Enter keeps it as a note; “{read}” in Organization then takes it into the records."
+      "failed": "The note was not kept. What you typed is still here.",
+      "undoFailed": "The note was not taken back.",
+      "what": "Enter keeps it as a note. It joins the records once a coding agent reads it."
     },
     "risks": {
       "title": "To check first",
@@ -773,6 +827,7 @@
       "lateHere": "{days, plural, one {# day} other {# days}} past due and not done.",
       "soonHere": "Due {days, plural, =0 {today} one {tomorrow} other {in # days}} and not done yet.",
       "unknown": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and nobody has said {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {the answer}}.",
+      "unknownUnread": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and the file of {says, select, access_granted_by {who grants access to it} decided_by {who decides it} other {its holder}} could not be read.",
       "differ": "{works}{more, plural, =0 {} other { and # more}} {more, plural, =0 {rests} other {rest}} on {subject}, and accounts of “{relation}” differ: {answers}.",
       "opposedBy": "{opposers} {count, plural, one {opposes} other {oppose}} {subject}, so work toward it may stall.",
       "pulls": "{subject} and {other} pull against each other, so progress on one can undo the other.",

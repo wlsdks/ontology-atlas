@@ -12,7 +12,7 @@ const REVISION_WAIT_MS = 5000;
 export interface RoundLibrary {
   /** What the consistency check found; null for a round that judges nothing. */
   check: RoundCheck | null;
-  /** The rows a draft is written from: the stale ones, and those asked for. */
+  /** The rows a draft is written from: the stale ones, with only the pages this round found, and those asked for. */
   sources: LibrarySourceRow[];
   /** The pages a draft may revise, furniture left out. */
   pages: LibraryPage[];
@@ -41,11 +41,14 @@ export async function askRoundLibrary(
     });
     try {
       const { check, sources: rows, pages } = await askOpenVaultLibrary(at, language, { asks: "round", scope, measured, sources: [...sources] });
+      const stale = check && new Set(check.stalePages);
       return {
         check,
         sources: rows.flatMap((row) => {
           const file = files.get(row.path);
-          return file ? [librarySourceRow(file, row)] : [];
+          if (!file) return [];
+          const source = librarySourceRow(file, row);
+          return [stale ? { ...source, reviewPages: source.reviewPages?.filter((slug) => stale.has(slug)) } : source];
         }),
         pages: pages.filter((page) => !page.isFurniture),
       };

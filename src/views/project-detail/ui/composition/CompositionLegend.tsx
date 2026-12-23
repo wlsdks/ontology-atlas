@@ -61,20 +61,26 @@ export function UnheldConcepts({ concepts }: { concepts: ProjectHoldings["unheld
 
 /**
  * The census in glyph and number, then the key to the one mark the map below draws: the fold on a
- * concept to review.
+ * concept to review, and when the project last changed.
  * What changed lately is the side column's list. An empty project shows the counts only.
  */
 export function CompositionLegend({
   counts,
+  updated,
   overlapNote,
   toReview,
+  reviewCount,
   showMarks,
 }: {
   counts: LegendCounts | null;
+  /** When the project last changed; `null` while Git is asked for the date. */
+  updated: string | null;
   /** Concepts in several domains are counted once per domain; said in the counts' tooltip. */
   overlapNote: string | null;
   /** Known, still reading Git, or never available (no fold key). */
   toReview: "shown" | "reading" | "absent";
+  /** This project's concepts Review lists. */
+  reviewCount: number;
   showMarks: boolean;
 }) {
   const t = useTranslations("projectPages.detail");
@@ -98,9 +104,15 @@ export function CompositionLegend({
           <span data-testid="project-detail-review-legend" className={cn("inline-flex items-center gap-[7px] transition-opacity", toReview === "reading" && "opacity-40")}>
             <ReviewFold large />
             {toReview === "reading" ? t("legendStaleReading") : t("legendStale")}
+            {toReview === "shown" ? (
+              <b className="font-mono text-body leading-body font-[var(--font-weight-strong)] tabular-nums text-[color:var(--color-text-primary)]">{reviewCount}</b>
+            ) : null}
           </span>
         </>
       ) : null}
+      <span data-testid="project-detail-updated" className="shrink-0 tabular-nums text-[color:var(--color-text-quaternary)]">
+        {updated}
+      </span>
     </div>
   );
 }

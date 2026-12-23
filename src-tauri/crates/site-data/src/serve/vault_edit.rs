@@ -27,10 +27,11 @@ use serde::{Deserialize, Serialize};
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNode, EditorRelation, FieldPatch, KeyChange,
-    NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_check_patch,
-    editor_describe, editor_edit_frontmatter, editor_given_uid, editor_identify,
-    editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node, editor_new_slug,
-    editor_plan_redirect, editor_replace_body, editor_slug, mark_evidence_checked, preview_patch,
+    NodeFields, NodeUids, PreviewRefusal, Setting, editor_alongside, editor_as_own_note,
+    editor_check_patch, editor_describe, editor_edit_frontmatter, editor_given_uid,
+    editor_identify, editor_identity_error, editor_kind_change, editor_moved_self, editor_new_node,
+    editor_new_slug, editor_plan_redirect, editor_replace_body, editor_slug, in_shape_of,
+    mark_evidence_checked, preview_patch,
 };
 
 /// The files of a line could not be laid out to be read.
@@ -122,6 +123,8 @@ struct ReferrerOutcome {
 #[serde(rename_all = "camelCase")]
 struct EditReply {
     written: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
     referrers: Vec<ReferrerOutcome>,
 }
 
@@ -142,6 +145,7 @@ fn previewed(mut saved: Saved, preview: bool) -> Saved {
         saved.texts.clear();
         saved.removed = None;
         saved.reply.written.clear();
+        saved.reply.text = None;
     }
     saved
 }
@@ -353,6 +357,7 @@ pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
         .move_referrers
         .then(|| editor_kind_change(&asked.text, &changes))
         .flatten();
+    saved.reply.text = Some(after.clone());
     saved.texts.insert(asked.slug.clone(), after);
     saved.reply.written.push(asked.slug.clone());
     if let Some(kind) = kind {
@@ -384,11 +389,9 @@ pub(super) struct BodyAsked {
 }
 
 pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
-    if asked
-        .expected_text
-        .as_ref()
-        .is_some_and(|expected| *expected != asked.text)
-    {
+    if asked.expected_text.as_ref().is_some_and(|expected| {
+        expected.trim_start_matches('\u{FEFF}') != asked.text.trim_start_matches('\u{FEFF}')
+    }) {
         return Err(conflict(&asked.slug, None, asked.modified_ms));
     }
     let after = editor_replace_body(&asked.text, &asked.body);
@@ -401,6 +404,7 @@ pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
             &SentUid(&asked.uid),
             || documents_of(&asked.files).map(|(_folder, documents)| documents),
         )?;
+        saved.reply.text = Some(after.clone());
         saved.texts.insert(asked.slug.clone(), after);
         saved.reply.written.push(asked.slug);
     }
@@ -582,10 +586,13 @@ pub(super) fn text(asked: &TextAsked) -> Result<String, String> {
 
 /// What a `vault_edit_check_text` line carries; `files` are the folder's notes by path.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct CheckTextAsked {
     slug: String,
     text: String,
     before: Option<String>,
+    #[serde(default)]
+    as_own_note: bool,
     #[serde(default)]
     uid: String,
     #[serde(default)]
@@ -593,13 +600,21 @@ pub(super) struct CheckTextAsked {
 }
 
 pub(super) fn check_text(asked: &CheckTextAsked) -> Result<String, String> {
-    identified(
+    let before = asked.before.as_deref();
+    let mut text = asked.text.clone();
+    if asked.as_own_note {
+        text = editor_as_own_note(&asked.slug, text, || {
+            documents_of(&asked.files).map(|(_folder, documents)| documents)
+        })?;
+    }
+    let saved = identified(
         &asked.slug,
-        asked.before.as_deref(),
-        asked.text.clone(),
+        before,
+        text,
         &SentUid(&asked.uid),
         &asked.files,
-    )
+    )?;
+    Ok(in_shape_of(before.unwrap_or_default(), saved))
 }
 
 /// What a `vault_edit_moved_text` line carries.
@@ -699,6 +714,7 @@ mod tests {
             "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: B\n---\n"
         );
         assert_eq!(saved.reply.written, ["elements/a"]);
+        assert_eq!(saved.reply.text.as_ref(), saved.texts.get("elements/a"));
         let refused = frontmatter(&line(
             r#"{"slug":"elements/a","text":"---\nkind: element\n---\n","modifiedMs":5,"updates":[],"expectedModifiedMs":4}"#,
         ))

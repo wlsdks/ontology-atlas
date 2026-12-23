@@ -1,21 +1,20 @@
-import { useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useTranslations } from "use-intl";
-import { createPortal } from "react-dom";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 import { cn } from "@/shared/lib/cn";
 import { useToast } from "@/shared/ui/toast/toast";
 import { LibrarySection, type SourceGroupFilter } from "../index-column/LibrarySection";
 import type { LibraryUiModel } from "@/features/library";
-import type { LibrarySourceRow, VaultDoc } from "@/entities/docs-vault";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
 import type { LibrarySelection } from "../../model/library-selection";
+import { useOpenedGone } from "../../model/reader/use-opened-gone";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 import type { useLibraryHome } from "../../model/home/use-library-home";
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 import type { useLibraryIndexColumn } from "../../model/index-column/use-library-index-column";
 import type { IndexHomeRow } from "../../model/index-column/index-home-row";
-import { LibraryHeader } from "./LibraryHeader";
 
 /** A one-shot reflow per fold: the rows slide out of view rather than the column vanishing in a frame. */
 const INDEX_FOLD_TRANSITION = {
@@ -26,49 +25,15 @@ const INDEX_FOLD_TRANSITION = {
 /** The rows fade with the slide, so no frame of a fold leaves half-cut rows readable at the edge. */
 const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity" } as const;
 
-/**
- * When the open page's file leaves the folder, the selection clears and the person is told once.
- * Only a page that was there and then went counts, so a page still being read never trips it.
- */
-function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
-  openWikiSlug: string | null;
-  docs: readonly VaultDoc[];
-  reading: boolean;
-  onGone: () => void;
-  t: ReturnType<typeof useTranslations<"library">>;
-}) {
-  const toast = useToast();
-  const seenRef = useRef<{ slug: string; title: string } | null>(null);
-  useEffect(() => {
-    if (!openWikiSlug) {
-      seenRef.current = null;
-      return;
-    }
-    const doc = docs.find((candidate) => candidate.slug === openWikiSlug);
-    if (doc) {
-      seenRef.current = { slug: openWikiSlug, title: doc.title || openWikiSlug };
-      return;
-    }
-    const seen = seenRef.current;
-    if (reading || seen?.slug !== openWikiSlug) return;
-    seenRef.current = null;
-    toast.show(t("wikiIndex.pageGone", { title: seen.title }), "info");
-    onGone();
-    // `toast`, `onGone` and `t` are new each render; only the folder's documents and the open page decide.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docs, openWikiSlug, reading]);
-}
-
 export function LibraryIndexColumn({
-  segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
+  onSegmentChange, onAskInside, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
-  setSearchHost, setSourceCitation, sourceCitation, runningSources, lintRunning, reportUnseen,
-  choose, busy, docs, model, openImport, indexTitle,
-  reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
+  setSearchHost, runningSources, justAdded, lintRunning, reportUnseen,
+  choose, busy, model, openImport,
+  reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
-  segment: LibraryIndexSegment | undefined;
   onSegmentChange: (segment: LibraryIndexSegment) => void;
-  toolsHost: HTMLElement | null;
+  onAskInside: (question: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
   localVault: Pick<LocalVaultState, 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
@@ -76,18 +41,16 @@ export function LibraryIndexColumn({
   nativeVaultRootPath: string | null;
   searchHost: HTMLDivElement | null;
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
-  setSourceCitation: Dispatch<SetStateAction<{ path: string; anchor?: string } | null>>;
-  sourceCitation: { path: string; anchor?: string } | null;
   /** Sources the Continue request in flight named. */
   runningSources: ReadonlySet<string>;
+  /** Sources that came in with the last Add. */
+  justAdded: ReadonlySet<string>;
   lintRunning: boolean;
   reportUnseen: boolean;
   choose: (next: LibrarySelection) => void;
   busy: boolean;
-  docs: VaultDoc[];
   model: LibraryUiModel;
   openImport: () => void;
-  indexTitle: string;
   reader: ReturnType<typeof useLibraryReader>;
   sources: ReturnType<typeof useLibrarySources>;
   home: ReturnType<typeof useLibraryHome>;
@@ -96,15 +59,20 @@ export function LibraryIndexColumn({
   /** The state the band's press narrows the Sources list to. */
   stateFilter: LibrarySourceRow["state"] | null;
   groupFilter: SourceGroupFilter | null;
-  /** The Library-wide doors, drawn once at the page header's end. */
-  headerDoors: ReactNode;
 }) {
   const { opened } = reader;
   const { sourceImportFeedback, handleAddFiles, handleFindDocuments } = sources;
   const { homeVisible } = home;
-  const { handleNewPage, reportDoorCount, findings } = turns;
-  const openWikiSlug = opened?.kind === "wiki" ? opened.slug : null;
-  usePageGone({ openWikiSlug, docs, reading: localVault.partialTotal > 0, onGone: () => choose(null), t });
+  const { handleNewPage, reportDoorCount, openFindings } = turns;
+  useOpenedGone({
+    opened,
+    title: reader.selectedWikiDoc?.title ?? reader.selectedSource?.name ?? null,
+    isHeld: reader.pageIsGone,
+    reading: localVault.partialTotal > 0,
+    onGone: () => choose(null),
+    t,
+    toast: useToast(),
+  });
   const { indexSegment, indexFolded, foldMoves, indexScrollRef, indexEdge, handleIndexScroll } = indexColumn;
   const homeRow: IndexHomeRow = {
     label: indexSegment === "wiki" ? t("wikiIndex.views.findEvidence") : t("sources.overview"),
@@ -138,17 +106,7 @@ export function LibraryIndexColumn({
         style={foldMoves ? INDEX_ROWS_FADE : undefined}
         className={cn("flex min-h-0 w-full flex-1 flex-col min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "opacity-0")}
       >
-        <div className={segment && toolsHost ? "flex-none px-3 pt-3" : "flex-none border-b border-[color:var(--color-overlay-2)] px-3 pb-2.5 pt-4"}>
-          {segment && toolsHost ? (
-            createPortal(
-              <LibraryHeader t={t} title={indexTitle} titleHidden doors={headerDoors} />,
-              toolsHost,
-            )
-          ) : (
-            <LibraryHeader t={t} title={indexTitle} titleHidden={Boolean(segment)} doors={headerDoors} />
-          )}
-          {segment ? <div ref={setSearchHost} data-testid="library-search-host" className="mt-2 min-w-0" /> : null}
-        </div>
+        <div ref={setSearchHost} data-testid="library-search-host" className="min-w-0 flex-none px-3 pt-4" />
         <div
           data-testid="library-index-scroll"
           ref={indexScrollRef}
@@ -158,29 +116,24 @@ export function LibraryIndexColumn({
         >
           <LibrarySection
             model={model}
-            searchHost={segment ? searchHost : null}
+            searchHost={searchHost}
             segment={indexSegment}
             onSegmentChange={onSegmentChange}
             selectedSlug={opened?.kind === "wiki" ? opened.slug : null}
             selectedSourcePath={opened?.kind === "source" ? opened.path : null}
             selectedSourceAnchor={
-              opened?.kind === "source" && sourceCitation?.path === opened.path
-                ? sourceCitation.anchor ?? null
-                : null
+              opened?.kind === "source" ? opened.anchor ?? null : null
             }
             vaultScope={workVaultScope}
             vaultRootPath={nativeVaultRootPath}
             onSelect={(slug) => choose({ kind: "wiki", slug })}
-            onOpenSource={(row, anchor) => {
-              choose({ kind: "source", path: row.path });
-              if (anchor) setSourceCitation({ path: row.path, anchor });
-            }}
+            onOpenSource={(row, anchor) => choose({ kind: "source", path: row.path, anchor })}
             onAddFiles={handleAddFiles}
             addFilesFeedback={sourceImportFeedback}
             onFindDocuments={handleFindDocuments}
             onImportFromService={openImport}
             onNewPage={handle ? handleNewPage : null}
-            findings={findings}
+            findings={openFindings}
             readingCount={localVault.partialTotal > 0 ? model.wikiPages.length : null}
             report={{
               count: reportDoorCount ?? 0,
@@ -189,9 +142,12 @@ export function LibraryIndexColumn({
               running: lintRunning,
               unseen: reportUnseen && opened?.kind !== "report",
             }}
+            log={{ open: opened?.kind === "log", onOpen: () => choose({ kind: "log" }) }}
             home={homeRow}
+            onAskInside={onAskInside}
             busy={busy}
             runningSources={runningSources}
+            justAdded={justAdded}
             stateFilter={stateFilter}
             groupFilter={groupFilter}
             t={t}

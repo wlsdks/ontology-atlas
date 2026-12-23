@@ -1,9 +1,9 @@
-import { FileText, Moon, Play } from "lucide-react";
+import { Moon, Play } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { RoundPassEntry, RoundPassOutcome } from "@/entities/library-round";
-import { undoneReasonKey } from "@/features/library-rounds";
+import { checkedNothing, type RoundPassEntry, type RoundPassOutcome } from "@/entities/library-round";
+import { WRITE_AGAIN_ADDRESS, undoneReasonKey } from "@/features/library-rounds";
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
@@ -12,9 +12,10 @@ import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
 import { FailureDetails } from "@/shared/ui/status/failure-details";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import { Checkbox, Chip } from "@/shared/ui";
+import { Checkbox } from "@/shared/ui";
 
 import { groupLedgerByDay, passDurationSeconds } from "../model/ledger-days";
+import { ChangedLead, ChangedPages, FileChip, pagesToReview, pagesWritten } from "./ChangedSources";
 import styles from "./rounds-ledger.module.css";
 
 /**
@@ -55,6 +56,8 @@ const OUTCOME_BADGE: Record<Exclude<RoundPassOutcome, "asleep" | "held">, string
 
 const ENTER = "motion-safe:animate-[atlasStatusIn_var(--motion-settle)_var(--motion-ease)_both]";
 
+const TRIGGER_WORD = { manual: "ledger.manual", "catch-up": "ledger.catchUp", saved: "ledger.saved" } as const satisfies Record<Exclude<RoundPassEntry["trigger"], "clock">, string>;
+
 const LEDGER_ROW = "grid grid-cols-[3.5rem_1rem_minmax(0,1fr)] items-start gap-x-3";
 
 export const LANDED = "rounded-card bg-[color:var(--color-overlay-2)] outline-hidden";
@@ -88,23 +91,31 @@ function LedgerColumns() {
 function pageName(path: string): string {
   return path.replace(/^wiki\//, "").replace(/\.md$/, "");
 }
-function PageChip({ label, ariaLabel, onClick }: { label: string; ariaLabel: string; onClick: () => void }) {
-  return (
-    <Chip size="sm" onClick={onClick} aria-label={ariaLabel} data-round-chip="">
-      <FileText size={ICON_SIZE.sm} aria-hidden />
-      {label}
-    </Chip>
-  );
+
+/** The newest run of each round: only its findings are still asked for. */
+function newestRuns(entries: readonly RoundPassEntry[]): Set<string> {
+  const newest = new Map<string, RoundPassEntry>();
+  for (const entry of entries) {
+    if (entry.outcome === "asleep") continue;
+    const known = newest.get(entry.roundId ?? "");
+    if (!known || Date.parse(entry.endedAt) >= Date.parse(known.endedAt)) newest.set(entry.roundId ?? "", entry);
+  }
+  return new Set([...newest.values()].map((entry) => entry.id));
 }
 
-const pagesWritten = (entry: RoundPassEntry) => entry.written.filter((path) => path.startsWith("wiki/"));
-const staleNotRedrafted = (entry: RoundPassEntry) => {
-  const redrafted = new Set(pagesWritten(entry).map((path) => path.replace(/\.md$/, "")));
-  return entry.stale.filter((slug) => !redrafted.has(slug));
-};
 /** A failed pass's own words, for its Details; `no-manifest` is a code this list words itself. */
 const failureWords = (entry: RoundPassEntry) => (entry.outcome === "failed" && entry.summary && entry.summary !== "no-manifest" ? entry.summary : null);
 const sourcesWritten = (entry: RoundPassEntry) => entry.written.filter((path) => !path.startsWith("wiki/"));
+
+function WrittenFiles({ label, paths, nameOf }: { label: string; paths: readonly string[]; nameOf: (path: string) => string }) {
+  if (paths.length === 0) return null;
+  return (
+    <div className="mt-3 min-w-0">
+      <p className="text-label leading-label text-[color:var(--color-text-tertiary)]">{label}</p>
+      <div className="mt-1 flex flex-wrap gap-1.5">{paths.map((path) => <FileChip key={path} path={path} label={nameOf(path)} />)}</div>
+    </div>
+  );
+}
 
 export interface RunningPass {
   roundId: string;
@@ -157,7 +168,6 @@ function elapsedSeconds(startedAt: string): number {
 export function RoundsLedger({
   entries,
   locale,
-  onOpenPage,
   titleFor,
   running = null,
   heading,
@@ -165,7 +175,6 @@ export function RoundsLedger({
 }: {
   entries: readonly RoundPassEntry[];
   locale: string;
-  onOpenPage: (slug: string) => void;
   /**
    * The title a person knows a page by: a chip reading `meeting-notes-summary` names a file, not the
    * page. A page gone from the folder keeps its slug, which is still true.
@@ -201,6 +210,7 @@ export function RoundsLedger({
     setArrived((current) => new Set([...current, ...fresh]));
   }, [entries]);
 
+  const newest = newestRuns(entries);
   const days = groupLedgerByDay(visibleEntries);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -260,8 +270,9 @@ export function RoundsLedger({
                         <span className={cn("rounded-full", DOT.held)} />
                       </span>
                       <p className="truncate py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
-                        {t("ledger.heldLine", { name: entry.roundName ?? "", checked: t("ledger.checked", { count: entry.checked }) })}
-                        {entry.trigger !== "clock" ? ` · ${entry.trigger === "manual" ? t("ledger.manual") : t("ledger.catchUp")}` : null}
+                        {checkedNothing(entry) ? `${entry.roundName ?? ""} · ${t("ledger.nothingToCheck")}`
+                          : t("ledger.heldLine", { name: entry.roundName ?? "", checked: t("ledger.checked", { count: entry.checked }) })}
+                        {entry.trigger !== "clock" ? ` · ${t(TRIGGER_WORD[entry.trigger])}` : null}
                       </p>
                     </>
                   ) : (
@@ -288,9 +299,10 @@ export function RoundsLedger({
                           <span className="text-label leading-label tabular-nums text-[color:var(--color-text-quaternary)]">
                             {passDurationSeconds(entry) > 0 ? `${durationWords(passDurationSeconds(entry))} · ` : null}
                             {entry.agentTurns === 1 ? t("ledger.agentTurn") : t("ledger.noAgentTurn")}
-                            {entry.trigger !== "clock" ? ` · ${entry.trigger === "manual" ? t("ledger.manual") : t("ledger.catchUp")}` : null}
+                            {entry.trigger !== "clock" ? ` · ${t(TRIGGER_WORD[entry.trigger])}` : null}
                           </span>
                         </div>
+                        <ChangedLead entry={entry} />
                         <p className="mt-1 text-body leading-body text-[color:var(--color-text-tertiary)]">
                           {entry.outcome === "failed" && entry.summary
                             ? entry.summary === "no-manifest" ? t("ledger.failedFolderNotRead") : failureSentence(entry.summary, t("ledger.failedError"), "other-program").sentence
@@ -307,22 +319,12 @@ export function RoundsLedger({
                             {entry.leftAsIs.map((page) => t("ledger.leftAsIs", { page })).join(" ")}
                           </p>
                         ) : null}
-                        {entry.stale.length > 0 || pagesWritten(entry).length > 0 ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {staleNotRedrafted(entry).map((slug) => (
-                              <PageChip key={`stale-${slug}`} onClick={() => onOpenPage(slug)} label={pageTitle(slug)}
-                                ariaLabel={t("since.openPage", { page: pageTitle(slug) })} />
-                            ))}
-                            {pagesWritten(entry).map((path) => (
-                              <PageChip key={`written-${path}`} onClick={() => onOpenPage(path.replace(/\.md$/, ""))}
-                                label={pageTitle(path)} ariaLabel={t("since.openPage", { page: pageTitle(path) })} />
-                            ))}
-                          </div>
-                        ) : null}
-                        {sourcesWritten(entry).length > 0 ? (
-                          <p className="mt-2 truncate text-label leading-label text-[color:var(--color-text-tertiary)]" title={sourcesWritten(entry).join(", ")}>
-                            {t("ledger.wrote")}: {sourcesWritten(entry).join(", ")}
-                          </p>
+                        <ChangedPages entry={entry} pageTitle={pageTitle} />
+                        <WrittenFiles label={t("ledger.rewritten")} paths={pagesWritten(entry)} nameOf={pageTitle} />
+                        <WrittenFiles label={t("ledger.wrote")} paths={sourcesWritten(entry)} nameOf={(path) => path.replace(/^sources\//, "")} />
+                        {newest.has(entry.id) && pagesToReview(entry).length > 0 ? (
+                          <Link {...WRITE_AGAIN_ADDRESS} data-testid="round-ledger-write-again"
+                            className={controlClass({ shape: "link", size: "lg", tone: "accent", className: "mt-3" })}>{t("ledger.writeAgain")}</Link>
                         ) : null}
                         {entry.note === "no-agent" ? (
                           <p className="mt-2 text-label leading-label text-[color:var(--color-amber-source-a90)]">

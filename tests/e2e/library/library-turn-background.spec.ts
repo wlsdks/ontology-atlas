@@ -145,7 +145,8 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await goToMap(page);
     await rail(page).getByTestId("app-nav-rail-item-library").click();
     await expect(page.getByTestId("library-agent-dock")).toBeVisible();
-    await expect(page.getByTestId("library-progress-continue")).toBeDisabled();
+    await expect(page.getByTestId("library-progress-writing")).toBeVisible();
+    await expect(page.getByTestId("library-progress-continue")).toHaveCount(0);
     await expect(card(page)).toHaveCount(0);
 
     await askWrite(page, "wiki/architecture.md", wikiPage("Architecture"));
@@ -250,7 +251,7 @@ for (const locale of ["en", "ko"]) {
       await page.setViewportSize(SMALLEST_WINDOW);
       await setTextSize(page, size);
       await startWritingTurn(page, { locale });
-      await expect(page.getByTestId("acp-turn-work")).toBeVisible();
+      await expect(page.getByTestId("acp-turn-tail")).toBeVisible();
       await waitForAnimationsDone(page.getByTestId("library-agent-dock"));
       const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
       const [dock, transcript, composer] = [await box("library-agent-dock"), await box("acp-chat-transcript"), await box("acp-chat-composer")];

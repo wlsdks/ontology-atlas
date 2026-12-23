@@ -53,7 +53,8 @@ describe('Changes page reads', () => {
     refresh();
     const stage = await screen.findByTestId('briefing-stage');
     expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');
-    expect(within(stage).getByTestId('preview-stage')).toHaveAttribute('data-specimen', 'merge');
+    expect(within(stage).getByTestId('connect-stage')).toBeVisible();
+    expect(within(stage).queryByRole('img'), 'no made-up day stands before the button').toBeNull();
     expect(stage).toHaveTextContent('/source/storefront');
     expect(screen.queryByTestId('briefing-range')).toBeNull();
     page.setMode('ready');

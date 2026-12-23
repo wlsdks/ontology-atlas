@@ -10,7 +10,8 @@
 //! `i32` q, r, `f64` x, y, `u32` tile of its domain or [`NONE`], `u32` ring, `u8` bucket, `u32`
 //! count and element concepts; `u32` region count, each `u32` domain tile, first capability tile,
 //! capability tile count, and the capabilities and elements the domain holds through any number of
-//! steps; `u32` dependency count, each two tiles; `u32` canal count, each two domain tiles, `u32` count and a two-way flag; the next record, in the request's shape
+//! steps; `u32` dependency count, each two tiles; `u32` canal count, each two domain tiles, `u32` count and a two-way flag; `u32`
+//! count and concepts no domain holds; the next record, in the request's shape
 //! and over its ids; then the lattice: `u32` nodes and `u32` edges; columns `f64` x, `f64` y,
 //! `u32` first and `u32` second tile a node opens or [`NONE`], `u32` one end and `u32` other end of
 //! each edge, `f64` cost; `u8` node kinds (0 corner, 1 centre, 2 terminal); and for each tile a
@@ -150,6 +151,10 @@ fn write_board(out: &mut Writer, board: &HexBoard<'_>, source: impl Fn(usize) ->
         out.count(canal.to);
         out.u32(canal.count);
         out.flag(canal.two_way);
+    }
+    out.count(board.unplaced.len());
+    for &concept in &board.unplaced {
+        out.u32(source(concept));
     }
 }
 

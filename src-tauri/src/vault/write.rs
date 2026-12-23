@@ -380,6 +380,42 @@ fn write_vault_bytes_after_validation(
     checked(&noted, done).map_err(String::from)
 }
 
+/// Notes the conflict `found` in `noted` and stops the write; `None` lets it go on.
+fn refuse_conflict_in(
+    noted: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
+    found: Option<::confined_files::VaultConflict>,
+) -> std::io::Result<()> {
+    let Some(found) = found else { return Ok(()) };
+    noted.set(Some(found));
+    Err(std::io::Error::other(
+        "the file changed on disk since it was read",
+    ))
+}
+
+/// Gives the filled `temporary` the name `entry`: over the file there, or for a new file only while
+/// the name is free, else `taken` answers.
+#[cfg(unix)]
+fn take_name(
+    entry: Entry<'_>,
+    temporary: &std::ffi::CStr,
+    over: Over<'_>,
+    root_path: &str,
+    taken: impl FnOnce() -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let Entry { parent, name } = entry;
+    if !matches!(over, Over::NewFile) {
+        return Ok(rustix::fs::renameat(parent, temporary, parent, name)?);
+    }
+    #[cfg(test)]
+    super::another_writer::may_change(root_path);
+    #[cfg(not(test))]
+    let _ = root_path;
+    match crate::directory_handles::move_new_at(parent, temporary, name) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => taken(),
+        moved => moved,
+    }
+}
+
 /// Writes `content` unless the name no longer holds what `over` states. `conflict` is set by the
 /// check right before the rename, so the answer is the conflict and not the writer's generic
 /// "could not replace".
@@ -394,16 +430,14 @@ fn write_noting_conflict(
 ) -> Result<(), String> {
     over.check_reason(relative_path)?;
     let mut replacing = None;
-    let refuse_conflict = |found: Option<::confined_files::VaultConflict>| -> std::io::Result<()> {
-        match found {
-            None => Ok(()),
-            Some(found) => {
-                conflict.set(Some(found));
-                Err(std::io::Error::other(
-                    "the file changed on disk since it was read",
-                ))
-            }
-        }
+    let refuse_conflict = |found| refuse_conflict_in(conflict, found);
+
+    // Another writer took the free name between the check and the rename, which left its file alone.
+    let name_taken = |entry: Entry<'_>| {
+        let found = conflict_at(entry, relative_path, over)?;
+        refuse_conflict(Some(found.unwrap_or_else(|| {
+            changed_on_disk(relative_path, over.expected_time(), None)
+        })))
     };
 
     #[cfg(unix)]
@@ -431,7 +465,11 @@ fn write_noting_conflict(
             .map_err(|error| read_only_refusal(relative_path, &error))?;
         // A replaced file keeps its mode, so Git sees no mode change beside the new text.
         let mode = mode.or(existing_mode);
-        confined_files::write_entry_atomically_with_guard(
+        let entry = Entry {
+            parent: &parent,
+            name: &file_name,
+        };
+        confined_files::publish_entry_with_guard(
             &parent,
             &file_name,
             0o666,
@@ -447,12 +485,9 @@ fn write_noting_conflict(
                 #[cfg(test)]
                 super::another_writer::may_change(root_path);
                 replacing = Some(one_at_a_time());
-                let entry = Entry {
-                    parent: &parent,
-                    name: &file_name,
-                };
                 refuse_conflict(conflict_at(entry, relative_path, over)?)
             },
+            |temporary| take_name(entry, temporary, over, root_path, || name_taken(entry)),
         )
     };
 
@@ -466,21 +501,32 @@ fn write_noting_conflict(
         let (folder, file_name) = super::scope::held_parent(&path)?;
         windows_checks::check_writable(&path)
             .map_err(|error| read_only_refusal(relative_path, &error))?;
-        folder
-            .write_file_with(
-                file_name,
-                |file| {
-                    use std::io::Write;
-                    file.write_all(content)
-                },
-                || {
-                    #[cfg(test)]
-                    super::another_writer::may_change(root_path);
-                    replacing = Some(one_at_a_time());
-                    refuse_conflict(conflict_at(Entry { path: &path }, relative_path, over)?)
-                },
-            )
-            .map_err(|error| error.to_string())
+        let entry = Entry { path: &path };
+        let fill = |file: &mut fs::File| {
+            use std::io::Write;
+            file.write_all(content)
+        };
+        let check = || {
+            #[cfg(test)]
+            super::another_writer::may_change(root_path);
+            replacing = Some(one_at_a_time());
+            refuse_conflict(conflict_at(entry, relative_path, over)?)?;
+            #[cfg(test)]
+            if matches!(over, Over::NewFile) {
+                super::another_writer::may_change(root_path);
+            }
+            Ok(())
+        };
+        if matches!(over, Over::NewFile) {
+            use ::confined_files::Created;
+            match folder.create_file_checked(file_name, fill, check) {
+                Ok(Created::Taken) => name_taken(entry),
+                created => created.map(|_| ()),
+            }
+        } else {
+            folder.write_file_with(file_name, fill, check)
+        }
+        .map_err(|error| error.to_string())
     };
 
     drop(replacing);
@@ -1274,6 +1320,32 @@ mod atomic_write_tests {
         std::fs::remove_file(&note).unwrap();
         create(&|| {}).unwrap();
         assert_eq!(std::fs::read_to_string(&note).unwrap(), "");
+    }
+
+    /// The same between the last check and the rename: the rename itself refuses the taken name.
+    #[test]
+    fn a_new_file_never_replaces_one_made_after_the_last_check() {
+        let vault = scratch("create-new-late");
+        std::fs::create_dir_all(&vault).unwrap();
+        let note = vault.join("note.md");
+        let theirs = note.clone();
+        // Point 0 is before the last check, 1 after it.
+        let other = crate::vault::another_writer::AnotherWriter::at(&vault, 1, move || {
+            std::fs::write(&theirs, "their new note").unwrap();
+        });
+
+        let refused = super::write_vault_text_file_blocking(
+            vault.to_string_lossy().into_owned(),
+            "note.md".into(),
+            "mine",
+            Over::NewFile,
+        )
+        .unwrap_err();
+
+        assert!(other.came());
+        assert!(refused.starts_with("Vault conflict:"), "{refused}");
+        assert_eq!(std::fs::read_to_string(&note).unwrap(), "their new note");
+        assert_eq!(names_in(&vault), ["note.md"], "a temporary was left");
     }
 
     /// The byte check reads an open file and the rename replaces whatever the name then holds. A

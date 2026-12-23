@@ -4,7 +4,7 @@
   "newTitle": "新建",
   "openShortTitle": "打开",
   "openTitle": "打开文件夹",
-  "mergedBody": "Git 提交和 PR。无需文件夹。",
+  "mergedBody": "需要再看的概念和已合并的更改",
   "busy": "正在打开文件夹…",
   "errorFallback": "无法打开文件夹，请重试。",
   "errorRootRejected": "这个文件夹不能用作地图。请选择存放文档的文件夹，不要选系统文件夹或整个主目录。",

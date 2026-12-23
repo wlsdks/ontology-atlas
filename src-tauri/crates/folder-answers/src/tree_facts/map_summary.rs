@@ -216,10 +216,9 @@ impl<'a> Drawable<'a> {
     }
 }
 
+/// The concepts the map draws and counts, one only named by a list among them.
 fn is_drawn(concept: &ConceptRow) -> bool {
-    concept.has_own_document
-        && MAP_KINDS.contains(&&*concept.kind)
-        && !concept.source.starts_with("wiki/")
+    MAP_KINDS.contains(&&*concept.kind)
 }
 
 /// The relation that holds each concept, and no other container's list.

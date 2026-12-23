@@ -33,7 +33,8 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const rowSidesOf = (id: string) => (restsBeside(input, id) ? ROW_SIDES : Infinity);
   const capCandidate = (c: { id: string; label: string }): Candidate => ({ id: c.id, element: false, tries: () => sideNames(input, c.id, "capability", c.label), rowSides: rowSidesOf(c.id) });
   const showElements = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
-  const elementIds = showElements ? [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId) : [];
+  const allElements = () => [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId);
+  const elementIds = showElements ? allElements() : input.asked?.length ? allElements().filter((id) => input.asked!.includes(id)) : [];
   const elementCandidate = (id: string): Candidate => ({ id, element: true, rowSides: Infinity, tries: () => {
     const label = input.elementLabel(id);
     const offset = fan?.offsets.get(id);
@@ -47,14 +48,9 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const orphans = layout.orphanIds.filter((id) => !lit || lit.has(id)).map((id): Candidate => ({
     id, element: false, rowSides: rowSidesOf(id), tries: () => { const label = input.elementLabel(id); return label ? sideNames(input, id, "capability", label) : []; },
   }));
-  const agent = input.agentFocusId;
-  const agentCandidate: Candidate[] = agent === null || !layout.positions.has(agent) || model.domainById.has(agent) || agent === model.projectId ? []
-    : model.capabilityById.has(agent) ? [capCandidate({ id: agent, label: model.capabilityById.get(agent)!.label })]
-      : layout.orphanIds.includes(agent) ? orphans.filter((o) => o.id === agent) : [elementCandidate(agent)];
   const focusElement = litElements.filter((id) => id === input.focusId).map(elementCandidate);
   return [
     ...focusElement,
-    ...agentCandidate,
     ...litCaps.map(capCandidate),
     ...litElements.filter((id) => id !== input.focusId).map(elementCandidate),
     ...rest.map(capCandidate),

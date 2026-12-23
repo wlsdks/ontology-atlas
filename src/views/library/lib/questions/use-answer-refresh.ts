@@ -8,6 +8,8 @@ import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { readNoteTexts, type NoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 
+import type { LibraryRequest } from '../agent/use-library-agent';
+
 interface RefreshTurn {
   id: number;
   snapshot: AnswerRefreshSnapshot;
@@ -74,12 +76,14 @@ function folderRefresh(folder: string): FolderRefresh {
   return entry;
 }
 
-export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: {
+export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start, lineOf }: {
   handle: FileSystemDirectoryHandle | null;
   sources: readonly { path: string }[];
   writer: string;
   vaultRoot: string | null;
-  start: (text: string, kind: 'refresh') => void;
+  start: (request: LibraryRequest) => void;
+  /** What the conversation shows for the request about the saved answer `slug`. */
+  lineOf: (slug: string, question: string) => string;
 }) {
   const t = useTranslations('library');
   const failureCopy = useFailureSentence();
@@ -112,14 +116,18 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       if (generation.current !== id) return;
       pending.current = { id, snapshot, writer };
       setState({ phase: 'running', snapshot, proposal: null, error: null });
-      start(answerRefreshBrief({
-        question: snapshot.question, previousSlug: slug, previousText: snapshot.previousText,
-        vaultRoot, sources: snapshot.sourcePaths,
-      }), 'refresh');
+      start({
+        kind: 'refresh',
+        shown: lineOf(slug, snapshot.question),
+        text: answerRefreshBrief({
+          question: snapshot.question, previousSlug: slug, previousText: snapshot.previousText,
+          vaultRoot, sources: snapshot.sourcePaths,
+        }),
+      });
     } catch (error) {
       if (generation.current === id) setState({ ...INITIAL, error: copyOf(error) });
     } finally { locked.current = false; }
-  }, [copyOf, folder, handle, setState, sources, start, vaultRoot, writer]);
+  }, [copyOf, folder, handle, lineOf, setState, sources, start, vaultRoot, writer]);
 
   const capture = useCallback(() => folderRefresh(folder).pending.current, [folder]);
   const receive = useCallback((turn: RefreshTurn, response: string | null, outcome: string) => {
@@ -134,7 +142,10 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       const knownSources = turn.snapshot.sourcePaths;
       let next: RefreshState;
       try {
-        const draft = await buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources });
+        const draft = await buildAnswerRevision({
+          ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources,
+          previousAnswerLine: (link) => t('wiki.answerPage.previous', { link }),
+        });
         const [before, after] = await readNoteTexts([turn.snapshot.previousText, draft.text]);
         next = { phase: 'review', snapshot: turn.snapshot, proposal: { ...await judgeAnswerPage(vaultRoot, draft, knownSources), notes: { before: before!, after: after! } }, error: null };
       } catch (error) {
@@ -142,7 +153,7 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       }
       if (generation.current === turn.id) setState(next);
     })();
-  }, [copyOf, folder, setState, vaultRoot]);
+  }, [copyOf, folder, setState, t, vaultRoot]);
 
   const save = useCallback(async () => {
     const { generation, locked } = folderRefresh(folder);

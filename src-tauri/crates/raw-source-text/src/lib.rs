@@ -9,7 +9,6 @@ mod plain_units;
 mod read_units;
 mod searchable_units;
 mod source_format;
-mod source_outline;
 mod source_passage;
 mod source_reply;
 mod unit_sink;
@@ -24,7 +23,6 @@ pub use office_xml::{PartStop, StopReason};
 pub use read_units::{CitableUnits, read_units};
 pub use searchable_units::{EXCERPT_MAX_BYTES, SearchableUnits, UnitMatches, UnitNeedle};
 pub use source_format::SourceFormat;
-pub use source_outline::{OutlineHeading, OutlineSheet, SourceOutline, read_source_outline};
 pub use source_passage::{PassageState, SourcePassage, read_source_passage};
 pub use source_reply::{
     SOURCE_MAX_BYTES, SourceFile, SourceRefusal, SourceReply, refuse_past_limit, reply_for,

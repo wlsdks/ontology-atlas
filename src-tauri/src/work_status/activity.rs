@@ -65,6 +65,8 @@ pub(crate) struct ChangedFile {
     pub(crate) path: String,
     /// When the file was last written, in seconds since the epoch.
     pub(crate) changed_at: Option<i64>,
+    /// In no commit yet.
+    pub(crate) is_new: bool,
 }
 
 /// Leaves out the name, so no log line, error or panic message can carry it.
@@ -73,6 +75,7 @@ impl std::fmt::Debug for ChangedFile {
         formatter
             .debug_struct("ChangedFile")
             .field("changed_at", &self.changed_at)
+            .field("is_new", &self.is_new)
             .finish_non_exhaustive()
     }
 }
@@ -93,6 +96,8 @@ pub(crate) struct WorktreeActivity {
     pub(crate) latest_file: Option<String>,
     /// The uncommitted files, last changed first, at most `FILES_LISTED`.
     pub(crate) files: Vec<ChangedFile>,
+    /// The tracked files that are gone, at most `FILES_LISTED`; `files` never names them.
+    pub(crate) removed_files: Vec<String>,
     /// When Git was asked for them.
     pub(crate) read_at_ms: i64,
     /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
@@ -520,7 +525,15 @@ fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
         .map(|file| ChangedFile {
             path: file.path.clone(),
             changed_at: file.changed_at_ms.map(|at| at.div_euclid(1000)),
+            is_new: matches!(file.change, Change::Untracked | Change::Added),
         })
+        .collect();
+    let removed_files = changed
+        .iter()
+        .flatten()
+        .filter(|file| file.change == Change::Removed)
+        .take(FILES_LISTED)
+        .map(|file| file.path.clone())
         .collect();
     let counted = paths.as_ref().map(Vec::len);
     uncommitted::hold(
@@ -537,6 +550,7 @@ fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
         uncommitted: counted.map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
+        removed_files,
         read_at_ms,
         behind: None,
         unpushed: None,

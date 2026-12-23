@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CircleHelp, FolderPlus } from "lucide-react";
+import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
@@ -7,7 +8,7 @@ import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault, type LocalVaultActions } from "@/entities/vault-session";
 import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
-import { CodeExplainerDialog, DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
+import { DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { deniedFolderName } from "@/entities/vault-session";
@@ -37,8 +38,8 @@ const SECTION_HEADING = "text-body font-[var(--font-weight-strong)] text-[color:
 
 /**
  * The installed app's `/` with no folder open: a pane of commands beside a stage. Open lists the
- * recent folders beside Browse; New is three starters, Code, FDE and Empty: Code explains itself
- * before its picker, FDE and Empty open their creation step. The stage draws the active recent
+ * recent folders beside Browse; New is three starters, Code, FDE and Empty: Code opens the
+ * system's folder window at once, FDE and Empty open their creation step. The stage draws the active recent
  * folder's last map, the starter being previewed or created, or on a true first run an example
  * map, always captioned as one: a bundled demo would read as the person's own data. With
  * `onOpenExample`, Open also offers the bundled example, first on a true first run and after the
@@ -110,13 +111,14 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     cardRefs.current[returnTo.current]?.focus({ preventScroll: true });
     returnTo.current = null;
   }, [placing]);
-  const [folderName, setFolderName] = useState("");
+  const focusIntent = useFocusIntent();
+  const [rootName, setRootName] = useState("");
   const [folderHolds, setFolderHolds] = useState<NewFolderHolds>("map");
   const start = useCallback((starter: DoorStarter) => {
     setPreviewing((current) => (current?.starter === starter ? current : { starter, run: (current?.run ?? 0) + 1 }));
-    if (starter === "code") flow.explainCode();
+    if (starter === "code") flow.chooseCode();
     else {
-      setFolderName(DEFAULT_FOLDER_NAME[starter]);
+      setRootName(`${DEFAULT_FOLDER_NAME[starter]}/`);
       setFolderHolds("map");
       setPlacing(starter);
     }
@@ -125,23 +127,19 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     returnTo.current = placing;
     setPlacing(null);
   };
-  /* Cancel and Escape hand focus back to Code however the explainer was opened, the key 1 included. */
-  const codeCancelled = useRef(false);
-  const cancelCode = () => {
-    codeCancelled.current = true;
-    flow.cancelCode();
-  };
-  const codeExplainerGone = () => {
-    if (!codeCancelled.current) return;
-    codeCancelled.current = false;
-    cardRefs.current.code?.focus({ preventScroll: true });
-  };
-  /* The stage plays the starter being created or explained. */
-  const staged: DoorStarter | null = placing ?? (flow.codeExplaining ? "code" : null);
-  const stagePreview: DoorPreview | null = staged ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, folderName, holds: folderHolds } : null;
+  /* A cancelled system window or question hands focus back to Code however it was opened, the key 1 included. */
+  const codeActive = flow.codeProject.stage !== "idle";
+  const wasCodeActive = useRef(false);
+  useEffect(() => {
+    if (wasCodeActive.current && !codeActive) focusIntent.focus(() => cardRefs.current.code, { preventScroll: true });
+    wasCodeActive.current = codeActive;
+  }, [codeActive, focusIntent]);
+  /* The stage plays the starter being created or asked about. */
+  const staged: DoorStarter | null = placing ?? (codeActive ? "code" : null);
+  const stagePreview: DoorPreview | null = staged ? { starter: staged, run: previewing?.starter === staged ? previewing.run : 0, rootName, holds: folderHolds } : null;
 
   /* 1, 2 and 3 press the starters and ⌘O browses, on the door only, never under a dialog. */
-  const keysLive = placing === null && !busy && !flow.codeExplaining;
+  const keysLive = placing === null && !busy && !codeActive;
   const pressKey = (run: () => void) => () => {
     if (!blockingSurfaceOpen()) run();
   };
@@ -329,7 +327,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
               headingLevel={1}
               showPreview={false}
               onExit={leavePlacing}
-              onNameChange={setFolderName}
+              onRootNameChange={setRootName}
               onHoldsChange={setFolderHolds}
             />
           ) : firstRun ? (
@@ -362,8 +360,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         <DoorStage firstRun={firstRun} record={firstRun ? null : activeRecord} unreached={active.unreached} preview={stagePreview} />
       </div>
 
-      <CodeExplainerDialog open={flow.codeExplaining} onContinue={flow.chooseCode} onCancel={cancelCode} onExited={codeExplainerGone} />
-      <BuildFromCodeConfirmDialog build={flow.codeProject} />
+      <BuildFromCodeConfirmDialog build={flow.codeProject} agent={flow.codeAgent} />
       <Dialog open={chooserHelpOpen} onClose={() => setChooserHelpOpen(false)} labelledBy="folder-chooser-help-title" size="sm">
         <h2 id="folder-chooser-help-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{tSwitch('choose.helpLabel')}</h2>
         <div className="mt-4 grid gap-3 text-body-lg text-[color:var(--color-text-secondary)]">

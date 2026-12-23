@@ -6,7 +6,7 @@ import { waitFrames } from '../settle';
 
 /*
  * The Changes page's file workspace where only a laid-out page can answer: container widths, list
- * scroll positions, the title bar over a scrolled page and the settled stage. What the page does on
+ * scroll positions and the title bar over a scrolled page. What the page does on
  * a press, a read or a return is proven in jsdom beside it (`src/views/change-briefing/ui/page/`).
  */
 
@@ -156,17 +156,4 @@ test('keeps the window title bar in place while a long change list scrolls under
   await main.evaluate((node) => node.scrollTo(0, node.scrollHeight));
   await expect.poll(() => main.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
   await expect(page.locator('[data-page-header-row]')).toBeInViewport({ ratio: 1 });
-});
-
-test('draws the prerendered stage settled as soon as reduced motion is known', async ({ page }) => {
-  await installBriefingRuntime(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/en/changes/?guides=off');
-  const faintestMarkOpacity = await page.waitForFunction(() => {
-    const stage = document.querySelector('[data-testid="briefing-stage"][data-reduced-motion="true"]');
-    const plate = stage?.querySelector('[data-testid="preview-stage"][data-resting="true"] figure[data-preview-run="still"]');
-    if (!stage || !plate) return null;
-    return { value: Math.min(...[stage, plate].map(mark => Number(getComputedStyle(mark).opacity))) };
-  }, undefined, { polling: 'raf' });
-  expect((await faintestMarkOpacity.jsonValue())?.value).toBe(1);
 });

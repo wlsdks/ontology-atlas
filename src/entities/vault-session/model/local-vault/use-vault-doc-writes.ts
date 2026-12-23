@@ -1,8 +1,9 @@
 import { filesForClient, type AgentClientId } from '../../lib/agent-clients';
 import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useCallback, useRef, useState } from 'react';
+import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
-import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
+import { readStrictUtf8Text, withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -23,6 +24,7 @@ import {
 import {
   EMPTY_REFERRER_REPORT,
   editFailureOf,
+  namingRefusedFile,
   referrerReportOf,
   type ReferrerRewriteReport,
 } from './native-edit-reply';
@@ -32,7 +34,7 @@ import {
   assertExpectedText,
   knownTime,
 } from './vault-identity-guards';
-import { resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
+import { readVaultSidecars, removeMcpJsonEntry, resolveBundledLaunch, writeAgentConfigFiles } from './vault-sidecars';
 import { FULL_STARTER_SHAPE, writeVaultStarter } from './vault-starter';
 import { ExampleReadOnlyError } from './example-vault';
 import type { VaultSessionCore } from './vault-state';
@@ -63,9 +65,31 @@ function editOfSeen({ expectedMtime }: SeenNote): EditOf {
   return { seenAt: knownTime(expectedMtime) };
 }
 
+/** Whether a write the app makes is the person's edit of the document; it is unless said otherwise. */
+export interface OwnChange {
+  isEdit?: boolean;
+}
+
+/** A write that failed because its folder is gone says so: the system only names a missing file. */
+function useWriteInFolder<Args extends unknown[], Reply>(
+  write: (...args: Args) => Promise<Reply>,
+  { handle, lookForFolder }: { handle: FileSystemDirectoryHandle | null; lookForFolder: (handle: FileSystemDirectoryHandle) => Promise<boolean> },
+) {
+  return useCallback(async (...args: Args): Promise<Reply> => {
+    try {
+      return await write(...args);
+    } catch (error) {
+      if (handle && (await lookForFolder(handle))) throw codedFailure('vault-path-missing');
+      throw error;
+    }
+  }, [handle, lookForFolder, write]);
+}
+
 export function useVaultDocWrites(
   { setState, stateRef, heldIdentity, load }: VaultSessionCore,
   openFolderHandle: FileSystemDirectoryHandle | null,
+  /** Whether nothing stands at the folder's path any more; asked once a write into it failed. */
+  lookForFolder: (handle: FileSystemDirectoryHandle) => Promise<boolean>,
 ) {
   /** Secures readwrite permission before any write; on refusal the state moves to 'permission-needed' and it still throws, so the caller's inline error shows. */
   const requireWritePermission = useCallback(
@@ -128,16 +152,19 @@ export function useVaultDocWrites(
   const [selfEditTimestamps, setSelfEditTimestamps] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
-  const markSelfWrite = useCallback((slug: string) => {
+  /** `isEdit: false` for a removal, or a file put back as it was: the app's own, but no edit by the person. */
+  const markSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.add(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       const next = new Map(previous);
       next.set(slug, Date.now());
       return next;
     });
   }, []);
-  const unmarkSelfWrite = useCallback((slug: string) => {
+  const unmarkSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.delete(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       if (!previous.has(slug)) return previous;
       const next = new Map(previous);
@@ -218,9 +245,9 @@ export function useVaultDocWrites(
   }, []);
   /** A whole text with the identity it is saved under, decided in Rust against the note it replaces and every other note. */
   const identified = useCallback(
-    async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null) => {
+    async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null, asOwnNote = false) => {
       try {
-        return await noteTextToSave(nativeRootOrRefuse(handle), slug, text, before);
+        return await noteTextToSave(nativeRootOrRefuse(handle), slug, text, before, asOwnNote);
       } catch (error) {
         throw editFailureOf(error, slug);
       }
@@ -234,7 +261,9 @@ export function useVaultDocWrites(
   const runEdit = useCallback(
     async (slug: string, edit: () => Promise<EditReply>): Promise<EditReply> => {
       try {
-        return await edit();
+        const reply = await edit();
+        // As every read of the note answers it, which an Undo compares with.
+        return typeof reply.text === 'string' ? { ...reply, text: withoutByteOrderMark(reply.text) } : reply;
       } catch (error) {
         const failure = editFailureOf(error, slug);
         if (failure instanceof VaultConflictError) {
@@ -250,8 +279,9 @@ export function useVaultDocWrites(
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
    * `seen.expectedText` is the text `content` was made from: a file that no longer holds exactly it
    * throws `VaultConflictError` and nothing is written. `seen.expectedMtime` adds the version the
-   * person saw when that is an older one (the index's) than the text. Resolves to the text written:
-   * `content`, with a `uid:` line where a concept's text had none.
+   * person saw when that is an older one (the index's) than the text. Resolves to the text written, as
+   * a read answers it: `content` in the line endings of the file it replaces, whose byte order mark
+   * stays too, with a `uid:` line where a concept's text had none.
    */
   const saveDoc = useCallback(
     async (
@@ -262,10 +292,13 @@ export function useVaultDocWrites(
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const version = await readSeen(slug, fh, seen);
-      const text = await identified(live.handle, slug, content, seen.expectedText);
-      await writingOver(slug, () => replaceFile(fh, text, version));
+      const text = await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const version = await readSeen(slug, fh, seen);
+        const written = await identified(live.handle, slug, content, 'text' in version ? version.text : seen.expectedText);
+        await writingOver(slug, () => replaceFile(fh, written, version));
+        return withoutByteOrderMark(written);
+      });
       markSelfWrite(slug);
       await reloadIfOpen(live);
       return text;
@@ -275,12 +308,12 @@ export function useVaultDocWrites(
 
   /** Makes a note and resolves to the text written, as `saveDoc` does. */
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean } = {}): Promise<string> => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean; asOwnNote?: boolean } & OwnChange = {}): Promise<string> => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      const text = await identified(live.handle, slug, content, null);
+      const text = await identified(live.handle, slug, content, null, options.asOwnNote);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {
@@ -289,7 +322,7 @@ export function useVaultDocWrites(
         if (!(error instanceof ChangedOnDiskError)) throw error;
         throw new Error(`Document already exists: "${slug}"`);
       }
-      markSelfWrite(slug);
+      markSelfWrite(slug, { isEdit: options.isEdit });
       // `opts.skipRefresh` lets a caller that creates several documents in a row (bootstrap)
       // reload only on the last write — same contract as `updateFrontmatter`.
       if (!options.skipRefresh) await reloadIfOpen(live);
@@ -300,19 +333,27 @@ export function useVaultDocWrites(
 
   /**
    * Deletes the file for a slug; empty directories stay. `seen` is the version the person confirmed,
-   * or the text the app itself wrote: a file changed since is refused, not removed.
+   * or the text the app itself wrote: a file changed since is refused, not removed. `skipRefresh`
+   * lets a caller that removes several in a row read the folder once, after the last.
    */
   const deleteDoc = useCallback(
-    async (slug: string, seen: SeenNote | EditedText) => {
+    async (slug: string, seen: SeenNote | EditedText, { skipRefresh = false }: { skipRefresh?: boolean } = {}) => {
       const live = openState();
       const resolved = await getParentAndName(live.handle, slug, false);
       if (!resolved) throw new Error('Vault is not open');
       const { parent, fileName } = resolved;
       const version = await readSeen(slug, await parent.getFileHandle(fileName), seen);
-      await writingOver(slug, () => removeFile(parent, fileName, version));
-      await reloadIfOpen(live);
+      // Marked first: the folder may be read again before the removal answers.
+      markSelfWrite(slug, { isEdit: false });
+      try {
+        await writingOver(slug, () => removeFile(parent, fileName, version));
+      } catch (error) {
+        unmarkSelfWrite(slug, { isEdit: false });
+        throw error;
+      }
+      if (!skipRefresh) await reloadIfOpen(live);
     },
-    [openState, getParentAndName, reloadIfOpen, readSeen, writingOver],
+    [openState, getParentAndName, reloadIfOpen, readSeen, writingOver, markSelfWrite, unmarkSelfWrite],
   );
 
   /**
@@ -326,35 +367,40 @@ export function useVaultDocWrites(
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean },
-    ): Promise<{ report: ReferrerRewriteReport; wrote: boolean }> => {
+    ): Promise<{ report: ReferrerRewriteReport; text: string | false }> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const rootPath = nativeRootOrRefuse(live.handle);
-      const reply = await runEdit(slug, () =>
-        editFrontmatter(rootPath, slug, updates, {
-          of: editOfSeen(options),
-          moveReferrers: options.rewriteBacklinks ?? false,
-          relation: options.relation,
-          heading: options.heading,
-        }),
-      );
-      const wrote = reply.written.length > 0;
-      if (wrote && !options.skipRefresh) await reloadIfOpen(live);
-      return { report: referrerReportOf(reply), wrote };
+      const reply = await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const rootPath = nativeRootOrRefuse(live.handle);
+        return runEdit(slug, () =>
+          editFrontmatter(rootPath, slug, updates, {
+            of: editOfSeen(options),
+            moveReferrers: options.rewriteBacklinks ?? false,
+            relation: options.relation,
+            heading: options.heading,
+          }),
+        );
+      });
+      if (reply.written.length > 0 && !options.skipRefresh) await reloadIfOpen(live);
+      return { report: referrerReportOf(reply), text: reply.text ?? false };
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
 
-  /** Whether the save wrote anything: a relation already there, or keys already set, write nothing. */
+  /**
+   * The exact text the save wrote, or `false` when it wrote nothing: a relation already there, or keys
+   * already set. An Undo is checked against this text, never against a later read of the file, which
+   * can hold what an agent wrote since.
+   */
   const updateFrontmatter = useCallback(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions,
-    ): Promise<boolean> => {
-      return (await writeFrontmatterPatch(slug, updates, options)).wrote;
+    ): Promise<string | false> => {
+      return (await writeFrontmatterPatch(slug, updates, options)).text;
     },
     [writeFrontmatterPatch],
   );
@@ -375,17 +421,21 @@ export function useVaultDocWrites(
 
   /**
    * Replaces the body below the frontmatter. `seen.expectedText` is the text the person edited:
-   * a file that no longer holds exactly it is refused and nothing is written.
+   * a file that no longer holds exactly it is refused and nothing is written. Answers as
+   * `updateFrontmatter` does.
    */
   const saveDocBody = useCallback(
-    async (slug: string, body: string, seen: EditedText) => {
+    async (slug: string, body: string, seen: EditedText): Promise<string | false> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const rootPath = nativeRootOrRefuse(live.handle);
-      const reply = await runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
+      const reply = await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const rootPath = nativeRootOrRefuse(live.handle);
+        return runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
+      });
       if (reply.written.length > 0) await reloadIfOpen(live);
+      return reply.text ?? false;
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
@@ -511,22 +561,48 @@ export function useVaultDocWrites(
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 
+  /** Shows the connection files as they are now. No note changed, so no revision will come to wait for. */
+  const showAgentConfigs = useCallback(async (handle: FileSystemDirectoryHandle) => {
+    const read = await readVaultSidecars(handle, ['agentConfigStatus']);
+    setState((s) => (s.handle === handle ? { ...s, ...read, lastLoadedAt: Date.now() } : s));
+  }, [setState]);
+
+  /**
+   * The other half of "connect" for `.mcp.json`: takes out the entry shown as `seen` and hands back its
+   * Undo, or `null` when another folder opened meanwhile, whose screen must not offer it. The Undo is
+   * bound to this folder too: pressed once another is open, it is refused.
+   */
+  const disconnectMcpJson = useCallback(async (seen: string): Promise<(() => Promise<void>) | null> => {
+    const { handle } = openState();
+    if (!handle) throw new Error('Vault is not open');
+    await requireWritePermission(handle);
+    // A refusal shows the file again too, so the person sees what is there now.
+    const undo = await removeMcpJsonEntry(handle, seen).finally(() => showAgentConfigs(handle));
+    if (stateRef.current.handle !== handle) return null;
+    return async () => {
+      openState();
+      await undo().finally(() => showAgentConfigs(handle));
+    };
+  }, [openState, requireWritePermission, showAgentConfigs, stateRef]);
+
+  const folder = { handle: openFolderHandle, lookForFolder };
   return {
+    saveDoc: useWriteInFolder(saveDoc, folder),
+    saveDocBody: useWriteInFolder(saveDocBody, folder),
+    createDoc: useWriteInFolder(createDoc, folder),
+    createNodeDoc: useWriteInFolder(createNodeDoc, folder),
+    deleteDoc: useWriteInFolder(deleteDoc, folder),
+    renameDoc: useWriteInFolder(renameDoc, folder),
+    scaffoldOntology: useWriteInFolder(scaffoldOntology, folder),
+    ensureAgentConfigs: useWriteInFolder(ensureAgentConfigs, folder),
+    disconnectMcpJson: useWriteInFolder(disconnectMcpJson, folder),
+    updateFrontmatter: useWriteInFolder(updateFrontmatter, folder),
+    reclassifyDoc: useWriteInFolder(reclassifyDoc, folder),
     selfEditTimestamps,
     markSelfWrite,
     unmarkSelfWrite,
     consumeSelfWrittenSlugs,
     consumeReportedConflicts,
-    saveDoc,
-    saveDocBody,
-    createDoc,
-    createNodeDoc,
-    deleteDoc,
-    renameDoc,
     previewKindChange,
-    scaffoldOntology,
-    ensureAgentConfigs,
-    updateFrontmatter,
-    reclassifyDoc,
   };
 }

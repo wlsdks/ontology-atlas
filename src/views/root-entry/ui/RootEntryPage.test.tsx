@@ -19,6 +19,12 @@ vi.mock('@/entities/vault-session/model/vault-provider/LocalVaultProvider', asyn
   useLocalVaultActions: () => mocks.vaultState,
 }));
 
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@tanstack/react-router')>();
+  const router = { history: original.createMemoryHistory({ initialEntries: ['/en/'] }) };
+  return { ...original, useRouter: () => router };
+});
+
 vi.mock('use-intl', () => ({
   useLocale: () => 'en',
   useTranslations: () => (key: string) => key,

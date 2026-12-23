@@ -42,7 +42,7 @@ export function AgentMissingNotice({
         {t("wiki.agentMissing")}
       </p>
       <span className="col-start-2 flex min-w-0">
-        <AgentDoor testId={doorTestId} variant="link" label={t("wiki.agentMissingDoor")} />
+        <AgentDoor testId={doorTestId} variant="link" />
       </span>
     </div>
   );

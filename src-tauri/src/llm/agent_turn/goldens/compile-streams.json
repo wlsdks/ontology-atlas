@@ -323,7 +323,7 @@
             "citationCount": 2,
             "existing": {
               "mtime": 1727000000000,
-              "text": "---\ntitle: Release research\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: unmeasured\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 15.\n\n## Facts\n\n- Release is September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n"
+              "text": "---\ntitle: Release research\ncreated_by: agent:claude\ncompiled_at: 2026-09-01T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nstatus: draft\nsummary: Release timing.\n---\n\n## Summary\n\nRelease is September 15.\n\n## Facts\n\n- Release is September 15. [[src:sources/release.md#p2]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n"
             },
             "ok": true,
             "page": "---\ntitle: \"Release research\"\ncreated_by: model:fixture-local\ncompiled_at: 2026-09-11T00:00:00Z\nsources:\n  - sources/release.md\nsource_hash:\n  sources/release.md: 9ccff2da15cc7d8a0eac2cd46dd0ef7a02b52c3b89402e7e540f91852e311d88\nstatus: draft\nsummary: \"The updated release date.\"\n---\n## Summary\n\nThe dated approval moved the release.\n\n## Facts\n\n- Release is September 22. [[src:sources/release.md#p2]]\n\n## Decisions\n\n- Mira approved it on September 10. [[src:sources/release.md#p2]]\n\n## Open questions\n\n\n## Not in sources\n\n",
@@ -421,7 +421,7 @@
           "kind": "toolResult",
           "name": "read_wiki_page",
           "outcome": "ok",
-          "sentChars": 780,
+          "sentChars": 834,
           "seq": 6,
           "summary": "Read wiki/research/release-date.md completely; the replacement receipt is ready",
           "target": "wiki/research/release-date.md"
@@ -430,7 +430,7 @@
           "auditCount": 3,
           "kind": "sent",
           "roundsUsed": 3,
-          "sentChars": 35353,
+          "sentChars": 35407,
           "seq": 7
         },
         {
@@ -490,7 +490,7 @@
           "auditCount": 4,
           "kind": "sent",
           "roundsUsed": 4,
-          "sentChars": 49141,
+          "sentChars": 49249,
           "seq": 10
         },
         {

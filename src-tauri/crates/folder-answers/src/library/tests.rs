@@ -141,8 +141,8 @@ fn a_source_is_compiled_only_by_a_page_that_read_all_of_it_as_it_is_now() {
         SourceCompileState::Partial
     );
     assert_eq!(
-        judged(&[&citing("plan", half), &old]),
-        SourceCompileState::Partial
+        judged(&[&citing("plan", ""), &old]),
+        SourceCompileState::Stale
     );
     assert_eq!(
         judged(&[&citing("plan", half), &citing("plan", "")]),
@@ -203,12 +203,13 @@ fn a_measurement_of_an_older_version_of_a_file_says_nothing() {
 #[test]
 fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     let current = citing("plan", "compiled_at: 2026-11-18T23:30:00Z\n");
-    let old = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
+    let old = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
+    let answer = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
     let folder = Opened::new(&[
         ("sources/plan.md", "plan"),
         ("wiki/plan.md", &current),
         ("wiki/older.md", &old),
-        ("wiki/answers/kept.md", &old),
+        ("wiki/answers/kept.md", &answer),
         (
             "wiki/filed.md",
             "---\nkind: domain\nsources: [sources/plan.md]\n---\n",
@@ -216,7 +217,7 @@ fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     ]);
     let rows = folder.settled();
     let plan = source(&rows, "sources/plan.md");
-    assert_eq!(plan.state, SourceCompileState::Compiled);
+    assert_eq!(plan.state, SourceCompileState::Stale);
     assert_eq!(
         names(&plan.cited_by),
         ["wiki/answers/kept", "wiki/older", "wiki/plan"]
@@ -227,13 +228,103 @@ fn a_source_names_each_page_written_from_it_and_those_to_write_again() {
     assert_eq!(
         freshness.collect::<Vec<_>>(),
         [
-            WriteUpFreshness::Behind,
+            WriteUpFreshness::Unchecked,
             WriteUpFreshness::Behind,
             WriteUpFreshness::Current
         ]
     );
+}
+
+#[test]
+fn a_saved_answer_neither_changes_a_source_nor_writes_it_up() {
+    let page = citing("plan", "compiled_at: 2026-11-18T23:30:00Z\n");
+    let answer = citing("plan", "").replace(&sha256_hex(b"plan"), "unmeasured");
+    let other = answer.replace("unmeasured", &"f".repeat(64));
+    let spare = citing("spare", "");
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/spare.md", "spare"),
+        ("wiki/plan.md", &page),
+        ("wiki/answers/one.md", &answer),
+        ("wiki/answers/two.md", &other),
+        ("wiki/answers/three.md", &spare),
+    ]);
+    let rows = folder.settled();
+    let plan = source(&rows, "sources/plan.md");
+    assert_eq!(plan.state, SourceCompileState::Compiled);
+    assert!(!plan.needs_compile && plan.review_pages.is_empty());
+    let spare = source(&rows, "sources/spare.md");
+    assert_eq!(spare.state, SourceCompileState::NotCompiled);
     // 23:30 UTC on the 18th is the 19th in Seoul.
-    assert_eq!(rows.progress.today, 1);
+    assert_eq!((rows.needs_compile, rows.progress.today), (1, 1));
+    let LibraryReply::WikiColumn(column) = folder.ask(LibraryQuestion::WikiColumn {
+        findings: Vec::new(),
+        whole: None,
+        named: vec!["wiki/answers/one".to_string()],
+    }) else {
+        panic!("the column");
+    };
+    assert!(!column.named[0].reasons.contains(&WikiRowReason::Unhashed));
+}
+
+/// `wiki/plan.md`, about `sources/plan.md`, that also cites `sources/terms.md`.
+fn citing_beside() -> String {
+    let terms = sha256_hex(b"terms");
+    citing("plan", "")
+        .replace(
+            "plan.md\nsource_hash",
+            "plan.md\n  - sources/terms.md\nsource_hash",
+        )
+        .replace(
+            "source_hash:\n",
+            &format!("source_hash:\n  sources/terms.md: {terms}\n"),
+        )
+}
+
+#[test]
+fn a_source_cited_beside_another_is_done_only_once_a_finished_run_named_it() {
+    let page = citing_beside();
+    let mut files = vec![
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &*page),
+    ];
+    let state = |files: &[(&str, &str)]| {
+        let rows = Opened::new(files).settled();
+        let terms = source(&rows, "sources/terms.md");
+        assert_eq!(names(&terms.cited_by), ["wiki/plan"]);
+        (terms.state, terms.needs_compile)
+    };
+    assert_eq!(state(&files), (SourceCompileState::NotCompiled, true));
+    let log = |sources: &str| {
+        format!(
+            "# Wiki log\n\n## [2026-11-19T01:00:00Z] compile | {sources} \u{2192} plan (new) | agent:claude\n"
+        )
+    };
+    let other = log("sources/plan.md");
+    files.push(("wiki/_log.md", &other));
+    assert_eq!(state(&files), (SourceCompileState::NotCompiled, true));
+    let named = log("sources/plan.md, sources/terms.md");
+    files.pop();
+    files.push(("wiki/_log.md", &named));
+    assert_eq!(state(&files), (SourceCompileState::Compiled, false));
+}
+
+#[test]
+fn the_changed_sources_are_one_number_everywhere() {
+    // `wiki/plan.md` is current for its own source and behind for the one it cites beside it.
+    let page = citing_beside().replace(&sha256_hex(b"terms"), &"f".repeat(64));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &page),
+        ("wiki/terms.md", &citing("terms", "")),
+    ]);
+    let rows = folder.settled();
+    let terms = source(&rows, "sources/terms.md");
+    assert_eq!(terms.state, SourceCompileState::Stale);
+    assert_eq!(names(&terms.review_pages), ["wiki/plan"]);
+    assert_eq!((rows.progress.by_state.stale, rows.needs_compile), (1, 1));
 }
 
 #[test]
@@ -364,7 +455,10 @@ fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
     let folder = Opened::new(&[
         ("domains/pay.md", "---\nkind: domain\n---\n"),
         ("wiki/plan.md", page),
-        ("wiki/answers/kept.md", "---\ntitle: Kept\n---\n"),
+        (
+            "wiki/answers/kept.md",
+            "---\ntitle: Kept\nsummary: A retained answer revision.\n---\n\n## Summary\n\n14 days. More.\n\n## Facts\n",
+        ),
         ("wiki/_log.md", "# Log\n"),
     ]);
     let first = folder.rows(None, Vec::new());
@@ -385,11 +479,8 @@ fn pages_are_read_after_the_first_answer_and_judged_against_the_folder() {
         .map(|problem| &*problem.code)
         .collect();
     assert!(!verdict.ok && codes.contains(&"describes-target-missing"));
-    let text = &folder.files["wiki/answers/kept.md"].1;
-    assert_eq!(
-        kept.answer_hash.as_deref(),
-        Some(&*sha256_hex(text.as_bytes()))
-    );
+    assert!(kept.verdict.is_some());
+    assert_eq!(&*kept.summary, "14 days. More.");
 
     let third = folder.rows(Some(second.answer), Vec::new());
     assert!(third.pages.is_empty() && third.sources.is_empty());
@@ -423,12 +514,13 @@ fn the_newest_page_is_by_its_own_date_and_then_by_slug() {
 }
 
 #[test]
-fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
+fn the_column_lists_each_page_once_the_ones_to_look_at_first() {
     let stale = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
     let folder = Opened::new(&[
         ("sources/plan.md", "plan"),
         ("wiki/plan.md", &stale),
         ("wiki/notes/one.md", "---\ntitle: One\n---\n"),
+        ("wiki/plain.md", &citing("plan", "")),
     ]);
     folder.rows(None, folder.measured(&[]));
     let asked = LibraryQuestion::WikiColumn {
@@ -436,7 +528,7 @@ fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
             code: CheckFindingCode::Superseded,
             pages: vec!["notes/one".to_string()],
         }],
-        whole: Some("folder:notes".to_string()),
+        whole: Some("attention".to_string()),
         named: vec!["wiki/plan".to_string(), "wiki/gone".to_string()],
     };
     let LibraryReply::WikiColumn(column) = folder.ask(asked) else {
@@ -445,17 +537,16 @@ fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
     let groups: Vec<_> = column
         .groups
         .iter()
-        .map(|group| (group.key.as_str(), group.count))
+        .map(|group| (group.key, group.count))
         .collect();
-    assert_eq!(groups, [("attention", 2), ("folder:notes", 1), ("one", 1)]);
-    assert_eq!(
-        column.whole.unwrap().rows[0].reasons,
-        [WikiRowReason::Superseded]
-    );
+    assert_eq!(groups, [("attention", 2), ("documents", 1)]);
+    let whole = column.whole.unwrap().rows;
+    let one = whole.iter().find(|row| &*row.slug == "wiki/notes/one");
+    assert_eq!(one.unwrap().reasons, [WikiRowReason::Superseded]);
     let [plan] = column.named.as_slice() else {
         panic!("the one page there is");
     };
-    assert_eq!((&*plan.slug, plan.home.as_str()), ("wiki/plan", "one"));
+    assert_eq!((&*plan.slug, plan.group), ("wiki/plan", "attention"));
     assert_eq!(plan.reasons, [WikiRowReason::Stale]);
 }
 
@@ -560,11 +651,274 @@ fn a_round_judges_the_pages_it_watches_from_its_own_hashes() {
         paths: vec!["wiki/legal".to_string()],
         ..whole.clone()
     });
-    assert_eq!((check.checked, check.stale_pages.len()), (1, 0));
+    assert_eq!(check.checked, 1);
+    assert_eq!(names(&check.stale_pages), ["wiki/legal/terms"]);
     let (check, _) = round(RoundScope {
         own_documents_only: true,
         from_service: vec!["sources/terms.md".to_string()],
         ..whole
     });
     assert_eq!(names(&check.stale_pages), ["wiki/plan"]);
+}
+
+#[test]
+fn a_round_counts_a_page_when_it_or_a_source_it_cites_is_under_a_chosen_folder() {
+    let (changed, current) = (citing("plan", ""), citing("terms", ""));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "another plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &changed),
+        ("wiki/terms.md", &current),
+        ("wiki/answers/kept.md", &changed),
+        ("notes/day.md", "# A day\n"),
+    ]);
+    let round = |paths: &[&str]| {
+        let asked = LibraryQuestion::Round {
+            scope: Some(RoundScope {
+                paths: paths.iter().map(ToString::to_string).collect(),
+                own_documents_only: false,
+                from_service: Vec::new(),
+            }),
+            measured: folder.measured(&[]),
+            sources: Vec::new(),
+        };
+        let LibraryReply::Round { check, .. } = folder.ask(asked) else {
+            panic!("the round");
+        };
+        check.unwrap()
+    };
+    for paths in [&[][..], &["sources"], &["wiki"]] {
+        let check = round(paths);
+        assert_eq!(check.checked, 2, "{paths:?}");
+        assert_eq!(names(&check.stale_pages), ["wiki/plan"], "{paths:?}");
+        assert_eq!(names(&check.stale_sources), ["sources/plan.md"]);
+    }
+    // A saved answer is reviewed on its own, so a round never judges one.
+    for paths in [&["notes"][..], &["wiki/answers"]] {
+        let check = round(paths);
+        assert_eq!(check.checked, 0, "{paths:?}");
+        assert!(check.stale_pages.is_empty() && check.stale_sources.is_empty());
+    }
+}
+
+#[test]
+fn a_source_tells_each_cited_place_with_the_pages_that_name_it() {
+    let citing = |title: &str, text: &str| {
+        format!("---\ntitle: {title}\nsources: [sources/plan.md]\n---\n\n{text}\n")
+    };
+    let first = citing(
+        "First",
+        "- A. [[src:sources/plan.md#l3]] [[src:sources/other.md#l9]]\n- B. [[src:sources/plan.md#l3]]",
+    );
+    let second = citing(
+        "Second",
+        "- C. [[src:sources/plan.md#l3]] [[src:sources/plan.md#l5]]",
+    );
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("wiki/a.md", &first),
+        ("wiki/b.md", &second),
+        ("wiki/_log.md", "[[src:sources/plan.md#l7]]"),
+    ]);
+    folder.settled();
+    let source = "sources/plan.md".to_string();
+    let LibraryReply::CitedPlaces { places } = folder.ask(LibraryQuestion::CitedPlaces { source })
+    else {
+        panic!("places");
+    };
+    let told: Vec<(&str, Vec<&str>)> = places
+        .iter()
+        .map(|place| {
+            (
+                &*place.anchor,
+                place.pages.iter().map(|page| &*page.title).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [("l3", vec!["First", "Second"]), ("l5", vec!["Second"])]
+    );
+}
+
+fn answer(thread: Option<&str>, previous: Option<&str>, at: u32) -> String {
+    let edge = |key: &str, name: Option<&str>| {
+        name.map_or_else(String::new, |name| format!("{key}: wiki/answers/{name}\n"))
+    };
+    format!(
+        "---\ntitle: When?\ncompiled_at: 2026-11-{at:02}T00:00:00Z\nsources: [sources/plan.md]\n{}{}---\n\n## Summary\n\nText.\n",
+        edge("answer_thread", thread),
+        edge("answer_previous", previous),
+    )
+}
+
+fn answers_of(files: &[(&str, &str)]) -> (Opened, BTreeMap<String, AnswerStanding>) {
+    let opened = Opened::new(files);
+    let rows = opened.rows(None, Vec::new());
+    let standings = all(&rows.pages).into_iter().filter_map(|page| {
+        let name = page.slug.strip_prefix("wiki/answers/")?.to_string();
+        Some((name, (**page.answer.as_ref()?).clone()))
+    });
+    let standings = standings.collect();
+    (opened, standings)
+}
+
+#[test]
+fn a_question_has_one_current_answer_and_the_ones_it_replaced_are_listed_nowhere() {
+    let first = answer(None, None, 1);
+    let second = answer(Some("a"), Some("a"), 2);
+    let third = answer(Some("a"), Some("b"), 3);
+    let (opened, standings) = answers_of(&[
+        ("sources/plan.md", "plan"),
+        ("wiki/answers/a.md", &first),
+        ("wiki/answers/b.md", &second),
+        ("wiki/answers/c.md", &third),
+    ]);
+    assert_eq!(
+        standings["a"].replaced_by.as_deref(),
+        Some("wiki/answers/c")
+    );
+    assert_eq!(
+        standings["b"].replaced_by.as_deref(),
+        Some("wiki/answers/c")
+    );
+    assert_eq!(standings["c"].replaced_by, None);
+    assert_eq!(
+        names(&standings["c"].earlier),
+        ["wiki/answers/b", "wiki/answers/a"]
+    );
+    let column = LibraryQuestion::WikiColumn {
+        findings: Vec::new(),
+        whole: Some("documents".to_string()),
+        named: vec!["wiki/answers/a".to_string()],
+    };
+    let LibraryReply::WikiColumn(column) = opened.ask(column) else {
+        panic!("a column");
+    };
+    let listed: Vec<&str> = column
+        .groups
+        .iter()
+        .flat_map(|group| &group.rows)
+        .map(|row| &*row.slug)
+        .collect();
+    assert_eq!(listed, ["wiki/answers/c"]);
+    assert!(column.named.is_empty());
+    let rows = opened.rows(None, Vec::new());
+    assert_eq!(
+        names(&source(&rows, "sources/plan.md").cited_by),
+        ["wiki/answers/c"]
+    );
+}
+
+#[test]
+fn two_revisions_of_one_answer_both_stand_and_neither_wins_by_its_date() {
+    let first = answer(None, None, 1);
+    let one = answer(Some("a"), Some("a"), 2);
+    let other = answer(Some("a"), Some("a"), 3);
+    let (_, standings) = answers_of(&[
+        ("wiki/answers/a.md", &first),
+        ("wiki/answers/b.md", &one),
+        ("wiki/answers/c.md", &other),
+    ]);
+    assert_eq!(
+        standings["a"].replaced_by.as_deref(),
+        Some("wiki/answers/c")
+    );
+    for name in ["b", "c"] {
+        assert_eq!(standings[name].replaced_by, None);
+        assert_eq!(standings[name].alternatives, 2);
+        assert_eq!(names(&standings[name].earlier), ["wiki/answers/a"]);
+    }
+}
+
+#[test]
+fn an_answer_whose_history_is_broken_stays_current_and_says_so() {
+    let gone = answer(Some("lost"), Some("lost"), 1);
+    let after = answer(Some("lost"), Some("gone"), 2);
+    let round = answer(Some("round"), Some("trip"), 1);
+    let trip = answer(Some("round"), Some("round"), 2);
+    let other = answer(None, Some("gone"), 3);
+    let named = answer(None, None, 1).replace("sources:", "answer_thread: plans\nsources:");
+    let (_, standings) = answers_of(&[
+        ("wiki/answers/gone.md", &gone),
+        ("wiki/answers/after.md", &after),
+        ("wiki/answers/round.md", &round),
+        ("wiki/answers/trip.md", &trip),
+        ("wiki/answers/other.md", &other),
+        ("wiki/answers/named.md", &named),
+    ]);
+    let problem = |name: &str| standings[name].history_problem;
+    assert_eq!(
+        standings["gone"].replaced_by.as_deref(),
+        Some("wiki/answers/after")
+    );
+    assert_eq!(problem("after"), Some(AnswerHistoryProblem::Missing));
+    for name in ["round", "trip"] {
+        assert_eq!(problem(name), Some(AnswerHistoryProblem::Cycle));
+        assert_eq!(standings[name].replaced_by, None);
+    }
+    assert_eq!(problem("other"), Some(AnswerHistoryProblem::Invalid));
+    assert_eq!(problem("named"), Some(AnswerHistoryProblem::Invalid));
+}
+
+fn attention_of(folder: &Opened, findings: Vec<CheckFinding>) -> Vec<String> {
+    let asked = LibraryQuestion::WikiColumn {
+        findings,
+        whole: Some("attention".to_string()),
+        named: Vec::new(),
+    };
+    let LibraryReply::WikiColumn(column) = folder.ask(asked) else {
+        panic!("the column");
+    };
+    let rows = column.whole.map_or_else(Vec::new, |whole| whole.rows);
+    rows.iter().map(|row| row.slug.to_string()).collect()
+}
+
+#[test]
+fn a_missing_link_marks_no_page_and_a_replaced_claim_marks_the_older_one() {
+    let folder = Opened::new(&[
+        ("wiki/rule.md", "---\ntitle: Rule\n---\n"),
+        ("wiki/decision.md", "---\ntitle: Decision\n---\n"),
+    ]);
+    let found = |code| CheckFinding {
+        code,
+        pages: vec!["wiki/rule".to_string(), "wiki/decision".to_string()],
+    };
+    let missing = attention_of(&folder, vec![found(CheckFindingCode::MissingLink)]);
+    assert!(missing.is_empty());
+    let replaced = attention_of(&folder, vec![found(CheckFindingCode::Superseded)]);
+    assert_eq!(replaced, ["wiki/rule"]);
+}
+
+#[test]
+fn a_link_is_asked_for_only_between_pages_about_one_source_and_never_to_an_answer() {
+    let about = |sources: &str| format!("---\ntitle: A\nsources: [{sources}]\n---\n\nText.\n");
+    let folder = Opened::new(&[
+        ("sources/rule.md", "rule"),
+        ("sources/notes.md", "notes"),
+        ("wiki/rule.md", &about("sources/rule.md")),
+        ("wiki/again.md", &about("sources/rule.md")),
+        ("wiki/notes.md", &about("sources/notes.md, sources/rule.md")),
+        (
+            "wiki/answers/a.md",
+            &about("sources/rule.md, sources/notes.md"),
+        ),
+    ]);
+    let rows = folder.settled();
+    let asks_for = |slug: &str, code: &str| {
+        let pages = all(&rows.pages);
+        let page = pages.iter().find(|page| &*page.slug == slug).unwrap();
+        let problems = &page.verdict.as_ref().unwrap().problems;
+        problems
+            .iter()
+            .filter(|problem| problem.code == code)
+            .count()
+    };
+    let unlinked = "shared-source-unlinked";
+    assert_eq!(asks_for("wiki/rule", unlinked), 1);
+    assert_eq!(asks_for("wiki/again", unlinked), 1);
+    assert_eq!(asks_for("wiki/notes", unlinked), 0);
+    assert_eq!(asks_for("wiki/answers/a", unlinked), 0);
+    assert_eq!(asks_for("wiki/answers/a", "orphan-page"), 0);
+    assert_eq!(asks_for("wiki/notes", "orphan-page"), 1);
 }

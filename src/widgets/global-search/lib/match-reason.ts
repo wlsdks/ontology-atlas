@@ -3,7 +3,7 @@ import { snippetAroundFirstMatch } from "@/shared/lib/search-match/highlight-mat
 import type { SearchMatchEvidence } from "./search-rows";
 
 /**
- * What a result row puts in its trailing column; `kind` is also written
+ * What a result row puts under its name; `kind` is also written
  * as `data-search-result-reason` so the contract is measurable on the rendered row.
  */
 export interface MatchReason {
@@ -14,7 +14,7 @@ export interface MatchReason {
 
 /**
  * The row's reason for being in the list. Matching looks wider than the row draws (every name, the
- * summary, the id), so the trailing column always holds the evidence: the summary plain when the
+ * summary, the id), so the line under the name always holds the evidence: the summary plain when the
  * drawn name matched, otherwise the other name, the summary at the match, or the id's slug, marked.
  * A mark means only "this is what you typed".
  */
@@ -42,14 +42,8 @@ export function describeMatchReason(input: {
   return { kind: "id", text: matched.text, query };
 }
 
-/**
- * From `md` up a fixed-width column, so one text start line. Below `md` a marked reason drops to
- * its own line under the name; an unmarked summary stays an md-and-up column.
- */
-export function reasonLineClass(reason: MatchReason): string {
-  const shared = "min-w-0 truncate text-body text-[color:var(--color-text-tertiary)] w-[14rem] shrink-0";
-  return reason.query ? `block ${shared}` : `block ${shared}`;
-}
+/** The reason under the row's name, one line of the row's whole width. */
+export const REASON_LINE_CLASS = "block min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]";
 
 /** A summary as one line of prose: code ticks, emphasis marks and link targets are not shown. */
 export function withoutInlineMarks(text: string): string {

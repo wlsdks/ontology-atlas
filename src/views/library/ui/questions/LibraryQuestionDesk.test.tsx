@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   /** Whether the folder's vectors can be asked; false is a folder with nothing set up. */
   searchable: false,
 }));
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/features/vault-vectors', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/vault-vectors')>();
   return {
@@ -132,7 +133,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
 }) {
   const { doc, raw, source } = fixture(hash, listedMtime);
   const docs = [...(includeWiki ? [doc] : []), ...extraPages.map((page) => page.doc)];
-  const sources = [source, ...extraSources.map((name) => ({ ...source, path: `sources/${name}`, name, citedBy: [] }))];
+  const sources: LibrarySourceRow[] = [includeWiki ? source : { ...source, state: 'not-compiled', citedBy: [] }, ...extraSources.map((name) => ({ ...source, path: `sources/${name}`, name, citedBy: [] }))];
   useEffect(() => {
     rust.docs = docs;
     rust.pages = Object.fromEntries([
@@ -142,7 +143,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
     rust.sourcePaths = sources.map((listed) => listed.path);
   });
   return <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-    <LibraryQuestionDesk docs={docs}
+    <LibraryQuestionDesk docs={docs} markdownFiles={docs.length}
       pageFacts={new Map([...(includeWiki ? [[doc.slug, factsOf(raw)] as const] : []), ...extraPages.map((page) => [page.doc.slug, factsOf(page.raw)] as const)])}
       sources={sources} hashes={new Map([[path, currentHash]])}
       vaultRoot="/fixture" vaultScope={scope} agentReady={agentReady} dockOpen={dockOpen}
@@ -150,7 +151,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
       turnRunning={false} report={report} onSummarize={onSummarize}
       onInvalidateReport={onInvalidateReport}
       onFileReport={onFileReport} filingReport={false} fileReportNote={null}
-      onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} />
+      onOpenWiki={onOpenWiki} onOpenSource={onOpenSource} onShowSources={() => {}} />
   </IntlProvider>;
 }
 
@@ -201,18 +202,13 @@ function openCoverage() {
 }
 
 /**
- * A report citation as the screen and print read it. jsdom applies no stylesheet, so the classes
- * stand for `display`: the place is screen-only, the address is print-only and the description.
+ * A report citation as the screen and print read it. jsdom applies no stylesheet, so the class stands
+ * for `display`, and the attribute for the address print writes from it.
  */
-function expectCitation(press: HTMLElement, place: string, address: string, { printCopy = false } = {}) {
-  const shown = press.querySelector('[data-citation-place]')!;
-  const printed = press.querySelector('[data-citation-address]')!;
-  expect(shown).toHaveTextContent(place);
-  expect(shown).toHaveClass('print:hidden');
-  expect(printed.textContent).toBe(address);
-  expect(printed).toHaveClass('hidden', 'print:inline');
-  // The print copy drops ids; on screen the address is the press's description.
-  if (!printCopy) expect(press).toHaveAccessibleDescription(address);
+function expectCitation(press: HTMLElement, words: string, address: string, { isLabelled = false } = {}) {
+  const shown = within(press).getByText(words);
+  expect(shown.classList.contains('print:hidden')).toBe(!isLabelled);
+  expect(press).toHaveAttribute('data-citation-address', address);
 }
 
 describe('Library question desk transfer boundary', () => {
@@ -222,11 +218,11 @@ describe('Library question desk transfer boundary', () => {
     await screen.findByTestId('question-desk-results');
   }
 
-  it('opens an inventoried original before searching without reading or inventing a citation', async () => {
+  it('opens a source no page was written from before searching without reading or inventing a citation', async () => {
     const onOpenSource = vi.fn();
     render(<Desk onOpenSource={onOpenSource} agentReady={false} includeWiki={false} />);
-    const originals = await screen.findByTestId('question-desk-originals');
-    fireEvent.click(within(originals).getByRole('button', { name: /refund.md/ }));
+    const unwritten = await screen.findByTestId('question-desk-unwritten');
+    fireEvent.click(within(unwritten).getByRole('button', { name: /refund.md/ }));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md');
     expect(deskAsks).toEqual([]);
     expect(mocks.status).not.toHaveBeenCalled();
@@ -241,11 +237,11 @@ describe('Library question desk transfer boundary', () => {
     // Line 2 is the place the claim cites, but it says something else: the claim and the line that
     // contradicts it stand in the list together.
     expect(leads.map((lead) => lead.dataset.leadKind)).toEqual(['claim', 'source', 'source']);
-    expect(screen.getByTestId('question-desk-results-head')).toHaveTextContent('3 passages found');
+    expect(screen.getByTestId('question-desk-results-head')).toHaveTextContent('Passages found3');
     expect(screen.getByRole('button', { name: 'Refund approval immediately restores stock.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refund approval queues a stock restoration job.' })).toBeInTheDocument();
     for (const lead of leads) expect(lead.textContent).not.toMatch(/\.md#/u);
-    const cited = within(leads[0]!).getByRole('button', { name: 'refund.md · line 2' });
+    const cited = within(leads[0]!).getByRole('button', { name: 'refund.md line 2' });
     // The second line has one label size; the cited file differs from a file name only by ink.
     expect(cited).toHaveClass('text-label');
     expect(cited).not.toHaveClass('text-caption');
@@ -325,24 +321,22 @@ describe('Library question desk transfer boundary', () => {
     expect(draft).toHaveTextContent('A freeform heading');
     expect(draft).not.toHaveTextContent('Source-backed evidence');
     const cited = draft.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!;
-    expect(cited).toHaveClass('text-body');
-    expectCitation(cited, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(cited, 'refund, line 2', 'sources/refund.md#l2');
+    // The passage opens beside the sentence; the source is one press further.
     fireEvent.click(cited);
+    const passage = await screen.findByTestId('wiki-citation-popover');
+    expect(cited).toHaveAttribute('aria-expanded', 'true');
+    expect(onOpenSource).not.toHaveBeenCalled();
+    fireEvent.click(within(passage).getByTestId('wiki-citation-open-source'));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md', 'l2');
     const labelled = draft.querySelectorAll<HTMLElement>('[data-source-path="sources/refund.md"]')[1]!;
-    expect(labelled.firstChild).toHaveTextContent('refund policy');
-    expectCitation(labelled, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(labelled, 'refund policy', 'sources/refund.md#l2', { isLabelled: true });
     expect(screen.getAllByTestId('question-desk-lead')).toHaveLength(3);
-    expect(screen.getAllByTestId('question-desk-report-citation-unavailable')).toHaveLength(2);
-    // Only the two exact citations press; `#bogus` and the missing file stay inert text. jsdom hides
-    // no print-only span, so the name is read from the screen-only place the browser names it by.
-    expect(within(draft).getAllByRole('button', { description: /^sources\// }).map((press) => [
-      press.querySelector('[data-citation-place]')!.textContent, press.title,
-    ])).toEqual([
-      ['refund.md · line 2', 'sources/refund.md#l2'],
-      ['refund.md · line 2', 'sources/refund.md#l2'],
+    // A file that is not listed is marked and says so on a press; `#bogus` names no place, so it stays inert.
+    expect(Array.from(draft.querySelectorAll<HTMLElement>('[data-citation-state="missing"]'), (one) => [one.tagName, one.textContent, one.title])).toEqual([
+      ['BUTTON', expect.stringMatching(/^gone,\sline\s4$/u), 'Original source not in this folder: sources/gone.md'],
+      ['SPAN', expect.stringMatching(/^refund,\saddress\sbogus$/u), 'This citation does not lead to an exact place in a listed source.'],
     ]);
-    expect(within(draft).getByText(/sources\/refund\.md#bogus/u).closest('button')).toBeNull();
     expect(screen.queryByRole('link', { name: 'external' })).not.toBeInTheDocument();
     expect(draft.querySelector('img')).toBeNull();
     expect(draft.querySelector('img[src="https://example.com/raw.png"]')).toBeNull();
@@ -377,19 +371,16 @@ describe('Library question desk transfer boundary', () => {
     expect(screen.queryByTestId('question-desk-summarize')).not.toBeInTheDocument();
     const answer = screen.getByTestId('question-desk-report-section-0');
     expect(screen.getByTestId('question-desk-report')).toHaveAttribute('data-dock-open', 'false');
-    expect(screen.getByTestId('library-question-desk').firstElementChild?.className).toContain('max-w-[var(--measure-doc-column)]');
+    expect(screen.getByTestId('library-question-desk').firstElementChild?.className).toContain('max-w-180');
     expect(within(answer).getByText('Answer')).toHaveClass('text-title');
-    expect(answer).toHaveTextContent('No owner is recorded in the originals.');
+    expect(answer).toHaveTextContent('No owner is recorded in the originalsrefund, line 2 line 1.');
     const answerParagraphs = Array.from(answer.querySelectorAll('p'));
     expect(answerParagraphs.length).toBeGreaterThanOrEqual(3);
     expect(answerParagraphs[0]).toHaveClass('text-display');
     expect(answerParagraphs[0]).not.toHaveTextContent('sources/refund.md#l2');
-    const answerCitations = answer.querySelector('[data-report-citations]')!;
-    expect(answerCitations.querySelector('[data-citation-place]')).toHaveTextContent('refund.md · line 2');
-    expect(answerParagraphs[0]).toHaveTextContent('No owner is recorded in the originals.');
-    expect(answerParagraphs[0]?.textContent).not.toMatch(/\s\./u);
-    fireEvent.click(answerCitations.querySelector<HTMLElement>('[data-source-anchor="l2"]')!);
-    expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md', 'l2');
+    const answerCitations = answerParagraphs[0]!.querySelectorAll<HTMLElement>('button[data-source-anchor]');
+    expectCitation(answerCitations[0]!, 'refund, line 2', 'sources/refund.md#l2');
+    expectCitation(answerCitations[1]!, 'line 1', 'sources/refund.md#l1');
     expect(answerParagraphs.slice(1).every((paragraph) => !paragraph.classList.contains('text-display'))).toBe(true);
     expect(screen.getByTestId('question-desk-download-markdown')).toBeInTheDocument();
     expect(answer.querySelector('[data-report-actions]')).toBeNull();
@@ -481,7 +472,7 @@ describe('Library question desk transfer boundary', () => {
     const printable = screen.getByTestId('question-desk-print-content');
     expect(printable).toHaveTextContent(request.question);
     expect(printable).toHaveTextContent('A job runs later.');
-    expectCitation(printable.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund.md · line 2', 'sources/refund.md#l2');
+    expectCitation(printable.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund, line 2', 'sources/refund.md#l2');
     expect(printable).toHaveTextContent(report.coverage);
     expect(printable).toHaveTextContent(report.limits);
     expect(printable.querySelector('[data-report-actions]')).not.toBeNull();
@@ -497,7 +488,7 @@ describe('Library question desk transfer boundary', () => {
     expect(fileName).toBe('atlas-question-report-does-refund-approval-restore-stock-20260927.md');
     // The Markdown export is the address record the screen shortens: the same text main exports.
     expect(markdown).toContain('sources/refund.md#l2');
-    expect(markdown).not.toContain('refund.md · line 2');
+    expect(markdown).not.toContain('refund, line 2');
     expect(markdown.replace(report.coverage, '<coverage>').replace(report.limits, '<limits>')).toMatchInlineSnapshot(`
       "# Ontology Atlas · Knowledge Report
 
@@ -525,7 +516,7 @@ describe('Library question desk transfer boundary', () => {
     `);
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       const printRoot = document.body.querySelector('[data-question-desk-print-root]')!;
-      expectCitation(printRoot.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund.md · line 2', 'sources/refund.md#l2', { printCopy: true });
+      expectCitation(printRoot.querySelector<HTMLElement>('[data-source-path="sources/refund.md"]')!, 'refund, line 2', 'sources/refund.md#l2');
     });
     fireEvent.click(screen.getByTestId('question-desk-print-pdf'));
     expect(print).toHaveBeenCalledTimes(1);
@@ -634,9 +625,11 @@ describe('Library question desk transfer boundary', () => {
     const onOpenSource = vi.fn();
     render(<Desk agentReady={false} onOpenSource={onOpenSource} />);
     await search();
-    expect(screen.getByTestId('question-desk-summarize')).toBeDisabled();
-    expect(screen.getByText(/Connect an agent in the installed app/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'refund.md · line 2' }));
+    expect(screen.queryByTestId('question-desk-summarize')).not.toBeInTheDocument();
+    const offer = screen.getByTestId('question-desk-agent-offer');
+    expect(within(offer).getByRole('link', { name: 'Connect an agent' })).toBeInTheDocument();
+    expect(offer).toHaveTextContent('An agent reads these passages and drafts a report.');
+    fireEvent.click(screen.getByRole('button', { name: 'refund.md line 2' }));
     expect(onOpenSource).toHaveBeenCalledWith('sources/refund.md', 'l2');
     expect(mocks.status).not.toHaveBeenCalled();
   });
@@ -646,22 +639,20 @@ describe('Library question desk transfer boundary', () => {
     fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar migration?' } });
     fireEvent.click(screen.getByTestId('question-desk-search'));
     const unknown = await screen.findByTestId('question-desk-unknown');
-    expect(unknown).toHaveTextContent('Word search can miss documents in another language');
-    expect(unknown).not.toHaveClass('border-t');
+    expect(unknown).toHaveTextContent('Try one shorter word, or the language your files are written in.');
     expect(screen.getByTestId('question-desk-summarize')).toHaveTextContent('Investigate sources');
-    // The title is the head: no count of zero, no rule under it, and the scope glyph ends its line.
     expect(screen.queryByTestId('question-desk-results-head')).not.toBeInTheDocument();
-    expect(unknown).not.toHaveTextContent('0 passages found');
-    const title = within(unknown).getByRole('heading', { name: 'No matching passage yet' });
+    const title = within(unknown).getByRole('heading', { name: 'No passage has these words' });
     expect(title.nextElementSibling).toBe(screen.getByTestId('question-desk-coverage-info'));
+    // Every page and source stands by name, so the person can go on by hand.
+    const names = within(screen.getByTestId('question-desk-names')).getAllByRole('button');
+    expect(names.map((name) => name.textContent)).toEqual(['Refund overviewWiki', expect.stringMatching(/^refund\.md/u)]);
     openCoverage();
     const popover = await screen.findByTestId('question-desk-coverage-info-popover');
     // Nothing was omitted, so the compact line names no omitted leads.
     expect(popover).toHaveTextContent('Wiki 1/1 · Sources 1/1');
     expect(popover).not.toHaveTextContent('leads omitted');
     expect(screen.getByTestId('question-desk-summarize')).toBeEnabled();
-    expect(screen.queryByText('No matching wiki fact or decision in the pages read.')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No matching text in the sources Atlas could read/)).not.toBeInTheDocument();
   });
 
   describe('a list found by words alone when meaning search is then set up', () => {
@@ -792,9 +783,38 @@ describe('Library question desk transfer boundary', () => {
     sourceMtime = 11;
     sourceLines = ['# Refund handling', 'Refund approval waits for a later job.'];
     rendered.rerender(<Desk listedMtime={11} />);
-    expect(screen.getByText(/folder changed/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('question-desk-search'));
+    // Nobody asks again: the rows stay until the new ones are here, and no line asks for a press.
+    expect(screen.getByTestId('question-desk-results')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Refund approval waits for a later job.' })).toBeInTheDocument();
+    expect(screen.queryByText(/folder changed/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the rows while the folder is asked again, and asks once for one change', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    const asked = deskAsks.length;
+    let release!: () => void;
+    deskGate = new Promise<void>((resolve) => { release = resolve; });
+    sourceMtime = 11;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await waitFor(() => expect(deskAsks.length).toBeGreaterThan(asked));
+    expect(within(screen.getByTestId('question-desk-results')).getAllByTestId('question-desk-lead').length).toBeGreaterThan(0);
+    await act(async () => { release(); await Promise.allSettled(deskReplies); });
+    await waitFor(() => expect(screen.getByTestId('question-desk-search')).toBeEnabled());
+    const settled = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await act(async () => {});
+    expect(deskAsks).toHaveLength(settled);
+  });
+
+  it('leaves a question the person is changing alone when the folder changes', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar' } });
+    const asked = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    expect(await screen.findByText(/folder changed/i)).toBeInTheDocument();
+    expect(deskAsks).toHaveLength(asked);
   });
 
   it('blocks stale evidence before a consent preview or network call', async () => {
@@ -941,19 +961,16 @@ describe('Library question desk transfer boundary', () => {
     expect(await screen.findByTestId('question-desk-jev-note')).toHaveTextContent('changed');
   });
 
-  it('lists a saved question and recent pages at entry instead of the originals, and opens them', () => {
+  it('shows what recent pages say, in their own words and with their sources, and opens one', () => {
     const onOpenWiki = vi.fn();
-    const saved = page('wiki/answers/kept', { title: 'When does stock return?', compiled_at: '2026-11-05T00:00:00Z', sources: [path] }, '');
-    render(<Desk onOpenWiki={onOpenWiki} extraPages={[saved]} />);
-    expect(screen.queryByTestId('question-desk-originals')).not.toBeInTheDocument();
-    const questions = screen.getByTestId('question-desk-saved');
-    expect(questions).toHaveTextContent('Saved questions');
-    fireEvent.click(within(questions).getByRole('button', { name: /When does stock return\?/ }));
-    expect(onOpenWiki).toHaveBeenLastCalledWith('wiki/answers/kept');
-    const recent = screen.getByTestId('question-desk-recent');
-    expect(within(recent).getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(within(recent).getByRole('button', { name: /Refund overview/ }));
-    expect(onOpenWiki).toHaveBeenLastCalledWith('wiki/refund');
+    const rules = page('wiki/rules', { title: 'Refund rules', summary: 'Who may approve a refund.', compiled_at: '2026-11-05T00:00:00Z', sources: [path] }, '');
+    render(<Desk onOpenWiki={onOpenWiki} extraPages={[rules]} />);
+    const recent = within(screen.getByTestId('question-desk-recent')).getAllByRole('button');
+    expect(recent.map((row) => row.querySelector('[title]')!.textContent)).toEqual(['Refund rules', 'Refund overview']);
+    expect(recent[0]).toHaveTextContent('Who may approve a refund.');
+    expect(recent[0]).toHaveTextContent('refund.md');
+    fireEvent.click(recent[0]!);
+    expect(onOpenWiki).toHaveBeenLastCalledWith('wiki/rules');
     expect(deskAsks).toEqual([]);
   });
 
@@ -967,7 +984,7 @@ describe('Library question desk transfer boundary', () => {
     // Eight rules and three notes. Note 1 stands at line 2, where the rules cite, but says another
     // sentence, so it keeps its own row. The file holds six matches with its heading and gives three,
     // so the compact line names the three omitted.
-    expect(screen.getByTestId('question-desk-results-head')).toHaveTextContent('11 passages found');
+    expect(screen.getByTestId('question-desk-results-head')).toHaveTextContent('Passages found11');
     openCoverage();
     expect(await screen.findByTestId('question-desk-coverage-info-popover')).toHaveTextContent('Wiki 1/1 · Sources 1/1 · 3 leads omitted');
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -1028,7 +1045,7 @@ describe('Library question desk transfer boundary', () => {
     expect(screen.queryByTestId('question-desk-report')).not.toBeInTheDocument();
   });
 
-  it('reaches the field, Find evidence, the scope glyph, the report action, then each row and its Jev press in that order', async () => {
+  it('reaches the field, Find, the scope glyph, the report action, then each row and its Jev press in that order', async () => {
     render(<Desk />);
     await search();
     const desk = screen.getByTestId('library-question-desk');

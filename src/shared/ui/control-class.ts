@@ -15,6 +15,15 @@ export const CONTROL_DISABLED_CLASS =
   'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none';
 const DISABLED = CONTROL_DISABLED_CLASS;
 
+/**
+ * The filled primary's disabled look. Ivory means "press me", and at 55 % it was still the brightest
+ * shape on the screen, so a primary that cannot be pressed gives it up for a quiet plane instead.
+ * No border: with one it reads as an outline button, which is pressable.
+ */
+export const PRIMARY_DISABLED_CLASS =
+  // eslint-disable-next-line no-restricted-syntax -- undoes the 55 every other control keeps: here the plane and ink already say disabled, and dimming them again would hide the label.
+  'disabled:opacity-100 disabled:border-transparent disabled:bg-[color:var(--color-overlay-2)] disabled:text-[color:var(--color-text-quaternary)] disabled:shadow-none';
+
 export const CONTROL_TRANSITION = 'transition-[color,background-color,border-color,box-shadow,translate]';
 
 export const CONTROL_PRESS_TRAVEL =
@@ -103,7 +112,7 @@ const control = cva(`${DISABLED} ${FOCUS}`, {
        * `--color-indigo-hover` lightens ink and would drop white ink below AA.
        */
       onAccent:
-        'bg-[color:var(--color-indigo-brand)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-on-accent)] hover:bg-[color:var(--color-indigo-brand-hover)]',
+        `bg-[color:var(--color-indigo-brand)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-on-accent)] hover:bg-[color:var(--color-indigo-brand-hover)] ${PRIMARY_DISABLED_CLASS}`,
     },
     /**
      * Which neutral ink ramp the control stands on: `--color-text-*` over the app ground,

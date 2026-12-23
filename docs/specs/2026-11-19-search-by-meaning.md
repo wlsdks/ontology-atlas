@@ -632,3 +632,4 @@ Order: S1 and S2 first and in parallel, then S3. S4 follows once #3607 merges, a
 - 2026-12-18: the browser walks of setup, the guide and the soft model-gone search move to jsdom page tests over the same bridge stub; the acceptance cite above names them. No plan changed.
 - 2026-12-19: status set to historical. Built: revisions record the desk, model dialog and Rust consent; bge-m3 feature vectors in 48 source files.
 - 2026-12-21: `LibraryPage.meaning-guide.test.tsx` was removed in the rendered-test trim (decision e8d44581); its download-on-press test moved into `LibraryPage.meaning-setup.test.tsx`, which criterion 7 still cites.
+- 2026-12-23: the guide with its playing sample, the three-step walk and the stage are gone (decision `wiki-home-pages-first-and-source-text`). One line under the field offers the setup and can be put aside; while the work runs the same line counts bytes, then files, with a bar and Stop.

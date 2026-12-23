@@ -11,7 +11,7 @@ pub struct ProjectMetrics {
     pub elements: u32,
     /// Documents in the project, or one relation away from a concept in it.
     pub documents: u32,
-    /// Relations with both ends in the project.
+    /// Relations the map draws with both ends in the project.
     pub relations: u32,
 }
 
@@ -46,10 +46,11 @@ pub fn project_metrics(graph: &ConceptGraph, project: &str) -> ProjectMetrics {
             _ => {}
         }
     }
+    let drawn = |slot: Slot| graph.concept(slot).kind.is_on_map();
     let mut reached = belongs.clone();
     for relation in graph.relations() {
         let (from, to) = (belongs[relation.from], belongs[relation.to]);
-        metrics.relations += u32::from(from && to);
+        metrics.relations += u32::from(from && to && drawn(relation.from) && drawn(relation.to));
         reached[relation.to] |= from;
         reached[relation.from] |= to;
     }

@@ -167,7 +167,7 @@ export const WIKI_PAGE_CASES = [
       BODY.replace('[[src:sources/plan.pdf#p2]]', '[[src:sources/plan.pdf]]'),
     ),
     expectedOk: false,
-    expectedCodes: ['bad-citation', 'uncited-fact'],
+    expectedCodes: ['bad-citation'],
   },
   {
     name: 'an anchor form outside the five is refused',
@@ -176,7 +176,7 @@ export const WIKI_PAGE_CASES = [
       BODY.replace('[[src:sources/plan.pdf#p2]]', '[[src:sources/plan.pdf#chapter-two]]'),
     ),
     expectedOk: false,
-    expectedCodes: ['bad-citation', 'uncited-fact'],
+    expectedCodes: ['bad-citation'],
   },
   {
     name: 'every anchor form the contract defines is accepted',
@@ -477,7 +477,7 @@ export const WIKI_FOLDER_CASES = [
     expected: { 'wiki/a.md': ['dangling-wikilink'], 'wiki/b.md': ['orphan-page'] },
   },
   {
-    name: 'a source a page merely cites does not fan out: only a primary source shared without a link is reported',
+    name: 'a source a page merely cites asks for no link, even beside the page written from it',
     pages: [
       folderPage('a', ['wiki/d'], ['sources/a.pdf', 'sources/minutes.txt']),
       folderPage('b', ['wiki/d'], ['sources/b.pdf', 'sources/minutes.txt']),
@@ -485,13 +485,8 @@ export const WIKI_FOLDER_CASES = [
       folderPage('d', ['wiki/a', 'wiki/b', 'wiki/c'], ['sources/d.pdf']),
     ],
     // a and b both cite minutes.txt only for a note and are silent about each other: fine.
-    // c was written from minutes.txt; a and b cite it and do not link c: reported on both sides.
-    expected: {
-      'wiki/a.md': ['shared-source-unlinked'],
-      'wiki/b.md': ['shared-source-unlinked'],
-      'wiki/c.md': ['shared-source-unlinked', 'shared-source-unlinked'],
-      'wiki/d.md': [],
-    },
+    // c was written from minutes.txt, which a and b only cite: a different subject, so also fine.
+    expected: { 'wiki/a.md': [], 'wiki/b.md': [], 'wiki/c.md': [], 'wiki/d.md': [] },
   },
   {
     name: 'two pages sharing a source without linking are told about each other, on both',
@@ -556,41 +551,24 @@ export const WIKI_FOLDER_CASES = [
     partners: {'wiki/a.md': ['wiki/b.md'], 'wiki/b.md': ['wiki/a.md'], 'wiki/c.md': ['wiki/d.md'], 'wiki/d.md': ['wiki/c.md']},
   },
   {
-    name: 'a page listing another page\'s primary source second is paired, whichever comes first in the input',
+    name: 'a page listing another page\'s primary source second is not paired, whichever comes first in the input',
     pages: [
       folderPage('b', ['wiki/c'], ['sources/b.pdf', 'sources/a.pdf']),
       folderPage('a', ['wiki/c'], ['sources/a.pdf']),
       folderPage('e', ['wiki/c'], ['sources/e.pdf', 'sources/a.pdf']),
       folderPage('c', ['wiki/a', 'wiki/b', 'wiki/e'], ['sources/c.pdf']),
     ],
-    expected: {
-      'wiki/b.md': ['shared-source-unlinked'],
-      'wiki/a.md': ['shared-source-unlinked', 'shared-source-unlinked'],
-      'wiki/e.md': ['shared-source-unlinked'],
-      'wiki/c.md': [],
-    },
-    partners: {'wiki/b.md': ['wiki/a.md'], 'wiki/a.md': ['wiki/b.md', 'wiki/e.md'], 'wiki/e.md': ['wiki/a.md'], 'wiki/c.md': []},
+    expected: { 'wiki/b.md': [], 'wiki/a.md': [], 'wiki/e.md': [], 'wiki/c.md': [] },
   },
   {
-    name: 'a page paired through two sources names its partners in input order',
+    name: 'a page whose further sources are other pages\' primary ones is not paired through them',
     pages: [
       folderPage('p0', ['wiki/hub'], ['sources/a.pdf', 'sources/b.pdf']),
       folderPage('p1', ['wiki/hub'], ['sources/b.pdf']),
       folderPage('p2', ['wiki/hub'], ['sources/x.pdf', 'sources/a.pdf']),
       folderPage('hub', ['wiki/p0', 'wiki/p1', 'wiki/p2'], ['sources/hub.pdf']),
     ],
-    expected: {
-      'wiki/p0.md': ['shared-source-unlinked', 'shared-source-unlinked'],
-      'wiki/p1.md': ['shared-source-unlinked'],
-      'wiki/p2.md': ['shared-source-unlinked'],
-      'wiki/hub.md': [],
-    },
-    partners: {
-      'wiki/p0.md': ['wiki/p1.md', 'wiki/p2.md'],
-      'wiki/p1.md': ['wiki/p0.md'],
-      'wiki/p2.md': ['wiki/p0.md'],
-      'wiki/hub.md': [],
-    },
+    expected: { 'wiki/p0.md': [], 'wiki/p1.md': [], 'wiki/p2.md': [], 'wiki/hub.md': [] },
   },
   /*
    * Past ten unlinked partners a page names the first ten in input order and counts the rest in

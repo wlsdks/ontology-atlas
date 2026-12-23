@@ -638,7 +638,7 @@ function SceneLight({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMa
   const sparkId = `${id}-spark`;
   const tailId = `${id}-tail`;
   return (
-    <svg viewBox={`0 0 ${picture.width} ${picture.height}`} width={picture.width} height={picture.height} className="motion-door-stage-light absolute inset-0 block" fill="none">
+    <svg viewBox={`0 0 ${picture.width} ${picture.height}`} width={picture.width} height={picture.height} className="motion-door-stage-light absolute inset-0 block overflow-visible" fill="none">
       <defs>
         <radialGradient id={haloId}>
           <stop offset="0" stopColor="var(--door-stage-light-a24)" />
@@ -723,7 +723,7 @@ function PathWalk({ picture, byId }: { picture: ScenePicture; byId: ReadonlyMap<
       viewBox={`0 0 ${picture.width} ${picture.height}`}
       width={picture.width}
       height={picture.height}
-      className="absolute inset-0 block"
+      className="absolute inset-0 block overflow-visible"
       fill="none"
       data-scene-walk=""
       style={cssVariables({ '--walk-at': picture.pathAt ?? picture.end })}

@@ -29,9 +29,8 @@ pub fn cited_by(rows: &EvidenceRows, paths: &[String], project: Option<&str>) ->
     }
     let of_path = |path: &String| {
         let mut found: Vec<u32> = Vec::new();
-        let folders = path.match_indices('/').map(|(slash, _)| slash);
-        for end in std::iter::once(path.len()).chain(folders) {
-            let Some(capabilities) = path.get(..end).and_then(|named| citing.get(named)) else {
+        for named in std::iter::once(&**path).chain(folders_over(path).rev()) {
+            let Some(capabilities) = citing.get(named) else {
                 continue;
             };
             for capability in capabilities {
@@ -45,6 +44,14 @@ pub fn cited_by(rows: &EvidenceRows, paths: &[String], project: Option<&str>) ->
     EvidenceReply::CitedBy {
         capabilities: paths.iter().map(of_path).collect(),
     }
+}
+
+/// The folders that hold `path`, the deepest first; the top of its repository is none of them. The one
+/// walk by which a file belongs to a concept, whether a capability cites it here or a concept's own
+/// `path:` holds it (`file_concepts.rs`).
+pub(super) fn folders_over(path: &str) -> impl DoubleEndedIterator<Item = &str> {
+    let named = |(slash, _): (usize, _)| path.get(..slash).filter(|folder| !folder.is_empty());
+    path.rmatch_indices('/').filter_map(named)
 }
 
 fn has_kind(note: &DocumentRow, kind: &str) -> bool {

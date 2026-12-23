@@ -86,7 +86,7 @@ describe('AnswerRevisionComparison source citations', () => {
     });
     expect(citations).toHaveLength(2);
     // Unlabelled: the place in words, and the file, since no head names it here.
-    for (const citation of citations) expect(citation).toHaveTextContent(/^Team notes \(v2\)\.md · line 2$/);
+    for (const citation of citations) expect(citation).toHaveTextContent(/^Team notes \(v2\), line 2$/);
 
     fireEvent.click(citations[0]!);
     fireEvent.click(citations[1]!);
@@ -101,7 +101,7 @@ describe('AnswerRevisionComparison source citations', () => {
     });
 
     const citation = await screen.findByRole('button', { name: 'Open original source sources/plan.md · line 7' });
-    expect(citation).toHaveTextContent(/^line 7$/);
+    expect(citation).toHaveTextContent(/^plan, line 7$/);
   });
 
   it('marks a citation missing when the allow-list excludes its path', async () => {
@@ -110,8 +110,8 @@ describe('AnswerRevisionComparison source citations', () => {
       knownOriginalPaths: new Set(['sources/storage.md']),
     });
 
-    const citation = await screen.findByText('missing.md · line 1');
-    expect(citation.tagName).toBe('SPAN');
+    const citation = (await screen.findByText('missing, line 1')).closest('[data-citation-address]');
+    expect(citation?.tagName).toBe('SPAN');
     expect(citation).toHaveAttribute(
       'title',
       'Original source not in this folder: sources/missing.md',
@@ -125,8 +125,8 @@ describe('AnswerRevisionComparison source citations', () => {
       after: 'A fact [[src:sources/storage.md#l1]]',
     });
 
-    const citation = await screen.findByText('storage.md · line 1');
-    expect(citation.tagName).toBe('SPAN');
+    const citation = (await screen.findByText('storage, line 1')).closest('[data-citation-address]');
+    expect(citation?.tagName).toBe('SPAN');
     expect(citation).toHaveAttribute(
       'title',
       'Source navigation is unavailable: sources/storage.md',

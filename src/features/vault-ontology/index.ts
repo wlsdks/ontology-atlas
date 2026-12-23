@@ -6,8 +6,10 @@ export { useVaultProblemCounts } from './model/use-vault-validation';
 export { useDocumentProblems } from './model/use-document-problems';
 export { useVaultDocDates, useVaultDocFileDates } from './model/use-vault-doc-freshness';
 export { useVaultConceptGaps } from './model/use-vault-concept-gaps';
-export { useReviewMark, type ReviewMarks } from './model/use-review-mark';
+export { readReviewTime } from './model/reviewed-evidence';
+export { useReviewMark } from './model/use-review-mark';
 export { useReviewRows, useReviewStanding, type ReviewRows } from './model/use-review-rows';
+export { useToReviewCounts, type ToReviewCounts } from './model/to-review-counts';
 export { useAdaptiveRecentChanges } from './model/use-recent-changes';
 export { useRecentNotes } from './model/use-recent-notes';
 export {

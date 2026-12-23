@@ -90,6 +90,8 @@ function causeCommit(commit: string, cause: RecheckCauseInfo): BriefingCommit {
   return { hash: commit, subject: cause.subject, committedAt: cause.committedAt, paths: [] };
 }
 
+const changeOf = (cause: RecheckCauseInfo): Omit<TriageChange, 'commit'> => ({ title: titleWithoutHead(cause.subject), type: commitType(cause.subject)?.toLowerCase() ?? null, committedAt: cause.committedAt });
+
 /** Whether the change named by `cause` says it only tidied code: a tidy-up type, not marked breaking, not a revert. */
 export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string): boolean {
   if (!cause) return false;
@@ -163,12 +165,22 @@ export function triageRecheck(
   const changes = new Map<string, TriageChange>();
   const groupOf = (tier: TierName, commit: string, cause: RecheckCauseInfo): TriageGroup => {
     const into = changeGroups[tier];
-    const type = commitType(cause.subject)?.toLowerCase() ?? null;
-    const group = into.get(commit) ?? { key: changeGroupKey(tier, commit), kind: 'change', commit, title: titleWithoutHead(cause.subject), type, committedAt: cause.committedAt, rows: [] };
+    const group = into.get(commit) ?? { key: changeGroupKey(tier, commit), kind: 'change', commit, ...changeOf(cause), rows: [] };
     into.set(commit, group);
     return group;
   };
   const subjects = new Map(causes);
+  /** The change a stale row is told by: the newest that did more than tidy, or the one that moved it last. */
+  const tellChange = (row: RecheckRow) => {
+    const known = behind.get(rowStand(row));
+    const commit = known?.untidy?.commit ?? row.commit;
+    const cause = commit ? subjects.get(commit) : undefined;
+    if (commit && cause) changes.set(commit, { commit, ...changeOf(cause) });
+    const untidy = known?.untidy && known.untidy.commit !== row.commit ? known.untidy : null;
+    const told: RecheckRow = { ...row, behind: untidy ? { commit: untidy.commit, path: untidy.path, changedAt: untidy.committedAt } : undefined };
+    return { known, commit, cause, told };
+  };
+  const staleRows = new Map((rowsByReason.get('stale') ?? []).map((row) => [rowKey(row), row]));
   for (const { untidy } of behind.values()) if (untidy) subjects.set(untidy.commit, untidy);
   for (const key of settledIn.keys()) {
     for (const tier of ['first', 'tidy'] as const) {
@@ -183,22 +195,19 @@ export function triageRecheck(
       const key = rowKey(row);
       if (placed.has(key) || hidden.has(rowStand(row))) continue;
       placed.add(key);
-      if (reason !== 'stale') rows.push(row);
+      if (reason === 'changed-since-review' || reason === 'unverifiable') {
+        const moved = staleRows.get(key);
+        rows.push(moved && !hidden.has(rowStand(moved)) ? { ...row, alsoMoved: tellChange(moved).told } : row);
+      } else if (reason !== 'stale') rows.push(row);
       else if (row.pathGone) gone.push(row);
       else {
-        const known = behind.get(rowStand(row));
-        const told = known?.untidy?.commit ?? row.commit;
-        const cause = told ? subjects.get(told) : undefined;
-        if (!told || !cause) {
+        const { known, commit, cause, told } = tellChange(row);
+        if (!commit || !cause) {
           unnamed.push(row);
           continue;
         }
-        const isTidy = known?.onlyTidied === true && isTidyCause(cause, told);
-        const group = groupOf(isTidy ? 'tidy' : 'first', told, cause);
-        const { commit, title, type, committedAt } = group as TriageGroup & TriageChange;
-        changes.set(told, { commit, title, type, committedAt });
-        const { untidy } = known ?? {};
-        group.rows.push(untidy && untidy.commit !== row.commit ? { ...row, behind: { commit: untidy.commit, path: untidy.path, changedAt: untidy.committedAt } } : { ...row, behind: undefined });
+        const isTidy = known?.onlyTidied === true && isTidyCause(cause, commit);
+        groupOf(isTidy ? 'tidy' : 'first', commit, cause).rows.push(told);
       }
     }
     if (rows.length > 0) reasonGroups.push({ key: `reason:${reason}`, kind: 'reason', reason, rows: rows.sort(byName) });
@@ -223,15 +232,21 @@ export function staleParts(triage: RecheckTriage): { gone: number; moved: number
   return { gone, moved };
 }
 
+/** How many listed rows wait for a decision, which is not a part that fell behind. O(groups). */
+export function toDecide(triage: RecheckTriage): number {
+  return triage.first.groups.find((group) => group.reason === 'raised')?.rows.length ?? 0;
+}
+
 /** Whether a press of Still true can settle this row: code that moved under a document of its own. */
 export function canMarkStillTrue(row: RecheckRow): boolean {
   return row.reason === 'stale' && !row.pathGone && row.docSlug !== null;
 }
 
 /**
- * Whether a person's review of the document answers the row: what waits for a person, or a file no
- * mark can bring back. Moved code is answered by Still true.
+ * Whether a person's review of the document answers the row: a file no mark can bring back, or a
+ * document that changed since. Moved code is answered by Still true, and an open question only in the
+ * document, where the answer is written.
  */
 export function canMarkChecked(row: RecheckRow): boolean {
-  return row.docSlug !== null && (row.reason !== 'stale' || row.pathGone === true);
+  return row.docSlug !== null && row.reason !== 'raised' && (row.reason !== 'stale' || row.pathGone === true);
 }

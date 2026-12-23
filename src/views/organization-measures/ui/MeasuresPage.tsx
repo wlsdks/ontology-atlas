@@ -7,6 +7,9 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import type { MeasuresSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -18,7 +21,7 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
-import { StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { findMeasuresPlace } from '../model/find-arrival';
@@ -50,6 +53,7 @@ const HEADER_TRANSFER_ID = 'measures-find-transfer';
  */
 export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const t = useTranslations('organization');
+  const knownFailure = useKnownFailure();
   const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
@@ -70,30 +74,34 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const amount = useCallback((value: number, unit: string | null) => amountText(tMeasures, format, value, unit), [format, tMeasures]);
 
   const listed = useMemo(() => (read.value ? listedMeasures(read.value) : []), [read.value]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  // The measure and the page's place wait for the person's return, by Back or by the menu.
+  const [kept, setChosen] = useArrivalMemory<string | null>(rootPath && `${rootPath}:measures-measure`, null);
   // Another screen (a goal's measures in Organization) names one measure to open on arrival: read
   // once the measures hold it, then dropped from the address, so a reload keeps the selection free.
   const replaceSearch = useReplaceSearch<MeasuresSearch>();
   const arrivingKey = search.goal && search.measure ? measureKey(search.goal, search.measure) : null;
-  const arrival = arrivingKey && listed.some((entry) => entry.key === arrivingKey) ? `${rootPath ?? ''}\u0000${arrivingKey}` : null;
-  const [arrived, setArrived] = useState<string | null>(null);
-  if (arrival && arrivingKey && arrived !== arrival) {
-    setArrived(arrival);
-    setChosen(arrivingKey);
-  }
+  const arrival = arrivingKey && listed.some((entry) => entry.key === arrivingKey) ? arrivingKey : null;
+  const chosen = arrival ?? kept;
   useEffect(() => {
     if (!arrival) return;
+    setChosen(arrival);
     replaceSearch((previous) => ({ ...previous, goal: undefined, measure: undefined }));
-  }, [arrival, replaceSearch]);
+  }, [arrival, replaceSearch, setChosen]);
+  // An address that names a measure lands on it, not where the page was left.
+  const [namedOnArrival] = useState(arrivingKey !== null);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:measures`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
   const shown = shownMeasure(listed, chosen);
   // The reading pressed, by what it is, for the measure it belongs to; another measure shows none,
-  // and a re-read that drops it closes it.
-  const [pressed, setPressed] = useState<{ key: string; reading: ReadingIdentity; via: 'pointer' | 'keyboard' } | null>(null);
+  // and a re-read that drops it closes it. It waits for the person's return beside its measure.
+  const [pressed, setPressed] = useArrivalMemory<{ key: string; reading: ReadingIdentity } | null>(rootPath && `${rootPath}:measures-reading`, null);
+  // Pressed by keyboard here, so the reading takes the focus; never on a return.
+  const [viaKeyboard, setViaKeyboard] = useState(false);
   const pressedIndex = shown && pressed?.key === shown.key ? readingIndexOf(shown.measure.readings, pressed.reading) : null;
-  if (pressed && pressed.key === shown?.key && pressedIndex === null) setPressed(null);
   const pressedReading = pressedIndex !== null ? shown?.measure.readings[pressedIndex] ?? null : null;
   const press = (key: string, reading: MeasureReading | undefined, via: 'pointer' | 'keyboard') => {
-    if (reading) setPressed({ key, reading: readingIdentity(reading), via });
+    if (!reading) return;
+    setPressed({ key, reading: readingIdentity(reading) });
+    setViaKeyboard(via === 'keyboard');
   };
   const valuesRef = useRef<HTMLUListElement | null>(null);
   // Escape lets the reading go and hands the focus back to its row in the list of values.
@@ -108,23 +116,25 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
     if (event.key !== 'Escape' || pressedReading === null) return;
     event.stopPropagation();
     const within = event.target instanceof Node && Boolean(valuesRef.current?.parentElement?.contains(event.target));
-    closeReading(within || pressed?.via === 'keyboard');
+    closeReading(within || viaKeyboard);
   };
   const select = useCallback((key: string) => {
     setChosen(key);
     setPressed(null);
-  }, []);
+  }, [setChosen, setPressed]);
   // Adding a value by hand: the form's target while it is open, the folder's roles it offers, and
   // once written the new value selected with its reading open.
   const [adding, setAdding] = useState<AddValueTarget | null>(null);
   // Setting a target by hand for a measure with none: the form's measure while it is open.
   const [targeting, setTargeting] = useState<SetTargetTarget | null>(null);
-  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
+  const problems = useFolderProblems(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale, problems), [locale, problems, vault.manifest]);
   const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
     const key = measureKey(added.goal, added.name);
     const reading = answer?.goals.find((goal) => goal.slug === added.goal)?.measures.find((measure) => measure.name === added.name)?.readings.find((entry) => entry.source === added.note);
     setChosen(key);
-    setPressed(reading ? { key, reading: readingIdentity(reading), via: 'pointer' } : null);
+    setPressed(reading ? { key, reading: readingIdentity(reading) } : null);
+    setViaKeyboard(false);
     setAdding(null);
     setTargeting(null);
   };
@@ -156,10 +166,11 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
       onPress={() => void find.press()}
     />
   ) : null;
+  const unreadNote = <UnreadFilesNote problems={problems} />;
   const arrivalLine = find.arrival && !find.finding ? <FindArrivalLine arrival={find.arrival} /> : null;
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -177,7 +188,8 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           ) : state === 'failed' ? (
             <WaitStage
               title={t('readFailed')}
-              detail={read.failedReason ?? undefined}
+              detail={knownFailure(read.failedReason)}
+              data-failure-detail={read.failedReason ?? undefined}
               data-testid="measures-failed"
               className={PAGE_WAIT_LIFT}
               action={(
@@ -195,14 +207,17 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               action={<OpenVaultCta testId="measures-open-vault" />}
             />
           ) : state === 'no-goal' ? (
-            <StartStage
-              testId="measures-no-goal"
-              art={() => <MeasuresArtwork />}
-              title={t('measures.noGoalTitle')}
-              rootPath={rootPath}
-              agentMissing={find.agent.route === 'unavailable'}
-              kind="goal"
-            />
+            <>
+              {unreadNote}
+              <StartStage
+                testId="measures-no-goal"
+                art={() => <MeasuresArtwork />}
+                title={t('measures.noGoalTitle')}
+                rootPath={rootPath}
+                agentMissing={find.agent.route === 'unavailable'}
+                kind="goal"
+              />
+            </>
           ) : state === 'no-measure' && read.value ? (
             <FeatureStage
               data-testid="measures-no-measure"
@@ -236,6 +251,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               action={findAction}
               note={(
                 <span className="flex flex-col items-center gap-2">
+                  {unreadNote}
                   {arrivalLine}
                   <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('transfer')}</span>
                 </span>
@@ -251,6 +267,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                   </p>
                 ) : null}
               </div>
+              {unreadNote}
               {arrivalLine}
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">
@@ -344,7 +361,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                   {shown ? (
                     <div data-testid="measure-judgement" className="flex min-w-0 flex-col gap-2">
                       <p data-testid="measure-verdict" data-verdict={shown.measure.verdict.kind} className="flex min-w-0 items-start gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
-                        <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} word={false} /></span>
+                        <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} /></span>
                         <span className="min-w-0">
                           {verdictSentence(tMeasures, format, shown.measure)}
                           {/* A target heard in a meeting need not wait for an agent: one quiet action beside "no target". */}
@@ -379,8 +396,8 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                       amount={amount(pressedReading.value, shown.measure.unit)}
                       date={format.date(pressedReading.when)}
                       goalSlug={shown.goal.slug}
-                      takeFocus={pressed?.via === 'keyboard'}
-                      onClose={() => closeReading(pressed?.via === 'keyboard')}
+                      takeFocus={viaKeyboard}
+                      onClose={() => closeReading(viaKeyboard)}
                       handUndo={hand.last && hand.last.note === pressedReading.source ? () => void hand.undo(hand.last!.receipt) : undefined}
                     />
                   ) : null}

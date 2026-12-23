@@ -5,7 +5,7 @@ use source_scan::{FolderPlacementError, place_folder};
 
 use super::briefing::valid_hash;
 use super::classify::first_nonempty_line;
-use super::runner::run_git;
+use super::runner::{GitRun, run_git};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -20,17 +20,44 @@ pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
     std::fs::read(file)
 }
 
-/// `Ok(None)` outside a git repo.
+/// `Ok(None)` outside a git repo, and also in one Git refuses: [`find_repo_root_or_refusal`] tells
+/// the two apart.
 pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
-    let out = run_git(vault_dir, &["rev-parse", "--show-toplevel"])?;
-    if !out.success {
-        return Ok(None);
+    Ok(printed_root(vault_dir, &ask_root(vault_dir)?))
+}
+
+/// The same, where a repository Git refuses (dubious ownership, a config damaged since the last
+/// read) is an error with Git's reason after the code. `Ok(None)` then says that no repository Atlas
+/// reads is there, so a caller may take it as an answer. A top Atlas never reads, such as a home
+/// folder kept in Git, is that too: every plain folder below it answers so.
+pub(super) fn find_repo_root_or_refusal(vault_dir: &Path) -> Result<Option<PathBuf>, String> {
+    let out = ask_root(vault_dir)?;
+    if !out.success && !has_no_git_entry(vault_dir) {
+        let reason = first_nonempty_line(&out.stderr);
+        return Err(coded("git-repo-missing", reason.unwrap_or_default()));
     }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    Ok(trusted_root(vault_dir, PathBuf::from(trimmed)))
+    Ok(printed_root(vault_dir, &out))
+}
+
+fn ask_root(vault_dir: &Path) -> Result<GitRun, String> {
+    run_git(vault_dir, &["rev-parse", "--show-toplevel"])
+}
+
+fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<PathBuf> {
+    let printed = out.stdout.trim();
+    (out.success && !printed.is_empty())
+        .then(|| trusted_root(vault_dir, PathBuf::from(printed)))
+        .flatten()
+}
+
+/// No `.git` in `folder` or in any folder above it. One that cannot be looked for counts as there.
+pub(super) fn has_no_git_entry(folder: &Path) -> bool {
+    folder.ancestors().all(|folder| {
+        matches!(
+            std::fs::symlink_metadata(folder.join(".git")),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound
+        )
+    })
 }
 
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
@@ -66,12 +93,10 @@ pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
 }
 
 /// `Err` outside a repo; this never auto-inits. The `git_init` button is a separate,
-/// explicit path.
+/// explicit path. The bare code means that there is no repository; one Git refuses has its reason
+/// after it, which no reader takes as "none".
 pub(super) fn require_repo_root(vault_dir: &Path) -> Result<PathBuf, String> {
-    match find_repo_root(vault_dir)? {
-        Some(root) => Ok(root),
-        None => Err(coded("git-repo-missing", "")),
-    }
+    find_repo_root_or_refusal(vault_dir)?.ok_or_else(|| coded("git-repo-missing", ""))
 }
 
 /// Where the vault lies below the repository's top, as the text a pathspec argument takes: `.`

@@ -287,6 +287,17 @@ describe('Improve', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('arrives on Context until a first check has ended, with what Harness is said once', async () => {
+    state.app = true;
+    state.improve = improveStateFixture({ status: { kind: 'never', done: 0, total: 0, checkedAtMs: null }, proposals: [] });
+    state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    await mount();
+    expect(document.querySelector('#harness-tab-context')).toHaveAttribute('aria-selected', 'true');
+    const lead = screen.getByTestId('harness-lead');
+    expect(lead).toHaveTextContent(koMessages.harness.explainer);
+    expect(lead.closest('[data-harness-pane="list"]'), 'above the panes it would push the inspector off the toolbar').not.toBeNull();
+  });
+
   it('arrives on Context when the last check read nothing, and never on a Setup view', async () => {
     state.app = true;
     const fixture = improveStateFixture({ proposals: [] });
@@ -304,10 +315,12 @@ describe('Improve', () => {
     const nothing = { ...fixture, read: { ...fixture.read, sessions: 0, subagents: 0, notes: 0, folders: [], memoryPath: null } };
     state.improve = { ...nothing, status: { ...nothing.status, checkedAtMs: null } };
     state.report = { status: 'ready', sourceRoot: '/repo', report: fakeReport() };
+    window.history.replaceState(null, '', '/ko/architecture/?view=improve');
     const { history } = await mount();
     expect(document.querySelector('#harness-tab-improve')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('harness-lead')).toBeNull();
     state.improve = nothing;
-    // Any render draws the check's end; the address still names no view.
+    // Any render draws the check's end; the address the rail carries names no view.
     act(() => {
       history.replace('/ko/architecture/?focus=main');
     });

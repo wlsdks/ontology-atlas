@@ -2,7 +2,7 @@ import { act, fireEvent, render as renderUi, screen } from "@testing-library/rea
 import { answerAskedClose } from "@/shared/lib/navigation/unsaved-text";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
-import type React from "react";
+import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { topologyMeaningEditorNodeAddress } from "@/entities/knowledge-graph";
@@ -89,6 +89,7 @@ function renderPanel(
     definition?: string | null;
     definitionUnread?: boolean;
     review?: ConceptReview;
+    waiting?: OntologyMapDetailPanelProps["waiting"];
     powered?: boolean;
     onSelectConnection?: (id: string) => void;
     onHoverConnection?: (id: string | null) => void;
@@ -131,13 +132,13 @@ function panelElement(
     <OntologyMapDetailPanel
       open
       nodeId="domain:views"
-      slug="domains/views"
       title="Views"
       kind={overrides.kind ?? "domain"}
       owner={overrides.owner !== undefined ? overrides.owner : null}
       definition={overrides.definition !== undefined ? overrides.definition : "Views draw what the vault holds."}
       definitionUnread={overrides.definitionUnread}
       review={overrides.review}
+      waiting={overrides.waiting}
       powered={overrides.powered ?? false}
       groups={overrides.groups ?? {
         contains: { rows: [], total: 0 },
@@ -724,7 +725,7 @@ describe("OntologyMapDetailPanel — project receipt still being read", () => {
 
     expect(screen.queryByTestId("map-project-source-pending")).not.toBeInTheDocument();
     expect(screen.queryByTestId("map-project-source-receipt")).not.toBeInTheDocument();
-    expect(screen.getByTestId("map-detail-panel-slug")).toBeInTheDocument();
+    expect(screen.getByTestId("map-detail-panel-footer")).toBeInTheDocument();
     expect(filledControls()).toHaveLength(0);
   });
 
@@ -732,7 +733,7 @@ describe("OntologyMapDetailPanel — project receipt still being read", () => {
     renderPanel(vi.fn(), { kind: "domain", projectSourceLoading: true });
 
     expect(screen.queryByTestId("map-project-source-pending")).not.toBeInTheDocument();
-    expect(screen.getByTestId("map-detail-panel-slug")).toBeInTheDocument();
+    expect(screen.getByTestId("map-detail-panel-footer")).toBeInTheDocument();
   });
 });
 
@@ -749,6 +750,16 @@ describe("OntologyMapDetailPanel — installed-app evidence identity", () => {
   });
 });
 
+describe("OntologyMapDetailPanel: a document that does not read as a concept", () => {
+  it("says the file is there and opens it, and offers no new document", () => {
+    const address = docsVaultAddress({ slug: "domains/views" });
+    render(React.cloneElement(panelElement(undefined, { definition: null, onSaveDescription: async () => {} }), { undocumented: true, unreadableDocument: address }));
+    expect(screen.getByTestId("map-detail-panel-definition")).toHaveTextContent("Its file is in the folder, but it does not read as a concept.");
+    expect(screen.getByTestId("map-detail-panel-open-unreadable")).toHaveTextContent(labels.actionDocument);
+    expect(screen.queryByTestId("map-detail-panel-write-document")).toBeNull();
+  });
+});
+
 describe("OntologyMapDetailPanel — full detail", () => {
   it("opens full detail from a quiet footer control", () => {
     const onOpenFullDetail = vi.fn();
@@ -762,46 +773,6 @@ describe("OntologyMapDetailPanel — full detail", () => {
   it("hides the control when onOpenFullDetail is omitted", () => {
     renderPanel(undefined);
     expect(screen.queryByTestId("map-detail-panel-open-full-detail")).not.toBeInTheDocument();
-  });
-});
-
-describe("OntologyMapDetailPanel: footer slug", () => {
-  it("shows only the slug's last segment in visible text, with the full slug as a hover title", () => {
-    render(
-      <OntologyMapDetailPanel
-        open
-        nodeId="capability:mcp-server"
-        slug="ontology/capabilities/mcp-server"
-        title="MCP Server"
-        kind="capability"
-        owner={null}
-        definition={null}
-        powered={false}
-        groups={{
-          contains: { rows: [], total: 0 },
-          usedBy: { rows: [], total: 0 },
-          dependsOn: { rows: [], total: 0 },
-          belongsTo: { rows: [], total: 0 },
-          related: { rows: [], total: 0 },
-        }}
-        handoffText="node: ontology/capabilities/mcp-server"
-        documentAddress={null}
-        meaningEditAddress={topologyMeaningEditorNodeAddress("capability:mcp-server")}
-        labels={labels}
-        onSelectConnection={() => {}}
-        onCopyHandoff={() => {}}
-        onClose={() => {}}
-      />,
-    );
-    const slugElement = screen.getByTestId("map-detail-panel-slug");
-    expect(slugElement).toHaveTextContent("mcp-server");
-    expect(slugElement.textContent).not.toContain("ontology/capabilities");
-    expect(slugElement).toHaveAttribute("title", "ontology/capabilities/mcp-server");
-  });
-
-  it("keeps the slug for a project, the handle an agent takes", () => {
-    renderPanel(undefined, { kind: "project", projectSourceLoading: true });
-    expect(screen.getByTestId("map-detail-panel-slug")).toHaveTextContent("views");
   });
 });
 
@@ -938,6 +909,13 @@ describe("OntologyMapDetailPanel: judgment and the one emphasised thing", () => 
     expect(filledControls()).toHaveLength(0);
     expect(screen.queryByTestId("map-detail-panel-judgment")).not.toBeInTheDocument();
     expect(screen.getByTestId("map-detail-panel").textContent).not.toMatch(/review|checked/i);
+  });
+
+  it("says a question waits in Needs you and goes to its row", () => {
+    const address = { to: "/$locale/for-you/", search: { concept: "domains/views" } } as const;
+    renderPanel(undefined, { waiting: { questions: 1, address } });
+    expect(screen.getByTestId("map-detail-panel-judgment")).toHaveTextContent("1 question waits for an answer");
+    expect(screen.getByTestId("map-detail-panel-judgment-action")).toHaveAttribute("href", "/for-you/?concept=domains%2Fviews");
   });
 
   it("a question raised for a person shows its note word for word and opens the document", () => {
@@ -1113,7 +1091,6 @@ describe("OntologyMapDetailPanel: exit", () => {
         open={open}
         onExited={onExited}
         nodeId="domain:views"
-        slug="domains/views"
         title="Views"
         kind="domain"
         owner={null}
@@ -1191,6 +1168,23 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     await waitFor(() => expect(screen.queryByTestId("map-detail-panel-rename")).not.toBeInTheDocument());
   });
 
+  it("keeps Save lit and says it is saving while the name is written", async () => {
+    let finish = () => {};
+    const onRename = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderPanel(undefined, { onRename });
+    openEditMenuItem("map-detail-panel-action-rename");
+    fireEvent.change(screen.getByTestId("map-detail-panel-rename"), { target: { value: "Screens" } });
+    const save = screen.getByTestId("map-detail-panel-rename-save");
+    fireEvent.click(save);
+    expect(save).toHaveAttribute("aria-busy", "true");
+    expect(save).not.toBeDisabled();
+    await waitFor(() => expect(save).toHaveTextContent(edit.saving));
+    fireEvent.click(save);
+    expect(onRename).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(screen.queryByTestId("map-detail-panel-rename")).not.toBeInTheDocument());
+  });
+
   it("edits the description in one step and leaves it untouched on Escape", async () => {
     const onSaveDescription = vi.fn().mockResolvedValue(undefined);
     renderPanel(undefined, { onEditRelations: vi.fn(), onSaveDescription });
@@ -1206,7 +1200,7 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     const onDelete = vi.fn().mockResolvedValue(undefined);
     renderPanel(undefined, {
       onEditRelations: vi.fn(),
-      deleteConcept: { referrers: [{ slug: "capabilities/map", title: "Map" }], onDelete },
+      deleteConcept: { referrers: [{ slug: "capabilities/map", title: "Map" }], left: [], onDelete },
     });
     openEditMenuItem("map-detail-panel-action-delete");
     const confirm = screen.getByTestId("map-detail-panel-delete-confirm");
@@ -1218,8 +1212,16 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     expect(edit.deleteConfirm).toBe("Delete");
   });
 
+  it("names what stays without its parent, instead of saying nothing points here", () => {
+    renderPanel(undefined, { deleteConcept: { referrers: [], left: [{ slug: "elements/card-form", title: "Card form" }], onDelete: vi.fn() } });
+    openEditMenuItem("map-detail-panel-action-delete");
+    const confirm = screen.getByTestId("map-detail-panel-delete-confirm");
+    expect(confirm).toHaveTextContent("This concept stays on the map without its parent.Card form");
+    expect(confirm).not.toHaveTextContent("No other document points here.");
+  });
+
   it("gives the edit menu the keyboard back when the delete question is left with Escape", async () => {
-    renderPanel(undefined, { onRename: vi.fn(), deleteConcept: { referrers: [], onDelete: vi.fn() } });
+    renderPanel(undefined, { onRename: vi.fn(), deleteConcept: { referrers: [], left: [], onDelete: vi.fn() } });
     openEditMenuItem("map-detail-panel-action-delete");
     fireEvent.keyDown(screen.getByTestId("map-detail-panel-delete-confirm"), { key: "Escape" });
     expect(screen.queryByTestId("map-detail-panel-delete-confirm")).toBeNull();
@@ -1239,7 +1241,7 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
 
   it("opens the edit the map's menu asked for, once", () => {
     const onAskedEditTaken = vi.fn();
-    const props = { onRename: vi.fn(), deleteConcept: { referrers: [], onDelete: vi.fn() } };
+    const props = { onRename: vi.fn(), deleteConcept: { referrers: [], left: [], onDelete: vi.fn() } };
     const { rerender } = renderPanel(undefined, { ...props, onAskedEditTaken });
     rerender(panelElement(undefined, { ...props, askedEdit: "rename", onAskedEditTaken }));
     expect(screen.getByTestId("map-detail-panel-rename")).toHaveValue("Views");

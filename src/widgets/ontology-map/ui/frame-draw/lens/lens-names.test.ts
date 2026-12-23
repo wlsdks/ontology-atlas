@@ -49,7 +49,7 @@ const REST: Attention = { lit: null, focusId: null, attentionKey: "rest", select
 function namesAt(attention: Attention, tails: ReadonlyMap<string, number> | null) {
   return admittedNames({
     model, layout: { ...layout }, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: FIT, growth: 1,
-    elementLabel: (id) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4,
+    elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4,
     elementSpacingPx: 0, hubCaption: null, tails, ...attention,
   }).names;
 }
@@ -105,7 +105,7 @@ describe("a counted name is named once", () => {
     for (const scale of [FIT, FIT * 1.4, FIT * 2, FIT * 1.4]) {
       const names = admittedNames({
         model, layout: on, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-        elementLabel: (id) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4,
+        elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4,
         elementSpacingPx: 0, hubCaption: null, tails: counted, ...REST,
       }).names.filter((n) => n.role === "capability");
       expect(names.length, `at ${scale}`).toBe(new Set(names.map((n) => n.id)).size);

@@ -1,7 +1,7 @@
 import { forwardRef, type KeyboardEvent } from "react";
 import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
-import type { Box } from "@/shared/lib/treemap/binary-treemap";
+import type { Box } from "../../model/composition-layout";
 import { useRemScale } from "./use-composition-frame";
 
 /** The fold's rem-sized parts, in px at a 16px root: padding plus border, the words, a name line. */
@@ -10,7 +10,7 @@ const FOLD_COUNT_LINE_PX = 22;
 const FOLD_NAME_LINE_PX = 16;
 
 /**
- * What the map could not draw at its size: one chip saying how many more concepts a domain holds, or
+ * What the map could not draw at its size: one chip at a domain's foot saying how many more concepts a domain holds, or
  * one column of domains, naming as many as its height has lines for. Pressing it seats the list of
  * what it holds beside the map.
  */
@@ -61,7 +61,7 @@ export const FoldedSlot = forwardRef<
         dimmed && "opacity-[.42]",
       )}
     >
-      <span aria-hidden className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
+      <span aria-hidden className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
         <span className="@max-[7rem]:hidden">{words}</span>
         <span className="@min-[7rem]:hidden">{t("foldedConceptsShort", { count })}</span>
       </span>

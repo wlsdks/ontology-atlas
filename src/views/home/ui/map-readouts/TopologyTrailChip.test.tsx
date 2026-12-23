@@ -7,7 +7,6 @@ import type { FootprintTrailEntry, TrailStepCaption } from "../../lib/trail/foot
 const LABELS: TopologyTrailChipLabels = {
   heading: "걸어온 길",
   currentLabel: "지금 여기",
-  justNowLabel: "방금 전",
   stepsAgoLabel: (count) => `${count}걸음 전`,
   rowAriaLabel: (title) => `${title}(으)로 이동`,
   copyLabel: "AI에게 이어서 맡기기",
@@ -86,6 +85,26 @@ describe("TopologyTrailChip walked-trail chip", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.getByTestId("topology-trail-chip-trigger")).toHaveAttribute("aria-expanded", "false");
     expect(view).toHaveFocus();
+  });
+
+  it("closes when the View segment it hangs from is pressed, so its menu never opens over the trail", () => {
+    renderChip();
+    const view = screen.getByRole("button", { name: "보기" });
+    fireEvent.click(view);
+    expect(screen.getAllByTestId("topology-trail-row")).toHaveLength(3);
+    fireEvent.mouseDown(view);
+    expect(screen.getByTestId("topology-trail-chip-trigger")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("counts every row in steps, from where the person stands", () => {
+    const { unmount } = renderChip();
+    const said = () => screen.getAllByTestId("topology-trail-step-label").map((label) => label.textContent);
+    fireEvent.click(screen.getByTestId("topology-trail-chip-trigger"));
+    expect(said()).toEqual(["지금 여기", "1걸음 전", "2걸음 전"]);
+    unmount();
+    renderChip({ currentId: null });
+    fireEvent.click(screen.getByTestId("topology-trail-chip-trigger"));
+    expect(said()).toEqual(["1걸음 전", "2걸음 전", "3걸음 전"]);
   });
 
   describe("walked-trail lens: an open popover is the lens", () => {

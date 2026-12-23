@@ -15,3 +15,8 @@ export async function readStrictUtf8Text(file: Blob, path: string): Promise<stri
     throw new CodedFailure('not-utf8', path);
   }
 }
+
+/** `text` as `readStrictUtf8Text` reads it, which drops a byte order mark an exact read keeps. */
+export function withoutByteOrderMark(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}

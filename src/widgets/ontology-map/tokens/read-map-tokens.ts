@@ -22,8 +22,13 @@ export interface OntologyMapTokens {
   indigo: string;
   indigoBright: string;
   amberHub: string;
-  /** Teal reserved for the recent changes lens; distinct from the hub amber. */
+  /** Teal for what changed: the recent changes lens and an agent's change; distinct from the hub amber. */
   recentChange: string;
+  /** The lighter teal of a changed concept's name. */
+  recentChangeName: string;
+  /** The whites of what an agent has read: its last call's places, and the calls before it. */
+  agentRead: string;
+  agentReadEarlier: string;
   /**
    * The lit 3D map's kind light: the kind ramp triples (`--color-kind-*-rgb`, "r g b"), the same
    * hues as the legend, so a node's light and its legend dot agree.
@@ -158,6 +163,8 @@ export interface OntologyMapTokens {
   spotlightRestAlpha: number;
   /** `--map-path-rest-alpha` — the rest alpha off the path while the path lens is ON; deeper than the spotlight's, a path being two ends and a line rather than a whole-map lens. */
   pathRestAlpha: number;
+  /** `--map-graph-sink-ink`: the rest alpha outside an opened concept group, the ink a chosen concept leaves the rest of the map, so a group reads as one. */
+  groupRestAlpha: number;
   /** `--map-spotlight-ring-speed` — rotation speed of the dashed ring on a changed node (px/ms). */
   spotlightRingSpeed: number;
   rippleStaggerMs: number;
@@ -269,6 +276,9 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "indigoBright", cssVar: "--map-indigo-bright", kind: "color" },
   { key: "amberHub", cssVar: "--map-amber-hub", kind: "color" },
   { key: "recentChange", cssVar: "--map-recent-change", kind: "color" },
+  { key: "recentChangeName", cssVar: "--map-recent-change-name", kind: "color" },
+  { key: "agentRead", cssVar: "--map-agent-read", kind: "color" },
+  { key: "agentReadEarlier", cssVar: "--map-agent-read-earlier", kind: "color" },
   { key: "kindRgbProject", cssVar: "--color-kind-project-rgb", kind: "color" },
   { key: "kindRgbDomain", cssVar: "--color-kind-domain-rgb", kind: "color" },
   { key: "kindRgbCapability", cssVar: "--color-kind-capability-rgb", kind: "color" },
@@ -348,6 +358,7 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "trailReducedFadeMs", cssVar: "--map-trail-reduced-fade-ms", kind: "number" },
   { key: "spotlightRestAlpha", cssVar: "--map-spotlight-rest-alpha", kind: "number" },
   { key: "pathRestAlpha", cssVar: "--map-path-rest-alpha", kind: "number" },
+  { key: "groupRestAlpha", cssVar: "--map-graph-sink-ink", kind: "number" },
   { key: "spotlightRingSpeed", cssVar: "--map-spotlight-ring-speed", kind: "number" },
   { key: "clusterRevealTau", cssVar: "--map-cluster-reveal-tau", kind: "number" },
   { key: "rippleStaggerMs", cssVar: "--map-ripple-stagger-ms", kind: "number" },

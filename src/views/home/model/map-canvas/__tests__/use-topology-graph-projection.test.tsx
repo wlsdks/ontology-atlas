@@ -94,7 +94,7 @@ describe("the map graph across saves of one folder", () => {
     const { result, rerender } = renderHook(useTopologyGraphProjection, { initialProps: { ...props, census: null as Parameters<typeof useTopologyGraphProjection>[0]["census"] } });
     const before = result.current.ontologyMapGraph;
     expect(before.nodes.find((node) => node.id === "domain:d1")!.descendantCount).toBe(0);
-    rerender({ ...props, census: new Map([["domain:d1", { capabilityCount: CAPABILITIES, elementCount: 0, total: CAPABILITIES }]]) });
+    rerender({ ...props, census: new Map([["domain:d1", { domainCount: 0, capabilityCount: CAPABILITIES, elementCount: 0, total: CAPABILITIES }]]) });
     const after = result.current.ontologyMapGraph;
     expect(after.nodes.filter((node, at) => node !== before.nodes[at]).map((node) => [node.id, node.descendantCount])).toEqual([["domain:d1", CAPABILITIES]]);
     expect(after.edges).toBe(before.edges);

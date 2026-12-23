@@ -90,9 +90,6 @@
     "title": "No coding agent on this computer yet",
     "action": "Set up an agent"
   },
-  "empty": {
-    "body": "Start Claude Code or Codex in a folder of {repo}. What it is doing shows here."
-  },
   "notRepository": "{folder} is not a Git repository",
   "notRepositoryBody": "Choose the folder that holds your project's .git.",
   "gitRefused": "Git could not read {repo}",
@@ -158,11 +155,6 @@
     "finished": "finished {age} ago",
     "ran": "ran {age} ago",
     "failed": "failed · {age} ago"
-  },
-  "start": {
-    "none": {
-      "title": "No agent is running"
-    }
   },
   "act": {
     "leftover": {
@@ -249,7 +241,12 @@
       "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
-      "morePaths": "{paths} and {more} more"
+      "morePaths": "{paths} and {more} more",
+      "main": "The main checkout, which cleaning up never removes",
+      "base": "It is on {base} itself",
+      "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
+      "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
+      "unmatched": "Atlas could not match it to Git's own record"
     },
     "putBack": {
       "button": "Put back",
@@ -410,5 +407,32 @@
   "say": {
     "waits": "{session} needs you: {question}",
     "loadBack": "Atlas reads this computer's load again."
+  },
+  "idle": {
+    "title": "No agent is working in this folder now",
+    "titleOfRead": "No Claude Code or Codex is working in this folder now",
+    "body": "Start an agent and its work shows here.",
+    "bodyOfRead": "Start either one and its work shows here. Atlas does not read other agents run in a terminal.",
+    "noAgentBody": "Set up Claude Code or Codex and its work shows here.",
+    "offTitle": "Atlas is not reading which agents work",
+    "offBody": "When on, Atlas reads Claude Code's session list on this computer. It writes and sends nothing.",
+    "offAction": "Turn on session status",
+    "unreadTitle": "Atlas could not read which agents work",
+    "copy": "Copy command",
+    "copied": "Copied",
+    "copyFailed": "Not copied",
+    "lastCommit": "Last commit {age}",
+    "days": "{days} days",
+    "files": "Uncommitted files",
+    "inGit": "See in Git",
+    "changed": "Changed",
+    "removed": "Deleted",
+    "added": "New file",
+    "more": "+{count} more",
+    "elsewhere": "{branch} {count, plural, one {# file} other {# files}}",
+    "servers": "Development servers still on",
+    "inResources": "See in Resources",
+    "nothing": "No uncommitted files and no development server left on.",
+    "noFiles": "No uncommitted files."
   }
 }

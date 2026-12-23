@@ -25,6 +25,8 @@ export interface FieldGeometry {
   y: Float32Array;
   /** By dot: the distance to its neighbour. */
   pitch: Float32Array;
+  /** One for every dot, by the closest neighbours of the field: a larger dot would read as a larger file. */
+  dotRadius: number;
   /** By dot: the innermost plate it stands on. */
   home: Uint16Array;
 }
@@ -47,16 +49,14 @@ export function openGeometry(read: FieldRead): FieldGeometry {
       if (plate.level === level) home.fill(index, plate.firstDot, plate.firstDot + plate.dots);
     });
   }
-  return { generation: read.generation, files: read.files, filesPerDot: read.filesPerDot, isOfFew: read.files < FEW_FILES, plates: read.folders, x, y, pitch, home };
+  const isOfFew = read.files < FEW_FILES;
+  const closest = Math.min(...read.leaves.map(leaf => leaf.pitch));
+  const dotRadius = Math.min(isOfFew ? LARGEST_DOT_RADIUS.few : LARGEST_DOT_RADIUS.many, Math.max(LEAST_DOT_RADIUS, closest * DOT_OF_PITCH));
+  return { generation: read.generation, files: read.files, filesPerDot: read.filesPerDot, isOfFew, plates: read.folders, x, y, pitch, dotRadius, home };
 }
 
 export const pointOf = (field: FieldGeometry, dot: number): Point => ({ x: field.x[dot]!, y: field.y[dot]! });
 export const homeOf = (field: FieldGeometry, dot: number): Box => field.plates[field.home[dot]!]!;
-
-export function dotRadius(field: FieldGeometry, dot: number): number {
-  const largest = field.isOfFew ? LARGEST_DOT_RADIUS.few : LARGEST_DOT_RADIUS.many;
-  return Math.min(largest, Math.max(LEAST_DOT_RADIUS, field.pitch[dot]! * DOT_OF_PITCH));
-}
 
 /** How large a light stands, against one in a grid of 7.2 px. */
 export function lightSize(field: FieldGeometry, dot: number): number {

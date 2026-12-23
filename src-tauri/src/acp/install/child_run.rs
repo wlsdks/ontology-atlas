@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use crate::acp::session::agent_process::{read_bounded_line, start, terminate_tree};
+use crate::acp::session::agent_process::{end_tree, read_bounded_line, start, try_wait_tree};
 use crate::child_process::process_key::ProcessKey;
 
 const KEPT_LINES: usize = 50;
@@ -66,19 +66,18 @@ pub(crate) fn run_to_end(mut command: Command, watch: &Watch<'_>) -> Result<(), 
     let started = Instant::now();
     let status = loop {
         lines.try_iter().for_each(&mut keep);
-        match child.try_wait() {
+        match try_wait_tree(&mut child, key) {
             Ok(Some(status)) => break status,
             Ok(None) => {}
             Err(err) => {
-                let _ = terminate_tree(key);
+                let _ = end_tree(&mut child, key);
                 return Err(ChildFailure::Lost(err.to_string()));
             }
         }
         let stopped = watch.stopped();
         if stopped || started.elapsed() > watch.limit {
             // The whole tree: a Volta or asdf shim would leave npm running after its own exit.
-            let _ = terminate_tree(key);
-            let _ = child.wait();
+            let _ = end_tree(&mut child, key);
             return Err(if stopped {
                 ChildFailure::Stopped
             } else {

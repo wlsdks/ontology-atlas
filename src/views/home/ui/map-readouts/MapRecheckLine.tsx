@@ -2,11 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineState } from "./recheck-line-counts";
-import { useToReviewCounts } from "./use-to-review-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
@@ -29,12 +28,13 @@ export function MapRecheckLine({ nodes, vaultHandle, readiness, onSelectNode }: 
   const state = recheckLineState(counts, evidence.availability, readiness.state);
   if (state.kind === "hidden") return null;
   if (state.kind === "unmeasured") return vaultHandle === null ? null : <ConnectCodeFolderSegment full={t("unmeasured")} short={t("connect")} nodes={nodes ?? NO_NODES} readiness={readiness} onSelectNode={onSelectNode} />;
-  const full = t("due", { ...state.counts });
+  const { total, changed, raised } = state.counts;
+  const full = t("due", { total, changed, raised });
   return (
     <ChromeSegment
       onClick={() => void navigate({ to: "/$locale/changes/" })}
       aria-label={full}
-      title={`${full}. ${t("raisedHint")}`}
+      title={`${full}. ${t("opensReview")}`}
       data-testid="topology-recheck-line"
       data-recheck-state="due"
       data-recheck-total={state.counts.total}

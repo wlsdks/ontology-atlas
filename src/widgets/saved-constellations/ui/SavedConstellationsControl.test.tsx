@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,23 @@ describe('SavedConstellationsControl — the member picker', () => {
     for (const checkbox of await screen.findAllByRole('checkbox')) expect(checkbox).not.toBeChecked();
   });
 
+  it('groups the concepts by domain and keeps the chosen ones above the list', async () => {
+    const inOrder = { ...candidates[1], domain: '주문' };
+    const order = { ...candidates[2], label: '주문', kind: 'domain' as const };
+    renderControl([candidates[0], inOrder, order], candidates[1].mapId);
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    fireEvent.click(await screen.findByTestId('saved-constellations-create'));
+
+    const groups = within(await screen.findByTestId('constellation-member-picker')).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['주문', '도메인 밖']);
+    expect(within(groups[0]).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual(['주문도메인', '두 번째컴포넌트']);
+
+    const chosen = screen.getByRole('group', { name: '고른 개념 1개' });
+    fireEvent.click(within(chosen).getByRole('button', { name: '두 번째 빼기' }));
+    expect(screen.queryByTestId('constellation-chosen')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: /두 번째/ })).not.toBeChecked();
+  });
+
   it('builds no member row until the editor opens, then one per concept', async () => {
     let labelReads = 0;
     const counted = candidates.map((concept) => {
@@ -200,9 +217,33 @@ describe('SavedConstellationsControl — opened by another control', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('region', { name: koMessages.constellations.listTitle })).toBeInTheDocument();
+    // The View button opens its own menu there: a pointer press and a keyboard one both close the list.
+    fireEvent.pointerDown(anchor);
+    expect(onListOpenChange).toHaveBeenLastCalledWith(false);
+    onListOpenChange.mockClear();
+    fireEvent.click(anchor);
+    expect(onListOpenChange).toHaveBeenLastCalledWith(false);
+    onListOpenChange.mockClear();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onListOpenChange).toHaveBeenCalledWith(false);
     anchor.remove();
+  });
+});
+
+describe('SavedConstellationsControl — who can answer', () => {
+  it('offers to ask an agent about a set only while one could answer', async () => {
+    mocks.constellations = [saved('이전 이름', '이전 목적', [item(UID_A, '첫 번째', 0)])];
+    const control = (onPrepare?: () => void) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SavedConstellationsControl handle={null} candidates={candidates} selectedSlug={null} onFocus={vi.fn()} onClear={vi.fn()} onPrepare={onPrepare} />
+      </IntlProvider>
+    );
+    const { rerender } = render(control());
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));
+    expect(screen.getByRole('button', { name: '편집' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: koMessages.constellations.prepare })).toBeNull();
+    rerender(control(vi.fn()));
+    expect(screen.getByRole('button', { name: koMessages.constellations.prepare })).toBeInTheDocument();
   });
 });
 

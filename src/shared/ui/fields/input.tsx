@@ -13,6 +13,7 @@ import {
 import { cn } from "@/shared/lib/cn";
 import { fieldClass, fieldLabel, type FieldFrame, type FieldSize } from "../control-class";
 import { RowDisclosure } from "../controls/row-disclosure";
+import { DateInput } from "./date-input";
 
 /**
  * Behaviour layer of a form field, not styling: a required accessible name, and
@@ -101,21 +102,24 @@ export type InputProps = FieldCommonProps &
   };
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, ...rest },
+  { label, labelledBy, size, frame, leads, hint, error, className, id: idProp, type, ...rest },
   ref,
 ) {
   const { id, hintId, errorId, describedBy } = useFieldWiring(idProp, hint, error);
+  const wiring = {
+    ref,
+    id,
+    "aria-labelledby": labelledBy,
+    "aria-invalid": error != null ? true : undefined,
+    "aria-describedby": describedBy,
+  };
   return (
     <FieldShell {...{ id, label, labelledBy, className, hint, hintId, error, errorId }}>
-      <input
-        ref={ref}
-        id={id}
-        aria-labelledby={labelledBy}
-        aria-invalid={error != null ? true : undefined}
-        aria-describedby={describedBy}
-        className={fieldClass({ size, frame, leads })}
-        {...rest}
-      />
+      {type === "date" ? (
+        <DateInput {...wiring} size={size} frame={frame} {...rest} />
+      ) : (
+        <input {...wiring} type={type} className={fieldClass({ size, frame, leads })} {...rest} />
+      )}
     </FieldShell>
   );
 });
@@ -155,8 +159,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     element.style.height = "auto";
     const style = getComputedStyle(element);
     const line = parseFloat(style.lineHeight) || 20;
+    // Without the bottom padding: past the ceiling a field shows its next line through it, cut in half.
     const chrome =
-      parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+      parseFloat(style.paddingTop) +
       parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
     const ceiling = maxRows ? maxRows * line + (Number.isFinite(chrome) ? chrome : 0) : Number.POSITIVE_INFINITY;
     const next = Math.min(element.scrollHeight, ceiling);

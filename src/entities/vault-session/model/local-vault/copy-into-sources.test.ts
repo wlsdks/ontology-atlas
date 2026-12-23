@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { holdEditorText } from '@/entities/docs-vault';
+import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';
 import { openAppDisk } from '@/tests/helpers/app-disk';
 
 import { copyIntoSources, takeBack } from './copy-into-sources';
@@ -44,7 +44,7 @@ describe('documents copied into sources', () => {
   it('leaves a copy the editor holds unsaved words for', async () => {
     const disk = openAppDisk({ 'a.md': '# A', 'b.md': '# B' });
     const { made } = await copyIntoSources(disk.folder, ['a.md', 'b.md']);
-    const release = holdEditorText('local:vault', 'sources/a');
+    const release = holdEditorText(documentDraftScope('/vault'), 'sources/a');
     expect(await takeBack(disk.folder, made)).toEqual(['sources/a.md']);
     release();
     expect(disk.paths()).toEqual(['a.md', 'b.md', 'sources/a.md']);

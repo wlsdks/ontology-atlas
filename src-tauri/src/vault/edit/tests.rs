@@ -83,6 +83,11 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     .expect("saves");
     assert_eq!(reply.written, ["elements/a"]);
     assert_eq!(
+        reply.text.as_deref(),
+        Some(folder.text("elements/a.md").as_str()),
+        "an Undo is checked against the text this save wrote"
+    );
+    assert_eq!(
         folder.text("elements/a.md"),
         format!("---\nuid: {UID_A}\nslug: elements/a\nkind: element\ntitle: A one\n---\n\nBody\n")
     );
@@ -98,6 +103,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     ))
     .expect("answers");
     assert!(unchanged.written.is_empty());
+    assert_eq!(unchanged.text, None);
 }
 
 /// The open folder's rows follow an editor save before the save answers, so a window never shows
@@ -282,6 +288,57 @@ fn given(text: &str) -> (String, String) {
 }
 
 #[test]
+fn a_save_from_a_text_field_changes_only_the_line_that_was_edited() {
+    const HELD: &str = "\u{FEFF}---\r\ntitle: Refunds\r\n---\r\n\r\nOne\r\nTwo\r\n";
+    let folder = Folder::with(&[("wiki/refunds.md", HELD)]);
+    // What the page's reader and its text field hand back.
+    let read = HELD.trim_start_matches('\u{FEFF}');
+    let typed = read.replace("\r\n", "\n").replace("Two", "Two!");
+    let saved = block_on(vault_edit_check_text(
+        folder.path(),
+        "wiki/refunds".into(),
+        typed,
+        Some(HELD.into()),
+        None,
+    ));
+    assert_eq!(saved.unwrap(), HELD.replace("Two", "Two!"));
+    block_on(save_body(
+        &HeldFolders::default(),
+        folder.path(),
+        "wiki/refunds".into(),
+        "One\nTwo?\n".into(),
+        read.into(),
+    ))
+    .expect("a body edit of the text the page read");
+    assert_eq!(folder.text("wiki/refunds.md"), HELD.replace("Two", "Two?"));
+}
+
+#[test]
+fn words_kept_over_a_renamed_concept_are_saved_as_a_concept_of_their_own() {
+    let renamed = node("a", "element");
+    let folder = Folder::with(&[("elements/renamed.md", &renamed)]);
+    let mine = renamed.replace("Body", "Mine");
+    let save = |slug: &str, as_own_note: bool| {
+        block_on(vault_edit_check_text(
+            folder.path(),
+            slug.into(),
+            mine.clone(),
+            None,
+            Some(as_own_note),
+        ))
+    };
+    save("elements/a", false).expect_err("the renamed concept holds the uid");
+    let own = save("elements/a", true).expect("a second concept");
+    let (uid, without) = given(&own);
+    assert!(vault_document::schema::is_node_uid(&uid), "{uid}");
+    assert_ne!(uid, UID_A);
+    assert_eq!(without, given(&mine).1);
+    // Nothing else holds it, so it is the same concept again.
+    std::fs::remove_file(folder.root.join("elements/renamed.md")).expect("removed");
+    assert_eq!(save("elements/a", true).as_deref(), Ok(mine.as_str()));
+}
+
+#[test]
 fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
     const BARE: &str = "---\nkind: element\ntitle: Bare\nslug: elements/bare\n---\n\nWords\n";
     let folder = Folder::with(&[
@@ -295,6 +352,7 @@ fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
             "elements/bare".into(),
             text.into(),
             before.map(Into::into),
+            None,
         ))
     };
     let mine = BARE.replace("Words", "More words");

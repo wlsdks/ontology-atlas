@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REFERENCE_LOCALE = 'en';
 const LENGTH_REFERENCE_LOCALE = 'ko';
 
-export const EXTRA_ARGS = { ko: new Set(['fromJosa', 'toJosa', 'josa']) };
+export const EXTRA_ARGS = { ko: new Set(['fromJosa', 'toJosa', 'josa', 'fileJosa', 'nameJosa', 'newJosa', 'wrongJosa']) };
 
 const HANGUL = /\p{Script=Hangul}/u;
 const HAN = /\p{Script=Han}/u;

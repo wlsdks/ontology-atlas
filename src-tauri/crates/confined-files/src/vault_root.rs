@@ -20,7 +20,7 @@ use crate::slug_rules::{
     UnwritableReason, VAULT_SOURCES_DIR, device_name_reason, unwritable_slug_reason,
 };
 use crate::source_probes::SourceProbes;
-use crate::stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError};
+use crate::stable_read::{FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, StableReadError};
 use crate::vault_walk::{ListedName, WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
@@ -101,7 +101,21 @@ impl ConfinedPath {
 
     /// What [`ConfinedPath::read_snapshot`] would read, hashed and not held, for a file of any size.
     pub fn hash_snapshot(&self) -> Result<Option<FileHash>, StableReadError> {
-        crate::stable_read::hash_stable(&self.path)
+        Ok(match self.hash_snapshot_if(0, &|_| true)? {
+            Some(HashedIf::Hashed(hash)) => Some(hash),
+            Some(HashedIf::Refused) | None => None,
+        })
+    }
+
+    /// [`ConfinedPath::hash_snapshot`] of a file whose ends `accepts` takes: it sees up to
+    /// `length` bytes of each end of the same version first, and a file it refuses is not read
+    /// further.
+    pub fn hash_snapshot_if(
+        &self,
+        length: usize,
+        accepts: &dyn Fn(&FileEnds) -> bool,
+    ) -> Result<Option<HashedIf>, StableReadError> {
+        crate::stable_read::hash_stable_if(&self.path, length, accepts)
     }
 
     /// [`ConfinedPath::read_snapshot`], calling `after_read` with the attempt between the read and

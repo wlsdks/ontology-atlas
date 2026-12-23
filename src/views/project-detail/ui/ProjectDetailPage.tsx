@@ -3,7 +3,7 @@ import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from "framer-motion";
-import { Boxes, GitCommitHorizontal, LayoutGrid, Library } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { BrandPortrait } from "@/shared/ui/marks/moru/brand-portrait";
@@ -38,9 +38,8 @@ import {
   useProjectsDoorAddress,
   useRecordSelectedProject,
   useVaultDocs,
-  useVaultManifest,
 } from "@/features/project-data-source";
-import { docsVaultAddress, openedFromProject, countWikiPages, noteOfProject, type FolderProject } from "@/entities/docs-vault";
+import { docsVaultAddress, openedFromProject, noteOfProject, type FolderProject } from "@/entities/docs-vault";
 import { VaultConflictError, useLocalVaultState } from "@/entities/vault-session";
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { OpenVaultIdentity } from "@/shared/lib/open-vault/open-vault-protocol";
@@ -64,7 +63,8 @@ import { splitProjectBrief } from "../model/project-brief";
 import { resolveProjectLead } from "../model/project-lead";
 import { buildProjectToCheck, isProjectConcept } from "../model/project-to-check";
 import { buildProjectChanged } from "../model/project-changed";
-import { formatUpdatedDate } from "../model/updated-date";
+import { changedWords, latestChangeMs } from "../model/updated-date";
+import { useAgeWords } from "./now/now-parts";
 import { ProjectNowFactsReader, type ProjectNowFacts } from "./now/ProjectNowFactsReader";
 import { ProjectActions } from "./ProjectActions";
 import type { ProjectMenuItem } from "./ProjectMoreMenu";
@@ -206,6 +206,7 @@ export function ProjectDetailPage({
   initialRelated = [],
 }: Props) {
   const t = useTranslations("projectPages.detail");
+  const ageOf = useAgeWords();
   const failureSentence = useFailureSentence();
   const navigate = useNavigate({ from: '/$locale' });
   const { show: showToast } = useToast();
@@ -219,6 +220,7 @@ export function ProjectDetailPage({
   useTypingShortcuts([
     {
       combo: { key: "k", meta: true },
+      inFields: true,
       onFire: () => setSearchOpen((v) => !v),
     },
   ]);
@@ -288,7 +290,6 @@ export function ProjectDetailPage({
   );
 
   const vaultDocs = useVaultDocs();
-  const vaultManifest = useVaultManifest();
   const projectSlug = project?.slug ?? null;
   const askHoldings = useCallback(
     async (at: OpenVaultIdentity) =>
@@ -320,12 +321,9 @@ export function ProjectDetailPage({
   // After the guards, so the Git walk and the review reads run only for a found project.
   function renderProject(project: FolderProject, { evidence, recentChanges, review, conceptGaps, docDates }: ProjectNowFacts) {
     const projectDoc = noteOfProject(project, vaultDocs);
-    const changedAt = docDates.index.get(project.noteSlug) ?? (docDates.reading ? null : project.updatedAt);
     const composition = holdings?.composition ?? NO_DOMAINS;
     const domainsOverlap =
       holdings !== null && composition.reduce((sum, row) => sum + row.total, 0) > holdings.capabilities + holdings.elements;
-    // Sources and wiki pages are the folder's; nothing ties a file to one project.
-    const hasLibrary = (vaultManifest?.sources?.length ?? 0) + countWikiPages(vaultDocs) > 0;
     // When the walk could compare none of this project's concepts, the project has no paths.
     const compared = insightNodes.some((node) => evidence.states.has(node.id) && isProjectConcept(node, project.slug));
     const evidenceAvailability = evidence.availability === "measured" && !compared ? "no-paths" : evidence.availability;
@@ -345,6 +343,19 @@ export function ProjectDetailPage({
       locale,
     });
     const changed = buildProjectChanged(recentChanges.reading ? [] : recentChanges.rows, insightNodes, project.slug, locale);
+    // The project changed when any document it holds did, not only its own file.
+    const newestAgo = changed.rows[0]?.agoDays;
+    const changedAtMs =
+      docDates.reading || recentChanges.reading
+        ? null
+        : latestChangeMs([
+            docDates.index.get(project.noteSlug) ?? project.updatedAt,
+            ...composition.flatMap((domain) => domain.capabilities.flatMap((capability) => [capability, ...capability.elements]).concat(domain.looseElements)).map((held) => (held.docSlug ? docDates.index.get(held.docSlug) : null)),
+          ]);
+    const updated =
+      newestAgo !== undefined && !docDates.reading
+        ? ageOf(newestAgo)
+        : changedAtMs === null ? null : changedWords(changedAtMs, locale, nowMs, ageOf);
     const relatesGraphSlugs = findRelatesGraphProjectSlugs(insightNodes, insightEdges, project.slug);
     const connectedProjects = buildConnectedProjects(project, related, relatesGraphSlugs);
 
@@ -389,21 +400,13 @@ export function ProjectDetailPage({
     const briefIsStructured = splitProjectBrief(dedupedBodyContent).sections.length > 0;
     const projectName = displayName ?? project.name;
     const buildPrompt = t("emptyBuildPrompt", { slug: quotedLine(project.slug) });
-    const destinations: ProjectMenuItem[] = [
-      ...(hasLibrary
-        ? [{ label: t("surfaceOpenLibrary"), icon: <Library size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-library-link", address: { to: "/$locale/library/" } as const }]
-        : []),
-      ...(nativeVaultRootPath !== null
-        ? [{ label: t("surfaceOpenHarness"), icon: <Boxes size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-harness-link", address: { to: "/$locale/architecture/" } as const }]
-        : []),
-      { label: t("surfaceOpenChanges"), icon: <GitCommitHorizontal size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-changes-link", address: { to: "/$locale/changes/" } as const },
-      ...connectedProjects.slice(0, CONNECTED_IN_MENU).map((connected) => ({
-        label: `${t("connectedTitle")} · ${projectDisplayName(connected, locale)}`,
-        icon: <OntologyMapKindGlyph kind="project" size={ICON_SIZE.md} />,
-        testId: "project-detail-connected",
-        address: projectDetailAddress(connected.slug),
-      })),
-    ];
+    // Only other projects: the rail beside the page already leads to every other screen.
+    const connectedItems: ProjectMenuItem[] = connectedProjects.slice(0, CONNECTED_IN_MENU).map((connected) => ({
+      label: `${t("connectedTitle")} · ${projectDisplayName(connected, locale)}`,
+      icon: <OntologyMapKindGlyph kind="project" size={ICON_SIZE.md} />,
+      testId: "project-detail-connected",
+      address: projectDetailAddress(connected.slug),
+    }));
     const noDomains = holdings !== null && composition.length === 0;
 
     return (
@@ -433,7 +436,6 @@ export function ProjectDetailPage({
           name={projectName}
           description={description.text}
           descriptionEditable={canManageProject && description.editable}
-          updated={changedAt && t("heroUpdatedAt", { date: formatUpdatedDate(new Date(changedAt), locale, new Date(nowMs)) })}
           editable={canManageProject}
           onSaveName={(next) => saveProjectField("name", next)}
           onSaveDescription={(next) => saveProjectField("description", next)}
@@ -458,15 +460,17 @@ export function ProjectDetailPage({
                       : t("briefAskUnstructured"),
                 startAgent: agent.route === "agent" ? agent.start : null,
               }}
-              destinations={destinations}
+              connected={connectedItems}
             />
           }
         />
 
         <CompositionLegend
           counts={holdings}
+          updated={updated && t("heroUpdatedAt", { date: updated })}
           overlapNote={domainsOverlap ? t("domainOverlapNote") : null}
           toReview={evidenceMeasured || toCheck.reviewIds.size > 0 ? "shown" : evidenceAvailability === "reading" ? "reading" : "absent"}
+          reviewCount={toCheck.reviewIds.size}
           showMarks={!noDomains}
         />
         <UnheldConcepts concepts={holdings?.unheld ?? NO_CONCEPTS} />

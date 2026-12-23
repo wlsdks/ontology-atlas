@@ -37,10 +37,8 @@ export interface DeskProgress {
 export interface DeskLine {
   message: DeskLineMessage;
   values: { count?: number; done?: number; total?: number; detail?: string; model?: string };
-  /** `hold`: the ring keeps the value it last drew while the model is converted. */
+  /** `hold`: the bar keeps the value it last drew while the model is converted. */
   progress: DeskProgress | 'hold' | null;
-  minutesLeft: number | null;
-  readingPath: string | null;
   action: DeskLineAction | null;
   tone: 'quiet' | 'warning' | 'danger';
 }
@@ -53,14 +51,12 @@ export interface DeskLineInput {
 }
 
 const SECONDS_PER_MINUTE = 60;
-export const UPDATE_RING_FILES = 10;
+export const UPDATE_COUNTED_FILES = 10;
 
 const line = (message: DeskLineMessage, fields: Partial<DeskLine> = {}): DeskLine => ({
   message,
   values: {},
   progress: null,
-  minutesLeft: null,
-  readingPath: null,
   action: null,
   tone: 'quiet',
   ...fields,
@@ -128,19 +124,15 @@ export function deskLine(input: DeskLineInput): DeskLine | null {
       if (status.updating) {
         const count = Math.max(0, status.filesTotal - status.filesDone);
         if (count === 0) return line('ready');
-        if (status.filesTotal < UPDATE_RING_FILES) return line('updating', { values: { count } });
+        if (status.filesTotal < UPDATE_COUNTED_FILES) return line('updating', { values: { count } });
         return line('updating', {
           values: { count },
           progress: progressOf('files', status.filesDone, status.filesTotal),
-          minutesLeft: minutesLeftOf(status),
-          readingPath: status.currentPath,
           action: 'stop',
         });
       }
       return line('preparing', {
         progress: progressOf('files', status.filesDone, status.filesTotal),
-        minutesLeft: minutesLeftOf(status),
-        readingPath: status.currentPath,
         action: 'stop',
       });
     }

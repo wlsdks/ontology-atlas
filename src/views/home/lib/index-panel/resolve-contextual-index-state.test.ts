@@ -3,7 +3,6 @@ import { resolveContextualIndexState } from "./resolve-contextual-index-state";
 
 const resting = {
   baseState: "expanded" as const,
-  meaningEditorOpen: false,
   selectionActive: false,
   selectionManualExpand: false,
   selectionKeepsIndex: false,
@@ -49,10 +48,7 @@ describe("resolveContextualIndexState", () => {
     ).toBe("expanded");
   });
 
-  it("keeps the empty-graph and editor demotions", () => {
-    expect(
-      resolveContextualIndexState({ ...resting, meaningEditorOpen: true }),
-    ).toBe("collapsed");
+  it("keeps the empty-graph demotion", () => {
     expect(
       resolveContextualIndexState({ ...resting, graphEmpty: true }),
     ).toBe("collapsed");

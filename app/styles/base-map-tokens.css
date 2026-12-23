@@ -50,10 +50,16 @@
     --map-indigo-bright: #8890e0;
     --map-amber-hub: #d4b478;
     /*
-     * Used only for the recent-change dashed ring: `--map-amber-hub` already means the hub and indigo
-     * means selection, so a fourth hue is needed.
+     * What changed: the recent changes lens's dashed ring, and on Flat the mark of a concept an agent
+     * has just changed. `--map-amber-hub` already means the hub and the agent's place, and indigo
+     * means selection, so a fourth hue is needed. A changed concept's name takes the lighter step,
+     * which stays readable at the size of a name.
      */
     --map-recent-change: #3fbfae;
+    --map-recent-change-name: #7fdccf;
+    /* What an agent has read in this turn, on Flat: its last call's places, then the calls before it. */
+    --map-agent-read: #ececf0;
+    --map-agent-read-earlier: #b5b7bd;
     /* Footprint trail (path walked) — fourth amber branch (see design.md "Three ambers" section). Does **not share bits with hub amber #d4b478**: on this map, yellow already means "this is the center", so same value makes "center" and "walked" one color. Separate lightness/chroma, keep hue family but different values. Lens (popover open) only notation, not permanent amber expansion. */
     --color-footprint-trail: #e8c47a;
     /* Footprint indigo — reason for not using `--color-indigo-accent`(#7170ff) is
@@ -97,15 +103,13 @@
     --map-hex-face-hover: #25252e;
     --map-hex-face-changed: #3a2e16;
     --map-hex-face-changed-hover: #47391c;
-    --map-hex-face-domain-top: #20213a;
-    --map-hex-face-domain-bottom: #16172a;
+    --map-hex-face-domain-top: #2e303a;
+    --map-hex-face-domain-bottom: #1f2028;
     --map-hex-face-selected-top: #2a2c55;
     --map-hex-face-selected-bottom: #1b1c36;
-    --map-hex-face-project-top: #262219;
-    --map-hex-face-project-bottom: #15130f;
     --map-hex-riser: #060608;
     --map-hex-rim: #74768a;
-    --map-hex-rim-domain: #7c80d8;
+    --map-hex-rim-domain: var(--map-graph-name);
     --map-hex-rim-selected: #a5abff;
     --map-hex-rim-unknown: #7a7b88;
     --map-hex-hatch: #2a2a33;
@@ -113,7 +117,7 @@
     --map-hex-bevel-shade: rgba(0, 0, 0, 0.25);
     --map-hex-plate: rgba(94, 106, 210, 0.06);
     --map-hex-plate-focus: rgba(94, 106, 210, 0.12);
-    --map-hex-plate-stroke: rgba(136, 144, 224, 0.22);
+    --map-hex-plate-stroke: rgba(201, 205, 216, 0.18);
     --map-hex-moat: rgba(255, 255, 255, 0.022);
     --map-hex-glow: rgba(94, 106, 210, 0.08);
     --map-hex-accent: #9aa0f0;
@@ -424,12 +428,14 @@ only read in `computeOverviewFitScale`/`computeOverviewCameraTarget` (fit when n
 (keycap4·inner7·tile/chip/field10·panel12). */
     --map-panel-radius: var(--radius-panel);
     /* 5px was outside the ramp — rows share corners with chips. */
-    --map-panel-row-radius: var(--radius-chip);
     --map-panel-pad: 14px;
     --map-panel-surface: #17171c;
     --map-panel-border: #2a2a30;
     --map-panel-divider: #23232a;
     --map-panel-shadow: var(--shadow-elevation-1);
+    /* A menu opens over a panel, so it is one step lighter than the panel and of the same hue. */
+    --map-menu-surface: #202027;
+    --map-menu-border: #34343d;
     --map-panel-row-hover: rgba(255, 255, 255, 0.045);
     /* rank3 — Press (active) surface for panel actions/rows. Use alpha one step darker than hover (0.045) to give tactile "press" feel via color alone (Toss press-state priority).
 No transform/scale — surface darkens as if pressed during pointer down, returns to hover on release. transition-colors (150ms) prevents hard toggle. */

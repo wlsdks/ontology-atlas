@@ -59,6 +59,7 @@
     "removed": "관계를 끊었어요: {source} → {target}"
   },
   "back": "관계 목록",
+  "title": "관계 편집",
   "editOne": "관계 고치기",
   "count": "관계 {count}개",
   "writtenHere": "이 개념에 적힌 관계 {count}개",

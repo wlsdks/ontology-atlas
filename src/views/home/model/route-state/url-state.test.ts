@@ -9,6 +9,7 @@ import {
   resolveRealmNodeId,
   resolveTopologyNodeClickRouteState,
   selectTopologyNodeRouteState,
+  showConceptRouteState,
   selectTopologyPathRouteState,
   toggleExpandedParent,
   parseExpandedParentsParam,
@@ -766,6 +767,13 @@ describe("realm expansion (?realm=)", () => {
     expect(exited.pathTargetSlug).toBeNull();
   });
 
+  it("exitRealmRouteState goes back to where the person was, with nothing chosen when nothing was", () => {
+    const inRealm = { ...DEFAULT_HOME_ROUTE_STATE, realmSlug: "capability:y", selectedSlug: "element:z" };
+    expect(exitRealmRouteState(inRealm, { selectedSlug: null, expandedParents: ["domain:a"] })).toMatchObject({
+      realmSlug: null, selectedSlug: null, expandedParents: ["domain:a"],
+    });
+  });
+
   it("exitRealmRouteState restores the realm root selection on the full map", () => {
     const inRealm = { ...DEFAULT_HOME_ROUTE_STATE, realmSlug: "capability:y", selectedSlug: "element:z" };
     const exited = exitRealmRouteState(inRealm);
@@ -1056,5 +1064,22 @@ describe("map view in the address", () => {
     expect(parseHomeRouteState(new URLSearchParams("view=honeycomb")).mapView).toBeNull();
     const params = applyHomeRouteState(new URLSearchParams(), { ...DEFAULT_HOME_ROUTE_STATE, mapView: "hex" });
     expect(params.get("view")).toBe("hex");
+  });
+});
+
+describe('showConceptRouteState', () => {
+  const parentOf = new Map([['capability:faq', 'domain:support'], ['domain:support', 'project:shop']]);
+  const at = (state: Partial<HomeRouteState>) => ({ analysisMode: 'overview', pathSourceSlug: null, pathTargetSlug: null, realmSlug: null, selectedSlug: null, ...state }) as HomeRouteState;
+
+  it('leaves a path view, which draws only its own concepts', () => {
+    const path = at({ analysisMode: 'path', pathSourceSlug: 'domain:orders', pathTargetSlug: 'domain:payments' });
+    expect(showConceptRouteState(path, 'capability:faq', null, parentOf)).toEqual(at({}));
+  });
+
+  it('leaves an area that does not hold the concept and keeps one that does', () => {
+    const inOrders = at({ realmSlug: 'domain:orders' });
+    expect(showConceptRouteState(inOrders, 'capability:faq', 'domain:orders', parentOf).realmSlug).toBeNull();
+    const inSupport = at({ realmSlug: 'domain:support' });
+    expect(showConceptRouteState(inSupport, 'capability:faq', 'domain:support', parentOf)).toBe(inSupport);
   });
 });

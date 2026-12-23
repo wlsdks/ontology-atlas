@@ -412,6 +412,21 @@ mod tests {
     }
 
     #[test]
+    fn a_page_with_a_citation_broken_over_two_lines_is_not_fit_to_be_written_unasked() {
+        let broken = GOOD.replace("plan.pdf#p1]]", "plan.pdf\n  #p1]]");
+        let verdict = judge_page_write(
+            "wiki/plan.md",
+            &whole(&broken),
+            PageNow::InFolder,
+            &mut folder(),
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!verdict.ok);
+        assert_eq!(codes(&verdict), ["bad-citation"]);
+    }
+
+    #[test]
     fn a_kind_is_refused_and_describes_names_are_judged_against_the_folder() {
         let mut folder = folder();
         let kind = GOOD.replace("---\ntitle:", "---\nkind: capability\ntitle:");

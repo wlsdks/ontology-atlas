@@ -1,3 +1,4 @@
+import { shouldSuppressGlobalShortcuts } from "../lib/keyboard/blocking-surface";
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
 import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
@@ -28,11 +29,13 @@ import { useMapWaitsForFolder } from "../model/use-map-waits-for-folder";
 import { TopologyAgentDock } from "./map-overlays/TopologyAgentDock";
 import { TopologyCanvasSurface } from "./map-surfaces/TopologyCanvasSurface";
 import { TopologyCommandChrome } from "./map-readouts/TopologyCommandChrome";
+import { AgentWorkAnnouncer } from "./map-readouts/AgentWorkAnnouncer";
 import { TopologyIndexSlot } from "./map-panels/TopologyIndexSlot";
 import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurfaces";
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
+import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useProjects } from "@/features/project-data-source";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
@@ -55,6 +58,7 @@ import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controll
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites } from "../model/route-state/use-last-place";
+import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -63,10 +67,10 @@ import { useHomeWorkbenchController } from "../model/use-home-workbench-controll
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
-import { isDeeplinkRouteState, type HomeSearch } from "../model/route-state/url-state";
+import { isDeeplinkRouteState, showConceptRouteState, type HomeSearch } from "../model/route-state/url-state";
 
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
-import { refreshIndexDependentTokens } from "@/widgets/ontology-map";
+import { refreshIndexDependentTokens, resolveContainsParents } from "@/widgets/ontology-map";
 import { type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useFootprintTrail } from "../model/trail/use-footprint-trail";
 import { TopologyBlockingOverlays } from "./map-overlays/TopologyBlockingOverlays";
@@ -74,6 +78,7 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
+const NO_NODES: readonly KnowledgeGraphNode[] = [];
 const LEFT_PANEL_COLLAPSED_KEY = "demo:left-panel-collapsed:v2";
 /**
  * Boot render gate: the first client commit renders the server fallback's `MapEntryLoadingVisual`
@@ -133,7 +138,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const localGraphRoot =
     localGraphStack.length > 0 ? localGraphStack[localGraphStack.length - 1] : null;
   const [fitViewToken, setFitViewToken] = useState(0);
-  const [growthReplayToken, setGrowthReplayToken] = useState(0);
+  /** Raised when the concept list opens or folds; a press of Fit raises the one above. */
+  const [roomFitToken, setRoomFitToken] = useState(0);
   const [growthReplaying, setGrowthReplaying] = useState(false);
   const [topologyVisibleCount, setTopologyVisibleCount] = useState<number | null>(null);
   const [topologyGraphStats, setTopologyGraphStats] = useState<{
@@ -330,6 +336,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     [t],
   );
   const tEditProvenance = useTranslations("editProvenance");
+  const tWorkarounds = useTranslations('topology.workarounds');
   const tSummaryFreshness = useTranslations("summaryFreshness");
   const formatEditAgeLabel = useCallback(
     (key: string, count: number) => tEditProvenance(`age.${key}`, { count }),
@@ -397,7 +404,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     // measures the new space in the render this state starts. A selection keeps its camera: an
     // overview fit would pull it off the selection.
     if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
-      setFitViewToken((count) => count + 1);
+      setRoomFitToken((count) => count + 1);
     }
     return () => {
       delete root.dataset.topologyIndex;
@@ -413,7 +420,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     agentDockDefaultOpen, topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
     homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
   });
-  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent } = topologyAgentOrchestration;
+  const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
   const askAgentFromSource = useCallback((text: string) => {
     setVaultAgentPrefill({ text, nonce: Date.now() });
     openVaultAgent();
@@ -426,24 +433,28 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const { setFullDetailSlug } = topologyCanvasFocus;
   const gitVaultPath = topologyVaultReadModel.gitVaultPath;
   const failureSentence = useFailureSentence();
-  const conceptNames = useMemo(
-    () => new Map((ontologyInsight?.nodes ?? []).map((node) => [node.id, node.display ?? node.title])),
-    [ontologyInsight],
-  );
   // A fix's conversation seated in the dock opens the dock, as a press on a fix asks.
   const shownFixKey = useShownFixConversation()?.conversation.key ?? null;
   useEffect(() => {
     if (shownFixKey) openCodingAgent();
   }, [shownFixKey, openCodingAgent]);
+  const { resolvedRealmSlug } = topologyGraphProjection;
+  const showConcept = useCallback(
+    (conceptId: string) => setRouteState((current) =>
+      showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
+    [ontologyMapGraph, resolvedRealmSlug, setRouteState],
+  );
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
+    pathShown: analysisMode === "path",
+    showConcept,
     setRouteState,
     vaultRoot: gitVaultPath,
-    conceptName: (conceptId) => conceptNames.get(conceptId),
+    nodes: ontologyInsight?.nodes ?? NO_NODES,
     agentLabel: acpRuntime?.label ?? null,
-    sendToAgent: (text) => {
+    sendToAgent: (text, folder) => {
       if (!gitVaultPath) return;
-      acpRuntimeController.setAgentOpeningRequest({ text, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
+      acpRuntimeController.setAgentOpeningRequest({ text, shown: `${tWorkarounds('putOnMap')}: ${folder}`, nonce: Date.now(), scopeKey: JSON.stringify([gitVaultPath, 'meaning']) });
       openCodingAgent();
     },
     openDock: openCodingAgent,
@@ -475,10 +486,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       acpRuntimeController.setAgentOpeningRequest({text,nonce:Date.now(),scopeKey:JSON.stringify([gitVaultPath,'meaning']),investigation});
       openCodingAgent();
     },
-    onPrepare: (text,contextLabel,basis) => {
+    onPrepare: agentChatUsesRuntime || directProvider ? (text,contextLabel,basis) => {
       if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:contextLabel});
       setVaultAgentPrefill({text,nonce:Date.now(),context:{label:contextLabel,vaultPath:gitVaultPath}}); openVaultAgent();
-    },
+    } : undefined,
   });
   const topologyNavigationActions = useTopologyNavigationActions({
     setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
@@ -513,7 +524,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   );
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
-    localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+    analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
@@ -568,6 +579,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             });
           })()}
         />
+        <AgentWorkAnnouncer folder={gitVaultPath} nodes={topologyVaultReadModel.ontologyInsight?.nodes} chatOpen={agentDockOpen} />
         <>
           <TopologyCommandChrome
             projectSourceReadiness={projectSourceReadiness}
@@ -580,7 +592,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             setVaultAgentPrefill={setVaultAgentPrefill}
             setOntologySearchOpen={setOntologySearchOpen}
             setTopologyRelayoutToken={setTopologyRelayoutToken}
-            setGrowthReplayToken={setGrowthReplayToken}
             growthReplaying={growthReplaying}
             toast={toast}
             expandAllActive={expandAllActive}
@@ -647,7 +658,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
           combinedFitToken={combinedFitToken}
-          growthReplayToken={growthReplayToken}
+          roomFitToken={roomFitToken}
           setGrowthReplaying={setGrowthReplaying}
           topologyRelayoutToken={topologyRelayoutToken}
           setTopologyVisibleCount={setTopologyVisibleCount}
@@ -684,8 +695,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks}
+          lensOpen={workaroundsLens.open}
+          census={conceptIndex?.census ?? null}
+          keysBlocked={shouldSuppressGlobalShortcuts({
+            createNodeOpen: topologyAuthoring.createNodeOpen,
+            agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+          })}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
+        {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
+        <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
         {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
@@ -716,6 +735,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyCreateIntent={topologyCreateIntent}
           codeReaderRoom={codeReaderRoom}
         />
+        </div>
         {/* Node and project selections go through `handleSelect`, since the palette's
            default would leave the map for `/ontology/?node=`. The hotkeys come from
            the `useTypingShortcuts` call above. */}
@@ -726,6 +746,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           setShortcutsOpen={setShortcutsOpen}
           docsDrawerOpen={docsDrawerOpen}
           setDocsDrawerOpen={setDocsDrawerOpen}
+          topologyPreferences={topologyPreferences}
           topologyAuthoring={topologyAuthoring}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}

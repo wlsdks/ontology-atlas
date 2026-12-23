@@ -19,20 +19,33 @@ function encodeWikilinkPart(value: string): string {
  */
 const UNLABELLED_MARK = '&unlabelled';
 
+const WIKILINK = /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]/g;
+
+function wikilinkHref(target: string, isLabelled: boolean): string {
+  const [rawSlug, rawAnchor] = target.trim().split('#');
+  const slug = decodeWikilinkSlug(rawSlug);
+  const anchor = rawAnchor ? decodeWikilinkSlug(rawAnchor) : undefined;
+  return `${WIKILINK_SENTINEL}${encodeWikilinkPart(slug)}${isLabelled ? '' : UNLABELLED_MARK}${anchor ? `#${encodeWikilinkPart(anchor)}` : ''}`;
+}
+
 /** Turn Obsidian-style wikilinks into markdown links that ReactMarkdown can render. */
 export function rewriteWikilinks(markdown: string): string {
-  return markdown.replace(
-    /\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]/g,
-    (_, target: string, label?: string) => {
-      const text = (label ?? target).trim();
-      const clean = target.trim();
-      const [rawSlug, rawAnchor] = clean.split('#');
-      const slug = decodeWikilinkSlug(rawSlug);
-      const anchor = rawAnchor ? decodeWikilinkSlug(rawAnchor) : undefined;
-      const mark = label === undefined ? UNLABELLED_MARK : '';
-      return `[${text}](${WIKILINK_SENTINEL}${encodeWikilinkPart(slug)}${mark}${anchor ? `#${encodeWikilinkPart(anchor)}` : ''})`;
-    },
-  );
+  return markdown.replace(WIKILINK, (_, target: string, label?: string) =>
+    `[${(label ?? target).trim()}](${wikilinkHref(target, label !== undefined)})`);
+}
+
+/** The same links as `rewriteWikilinks` writes, found in text that is already parsed, with the text around them. */
+export function splitWikilinks(text: string): Array<string | { text: string; href: string }> {
+  const pieces: Array<string | { text: string; href: string }> = [];
+  let from = 0;
+  for (const match of text.matchAll(WIKILINK)) {
+    const [whole, target, label] = match;
+    if (match.index > from) pieces.push(text.slice(from, match.index));
+    pieces.push({ text: (label ?? target!).trim(), href: wikilinkHref(target!, label !== undefined) });
+    from = match.index + whole.length;
+  }
+  if (from < text.length) pieces.push(text.slice(from));
+  return pieces;
 }
 
 export interface WikilinkHref {

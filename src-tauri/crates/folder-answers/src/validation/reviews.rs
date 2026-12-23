@@ -54,27 +54,36 @@ pub enum ReviewStanding {
     Unreadable,
 }
 
-/// Raised and drifted approvals, in the folder's order; a document without a mark waits for
-/// nobody. O(notes) plus the files of the documents approved with a binding.
-pub(super) fn review_queue(notes: &[Arc<DocumentRow>], reader: &NoteReader) -> Vec<ReviewQueueRow> {
-    notes
-        .iter()
-        .filter_map(|note| match note.frontmatter.text(REVIEW_STATE_KEY)? {
-            REVIEW_STATE_HUMAN_DECIDES => Some(ReviewQueueRow {
+/// Raised and drifted approvals, and beside them the slugs of the approvals that still hold, both in
+/// the folder's order; a document without a mark waits for nobody. O(notes) plus the files of the
+/// documents approved with a binding.
+pub(super) fn reviews(
+    notes: &[Arc<DocumentRow>],
+    reader: &NoteReader,
+) -> (Vec<ReviewQueueRow>, Vec<String>) {
+    let mut rows = Vec::new();
+    let mut current = Vec::new();
+    for note in notes {
+        match note.frontmatter.text(REVIEW_STATE_KEY) {
+            Some(REVIEW_STATE_HUMAN_DECIDES) => rows.push(ReviewQueueRow {
                 note: stated(note, REVIEW_NOTE_KEY),
                 ..row_of(note, ReviewQueueReason::Raised)
             }),
-            REVIEW_STATE_CONFIRMED => match review_standing(note, reader) {
-                ReviewStanding::ChangedSinceReview => Some(ReviewQueueRow {
+            Some(REVIEW_STATE_CONFIRMED) => match review_standing(note, reader) {
+                ReviewStanding::ChangedSinceReview => rows.push(ReviewQueueRow {
                     reviewed_by: stated(note, REVIEWED_BY_KEY),
                     ..row_of(note, ReviewQueueReason::ChangedSinceReview)
                 }),
-                ReviewStanding::Unreadable => Some(row_of(note, ReviewQueueReason::Unverifiable)),
-                _ => None,
+                ReviewStanding::Unreadable => {
+                    rows.push(row_of(note, ReviewQueueReason::Unverifiable));
+                }
+                ReviewStanding::Current => current.push(note.slug.to_string()),
+                ReviewStanding::NotConfirmed | ReviewStanding::Unknown => {}
             },
-            _ => None,
-        })
-        .collect()
+            _ => {}
+        }
+    }
+    (rows, current)
 }
 
 fn row_of(note: &DocumentRow, reason: ReviewQueueReason) -> ReviewQueueRow {

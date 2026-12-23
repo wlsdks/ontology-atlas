@@ -29,7 +29,6 @@ export function LibraryHomePopover({
   open,
   onClose,
   anchorRef,
-  fallbackAnchorRef,
   title,
   testId,
   align = "end",
@@ -40,17 +39,9 @@ export function LibraryHomePopover({
   onClose: () => void;
   /** The door. Its rect places this panel, and focus returns to it on close. */
   anchorRef: RefObject<HTMLElement | null>;
-  /**
-   * The door to hang from when `anchorRef` is not drawn at this width: below `lg` the strip's doors
-   * are `display:none`, and a hidden anchor has a 0x0 rect and cannot take focus back.
-   */
-  fallbackAnchorRef?: RefObject<HTMLElement | null>;
   title: string;
   testId: string;
-  /**
-   * Which of the door's edges the panel lines up with. The doors sit at the right of the
-   * strip, so `end` is the default; a clause in the middle of the strip wants `start`.
-   */
+  /** Which of the door's edges the panel lines up with: `end` for a door at the title bar's right. */
   align?: "start" | "end";
   children: ReactNode;
   t: ReturnType<typeof useTranslations<"library">>;
@@ -66,17 +57,8 @@ export function LibraryHomePopover({
    * the first pass uses the cap and the second corrects it from the real `offsetWidth`, or a
    * right-aligned panel would jump on the first frame.
    */
-  /** Whichever of the two doors is actually drawn — see `fallbackAnchorRef`. */
-  const anchorNow = useCallback((): HTMLElement | null => {
-    const first = anchorRef.current;
-    if (first && first.getBoundingClientRect().width > 0) return first;
-    const second = fallbackAnchorRef?.current ?? null;
-    if (second && second.getBoundingClientRect().width > 0) return second;
-    return first ?? second;
-  }, [anchorRef, fallbackAnchorRef]);
-
   const place = useCallback(() => {
-    const anchor = anchorNow();
+    const anchor = anchorRef.current;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
     /* A door drawn at no width cannot place anything; leaving `box` alone keeps the last
@@ -111,7 +93,7 @@ export function LibraryHomePopover({
         ? current
         : next,
     );
-  }, [align, anchorNow]);
+  }, [align, anchorRef]);
 
   /*
    * Placed after every render, not once on open: the strip the panel hangs from keeps growing as pages
@@ -148,14 +130,14 @@ export function LibraryHomePopover({
     const onDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target)) return;
-      if (anchorNow()?.contains(target)) return;
+      if (anchorRef.current?.contains(target)) return;
       onClose();
     };
     window.addEventListener("mousedown", onDown);
     return () => {
       window.removeEventListener("mousedown", onDown);
     };
-  }, [anchorNow, onClose, open]);
+  }, [anchorRef, onClose, open]);
 
   /*
    * Focus moves to the panel itself, not its first control: the first focusable child is the close
@@ -194,8 +176,8 @@ export function LibraryHomePopover({
      */
     const active = document.activeElement;
     if (active && active !== document.body && !panelRef.current?.contains(active)) return;
-    anchorNow()?.focus({ preventScroll: true });
-  }, [anchorNow, open]);
+    anchorRef.current?.focus({ preventScroll: true });
+  }, [anchorRef, open]);
 
   if (typeof document === "undefined" || box === null) return null;
 

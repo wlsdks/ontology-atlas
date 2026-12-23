@@ -21,11 +21,11 @@ map rests achromatic: every mark takes the neutral ink `--map-graph-name` at
 the domain the pointer or the selection sits in takes the project's ink
 `--map-graph-project`, its lit set paints at full strength and glows, and the
 lit lines carry their two directional inks. So the only colours on this canvas
-name whose domain a mark is in and which way a relation runs. The tint rides
+name whose domain a mark is in, which way a relation runs and what is to review. The tint rides
 the same clock as the light: it waits out the hover intent, so a sweep tints
 nothing, and fades back as the picture leaves. The project sits
-at the hub as a disc no larger than a domain's, in its own ink, the one mark
-with a colour at rest; its spokes to the domains draw only while the project
+at the hub as a disc no larger than a domain's, in the neutral ink a domain has, so
+indigo only ever marks a choice; its spokes to the domains draw only while the project
 itself is pointed at or selected, because place and name already say what it
 contains. Domain names are large, bold and horizontal,
 with a quieter caption naming the domain's reach in partner domains, "Depends on
@@ -163,16 +163,17 @@ ring, then the capability's ring and the component's dot, since Flat draws all
 round and tells them apart by size), the resting domain lines, and under a
 selection only the line kinds that selection draws.
 
-The bottom corner has one passive scope line, without a generic legend or click invitation.
-Its figures come from the folder's files, not visible marks or zoom: the whole map states its
-`depends_on` relations and how many of them join two domains, and, when the resting lines leave
-pairs out, how many they draw, in one sentence: "Whole map · 57 dependencies, 13 between domains,
-drawn as the 8 widest of 22 domain pairs", or "Whole map · no dependency recorded yet" when it has
-none, in every view.
-They are the `depends_on` count and the sum of the `domain_matrix` rows an agent gets for the folder
-(`readDependencyCensus`, counted once per edge list from the map's own roll-up;
-`domain-flow-parity.contract.test.ts` binds both). A recorded realm shows its known member count
-against the folder's concept total. An unknown subset has
+The bottom corner's scope line says one short thing: "Only the 8 widest dependency lines are drawn"
+while the resting lines leave some domain pairs out, else how many dependencies the folder records,
+or "Whole map · no dependency recorded yet". Pointing at it or focusing it shows the figures behind
+it: all dependencies, those between domains, and the pairs drawn. The key names a mark only while the
+map draws one: the amber ring for a concept to review, whichever reason put it among them, the
+dashed circle for a capability not compared with its code, and how many concepts to review have no
+mark here, a component or a document without a concept. A larger capability holds more components.
+The figures come from the folder's files, not visible marks or zoom: the `depends_on` count and the
+sum of the `domain_matrix` rows an agent gets for the folder (`readDependencyCensus`, counted once
+per edge list from the map's own roll-up; `domain-flow-parity.contract.test.ts` binds both). A
+recorded realm shows its known member count against the folder's concept total. An unknown subset has
 no scope claim. Selection and an open dock make the line step aside. A synthetic performance
 fixture is explicitly labeled and suppresses the unrelated sample introduction; its names
 are not authored ontology data. The frame meter remains opt-in.
@@ -372,8 +373,9 @@ and give way to any disc. While marks grow, names draw by rank (titles and the
 selection's name, the far ends of its lines, capabilities, elements, caption
 rows), and a name is drawn only where the painted frame leaves it clear of
 every disc not its own, every grown dot and every name drawn before it:
-crossed, its ink falls at once and returns when the two part. The selection's
-own name row stays and draws on its backing in any frame a grown dot crosses
+crossed, its ink falls at once and returns when the two part. A name that changes
+side, or gives up its selected size, is all but gone from the one place before it
+shows in the other. The selection's own name row stays and draws on its backing in any frame a grown dot crosses
 it, and so does an open star's member name, as its side would be backed had
 the zoom step judged that dot where the frame draws it. A name keeps the
 backing it drew while a grown dot stays within its pad, and while its ink runs
@@ -417,9 +419,21 @@ the selected root.
 
 ## Memory and first read
 
-Within a session, an unchanged domain keeps its position and its capabilities'
-positions across rebuilds; a changed domain only seeds the new layout. Opening
-another folder clears this memory.
+Within a session every domain, capability and element already on the map keeps its
+place across rebuilds, in a window of another size too: a new concept takes a free
+place beside its own domain, or beside the concepts outside every domain, and only a
+domain whose new concepts outnumber the ones it had is laid out again. A place gives
+way only where keeping it would draw one concept over another: a capability whose
+elements outgrew the gap beside it moves off its neighbours, and a domain that grew
+over another domain, or whose capabilities would stand nearer that one's name, moves
+whole by the least distance that gives both a first layout's room. The domains that
+did not grow stay where they are. What a change moves travels from where it was last
+drawn to its new place, nothing else stirs, and the next change turns it from there; a
+new concept appears at its own place, and reduced motion places everything at once. A camera at
+rest on the whole map stays as it is while the changed map still fits the window, and
+fits it again only when something would leave it, or when so much was removed that a
+fit would show what is left at twice the size or more. Opening another folder clears
+this memory.
 
 The map waits for the name font before its first frame, at most one second,
 because names size the layout: a map drawn in the fallback face would be laid

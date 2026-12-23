@@ -80,6 +80,17 @@ a new document in the middle, on the kind that screen lacks: a goal from
 Measures, work from Flow, a commitment from Today, else a unit. Escape leaves
 the person on the Map and Back returns to the screen they came from.
 
+## Coming back
+
+Back and the menu both return to an organization screen as it was left, while
+the app runs. Organization keeps its view, the figure and the row picked, the
+seats of the meeting, and what was pressed on the org chart; Deliverables the
+document and its pressed line; Measures the measure and its pressed reading;
+Flow the process, its pressed step and the basis held; Today the risk that was
+open. Each keeps where it was scrolled, Flow sideways too. An address that names
+a document or a measure opens that one instead. Each folder keeps its own, in
+memory only: closing the app forgets it.
+
 ## Today
 
 `/today` is the first screen of an organization folder each morning: what to
@@ -406,9 +417,11 @@ nearest each side as two buttons; the map keeps the two ends and those two at
 full ink. The card's close button or Escape (once no panel is open) ends the
 ways.
 
-### Making by hand
+### Making, changing and removing by hand
 
-Two forms on the map write by hand, through the commands below
+A person can change any document on the map here, whoever wrote it: a document an
+agent made carries the same Remove and the same marks as one made by hand. Two
+forms make something new, through the commands below
 (`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
 a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand").
@@ -417,8 +430,10 @@ by hand").
   a double press on empty ground, opens a compact form at the pressed place
   (centred from Add): the seven types as tiles with the list's glyphs
   and names, starting on the last type made this session or a role, one line
-  saying what the chosen type is, and a name. Enter or Add writes it; Escape or a press outside closes it and the
-  focus goes back where it was. The node appears where the form opened (from
+  saying what the chosen type is, and a name; pressing a type puts the
+  focus back in the name. Enter or Add writes it; Escape or a press outside closes it and the
+  focus goes back where it was. A name typed so far stands, on the type chosen
+  for it, when the form opens again. The node appears where the form opened (from
   Add, at the middle of the free ground), held there, selected, its
   panel open, and a toast says it was added with Undo.
 - **The description** stands under the name in the panel; a press edits it in
@@ -431,28 +446,68 @@ by hand").
   at the stage's top names the starting node, a lit line follows the pointer
   from it (reduced motion: only once it lands on a node), and nodes no
   relation can join recede. Escape, Cancel or a press on the ground leaves;
-  without a pointer the documents' hidden buttons pick. A node no relation
+  without a pointer the documents' hidden buttons pick. Its name can be typed
+  in Find too, which then picks instead of selecting. A node no relation
   can join says so on that line. Then one dialog says each relation the two
   types allow as a sentence (both directions where both are allowed, the
   starting node's first; a lone one as text), asks how the person knows it
   (I was told, by which of the folder's roles and when, or I saw it; with no
   role in the folder only I saw it), and takes one sentence, with a counter
   from 160 of its 200 characters. Add relation is offered once the write's
-  own checks would pass. The line appears, the starting node stays selected
+  own checks would pass. Closing the dialog with a sentence typed asks first. The
+  line appears, the starting node stays selected
   with the new answer in its panel's table, and a toast says so with Undo.
+- **Remove** (the bin beside the panel's close button) deletes the document's
+  file after a question in the panel, as the code map's Delete does, for every
+  document, also one an agent wrote. The
+  question names the documents whose claims name this one, and every other
+  file of the folder that links to it, such as a deliverable citing it
+  (`[[slug]]` or `[[slug#says]]`): what they say then points at a document
+  that does not exist. A
+  toast offers Undo, which puts the same text back where it stood. Confirming
+  removes only what stood when the question opened: a file changed since is
+  kept, the map is read again, and confirming once more is about what stands
+  then. While an agent turn runs in the folder the bin waits and says why.
+- **This is not so** (the struck circle at the end of each standing answer and of
+  each line under Arrives here) says one relation or answer does not hold. It
+  asks under the line how many statements it marks in which document, by
+  title, and that they stay there. `organization_ask_rule_out` answers the
+  question: the claims to mark are every standing claim that gives the answer
+  and an older claim of the same answer that would otherwise stand again.
+  Other answers are left; an older different one that would stand again is
+  named in a second sentence. The panel sends what identifies the claims it
+  shows (an answer's `claimIds`, a hash of each claim's own fields), and other
+  claims by now are refused. The press sends that answer back, and
+  `organization_rule_out` marks exactly those claims with today's `ruled_out`
+  or, when it would now do anything else, writes nothing. Nothing tries it a
+  second time: the folder is read again, the sentence says why, and the
+  question closes. The line leaves the map and Flow. Undo hands the marked
+  claims to `organization_restore`, which finds each by what identifies it,
+  wherever it now stands in the list. An edit elsewhere in the file does not
+  end the Undo; a marked claim that was edited, removed, already restored,
+  or whose `ruled_out` line gained a comment refuses the whole of it, and
+  nothing is restored. Where nothing stands any more, the panel's row,
+  Not known yet and its copied checklist say Ruled out and the day instead of
+  Nobody has said. No agent and no MCP tool reaches these commands, and the
+  write judge refuses an agent that adds or removes `ruled_out` itself.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
-  the panels of the documents it touched (Added by hand just now · Undo)
-  until another hand write replaces it or it is undone. That line lives in
-  the Map page's state, so it is gone once the Map is left; receipts live in
-  memory only. A refused Undo says why (the file changed since, or another
-  document links to the one it would remove) and that nothing was undone,
-  and removes the panel line.
+  the panels of the documents it touched (Your last change by hand · Undo)
+  until another hand write replaces it or it is undone, also after the Map was
+  left and opened again; receipts live in memory only, so closing the app
+  ends it. A removed document has no panel, so its line stands on the map
+  itself, with a close button that gives the Undo up. A write belongs to the folder it was
+  made in, also when another opened before it ended. A press while an Undo
+  runs, or after it ended, does nothing. A refused Undo says why (the file changed since, or another
+  document links to the one it would remove) and that nothing was undone. The
+  line leaves only when no later try could succeed: another file stands at the
+  path, or the file is no longer what the write left.
 - **Refusals** read as sentences beside the field they are about, and the
   form keeps what was typed; a taken title names the document carrying it
   and offers Show it. The judge's refusal and any code the map does not know
   read as one general sentence with the raw refusal under Details. When the folder
-  changes under a write, it is tried once more before the person is told.
+  changes under a write, it is tried once more before the person is told, save
+  for This is not so.
   The map re-reads with every shown position held. The files of a write are
   marked as the app's own so the folder's change toasts stay quiet: the
   document a relation is added to and the read log before the call, every
@@ -497,7 +552,9 @@ First run asks what the folder will hold. The first three choices stand under
 **Your code and documents**, and the fourth, under its own label, **For
 engineers working inside a customer (FDE)**. That choice, **An
 organization**, writes `organization/_template.md` (the shape contract every
-writer is handed, one English text, from `templates/organization/_template.md`)
+writer is handed, one English text, from `templates/organization/_template.md`; made
+in Korean, it opens with a Korean introduction for the person who opens the file,
+from `templates/organization/ko/_template-opening.md`)
 and an empty `sources/`. It writes no concept starter, agent guide, agent
 skills or MCP configuration: those describe code.
 
@@ -586,7 +643,8 @@ out.
   them all, the button's count says it and no line does. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
-  when it holds neither. An older address with only `room` opens Before a
+  when it holds neither, unless the person has already been here: then it
+  returns to what they left ([coming back](#coming-back)). An older address with only `room` opens Before a
   meeting. `document`, an organization document's slug, opens that
   document in the list on arrival, with the relation `says` names marked; the
   page reads both once and drops them, and a slug the folder does not hold is
@@ -640,11 +698,16 @@ freshness window. A retired
 answer is struck through with why: Ruled out on a date, Replaced, No longer
 exists, How it was, or Earlier word. Where accounts differ, each standing
 answer offers **This is how it is**: `organization_rule` rules the others out
-with today's date, the folder is read again, and a toast says how many other
-answers it ruled out and offers Undo. `organization_rule` answers which
+with today's date, an older answer that would stand again once they are gone
+with them, so the chosen answer alone stands. The page sends the `claimIds` of
+every answer it shows; when the document holds other claims by now, nothing is
+written, and the page reads the folder again and says so. After a ruling the
+folder is read again, and a toast says how many other answers were marked and
+offers Undo. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
-of the same relation. Open questions name the role to ask. When the person
+of the same relation. When one of them is no longer as the ruling left it,
+nothing is restored and a toast says so. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. A goal's detail lists its
 measures under what it says, one row each as Measures lists them: the name and
@@ -657,9 +720,23 @@ of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
-space), so a quote across a line break is marked on each line. A file with no
-text reader here (a PDF, an image) or one that cannot be read shows its name
-and Show in Finder only. Escape and Close return focus to the file's name.
+space), so a quote across a line break is marked on each line. Failing that it is
+found by its letters alone: with whitespace anywhere or nowhere between them, in a
+workbook with or without empty cells, and in an HTML file with its tags and
+references (`&amp;`). The quote check accepts an HTML quote either way: as its
+words read, which is what `read_source` gives an agent, or as the file spells it. A quote that is still
+not there is said first, above the text: it is not in the file's text, or, when
+Atlas could read only part of the file, not in the part it read. The dialog holds
+at most 800 lines and 100,000 characters of a file, starting up to 200 lines
+and 25,000 characters above the quote, or at the file's first line when there
+is no quote to show; a line that goes on past the part shown ends or starts in
+`…`. When that is not the whole file, one line above the text says so, with the
+characters shown out of all of them, and sends the person to the file itself; a
+file Atlas could read only in part says that instead. A read that takes longer
+than 150 ms says the file is being read. A file with no text to show says in
+one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
+image), the file is empty, or it could not be read, with the reason when it is
+known. Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.
@@ -941,9 +1018,13 @@ them corrected and the repair turn after a read, Find measures in the
 sources), the page makes it the app's text through the folder's own file
 handle. The file is the app's, so one a person edited is replaced too, but
 never silently: an absent file is written and nothing is said; a file with
-another text is replaced and one quiet toast says Atlas brought
-organization/_template.md up to date; a file that is already the app's text is
-not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+another text is replaced, with its opening in the app's language, and one quiet
+toast says Atlas brought organization/_template.md up to date; a file that is
+already the app's text, in English or Korean, is not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+
+Every write and read of these screens that a file or the folder stopped (locked,
+gone) says which of those it was in the app's shared failure sentences, under the
+screen's own sentence; the system's words are only under Details or in the app log.
 Opening or reading a folder writes nothing.
 
 ### What is judged when
@@ -984,6 +1065,18 @@ a card passes an organization document only as the one the judge let
 through. A write under `sources/`, in any folder, never applies without a
 card: a forged source would make any quote found. The read-the-sources turn
 adds one rule of its own: any other write inside the folder is refused.
+
+**A file that cannot be read.** A document whose text cannot be read, or that
+names no type, is left out whole. Every screen that draws a conclusion from the
+folder (the chart, the meeting, Today, Map, Flow, Measures and Deliverables)
+then names those files in one line, each opening as a document
+(`UnreadFilesNote`; `unreadFiles` in `shared/lib/organization/unread-files.ts`).
+Work whose holder is such a file is not called held by no one: the chart puts
+it in a tray of its own (Holder's file could not be read), the findings leave
+it out of that section, and the list and Copy what to ask say the holder's file
+could not be read instead of Nobody has said, as Today's risks do. The Map draws
+no Not known yet mark for it, nor counts it under its unit, and its panel says why. The list's set-aside line counts
+each reason apart, the most frequent first.
 
 **At the read.** The overview sets aside every claim with a problem and never
 counts it. When a read-the-sources turn ends completed and the overview's
@@ -1158,7 +1251,9 @@ does not stand yet.
   `baseline-said`\* (a said baseline beside a seen or written latest value),
   `readings-differ` (one per day with two values), `small-sample` (the latest
   value rests on under 10 cases), `no-balance` (one per goal this one pulls
-  against, either way, that has no measure).
+  against, either way, that has no measure). The page leaves `not-defined` out
+  of the lines under the verdict while every value was recorded by hand, whose
+  form asks for no definition; a `cannot-say` that rests on it still says it.
 - `counted` and `unit` are the standing definition's, the first by date when
   two stand; `target` is the standing target, the first by date when two
   stand.
@@ -1176,9 +1271,14 @@ changed, with the number of cases (optional) beside it; how the person knows
 it (I was told, by which of the folder's roles, or I saw it; never written);
 and one sentence. Enter in the number or the sentence adds it once the day,
 the basis and the sentence would pass the write's own checks; whether the
-number is a plain number is the write's to say, beside the number. Escape
-closes the form and the focus goes back to Record a number. The form also takes a
-goal without a measure and a typed name.
+number is a plain number is the write's to say, beside the number. Escape,
+Cancel or a press outside closes the form and the focus goes back to Record a
+number; with something typed it asks first, as leaving the screen does. The form also takes a
+goal without a measure and a typed name. The sentence's example speaks of what
+was heard or, once I saw it is chosen or alone, of what was seen. While the form's button is greyed, a
+line beside it says the first answer still missing (Choose how you know it
+first), as in Set target and the Map's relation form; Have it fixed and Ask to
+fix the form say what they wait for the same way.
 
 `organization_add_reading(rootPath, goal, name, value, basis, by, when,
 sample, sentence, today)` (`hand_write.rs` `new_reading`) writes what a hand
@@ -1222,7 +1322,8 @@ form opens, with the measure's unit beside it and **At most** or **At least**
 on the same line (at most unless changed); the day it is judged on
 (optional, any day); how the person knows it (told by a role, or saw it); and
 one sentence. It is dated today, the day it is set down. Enter in the number or
-the sentence sets it once the basis and the sentence would pass.
+the sentence sets it once the basis and the sentence would pass. Closing it
+with something typed asks first.
 
 `organization_set_target(rootPath, goal, name, bound, value, judged, basis, by,
 sentence, today)` (`hand_write.rs` `new_target`) writes as a value does, from

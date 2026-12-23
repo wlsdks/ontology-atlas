@@ -185,6 +185,8 @@ export function OrganizationMap(props: OrganizationMapProps) {
     angularFrequency: 15,
     scaleMin: 0.05,
     fitted: false,
+    /** The target the last fit set. While `target` is still it, nobody has moved the view since. */
+    fit: null as CameraTarget | null,
     motion: createNodeMotion(new Map()) as NodeMotion,
     neighbours: new Map<string, Set<string>>(),
     degree: new Map<string, number>(),
@@ -489,6 +491,15 @@ export function OrganizationMap(props: OrganizationMapProps) {
     state.loop?.wake();
   }, [selectedSlug, props.rightInsetPx, props.topInsetPx, props.bottomInsetPx, ways]);
 
+  // A note that arrives over the fitted view, or leaves it, fits it again; a view someone moved stays.
+  useEffect(() => {
+    const state = live.current;
+    if (state.fit === null || state.target !== state.fit) return;
+    fitAll(state, false);
+    if (state.arrival === 0) state.camera = cameraAt({ ...state.target, tscale: state.target.tscale * ARRIVAL_ZOOM_FROM });
+    state.loop?.wake();
+  }, [props.topInsetPx]);
+
   const pointFrom = (event: { clientX: number; clientY: number }) => {
     const rect = canvasRef.current!.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -691,6 +702,7 @@ type LiveState = {
   viewport: Viewport;
   camera: CameraAxes;
   target: CameraTarget;
+  fit: CameraTarget | null;
   angularFrequency: number;
   scaleMin: number;
   fitted: boolean;
@@ -844,14 +856,18 @@ function fitOnFirstData(state: LiveState): void {
   state.camera = cameraAt({ ...state.target, tscale: state.target.tscale * ARRIVAL_ZOOM_FROM });
 }
 
+/** A fit never shows a name larger than its own size: a folder of one document leaves the rest of the ground empty. */
+const FIT_SCALE_MAX = 1;
+
 function fitAll(state: LiveState, instant: boolean): void {
   const tokens = state.tokens;
   if (!tokens) return;
   const bounds = state.extent ?? boundsOf(state.motion.places.values(), tokens.radius * 3);
   if (!bounds) return;
-  const target = fitTarget(bounds, state.viewport, tokens.fitMarginPx, tokens.scaleMax, coveredOf(state));
+  const target = fitTarget(bounds, state.viewport, tokens.fitMarginPx, FIT_SCALE_MAX, coveredOf(state));
   state.scaleMin = target.tscale * tokens.zoomOutRatio;
   state.target = target;
+  state.fit = target;
   state.angularFrequency = tokens.cameraAngfreqTransition;
   if (instant || state.reducedMotion) state.camera = cameraAt(target);
 }

@@ -1,32 +1,29 @@
-/**
- * The `created_by` and `status` values a wiki page carries are contract vocabulary
- * (`agent:claude`, `model:llama3.1`, `human`; `draft`, `reviewed`). On the surface they are
- * words a person reads, so the identifier form stays in the file and a readable form goes on
- * the row: the runtime's name, the model's name, or "a person". An unknown value is shown as
- * written rather than guessed at.
- */
+import { josa } from "@/shared/lib/locale-text/ko-josa";
+
 export type LibraryLabelT = (key: string, values?: Record<string, string | number>) => string;
 
+/** Each is read in Korean with an open last syllable, which decides its particle. */
 const RUNTIME_NAMES: Record<string, string> = { claude: "Claude", codex: "Codex", gemini: "Gemini" };
 
-export function writerLabel(createdBy: string | null | undefined, t: LibraryLabelT): string {
-  if (!createdBy) return t("wiki.unknownAuthor");
+export function writerName(createdBy: string, t: LibraryLabelT): string {
   if (createdBy === "human") return t("wiki.writer.human");
-  const agent = /^agent:(.+)$/.exec(createdBy);
-  if (agent) {
-    // `agent:claude-acp`, `agent:claude-code`, `agent:codex-acp`: the runtime id carries a
-    // suffix the greeting adds; the person knows the tool by its first word.
-    const id = agent[1];
-    const known = Object.keys(RUNTIME_NAMES).find((key) => id === key || id.startsWith(`${key}-`));
-    return t("wiki.writer.agent", { name: known ? RUNTIME_NAMES[known] : id });
-  }
-  const model = /^model:(.+)$/.exec(createdBy);
-  if (model) return t("wiki.writer.model", { name: model[1] });
-  return createdBy;
+  const [, kind, id] = /^(agent|model|round):(.+)$/.exec(createdBy) ?? [];
+  if (!id) return createdBy;
+  // A `round:` carries the name the person gave an automation. `agent:claude-acp`, `agent:codex-acp`:
+  // the runtime id carries a suffix the greeting adds; the person knows the tool by its first word.
+  const known = kind === "agent" ? Object.keys(RUNTIME_NAMES).find((key) => id === key || id.startsWith(`${key}-`)) : undefined;
+  return known ? RUNTIME_NAMES[known]! : id;
 }
 
-export function wikiStatusLabel(status: string | null | undefined, t: LibraryLabelT): string | null {
-  if (!status) return null;
-  if (status === "draft" || status === "reviewed") return t(`wiki.status.${status}`);
-  return status;
+/**
+ * Who wrote a wiki page and how far it is, as one phrase: "draft" alone was read as the state of what
+ * the page describes. `created_by` and `status` are contract words (`agent:claude`, `human`; `draft`,
+ * `reviewed`); another writer is named as written, another status is left to the file.
+ */
+export function writtenBy(createdBy: unknown, status: unknown, t: LibraryLabelT): string {
+  const state = typeof status === "string" ? status : "";
+  if (typeof createdBy !== "string" || !createdBy) return t("wikiReader.writtenByUnknown", { status: state });
+  const writer = writerName(createdBy, t);
+  const particle = Object.values(RUNTIME_NAMES).includes(writer) ? "가" : josa(writer, "subject");
+  return t("wikiReader.written", { status: state, writer, josa: particle });
 }

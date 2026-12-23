@@ -38,7 +38,7 @@ const STAGES = [
     actions: ["library-start-add-files"],
   },
   { name: "Harness with no repository", route: "architecture", files: { "project.md": PROJECT }, stage: "[data-testid='harness-unread-stage']", actions: [] },
-  { name: "Automations with none yet", route: "automations", files: { "project.md": PROJECT }, stage: "[data-testid='automations-empty-workbench']", actions: [] },
+  { name: "Automations with none yet", route: "automations", files: { "project.md": PROJECT }, stage: "[data-testid='automations-empty-workbench']", actions: ["automation-start-recheckConcepts", "automation-start-reviewOntology", "automation-start-checkMap"] },
   { name: "Workshop with no repository", route: "work-status", files: { "project.md": PROJECT }, stage: "[data-testid='work-status-stage']", actions: [] },
   { name: "Harness whose code folder was moved", route: "architecture", files: MOVED, stage: "[data-testid='harness-unread-stage']", actions: [], says: MOVED_FROM },
   { name: "Running whose code folder was moved", route: "work-status", files: MOVED, stage: "[data-testid='work-status-stage']", actions: [], says: MOVED_FROM },

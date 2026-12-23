@@ -4,6 +4,7 @@ import { buildChatNodeIndex, resolveNodeAgentTarget } from "@/entities/knowledge
 import { presentationRelationKeysForGraphEdge, type KnownRelations } from "@/features/acp-session";
 import { requestOntologyMapFrame } from "@/widgets/ontology-map";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { expectSecondPress } from "./second-press";
 type FullDetailComponent = Awaited<ReturnType<typeof importFullDetail>>["FullDetail"];
 const importFullDetail = () => import("@/widgets/full-detail");
 interface Options {
@@ -70,6 +71,7 @@ export function useTopologyCanvasFocus({ topologyVaultReadModel }: Options) {
   const nodePopoverPositionerRef = useRef<HTMLDivElement | null>(null);
   const handleCanvasPointerDownCapture = useCallback((event: ReactPointerEvent) => {
     lastCanvasPointerRef.current = { x: event.clientX, y: event.clientY, at: performance.now() };
+    expectSecondPress(event.nativeEvent);
   }, []);
   const [selectedRelationActive, setSelectedRelationActive] = useState(false);
   // The first Esc closes the popover and keeps ego focus; with this true, the next deselects.

@@ -149,7 +149,7 @@ test("a map the agent grows past its first fit is fitted again beside the open d
     const before = await page.evaluate(() => window.__atlasMap!.cameraTarget!());
 
     await harness.tool(page, { toolCallId: "read-project", title: "mcp__atlas-vault__get_concepts", kind: "other", status: "completed", rawInput: { slugs: [PROJECT] } });
-    await expect(page.getByTestId("acp-turn-work-count"), "the panel has taken the read into its turn").toHaveText("1 action");
+    await expect(page.locator('[data-testid="acp-chat-transcript"] [data-acp-entry="tool"]'), "the panel has taken the read into its turn").toHaveCount(1);
     await waitForMapStill(page, { what: "camera" });
 
     const selection = await page.evaluate(() => window.__atlasMap!.selection().nodeId);

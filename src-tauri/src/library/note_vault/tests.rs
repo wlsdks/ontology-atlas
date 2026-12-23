@@ -759,7 +759,8 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())
         .unwrap();
     let relative = landed.relative_path.clone().unwrap();
-    assert_eq!(relative, format!("{LANDING}/{decomposed}"));
+    // The page is answered the name the folder's listing gives the copy; the disk keeps its own.
+    assert_eq!(relative, format!("{LANDING}/{HANGUL_NOTE}"));
     let names: Vec<String> = fs::read_dir(Path::new(&root).join(LANDING))
         .unwrap()
         .flatten()
@@ -772,7 +773,7 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         "the name's bytes changed"
     );
     assert_eq!(
-        fs::read(Path::new(&root).join(&relative)).unwrap(),
+        fs::read(Path::new(&root).join(LANDING).join(&decomposed)).unwrap(),
         body.as_bytes()
     );
 }

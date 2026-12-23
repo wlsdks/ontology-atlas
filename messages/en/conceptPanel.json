@@ -5,8 +5,8 @@
     "renameLabel": "Name",
     "describe": "Edit description",
     "describeLabel": "What it is, in one paragraph",
-    "keysHint": "Enter saves. Esc leaves it as it was.",
     "save": "Save",
+    "saving": "Saving…",
     "cancel": "Cancel",
     "delete": "Delete",
     "deleteTitle": "Delete “{title}”?",
@@ -15,6 +15,14 @@
     "deleteMore": "and {count} more",
     "deleteConfirm": "Delete",
     "undocumented": "No document, name only. Another document names it.",
-    "writeDocument": "Describe it and make its document"
+    "unreadable": "Its file is in the folder, but it does not read as a concept. Check the frontmatter at the top of the file.",
+    "writeDocument": "Describe it and make its document",
+    "deleteLeft": "{count, plural, one {This concept stays on the map without its parent.} other {These # concepts stay on the map without their parent.}}"
+  },
+  "waiting": {
+    "questions": "{count, plural, one {# question waits} other {# questions wait}} for an answer",
+    "answer": "Answer",
+    "kept": "To decide",
+    "decide": "Open"
   }
 }

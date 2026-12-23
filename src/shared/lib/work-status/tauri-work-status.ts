@@ -60,6 +60,8 @@ export interface CommitLine {
 export interface ChangedFile {
   path: string;
   changedAt: number | null;
+  /** In no commit yet. */
+  isNew?: boolean;
 }
 
 /** What one worktree is doing, read by `work_status_activity`. */
@@ -75,6 +77,8 @@ export interface WorktreeActivity {
   latestFile: string | null;
   /** The uncommitted files, last changed first, at most 500. */
   files: ChangedFile[];
+  /** The tracked files that are gone, at most 500; `files` never names them. */
+  removedFiles?: string[];
   /** When Git was asked. */
   readAtMs?: number;
   /** Commits on the base branch not in `HEAD`. */

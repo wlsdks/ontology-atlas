@@ -113,14 +113,11 @@ function connectedRoot(state: ReturnType<typeof useHarnessReport>): string | nul
   }
 }
 
-/** Improve's last check read nothing at all: no session, no note, no proposal. */
-function readNothing(state: HarnessImproveState | null): boolean {
+/** Improve has nothing to show yet: no check has ended, or the last one read no session, note or proposal. */
+function nothingToShow(state: HarnessImproveState): boolean {
   return (
-    state !== null &&
-    state.status.checkedAtMs !== null &&
-    state.read.sessions + state.read.subagents === 0 &&
-    state.read.notes === 0 &&
-    state.proposals.length === 0
+    state.status.checkedAtMs === null ||
+    (state.read.sessions + state.read.subagents === 0 && state.read.notes === 0 && state.proposals.length === 0)
   );
 }
 
@@ -187,7 +184,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const conflicts = useHarnessConflicts(improveRoot);
   /* Judged once per repository, on the first answer: a check that ends while the person is here never moves the page off Improve. */
   const [arrival, setArrival] = useState<{ root: string; empty: boolean } | null>(null);
-  if (improveRoot !== null && improveState !== null && arrival?.root !== improveRoot) setArrival({ root: improveRoot, empty: readNothing(improveState) });
+  if (improveRoot !== null && improveState !== null && arrival?.root !== improveRoot) setArrival({ root: improveRoot, empty: nothingToShow(improveState) });
   // Read as of the router's latest navigation: a tab chosen by keyboard is focused and selected in one render.
   const address = useScreenSearch(search, harnessSearch);
   // The menu opens Harness by its plain address: it lands on the tab this folder was left on.
@@ -330,6 +327,12 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       ? { vaultHandle: localVault.handle, projectSlug: reportState.projectSlug, docs: localVault.manifest?.docs, onConnected: connected }
       : null;
   const another = connection ? <HarnessAnotherFolder connection={connection}>{connect('chooseOther')}</HarnessAnotherFolder> : null;
+  /* What Harness is, once: on Context, the first tab. A door's stage says what to do instead. */
+  const lead = door || view !== 'context' ? null : (
+    <p data-testid="harness-lead" className="break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
+      {t('explainer')}
+    </p>
+  );
   const sectionBody = (tab: HarnessSectionTab) =>
     reportState.status === 'ready' && model ? (
       <div className="architecture-result-arrive flex min-h-0 flex-1 flex-col">
@@ -341,6 +344,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           filter={filter}
           prelude={
             <>
+              {lead}
               {door ? null : firstNotice}
               <HarnessSkippedLine skipped={reportState.report.skipped} />
             </>
@@ -462,12 +466,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         * to its list pane and inspector (`HarnessPanes`).
         */}
       <main id="main" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {/* The page's lede, the body's first line; a door's stage says what to do instead. */}
-        {door ? null : (
-          <p data-testid="harness-lead" className={cn('shrink-0 break-keep pt-4 text-body leading-body text-[color:var(--color-text-secondary)]', HARNESS_GUTTER_X)}>
-            {t('explainer')}
-          </p>
-        )}
+        {/* With two panes the list carries the lead, so the inspector meets the toolbar. */}
+        {lead && reportState.status !== 'ready' ? <div className={cn('shrink-0 pt-4', HARNESS_GUTTER_X)}>{lead}</div> : null}
         <div
           role={door ? undefined : 'tabpanel'}
           id={door ? undefined : `harness-tabpanel-${view}`}

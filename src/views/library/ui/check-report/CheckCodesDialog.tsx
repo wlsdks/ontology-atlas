@@ -13,19 +13,14 @@ type Translate = ReturnType<typeof useTranslations<"library">>;
  */
 export function CheckCodesButton({
   lines,
-  file,
   testId,
-  fileTestId,
   codeTestId,
   t,
 }: {
   /** One validator line per finding, as `validate_wiki` returns it. */
   lines: readonly string[];
-  /** The file the findings are about, when the lines themselves do not name it. */
-  file?: string;
   /** The button's test id; the dialog takes `${testId}-dialog`. */
   testId: string;
-  fileTestId?: string;
   codeTestId: string;
   t: Translate;
 }) {
@@ -51,11 +46,6 @@ export function CheckCodesButton({
             <p className="text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
               {t("wiki.technicalNote")}
             </p>
-            {file ? (
-              <p data-testid={fileTestId} className="font-mono text-label leading-label text-[color:var(--color-text-secondary)]">
-                {t("wiki.technicalFile", { path: file })}
-              </p>
-            ) : null}
             <ul className="flex flex-col gap-1">
               {lines.map((line, index) => (
                 <li

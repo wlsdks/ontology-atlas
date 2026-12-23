@@ -13,7 +13,12 @@
     "viewKeywords": "视图 模式 布局 平面 六边形 神经 view",
     "reliefLabel": "六边形立体",
     "reliefCaption": "在六边形视图中，每个方块按声明依赖于它的概念数量升高。",
-    "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief"
+    "reliefKeywords": "立体 高度 倾斜 方块 依赖 六边形 relief",
+    "replayLabel": "按创建顺序回放",
+    "replayCaption": "按概念出现的顺序重新绘制",
+    "replayReducedMotion": "此电脑已开启“减弱动态效果”，因此不会播放。",
+    "replayAction": "播放",
+    "replayKeywords": "播放 重放 顺序 成长 replay"
   },
   "workshop": {
     "openLabel": "打开工作状态页面",

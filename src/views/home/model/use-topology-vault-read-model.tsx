@@ -1,7 +1,9 @@
 import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologyRouteControls } from "./route-state/use-topology-route-controls";
 
-import { useArrivingVaultIdentityScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { useArrivingVaultIdentityScope, useDocumentDraftScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
 import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates } from "@/features/vault-ontology";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
@@ -141,8 +143,13 @@ export function useTopologyVaultReadModel({
   const deeplinkSourceReady =
     vault.restoreAttempted &&
     (vault.status === "idle" || vault.status === "loaded");
+  // The list the concepts were read from, so a file is never "there" a moment after it left.
+  const documents = vault.manifest?.docs;
+  const fileThere = useCallback((slug: string) => documents?.some((doc) => doc.slug === slug) ?? false, [documents]);
+  const navigate = useNavigate({ from: "/$locale" });
+  const openDocument = useCallback((slug: string) => void navigate(docsVaultAddress({ slug })), [navigate]);
   const { keptNode, documentLost, expectRemoval } = useSelectedDocumentLoss({
-    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, ready: deeplinkSourceReady && ontologyInsight !== null, toast, t,
+    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope: useDocumentDraftScope(), ready: deeplinkSourceReady && ontologyInsight !== null, fileThere, openDocument, toast, t,
   });
   const selectedOntologyNode = keptNode ?? foundOntologyNode;
   /** The concept this screen wrote last, selected before the folder is read again. */

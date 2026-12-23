@@ -13,8 +13,9 @@ const samePlace = (a: NoticePlace | null, b: NoticePlace | null) =>
 /**
  * Says over the last drawn map that its layout gave no picture, and offers to arrange it again.
  * It stands in the free map, clear of the panels, the key and the tool row
- * (`arrange-notice-place.ts`), and moves when they do. It stays until a layout settles or the
- * reader asks again; it never takes focus on its own, and the camera does not frame around it.
+ * (`arrange-notice-place.ts`), and moves when they do. A menu open over it covers it, since the tool
+ * row stands one layer higher while one is open. It stays until a layout settles or the reader asks
+ * again; it never takes focus on its own, and the camera does not frame around it.
  * Arrange again takes the notice and its focused button away, so focus goes to the map first.
  */
 export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code: string; onArrangeAgain: () => void; canvasRef: RefObject<HTMLCanvasElement | null> }) {
@@ -56,7 +57,7 @@ export function ArrangeFailedNotice({ code, onArrangeAgain, canvasRef }: { code:
       role="status"
       aria-live="polite"
       style={place ? { left: place.left, top: place.top, maxWidth: place.maxWidth } : { left: 0, top: 0 }}
-      className="motion-swap-in pointer-events-auto absolute z-30 flex w-max flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] py-2 pl-3.5 pr-2 shadow-[var(--map-panel-shadow)] data-[placed=false]:invisible"
+      className="motion-swap-in pointer-events-auto absolute z-20 flex w-max flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--map-panel-radius)] border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] py-2 pl-3.5 pr-2 shadow-[var(--map-panel-shadow)] data-[placed=false]:invisible"
       data-placed={place !== null}
     >
       <p className="min-w-0 flex-1 text-body leading-body text-[color:var(--map-panel-text-primary)]">{t("arrangeFailed")}</p>

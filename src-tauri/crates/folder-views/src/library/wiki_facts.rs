@@ -14,7 +14,6 @@ pub(super) const ANSWERS: &str = "wiki/answers/";
 pub enum AgentFinding {
     Disagreement,
     Superseded,
-    MissingLink,
 }
 
 /// Everything the last check says of one page.
@@ -22,7 +21,6 @@ pub enum AgentFinding {
 pub struct AgentFindings {
     pub disagreement: bool,
     pub superseded: bool,
-    pub missing_link: bool,
 }
 
 /// The findings of one check by page slug. O(pages named).
@@ -42,7 +40,6 @@ pub fn agent_findings<'a, Text: AsRef<str> + 'a>(
             match finding {
                 AgentFinding::Disagreement => found.disagreement = true,
                 AgentFinding::Superseded => found.superseded = true,
-                AgentFinding::MissingLink => found.missing_link = true,
             }
         }
     }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,22 +14,36 @@ function show(change: Partial<MapStartScreenProps> = {}) {
     <IntlProvider locale="en" messages={messages}>
       <MapStartScreen
         project="shop" folders={[{ path: 'src', files: 3 }]} pictureReady holds={{ kind: 'code' }}
-        stage={{ kind: 'ready', agent: 'Codex' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
+        stage={{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
         organizationBusy={false} {...act} {...change}
       />
     </IntlProvider>,
   );
   return act;
 }
-const presses = () => screen.getAllByRole('button').map((button) => button.textContent);
+/** What each press says; a busy one also holds its resting word, hidden, for the width. */
+const presses = () => screen.getAllByRole('button').map((button) => {
+  const said = button.cloneNode(true) as HTMLElement;
+  said.querySelectorAll('[aria-hidden]').forEach((hidden) => hidden.remove());
+  return said.textContent;
+});
 
 describe('the Map before its first concept', () => {
   it('names the agent, what leaves the computer and where the map goes, and builds with one press', () => {
     const act = show();
     expect(screen.getByTestId('map-start-body')).toHaveTextContent('Codex');
+    expect(screen.getByRole('status')).toHaveTextContent('OpenAI');
     expect(screen.getByRole('status')).toHaveTextContent('atlas/');
     fireEvent.click(screen.getByTestId('map-start-build'));
     expect(act.onBuild).toHaveBeenCalledOnce();
+  });
+
+  it('says where code or documents go before the press that sets Claude up', () => {
+    show({ stage: { kind: 'no-agent' } });
+    expect(screen.getByTestId('map-start-goes')).toHaveTextContent(messages.mapStart.noAgent.goesCode);
+    cleanup();
+    show({ stage: { kind: 'no-agent' }, holds: { kind: 'notes', count: 2 } });
+    expect(screen.getByTestId('map-start-goes')).toHaveTextContent(messages.mapStart.noAgent.goesNotes);
   });
 
   const STAGES: [MapStartStage, string[]][] = [
@@ -37,8 +51,8 @@ describe('the Map before its first concept', () => {
     [{ kind: 'setting-up' }, ['Build it yourself']],
     [{ kind: 'under-way', what: 'installing' }, ['Show the setup', 'Build it yourself']],
     [{ kind: 'under-way', what: 'signingIn' }, ['Show the setup', 'Build it yourself']],
-    [{ kind: 'ready', agent: 'Codex' }, ['Build the map', 'Build it yourself']],
-    [{ kind: 'connecting', agent: 'Codex' }, ['Connecting to Codex…', 'Build it yourself']],
+    [{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }, ['Build the map', 'Build it yourself']],
+    [{ kind: 'connecting', agent: 'Codex', provider: 'OpenAI' }, ['Connecting to Codex…', 'Build it yourself']],
     [{ kind: 'drawing', startedAt: 0, reading: null, stopping: false }, ['Stop']],
     [{ kind: 'asking', agent: 'Codex' }, ['Go and answer']],
     [{ kind: 'ended', stopped: true }, ['Build again', 'Open the conversation']],
@@ -49,8 +63,10 @@ describe('the Map before its first concept', () => {
   });
 
   it('a second press cannot be made while the agent connects or a stop is on its way', () => {
-    show({ stage: { kind: 'connecting', agent: 'Codex' } });
-    expect(screen.getByTestId('map-start-build')).toBeDisabled();
+    const act = show({ stage: { kind: 'connecting', agent: 'Codex', provider: 'OpenAI' } });
+    expect(screen.getByTestId('map-start-build')).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(screen.getByTestId('map-start-build'));
+    expect(act.onBuild).not.toHaveBeenCalled();
     show({ stage: { kind: 'drawing', startedAt: 0, reading: null, stopping: true } });
     expect(screen.getByTestId('map-start-stop')).toBeDisabled();
   });

@@ -35,6 +35,14 @@ describe('Review title bar on Merged', () => {
     expect(document.querySelector('[data-page-header-meta]')).toBeNull();
   });
 
+  it("never repeats the open folder's name: a repository called the same offers only the change", async () => {
+    await openChanges({ vault: { handle: { kind: 'directory', name: 'storefront', rootPath: '/source/storefront' } as unknown as FileSystemDirectoryHandle } });
+    fireEvent.click(await screen.findByTestId('changes-tab-merged'));
+    const change = await screen.findByRole('button', { name: 'storefront, Change repository' });
+    expect(change).toHaveTextContent(/^Change repository$/);
+    expect(change.closest('[data-page-header-meta]')).toHaveTextContent(/^Change repository$/);
+  });
+
   it('draws no slash after the title when the folder has no repository', async () => {
     const empty = { sourceRoot: '', snapshot: '', head: '', line: null, base: null, tip: null, commits: [], netPaths: null, limit: 2000, partialReasons: [] };
     await openChanges({

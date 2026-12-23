@@ -177,27 +177,69 @@ pub struct DocumentMatch {
     pub body: Option<BodySnippet>,
 }
 
+/// Where the heading mark that opens the line at `at` ends: its `#`s and the space after them.
+fn heading_mark_end(units: &[u16], at: usize) -> usize {
+    let count = units
+        .get(at..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|unit| **unit == 0x23)
+        .count();
+    let end = at + count;
+    if count > 0 && matches!(units.get(end), Some(0x20 | 0x09)) {
+        end + 1
+    } else {
+        at
+    }
+}
+
 /// `text` around `start..start + length` (UTF-16 units of `body`): `context` units each side, line
-/// breaks and tabs as spaces, an ellipsis where it was cut. O(|body|).
+/// breaks and tabs as spaces, the `#`s of a heading left out unless they are what matched, an
+/// ellipsis where it was cut. O(|body|).
 pub fn body_snippet(body: &str, start: usize, length: usize, context: usize) -> BodySnippet {
     let units: Vec<u16> = body.encode_utf16().collect();
     let window_start = start.saturating_sub(context);
     let window_end = units.len().min(start + length + context);
-    let window: Vec<u16> = units
+    let mut window: Vec<u16> = Vec::with_capacity(window_end.saturating_sub(window_start));
+    let mut before_match = 0;
+    let line_start = units
+        .get(..window_start)
+        .unwrap_or_default()
+        .iter()
+        .rposition(|&unit| unit == 0x0a)
+        .map_or(0, |at| at + 1);
+    // Marks that were searched for are part of what is shown.
+    let hidden_until = |line: usize| {
+        let end = heading_mark_end(&units, line);
+        if line < start + length && start < end {
+            line
+        } else {
+            end
+        }
+    };
+    let mut mark_end = hidden_until(line_start);
+    for (offset, &unit) in units
         .get(window_start..window_end.max(window_start))
         .unwrap_or_default()
         .iter()
-        .map(|&unit| {
-            if matches!(unit, 0x0a | 0x0d | 0x09) {
+        .enumerate()
+    {
+        let at = window_start + offset;
+        if at >= mark_end {
+            window.push(if matches!(unit, 0x0a | 0x0d | 0x09) {
                 0x20
             } else {
                 unit
-            }
-        })
-        .collect();
+            });
+            before_match += usize::from(at < start);
+        }
+        if unit == 0x0a {
+            mark_end = hidden_until(at + 1);
+        }
+    }
     let prefix = if window_start > 0 { "…" } else { "" };
     let suffix = if window_end < units.len() { "…" } else { "" };
-    let mark_start = utf16::len(prefix) + (start - window_start);
+    let mark_start = utf16::len(prefix) + before_match;
     BodySnippet {
         text: format!("{prefix}{}{suffix}", String::from_utf16_lossy(&window)),
         mark: Mark {

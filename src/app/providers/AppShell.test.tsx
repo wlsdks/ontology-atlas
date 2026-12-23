@@ -37,7 +37,7 @@ vi.mock("@/features/acp-doctor", async (importOriginal) => ({
 /** The shell owns the rail's utility tier, so it stands even when no page injects a slot. */
 
 vi.mock("use-intl", () => ({
-  useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key }),
+  useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key, has: () => false }),
   useLocale: () => "ko",
 }));
 

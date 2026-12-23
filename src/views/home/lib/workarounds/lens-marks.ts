@@ -1,3 +1,4 @@
+import { resolveNodeAgentTarget, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 /** What the flat map draws for one counted concept (`OntologyMap`'s `lensMarks`). */
@@ -5,8 +6,39 @@ export interface WorkaroundLensMark {
   conceptId: string;
   count: number;
   rank: 1 | 2 | 3 | 4 | 5 | null;
+  /** The ranked places all hold one count, so the map frames them and numbers none. */
+  level?: true;
   /** The count it showed before it stepped down, so the map can draw the step once. */
   stepFrom?: number;
+}
+
+/** A counted concept as the map holds it. */
+export interface CountedNode {
+  id: string;
+  name: string;
+}
+
+/**
+ * The map's concepts by their document's name in the folder, which is what the count calls them
+ * (`capabilities/checkout`); the map calls the same one `capability:checkout`. O(nodes).
+ */
+export function nodesByDocument(nodes: readonly KnowledgeGraphNode[]): ReadonlyMap<string, CountedNode> {
+  return new Map(
+    nodes.flatMap((node) => {
+      const { ref, documented } = resolveNodeAgentTarget(node);
+      return documented && ref ? [[ref, { id: node.id, name: node.display ?? node.title }] as const] : [];
+    }),
+  );
+}
+
+/** Marks a tie among the ranked places, off the map or on it: equal counts have no first. */
+function levelled(marks: WorkaroundLensMark[], rankedCounts: readonly number[]): WorkaroundLensMark[] {
+  return new Set(rankedCounts).size > 1 ? marks : marks.map((mark) => ({ ...mark, level: true }));
+}
+
+/** `marks` under the ids the map draws. A concept the map does not hold keeps its own and marks nothing. */
+export function marksOnMap(marks: WorkaroundLensMark[] | null, nodes: ReadonlyMap<string, CountedNode>): WorkaroundLensMark[] | null {
+  return marks && marks.map((mark) => ({ ...mark, conceptId: nodes.get(mark.conceptId)?.id ?? mark.conceptId }));
 }
 
 /** The ranks the list and the map number. */
@@ -22,9 +54,10 @@ const asRank = (rank: number): WorkaroundLensMark['rank'] => (rank >= 1 && rank 
  */
 export function marksOfReport(report: WorkaroundReport | null): WorkaroundLensMark[] | null {
   if (!report || report.status !== 'ready' || report.total === 0) return null;
-  return report.places.flatMap((place) =>
+  const marks = report.places.flatMap((place) =>
     place.conceptId !== null && place.count > 0 ? [{ conceptId: place.conceptId, count: place.count, rank: place.rank }] : [],
   );
+  return levelled(marks, report.places.filter((place) => place.rank !== null).map((place) => place.count));
 }
 
 /**
@@ -36,10 +69,11 @@ export function marksOfWeek(week: WorkaroundWeek): WorkaroundLensMark[] | null {
     .filter(([, count]) => count > 0)
     .sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : a > b ? 1 : 0));
   if (ranked.length === 0) return null;
-  return ranked.flatMap(([id, count], index) => {
+  const marks = ranked.flatMap(([id, count], index) => {
     const conceptId = conceptOf(id);
     return conceptId === null ? [] : [{ conceptId, count, rank: asRank(index + 1) }];
   });
+  return levelled(marks, ranked.slice(0, RANKED).map(([, count]) => count));
 }
 
 /**

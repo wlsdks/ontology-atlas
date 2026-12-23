@@ -55,7 +55,7 @@ export function PermissionDecisions({
   resolve: PendingPermission['resolve'];
 }) {
   const t = useTranslations('acpChat.permission');
-  const { answered, outcome, failed, settled, receiptReady, answerWith, setAnswerInReach, showReceipt } = answer;
+  const { answered, outcome, failed, settled, receiptReady, answerWith, showReceipt } = answer;
   const receipt = (
     <p
       key="answered"
@@ -123,8 +123,6 @@ export function PermissionDecisions({
             variant="outline"
             className="w-full"
             data-testid="acp-permission-reject"
-            onPointerEnter={() => setAnswerInReach('reject')}
-            onPointerLeave={() => setAnswerInReach(null)}
             onClick={() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null))}
           >
             {t('reject')}
@@ -135,10 +133,6 @@ export function PermissionDecisions({
             data-testid="acp-permission-allow"
             aria-describedby={taskBound ? `${legendId}-allow` : undefined}
             disabled={allowDisabled}
-            onPointerEnter={() => setAnswerInReach('allow')}
-            onPointerLeave={() => setAnswerInReach(null)}
-            onFocus={() => setAnswerInReach('allow')}
-            onBlur={() => setAnswerInReach(null)}
             onClick={() => answerWith('allow', () => resolve(allowOnce?.optionId ?? null))}
           >
             {t('allowOnce')}

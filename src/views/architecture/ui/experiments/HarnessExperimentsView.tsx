@@ -418,7 +418,7 @@ export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubj
   return (
     <section data-testid="harness-experiments" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns={selected ? 'inspector' : 'single'}>
-        <HarnessListPane className="gap-6">
+        <HarnessListPane className="gap-6" scrollKey={vaultRoot && `${vaultRoot}:experiments`}>
           <div className="flex flex-col gap-4">
             <header className="flex flex-col gap-1.5">
               <h2 id={titleId} data-testid="harness-experiments-title" className={TITLE}>

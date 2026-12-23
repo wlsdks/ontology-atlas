@@ -9,6 +9,7 @@
   "send": "보내기",
   "stop": "중지",
   "stoppedBeforeAnswer": "답하기 전에 멈췄어요. 폴더에 쓴 건 없어요.",
+  "stoppedMidway": "중지했어요. 여기까지가 받은 전부예요.",
   "turnSilent": "에이전트가 {minutes}분째 응답이 없어요",
   "turnSilentHint": "아직 작업 중일 수도 있지만, 답이 끝났는데 알리지 않은 것일 수도 있어요. 「중지」를 누르면 다시 입력할 수 있어요.",
   "status": {
@@ -16,7 +17,7 @@
     "starting": "연결 중",
     "downloading": "내려받는 중",
     "ready": "준비됨",
-    "thinking": "생각 중",
+    "thinking": "작업 중",
     "awaiting": "승인 대기 중",
     "error": "문제 있음",
     "exited": "끝남",
@@ -241,7 +242,8 @@
     "absorb": "문서를 후보로 정리",
     "connectSource": "코드 폴더 연결",
     "disconnectSource": "코드 폴더 연결 끊기",
-    "judgeMeaning": "기록된 의미 판정"
+    "judgeMeaning": "기록된 의미 판정",
+    "findTools": "쓸 도구 찾기"
   },
   "toolKind": {
     "read": "읽기",
@@ -252,7 +254,23 @@
     "execute": "실행",
     "fetch": "가져오기"
   },
-  "fullRequest": "요청 전문",
+  "step": {
+    "writePage": "문서 쓰기",
+    "changePage": "문서 고치기",
+    "readPage": "문서 읽기"
+  },
+  "reads": {
+    "sources": "자료 읽기 {count}개",
+    "pages": "문서 읽기 {count}개",
+    "files": "파일 읽기 {count}개",
+    "andMore": "{path} 외 {count}개"
+  },
+  "wikiRule": {
+    "writes": "위키 문서만 묻지 않고 저장해요",
+    "askFirst": "먼저 묻게 하기",
+    "asks": "다음 문서부터는 저장하기 전에 물어봐요",
+    "writeAgain": "묻지 않고 저장하기"
+  },
   "sentRequest": "보낸 내용 보기",
   "firstMapRequest": "코드를 읽고 첫 지도를 만들어 줘",
   "seatedDetail": "이 화면이 추가한 지시 {lines, number}줄",
@@ -269,11 +287,7 @@
   },
   "work": {
     "thinking": "생각하는 중",
-    "answering": "답을 쓰는 중",
-    "steps": "작업 {count}번",
-    "plan": "할 일 {done}/{total}",
-    "done": "끝났어요",
-    "progressLabel": "에이전트 작업 진행",
+    "took": "{elapsed} 걸렸어요",
     "wrote": {
       "both": "개념 {concepts}개 · 관계 {relations}개 씀",
       "concepts": "개념 {concepts}개 씀",
@@ -287,7 +301,6 @@
       "finish": "점검하고 마무리하는 중"
     }
   },
-  "workGroup": "생각 과정",
   "resize": "대화 칸 너비 조절",
   "resizeHint": "끌어서 넓히거나 좁혀요. 화살표 키로도 돼요.",
   "closeHistory": "지난 대화 목록 닫기",
@@ -387,9 +400,7 @@
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
     "appliedWithoutReview": "리뷰 없이 반영했어요: {target}",
     "appliedWithoutReviewCount": "리뷰 없이 반영한 파일 {count}개",
-    "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요.",
-    "openPage": "열기",
-    "askNext": "다음엔 묻기"
+    "undoNotReady": "이 대화는 아직 되돌리기 준비가 안 돼서, 쓸 때마다 먼저 물어요."
   },
   "suggest": {
     "heading": "다음 할 일 · 누르면 바로 에이전트에게 보내요",
@@ -547,9 +558,15 @@
   "elapsedSeconds": "{seconds}초",
   "elapsedMinutes": "{minutes}분 {seconds}초",
   "elapsedHours": "{hours}시간 {minutes}분",
-  "checkAnswerLine": "점검 결과는 앱이 직접 확인한 것과 나란히 「점검 결과」 페이지에 있어요.",
-  "checkAnswerDoor": "점검 결과 열기",
+  "checkAnswerLine": "검사 결과는 앱이 직접 확인한 것과 나란히 「검사 결과」 페이지에 있어요.",
+  "checkAnswerDoor": "검사 결과 열기",
   "checkAnswerFull": "에이전트의 보고 원문",
+  "inReader": {
+    "report": "보고서는 왼쪽에 펼쳐져 있어요",
+    "answer": "새 답은 왼쪽 문서에 있어요",
+    "seeReport": "보고서 보기",
+    "seeAnswer": "새 답 보기"
+  },
   "folderBusy": "다른 대화가 이 폴더에서 작업 중이에요. 끝나면 여기서 물어볼 수 있어요. 지금 끝내려면 「중지」를 누르세요.",
   "folderWaiting": "이 폴더의 다른 대화가 답을 기다리고 있어요. 끝나면 여기서 물어볼 수 있어요. 지금 끝내려면 「중지」를 누르세요.",
   "mapRun": {

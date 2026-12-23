@@ -113,6 +113,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Changing the screen no longer leaves a picture in memory](memory/a-screen-change-takes-no-picture.md): two tours of all screens end at 452 MB instead of 976 (2026-12-19)
 - [A short piece of text no longer keeps its whole file in memory](memory/a-short-text-lets-go-of-its-file.md): 400 files: from 27.10 to 0.79 MB (2026-09-28)
 - [A thin sliding line no longer makes a layer as wide as the window](memory/a-stretched-line-stays-in-its-layer.md): from 25.7 MB to 5.9 MB for one layer (2026-12-19)
+- [Opening a file with one endless line no longer freezes the app](memory/draw-only-part-of-a-long-source.md): 60 million characters in one line: from no answer in 45 s and 7.6 GB to 80 ms and 0.3 GB (2026-12-23)
 - [Memory the app has freed goes back to the system](memory/freed-memory-goes-back-to-the-system.md): 20,000 files: peak from 131 to 91 MB in the main process (2026-12-18)
 - [Nothing moves behind the picture shown at the start](memory/no-motion-behind-the-start-picture.md): peak from 581 to 853 MB to under 600 MB (2026-12-14)
 - [Opening a folder keeps only two parts on the way to the page](memory/opening-holds-only-two-parts-at-a-time.md): not given as one total; the prepared names alone went from 14.1 to 6.2 MiB (2026-12-18)

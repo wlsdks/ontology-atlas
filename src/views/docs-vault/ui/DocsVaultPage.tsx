@@ -1,13 +1,16 @@
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
-import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { showDocument } from '@/entities/docs-vault';
+import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
-import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
+import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
+import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useClaimShellKey } from '@/shared/lib/keyboard/shell-key-claims';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -60,10 +63,12 @@ function DocsVaultContent({
   initialCollection,
   documentScope,
   search,
+  wayBackIsMap,
 }: {
   initialCollection: DocumentCollection;
   documentScope: 'all' | 'ontology';
   search: LibrarySearch;
+  wayBackIsMap: boolean;
 }) {
   const t = useTranslations('docsVault');
   const locale = useLocale();
@@ -117,6 +122,7 @@ function DocsVaultContent({
   } = src;
 
   const [contractOpen, setContractOpen] = useState(false);
+  const problemCounts = useVaultProblemCounts(contractOpen);
   const closePopovers = useCallback(() => {
     setAdvancedOpen(false);
     setPaletteQuery(null);
@@ -134,13 +140,19 @@ function DocsVaultContent({
     legacyDocumentMode,
     scopedDocs,
     selectedDoc,
-    ontologyDerivation,
+    selectedIsGone,
+    mapCensus,
     docsBySlug,
     vaultSlugs,
     refSlugResolver,
   } = vault;
-  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug });
-  const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
+  const draftScope = useDocumentDraftScope();
+  // A new document here is a concept, which an organization folder does not hold.
+  const createsDocuments = !legacyDocumentMode && !isOrganizationFolder(manifest);
+  const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: draftScope });
+  const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing, openAtLine } = access;
+  const shownSlug = selectedDoc?.slug ?? null;
+  useEffect(() => (shownSlug === null ? undefined : showDocument(shownSlug)), [shownSlug]);
   const selectedDetail = useDocumentDetail(selectedDoc);
   const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
@@ -180,6 +192,7 @@ function DocsVaultContent({
     openPendingSimilarDoc,
     createPendingDocAnyway,
     domainOptions,
+    openDomain,
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,
@@ -188,7 +201,7 @@ function DocsVaultContent({
   useDocumentTitle(
     selectedDoc ? `${selectedDocDisplayTitle} · ${siteT('siteName')}` : null,
   );
-  const { reviewQueue, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
+  const { reviewCount, selectedReviewRow, reviewBusy, handleReviewWrite } = useDocReview({
     scopedDocs,
     selectedSlug,
     selectedDoc,
@@ -227,6 +240,8 @@ function DocsVaultContent({
   useTypingShortcuts([
     {
       combo: { key: 'k', meta: true },
+      // While a document is edited the key inserts a link.
+      inFields: !editing,
       onFire: () => setPaletteQuery((q) => (q === null ? '' : null)),
     },
     {
@@ -247,7 +262,7 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery(''),
     },
   ]);
-  const [paintedBody, setPaintedBody] = useState<{ doc: string; titled: boolean } | null>(null);
+  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null } | null>(null);
   const { outlineHeadings, showOutlineRail, handleHeadingNavigate } = useDocOutline({
     docHeadings: selectedDetail?.headings,
     setActiveHeadingSlug,
@@ -261,7 +276,7 @@ function DocsVaultContent({
     selectedSlug,
     activeTag,
     setActiveTag,
-    legacyDocumentMode,
+    createsDocuments,
   });
   const agentFiles = useAgentFilesModel(manifest, localVault.fileHandles);
   const skillParityRoot =
@@ -283,14 +298,14 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const paintedDoc = selectedDoc?.slug ?? null;
-  const reportPaintedBody = useCallback((doc: string, body: { titled: boolean } | null) => {
-    const titled = body?.titled ?? false;
-    setPaintedBody((previous) => (previous?.doc === doc && previous.titled === titled ? previous : { doc, titled }));
+  const reportPaintedBody = useCallback((doc: string, body: { title: string | null } | null) => {
+    const title = body?.title ?? null;
+    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title ? previous : { doc, title }));
   }, []);
-  const titledBeforeBodyPaints = selectedDetail?.headings.some((heading) => heading.depth === 1);
-  const bodyTitled = paintedBody?.doc === paintedDoc ? paintedBody.titled : titledBeforeBodyPaints;
-  const columnTitle = selectedDoc && !showDesktopWelcome && bodyTitled === false ? selectedDocDisplayTitle : null;
+  // The text's own first heading names the page, from the outline until the body is painted; no name is drawn before either is known.
+  const outlinedTitle = selectedDetail?.headings.find((heading) => heading.depth === 1);
+  const bodyTitle = paintedBody?.doc === shownSlug ? paintedBody.title : selectedDetail ? (outlinedTitle ? plainHeadingText(outlinedTitle.text) : null) : undefined;
+  const pageTitle = bodyTitle === undefined ? '\u00a0' : bodyTitle ?? selectedDocDisplayTitle;
   // With nothing to list, find or order, only the way to a first document is drawn.
   const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0;
   const headerTreeTools =
@@ -319,7 +334,7 @@ function DocsVaultContent({
         handleCloseDocTab={handleCloseDocTab}
         setPaletteQuery={setPaletteQuery}
         treeToolsHostRef={headerTreeTools ? setTreeToolsHost : undefined}
-        showPageHeading={columnTitle === null}
+        showPageHeading={selectedDoc === null || editing || showDesktopWelcome}
         onlyCreate={emptyFolder ? (canEditCurrent ? handleOpenNewDocDialog : handleOpenFolder) : null}
       />
       </div>
@@ -329,11 +344,11 @@ function DocsVaultContent({
         tSkillParity={tSkillParity}
         open={contractOpen}
         manifest={manifest}
-        nodeCount={ontologyDerivation.nodes.length}
-        edgeCount={ontologyDerivation.edges.length}
-        graphAddress={
-          (selectedDoc ? ontologyAddressForDoc(selectedDoc) : null) ?? { to: '/$locale/ontology/' }
-        }
+        conceptCount={mapCensus.concepts}
+        relationCount={mapCensus.relations}
+        offMapCount={mapCensus.offMap}
+        problems={problemCounts}
+        documentAddress={getDocAddress}
         onClose={closeContract}
         t={t}
       />
@@ -381,7 +396,7 @@ function DocsVaultContent({
         </div>
       ) : null}
 
-      {missingQuerySlug ? (
+      {missingQuerySlug && !selectedIsGone ? (
         <div
           className="flex flex-none items-center gap-2 border-b border-[color:var(--color-amber-source-a34)] bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
           role="status"
@@ -431,7 +446,7 @@ function DocsVaultContent({
         >
           {(placement) => (
             <DocsSidebarBody
-              reviewQueue={reviewQueue}
+              reviewCount={reviewCount}
               pinnedSlugs={collectionPinnedSlugs}
               recentSlugs={collectionRecentSlugs}
               selectedSlug={selectedSlug}
@@ -441,7 +456,7 @@ function DocsVaultContent({
               collection={docCollection}
               collectionCounts={collectionCounts}
               showCollectionChooser={documentScope !== 'ontology'}
-              showCreateDocument={!legacyDocumentMode}
+              showCreateDocument={createsDocuments}
               visibleDocSlugs={collectionDocSlugs}
               onSelect={handleSelectFromSidebar}
               onCollectionChange={handleCollectionChange}
@@ -475,14 +490,16 @@ function DocsVaultContent({
           {selectedDoc ? (
             <DocsVaultDocumentPane
               selectedDoc={selectedDoc}
-              columnTitle={columnTitle}
+              title={pageTitle}
+              titleAnchor={outlinedTitle?.slug}
+              wayBackIsMap={wayBackIsMap}
               onBodyPainted={reportPaintedBody}
               editing={editing}
+              openAtLine={openAtLine}
               setEditing={setEditing}
               canEditCurrent={canEditCurrent}
               handleRenameCurrent={handleRenameCurrent}
               handleDeleteCurrent={handleDeleteCurrent}
-              isLocalSourceLoaded={isLocalSourceLoaded}
               articleScrollRef={articleScrollRef}
               showOutlineRail={showOutlineRail}
               outlineHeadings={outlineHeadings}
@@ -491,6 +508,8 @@ function DocsVaultContent({
               backToTop={backToTop}
               editResolver={editResolver}
               vaultScope={vaultScope}
+              draftScope={draftScope}
+              isGone={selectedIsGone}
               manifest={manifest}
               domainOptions={domainOptions}
               handlePatchDocFrontmatter={handlePatchDocFrontmatter}
@@ -544,6 +563,8 @@ function DocsVaultContent({
 
       <NewDocKindDialog
         open={newDocKindDialogOpen}
+        domains={domainOptions}
+        openDomain={openDomain}
         onSelect={handleCreateNewDocWithKind}
         onClose={() => setNewDocKindDialogOpen(false)}
       />
@@ -586,10 +607,13 @@ export function DocsVaultPage({
   initialCollection = 'guides',
   documentScope = 'all',
   search,
+  wayBackIsMap = false,
 }: {
   initialCollection?: DocumentCollection;
   documentScope?: 'all' | 'ontology';
   search: LibrarySearch;
+  /** The page's own way back leads to the map, so a document offers no second one. */
+  wayBackIsMap?: boolean;
 }) {
   // Local-first core (`.claude/rules/local-first.md` §1): no auth gate before the vault picker.
   // The exported HTML holds only the neutral frame: the remembered folder is known after hydration.
@@ -602,6 +626,7 @@ export function DocsVaultPage({
         initialCollection={initialCollection}
         documentScope={documentScope}
         search={search}
+        wayBackIsMap={wayBackIsMap}
       />
     </Suspense>
   );

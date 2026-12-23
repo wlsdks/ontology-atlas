@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { shouldSuppressGlobalShortcuts } from '../../lib/keyboard/blocking-surface';
@@ -23,6 +24,8 @@ import {
   conceptOf,
   marksOfReport,
   marksOfWeek,
+  marksOnMap,
+  nodesByDocument,
   placeOfRank,
   withSteps,
   type WorkaroundLensMark,
@@ -35,15 +38,19 @@ const RANK_KEYS = ['1', '2', '3', '4', '5'] as const;
 
 interface Options {
   routeLens: HomeRouteState['lens'];
+  /** Whether the map shows one path alone. */
+  pathShown: boolean;
+  /** Leaves whatever view would keep a concept off the map. */
+  showConcept: (nodeId: string) => void;
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
   /** The open folder's path in the app; null on the website and before a folder opens. */
   vaultRoot: string | null;
-  /** A concept's name on the map, for the list and the inspector. */
-  conceptName: (conceptId: string) => string | undefined;
+  /** The map's concepts, for the marks, the ring and the names in the list. */
+  nodes: readonly KnowledgeGraphNode[];
   /** The in-app agent the dock runs, by the name the dock shows, or null when none is ready. */
   agentLabel: string | null;
-  /** Opens the agent dock with Atlas's text as the conversation's first message. */
-  sendToAgent: (text: string) => void;
+  /** Opens the agent dock with Atlas's text about `folder` as the conversation's first message. */
+  sendToAgent: (text: string, folder: string) => void;
   /** Opens the agent dock on a fix's conversation already seated in it. */
   openDock: () => void;
   /** A press whose command failed: the screen says so, since nothing else on the lens changes. */
@@ -79,9 +86,11 @@ export interface WorkaroundsLensWiring {
  */
 export function useWorkaroundsLens({
   routeLens,
+  pathShown,
+  showConcept,
   setRouteState,
   vaultRoot,
-  conceptName,
+  nodes,
   agentLabel,
   sendToAgent,
   openDock,
@@ -99,11 +108,29 @@ export function useWorkaroundsLens({
   const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
 
+  const [pathSeen, setPathSeen] = useState(pathShown);
+  /** The path was opened over the lens, so Escape leaves it first. */
+  const [pathInFront, setPathInFront] = useState(false);
+
   const [lensFor, setLensFor] = useState({ open, vaultRoot });
   if (lensFor.open !== open || lensFor.vaultRoot !== vaultRoot) {
     setLensFor({ open, vaultRoot });
     setSelectedPlaceId(null);
     setShownWeek(null);
+    setPathInFront(false);
+  }
+  const nodeByDocument = useMemo(() => nodesByDocument(nodes), [nodes]);
+  /** A chosen place's concept is always on the map: choosing one leaves a view that hides it, and a path opened after it lets it go. */
+  const selectPlace = useCallback((placeId: PlaceId | null) => {
+    setSelectedPlaceId(placeId);
+    const conceptId = placeId ? conceptOf(placeId) : null;
+    const node = conceptId ? nodeByDocument.get(conceptId) : undefined;
+    if (node) showConcept(node.id);
+  }, [nodeByDocument, showConcept]);
+  if (pathSeen !== pathShown) {
+    setPathSeen(pathShown);
+    setPathInFront(pathShown && open);
+    if (pathShown) setSelectedPlaceId(null);
   }
   // A merge since the last count lowers it: opening the lens counts the checkout and lists Git's fixes again.
   useEffect(() => {
@@ -157,7 +184,7 @@ export function useWorkaroundsLens({
       disabled: suppressed || !open,
       onFire: () => {
         const placeId = placeOfRank(report, Number(key));
-        if (placeId) setSelectedPlaceId(placeId);
+        if (placeId) selectPlace(placeId);
       },
     })),
   ]);
@@ -165,6 +192,7 @@ export function useWorkaroundsLens({
   useEscapeLayer({
     open,
     onEscape: () => {
+      if (pathInFront) return false;
       if (selectedPlaceId) setSelectedPlaceId(null);
       else setLens(false);
       return true;
@@ -175,7 +203,8 @@ export function useWorkaroundsLens({
   const [steps, setSteps] = useState<{ base: WorkaroundLensMark[] | null; marks: WorkaroundLensMark[] | null }>({ base: null, marks: null });
   if (steps.base !== nowMarks) setSteps({ base: nowMarks, marks: withSteps(nowMarks, steps.marks) });
   const weekMarks = useMemo(() => (shownWeek ? marksOfWeek(shownWeek) : null), [shownWeek]);
-  const lensMarks = open ? (shownWeek ? weekMarks : steps.marks) : null;
+  const countedMarks = open ? (shownWeek ? weekMarks : steps.marks) : null;
+  const lensMarks = useMemo(() => marksOnMap(countedMarks, nodeByDocument), [countedMarks, nodeByDocument]);
 
   const counting = progress === null ? (report === null && count.failed === null && vaultRoot !== null ? { week: 1 } : null) : { week: progress.kind === 'week' ? progress.index : 1 };
   const chip = vaultRoot === null ? null : chipOf(report, counting, fixes);
@@ -203,17 +232,17 @@ export function useWorkaroundsLens({
           report,
           progress,
           selectedPlaceId,
-          onSelect: setSelectedPlaceId,
+          onSelect: selectPlace,
           fixes,
           runs: fixLoop.runs,
           agentReady: agentLabel !== null,
           // The dock names an agent by its label and its reads as going to that agent's provider.
           agent: agentLabel ? { name: agentLabel, provider: agentLabel } : null,
-          conceptName,
+          conceptName: (conceptId) => nodeByDocument.get(conceptId)?.name,
           onWeekShown: setShownWeek,
           onBack: () => setLens(false),
           onPutOnMap: (folder) => {
-            workaroundMapFolderBrief(vaultRoot, folder).then(sendToAgent, onFailed);
+            workaroundMapFolderBrief(vaultRoot, folder).then((text) => sendToAgent(text, folder), onFailed);
           },
           // Each of these seats a fix's conversation, and the map opens the dock on it.
           onFix: (placeId, shape) => fixLoop.start(vaultRoot, placeId, shape),
@@ -239,16 +268,18 @@ export function useWorkaroundsLens({
 
   const selectConcept = useCallback(
     (conceptId: string) => {
-      if (!open) return false;
-      const place = report?.places.find((entry) => entry.conceptId === conceptId && entry.count > 0);
+      // While a path is shown a press on the map picks its ends.
+      if (!open || pathShown) return false;
+      const place = report?.places.find((entry) => entry.conceptId !== null && nodeByDocument.get(entry.conceptId)?.id === conceptId && entry.count > 0);
       if (!place) return false;
       setSelectedPlaceId(place.id);
       return true;
     },
-    [open, report],
+    [nodeByDocument, open, pathShown, report],
   );
 
-  const lensSelectedId = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;
+  const selectedConcept = open && selectedPlaceId ? conceptOf(selectedPlaceId) : null;
+  const lensSelectedId = selectedConcept ? (nodeByDocument.get(selectedConcept)?.id ?? null) : null;
 
   return { open, toggle, chip, offered, lensMarks, lensSelectedId, lensProps, selectConcept };
 }

@@ -31,6 +31,17 @@ export function withRouteFocus(address: AppAddress): AppAddress {
   return withSearch(address, { [ROUTE_FOCUS_QUERY_KEY]: ROUTE_FOCUS_QUERY_VALUE });
 }
 
+/** Whether the address came from a door that opens the screen as a whole, such as the menu, and names nothing on it. */
+export function hasRouteFocus(search: object): boolean {
+  return (search as Record<string, unknown>)[ROUTE_FOCUS_QUERY_KEY] === ROUTE_FOCUS_QUERY_VALUE;
+}
+
+/** The search after a press on the screen itself, which the door's marker no longer speaks for. */
+export function withoutRouteFocus<Search extends object>(search: Search): Search {
+  const { [ROUTE_FOCUS_QUERY_KEY]: _marker, ...rest } = search as Record<string, unknown>;
+  return rest as Search;
+}
+
 /** `pathname` is the screen on show: once the address names another, a write here would call that move back. */
 function clearRouteFocusQueryMarker(router: AnyRouter, pathname: string) {
   if (normalizeRouteSurfacePath(router.latestLocation.pathname) !== normalizeRouteSurfacePath(pathname)) return;
@@ -38,10 +49,7 @@ function clearRouteFocusQueryMarker(router: AnyRouter, pathname: string) {
   void router.navigate({
     to: './',
     params: (current) => current,
-    search: (current) => {
-      const { [ROUTE_FOCUS_QUERY_KEY]: _marker, ...rest } = current as Record<string, unknown>;
-      return rest;
-    },
+    search: withoutRouteFocus,
     hash: true,
     replace: true,
     resetScroll: false,

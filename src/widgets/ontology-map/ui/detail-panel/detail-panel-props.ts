@@ -67,7 +67,6 @@ export type ConceptEditMode = "rename" | "describe" | "delete";
 export interface OntologyMapDetailPanelProps {
   /** Canonical `kind:slug` handle used by URL state and installed-app proof. */
   nodeId: string;
-  slug: string;
   title: string;
   kind: string;
   /** A capability's domain or an element's capability, pressed to select it; null for other kinds. */
@@ -78,6 +77,8 @@ export interface OntologyMapDetailPanelProps {
   definitionUnread?: boolean;
   /** Absent reads as no review mark: no judgment line and no review date. */
   review?: ConceptReview;
+  /** What the concept's document asks in Needs you, and the way to that row; a kept document may ask no question. */
+  waiting?: { questions: number; address: AppAddress } | null;
   /**
    * Set when a `domain` or `project` containment list changed after its description was last written (Rust's
    * `summary_freshness` verdict); null for other nodes and in the browser, which has no Git history. Advisory: one plain row,
@@ -133,8 +134,10 @@ export interface OntologyMapDetailPanelProps {
   onSaveDescription?: (text: string) => Promise<void>;
   /** Other documents name this concept and it has none of its own; saving a description makes one. */
   undocumented?: boolean;
-  /** Deletes after a confirmation naming what still points here. */
-  deleteConcept?: { referrers: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
+  /** Its document is in the folder but does not read as a concept: the panel opens it instead of offering to make one. */
+  unreadableDocument?: AppAddress | null;
+  /** Deletes after a confirmation naming what still points here (`referrers`) and what stays without its parent (`left`). */
+  deleteConcept?: { referrers: readonly { slug: string; title: string }[]; left: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
   onCreateLinked?: () => void;
   /** An edit the map's menu asked for: it opens here at once, and `onAskedEditTaken` lets go of the ask. */
   askedEdit?: ConceptEditMode | null;

@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
 import { forgetSheetRequest, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
+import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -46,7 +47,7 @@ export function ChatAgentsTab({
    * (`tests/contract/security/acp-disk-disclosure.contract.test.ts`).
    */
   const chatCanStart = list.here.some((entry) => entry.lane.action === 'chat');
-  /* Detection answered with no agent at all, so the detail has nothing to show but the way to look again. */
+  /* Detection answered with no agent at all, so the detail has nothing to show but the ways to get one. */
   const nothingFound = runtimes.runtimes !== null && selected === null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -85,7 +86,15 @@ export function ChatAgentsTab({
               onKeepSelected={() => setSelectedId(selected.id)}
             />
           ) : nothingFound ? (
-            <ChatAgentsEmpty checking={runtimes.checking} onFindAgain={runtimes.findAgain} />
+            <ChatAgentsEmpty
+              checking={runtimes.checking}
+              onFindAgain={runtimes.findAgain}
+              onReady={(runtimeId) => {
+                runtimes.findAgain();
+                announceAcpRuntimesChanged(runtimeId);
+                onOpenChat(runtimeId);
+              }}
+            />
           ) : null}
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { codedFailure, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
 /** Mirrors `src-tauri/crates/agent-undo/`, which owns the contract. */
@@ -126,5 +127,5 @@ export function readUndoChanges(rootPath: string, conversationId: string): Promi
  * `unsaved` names the documents an editor holds words for: a file a turn made stays under them.
  */
 export function undoAgentChanges(rootPath: string, conversationId: string, groupId: string | null, unsaved: readonly string[]): Promise<UndoOutcome> {
-  return ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId, unsaved });
+  return withinAppWriteWindow(rootPath, () => ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId, unsaved }));
 }

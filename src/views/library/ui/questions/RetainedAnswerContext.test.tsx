@@ -12,7 +12,7 @@ import {
 import { useFailureSentence, type FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import type { AnswerObservation } from '@/features/library';
 
-import { RetainedAnswerContext } from './RetainedAnswerContext';
+import { ReplacedAnswerContext, RetainedAnswerContext, type AnswerLink } from './RetainedAnswerContext';
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
   (await import('@/tests/helpers/text-commands')).textCommandRuntime(importOriginal));
@@ -59,19 +59,23 @@ function englishSentences(text: string): string[] {
   return text.match(/(?:\b[A-Za-z][A-Za-z'-]*\b[ ,]+){2,}\b[A-Za-z][A-Za-z'-]*\b/g) ?? [];
 }
 
-function Harness({ error, historyBlocked, onRefresh, observation = QUIET }: {
+function Harness({ error, historyBlocked, onRefresh, observation = QUIET, earlier = [], historyProblem = null, onOpen = () => {} }: {
   error: FailureCopy | null;
   historyBlocked?: boolean;
   onRefresh: (() => void) | null;
   observation?: AnswerObservation;
+  earlier?: readonly AnswerLink[];
+  historyProblem?: 'missing' | 'cycle' | null;
+  onOpen?: (slug: string) => void;
 }) {
   const t = useTranslations('library');
   return (
     <RetainedAnswerContext
       observation={observation}
       phase="idle"
-      historyState="none"
-      older={false}
+      earlier={earlier}
+      historyProblem={historyProblem}
+      onOpen={onOpen}
       onRefresh={onRefresh}
       historyBlocked={historyBlocked}
       error={error}
@@ -209,7 +213,7 @@ describe('the answer page speaks the reader\'s language when a refresh fails', (
     const store = fakeStore(pageText(''), new Map([[SOURCE, HASH]]));
     const snapshot = await prepareAnswerRefresh(store, SLUG, [SOURCE]);
     const page = await buildAnswerRevision({
-      ...snapshot, response: BODY, writer: 'agent:test', now: new Date(), knownSources: [SOURCE],
+      ...snapshot, response: BODY, previousAnswerLine: String, writer: 'agent:test', now: new Date(), knownSources: [SOURCE],
     });
     store.create = vi.fn(async () => false);
     const thrown = await thrownBy(() => saveAnswerRevision(store, snapshot, page));
@@ -251,8 +255,7 @@ describe('a press the page knows would be refused is not offered', () => {
     const button = screen.getByTestId('answer-refresh-start');
     expect(button).toBeDisabled();
 
-    // The reason is on the row, not behind the `answers.evidenceMore` dialog: a state that
-    // changes what the page can do may not be hidden behind a press.
+    // The reason is on the row: a state that changes what the page can do may not hide behind a press.
     const reason = screen.getByTestId('answer-refresh-blocked-history');
     expect(reason.textContent).toBe(ANSWERS.refreshBlockedHistory);
     // One wording for one fact: the index card's own words open the sentence.
@@ -275,22 +278,53 @@ describe('a press the page knows would be refused is not offered', () => {
   });
 });
 
-describe('the observation line names the files and keeps the rest one press away', () => {
+describe('the observation line names the files, and nothing opens a dialog', () => {
   const CHANGED: AnswerObservation = { ...QUIET, state: 'changed', changed: ['sources/contracts/terms.md'] };
 
-  it('shows the changed file on the state line, with no fold-out row', () => {
+  it('shows the changed file on the state line, its full path one hover away', () => {
     const { container } = draw({ error: null, onRefresh: () => {}, observation: CHANGED });
     expect(container.querySelector('details')).toBeNull();
     expect(screen.getByTestId('answer-evidence-state').textContent).toBe(`${ANSWERS.state.changed} · terms.md`);
-    expect(screen.queryByTestId('answer-provenance')).toBeNull();
+    expect(screen.getByTestId('answer-evidence-files').title).toBe('sources/contracts/terms.md');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('opens the full paths, what a refresh sends and the caveat in a dialog', () => {
-    draw({ error: null, onRefresh: () => {}, observation: CHANGED });
-    fireEvent.click(screen.getByTestId('answer-evidence-detail-open'));
-    const dialog = screen.getByTestId('answer-evidence-detail');
-    expect(dialog.textContent).toContain('sources/contracts/terms.md');
-    expect(dialog.textContent).toContain(ANSWERS.refreshHint);
-    expect(dialog.textContent).toContain(ANSWERS.provenance);
+  it('says why the answer cannot be rewritten where no agent is connected', () => {
+    draw({ error: null, onRefresh: null, observation: CHANGED });
+    expect(screen.getByTestId('answer-refresh-unavailable').textContent).toBe(ANSWERS.refreshUnavailable);
+  });
+});
+
+describe('one question has one current answer', () => {
+  const EARLIER: AnswerLink = { slug: 'wiki/answers/old', says: '환불은 7일 안에 돼요.', when: '9월 1일' };
+
+  it('says how many earlier answers the current one has, and opens them', () => {
+    const onOpen = vi.fn();
+    draw({ error: null, onRefresh: () => {}, earlier: [EARLIER], onOpen });
+    fireEvent.click(screen.getByText('이전 답 1개'));
+    fireEvent.click(screen.getByText(EARLIER.says));
+    expect(onOpen).toHaveBeenCalledWith(EARLIER.slug);
+  });
+
+  it('draws no earlier answers, and no history line, where there are none', () => {
+    draw({ error: null, onRefresh: () => {} });
+    expect(screen.queryByTestId('answer-earlier')).toBeNull();
+    expect(screen.queryByTestId('answer-history-problem-line')).toBeNull();
+  });
+
+  it('says what a broken history means for the answer', () => {
+    draw({ error: null, onRefresh: () => {}, historyProblem: 'missing' });
+    expect(screen.getByTestId('answer-history-problem-line').textContent).toBe(ANSWERS.historyMissing);
+  });
+
+  it('opens a replaced answer by saying so first, with the way to the current one', () => {
+    const onOpen = vi.fn();
+    function Replaced() {
+      return <ReplacedAnswerContext current={{ slug: 'wiki/answers/new', says: '환불은 14일 안에 돼요.', when: null }} onOpen={onOpen} t={useTranslations('library')} />;
+    }
+    render(<IntlProvider locale="ko" messages={koMessages}><Replaced /></IntlProvider>);
+    expect(screen.getByTestId('replaced-answer-context').textContent).toBe('이전 답이에요. 새 답이 이 답을 대신해요.지금 답: 환불은 14일 안에 돼요.지금 답 보기');
+    fireEvent.click(screen.getByTestId('answer-open-current'));
+    expect(onOpen).toHaveBeenCalledWith('wiki/answers/new');
   });
 });

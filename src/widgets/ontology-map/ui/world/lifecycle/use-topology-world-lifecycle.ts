@@ -22,7 +22,7 @@ import { createHomeSpring, type HomeSpringState } from "../../../model/layout/re
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget, type SelectionCamera } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
-import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea } from "../../camera/target/fit-targets";
+import { computeOverviewCameraTarget, computeOverviewFitScale, overviewEntryArea, overviewStaysInView } from "../../camera/target/fit-targets";
 import { layoutSizeOf } from "../../camera/use-topology-viewport-lifecycle";
 import type { UseTopologyLoopArgs } from "../../loop/topology-loop-contract";
 import {
@@ -355,7 +355,8 @@ export function useTopologyWorldLifecycle({
       focusLeashPxRef.current = back.leash;
       selectionCameraRef.current = back.selection && { ...back.selection.memory, gesture: back.selection.untouched ? cameraGestureRevisionRef.current : -1 };
     }
-    overviewScaleRef.current = computeOverviewFitScale(
+    const sameRoom = back !== null && back.fitted.width === width && back.fitted.height === height;
+    overviewScaleRef.current = sameRoom ? back.overviewScale : computeOverviewFitScale(
       fitBounds,
       width,
       height,
@@ -392,27 +393,53 @@ export function useTopologyWorldLifecycle({
     if (still) cameraRef.current = axesAt(target);
   }, [cameraRef, cameraTargetRef, domeRuntimeRef, heldThatShows, overviewFitOf, overviewScaleRef, userDrivenCameraRef, viewportRef]);
 
-  /** Whether the camera still rests where `world`'s overview put it: no gesture, selection or lens has framed anything else since. */
+  /** The overview kept through a rebuild that still fitted in it, in the window it was kept for; no world drawn since has it as its own. */
+  const keptOverviewRef = useRef<{ target: CameraTarget; width: number; height: number } | null>(null);
+
+  /** Whether the camera still rests where `world`'s overview, or one kept since, put it: no gesture, selection or lens has framed anything else. */
   const restsOnOverviewOf = (world: TopologyWorld, tokens: OntologyMapTokens) => {
     const { width, height } = viewportRef.current;
     if (userDrivenCameraRef.current || width <= 0 || height <= 0) return false;
+    const kept = keptOverviewRef.current;
+    if (kept?.width === width && kept.height === height && sameCameraTarget(cameraTargetRef.current, kept.target)) return true;
     return sameCameraTarget(cameraTargetRef.current, overviewFitOf(world, tokens, width, height).target);
   };
 
+  /** Follows a rebuilt `world` from an overview at rest: the camera stays while it still shows the whole map at more than half the size a fit gives it, so one concept that comes or goes moves nothing on screen and a map most of which left is not kept small. */
+  const followOverview = (world: TopologyWorld, tokens: OntologyMapTokens) => {
+    const { width, height } = viewportRef.current;
+    const target = cameraTargetRef.current;
+    const bounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
+    const shrunk = target.tscale < overviewFitOf(world, tokens, width, height).target.tscale / 2;
+    if (!shrunk && overviewStaysInView(bounds, target, width, height, overviewFitTokens(cameraTokens(tokens)), dialOverviewFit(world))) {
+      keptOverviewRef.current = { target: { ...target }, width, height };
+      return;
+    }
+    aimOverview(world, tokens, false);
+    // Concepts that travel there change the drawn bounds the overview is measured from, so what was aimed is kept.
+    keptOverviewRef.current = domeRuntimeRef.current?.active ? null : { target: { ...cameraTargetRef.current }, width, height };
+    cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
+  };
+
   /**
-   * Springs every concept the hand left away from its place from there to its place in `world`, as a
-   * release without a new map does, one already springing at its own speed; the others stand where the new map puts them.
+   * Lets every concept whose place in `world` is not where it was last drawn travel there, one already
+   * travelling at its own speed; the others, and a concept the map did not have, stand at their places.
+   * Past the arrival's ceiling nothing travels. The frame places them at once under reduced motion. O(nodes + edges).
    */
-  const easeFromHand = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
+  const travelToPlaces = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
     const springs = new Map<string, HomeSpringState>();
     for (const node of world.nodes) {
       const before = previousWorld.nodeById.get(node.id);
-      if (!before || Math.hypot(before.x - before.homeX, before.y - before.homeY) <= RESTS_HOME_WITHIN) continue;
+      if (!before || Math.hypot(before.x - node.x, before.y - node.y) <= RESTS_HOME_WITHIN) continue;
       springs.set(node.id, inFlight.get(node.id) ?? createHomeSpring(before.x, before.y));
+    }
+    if (springs.size === 0 || springs.size > ARRIVAL_GLIDE_CONCEPT_CEILING) return;
+    for (const node of world.nodes) {
+      if (!springs.has(node.id)) continue;
+      const before = previousWorld.nodeById.get(node.id)!;
       node.x = before.x;
       node.y = before.y;
     }
-    if (springs.size === 0) return;
     recomputeWorldGeometry(world, tokens);
     homeSpringsRef.current = springs;
     homingActiveRef.current = true;
@@ -420,24 +447,6 @@ export function useTopologyWorldLifecycle({
 
   /** Concepts replaced the fitted ones while no source was named; the source named next is theirs and owes them the opening fit. */
   const unnamedConceptsRef = useRef(false);
-
-  const glideArrivedWorld = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, still: boolean) => {
-    aimOverview(world, tokens, still);
-    if (still || isTierAssembling(world)) return;
-    const springs = new Map<string, HomeSpringState>();
-    for (const node of world.nodes) {
-      const before = previousWorld.nodeById.get(node.id);
-      if (!before || (before.x === node.x && before.y === node.y)) continue;
-      springs.set(node.id, createHomeSpring(before.x, before.y));
-      node.x = before.x;
-      node.y = before.y;
-    }
-    if (springs.size === 0) return;
-    recomputeWorldGeometry(world, tokens);
-    homeSpringsRef.current = springs;
-    homeTargetOverrideRef.current = null;
-    homingActiveRef.current = true;
-  };
 
   // A reopened folder's concepts can reach the map before its key; the key then claims the fit the
   // rebuild would have made, and the camera glides there from the frames already drawn.
@@ -571,7 +580,7 @@ export function useTopologyWorldLifecycle({
       namesAwaitFaceRef.current = true;
       lastActiveMsRef.current = performance.now();
     };
-    const swapIn = (world: TopologyWorld, fromHand: boolean) => {
+    const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
       build.running = false;
       const marks = build.newest === build.built ? null : planWorldPatch(world, build.built, build.newest);
@@ -580,7 +589,6 @@ export function useTopologyWorldLifecycle({
       const drawnLists = marks ? build.newest : build.built;
       if (drawnLists !== build.newest) setMovedPast((count) => count + 1);
       const glidingFromArrival = arrivalGlideRef.current && homingActiveRef.current;
-      const leftByHand = fromHand || homingActiveRef.current;
       const firstPlacement = world.dial != null && placementStateRef.current === "reading" && placed.state !== "reading";
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
@@ -588,7 +596,7 @@ export function useTopologyWorldLifecycle({
       runningLayouts.drawn();
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
-      // still on the old overview follows to the new one, or a grown map spills past the free map.
+      // still on the old overview follows to the new one once a grown map would spill past the free map.
       const overviewHeld = previousWorld !== null && hasInitializedRef.current && restsOnOverviewOf(previousWorld, tokens);
       worldRef.current = world;
       let armAssembly = previousNodeIdsRef.current.size === 0 && dataSourceKey === null;
@@ -657,12 +665,13 @@ export function useTopologyWorldLifecycle({
       } else if (!grew) {
         carryTierAssembly(previousWorld, world);
       }
-      if (grew && !armAssembly && previousWorld && hasInitializedRef.current) glideArrivedWorld(previousWorld, world, tokens, arrivalStill);
-      else if (overviewHeld && !armAssembly) {
-        aimOverview(world, tokens, false);
-        cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
+      if (grew && !armAssembly && previousWorld && hasInitializedRef.current) {
+        aimOverview(world, tokens, arrivalStill);
+        if (!arrivalStill && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
+      } else {
+        if (overviewHeld && !armAssembly) followOverview(world, tokens);
+        if (!grew && !armAssembly && previousWorld && realmDataRef.current === null && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
       }
-      if (leftByHand && !grew && !armAssembly && previousWorld && realmDataRef.current === null) easeFromHand(previousWorld, world, tokens, inFlight);
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;
@@ -701,7 +710,7 @@ export function useTopologyWorldLifecycle({
         return;
       }
       if (!inHand()) {
-        swapIn(world, false);
+        swapIn(world);
         return;
       }
       nameDrawnWorld();
@@ -711,7 +720,7 @@ export function useTopologyWorldLifecycle({
         if (inHand()) return;
         releaseWatch.abort();
         try {
-          swapIn(world, true);
+          swapIn(world);
         } catch (error) {
           fail(error);
         }

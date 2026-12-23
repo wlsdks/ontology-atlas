@@ -94,6 +94,12 @@ export class FakeHeldOpen {
     return heldOpens.check(this);
   }
 
+  /** Rust reads the folder again and sends it whole. */
+  async readAgain(): Promise<void> {
+    const read = await this.readFolder();
+    if (!this.closed) this.settle(read);
+  }
+
   close(): void {
     this.closed = true;
     this.wake();

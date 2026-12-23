@@ -10,6 +10,7 @@ import { useOrganizationOffer } from "../../model/use-organization-offer";
 import { forgetSheetRequest, requestSetupSheet, useSetupUnderWay } from "@/features/agent-setup";
 import { isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from "@/shared/config/destinations";
+import { agentProvider } from "@/shared/lib/agent-chat/agent-provider";
 import { selectOnAgentsPage } from "@/shared/lib/agent-chat/agents-page-selection";
 import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
@@ -84,6 +85,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   };
 
   const agent = agentChatUsesRuntime ? acpRuntime?.label ?? null : null;
+  const provider = agentProvider(acpRuntime?.id);
   const waits = useIsToBeSent(agentOpeningRequest?.nonce ?? null);
   const isAsked = waits && agentOpeningRequest !== null && isBuildFromCodePrompt(agentOpeningRequest.text);
   const stage: MapStartStage = run?.turn?.asking && agent !== null
@@ -91,11 +93,11 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
     : run?.turn
       ? { kind: "drawing", startedAt: run.startedAt, reading: run.reading, stopping: run.turn.stopping }
       : isAsked && agent !== null
-        ? inAppTurnRunning ? { kind: "queued" } : { kind: "connecting", agent }
+        ? inAppTurnRunning ? { kind: "queued" } : { kind: "connecting", agent, provider }
         : run?.ended && agent !== null
           ? { kind: "ended", stopped: run.ended === "stopped" }
           : agent !== null
-            ? { kind: "ready", agent }
+            ? { kind: "ready", agent, provider }
             : acpRuntimesPending ? { kind: "checking" } : agentDockOpen && dockShowsSetup ? { kind: "setting-up" } : underWay ? { kind: "under-way", what: underWay } : { kind: "no-agent" };
 
   // The picture arrives once, whole; the words above it never wait for a disk.

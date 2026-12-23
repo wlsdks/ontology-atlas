@@ -91,8 +91,6 @@ async function serverProblems(slug: string, notes: Record<string, string>): Prom
  * states, as the count in `list_concepts` does, not by its path.
  */
 const NOT_TOLD_A_PERSON: Readonly<Record<string, readonly string[]>> = {
-  'BOM + unclosed frontmatter is still an error': ['unclosed-frontmatter'],
-  '닫는 --- 빠짐 → unclosed-frontmatter (error, ok=false)': ['unclosed-frontmatter'],
   'frontmatter 있는데 kind 자체 없음 → missing-kind (warning, ok=true)': ['missing-kind'],
   'unknown architecture profile contract does not bypass missing-kind': ['missing-kind'],
   'unknown repeated-fixes version does not bypass missing-kind': ['missing-kind'],

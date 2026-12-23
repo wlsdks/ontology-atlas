@@ -9,8 +9,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
  * "Find the flow in the sources": the stage's primary action, a quiet one at the drawing's top
- * right or beside a work with no steps. With no agent set up it is the app's sentence for that,
- * linking to Agents; while an agent is being found it says so. While this screen's request runs it
+ * right or beside a work with no steps. With no agent set up the stage or the drawing holds the
+ * app's sentence for that, linking to Agents, or says an agent is being found; the list stays quiet. While this screen's request runs it
  * says so and cannot be pressed, and while another turn holds the folder it says why on hover.
  */
 export function FindFlowAction({ place, dockReady, connecting, finding, running, describedBy, label, onPress, testId }: {
@@ -29,6 +29,8 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
   const t = useTranslations('organization');
   const tConnect = useTranslations('agentConnect');
   const stage = place === 'stage';
+  // The drawing or the stage beside the list already offers the one way to connect.
+  if (!dockReady && place === 'list') return null;
   if (!dockReady && connecting) {
     return (
       <p data-testid="flow-agent-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
@@ -73,7 +75,8 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       variant={stage ? 'primary' : 'outline'}
       data-testid={testId}
       data-finding={finding || undefined}
-      aria-busy={finding || undefined}
+      busy={finding}
+      busyLabel={t('flow.finding')}
       aria-describedby={describedBy}
       disabled={running}
       title={running && !finding ? t('turnRunning') : undefined}
@@ -81,7 +84,7 @@ export function FindFlowAction({ place, dockReady, connecting, finding, running,
       className="gap-2"
     >
       <Route size={ICON_SIZE.sm} aria-hidden />
-      {finding ? t('flow.finding') : t('flow.find')}
+      {t('flow.find')}
     </Button>
   );
 }

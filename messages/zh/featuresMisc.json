@@ -12,6 +12,8 @@
     "addedKind": "在外部新增的 {kind}：{name}",
     "edited": "在外部更改：{name}",
     "editedKind": "在外部更改的 {kind}：{name}",
+    "removed": "在外部移除：{name}",
+    "removedKind": "在外部移除的 {kind}：{name}",
     "digestAdded": "新增 {breakdown}",
     "digestModified": "编辑 {breakdown}",
     "digestRemoved": "移除 {count} 项",
@@ -20,7 +22,14 @@
     "digestKindPlain": "{count}",
     "digestKindJoin": " · ",
     "digestJoin": "、",
-    "outside": "在外部更改：{changes}",
+    "outsideMany": "外部更改了 {count} 篇文档",
+    "openRecent": "按最近更改查看",
     "open": "打开文档"
+  },
+  "folderGone": {
+    "says": "文件夹“{folder}”已不在原处，可能被移动或删除了，所以现在无法保存。你正在输入的内容还在，文件夹回来后会自动继续。",
+    "lookAgain": "再找一次",
+    "stillGone": "刚刚找过，仍然不在。",
+    "openAnother": "打开其他文件夹"
   }
 }

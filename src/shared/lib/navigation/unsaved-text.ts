@@ -11,6 +11,8 @@ import { holdsKeptWords, holdWords, subscribeKeptWords } from './kept-words';
 interface UnsavedText {
   /** Query keys whose change replaces the form on an unchanged path. */
   replacedBy: readonly string[];
+  /** Shows the form again when it is out of sight; called once the person chose to stay with its text. */
+  resume?: () => void;
 }
 
 const held = new Set<UnsavedText>();
@@ -33,6 +35,11 @@ export function hasUnsavedText(): boolean {
 /** The person chose to leave it: the move they chose, and what it redirects to, asks nothing more. */
 export function dropUnsavedText(): void {
   changed(() => held.clear());
+}
+
+/** The person stayed with the text a move would have dropped: a form out of sight comes back. */
+export function resumeUnsavedText(): void {
+  for (const { resume } of [...held]) resume?.();
 }
 
 /** Whether ending the app loses words: unsaved text on screen, or words kept only until the app ends. */
@@ -145,10 +152,14 @@ const NO_KEYS: readonly string[] = [];
 /**
  * Says while `unsaved` that this form holds text a move would drop. Returns a function for the form to
  * call once its text is written, so the move that follows a save is not asked about. `replacedBy` must
- * be a constant outside the component.
+ * be a constant outside the component, and `resume` is for a form that can hold text while closed.
  */
-export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS): () => void {
+export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] = NO_KEYS, resume?: () => void): () => void {
   const entry = useRef<UnsavedText | null>(null);
+  const resumeNow = useRef(resume);
+  useEffect(() => {
+    resumeNow.current = resume;
+  }, [resume]);
   const release = useCallback(() => {
     const mine = entry.current;
     entry.current = null;
@@ -156,7 +167,7 @@ export function useUnsavedText(unsaved: boolean, replacedBy: readonly string[] =
   }, []);
   useEffect(() => {
     if (!unsaved) return undefined;
-    const mine: UnsavedText = { replacedBy };
+    const mine: UnsavedText = { replacedBy, resume: () => resumeNow.current?.() };
     entry.current = mine;
     changed(() => held.add(mine));
     return release;

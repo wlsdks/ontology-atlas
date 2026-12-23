@@ -41,6 +41,11 @@ interface ToastAction {
 
 interface ToastMetadata {
   description?: string;
+  /**
+   * Names the act whose Undo this toast offers. A later toast of the same act takes its place, and
+   * `dismiss(offer)` withdraws it once the act is undone somewhere else, from any screen.
+   */
+  offer?: string;
 }
 
 export interface ToastApi {
@@ -52,7 +57,7 @@ export interface ToastApi {
     metadata?: ToastMetadata,
   ) => string;
   /**
-   * Clears the toast `show` named, or with no id every toast before a blocking surface opens,
+   * Clears the toast `show` named, by its id or its `offer`, or with no id every toast before a blocking surface opens,
    * so a dialog is never read with a toast floating above its scrim.
    */
   dismiss: (id?: string) => void;
@@ -208,11 +213,11 @@ export function ToastProvider({
           closeButtonAriaLabel: closeLabel,
           classNames: {
             toast:
-              'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
+              'app-toast group inset-x-0 mx-auto flex w-fit max-w-full items-center data-[x-position=right]:mr-0 has-[[data-button]]:py-4 gap-2.5 rounded-[var(--radius-card)] border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] py-2.5 pl-3 pr-11 text-body leading-body text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-1)] [@media(pointer:coarse)]:pr-14',
             content: 'flex min-w-0 flex-1 flex-col items-stretch',
-            // A long sentence wraps to a second line instead of losing its end to an ellipsis.
+            // A long sentence wraps to a second line; a failure is told whole, since its end says what to do.
             title:
-              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 [overflow-wrap:anywhere] [word-break:keep-all]',
+              'min-w-0 font-[var(--font-weight-signature)] line-clamp-2 group-data-[type=error]:line-clamp-none [overflow-wrap:anywhere] [word-break:keep-all]',
             description:
               'min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]',
             icon: 'flex shrink-0 items-center justify-center self-start pt-[calc((var(--leading-body)-var(--icon-md))/2)] [&>svg]:block',
@@ -221,7 +226,8 @@ export function ToastProvider({
             warning: '[&_[data-icon]]:text-[color:var(--color-status-warning)]',
             error: '[&_[data-icon]]:text-[color:var(--color-danger-text)]',
             actionButton:
-              'ml-0 min-h-[var(--control-h-md)] shrink-0 rounded-[var(--radius-chip)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-indigo-text-soft)] hover:bg-[color:var(--color-indigo-a16)] focus-visible:bg-[color:var(--color-indigo-a16)]',
+              // Taller than a line of text: its extra height reaches into the box's padding, so the text and the icon share a first line.
+              'ml-0 my-[calc((var(--leading-body)-var(--control-h-md))/2)] min-h-[var(--control-h-md)] shrink-0 rounded-[var(--radius-chip)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-2.5 text-label leading-label font-[var(--font-weight-signature)] text-[color:var(--color-indigo-text-soft)] hover:bg-[color:var(--color-indigo-a16)] focus-visible:bg-[color:var(--color-indigo-a16)]',
             closeButton: `flex ${OVERLAY_CLOSE_BOX} items-center justify-center rounded-[var(--radius-chip)]`,
           },
         }}
@@ -231,16 +237,51 @@ export function ToastProvider({
 }
 
 /**
+ * The box each notice stands in, by what the notice says or offers. sonner takes a box's id away with
+ * it as it fades, so a notice said again while its last box leaves gets a box of its own.
+ */
+const standing = new Map<string, string>();
+let boxes = 0;
+
+/** A box that starts to leave no longer stands for its notice. */
+function left(box: string): void {
+  for (const [notice, id] of standing) if (id === box) standing.delete(notice);
+}
+
+function takeDown(box: string): void {
+  left(box);
+  sonnerToast.dismiss(box);
+}
+
+/**
  * An offer in a notice (Undo, Open document) belongs to the folder it was made in, so it leaves when
  * another one opens. What the next folder's own arrival says is newer than `scope` and stays.
  */
 export function useOffersLeaveWith(scope: string | null): void {
   const { toasts } = useSonner();
-  const stood = useRef<{ scope: string | null; offers: (string | number)[] }>({ scope, offers: [] });
+  const stood = useRef<{ scope: string | null; offers: string[] }>({ scope, offers: [] });
   useEffect(() => {
-    if (stood.current.scope !== scope) for (const id of stood.current.offers) sonnerToast.dismiss(id);
-    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => shown.id) };
+    if (stood.current.scope !== scope) for (const id of stood.current.offers) takeDown(id);
+    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => String(shown.id)) };
   }, [scope, toasts]);
+}
+
+/** What another notice says while it stands; one shell mounts one such notice. */
+let saidElsewhere: string | null = null;
+
+/**
+ * While a notice that stays says why nothing works, no toast says `sentence` beside it: one standing
+ * leaves, and one that only names it as its reason comes without it.
+ */
+export function useSaidElsewhere(sentence: string | null): void {
+  useEffect(() => {
+    if (sentence === null) return undefined;
+    saidElsewhere = sentence;
+    for (const shown of sonnerToast.getToasts()) if ('title' in shown && shown.title === sentence) takeDown(String(shown.id));
+    return () => {
+      saidElsewhere = null;
+    };
+  }, [sentence]);
 }
 
 /**
@@ -264,25 +305,33 @@ export function useToast(): ToastApi {
     ) => {
       // A repeat of the same tone, message and description refreshes the visible toast; a
       // description keeps two documents' toasts (and their Undo actions) apart.
-      const id = metadata?.description
-        ? JSON.stringify([tone, message, metadata.description])
-        : `${tone}:${message}`;
+      const notice =
+        metadata?.offer ??
+        (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
+      if (message === saidElsewhere) return notice;
+      const description = metadata?.description === saidElsewhere ? undefined : metadata?.description;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
+      const id = standing.get(notice) ?? `notice-${(boxes += 1)}`;
+      standing.set(notice, id);
       const options = {
         id,
+        onDismiss: () => left(id),
+        onAutoClose: () => left(id),
         ...(action ? {
           action: {
             label: action.label,
             onClick: (event: MouseEvent<HTMLButtonElement>) => {
               returnFocus(event.currentTarget);
+              // The press takes the box away, so what the action says next needs another one.
+              left(id);
               action.onClick();
             },
           },
         } : {}),
         ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
-        ...(metadata?.description ? { description: metadata.description } : {}),
+        ...(description ? { description } : {}),
       };
       switch (tone) {
         case 'error':
@@ -300,6 +349,10 @@ export function useToast(): ToastApi {
       }
       return id;
     },
-    dismiss: (id?: string) => sonnerToast.dismiss(id),
+    dismiss: (id?: string) => {
+      if (id !== undefined) return takeDown(standing.get(id) ?? id);
+      standing.clear();
+      sonnerToast.dismiss();
+    },
   };
 }

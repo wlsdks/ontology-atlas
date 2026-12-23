@@ -58,9 +58,8 @@ export function NewPageControl({
       setCreating(false);
     }
   };
-  const previewIsExample = title.trim() === "";
-  const previewTitle = title.trim() || t("wiki.newPageExampleTitle");
-  const previewPath = (opens ? existing.slug : humanPageSlug(previewTitle)) + ".md";
+  const isUntitled = title.trim() === "";
+  const previewPath = (opens ? existing.slug : humanPageSlug(title.trim())) + ".md";
 
   return (
     <>
@@ -129,8 +128,9 @@ export function NewPageControl({
                 {t("wiki.newPageFormat")}
               </span>
             </div>
-            <p className="mt-2 break-all font-mono text-label text-[color:var(--color-text-secondary)]">
-              {previewPath}
+            {/* No path before a title: an example here reads as the file that will be made. */}
+            <p className={cn("mt-2 break-all text-label", isUntitled ? "text-[color:var(--color-text-tertiary)]" : "font-mono text-[color:var(--color-text-secondary)]")}>
+              {isUntitled ? t("wiki.newPagePathWaits") : previewPath}
             </p>
             {/* One line, held when it has nothing to say: the dialog is centred, so a line leaving the preview
                would move the field under the caret. `invisible` keeps the height here and below. */}
@@ -140,8 +140,8 @@ export function NewPageControl({
               title={existing ? (existing.by === "file" ? t("wiki.newPageSameFile", { title: existing.title }) : `${existing.slug}.md`) : undefined}
               className={cn(
                 "mt-1 truncate text-caption",
-                existing ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-quaternary)]",
-                !previewIsExample && !existing && "invisible",
+                "text-[color:var(--color-text-secondary)]",
+                !existing && "invisible",
               )}
             >
               {existing?.by === "file" ? t("wiki.newPageSameFile", { title: existing.title })
@@ -158,7 +158,7 @@ export function NewPageControl({
                     </button>
                   ),
                 })
-                  : t("wiki.newPagePreviewExample")}
+                  : "\u00a0"}
             </p>
             <div className={cn(opens && "invisible")}>
             <p className="mt-2 text-caption text-[color:var(--color-text-tertiary)]">
@@ -171,12 +171,9 @@ export function NewPageControl({
               {WIKI_SECTION_ORDER.map((section) => (
                 <li
                   key={section}
-                  className="flex flex-wrap items-baseline gap-x-2 text-label text-[color:var(--color-text-secondary)]"
+                  className="text-label text-[color:var(--color-text-secondary)]"
                 >
-                  <span className="font-mono">## {section}</span>
-                  <span className="text-[color:var(--color-text-quaternary)]">
-                    {t("wiki.newPageSection." + WIKI_SECTION_MESSAGE_KEYS[section])}
-                  </span>
+                  {t("wiki.newPageSection." + WIKI_SECTION_MESSAGE_KEYS[section])}
                 </li>
               ))}
             </ol>
@@ -189,7 +186,9 @@ export function NewPageControl({
             <Button
               data-testid="library-new-page-make"
               type="submit"
-              disabled={busy || creating || title.trim() === ""}
+              busy={creating}
+              busyLabel={t("wiki.newPageCreating")}
+              disabled={busy || title.trim() === ""}
             >
               {t(opens ? "wiki.newPageOpen" : "wiki.newPageCreate")}
             </Button>

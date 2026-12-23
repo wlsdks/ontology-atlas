@@ -5,7 +5,7 @@ import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
 import type { MeasureCaution, MeasureVerdictKind, OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
-import { amountText, cautionLine, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, type MeasuresTranslate } from './measure-words';
+import { amountText, cautionLine, cautionLines, MEASURE_SIGNIFICANT_DIGITS, verdictSentence, verdictWordKey, type MeasuresTranslate } from './measure-words';
 
 const english = createTranslator({ locale: 'en', messages: en, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
 const korean = createTranslator({ locale: 'ko', messages: ko, namespace: 'organization.measures' }) as unknown as MeasuresTranslate;
@@ -24,6 +24,18 @@ const measure = (kind: string, cautions: MeasureCaution[] = []): OrganizationMea
   definitionChanges: [],
   verdict: { kind: kind as MeasureVerdictKind, reading: 1 },
   cautions,
+});
+
+describe("a measure's word on its row", () => {
+  const target = (judged: string | null) => ({ bound: 'at_most' as const, value: 10, judged }) as OrganizationMeasure['target'];
+  const open = (judged: string | null, gap?: number) => verdictWordKey({ target: target(judged), verdict: { kind: 'not-yet', reading: 1, ...(gap === undefined ? {} : { gap }) } });
+
+  it('speaks of a day to wait for only where the target names one', () => {
+    expect(open('2027-01-31', 1.2)).toBe('notYet');
+    expect(open(null, 1.2)).toBe('notYetOutside');
+    expect(open(null)).toBe('notYetInside');
+    expect(verdictWordKey(measure('met'))).toBe('met');
+  });
 });
 
 const CAUTIONS: MeasureCaution[] = [
@@ -78,6 +90,14 @@ describe('the sentences a measure reads as', () => {
     expect(verdictSentence(english, format, cannotSay)).toBe(`Cannot say: ${english('caution.definitionChanged', { date: '2026-12-01' })}`);
     expect(cautionLines(english, format, cannotSay)).toEqual(['The latest value rests on 8 cases.']);
     expect(cautionLines(english, format, measure('met', [{ kind: 'small-sample', sample: 8 }]))).toHaveLength(1);
+  });
+
+  it('does not tell a measure recorded only by hand that what it counts is missing, unless the verdict rests on it', () => {
+    const cautions: MeasureCaution[] = [{ kind: 'not-defined' }, { kind: 'one-reading' }];
+    const byHand = (kind: string) => ({ ...measure(kind, cautions), readings: [{ ...reading(9, '2026-12-05'), source: 'sources/notes/2026-12-05-1.md' }], verdict: { kind: kind as MeasureVerdictKind, reading: 0 } });
+    expect(cautionLines(english, format, byHand('no-target'))).toEqual([english('caution.oneReading')]);
+    expect(cautionLines(english, format, measure('no-target', cautions))).toHaveLength(2);
+    expect(verdictSentence(english, format, byHand('cannot-say'))).toContain(english('caution.notDefined'));
   });
 
   it('gives each caution kind its own line, and an unknown verdict or caution kind a general one instead of failing', () => {

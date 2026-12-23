@@ -526,7 +526,7 @@ export function HarnessSectionView({
       </Button>
     </div>
   ) : (
-    <div data-testid="harness-items" onKeyDown={skipBlock ? undefined : (event) => moveInPane(event, setChosenItem)} className="flex flex-col">
+    <div data-testid="harness-items" onKeyDown={skipBlock ? undefined : (event) => moveInPane(event, setChosenItem)} className="-mx-2.5 flex flex-col">
       {categories.map(groupBlock)}
     </div>
   );
@@ -606,6 +606,7 @@ export function HarnessSectionView({
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}
+        scrollKey={scrollScope && `${scrollScope}:${tab}`}
         say={say}
       />
     );

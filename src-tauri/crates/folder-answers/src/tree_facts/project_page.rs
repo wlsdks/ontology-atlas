@@ -22,7 +22,7 @@ pub struct ProjectFacts {
     pub elements: u32,
     /// Documents in the project, or one relation away from a concept in it.
     pub documents: u32,
-    /// Relations with both ends in the project, the project's own among them, as the map counts them.
+    /// Relations the map draws with both ends in the project, the project's own among them.
     pub relations: u32,
     /// The project's domains, the fullest first.
     pub composition: Vec<DomainFacts>,
@@ -105,7 +105,10 @@ fn own_relations(folder: &FolderRows, project: &str) -> u32 {
     let inside: HashSet<&str> = folder
         .concepts()
         .iter()
-        .filter(|row| row.project_ids.iter().any(|id| **id == *project))
+        .filter(|row| {
+            ConceptKind::of(&row.kind).is_on_map()
+                && row.project_ids.iter().any(|id| **id == *project)
+        })
         .map(|row| &*row.id)
         .collect();
     let mut count = 0;

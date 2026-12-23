@@ -5,10 +5,23 @@ import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 
 import type { ChatT, SessionState } from '../chat-panel-props';
 
-export function useTurnClock({ clockPhase, t }: { clockPhase: 'awaiting' | 'thinking' | null; t: ChatT }) {
+/**
+ * The running turn's elapsed time, and `took`: the last figure it showed for a turn that finished
+ * here, kept until the next turn. `finished` is false for a turn an error or a dead session ended.
+ */
+export function useTurnClock({ clockPhase, turnId, finished, t }: {
+  clockPhase: 'awaiting' | 'thinking' | null;
+  turnId: string | null;
+  finished: boolean;
+  t: ChatT;
+}) {
+  const [took, setTook] = useState<{ turnId: string; elapsedMs: number } | null>(null);
   const [turnClock, setTurnClock] = useState<{ startedAt: number; nowMs: number } | null>(null);
   // A turn that ends drops its clock in the render that ends it, so the next one starts from zero.
-  if (!clockPhase && turnClock) setTurnClock(null);
+  if (!clockPhase && turnClock) {
+    setTurnClock(null);
+    setTook(finished && turnId !== null ? { turnId, elapsedMs: turnClock.nowMs - turnClock.startedAt } : null);
+  }
   useEffect(() => {
     if (!clockPhase) return;
     const startedAt = Date.now();
@@ -18,14 +31,15 @@ export function useTurnClock({ clockPhase, t }: { clockPhase: 'awaiting' | 'thin
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [clockPhase]);
-  const turnElapsedLabel = (() => {
-    if (!clockPhase || !turnClock) return null;
-    const { hours, minutes, seconds } = elapsedParts(turnClock.nowMs - turnClock.startedAt);
+  const elapsedLabel = (elapsedMs: number) => {
+    const { hours, minutes, seconds } = elapsedParts(elapsedMs);
     if (hours > 0) return t('elapsedHours', { hours, minutes });
     if (minutes > 0) return t('elapsedMinutes', { minutes, seconds });
     return t('elapsedSeconds', { seconds });
-  })();
-  return { turnElapsedLabel, turnNowMs: clockPhase && turnClock ? turnClock.nowMs : null };
+  };
+  const turnElapsedLabel = clockPhase && turnClock ? elapsedLabel(turnClock.nowMs - turnClock.startedAt) : null;
+  const turnTookLabel = took !== null && took.turnId === turnId ? elapsedLabel(took.elapsedMs) : null;
+  return { turnElapsedLabel, turnTookLabel, turnNowMs: clockPhase && turnClock ? turnClock.nowMs : null };
 }
 
 export function useTurnSilence({

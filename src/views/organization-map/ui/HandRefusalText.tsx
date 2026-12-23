@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { controlClass } from '@/shared/ui';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import type { OrganizationMapDocument } from '@/widgets/organization-map';
@@ -8,7 +9,8 @@ import type { HandRefusal } from '../model/hand-refusal';
 
 /**
  * A refusal in plain words: its sentence, for a taken title the document carrying it with Show it,
- * and under a general sentence the raw refusal in Details, so a report to the maintainers carries it.
+ * and under a general sentence what stopped it, when
+ * that is known, and the raw refusal in Details, so a report to the maintainers carries it.
  */
 export function HandRefusalText({
   refusal,
@@ -22,6 +24,7 @@ export function HandRefusalText({
 }) {
   const t = useTranslations('organization');
   const tFailure = useTranslations('acpChat.trouble');
+  const reason = useKnownFailure()(refusal.code);
   const sentence =
     refusal.sentence === 'titleTaken'
       ? taken
@@ -31,6 +34,7 @@ export function HandRefusalText({
   return (
     <span data-testid="organization-map-hand-refusal" data-refusal={refusal.sentence} className="flex flex-col items-start gap-1">
       <span>{sentence}</span>
+      {reason ? <span>{reason}</span> : null}
       {taken && onShowTaken ? (
         <button
           type="button"

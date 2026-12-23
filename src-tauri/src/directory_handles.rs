@@ -3,7 +3,7 @@
 //! swapped for a link after it was inspected fails instead of redirecting a read or a write.
 //! Every descriptor here is owned (`rustix`), so none is leaked or closed twice.
 
-use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags};
+use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, RenameFlags};
 use std::ffi::{CStr, CString};
 use std::fs::File;
 use std::io;
@@ -296,6 +296,34 @@ pub(crate) fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<
     rustix::fs::linkat(parent, from, parent, to, AtFlags::empty()).map_err(io::Error::from)
 }
 
+/// Moves `from` to the free name `to` in the same folder; an entry already there answers
+/// `AlreadyExists` and is never replaced. It is a rename, not a second name, because macOS tells no
+/// watcher when a file that once had two names is deleted, so the app would list it for good. A
+/// disk without an exclusive rename gets the second name, and the first is then removed.
+pub(crate) fn move_new_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+    match rustix::fs::renameat_with(parent, from, parent, to, RenameFlags::NOREPLACE) {
+        Err(error) if has_no_exclusive_rename(error) => link_then_remove_at(parent, from, to),
+        moved => moved.map_err(io::Error::from),
+    }
+}
+
+/// Whether the disk answers that it knows no exclusive rename. The two "not supported" codes are
+/// one number on Linux and two on macOS, where a network disk can answer either.
+fn has_no_exclusive_rename(error: rustix::io::Errno) -> bool {
+    use rustix::io::Errno;
+
+    [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&error)
+}
+
+fn link_then_remove_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
+    link_at(parent, from, to)?;
+    // The new name already holds the file, so the create landed whatever becomes of the old one.
+    if let Err(error) = remove_file_at(parent, from) {
+        log::warn!("created a file but could not remove its private temporary: {error}");
+    }
+    Ok(())
+}
+
 /// Takes the exclusive `flock` on `file` without waiting.
 pub(crate) fn try_lock_exclusive(file: &File) -> io::Result<()> {
     rustix::fs::flock(file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
@@ -322,6 +350,53 @@ mod tests {
 
     fn scratch(label: &str) -> crate::test_folder::TestFolder {
         crate::test_folder::TestFolder::canonical(&format!("directory-handles-{label}"))
+    }
+
+    #[test]
+    fn a_file_moved_to_a_new_name_never_replaces_one() {
+        let folder = scratch("move-new");
+        let parent = File::open(folder.as_path()).unwrap();
+        for (name, text) in [("first", "one"), ("second", "two")] {
+            std::fs::write(folder.join(name), text).unwrap();
+        }
+        let taken = move_new_at(&parent, c"first", c"second").unwrap_err();
+        assert_eq!(taken.kind(), io::ErrorKind::AlreadyExists);
+        move_new_at(&parent, c"first", c"third").unwrap();
+        let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
+        assert_eq!(read("second").as_deref(), Some("two"));
+        assert_eq!((read("first"), read("third")), (None, Some("one".into())));
+    }
+
+    #[test]
+    fn a_disk_without_an_exclusive_rename_is_told_by_either_not_supported_code() {
+        for code in [libc::ENOTSUP, libc::EOPNOTSUPP, libc::EINVAL, libc::ENOSYS] {
+            let error = rustix::io::Errno::from_raw_os_error(code);
+            assert!(has_no_exclusive_rename(error), "{error}");
+        }
+        assert!(!has_no_exclusive_rename(rustix::io::Errno::EXIST));
+    }
+
+    /// Once the new name is linked the file exists: a temporary that cannot be removed after that
+    /// is left and logged, and the move still answers that it landed.
+    #[test]
+    fn a_linked_move_succeeds_when_its_temporary_cannot_be_removed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = scratch("link-then-remove");
+        std::fs::create_dir(folder.join("notes")).unwrap();
+        std::fs::write(folder.join("temporary"), "made").unwrap();
+        let parent = File::open(folder.as_path()).unwrap();
+        // The link into `notes/` lands; the unlink in the read-only folder then fails.
+        let lock = |mode| {
+            std::fs::set_permissions(folder.as_path(), std::fs::Permissions::from_mode(mode))
+        };
+        lock(0o555).unwrap();
+        let moved = link_then_remove_at(&parent, c"temporary", c"notes/new.md");
+        lock(0o755).unwrap();
+        moved.unwrap();
+        let made = std::fs::read_to_string(folder.join("notes/new.md")).unwrap();
+        assert_eq!(made, "made");
+        assert!(folder.join("temporary").exists(), "it stays, as logged");
     }
 
     #[test]

@@ -21,7 +21,6 @@ export interface BuildFromCodeState {
   /** The screen must render `displayPath` before offering `confirm`. */
   location: ProjectVaultLocation | null;
   reusesExisting: boolean;
-  pickedMapFolder: boolean;
   /** An `atlas/` there holds something that is no map, so none can be made in it. */
   atlasTaken: boolean;
   errorText: string | null;
@@ -37,7 +36,6 @@ const IDLE: BuildFromCodeState = {
   stage: 'idle',
   location: null,
   reusesExisting: false,
-  pickedMapFolder: false,
   atlasTaken: false,
   errorText: null,
 };
@@ -65,26 +63,27 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       stage: 'confirm',
       location: project ? { ...location, projectRoot: project } : location,
       reusesExisting: map !== null,
-      pickedMapFolder: project !== null,
       atlasTaken: map === null && folder?.atlasTaken === true,
       errorText: null,
     });
   }, []);
 
   const chooseProject = useCallback(async () => {
-    setState({ ...IDLE, stage: 'choosing' });
+    // A question already on screen stays behind the system window, so cancelling comes back to it.
+    const before = state.location === null ? IDLE : state;
+    setState({ ...before, stage: 'choosing', errorText: null });
     try {
       // Not the title for opening a folder: the person has no ontology folder in this flow.
       const handle = await pickTauriVaultDirectory(t('projectPickerTitle'));
       if (!handle) {
-        setState(IDLE);
+        setState(before);
         return;
       }
       await offerProject(getTauriVaultRootPath(handle) ?? null);
     } catch (error) {
       setState({ ...IDLE, errorText: failureCodeOrEmpty(error) });
     }
-  }, [offerProject, t]);
+  }, [state, offerProject, t]);
 
   /** Reachable only from `confirm`. */
   const confirm = useCallback(async () => {
@@ -94,7 +93,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     try {
       if (!state.reusesExisting) await ensureTauriChildDirectory(location.projectRoot, PROJECT_VAULT_DIR);
       const now = Date.now();
-      const name = projectFolderName(location.projectRoot);
+      const name = projectFolderName(location);
       await openRecord({
         id: CURRENT_LOCAL_FS_HANDLE_ID,
         handle: createTauriVaultHandle(location.vaultRoot, name),
@@ -111,7 +110,24 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     }
   }, [state.location, state.stage, state.reusesExisting, state.atlasTaken, openRecord, handoff]);
 
-  return { ...state, chooseProject, offerProject, confirm, reset };
+  /** Opens the project folder itself, unchanged: a docs site, or a folder whose `atlas` holds something else. */
+  const openAsIs = useCallback(async () => {
+    const projectRoot = state.location?.projectRoot;
+    if (!projectRoot || state.stage !== 'confirm') return;
+    setState(IDLE);
+    const now = Date.now();
+    const handle = createTauriVaultHandle(projectRoot);
+    await openRecord({
+      id: CURRENT_LOCAL_FS_HANDLE_ID,
+      handle,
+      desktopRootPath: projectRoot,
+      name: handle.name,
+      createdAt: now,
+      lastAccessedAt: now,
+    });
+  }, [state.location, state.stage, openRecord]);
+
+  return { ...state, chooseProject, offerProject, confirm, openAsIs, reset };
 }
 
 /** Never the thrown English, which cannot know the reader's language. */
@@ -120,6 +136,6 @@ function failureCodeOrEmpty(error: unknown): string {
 }
 
 /** The project's own folder name, which every map made inside a code project would otherwise share as `atlas`. */
-function projectFolderName(projectRoot: string): string {
+export function projectFolderName({ projectRoot }: ProjectVaultLocation): string {
   return projectRoot.split(/[\\/]+/).filter(Boolean).at(-1) ?? PROJECT_VAULT_DIR;
 }

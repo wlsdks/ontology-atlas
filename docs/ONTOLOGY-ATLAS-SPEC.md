@@ -917,7 +917,7 @@ NOT**.
 | `missing-field:<key>` | a required key is absent |
 | `section-order` | the five sections are not all present in order |
 | `uncited-fact` | a bullet under `## Facts` carries no citation |
-| `bad-citation` | text shaped like a citation the syntax cannot resolve |
+| `bad-citation` | text shaped like a citation the syntax cannot resolve, one broken over two lines included |
 | `bad-truncation-record` | `sources_truncated:` is not a list of paths, or names a path not in `sources:` |
 | `citation-target-missing` | a cited path is not in `sources:`, or not in the folder |
 | `bad-describes` | `describes:` is present but not a list |
@@ -1000,14 +1000,17 @@ validation finding about a missing `kind:`, and no member of any census. A folde
 **codebase folder**, whose concepts sections 2 to 9 define, or an **organization folder**,
 whose documents live under `organization/`; any concept document makes a folder a codebase
 folder. The text below is the shape contract, word for word the file
-`organization/_template.md` every writer is handed (decision
+`organization/_template.md` every writer is handed, which in a Korean folder opens with a
+Korean introduction (decision
 `docs/records/decisions/2026-12-04-organization-folder-4a783c06-4c9f-445e-aef2-5862f8a8ef05.md`),
 with its headings set two levels lower.
 
 ### The shape of an organization document
 
-This is the contract `docs/specs/2026-12-04-organization-folders.md` builds on, written as the
-text a writer is handed. The sealed probe used this text with examples in the sources' language.
+These are the rules an AI agent, or a person, follows when writing a document in this folder. You
+do not need to read them to use the folder: put meeting notes and files you were given in
+`sources/`, and the agent writes the documents from them. Atlas keeps this file up to date, so a
+change made here is replaced.
 
 An organization folder describes how a real organization runs: its units, the roles in them,
 its systems, its work, its decisions, its commitments and its goals. Nobody can re-read reality

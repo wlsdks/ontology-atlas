@@ -109,7 +109,8 @@ export function ChatPress({
       return (
         <Button
           size="md"
-          disabled={doctor.scanning}
+          busy={doctor.scanning}
+          busyLabel={t('server.checking')}
           onClick={doctor.scan}
           data-testid={`app-settings-runtime-${lane.action === 'install' ? 'install-here' : 'check'}-${runtimeId}`}
         >
@@ -168,13 +169,13 @@ export function McpPress({
                 ? t('mcpAction.retryName', { agent: agentName, path })
                 : t('mcpAction.connectName', { agent: agentName, path })
           }
-          aria-disabled={busy || undefined}
-          aria-busy={busy || undefined}
+          busy={busy}
+          busyLabel={t('mcpAction.connecting')}
           data-primary-action
           data-state={feedback}
-          onClick={busy ? undefined : onConnect}
+          onClick={onConnect}
         >
-          {busy ? t('mcpAction.connecting') : feedback === 'failed' ? t('mcpAction.retry') : t('mcpAction.connect')}
+          {feedback === 'failed' ? t('mcpAction.retry') : t('mcpAction.connect')}
         </Button>
       );
     case 'copyFix':
@@ -219,4 +220,4 @@ export function McpLaneLabel({ lane, agentName }: { lane: McpLane; agentName: st
 }
 
 /** The reasons a lane names by its file: the file is the fact, the word beside it its state. */
-const FILE_REASONS: ReadonlySet<McpLane['reason']> = new Set(['connected', 'written', 'missing', 'byHand', 'invalid']);
+const FILE_REASONS: ReadonlySet<McpLane['reason']> = new Set(['connected', 'written', 'missing', 'byHand', 'invalid', 'noEntry']);

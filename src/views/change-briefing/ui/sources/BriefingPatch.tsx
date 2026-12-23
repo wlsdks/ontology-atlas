@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { pathName } from '@/shared/lib/path-name';
 import { Button, IconButton } from '@/shared/ui';
 import { gitChangeBriefingPatch, gitSourceBriefingPatch, type ChangeBriefing, type ChangeBriefingPatch } from '@/shared/lib/git/tauri-change-briefing';
 
@@ -32,7 +33,7 @@ export function BriefingPatch({ root, project, data, path, paths, query, onNavig
   return <section aria-label={t('patchTitle', { path })} className="space-y-3 border-t border-[color:var(--color-border-soft)] pt-4">
     <div data-testid="briefing-reading-header" className="sticky top-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] z-10 space-y-2 border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 title={path} className="min-w-0 flex-1 break-all text-title font-[var(--font-weight-strong)]">{path.split('/').at(-1)}</h3>
+        <h3 title={path} className="min-w-0 flex-1 break-all text-title font-[var(--font-weight-strong)]">{pathName(path).name}</h3>
         {(index >= 0 || filtered) && <nav aria-label={t('groupFiles')} className="flex flex-wrap items-center gap-2">
           {index >= 0 && <span data-testid="briefing-file-position" className="font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{t('filePosition', { index: index + 1, total: paths.length })}</span>}
           <IconButton data-file-direction="previous" label={filtered ? review('previousMatch') : t('previousFile')} disabled={index <= 0} onClick={() => onNavigate(paths[index - 1], 'previous')}><ChevronLeft size={16} /></IconButton>

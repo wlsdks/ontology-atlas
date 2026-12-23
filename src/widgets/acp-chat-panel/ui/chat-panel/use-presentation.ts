@@ -14,6 +14,9 @@ import { oneLine } from '@/shared/lib/agent-request/data-block';
 import { EMPTY_KNOWN_RELATIONS, EMPTY_KNOWN_SLUGS } from './empty-known-names';
 import type { ChatT, SessionState } from './chat-panel-props';
 
+/** The button that opens the presentation. It leaves while one is open, so focus waits for it to come back. */
+const OFFER = 'offer';
+
 interface PresentationOptions {
   presentationIntent: AcpPresentationIntent | null;
   presentationRequest: string | null;
@@ -26,7 +29,6 @@ interface PresentationOptions {
   setPresentationOpen: Dispatch<SetStateAction<boolean>>;
   presentationSceneIndex: number;
   setPresentationSceneIndex: Dispatch<SetStateAction<number>>;
-  presentationOfferRef: RefObject<HTMLButtonElement | null>;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setDraft: Dispatch<SetStateAction<string>>;
@@ -47,7 +49,6 @@ export function usePresentation({
   setPresentationOpen,
   presentationSceneIndex,
   setPresentationSceneIndex,
-  presentationOfferRef,
   inputRef,
   setHistoryOpen,
   setDraft,
@@ -109,7 +110,7 @@ export function usePresentation({
   const closePresentation = () => {
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);
-    focusIntent.focus(presentationOfferRef);
+    focusIntent.focus(OFFER);
   };
   const askAboutPresentationScene = (scene: AcpPresentationScene) => {
     setPresentationOpen(false);
@@ -120,6 +121,7 @@ export function usePresentation({
     focusIntent.focus(inputRef);
   };
   return {
+    presentationOfferRef: focusIntent.target(OFFER),
     presentationTrace,
     heldPresentationTrace,
     presentationBlocked,

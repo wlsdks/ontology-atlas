@@ -23,6 +23,7 @@ import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCle
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import type { Monitor, MonitorTab } from '../model/monitor-view';
 import { sessionListLine } from '../model/session-list-line';
+import { useKeptTab } from '../model/use-kept-tab';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
 import { useWorkStatus } from '../model/use-work-status';
 import { MonitorSpeech } from './bar/MonitorSpeech';
@@ -45,7 +46,7 @@ const CLEANUP_ACTIONS: CleanupDialogActions = { onConfirm: confirmCleanup, onHid
 const TABS: readonly MonitorTab[] = ['sessions', 'timeline', 'resources', 'worktrees'];
 
 /** Monitor: the agents at work in the chosen repository, and what this computer does under them, on four tabs. */
-export function WorkStatusPage({ search }: { search: MonitorSearch }) {
+export function WorkStatusPage({ search: addressed }: { search: MonitorSearch }) {
   const t = useTranslations('workStatus');
   const git = useTranslations('atlasGit');
   const connect = useTranslations('codeFolder');
@@ -53,6 +54,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const vault = useLocalVaultState('handle', 'restoreAttempted');
   const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const search = useKeptTab(addressed, vaultRoot);
   const [readAttempt, setReadAttempt] = useState(0);
   // A folder picked here, then the project's connected code folder, then the open folder's own
   // repository; that one is offered, never read, in place of a connected folder that is gone.

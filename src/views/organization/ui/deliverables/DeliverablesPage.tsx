@@ -23,9 +23,9 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import {
@@ -57,8 +57,11 @@ import {
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useOrganizationFolderOpen } from '../../model/use-organization-folder-open';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { OrganizationReport } from '../OrganizationReport';
@@ -79,6 +82,8 @@ interface StartingRequest {
   /** The kind the turn writes; none for a shape fix of a file that names no kind. */
   deliverableKind: DeliverableKind | null;
 }
+
+const REPORT: DeliverableSelection = { kind: 'report' };
 
 /** The deliverables' mark, large, on its stages. */
 function DeliverablesArtwork() {
@@ -126,18 +131,18 @@ export function DeliverablesPage() {
   const items = useMemo(() => deliverables.read?.items ?? [], [deliverables.read]);
   const documents = deliverables.read?.documents ?? new Map<string, Deliverable>();
 
-  const [chosen, setChosen] = useState<{ rootPath: string | null; selection: DeliverableSelection } | null>(null);
-  const selection: DeliverableSelection = chosen && chosen.rootPath === rootPath
-    && (chosen.selection.kind === 'report' || items.some((item) => chosen.selection.kind === 'deliverable' && item.path === chosen.selection.path))
-    ? chosen.selection
-    : { kind: 'report' };
+  // The document and its pressed line wait for the person's return, by Back or by the menu.
+  const [chosen, setChosen] = useArrivalMemory<DeliverableSelection>(rootPath && `${rootPath}:deliverables-document`, REPORT);
+  // Until the list is read nothing says the chosen file is gone, so it is waited for.
+  const standing = chosen.kind === 'report' || (deliverables.read === null && !deliverables.failed) || items.some((item) => item.path === chosen.path);
+  const selection = standing ? chosen : REPORT;
   const selected = selection.kind === 'deliverable' ? documents.get(selection.path) ?? null : null;
-  const [pressed, setPressed] = useState<{ path: string; address: LineAddress } | null>(null);
+  const [pressed, setPressed] = useArrivalMemory<{ path: string; address: LineAddress } | null>(rootPath && `${rootPath}:deliverables-line`, null);
   const pressedLine = selected && pressed && pressed.path === selected.path
     ? selected.sections[pressed.address.section]?.lines[pressed.address.line] ?? null
     : null;
   const select = (next: DeliverableSelection) => {
-    setChosen({ rootPath, selection: next });
+    setChosen(next);
     setPressed(null);
   };
 
@@ -147,6 +152,12 @@ export function DeliverablesPage() {
     organizationFolder && selection.kind === 'report' && !failed,
     running,
   );
+  // Nobody standing as a holder is no finding while the holder's own file could not be read.
+  const shownReport = useMemo(() => {
+    const unread = holderUnread(overview?.problems ?? []);
+    return report && unread.size > 0 ? { ...report, heldByNoOne: report.heldByNoOne.filter((holding) => !unread.has(holding.slug)) } : report;
+  }, [overview, report]);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:deliverables:${selection.kind === 'report' ? 'report' : selection.path}`);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
     (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
@@ -188,6 +199,7 @@ export function DeliverablesPage() {
   const listRead = deliverables.read !== null
     ? { state: 'read' as const }
     : deliverables.failed ? { state: 'failed' as const, reason: deliverables.failedReason } : { state: 'reading' as const };
+  const agentMissing = organizationFolder && !running && listRead.state === 'read' && !dockReady && !agentConnecting;
   const blockedReason = running
     ? t('turnRunning')
     : listRead.state !== 'read'
@@ -281,14 +293,14 @@ export function DeliverablesPage() {
         const after = await readDeliverablesNow();
         // The document the turn wrote is selected, as it now reads.
         if (pending && after?.items.some((item) => item.path === pending.path)) {
-          setChosen({ rootPath: startedIn, selection: { kind: 'deliverable', path: pending.path } });
+          setChosen({ kind: 'deliverable', path: pending.path });
           setPressed(null);
         }
       } finally {
         setWriting((current) => (current?.rootPath === startedIn ? null : current));
       }
     };
-  }, [agent.runtime?.label, folder, goesOn, openingNonce, owner, readDeliverablesNow, readNow, vault.handle?.name]);
+  }, [agent.runtime?.label, folder, goesOn, openingNonce, owner, readDeliverablesNow, readNow, setChosen, setPressed, vault.handle?.name]);
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
@@ -382,7 +394,7 @@ export function DeliverablesPage() {
             size="sm"
             data-testid="deliverable-fix-shape"
             disabled={blockedReason !== null}
-            title={blockedReason ?? undefined}
+            aria-describedby={blockedReason ? 'deliverable-fix-blocked' : undefined}
             onClick={() => startFixShape(deliverable)}
           >
             {t('deliverables.fixShape')}
@@ -394,11 +406,16 @@ export function DeliverablesPage() {
             size="sm"
             data-testid="deliverable-fix"
             disabled={blockedReason !== null}
-            title={blockedReason ?? undefined}
+            aria-describedby={blockedReason ? 'deliverable-fix-blocked' : undefined}
             onClick={() => startFix(deliverable)}
           >
             {t('deliverables.fix')}
           </Button>
+        ) : null}
+        {blockedReason && (deliverable.problem || fixable > 0) ? (
+          <span id="deliverable-fix-blocked" data-testid="deliverable-fix-blocked" className="min-w-0 self-center text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {blockedReason}
+          </span>
         ) : null}
         {rootPath ? (
           <button
@@ -431,7 +448,7 @@ export function DeliverablesPage() {
   const writingHere = writing && writing.rootPath === rootPath ? { path: writing.path, kind: writing.kind } : null;
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -445,7 +462,13 @@ export function DeliverablesPage() {
           frame="page"
           title={t('deliverables.title')}
           actions={hasRows ? (
-            <WriteKindMenu blockedReason={blockedReason} onWrite={startWrite} />
+            agentMissing ? (
+              // Who writes is missing, so the press that would write becomes the way to connect it.
+              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), 'gap-2')}>
+                <Plug size={ICON_SIZE.sm} aria-hidden />
+                {t('start.connect')}
+              </Link>
+            ) : <WriteKindMenu blockedReason={blockedReason} onWrite={startWrite} />
           ) : null}
         />
         <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
@@ -486,18 +509,12 @@ export function DeliverablesPage() {
             />
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
-              {blockedReason && !running && listRead.state === 'read' ? (
-                agentConnecting ? (
-                  <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-                    <Plug size={ICON_SIZE.sm} aria-hidden />
-                    {blockedReason}
-                  </p>
-                ) : (
-                  <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
-                    <Plug size={ICON_SIZE.sm} aria-hidden />
-                    {blockedReason}
-                  </Link>
-                )
+              {overview ? <UnreadFilesNote problems={overview.problems} /> : null}
+              {agentConnecting && !running && listRead.state === 'read' ? (
+                <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                  <Plug size={ICON_SIZE.sm} aria-hidden />
+                  {blockedReason}
+                </p>
               ) : null}
               <div className="grid min-w-0 gap-6 @[48rem]/deliverables:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
                 <nav aria-label={t('deliverables.title')} className="min-w-0 @[48rem]/deliverables:sticky @[48rem]/deliverables:top-19 @[48rem]/deliverables:self-start">
@@ -517,7 +534,7 @@ export function DeliverablesPage() {
                 <div className="min-w-0">
                   {selection.kind === 'report' ? (
                     <OrganizationReport
-                      report={report}
+                      report={shownReport}
                       failed={reportFailed}
                       readNow={readReportNow}
                       relationLabel={relationLabel}

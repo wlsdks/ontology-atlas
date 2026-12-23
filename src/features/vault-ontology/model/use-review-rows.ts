@@ -6,12 +6,14 @@ import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validati
 import type { ReviewQueueRow, ReviewStanding } from '@/shared/lib/open-vault/validation-protocol';
 import { useFolderAnswer, useFolderAnswerState } from './use-folder-answer';
 
-const NO_ROWS: readonly ReviewQueueRow[] = [];
+const NONE = { rows: [], current: [] };
 
-const askReviews = async (at: OpenVaultIdentity) => (await askValidation(at, { type: 'reviews' })).rows;
+const askReviews = (at: OpenVaultIdentity) => askValidation(at, { type: 'reviews' });
 
 export interface ReviewRows {
   rows: readonly ReviewQueueRow[];
+  /** The slugs of the documents whose approval still describes what they say. */
+  current: readonly string[];
   /** True until the first answer about this folder; a later read keeps the previous rows. */
   reading: boolean;
 }
@@ -25,7 +27,10 @@ export function useReviewRows(): ReviewRows {
   const { docs } = useOpenFolderManifest();
   const isMarked = useMemo(() => docs.some((doc) => doc.frontmatter?.review_state !== undefined), [docs]);
   const { value, waiting } = useFolderAnswerState(isMarked ? 'reviews' : null, askReviews);
-  return useMemo(() => ({ rows: value ?? NO_ROWS, reading: waiting }), [value, waiting]);
+  return useMemo(() => {
+    const { rows, current } = value ?? NONE;
+    return { rows, current, reading: waiting };
+  }, [value, waiting]);
 }
 
 /** How the approval of `slug` stands against the document as it reads now; `null` until Rust answers. */

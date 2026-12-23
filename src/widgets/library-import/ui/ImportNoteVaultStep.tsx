@@ -232,7 +232,8 @@ export function ImportNoteVaultStep({
           variant="primary"
           data-testid={`${id}-copy`}
           data-count={files.length}
-          disabled={files.length === 0 || busyLine !== null}
+          busy={busyLine !== null}
+          disabled={files.length === 0}
           onClick={onCopy}
         >
           {again && (files.length > 0 || waiting.new + waiting.changed === 0) ? t('bringChanges', { count: files.length }) : t('copy', { count: files.length, only: areAllNotes(files) ? 'notes' : 'mixed' })}

@@ -8,7 +8,7 @@
     "part": {
       "questions": "질문 {count}개",
       "harness": "메모리 제안 {count}개",
-      "kept": "정할 문서 {count}개"
+      "kept": "정할 것 {count}개"
     },
     "join": {
       "two": "{a}와 {b}",
@@ -50,12 +50,13 @@
     }
   },
   "kept": {
-    "title": "{concept} 개념은 내가 정할 차례예요",
-    "note": "에이전트 메모: {note}"
+    "does": "문서에 정한 내용을 적고 ‘정함으로 표시’를 {open, select, yes {누르세요. 문서에 남아 있는 질문은 이 목록에 그대로 있어요.} other {누르면 여기에서 빠져요.}}",
+    "nothing": "무엇을 정할지 문서에 적혀 있지 않아요",
+    "unread": "문서 내용을 읽지 못했어요. 문서를 열면 이유를 볼 수 있어요."
   },
   "questionLine": "{line}행",
   "answer": {
-    "does": "{agent}가 문서에 적어요. 되돌릴 수 있어요.",
+    "does": "{agent}가 문서에 적어요. 되돌릴 수 있어요. 답과 에이전트가 읽은 파일은 에이전트 회사로 전송돼요.",
     "language": "문서에 쓰인 언어로 적혀요.",
     "body": "본문",
     "yours": "내가 쓴 답",
@@ -68,7 +69,11 @@
     "asksNow": "이 문서가 지금 묻는 질문",
     "move": "이 질문으로 답 옮기기",
     "discarded": "답을 버렸어요",
-    "questionClosed": "이 질문에는 이제 여기서 답할 수 없어요."
+    "questionClosed": "이 질문에는 이제 여기서 답할 수 없어요.",
+    "copy": "답 복사",
+    "copied": "복사했어요",
+    "copyFailed": "복사하지 못했어요",
+    "preview": "문서에 이렇게 적혀요"
   },
   "turn": {
     "connecting": "{agent}에 연결하는 중",
@@ -120,8 +125,7 @@
     "keptOpen": "아직 열려 있음"
   },
   "decide": {
-    "harness": "{title}: 이\u00a0메모를 Claude Code 메모리에 넣을까요?",
-    "kept": "{concept} 문서에서 정할 것이 남아 있어요. 문서를 열어 정해 주세요.",
+    "harness": "{title}: 이 메모를 Claude Code 메모리에 넣을까요?",
     "execute": "이 명령을 실행해도 될까요?",
     "edit": "이 파일을 바꿔도 될까요?",
     "delete": "이 파일을 지워도 될까요?",
@@ -129,8 +133,6 @@
     "other": "계속해도 될까요?"
   },
   "artifact": {
-    "question": "문서에 적힌 질문",
-    "kept": "문서에 적힌 메모와 질문",
     "newFile": "Claude Code 메모리 폴더에 새 파일"
   },
   "consequence": {
@@ -180,7 +182,8 @@
     "keep": "적용",
     "improve": "개선에서 열기",
     "notNow": "지금은 말고",
-    "map": "지도에서 보기"
+    "map": "지도에서 보기",
+    "decide": "문서에서 정하기"
   },
   "keys": "↵ 적용 · N 지금은 말고 · J/K 이동",
   "keysOpen": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
@@ -231,7 +234,6 @@
     "wideSubagent": "도구를 80번 넘게 부른 하위 에이전트가 {count}개예요",
     "longCall": "세션을 3분 넘게 붙잡은 명령이 {count}개예요"
   },
-  "privacy": "답을 보내면 답과 에이전트가 읽은 파일이 에이전트 회사로 전송돼요. 그 밖에는 아무것도 보내지 않아요.",
   "noFolder": "폴더를 열면 내 차례가 보여요",
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
@@ -246,5 +248,6 @@
     "harness": "하네스",
     "vault": "미검증"
   },
-  "organizationRedirect": "조직 폴더에서는 내 차례가 오늘 화면에 있어서 오늘을 열었어요."
+  "organizationRedirect": "조직 폴더에서는 내 차례가 오늘 화면에 있어서 오늘을 열었어요.",
+  "groupKept": "정할 것"
 }

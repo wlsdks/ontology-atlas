@@ -12,7 +12,7 @@ import type { DialLabels } from "@/widgets/ontology-map";
 import { useTranslations } from "use-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveTopologyOverlayState, resolveTopologyRenderState } from "../../lib/map-canvas/topology-render-state";
-import { selectTopologyNodeRouteState } from "../route-state/url-state";
+import { leavePathRouteState, selectTopologyNodeRouteState } from "../route-state/url-state";
 import type { ConceptIndexView } from "../../lib/index-panel/concept-index-view";
 import { useTopologyIndexReadModel } from "../index-panel/use-topology-index-read-model";
 import { useTopologyPathLens } from "./use-topology-path-lens";
@@ -101,14 +101,7 @@ export function useTopologySceneControls({
         : expandAllActive
           ? "all" as const
           : "recent" as const;
-  const handleClearPath = useCallback(() => {
-    setRouteState((current) => ({
-      ...current,
-      analysisMode: "overview",
-      pathSourceSlug: null,
-      pathTargetSlug: null,
-    }));
-  }, [setRouteState]);
+  const handleClearPath = useCallback(() => setRouteState(leavePathRouteState), [setRouteState]);
   const handleToggleExpandAll = useCallback(() => {
     if (expandAllActive) {
       setExpandAllActive(false);

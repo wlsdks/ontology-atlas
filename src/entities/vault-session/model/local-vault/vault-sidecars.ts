@@ -3,8 +3,9 @@ import {
   buildMcpConfigJson,
   buildVaultMcpConfigJson,
 } from '../../lib/agent-mcp-config';
-import { createFileUnlessThere } from '@/shared/lib/vault-folder/checked-save';
-import { readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
+import { readMcpJson, withoutAtlasEntry, type McpEntryOnDisk } from '../../lib/mcp-json-entry';
+import { createFile, createFileUnlessThere, openToChange, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
+import { listTauriVaultLinks, readTauriVaultTextTail } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
@@ -37,7 +38,7 @@ import {
   VAULT_SIDECARS,
   type VaultSidecar,
 } from './sidecar-paths';
-import { failureCodeOf } from '@/shared/lib/failures/failure-code';
+import { CodedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 export interface AgentConfigStatus {
@@ -45,6 +46,10 @@ export interface AgentConfigStatus {
   codexConfig: boolean;
   mcpExample: boolean;
   mcpJsonValid?: boolean;
+  /** `.mcp.json` holds other settings and no entry for this folder: not one that cannot be read. */
+  mcpJsonLacksEntry?: boolean;
+  /** This folder's entry as it stands in `.mcp.json`; `null` without one. */
+  mcpJsonEntry?: McpEntryOnDisk | null;
   codexConfigValid?: boolean;
   mcpExampleValid?: boolean;
   /** The command string `.codex/config.toml` registered, verbatim, so a stale path is not skipped. */
@@ -155,17 +160,29 @@ export function looksLikeOmotCodexToml(
   );
 }
 
+/** Whether the folder's own name `name` is a link to a file elsewhere. Asked of the app; a browser shows none. */
+async function isLink(handle: FileSystemDirectoryHandle, name: string): Promise<boolean> {
+  const rootPath = getTauriVaultRootPath(handle);
+  return rootPath !== undefined && (await listTauriVaultLinks(rootPath, '')).includes(name);
+}
+
 async function readAgentConfigStatus(
   handle: FileSystemDirectoryHandle,
 ): Promise<AgentConfigStatus> {
   const mcpJsonText = await readTextFileIfPresent(handle, MCP_CONFIG_PATH);
   const mcpExampleText = await readTextFileIfPresent(handle, MCP_CONFIG_EXAMPLE_PATH);
   const codexConfigText = await readTextFileIfPresent(handle, CODEX_CONFIG_PATH);
+  const { empty, lacksEntry, entry } = readMcpJson(mcpJsonText);
+  // A listing that fails must not keep the folder from opening; the removal asks again and then refuses.
+  const linked = entry !== null && (await isLink(handle, MCP_CONFIG_PATH).catch(() => false));
   return {
-    mcpJson: mcpJsonText !== null,
+    // One that holds nothing is as good as none: Connect writes it.
+    mcpJson: mcpJsonText !== null && !empty,
     codexConfig: codexConfigText !== null,
     mcpExample: mcpExampleText !== null,
     mcpJsonValid: looksLikeOmotMcpJson(mcpJsonText, { expectedVault: '.' }),
+    mcpJsonLacksEntry: lacksEntry,
+    mcpJsonEntry: entry && linked ? { ...entry, blocked: 'mcp-file-linked' } : entry,
     codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' }),
     codexRegisteredCommand: readOmotCodexCommand(codexConfigText),
     mcpExampleValid: looksLikeOmotMcpJson(mcpExampleText),
@@ -295,6 +312,15 @@ async function writeRootFileIfMissing(
   return (await createFileUnlessThere(handle, fileName, content)) ? 'created' : 'skipped';
 }
 
+/** Makes the file, or fills one that holds nothing: `{}` or an empty `mcpServers`. */
+async function writeMcpJson(handle: FileSystemDirectoryHandle, content: string): Promise<'created' | 'skipped'> {
+  if ((await writeRootFileIfMissing(handle, MCP_CONFIG_PATH, content)) === 'created') return 'created';
+  const file = await openToChange(handle, MCP_CONFIG_PATH);
+  if (!readMcpJson(file.text).empty) return 'skipped';
+  await file.write(content);
+  return 'created';
+}
+
 /**
  * Locates the bundled MCP server and builds its launch contract. Null when not found, and then
  * no config is written: a config that will not connect is worse than none.
@@ -325,7 +351,7 @@ export async function writeAgentConfigFiles(
     else skipped += 1;
   };
   if (want('.mcp.json')) {
-    count(await writeRootFileIfMissing(handle, '.mcp.json', buildVaultMcpConfigJson(launch)));
+    count(await writeMcpJson(handle, buildVaultMcpConfigJson(launch)));
   }
   if (want('.mcp.json.example')) {
     count(
@@ -352,4 +378,27 @@ export async function writeAgentConfigFiles(
     skipped += 1;
   }
   return { created, skipped };
+}
+
+/**
+ * Takes Atlas's own entry out of the folder's `.mcp.json` and keeps every other byte; a file that
+ * held nothing else is removed. `seen` is the entry the person was shown: another one there now is
+ * refused, as is a link, whose removal would leave the file it names behind. Returns the Undo, which
+ * puts the exact text back and is refused once anything else wrote the file.
+ */
+export async function removeMcpJsonEntry(handle: FileSystemDirectoryHandle, seen: string): Promise<() => Promise<void>> {
+  if (await isLink(handle, MCP_CONFIG_PATH)) throw new CodedFailure('mcp-file-linked', MCP_CONFIG_PATH);
+  const file = await openToChange(handle, MCP_CONFIG_PATH);
+  const before = file.text;
+  if (before === null) throw new CodedFailure('mcp-entry-changed', MCP_CONFIG_PATH);
+  const { entry } = readMcpJson(before);
+  if (entry?.blocked) throw new CodedFailure(entry.blocked, MCP_CONFIG_PATH);
+  if (entry?.shown !== seen) throw new CodedFailure('mcp-entry-changed', MCP_CONFIG_PATH);
+  const after = withoutAtlasEntry(before);
+  if (after === null) {
+    await removeFile(handle, MCP_CONFIG_PATH, { text: before });
+    return () => createFile(handle, MCP_CONFIG_PATH, before);
+  }
+  await file.write(after);
+  return async () => replaceFile(await handle.getFileHandle(MCP_CONFIG_PATH), before, { text: after });
 }

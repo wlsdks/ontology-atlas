@@ -8,7 +8,6 @@ import { RowButton } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { WorkGlyph } from "@/shared/motion/status-glyphs/WorkGlyph";
-import { SOURCE_STATE_INK } from "@/widgets/library-sources-overview";
 
 import { captionWindow } from "../../lib/sources/caption-window";
 import type { SourceSearchState } from "../../lib/sources/use-source-search";
@@ -26,6 +25,7 @@ export function SourceRow({
   hit,
   hitOpen,
   running,
+  justAdded,
   needle,
   tabIndex,
   onFocusRow,
@@ -43,6 +43,8 @@ export function SourceRow({
   hitOpen: boolean;
   /** The request in flight names this source: it shows running, then its check draws. */
   running: boolean;
+  /** It came in with the last Add. */
+  justAdded: boolean;
   needle: string;
   tabIndex: number;
   onFocusRow: () => void;
@@ -52,6 +54,7 @@ export function SourceRow({
 }) {
   const stateLabel = t(`sources.state.${row.state}.label`);
   const folder = sourceFolderOf(row.path);
+  const mark = row.state === "not-compiled" ? t("sources.rowNoPage") : row.state === "stale" ? t("sources.rowChanged") : null;
   return (
     <li>
       <RowButton
@@ -63,7 +66,7 @@ export function SourceRow({
         onFocus={onFocusRow}
         onClick={onOpen}
         // The full name first: a 280px column truncates, and the row's hover text is the only place the rest of the name exists.
-        title={`${row.name} · ${formatSourceBytes(row.bytes)}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
+        title={`${row.name} · ${formatSourceBytes(row.bytes)}${folder ? ` · ${folder}` : ""}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
           pages: row.citedBy.join(", ") || t("sources.state.nobody"),
         })}`}
         hoverSurface="lift"
@@ -71,10 +74,10 @@ export function SourceRow({
         className={cn("group relative", INDEX_ROW_INSET, active && "bg-[color:var(--color-indigo-a16)]")}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
-        <span className="min-w-0 flex-1 truncate">{row.name}</span>
-        {/* Copies keep their folders, so two rows may share a name; the folder tells them apart. */}
+        <span className="min-w-0 flex-auto truncate">{row.name}</span>
+        {/* Copies keep their folders, so two rows may share a name; the folder tells them apart, and gives way first. */}
         {folder ? (
-          <span data-testid="library-source-folder" className="max-w-[45%] truncate text-label text-[color:var(--color-text-tertiary)]">
+          <span data-testid="library-source-folder" className="min-w-6 shrink-[1000] truncate text-label text-[color:var(--color-text-tertiary)]">
             {folder}
           </span>
         ) : null}
@@ -91,21 +94,22 @@ export function SourceRow({
             <WorkGlyph phase={row.state === "compiled" ? "done" : "running"} size={ICON_SIZE.sm} />
             <span className="sr-only">{stateLabel}</span>
           </span>
-        ) : row.state === "compiled" ? (
-          // Done needs no mark: the eye is left to find the rows that wait.
-          <span data-testid="library-source-state-compiled" className="sr-only">
-            {stateLabel}
-          </span>
         ) : (
-          // One dot in the ink of the state's segment in the bars above; the word rides in `title`.
-          <span
-            data-testid={`library-source-state-${row.state}`}
-            title={stateLabel}
-            className="flex size-4 flex-none items-center justify-center"
-          >
-            <span aria-hidden className="size-2 rounded-full" style={{ background: SOURCE_STATE_INK[row.state] }} />
-            <span className="sr-only">{stateLabel}</span>
-          </span>
+          <>
+            {justAdded || mark ? (
+              <span
+                aria-hidden
+                data-testid={justAdded ? "library-source-just-added" : `library-source-${row.state === "stale" ? "changed" : "no-page"}`}
+                className={cn("flex-none text-label", justAdded ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-tertiary)]")}
+              >
+                {justAdded ? t("sources.rowJustAdded") : mark}
+              </span>
+            ) : null}
+            {/* A row with a current page carries no mark; its state is in the title and for a screen reader. */}
+            <span data-testid={`library-source-state-${row.state}`} className="sr-only">
+              {justAdded ? `${t("sources.rowJustAdded")}, ${stateLabel}` : stateLabel}
+            </span>
+          </>
         )}
       </RowButton>
       {hit ? (
@@ -126,8 +130,7 @@ export function SourceRow({
             hoverInk: "strong",
             hoverSurface: "lift",
             active: hitOpen,
-            // This control rests at 28px while the rows above it are 36.
-            className: `w-full ${INDEX_ROW_INSET} pl-8`,
+            className: `w-full ${INDEX_ROW_INSET} pl-9`,
           })}
         >
           {/* Only the address wears the accent link ink; tinting the quoted line would dress the file's own words as a control. */}

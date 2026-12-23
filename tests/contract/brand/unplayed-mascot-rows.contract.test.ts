@@ -26,7 +26,7 @@ describe('unplayed mascot rows', () => {
   const pictures = readdirSync(path.join(process.cwd(), 'public/brand')).filter((file) => /^mascot-.+-row-128/.test(file));
 
   it('ships one picture for each row the exporter names and no other', () => {
-    expect(pictures.length, 'no row found').toBeGreaterThan(20);
+    expect(pictures.length, 'no row found').toBeGreaterThan(5);
     expect(pictures.toSorted()).toEqual(Object.keys(NATIVE_ROWS).map((row) => `mascot-${row}-row-128.png`).toSorted());
   });
 

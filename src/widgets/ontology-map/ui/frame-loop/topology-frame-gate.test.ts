@@ -71,6 +71,7 @@ function restingGate(neuralRamp: number, world: unknown = { nodes: [], edges: []
     idleDebugEnabledRef: false,
     lastActiveCausesRef: null,
     lightActiveRef: false,
+    flatDialRef: { agent: null },
     domeLodRef: { settling: false, pointerSlot: -1 },
   };
   const deps = Object.fromEntries(Object.entries(refs).map(([key, value]) => [key, { current: value }]));

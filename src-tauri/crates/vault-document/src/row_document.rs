@@ -32,8 +32,6 @@ pub struct RowDocument {
     pub unverified: Vec<UnverifiedLine>,
     /// The frontmatter's `path`, as written.
     pub path: Option<String>,
-    /// The characters (not bytes) of the definition, both lists and the unverified lines.
-    pub reading_chars: usize,
 }
 
 /// An uncertainty line a read or a run settles, not a person.
@@ -56,13 +54,6 @@ impl RowDocument {
             .filter(|text| !text.is_empty());
         let includes = listed_under("includes", kind, &body);
         let excludes = listed_under("excludes", kind, &body);
-        let reading_chars = definition
-            .iter()
-            .chain(&excludes)
-            .chain(unverified.iter().map(|line| &line.statement))
-            .chain(&includes)
-            .map(|text| text.chars().count())
-            .sum();
         Self {
             slug: slug.to_string(),
             definition,
@@ -74,7 +65,6 @@ impl RowDocument {
                 .map(trim)
                 .filter(|path| !path.is_empty())
                 .map(str::to_string),
-            reading_chars,
         }
     }
 }
@@ -124,7 +114,6 @@ mod tests {
                     statement: "Run it.".to_string(),
                 }],
                 path: Some("src/import.ts".to_string()),
-                reading_chars: 23 + 8 + 27 + 8 + 7,
             }
         );
     }
@@ -165,11 +154,5 @@ mod tests {
         assert!(starter.contains("## Includes"));
         assert!(document.includes.is_empty(), "{:?}", document.includes);
         assert!(document.excludes.is_empty(), "{:?}", document.excludes);
-    }
-
-    #[test]
-    fn korean_text_counts_characters_not_bytes() {
-        let document = read("---\nkind: capability\n---\n환불을 받는다.\n\n## Excludes\n- 결제\n");
-        assert_eq!(document.reading_chars, 8 + 2);
     }
 }

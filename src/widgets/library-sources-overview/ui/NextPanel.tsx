@@ -137,7 +137,9 @@ export function NextPanel({
                   ) : null}
                 </span>
                 {writing ? <span className="sr-only">{t("sourcesHome.writing")}</span> : null}
-                {row.state === PANEL_DEFAULT_STATE ? null : <SourceStateWord state={row.state} t={t} />}
+                {row.state === "stale" ? (
+                  <span data-testid="sources-panel-changed" className="flex-none text-label leading-label text-[color:var(--color-status-warning)]">{t("sourcesHome.panel.changed")}</span>
+                ) : row.state === PANEL_DEFAULT_STATE ? null : <SourceStateWord state={row.state} t={t} />}
               </button>
             </li>
           );

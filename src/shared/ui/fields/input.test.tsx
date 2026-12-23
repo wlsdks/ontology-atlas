@@ -25,6 +25,16 @@ describe("Input behaviour contract", () => {
     );
   });
 
+  it("shows an empty date as empty: its words in place of the browser's own date, gone once a day is set", () => {
+    const { rerender } = render(<Input label="Judged on" type="date" value="" placeholder="Pick a day" onChange={() => {}} />);
+    const field = screen.getByLabelText("Judged on");
+    expect(field.hasAttribute("data-empty")).toBe(true);
+    expect(screen.getByText("Pick a day")).not.toBeNull();
+    rerender(<Input label="Judged on" type="date" value="2026-12-31" placeholder="Pick a day" onChange={() => {}} />);
+    expect(field.hasAttribute("data-empty")).toBe(false);
+    expect(screen.queryByText("Pick a day")).toBeNull();
+  });
+
   it("wires the hint through aria-describedby", () => {
     render(<Input label="슬러그" hint="소문자와 하이픈만" />);
     const input = screen.getByLabelText("슬러그");

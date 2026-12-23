@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationMeasure } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Link } from '@/shared/ui/routing/link';
-import { amountText, SparkChart, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
+import { amountText, SparkChart, useMeasureFormat, VerdictMark, verdictWordKey, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { latestReading } from '../model/goal-measures';
 
@@ -53,7 +53,7 @@ export function GoalMeasures({ goal, measures, today }: { goal: string; measures
                 <span data-testid="organization-goal-measure-latest" className={SECOND_LINE}>
                   {[latest ? t('measures.valueOn', { amount: amount(latest.value), date: format.date(latest.when) }) : null, target].filter(Boolean).join(' · ')}
                 </span>
-                <span className="flex min-w-0 justify-end text-label leading-label"><VerdictMark kind={measure.verdict.kind} size={12} /></span>
+                <span className="flex min-w-0 justify-end text-label leading-label"><VerdictMark kind={measure.verdict.kind} word={verdictWordKey(measure)} size={12} /></span>
               </Link>
             </li>
           );

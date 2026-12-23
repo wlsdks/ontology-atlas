@@ -13,7 +13,7 @@ import {
   type DestinationId,
 } from './destinations';
 
-const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; organizationDocuments?: boolean }) => ({
+const shape = (parts: { map?: boolean; wiki?: boolean; organization?: boolean; organizationDocuments?: boolean; sources?: boolean }) => ({
   map: false,
   wiki: false,
   organization: false,
@@ -27,6 +27,16 @@ describe('destinationsForVaultShape', () => {
     expect([...destinationsForVaultShape(shape({ wiki: true }))].sort()).toEqual(
       ['agents', 'automations', 'git', 'library'].sort(),
     );
+  });
+
+  it('gives a folder of documents the wiki rail before its first page is written, so that page moves no tile', () => {
+    const before = shape({ sources: true });
+    const after = shape({ sources: true, wiki: true });
+    expect([...destinationsForVaultShape(before)]).toEqual([...destinationsForVaultShape(after)]);
+    expect([...railDestinationsForVaultShape(before)]).toEqual([...railDestinationsForVaultShape(after)]);
+    expect(landingForVaultShape(before)).toBe('library');
+    expect([...destinationsForVaultShape(shape({ sources: true, map: true }))]).toEqual(CODEBASE_RAIL);
+    expect(destinationsForVaultShape(shape({ sources: true, organization: true })).has('today')).toBe(true);
   });
 
   it('draws the codebase rail, never Today, Organization, its Map, Measures or Deliverables, for both, a map alone, an empty folder, and no folder', () => {

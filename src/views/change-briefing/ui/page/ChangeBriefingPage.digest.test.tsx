@@ -1,4 +1,4 @@
-import { openChanges, press } from '@/tests/helpers/change-briefing-page-harness';
+import { openChanges, press, VAULT_ROOT } from '@/tests/helpers/change-briefing-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -96,5 +96,31 @@ describe('Changes page digest', () => {
     expect(screen.queryByTestId('change-digest-groups')).toBeNull();
     press(screen.getByRole('button', { name: 'Go to the latest changes' }));
     await waitFor(() => expect(within(screen.getByTestId('change-digest')).getAllByRole('heading')[0]).toHaveTextContent('33'));
+  });
+
+  /** Merged with these commits' paths, read in the repository that holds the map. */
+  const withPaths = (...paths: string[][]) => openChanges({
+    mode: 'digest',
+    wrap: (invoke) => async (command, args) => {
+      const answer = await invoke(command, args) as { commits?: { paths: string[] }[] };
+      if (!command.endsWith('_briefing') || !answer?.commits?.length) return answer;
+      return { ...answer, sourceRoot: VAULT_ROOT, commits: answer.commits.slice(0, paths.length).map((commit, at) => ({ ...commit, paths: paths[at] })) };
+    },
+  });
+
+  it('says a change that only edited concept documents did that, never that it touched code no concept records', async () => {
+    await withPaths(['capabilities/checkout.md'], ['domains/orders.md', 'capabilities/checkout.md']);
+    const digest = await screen.findByTestId('change-digest');
+    expect(within(digest).getByTestId('change-digest-story')).toHaveTextContent(/^2 changes edited concept documents on the map\./);
+    expect(digest).not.toHaveTextContent('no concept records');
+    expect(digest).not.toHaveTextContent('the map is unchanged');
+    expect(screen.queryByTestId('change-digest-map-reach')).toBeNull();
+  });
+
+  it('counts code, documents and code outside the map apart', async () => {
+    await withPaths(['src/features/checkout/service.ts'], ['capabilities/checkout.md'], ['tools/lint.mjs']);
+    const story = await screen.findByTestId('change-digest-story');
+    expect(story).toHaveTextContent('1 change touched code behind Checkout on the map.');
+    expect(story).toHaveTextContent('1 change edited concept documents on the map. 1 change touched only code no concept records.');
   });
 });

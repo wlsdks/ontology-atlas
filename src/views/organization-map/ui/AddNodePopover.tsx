@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -17,12 +17,19 @@ import { HandRefusalText } from './HandRefusalText';
 /** The gap between the pressed place and the form, and between the form and the map's edges. */
 const GAP_PX = 12;
 
-const holdsWords = (title: string) => title.trim() !== '';
+/** What was typed so far: the kind belongs to the name, so a seat is never written for a typed team. */
+interface NodeDraft {
+  type: OrganizationMapDocumentType;
+  title: string;
+}
+
+const holdsWords = (draft: NodeDraft) => draft.title.trim() !== '';
 
 /**
  * The compact form a new node is made in, at the pressed place (or the middle of the map): the
  * seven types as tiles, a name, Enter. Nothing is written until Enter or Add; Escape and a press
- * outside close it, the focus goes back where it was, and a name typed so far stands when it opens again.
+ * outside close it, the focus goes back where it was, and a name typed so far stands, with the kind
+ * chosen for it, when it opens again.
  */
 export function AddNodePopover({
   at,
@@ -45,8 +52,16 @@ export function AddNodePopover({
   documentOf: (slug: string) => OrganizationMapDocument | null;
 }) {
   const t = useTranslations('organization');
-  const [type, setType] = useState(defaultType);
-  const [title, setTitle] = useArrivalMemory<string>(folder === null ? null : `${folder}:organization-add-node`, '', holdsWords);
+  const tForm = useTranslations('settings.projectForm.actions');
+  const [kept, keep] = useArrivalMemory<NodeDraft>(folder === null ? null : `${folder}:organization-add-node`, { type: defaultType, title: '' }, holdsWords);
+  const { title } = kept;
+  // A kind tried with no name typed decides nothing about the next opening, which names its own.
+  const [type, chooseType] = useState(holdsWords(kept) ? kept.type : defaultType);
+  const setType = (next: OrganizationMapDocumentType) => {
+    chooseType(next);
+    keep({ type: next, title });
+  };
+  const setTitle = (next: string) => keep({ type, title: next });
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<HandRefusal | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -107,6 +122,11 @@ export function AddNodePopover({
     }
   };
 
+  // A pointer press on a kind leaves the hand free to type the name; the keyboard keeps its arrows.
+  const focusNameAfterPress = (event: MouseEvent) => {
+    if (event.detail > 0) inputRef.current?.focus({ preventScroll: true });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
@@ -138,7 +158,7 @@ export function AddNodePopover({
       data-testid="organization-map-add-node"
       className="flex flex-col gap-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] p-3 shadow-[var(--shadow-elevation-2)]"
     >
-      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} aria-describedby={kindLineId} className="grid grid-cols-4 gap-1">
+      <div {...group.groupProps} aria-label={t('map.hand.typeLabel')} aria-describedby={kindLineId} onClick={focusNameAfterPress} className="grid grid-cols-4 gap-1">
         {DOCUMENT_TYPES.map((choice, index) => (
           <button
             key={choice}
@@ -174,8 +194,9 @@ export function AddNodePopover({
         <Button
           type="button"
           size="sm"
-          disabled={title.trim() === '' || saving}
-          aria-busy={saving || undefined}
+          busy={saving}
+          busyLabel={tForm('saving')}
+          disabled={title.trim() === ''}
           onClick={() => void save()}
           data-testid="organization-map-add-node-save"
           className="shrink-0"

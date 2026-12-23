@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { atlasSampleFiles, installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { navigateInApp } from "../../navigate-in-app";
-import { openMapOnApp } from "../open-map-on-app";
+import { keepMapProbe, openMapOnApp } from "../open-map-on-app";
 
 /**
  * Leaving Neural by the menu or Back and returning shows the same place, zoom, chosen concept and
@@ -88,13 +88,7 @@ function expectAsLeft(now: Drawn, left: Drawn, how: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // The menu's address carries no `e2e`, and the map answers questions only under it.
-  await page.addInitScript(() => {
-    const has = URLSearchParams.prototype.has;
-    URLSearchParams.prototype.has = function (name, value) {
-      return name === "e2e" || has.call(this, name, value);
-    };
-  });
+  await keepMapProbe(page);
   await installDesktopRailRuntime(page, atlasSampleFiles(), undefined, { replaceFixture: true });
   await openMapOnApp(page, ADDRESS);
 });

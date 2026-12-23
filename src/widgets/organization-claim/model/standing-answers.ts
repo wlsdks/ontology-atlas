@@ -11,3 +11,8 @@ export function holderOf(documents: ReadonlyMap<string, OverviewDocument>, roleS
   if (!roleSlug) return '';
   return standingAnswers(documents.get(roleSlug), 'held_by').map((answer) => answer.answer).join(', ');
 }
+
+/** What a document says it is about, beyond its title: one made by hand carries its title there until someone writes more. */
+export function ownSummary(document: Pick<OverviewDocument, 'title' | 'summary'>): string | null {
+  return document.summary && document.summary.trim() !== document.title.trim() ? document.summary : null;
+}

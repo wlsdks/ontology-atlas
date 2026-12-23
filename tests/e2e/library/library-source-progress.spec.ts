@@ -203,11 +203,9 @@ test.describe("source progress on the Sources home", () => {
             .filter((node) => !node.closest('.sr-only, [data-testid="library-progress-bar"], [data-sheet]'))
             .filter((node) => node.scrollWidth > node.clientWidth + 0.5)
             .map((node) => node.getAttribute("data-testid") ?? node.tagName);
-          const action = box("library-progress-action")!;
-          const panel = box("sources-panel")!;
           return {
             band: box("library-progress")!.height,
-            actionOffPanel: Math.max(Math.abs(action.left - panel.left), Math.abs(action.right - panel.right)),
+            hasPanel: box("sources-panel") !== null,
             overview: box("sources-overview")!.height,
             pane: box("library-reader-landing")!.height,
             canvases: document.querySelectorAll('[data-testid="library-reader-landing"] canvas').length,
@@ -215,23 +213,23 @@ test.describe("source progress on the Sources home", () => {
           };
         });
         expect(geometry.band, `band at ${width}`).toBe(width >= 1512 ? 124 : 136);
-        if (width >= 1512) expect(geometry.actionOffPanel, `the action cell on the panel's edges at ${width}`).toBeLessThanOrEqual(0.5);
+        // Nothing is left to write, so the band says it and no empty panel stands beside the table.
+        expect(geometry.hasPanel, `panel at ${width}`).toBe(false);
         expect(geometry.overview / geometry.pane, `overview share at ${width}`).toBeGreaterThanOrEqual(0.75);
         expect(geometry.canvases, `canvases at ${width}`).toBe(0);
         expect(geometry.overflow, `overflow at ${width}`).toEqual([]);
         // No work lane above the pane and no doors row inside it: the doors are in the page header.
         await expect(page.getByTestId("library-work-lane")).toHaveCount(0);
-        await expect(page.getByTestId("library-home-strip")).toHaveCount(0);
         await expect(page.getByTestId("library-doors")).toBeVisible();
         await expect(page.getByTestId("library-questions-open")).toHaveCount(1);
-        // The header's pills cast no shadow across its border into the band.
+        // The header's doors cast no shadow across its border into the band; an inset one stays inside the door.
         const shadows = await page.getByTestId("library-doors").locator("button").evaluateAll((buttons) =>
           buttons.filter((button) => (button as HTMLElement).offsetWidth > 0).map((button) => getComputedStyle(button).boxShadow),
         );
         expect(shadows.length).toBeGreaterThan(0);
         // Tailwind composes `shadow-none` as transparent layers; each layer must draw nothing.
         const drawn = shadows.flatMap((shadow) => (shadow === "none" ? [] : shadow.split(/,(?![^(]*\))/)))
-          .filter((layer) => !layer.includes("rgba(0, 0, 0, 0)"));
+          .filter((layer) => !layer.includes("rgba(0, 0, 0, 0)") && !layer.includes("inset"));
         expect(drawn).toEqual([]);
         // No chevron disclosure anywhere on the Sources home.
         await expect(page.getByTestId("library-reader-landing").locator("svg.lucide-chevron-down, svg.lucide-chevron-right")).toHaveCount(0);

@@ -10,6 +10,8 @@ import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../
 
 export const CULL_PX = 80;
 export const DRAWN_INK = 0.02;
+/** The ink of an element dot with all the room it needs. */
+export const DOT_ALPHA = 0.7;
 
 /**
  * A dot its capability's disc covers, or a name the drawn marks or an earlier name crowd, fades
@@ -130,7 +132,6 @@ export interface FramePlan {
   domains: Disc[];
   project: Disc[];
   selection: Ring | null;
-  agentRing: Ring | null;
   names: Name[];
 }
 export const L = {
@@ -140,7 +141,7 @@ export const L = {
 };
 export const framePlan: FramePlan = {
   lights: L.lights.items, segments: L.segments.items, arcs: L.arcs.items, focusArcs: L.focusArcs.items, dots: L.dots.items,
-  glows: L.glows.items, discs: L.discs.items, domains: L.domains.items, project: L.project.items, selection: null, agentRing: null,
+  glows: L.glows.items, discs: L.discs.items, domains: L.domains.items, project: L.project.items, selection: null,
   names: L.names.items,
 };
 export const PLAN_LISTS = [L.lights, L.segments, L.arcs, L.focusArcs, L.dots, L.glows, L.discs, L.domains, L.project, L.names];
@@ -230,9 +231,10 @@ export interface DrawnTag { far: string; placeEdge: "left" | "right" | "top" | "
 /**
  * One name's drawn ink and offset from its mark on one side of the mark, the frame it last drew, the
  * frame it was last admitted in, the last it was admitted off screen, the last it drew on its way
- * out, its ink running down to nothing, and the last it drew on its plate.
+ * out, its ink running down to nothing, and the last it drew on its plate. `shown` is the ink painted
+ * of it in frame `handed`, less than its own while another row of the same name still shows.
  */
-export interface DrawnName { name: PlacedName; wasFocus: boolean; alpha: number; dx: number; dy: number; at: number; frame: number; admitted: number; offScreen: number; stepped: number; glided: number; glidedAt: number; leaving: number; plated: number }
+export interface DrawnName { name: PlacedName; wasFocus: boolean; alpha: number; dx: number; dy: number; at: number; frame: number; admitted: number; offScreen: number; stepped: number; glided: number; glidedAt: number; leaving: number; plated: number; handed: number; shown: number; shownOf: number; shownAt: number }
 
 /** Two frames at 60 Hz: a stalled frame, or the first frame after an idle loop, steps a radius no further. */
 export const MARK_STEP_MAX_MS = 34;

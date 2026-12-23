@@ -1,3 +1,4 @@
+import type { DomainCensusRow } from "@/entities/knowledge-graph";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyCreateIntent } from "../../model/authoring/use-topology-create-intent";
@@ -12,6 +13,7 @@ import type { useTopologySceneControls } from "../../model/map-canvas/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 import type { MapLayoutView } from "@/shared/lib/map-canvas/map-layout-morph-store";
+import { useAgentTagWords } from "../../model/agent/agent-marks/agent-work-words";
 import { cancelMapNavigation, completeMapNavigation } from "@/shared/lib/navigation/map-navigation-pending";
 import { WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
@@ -33,12 +35,13 @@ import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-
 import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
 import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { useMapEvidenceStates } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { useLastPlaceCameras } from "../../model/route-state/use-last-place";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
+import { markedEvidence } from "../map-readouts/marked-evidence";
 import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
@@ -49,7 +52,8 @@ export interface TopologyMapRendererProps {
   expandAllActive: boolean;
   mapAssemblesOnOpen: boolean;
   combinedFitToken: number;
-  growthReplayToken: number;
+  /** Raised when the concept list opens or folds beside the map. */
+  roomFitToken?: number;
   setGrowthReplaying: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRelayoutToken: number;
   setTopologyVisibleCount: React.Dispatch<React.SetStateAction<number | null>>;
@@ -78,11 +82,10 @@ export interface TopologyMapRendererProps {
   >;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
-    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault" | "placeRoot"
+    "deeplinkSourceReady" | "vaultIdentity" | "spotlightFitToken" | "selectedOntologyNode" | "ontologyInsight" | "vault" | "placeRoot" | "gitVaultPath"
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
-    | "createNodeOpen"
     | "canCreateNode"
     | "setHoverEdge"
     | "setSelectedEdge"
@@ -118,23 +121,29 @@ export interface TopologyMapRendererProps {
   flatKeySlot?: HTMLElement | null;
   /** The workarounds lens's counts on the flat map; null draws the map as it is. */
   lensMarks?: WorkaroundLensMark[] | null;
+  lensOpen?: boolean;
+  /** What each project and domain holds, as the concept list counts it. */
+  census: ReadonlyMap<string, DomainCensusRow> | null;
+  /** A form or a permission card owns the keyboard, so the map's keys wait. */
+  keysBlocked: boolean;
   /** The lens's selected concept, ringed on the map. */
   lensSelectedId?: string | null;
 }
 
 export function TopologyMapRenderer({
-  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, growthReplayToken, setGrowthReplaying,
+  localGraphRoot, mapEntryTicket, expandAllActive, mapAssemblesOnOpen, combinedFitToken, roomFitToken = 0, setGrowthReplaying,
   topologyRelayoutToken, setTopologyVisibleCount, footprintVisitedIds, footprintLensActiveRef,
   footprintBrushNodeIdRef, ontologySearchOpen, topologyInspectorState, topologyRouteControls,
   topologyNavigationActions, mapRelationCaptions, topologyGraphProjection, topologyPreferences,
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
-  lensMarks = null,
+  lensMarks = null, lensOpen = false, census, keysBlocked,
   lensSelectedId = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, glyphSet, canvasBackground, neural, footprint, expand, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
-  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot } = topologyVaultReadModel;
+  const { deeplinkSourceReady, vaultIdentity, spotlightFitToken, selectedOntologyNode, ontologyInsight, vault, placeRoot, gitVaultPath } = topologyVaultReadModel;
+  const agentTagWords = useAgentTagWords();
   const arrivingDocuments = vault.partialTotal;
   const arriving = arrivingDocuments > 0;
   const dataSourceKey = deeplinkSourceReady || arriving ? vaultIdentity : null;
@@ -144,7 +153,7 @@ export function TopologyMapRenderer({
     [arriving, ontologyInsight],
   );
   const {
-    createNodeOpen, canCreateNode, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
+    canCreateNode, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
     mapRelationPreview, setMeaningEditorState, agentFocusNodeId, handleHoverCluster,
   } = topologyAuthoring;
   const {
@@ -159,9 +168,11 @@ export function TopologyMapRenderer({
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
-  const evidenceStates = mapEvidence.availability === "measured" ? mapEvidence.states : null;
-  const dialEvidence = mapEvidence.availability === "reading" ? null : mapEvidence.states;
-  const neuralLabels = useNeuralLabels(mapEvidence.availability === "measured");
+  const toReview = useToReviewCounts(ontologyInsight?.nodes, mapEvidence)?.due;
+  const markedStates = useMemo(() => markedEvidence(mapEvidence, toReview, ontologyMapGraph.nodes.map((node) => node.id)), [mapEvidence, toReview, ontologyMapGraph.nodes]);
+  const dialEvidence = mapEvidence.availability === "reading" ? null : markedStates;
+  const evidenceStates = mapEvidence.availability === "measured" || markedStates !== mapEvidence.states ? dialEvidence : null;
+  const neuralLabels = useNeuralLabels();
   const labelText = useMemo(() => mapLabelText(ontologyMapGraph.nodes, dialLabels), [ontologyMapGraph.nodes, dialLabels]);
   const labelFont = useBodyLabelFont(labelText);
   const dialLabelsInFont = useMemo(() => (labelFont.adopted && dialLabels ? { ...dialLabels } : dialLabels), [dialLabels, labelFont.adopted]);
@@ -255,6 +266,8 @@ export function TopologyMapRenderer({
                   nodes={nodes}
                   edges={edges}
                   insightNodes={ontologyInsight?.nodes}
+                  census={census}
+                  keysBlocked={keysBlocked}
                   vaultKey={vaultIdentity}
                   selectedId={canvasSelectedSlug}
                   onSelect={select}
@@ -264,7 +277,7 @@ export function TopologyMapRenderer({
                   reducedMotion={reducedMotion}
                   arrivedByMorph={morph.arrivedByMorph}
                   navigationSpeed={navigationSpeed}
-                  fitViewToken={combinedFitToken}
+                  fitViewToken={combinedFitToken + roomFitToken}
                   heldCamera={heldCameras.hex ?? null}
                   onFreeCameraMove={onFreeCameraMove}
                 />
@@ -290,9 +303,9 @@ export function TopologyMapRenderer({
             arrivingDocuments={arrivingDocuments}
             overviewFit={overviewFit}
             fitViewToken={combinedFitToken}
+            roomFitToken={roomFitToken}
             heldCamera={heldMapCamera}
             onFreeCameraMove={onFreeCameraMove}
-            growthReplayToken={growthReplayToken}
             onGrowthReplayingChange={setGrowthReplaying}
             spotlightFitToken={spotlightFitToken + constellationFitToken}
             constellationFocusId={routedConstellation?.id ?? null}
@@ -318,8 +331,12 @@ export function TopologyMapRenderer({
             onContextMenuPane={canCreateNode ? () => openCreateNode() : undefined}
             minimal={localGraphRoot !== null}
             agentFocusNodeId={agentFocusNodeId}
+            agentMarksFolder={gitVaultPath}
+            agentTagWords={agentTagWords}
             spotlightIds={mapLensIds}
             lensMarks={neural ? null : lensMarks}
+            lensOpen={!neural && lensOpen}
+            keysBlocked={keysBlocked}
             lensSelectedId={neural ? null : lensSelectedId}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}
@@ -340,7 +357,7 @@ export function TopologyMapRenderer({
             trailHoverNodeIdRef={footprintBrushNodeIdRef}
             panelHoverNodeIdRef={panelHoverNodeIdRef}
             tierReveal={audiencePlain ? PLAIN_TIER_REVEAL : undefined}
-            overlayOpen={!createNodeOpen && ontologySearchOpen}
+            overlayOpen={ontologySearchOpen}
             glyphSet={glyphSet}
             canvasBackground={canvasBackground}
             view3d={neural}
@@ -350,7 +367,7 @@ export function TopologyMapRenderer({
             domeLightLegend={flatKeySlot ? createPortal(
               <TopologyNeuralLegend
                 evidence={mapEvidence}
-                nodeIds={nodes.map((node) => node.id)}
+                nodes={nodes}
                 concepts={ontologyInsight?.nodes}
                 focused={canvasSelectedSlug !== null}
                 indirect={neuralIndirect}
@@ -376,7 +393,7 @@ export function TopologyMapRenderer({
         />
       ) : null}
       {flatKeySlot && morph.surface === "map" && !morph.overlay && !neural
-        ? createPortal(<TopologyFlatKey evidence={mapEvidence} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} />, flatKeySlot)
+        ? createPortal(<TopologyFlatKey evidence={mapEvidence} nodes={nodes} concepts={ontologyInsight?.nodes} selected={canvasSelectedSlug !== null} lineKinds={flatLineKinds} links={flatLinks} agentMarksFolder={gitVaultPath} />, flatKeySlot)
         : null}
       {hexBoard && hexFailed ? (
         <p
