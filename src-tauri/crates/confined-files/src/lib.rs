@@ -56,6 +56,7 @@ mod source_probes;
 mod source_snapshot;
 mod stable_read;
 mod stored_format;
+mod stored_record;
 mod temporary_name;
 mod vault_root;
 mod vault_sidecar;
@@ -116,6 +117,7 @@ pub use stable_read::{
     FileEnds, FileHash, FileSnapshot, FileStamp, HashedIf, MAX_ATTEMPTS, StableReadError,
 };
 pub use stored_format::{FormatStanding, format_standing, reads_as_newer, written_by_newer_atlas};
+pub use stored_record::{Kept, StoredError, StoredRecord, read_stored, replace_stored};
 pub use temporary_name::{
     atomic_temporary_name, create_temporary_name, is_atlas_temporary, next_atomic_temporary_name,
     next_create_temporary_name, next_unguessable_temporary_name,

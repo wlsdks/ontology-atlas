@@ -37,6 +37,14 @@ pub fn perform<T>(
     act()
 }
 
+/// Runs `act`, which reads `path`, unless a test keeps that file from being read
+/// ([`FaultRun::unreadable`]). A read changes nothing, so it is counted by no other fault.
+#[cfg(not(feature = "test-hooks"))]
+#[inline]
+pub fn perform_read<T>(_path: &Path, act: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+    act()
+}
+
 /// Writes all of `bytes`, as two operations in a test build: a full disk or a crash leaves the first
 /// half of a write as easily as none of it.
 pub fn write_whole(file: &mut File, bytes: &[u8], path: &Path) -> io::Result<()> {
@@ -61,7 +69,7 @@ pub fn flush(path: &Path, act: impl FnOnce() -> io::Result<()>) -> io::Result<()
 }
 
 #[cfg(feature = "test-hooks")]
-pub use planted::{Fault, FaultRun, perform};
+pub use planted::{Fault, FaultRun, perform, perform_read};
 
 #[cfg(feature = "test-hooks")]
 mod planted {
@@ -85,6 +93,8 @@ mod planted {
         Fails,
         /// The disk is full from here on: every operation that takes space fails.
         DiskFull,
+        /// Every read fails and every change works, as while another program holds the file.
+        Unreadable,
         /// Another program runs just before this operation.
         Meanwhile(Box<dyn FnOnce() + Send>),
     }
@@ -171,6 +181,12 @@ mod planted {
                 .and_then(|run| run.reached.clone())
         }
 
+        /// Every read of `path`, or of a file below it, fails until this is dropped. Asked of the
+        /// reader and not of the disk, so it holds for root and on Windows, where a mode does not.
+        pub fn unreadable(path: &Path) -> Self {
+            Self::under(path, 0, Fault::Unreadable)
+        }
+
         /// Counts below `folder` and never meets a fault, so a test's own setup flushes nothing to the
         /// disk. A fault planted later over the same folder is met instead.
         pub fn unharmed(folder: &Path) -> Self {
@@ -180,7 +196,9 @@ mod planted {
         /// Whether a fault is planted over `path`, for work that must then keep one order.
         pub fn watches(path: &Path) -> bool {
             let path = plain(path);
-            runs().iter().any(|run| path.starts_with(&run.folder))
+            runs().iter().any(|run| {
+                !matches!(run.fault, Some(Fault::Unreadable)) && path.starts_with(&run.folder)
+            })
         }
     }
 
@@ -199,6 +217,17 @@ mod planted {
         io::Error::other(text.to_string())
     }
 
+    pub fn perform_read<T>(path: &Path, act: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        let path = plain(path);
+        let is_unreadable = runs().iter().any(|run| {
+            matches!(run.fault, Some(Fault::Unreadable)) && path.starts_with(&run.folder)
+        });
+        if is_unreadable {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        act()
+    }
+
     /// Runs `act`, unless a test has planted a fault at this operation.
     pub fn perform<T>(
         operation: Operation,
@@ -212,6 +241,7 @@ mod planted {
             let innermost = runs
                 .iter_mut()
                 .rev()
+                .filter(|run| !matches!(run.fault, Some(Fault::Unreadable)))
                 .find(|run| path.starts_with(&run.folder));
             if let Some(run) = innermost {
                 let number = run.seen;
