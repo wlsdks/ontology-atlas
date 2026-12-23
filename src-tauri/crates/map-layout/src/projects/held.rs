@@ -22,9 +22,9 @@ use crate::stop::Stop;
 use crate::{Bounds, Cluster, FlatLayout, LayoutTokens, Pins, Point, direct_item_id};
 
 /// How far over a neighbour a new member may stand before it is moved: a separation ends so near.
-const MEMBER_SLACK: f64 = 1.0;
+pub(super) const MEMBER_SLACK: f64 = 1.0;
 /// Two elements of a fan stand at least this share of their pitch apart.
-const ELEMENT_APART: f64 = 0.8;
+pub(super) const ELEMENT_APART: f64 = 0.8;
 
 /// Places tried across the ground round a project for a new domain of it, on each axis.
 const TRIED_ACROSS: u32 = 40;

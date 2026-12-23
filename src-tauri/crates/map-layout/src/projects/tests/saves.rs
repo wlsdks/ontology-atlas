@@ -430,6 +430,79 @@ fn project_files_written_over_a_folder_move_none_of_its_domains() {
     }
 }
 
+/// What the page sends when `before` comes back after `less` was drawn: the places of what is still on
+/// the map, and as seeds those of what had left it.
+fn undone(before: &FlatLayout, less: &FlatLayout) -> Pins {
+    let mut pins = sent(less);
+    let had = before.positions.iter().chain(&before.item_at);
+    pins.seeds = (had.filter(|(id, _)| !pins.positions.contains_key(id)))
+        .cloned()
+        .collect();
+    pins
+}
+
+#[test]
+fn what_a_save_removed_comes_back_to_where_it_stood() {
+    for (n, sizes) in cases().iter().filter(|sizes| sizes.len() > 2).enumerate() {
+        let mut lot = Lot(n as u64);
+        let before_folder = Open::new(sizes, 3, n % 4 == 1).folder;
+        let before = drawn(&before_folder, None);
+        for edit in [Edit::LessDomain, Edit::LessCapability, Edit::LessElement] {
+            let mut open = Open::new(sizes, 3, n % 4 == 1);
+            open.edit(edit, lot.under(sizes.len()), &mut lot);
+            let less = saved(&before, &open.folder, "less");
+            let pins = undone(&before, &less);
+            drawn_over(
+                &before,
+                &pins,
+                &before_folder,
+                &format!("{n}: {edit:?} undone"),
+            );
+        }
+        let mut open = Open::new(sizes, 0, n % 4 == 1);
+        let gone = open.folder.model.grounds.remove(lot.under(sizes.len()));
+        open.folder.order.retain(|id| !gone.domain_ids.contains(id));
+        let model = &mut open.folder.model;
+        model.domains.retain(|d| !gone.domain_ids.contains(&d.id));
+        let own = |id: &String| gone.domain_ids.contains(id);
+        model.flows.retain(|f| !own(&f.a) && !own(&f.b));
+        let less = saved(&before, &open.folder, "a project less");
+        let pins = undone(&before, &less);
+        drawn_over(
+            &before,
+            &pins,
+            &before_folder,
+            &format!("{n}: a project undone"),
+        );
+    }
+}
+
+/// Another project took the place meanwhile: the one that comes back stands clear of it, whole.
+#[test]
+fn what_comes_back_to_a_taken_place_stands_elsewhere() {
+    let whole = folder(&[("a", 4, 3), ("b", 4, 3), ("c", 1, 2)]);
+    let before = drawn(&whole, None);
+    let less = folder(&[("a", 4, 3), ("c", 1, 2)]);
+    let mut pins = sent(&drawn(&less, Some(&sent(&before))));
+    pins.seeds = undone(&before, &drawn(&less, None)).seeds;
+    // The small project now stands on a domain of the one that left.
+    let at = places(&before);
+    let by = Point {
+        x: at["b/d0"].x - at["c/d0"].x,
+        y: at["b/d0"].y - at["c/d0"].y,
+    };
+    for (id, p) in &mut pins.positions {
+        if id == "c" || id.starts_with("c/") {
+            *p = shifted(*p, by);
+        }
+    }
+    let layout = drawn(&whole, Some(&pins));
+    let stands = places(&layout);
+    assert!((stands["b"].x - at["b"].x).hypot(stands["b"].y - at["b"].y) > 1.0);
+    let boxes = ["a", "b", "c"].map(|project| ground(&whole, &layout, project));
+    assert!(apart(boxes[1], boxes[0], 0.0) && apart(boxes[1], boxes[2], 0.0));
+}
+
 /// A new mark over the domains it holds stands among them, not beside the whole folder.
 #[test]
 fn a_project_written_over_domains_stands_among_them() {

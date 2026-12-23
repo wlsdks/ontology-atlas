@@ -34,6 +34,31 @@ function* itemsOf(model: DialModel, domainId: string): Generator<string> {
 const fanOf = (model: DialModel, itemId: string, domainId: string): readonly string[] =>
   itemId === directItemId(domainId) ? model.domainById.get(domainId)!.directElementIds : (model.capabilityById.get(itemId)?.elementIds ?? []);
 
+/** Every id the layout places. */
+function* conceptsOf(model: DialModel): Generator<string> {
+  for (const { id } of model.projects) yield id;
+  yield* model.orphanIds;
+  for (const { id } of model.domains) {
+    yield id;
+    for (const item of itemsOf(model, id)) {
+      yield item;
+      yield* fanOf(model, item, id);
+    }
+  }
+}
+
+/**
+ * Where the concepts no longer on the map last stood, so one that comes back, as an undone removal
+ * does, finds its place again until the folder is opened anew. The latest `GONE_MOST`. O(positions).
+ */
+const GONE_MOST = 4000;
+function placesOfTheGone(before: FlatGraphMemory | null, face: string, now: ReadonlyMap<string, Point>): ReadonlyMap<string, Point> {
+  if (before === null || before.face !== face) return new Map();
+  const left = [...before.positions].filter(([id]) => !now.has(id));
+  if (left.length === 0 && ![...before.gone.keys()].some((id) => now.has(id))) return before.gone;
+  return new Map([...before.gone].filter(([id]) => !now.has(id)).concat(left).slice(-GONE_MOST));
+}
+
 /** The project a domain stands in the ground of: a folder's only project has them all. */
 const projectOf = (model: DialModel, domainId: string): string | undefined =>
   model.projects.length > 1 ? model.projectOf.get(domainId) : model.projectId ?? undefined;
@@ -77,7 +102,8 @@ export function holdMainProject(folder: string | null, model: DialModel): DialMo
  *
  * In a folder of several projects, and in one whose only project stands off the middle since another
  * beside it left, every project and element keeps its place too, whatever is added and whichever
- * project a domain now belongs to. In any other folder a member that gained elements is a seed: it
+ * project a domain now belongs to; a concept that comes back is a seed at the place it last had, which
+ * the layout takes while it is clear. In any other folder a member that gained elements is a seed: it
  * stays while its larger fan still has the room, and a domain that grew over another moves off it, both
  * in the layout; and a domain more than half new starts its single re-run from where it stood.
  */
@@ -110,6 +136,10 @@ export function flatGraphPins(folder: string | null, model: DialModel, face: str
   // A picture with no domain left in place is fitted whole, its orphans with it.
   const orphans = model.orphanIds.filter((id) => memory.orphans.has(id));
   if (positions.size > 0) for (const id of orphans) positions.set(id, memory.positions.get(id)!);
+  if (allStay && memory.gone.size > 0) for (const id of conceptsOf(model)) {
+    const at = positions.has(id) ? undefined : memory.gone.get(id);
+    if (at) seeds.set(id, at);
+  }
   const unchanged = model.domains.every((d) => memory.signatureByDomain.get(d.id) === domainSignature(model, d.id)) && orphans.length === model.orphanIds.length && orphans.length === memory.orphans.size;
   return { positions, seeds, compactTitles: memory.compactTitles, fittedAt: unchanged ? memory.fittedAt : null };
 }
@@ -128,6 +158,7 @@ function rememberFlatGraph(model: DialModel, layout: FlatGraphLayout, face: stri
   remembered = {
     face,
     positions,
+    gone: placesOfTheGone(remembered, face, positions),
     compactTitles: layout.compactTitles,
     fittedAt: (layout as FittedLayout).fittedAt ?? null,
     orphans: new Set(layout.orphanIds),

@@ -199,6 +199,8 @@ export interface FlatGraphMemory {
   /** The font family the titles were measured in; a layout fitted to one face never pins another. */
   face: string;
   positions: ReadonlyMap<string, Point>;
+  /** Where concepts that have left the map since the folder was opened last stood, the latest left last. */
+  gone: ReadonlyMap<string, Point>;
   compactTitles: boolean;
   signatureByDomain: ReadonlyMap<string, string>;
   /** The project each domain was in, none left out. */

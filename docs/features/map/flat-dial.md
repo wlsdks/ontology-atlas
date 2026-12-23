@@ -199,7 +199,8 @@ ground, so whose a domain is reads from where it stands:
   stays where it is: the line to its mark says whose it is until the folder is opened again, which
   arranges it. A capability that changes domain goes to its new one. A project taken out fades where
   it stood. The room a removed concept leaves stays empty until the folder is opened again, when
-  everything is placed anew.
+  everything is placed anew; undoing the removal before then puts the concept back in that place
+  while it is still clear, a project or a domain as a whole. The map remembers the last 4,000 it lost.
 - **What may overlap then.** Names keep their size on screen, so when a save makes the open map
   show smaller, fewer of them have a clear place, and the channel between two projects looks
   narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.

@@ -189,6 +189,35 @@ describe("a project that comes, goes or changes beside the others", () => {
     }
   });
 
+  it("puts a project, a domain and a capability back where they stood when a removal is undone", () => {
+    const whole = { shop: [6, 5, 4], ops: [3, 3, 3], desk: [2, 2] };
+    for (const [what, less] of [
+      ["a project", { shop: [6, 5, 4], desk: [2, 2] }],
+      ["the main project", { ops: [3, 3, 3], desk: [2, 2] }],
+      ["all but one", { shop: [6, 5, 4] }],
+      ["a domain", { shop: [6, 5], ops: [3, 3, 3], desk: [2, 2] }],
+      ["capabilities", { shop: [6, 2, 4], ops: [3, 3, 3], desk: [2, 2] }],
+    ] as [string, Record<string, number[]>][]) {
+      const before = open(folderOf(whole));
+      save(folderOf(less));
+      // Another concept saved meanwhile takes nothing of it, and a second undo finds it too.
+      save(folderOf(less, { nodes: [{ id: "stray", label: "stray", kind: "capability" }] }));
+      const after = save(folderOf(whole));
+      expect(movedIn(before.layout, after.layout), what).toEqual([]);
+      save(folderOf(less));
+      expect(movedIn(before.layout, save(folderOf(whole)).layout), `${what} again`).toEqual([]);
+    }
+  });
+
+  it("forgets where a removed project stood once the folder is opened again", () => {
+    open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
+    save(folderOf({ shop: [6, 5, 4] }));
+    const anew = open(folderOf({ shop: [6, 5, 4] }));
+    const pins = flatGraphPins(FOLDER, folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }), FACE)!;
+    expect(anew.layout.positions.has("ops")).toBe(false);
+    expect([...pins.seeds.keys()]).toEqual([]);
+  });
+
   it("keeps the places of a project whose id changes", () => {
     const before = open(folderOf({ shop: [6, 5, 4], ops: [3, 3, 3] }));
     const nodes = [...before.model.about.graph.nodes].map((node) => (node.id === "ops" ? { ...node, id: "desk" } : node));

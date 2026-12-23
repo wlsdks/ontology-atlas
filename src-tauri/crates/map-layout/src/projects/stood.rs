@@ -1,16 +1,18 @@
-//! What a save does to the places a session showed before anything is laid out: a project written
-//! over domains already on the map gets its mark among them, so none of them moves for it.
+//! What a save does to the places a session showed before anything is laid out: a concept that comes
+//! back takes the place it had while that is still clear, and a project written over domains already
+//! on the map gets its mark among them, so none of them moves for it.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 
 use super::arrange::{joined, moved, shown_in};
-use super::held::grown_by;
+use super::held::{ELEMENT_APART, MEMBER_SLACK, grown_by};
 use super::walls::Walls;
 use super::{Grounds, ORIGIN, Part, shifted};
 use crate::cluster::reach_with;
 use crate::fit::FitFrame;
 use crate::room::{least_move, leaves_wall_at};
+use crate::seed::hypot;
 use crate::{Bounds, Domain, Pins, Point, direct_item_id};
 
 /// Side of the cells what stands is filed by, as a share of the clearance round a domain.
@@ -72,10 +74,111 @@ impl<'a> Standing<'a> {
         own.into_iter().chain(items).collect()
     }
 
+    /// Whether nothing that stands is drawn under any of `discs`. O(what is near them).
+    fn clear(&self, discs: &[(Point, f64)]) -> bool {
+        discs.iter().all(|&(at, r)| {
+            let near = self.walls.near(round((at, r)));
+            let mut near = near.iter().filter_map(|&(k, _)| self.discs.get(k));
+            at.x.is_finite()
+                && at.y.is_finite()
+                && near.all(|&(other, of)| {
+                    hypot(other.x - at.x, other.y - at.y) >= r + of - MEMBER_SLACK
+                })
+        })
+    }
+
     fn stand(&mut self, discs: &[(Point, f64)]) {
         for &disc in discs {
             self.walls.file(self.discs.len(), round(disc));
             self.discs.push(disc);
+        }
+    }
+
+    /// Takes the places `from` has for `ids`, which draw `discs`, when all of them are clear.
+    fn take_back(
+        &mut self,
+        ids: impl Iterator<Item = &'a String>,
+        discs: &[(Point, f64)],
+        from: &HashMap<String, Point>,
+    ) {
+        if discs.is_empty() || !self.clear(discs) {
+            return;
+        }
+        self.stand(discs);
+        self.at
+            .extend(ids.filter_map(|id| Some((id.clone(), *from.get(id)?))));
+    }
+
+    /// The concepts of `part` a save brought back stand where `from` says they stood, while nothing
+    /// has taken the place: a project and a domain as a whole, or not at all.
+    fn bring_back(&mut self, part: &'a Part<'a>, mark: Option<f64>, from: &HashMap<String, Point>) {
+        let project = part.ground.project_id.as_ref();
+        let mark_disc = (project.and_then(|id| from.get(id)).zip(mark)).map(|(&at, r)| (at, r));
+        let known = part
+            .held
+            .iter()
+            .chain(project)
+            .any(|id| self.at.contains_key(id));
+        if !known {
+            let mut discs: Vec<(Point, f64)> = mark_disc.into_iter().collect();
+            for domain in &part.model.domains {
+                discs.extend(self.discs_of(domain, from));
+            }
+            self.take_back(part.held.iter().chain(project), &discs, from);
+            return;
+        }
+        if let Some(disc) = mark_disc {
+            self.take_back(project.into_iter(), &[disc], from);
+        }
+        for domain in &part.model.domains {
+            let members = self.members(domain);
+            let elements = |member: &Member<'a>| member.1.iter();
+            if !self.at.contains_key(&domain.id) {
+                let discs = self.discs_of(domain, from);
+                if from.contains_key(&domain.id) {
+                    let ids = std::iter::once(&domain.id)
+                        .chain(&domain.capability_ids)
+                        .chain(members.iter().flat_map(elements));
+                    self.take_back(ids, &discs, from);
+                    self.take_direct(domain, from);
+                }
+                continue;
+            }
+            for member in &members {
+                let id = member.0.as_ref();
+                if self.at.contains_key(id) {
+                    self.take_elements(member, from);
+                } else if let Some(disc) = self.disc_of(member, from) {
+                    let own = domain.capability_ids.iter().filter(|one| *one == id);
+                    self.take_back(own.chain(elements(member)), &[disc], from);
+                    self.take_direct(domain, from);
+                }
+            }
+        }
+    }
+
+    /// A domain's elements outside any capability stand round an item no list of concepts names.
+    fn take_direct(&mut self, domain: &Domain, from: &HashMap<String, Point>) {
+        let id = direct_item_id(&domain.id);
+        let first = domain.direct_element_ids.first();
+        if first.is_some_and(|element| self.at.contains_key(element))
+            && let Some(&at) = from.get(&id)
+        {
+            self.at.entry(id).or_insert(at);
+        }
+    }
+
+    /// Elements back in the fan of an item that stayed, each unless another has its place.
+    fn take_elements(&mut self, member: &Member<'_>, from: &HashMap<String, Point>) {
+        let apart = self.grounds.input.tokens.element_pitch * ELEMENT_APART;
+        for id in member.1 {
+            let Some(&at) = from.get(id).filter(|_| !self.at.contains_key(id)) else {
+                continue;
+            };
+            let mut held = member.1.iter().filter_map(|other| self.at.get(other));
+            if held.all(|p| hypot(p.x - at.x, p.y - at.y) >= apart) {
+                self.at.insert(id.clone(), at);
+            }
         }
     }
 
@@ -108,8 +211,9 @@ impl<'a> Standing<'a> {
     }
 }
 
-/// The pins a folder is laid out from: `pins`, with a place for the mark of each new project whose domains were on the map. The pins
-/// themselves where there is none. O(concepts + new marks · `seat_mark`).
+/// The pins a folder is laid out from: `pins`, with what the save brought back (its seeds) where it
+/// stood and a place for the mark of each new project whose domains were on the map. The pins
+/// themselves where a save did neither. O(concepts + new marks · `seat_mark`).
 pub(super) fn stood<'p>(
     grounds: &Grounds<'_>,
     pins: &'p Pins,
@@ -120,7 +224,7 @@ pub(super) fn stood<'p>(
         let mark = part.ground.project_id.as_ref();
         mark.is_some_and(|id| !known(id)) && part.ground.domain_ids.iter().any(known)
     };
-    if !grounds.parts.iter().any(unmarked) {
+    if pins.seeds.is_empty() && !grounds.parts.iter().any(unmarked) {
         return Cow::Borrowed(pins);
     }
     let tokens = grounds.input.tokens;
@@ -166,6 +270,17 @@ pub(super) fn stood<'p>(
             now.stand(&[(at, tokens.orphan_pitch / 2.0)]);
         }
     }
+    if !pins.seeds.is_empty() {
+        for part in grounds.parts {
+            now.bring_back(part, mark_of(part).map(|(_, r)| r), &pins.seeds);
+        }
+        for id in &grounds.input.model.orphan_ids {
+            if let Some(&at) = pins.seeds.get(id).filter(|_| !now.at.contains_key(id)) {
+                let disc = (at, tokens.orphan_pitch / 2.0);
+                now.take_back(std::iter::once(id), &[disc], &pins.seeds);
+            }
+        }
+    }
     let new: Vec<&Part<'_>> = (grounds.parts.iter())
         .filter(|part| {
             let mark = part.ground.project_id.as_ref();
@@ -174,7 +289,7 @@ pub(super) fn stood<'p>(
         })
         .collect();
     if !new.is_empty() {
-        // Only a mark keeps off names, so they are filed apart from the discs.
+        // Only a mark keeps off names, so they are filed once every disc that comes back stands.
         for part in grounds.parts {
             let titled = part.ground.domain_ids.iter().filter_map(|id| {
                 let at = *now.at.get(id)?;
