@@ -76,7 +76,8 @@ step's own size, a bar that fills while Node.js arrives and only moves while npm
 reports no bytes, and a Stop. When it ends it starts the browser sign-in itself, so Install is
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
 sign-in landed, and opens the chat when it did. The card can open the sign-in page again, which
-takes the place of the one that waits, or cancel the sign-in. A person who leaves and comes back
+takes the place of the one that waits, or cancel the sign-in, which it says is ending until it has. A
+person who leaves during the install comes back to the step that runs, and during the sign-in
 finds the card still waiting; when that sign-in lands the page refreshes where it is. A card that finds
 the agent ready by reading the plan tells the page to look again, and no chat opens by itself. When
 `claude` gives no answer about the sign-in it is asked again before the sign-in counts as not
@@ -123,7 +124,7 @@ of the folder's path; on Windows and Linux it is a file in the folder.
 **Remove** is one row that names what Atlas holds of this agent: programs, a sign-in (a copied one
 included), or a file an earlier press left. It is not offered because a keychain is silent, when
 nothing else of Atlas's is there. Its press asks once, in a dialog whose first Enter or Space
-deletes nothing. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
+deletes nothing; the question names only what goes, so Node.js only when it is Atlas's own. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
 except past chats, then Claude Code, then Node.js. If the sign-in may still be stored it stops
 there and says so, and the reason stays on screen. macOS may ask for the password first: the press
 waits up to two minutes for it, and after two seconds the row says what it may be waiting for. It
@@ -135,7 +136,7 @@ the folder by its last two names; while any agent is being installed it deletes 
 that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
 sign-in started, and no install, chat or sign-in begins until it is over
 (`src-tauri/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
-place until the person leaves the agent. Deleting the app deletes none of this, except on Windows
+place until the person leaves the agent, and the connection check made before it goes. Deleting the app deletes none of this, except on Windows
 when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
@@ -210,7 +211,7 @@ The latest figures per agent live in memory (`src/entities/agent-usage/`) and
 change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
-- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in: the app runs Claude Code's own `auth login --claudeai` for its folder and the person signs in in their browser; Codex keeps the terminal hint, because its folder links the terminal's login file. Before a Claude session the app copies the terminal's login, including one kept in a terminal profile folder (`~/Library/Application Support/orca/claude-profiles/<id>/home`); the most recently refreshed login wins.
+- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in: the app runs Claude Code's own `auth login --claudeai` for its folder and the person signs in in their browser, or presses Cancel sign-in; when the terminal has no sign-in either, the hint says so and names Sign in alone. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file. Before a Claude session the app copies the terminal's login, including one kept in a terminal profile folder (`~/Library/Application Support/orca/claude-profiles/<id>/home`); the most recently refreshed login wins.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains

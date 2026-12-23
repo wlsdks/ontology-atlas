@@ -162,8 +162,11 @@ Under it stand one sentence and one press, by where the first map stands:
 
 - an agent is ready: **Build the map** sends the first-map request at once, and the line below says
   what leaves the computer and where the map is saved;
-- none is ready: **Set up Claude** opens the conversation's setup, and the request can be copied for an
-  agent in a terminal;
+- none is ready: **Set up Claude** opens the conversation's setup with its sheet, and the request can
+  be copied for an agent in a terminal;
+- Claude is being installed or waits for the browser sign-in and the conversation is shut: the screen
+  says which, and **Show the setup** opens the conversation; a setup started in another window, or
+  before a reload, is not known here;
 - it is building: the folder of the file being read is the bright one with the file's name, folders
   already read stay brighter, and **Stop** ends it. A visit to another screen changes none of this;
 - it waits for an answer, was stopped, or ended without a map: the screen says which, with the way on.
