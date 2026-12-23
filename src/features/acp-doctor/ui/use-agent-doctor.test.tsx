@@ -179,6 +179,8 @@ describe('a sign-in started from the check', () => {
     fireEvent.click(cancel);
     expect(cancel).toBeDisabled();
     expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stopping);
+    expect(screen.getByTestId('agent-doctor-fix-login').textContent).toBe(ko.acpChat.doctor.signIn);
+    expect(screen.getByTestId('agent-doctor-fix-login')).toBeDisabled();
     expect(stopSignIn).toHaveBeenCalledOnce();
     await act(async () => end());
     expect(screen.queryByTestId('agent-doctor-cancel-sign-in')).toBeNull();

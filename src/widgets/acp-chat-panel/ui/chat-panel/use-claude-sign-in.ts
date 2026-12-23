@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { signInHolder, type SignInHolder, type useAgentDoctor } from '@/features/acp-doctor';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -17,9 +17,11 @@ export interface ClaudeSignIn {
 }
 
 /** Signs in to Claude from the error card, then tries again by itself while the card still asks for a sign-in. */
-export function useClaudeSignIn({ needed, doctor, retry }: {
+export function useClaudeSignIn({ needed, doctor, pressRef, retry }: {
   needed: boolean;
   doctor: Pick<ReturnType<typeof useAgentDoctor>, 'signIn' | 'signingIn' | 'cancelSignIn' | 'endingSignIn' | 'scanning' | 'reconnecting'>;
+  /** Where the connection check on the card finds this press, so its Sign in goes on by itself too. */
+  pressRef: RefObject<(() => void) | null>;
   retry: () => void;
 }): ClaudeSignIn | null {
   const [failed, setFailed] = useState(false);
@@ -47,6 +49,9 @@ export function useClaudeSignIn({ needed, doctor, retry }: {
       if (live.current.needed) live.current.retry();
     });
   }, [live, cancelSignIn]);
+  useEffect(() => {
+    pressRef.current = needed ? press : null;
+  }, [needed, press, pressRef]);
   const cancel = useCallback(() => void cancelSignIn(), [cancelSignIn]);
   return needed ? { press, running: doctor.signingIn, cancel, ending: doctor.endingSignIn, failed, tryAgain, startingAgain } : null;
 }

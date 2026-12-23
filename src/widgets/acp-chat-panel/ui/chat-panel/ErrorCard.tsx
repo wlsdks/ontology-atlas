@@ -53,14 +53,15 @@ export function ErrorCard({
   const [pointerOnCard, setPointerOnCard] = useState(false);
   const [focusOnCard, setFocusOnCard] = useState(false);
   const signInHolder = useSignInHolder(runtimeId, claudeSignIn !== null, pointerOnCard || focusOnCard);
-  const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, failedAgain, begun });
+  const signingIn = claudeSignIn?.running === true;
+  const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, signingIn, failedAgain, begun });
   const retryChip = (
     <Chip
       key="retry"
       size="lg"
       tone="accent"
       data-testid="acp-chat-error-retry"
-      disabled={retryDisabled || claudeSignIn?.startingAgain}
+      disabled={retryDisabled || signingIn || claudeSignIn?.startingAgain}
       onClick={onRetry}
       className={RETRY_CHIP_CLASS}
     >
@@ -79,7 +80,7 @@ export function ErrorCard({
       className={RETRY_CHIP_CLASS}
     >
       <LogIn size={ICON_SIZE.md} aria-hidden />
-      {t(claudeSignIn.running ? 'doctor.signingIn' : 'trouble.auth.signIn')}
+      {t(claudeSignIn.running && !claudeSignIn.ending ? 'doctor.signingIn' : 'trouble.auth.signIn')}
     </Chip>
   ) : null;
   return (
@@ -114,9 +115,9 @@ export function ErrorCard({
           ) : signInHolder === 'atlas' ? [signInChip, retryChip] : [retryChip, signInChip]}
           {claudeSignIn?.running ? <CancelSignIn ending={claudeSignIn.ending} onCancel={claudeSignIn.cancel} /> : null}
 
-          {showDoctor ? doctor.scanButton : null}
+          {showDoctor && !signingIn ? doctor.scanButton : null}
         </div>
-        {showDoctor && doctor.resetNote ? (
+        {showDoctor && !signingIn && doctor.resetNote ? (
           <p data-testid="agent-doctor-reset-note" className="break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
             {doctor.resetNote}
           </p>
@@ -125,7 +126,7 @@ export function ErrorCard({
           <p role="status" data-testid="acp-chat-sign-in-failed" className="text-label leading-prose text-[color:var(--color-text-secondary)]">
             {t('trouble.auth.signInFailed')}
           </p>
-        ) : showDoctor && !claudeSignIn?.running ? <div className="min-w-0">{doctor.result}</div> : null}
+        ) : signingIn ? (claudeSignIn.ending ? null : <SignInWaiting />) : showDoctor ? <div className="min-w-0">{doctor.result}</div> : null}
         <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
           {trouble?.kind === 'auth' && authRepair.command ? (
             <p
@@ -168,5 +169,14 @@ function CancelSignIn({ ending, onCancel }: { ending: boolean; onCancel: () => v
       <X size={ICON_SIZE.md} aria-hidden />
       {t(ending ? 'stopping' : 'stop')}
     </Chip>
+  );
+}
+
+function SignInWaiting() {
+  const t = useTranslations('agentSetup.signIn');
+  return (
+    <p role="status" data-testid="acp-chat-sign-in-waiting" className="text-label leading-prose text-[color:var(--color-text-secondary)]">
+      {t('waiting')}
+    </p>
   );
 }

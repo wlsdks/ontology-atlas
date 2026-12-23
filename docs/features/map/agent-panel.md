@@ -265,7 +265,9 @@ allowance away at once.
   made in Atlas, or none, **Sign in to Claude** comes first, and Try again follows by itself once the browser
   sign-in worked; for the terminal's, or until the app knows, **Try again** comes first. Both are always
   there, and they change places only while neither the pointer nor the focus is on the card. While the
-  browser page waits no chat can use the terminal's sign-in, so the card adds **Cancel sign-in**, and Try
-  again ends the waiting sign-in before it starts. A cancel is no failure, and nothing but a press ends one.
+  browser page waits no chat can use the terminal's sign-in, so **Cancel sign-in** is then the one press on
+  the card that does anything, and a line says that the chat goes on by itself after the sign-in. A Try again
+  on a card whose sign-in waits on another screen ends that one first. A cancel is no failure, and nothing but
+  a press ends one.
 
 - Direct model responses with invalid JSON roots or malformed message/tool blocks end the turn as failed with an `invalid-provider-response` structure diagnostic. The diagnostic contains no response-body excerpt, no tool call from that malformed response executes, and the existing retry flow remains available. Local compatible endpoints share the same boundary; ACP uses its separate protocol.
