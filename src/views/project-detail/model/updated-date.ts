@@ -14,8 +14,8 @@ export function latestChangeMs(times: Iterable<string | Date | null | undefined>
 }
 
 /**
- * When something last changed, in words: `ageOf` for the last week, then the day ("11월 13일",
- * "Dec 9"), with the year only when it is not this year's.
+ * When something last changed, in words: `ageOf` for the last week, then the day ("Dec 9"),
+ * with the year only when it is not this year's.
  */
 export function changedWords(atMs: number, locale: string, nowMs: number, ageOf: (days: number) => string): string {
   const days = Math.max(0, calendarDaysBetween(atMs, nowMs));

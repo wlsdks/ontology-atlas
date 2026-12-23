@@ -37,7 +37,7 @@
     "stateBackToWorkspace": "プロジェクト一覧",
     "stateBackToMap": "マップを開く",
     "documentTitleSuffix": "Ontology Atlas",
-    "heroUpdatedAt": "最終変更 {date}",
+    "heroUpdatedAt": "最終変更{date}",
     "inlineNameAria": "プロジェクト名",
     "inlineDescriptionAria": "プロジェクトの説明",
     "inlineDescriptionPlaceholder": "このプロジェクトを一段落で説明してください",
