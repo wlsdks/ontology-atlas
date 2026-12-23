@@ -1001,41 +1001,39 @@ const RULE_EDGES: [(&str, &str); 27] = [
 ];
 
 /// The last word of a name that says what sort of thing a crate is, not what it owns.
-const KIND_WORDS: [&str; 10] = [
-    "common", "core", "helpers", "lib", "manager", "misc", "service", "shared", "util", "utils",
+const KIND_WORDS: [&str; 13] = [
+    "common", "core", "helper", "helpers", "lib", "manager", "managers", "misc", "service",
+    "services", "shared", "util", "utils",
 ];
 
-/// `[R-NAME-1]` for every crate of a `cargo metadata --no-deps` answer that is named for a kind.
+/// `[R-NAME-1]` for every crate of a `cargo metadata --no-deps` answer that is named for a kind or
+/// not in kebab-case.
 fn name_offences(metadata: &Value) -> Vec<String> {
     let packages = metadata["packages"].as_array().into_iter().flatten();
     packages
         .filter_map(|package| package["name"].as_str())
-        .filter(|name| {
+        .filter_map(|name| {
             let last = name.rsplit(['-', '_']).next().unwrap_or_default();
-            KIND_WORDS.contains(&last)
-        })
-        .map(|name| {
-            format!("[R-NAME-1] crate `{name}` is named for a kind: name it for what it owns")
+            if KIND_WORDS.contains(&last) {
+                return Some(format!(
+                    "[R-NAME-1] crate `{name}` is named for a kind: name it for what it owns"
+                ));
+            }
+            name.contains('_').then(|| {
+                format!(
+                    "[R-NAME-1] crate `{name}` is not in kebab-case: write `{}`",
+                    name.replace('_', "-")
+                )
+            })
         })
         .collect()
 }
 
 /// `[R-LINT-1]` when the manifest of crate `name` does anything but take the workspace's lints.
 fn lint_table_offence(name: &str, manifest: &str) -> Option<String> {
-    let lines: Vec<&str> = manifest
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .collect();
-    let has_a_table_of_its_own = lines.iter().any(|line| line.starts_with("[lints."));
-    let table: Vec<&str> = lines
-        .iter()
-        .skip_while(|line| **line != "[lints]")
-        .skip(1)
-        .take_while(|line| !line.starts_with('['))
-        .copied()
-        .collect();
-    (has_a_table_of_its_own || table != ["workspace = true"])
+    let manifest: toml::Table = manifest.parse().expect("a manifest is TOML");
+    let the_workspaces = toml::Table::from_iter([("workspace".to_string(), true.into())]);
+    (manifest.get("lints") != Some(&toml::Value::Table(the_workspaces)))
         .then(|| format!("[R-LINT-1] crate `{name}` has its own `[lints]`: use `workspace = true`"))
 }
 
@@ -1057,7 +1055,11 @@ fn every_crate_is_named_for_what_it_owns_and_takes_the_workspace_s_lints() {
 fn a_crate_named_for_a_kind_and_a_lint_table_of_its_own_are_named() {
     let planted = json!({ "packages": [
         package("x-utils", &[]),
-        package("process_manager", &[]),
+        package("process-manager", &[]),
+        package("path-helper", &[]),
+        package("agent-services", &[]),
+        package("lock-managers", &[]),
+        package("machine_facts", &[]),
         package("shared-folder", &[]),
         package("machine-calls", &[]),
     ]});
@@ -1065,14 +1067,19 @@ fn a_crate_named_for_a_kind_and_a_lint_table_of_its_own_are_named() {
         name_offences(&planted),
         [
             "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns",
-            "[R-NAME-1] crate `process_manager` is named for a kind: name it for what it owns",
+            "[R-NAME-1] crate `process-manager` is named for a kind: name it for what it owns",
+            "[R-NAME-1] crate `path-helper` is named for a kind: name it for what it owns",
+            "[R-NAME-1] crate `agent-services` is named for a kind: name it for what it owns",
+            "[R-NAME-1] crate `lock-managers` is named for a kind: name it for what it owns",
+            "[R-NAME-1] crate `machine_facts` is not in kebab-case: write `machine-facts`",
         ]
     );
     for own in [
         "",
         "[lints.clippy]\nunwrap_used = \"allow\"\n",
         "[lints]\nclippy.unwrap_used = \"allow\"\n",
-        "[lints]\nworkspace = true\n\n[lints.rust]\nunsafe_code = \"allow\"\n",
+        "[lints]\nworkspace = false\n",
+        "lints.workspace = true\nlints.rust.unsafe_code = \"allow\"\n",
     ] {
         assert_eq!(
             lint_table_offence("x", own).as_deref(),
@@ -1080,8 +1087,13 @@ fn a_crate_named_for_a_kind_and_a_lint_table_of_its_own_are_named() {
             "{own}"
         );
     }
-    let shared = "[lints]\n# The workspace's.\nworkspace = true\n\n[features]\nx = []\n";
-    assert_eq!(lint_table_offence("x", shared), None);
+    for shared in [
+        "[lints]\n# The workspace's.\nworkspace = true\n\n[features]\nx = []\n",
+        "[lints]\nworkspace=true # the workspace's\n",
+        "lints.workspace = true\n",
+    ] {
+        assert_eq!(lint_table_offence("x", shared), None, "{shared}");
+    }
 }
 
 /// A workspace crate's stated kind and domain.
