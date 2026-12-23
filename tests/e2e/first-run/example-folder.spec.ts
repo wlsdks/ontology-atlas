@@ -91,8 +91,9 @@ test('Back leaves the example for the start screen, from the map and from anothe
   await expect(page.getByTestId('door-example')).toBeVisible();
   await page.getByTestId('door-example-open').click();
   await page.getByTestId('app-nav-rail-item-projects').click();
+  await expect(page).toHaveURL(/\/en\/project/);
   await page.goBack();
-  await expect(page.getByTestId('vault-switch-chip')).toBeVisible();
+  await expect(page.getByTestId('ontology-map-canvas')).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId('door-example')).toBeVisible();
 });
