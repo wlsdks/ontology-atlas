@@ -144,6 +144,8 @@ programs:
     checks: []
   - command: node scripts/ci/prepush-times-record.mjs
     checks: []
+  - command: node scripts/ci/program-inputs.mjs
+    checks: []
   - command: node scripts/ci/prune-superseded-caches.mjs
     checks: []
   - command: node scripts/ci/quarantine.mjs check-expiry

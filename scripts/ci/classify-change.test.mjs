@@ -1002,7 +1002,7 @@ test('every lane that lays the map out takes the layout program from one job by 
   assert.match(builder, /^ {4}name: Layout program$/m);
   assert.match(builder, /USED: \$\{\{ needs\.plan\.outputs\.layout_program == 'true' \}\}/);
   // Dating the program after the lane's checkout is sound only while the key names every input.
-  assert.match(step(builder, 'Name what the program is built from'), /node scripts\/packaging\/build-site-data\.mjs --inputs-digest/);
+  assert.match(step(builder, 'Name what the program is built from'), /node scripts\/ci\/program-inputs\.mjs digest --program=site-data/);
   const restore = step(builder, 'Restore the built layout program');
   assert.match(restore, /key: site-data-\$\{\{ runner\.os \}\}-\$\{\{ runner\.arch \}\}-\$\{\{ steps\.inputs\.outputs\.digest \}\}$/m);
   assert.doesNotMatch(restore, /restore-keys/, 'a near key would hand the lane a program of other sources');

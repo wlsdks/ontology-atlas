@@ -56,8 +56,8 @@ jobs:
   freshness:
     name: Vault freshness check
     runs-on: ubuntu-latest
-    # budget: 30s when main's `site-data` program is restored; 180s when it is built (the layout
-    # program job's 150 s on a miss, plus this job's own 30 s)
+    # budget: 30s when the `site-data` program is restored; 240s when it is built (the layout
+    # program job's 210 s on a miss, plus this job's own 30 s)
     timeout-minutes: 10
     if: ${{ github.event.pull_request != null && github.event.pull_request.draft == false && !startsWith(github.head_ref, 'train/') && !contains(github.event.pull_request.labels.*.name, 'landing-queue') }}
     steps:
@@ -73,32 +73,51 @@ jobs:
           node-version: 24
 
       # The validator is the app's Rust code in the `site-data` program. The key is the digest of
-      # every file it is built from, so an exact hit is the program these sources build; main's
-      # layout program job saves it and a pull request restores it.
+      # everything that reaches it, so an exact hit is the program these sources build. The `Layout
+      # program` job (`checks.yml`) saves both entries, main's and this pull request's own; the paths
+      # and keys are the ones it saves, since GitHub finds an entry only by both.
       - name: Name what the program is built from
         id: inputs
-        run: echo "digest=$(node scripts/packaging/build-site-data.mjs --inputs-digest)" >> "$GITHUB_OUTPUT"
+        run: |
+          digest="$(node scripts/ci/program-inputs.mjs digest --program=site-data)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Restore the built site-data program
         id: program
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: src-tauri/target/local/site-data
+          path: |
+            src-tauri/target/local/site-data
+            src-tauri/target/local/site-data.inputs
           key: site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
-      - name: Install the pinned Rust toolchain
+      - name: Restore the program this pull request built before
+        id: own-program
         if: steps.program.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            src-tauri/target/local/site-data
+            src-tauri/target/local/site-data.inputs
+          key: pull-request-site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
+
+      - name: Install the pinned Rust toolchain
+        if: steps.program.outputs.cache-hit != 'true' && steps.own-program.outputs.cache-hit != 'true'
         timeout-minutes: 3
         run: rustup toolchain install
 
       - name: Build the site-data program
-        if: steps.program.outputs.cache-hit != 'true'
-        run: node scripts/packaging/build-site-data.mjs
+        if: steps.program.outputs.cache-hit != 'true' && steps.own-program.outputs.cache-hit != 'true'
+        run: |
+          node scripts/packaging/build-site-data.mjs
+          node scripts/ci/program-inputs.mjs record --program=site-data
 
-      # A restored program is older than the checkout's files; touching it is what the build does.
-      - name: Mark the restored program current
-        if: steps.program.outputs.cache-hit == 'true'
-        run: chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
+      # A restored program is older than the checkout's files; touching it is what the build does, once
+      # the program is known to be of these sources.
+      - name: Mark the program of these sources current
+        run: |
+          node scripts/ci/program-inputs.mjs check --program=site-data
+          chmod +x src-tauri/target/local/site-data && touch src-tauri/target/local/site-data
 
       # No `pnpm install` — both scripts below only import node builtins +
       # scripts/lib, so the whole job stays install-free.

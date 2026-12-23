@@ -24,6 +24,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A test that passed is not run again until something it read changes](checks/a-pass-is-kept-until-its-input-changes.md): second run of one crate's tests 38 s, then 4 s; of one browser spec 23 s, then 3 s; of 51 browser specs 426 s, then 329 s (2026-12-19)
 - [A passed check prints one line, a failed one its cause](checks/a-passed-step-prints-one-line.md): a run that printed 1.3 MB prints 3.6 KB when one step fails (2026-12-19)
 - [A path CI cannot place is named before the push](checks/a-path-ci-cannot-place-is-named-before-the-push.md): not measured; it would have caught the one landing train this defect failed, with a test that runs in about 5 s (2026-12-21)
+- [A pull request builds a helper program only when it changes one](checks/a-program-is-built-once-for-the-same-sources.md): expected: unit test jobs wait 10.6 h instead of 14.8 h over the same 301 runs; not measured yet (2026-12-24)
 - [A save in the source leaves a running browser test alone](checks/a-save-leaves-a-running-browser-test-alone.md): under steady saves a test failed 3 of 3 times, and now passes 3 of 3 (2026-12-22)
 - [A check that stops answering is ended and named](checks/a-silent-step-is-ended-and-named.md): a hang met 2 times in 180,000 runs became 0 in 240,000 (2026-12-19)
 - [Tests rebuild an outdated helper program before they start](checks/a-stale-helper-is-rebuilt-first.md): a run that looked hung for minutes passes in seconds (2026-12-19)
