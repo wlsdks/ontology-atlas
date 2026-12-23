@@ -788,7 +788,7 @@ describe('FirstRunPage', () => {
       await waitFor(() => expect(screen.getByTestId('first-run-open')).toHaveFocus());
     });
 
-    it('says so when a folder, or all the missing ones, could not be taken off the list', async () => {
+    it('says so when a folder could not be taken off the list', async () => {
       mocks.vault.recentVaults = [folder('atlas'), folder('atlas-old')];
       mocks.vault.forgetRecent = vi.fn(async () => Promise.reject(new Error('refused')));
       render(<FirstRunPage />);
