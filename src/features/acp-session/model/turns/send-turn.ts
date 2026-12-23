@@ -4,6 +4,7 @@ import type { AcpClient } from '../acp-client';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
+import { withRequestLine } from '../conversation/request-line';
 import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
@@ -170,7 +171,7 @@ export async function sendTurn(
     return false;
   }
   try {
-    const result = await client.prompt(sessionId, [{ type: 'text', text }]);
+    const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }]);
     if (generationRef.current !== generation) return true;
     const outcome = result.stopReason === 'cancelled' ? 'cancelled'
       : result.stopReason && result.stopReason !== 'end_turn' ? 'failed' : 'completed';
