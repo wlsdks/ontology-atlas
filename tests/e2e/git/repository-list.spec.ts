@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "./git-bridge";
 import {
-  answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
+  answerRepository, changesWith, comeToFront, linesLike, manyRows, nowAnswers, nowStandsOn, recordedChanges, repositoryCalls, rowLike, type RepositoryAnswers,
 } from "./repository-answers";
 
 /** The left column of Repository: what changed, what goes into the next commit, and the past below. */
@@ -401,4 +401,21 @@ test("reading upward after a jump, the lines under the eye move only by what was
   expect(moves.filter((by) => by > 0).length).toBeGreaterThan(20);
   // Two wheel steps may fall into one frame; a wrong correction is hundreds.
   expect(Math.max(...moves.map(Math.abs))).toBeLessThanOrEqual(300);
+});
+
+test("an opened commit that a terminal took off the branch closes", async ({ page }) => {
+  const past = commits(3);
+  const at = (head: string) => ({ ...recordedChanges("nothing changed"), head });
+  await openRepository(page, { changes: [at(past[0]!.hash)], commits: past });
+  const row = (subject: string) => page.getByTestId("git-commit-row").filter({ hasText: subject });
+  const heading = page.getByTestId("git-commit-heading");
+  await row("change 3").getByRole("button").click();
+  await expect(heading).toContainText("change 3");
+
+  const amended = { ...past[0]!, hash: "b".repeat(40), subject: "other" };
+  await nowStandsOn(page, at(amended.hash), [amended, ...past.slice(1)]);
+  await comeToFront(page);
+  await expect(heading).toContainText("other");
+  await expect(heading).not.toContainText("change 3");
+  await expect(row("other").getByRole("button")).toHaveAttribute("aria-current", "true");
 });

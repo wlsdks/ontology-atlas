@@ -98,11 +98,11 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
     ({ changes, readMs, commits, ownName, lines, opened, recordedLines, linesOfChange, plainCommit }) => {
       const held = window as unknown as {
         __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
-        __repository: { changes: unknown[]; lines: typeof lines; calls: { command: string; args: unknown }[] };
+        __repository: { changes: unknown[]; commits: typeof commits; lines: typeof lines; calls: { command: string; args: unknown }[] };
       };
       const internals = held.__TAURI_INTERNALS__;
       const fallback = internals.invoke.bind(internals);
-      const repository = { changes, lines, calls: [] as { command: string; args: unknown }[] };
+      const repository = { changes, commits, lines, calls: [] as { command: string; args: unknown }[] };
       held.__repository = repository;
       const nowChanges = () => repository.changes[0] as { rows: unknown[]; total: number } | string;
       internals.invoke = async (command, args = {}) => {
@@ -121,6 +121,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
             return typeof answer === "string" ? null : answer.total;
           }
           case "git_repository_history": {
+            const { commits } = repository;
             const query = typeof args.query === "string" ? args.query.toLowerCase() : null;
             const found = query
               ? commits.filter((each) => `${each.subject}\n${each.author}\n${each.hash}`.toLowerCase().includes(query))
@@ -155,7 +156,7 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
           }
           case "git_repository_commit": {
             const own = opened.find((each) => each.hash === args.commit);
-            const past = commits.find((each) => each.hash === args.commit);
+            const past = repository.commits.find((each) => each.hash === args.commit);
             return own ?? (past ? { ...plainCommit, ...past } : null);
           }
           case "git_open_in_editor":
@@ -177,6 +178,13 @@ export function nowAnswers(page: Page, changes: GitRepositoryChanges): Promise<v
   return page.evaluate((next) => {
     (window as unknown as { __repository: { changes: unknown[] } }).__repository.changes = [next];
   }, changes);
+}
+
+/** Another `HEAD` in a terminal: the files and the past commits as Git answers them from the next read on. */
+export function nowStandsOn(page: Page, changes: GitRepositoryChanges, commits: GitPastCommit[]): Promise<void> {
+  return page.evaluate((next) => {
+    Object.assign((window as unknown as { __repository: object }).__repository, { changes: [next.changes], commits: next.commits });
+  }, { changes, commits });
 }
 
 /** The window comes to the front, which reads again. */

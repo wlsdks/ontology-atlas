@@ -22,7 +22,7 @@ import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { useCommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
-import { usePastCommits } from "../model/use-past-commits";
+import { hasLeft, usePastCommits } from "../model/use-past-commits";
 import { canTakeBack } from "../model/take-back";
 import { useRepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
@@ -120,9 +120,11 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
 
   const [search, setSearch] = useState("");
   const [acts, setActs] = useState(0);
-  const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts);
-  const name = useCommitName(vaultPath, shown?.head);
   const [opened, setOpened] = useArrivalMemory<OpenedCommit | null>(`${vaultPath}:git-opened-commit`, null);
+  const past = usePastCommits(vaultPath, shown === null ? undefined : shown.head, search, acts, (before, now) => {
+    if (opened && hasLeft(opened.hash, before, now)) setOpened(null);
+  });
+  const name = useCommitName(vaultPath, shown?.head);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   /** After any act, wherever it was pressed: the files, the name and the commits, under what the person reads. */

@@ -182,7 +182,8 @@ only this repository names have no Discard. The Trash works on macOS; elsewhere 
 
 The current branch, newest first, 200 commits at a time. Search looks in the
 message, the author and the hash, not in file names. An opened commit shows its
-message, its author and co-authors, and its files against its first parent.
+message, its author and co-authors, and its files against its first parent. It
+closes once the branch no longer has it, as after an amend in a terminal.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
 

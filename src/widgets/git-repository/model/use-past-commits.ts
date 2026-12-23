@@ -4,6 +4,7 @@ import { gitRepositoryHistory, type GitPastCommit } from "@/shared/lib/git/repos
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { useDebounced } from "@/shared/lib/scheduling/use-debounced";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 /** Typing this still is a search; Rust answers one over 19,000 commits in a quarter of a second. */
 const TYPING_RESTS_MS = 150;
@@ -16,6 +17,19 @@ export interface PastCommits {
   query: string | null;
   /** The `HEAD` they were read at. */
   head: string | null;
+}
+
+/**
+ * Whether `hash` was among the commits read `before` and the branch no longer has it, as after an amend.
+ * Not told of one that may only be further down than `now` was read: a commit that came after it then
+ * stands there, or everything was read.
+ */
+export function hasLeft(hash: string, before: PastCommits, now: PastCommits): boolean {
+  const at = before.commits.findIndex((each) => each.hash === hash);
+  if (at === -1) return false;
+  const named = new Set(now.commits.map((each) => each.hash));
+  if (named.has(hash)) return false;
+  return !now.more || before.commits.slice(at + 1).some((each) => named.has(each.hash));
 }
 
 /** `before` with the pages after it, until `wanted` commits are read; `null` once a newer question was asked. */
@@ -33,15 +47,17 @@ async function readPages(vaultPath: string, wanted: number, before: PastCommits,
  * The branch's commits, or those a search finds, 200 at a time. The plain history is remembered for a
  * return to the screen. When `HEAD` moves it is read again down to where the person had come, so the
  * rows they look at stay in the list. Until an answer lands the one before stays drawn. `acts` counts
- * what a person did since they arrived: each reads the commits again too.
+ * what a person did since they arrived: each reads the commits again too. `onRead` hears of the plain
+ * history read before and now.
  */
-export function usePastCommits(vaultPath: string, head: string | null | undefined, typed: string, acts: number) {
+export function usePastCommits(vaultPath: string, head: string | null | undefined, typed: string, acts: number, onRead: (before: PastCommits, now: PastCommits) => void) {
   const [plain, setPlain] = useArrivalMemory<PastCommits | null>(`${vaultPath}:git-commits`, null);
   const [found, setFound] = useState<PastCommits | null>(null);
   const [failed, setFailed] = useState(false);
   const settled = useDebounced(typed.trim(), TYPING_RESTS_MS);
   const query = settled === "" ? null : settled;
   const asked = useRef(0);
+  const latest = useLatestRef({ plain, onRead });
 
   const readDownTo = useCallback(
     (wanted: number, forQuery: string | null, before: PastCommits | null) => {
@@ -52,7 +68,11 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
         (next) => {
           if (!next) return;
           setFailed(false);
-          if (forQuery === null) setPlain(next);
+          if (forQuery === null) {
+            const { plain: known, onRead: tell } = latest.current;
+            if (known) tell(known, next);
+            setPlain(next);
+          }
           setFound(forQuery === null ? null : next);
         },
         (error: unknown) => {
@@ -62,7 +82,7 @@ export function usePastCommits(vaultPath: string, head: string | null | undefine
         },
       );
     },
-    [vaultPath, head, setPlain],
+    [vaultPath, head, setPlain, latest],
   );
 
   const shown = found ?? plain;
