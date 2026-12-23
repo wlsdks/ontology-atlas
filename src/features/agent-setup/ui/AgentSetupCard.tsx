@@ -200,9 +200,9 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
         t('signIn.again'),
         setup.signIn,
         'outline',
-        false,
-        <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" onClick={setup.cancelSignIn}>
-          {t('signIn.stop')}
+        setup.endingSignIn,
+        <Button size="md" variant="ghost" data-testid="agent-setup-cancel-sign-in" disabled={setup.endingSignIn} onClick={setup.cancelSignIn}>
+          {t(setup.endingSignIn ? 'signIn.stopping' : 'signIn.stop')}
         </Button>,
       );
     case 'installing':

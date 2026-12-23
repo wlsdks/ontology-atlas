@@ -11,7 +11,7 @@ import zh from '../../../../messages/zh.json';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import { AgentSetupCard } from '../ui/AgentSetupCard';
-import { signInForTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SignInState } from './agent-setup';
+import { signInForTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SetupProgressEvent, type SignInState } from './agent-setup';
 import { setRemoveError } from './remove-error';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
@@ -65,6 +65,20 @@ function fakeComputer(first: SetupPlan) {
     listen: vi.fn(async () => () => undefined),
   };
   return { state, deps };
+}
+
+const stepEvent = (event: Partial<SetupProgressEvent>): SetupProgressEvent => ({
+  runtimeId: 'claude-acp', job: 'setup', received: null, total: null, step: null, steps: null, stepKind: null, ...event,
+});
+
+/** Holds what the card listens with, so a test says when an event comes. */
+function eventsOf(deps: AgentSetupDeps) {
+  const events = { emit: (_: SetupProgressEvent): void => undefined };
+  vi.mocked(deps.listen).mockImplementation(async (_, onProgress) => {
+    events.emit = onProgress;
+    return () => undefined;
+  });
+  return { emit: (event: SetupProgressEvent) => events.emit(event) };
 }
 
 async function settle() {
@@ -203,6 +217,110 @@ describe('useAgentSetup', () => {
       expect(deps.stopSignIn).toHaveBeenCalledTimes(round);
       expect(result.current.phase.kind).toBe('signIn');
     }
+  });
+
+  /** Rust takes a second to end it; a silent button gets pressed twice, and a new page opened meanwhile would be ended too. */
+  it('answers the Cancel press at once, and holds both presses until the sign-in has ended', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    let ended!: () => void;
+    vi.mocked(deps.stopSignIn).mockReturnValueOnce(new Promise((resolve) => { ended = resolve; }));
+    render(
+      <IntlProvider locale="en" messages={en}>
+        <AgentSetupCard runtimeId="claude-acp" deps={deps} />
+      </IntlProvider>,
+    );
+    await settle();
+    fireEvent.click(screen.getByTestId('agent-setup-action'));
+    fireEvent.click(screen.getByTestId('agent-setup-cancel-sign-in'));
+    expect(screen.getByTestId('agent-setup-cancel-sign-in')).toHaveTextContent(en.agentSetup.signIn.stopping);
+    expect(screen.getByTestId('agent-setup-cancel-sign-in')).toBeDisabled();
+    expect(screen.getByTestId('agent-setup-action')).toBeDisabled();
+    ended();
+    await settle();
+    expect(screen.getByTestId('agent-setup-action')).toBeEnabled();
+    expect(screen.getByTestId('agent-setup-action')).toHaveTextContent(en.agentSetup.signIn.action);
+  });
+
+  describe('an install found running', () => {
+    const second = stepEvent({ step: 2, steps: 3, stepKind: 'cli' });
+    const third = stepEvent({ step: 3, steps: 3, stepKind: 'connector' });
+    const found = async (progress: SetupPlan['progress'], during: (emit: (event: SetupProgressEvent) => void) => void = () => undefined) => {
+      const { deps } = fakeComputer({ ...fromNothing, running: true, progress });
+      const { emit } = eventsOf(deps);
+      vi.mocked(deps.run).mockReturnValue(new Promise(() => undefined));
+      vi.mocked(deps.plan).mockImplementation(async () => {
+        during(emit);
+        return { ...fromNothing, running: true, progress };
+      });
+      const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+      await settle();
+      return { emit, step: () => (result.current.phase.kind === 'installing' ? result.current.phase.progress?.step ?? null : result.current.phase.kind) };
+    };
+
+    it('comes back at the step that runs, and follows it from there', async () => {
+      const card = await found(second);
+      expect(card.step()).toBe(2);
+      act(() => card.emit(stepEvent({})));
+      expect(card.step(), 'an event that names no step says nothing').toBe(2);
+      act(() => card.emit(third));
+      expect(card.step()).toBe(3);
+    });
+
+    it('keeps the step it heard while the older answer was on its way', async () => {
+      const card = await found(second, (emit) => emit(third));
+      expect(card.step()).toBe(3);
+    });
+
+    it.each([['no event yet', null], ['a plan without the field', undefined], ['an event that names no step', stepEvent({})]] as const)(
+      'says it starts for %s', async (_, progress) => {
+        expect((await found(progress)).step()).toBeNull();
+      });
+  });
+
+  describe('Try again', () => {
+    const failed = async () => {
+      const { state, deps } = fakeComputer(fromNothing);
+      vi.mocked(deps.run).mockRejectedValueOnce({ code: 'installFailed', detail: null });
+      const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+      await settle();
+      act(() => result.current.install());
+      await settle();
+      expect(result.current.phase.kind).toBe('failed');
+      return { state, deps, result };
+    };
+
+    it('answers at once and runs once, however often it is pressed', async () => {
+      const { deps, result } = await failed();
+      vi.mocked(deps.run).mockReturnValue(new Promise(() => undefined));
+      act(() => {
+        result.current.tryAgain();
+        result.current.tryAgain();
+      });
+      expect(result.current.phase.kind).toBe('installing');
+      await settle();
+      await settle();
+      expect(deps.run).toHaveBeenCalledTimes(2);
+      expect(result.current.phase.kind, 'the second press leaves the running install alone').toBe('installing');
+    });
+
+    it('shows a plan that changed instead of running it', async () => {
+      const { state, deps, result } = await failed();
+      state.plan = { ...fromNothing, steps: fromNothing.steps.slice(1) };
+      act(() => result.current.tryAgain());
+      await settle();
+      expect(result.current.phase.kind).toBe('offer');
+      expect(result.current.sheetOpen).toBe(true);
+      expect(deps.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('installs nothing after a Stop pressed before it began', async () => {
+      const { deps, result } = await failed();
+      act(() => result.current.tryAgain());
+      act(() => result.current.stop());
+      await settle();
+      expect(result.current.phase.kind).toBe('offer');
+      expect(deps.run).toHaveBeenCalledTimes(1);
+    });
   });
 
   /** They left while the browser was open. Offering "Sign in" again would open a second page over the first. */
@@ -501,15 +619,13 @@ describe('AgentSetupCard, stopped', () => {
   it('draws a moving bar, and no count, for a step that counts no bytes', async () => {
     const { deps } = fakeComputer(fromNothing);
     vi.mocked(deps.run).mockReturnValueOnce(new Promise(() => undefined));
-    vi.mocked(deps.listen).mockImplementation(async (_, onProgress) => {
-      onProgress({ runtimeId: 'claude-acp', job: 'setup', received: null, total: 253_494_318, step: 2, steps: 3, stepKind: 'cli' });
-      return () => undefined;
-    });
+    const { emit } = eventsOf(deps);
     showCard(deps, LANGUAGES[0]);
     await settle();
     fireEvent.click(screen.getByTestId('agent-setup-action'));
     fireEvent.click(screen.getByRole('button', { name: en.agentSetup.sheet.install }));
     await settle();
+    act(() => emit(stepEvent({ step: 2, steps: 3, stepKind: 'cli', total: 253_494_318 })));
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
     expect(screen.getByTestId('agent-setup-progress').textContent?.match(/\d+ MB/g)).toEqual(['86 MB']);
   });
