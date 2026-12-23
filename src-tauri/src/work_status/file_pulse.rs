@@ -21,7 +21,7 @@ mod tests;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
@@ -80,6 +80,11 @@ pub(super) fn now_ms() -> i64 {
 /// One ask, pause or switch at a time, so a pause can never land inside an ask and be undone by it.
 static ASKING: Mutex<()> = Mutex::new(());
 
+/// A panic while a lock is held costs that one ask, never the pulse until Atlas is restarted.
+fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
+    lock.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// The counts of each drawn worktree. `listed` is every worktree Git lists for the repository;
 /// `drawn` the ids the page draws as rooms, of which only listed ones are watched, within
 /// `soft_open_file_limit` (see `affordable_roots`). Asks Git about waiting paths through `check`
@@ -91,9 +96,9 @@ pub(crate) fn pulse_read(
     soft_open_file_limit: u64,
     mut check: impl FnMut(&VerdictBatch) -> Option<Verdict>,
 ) -> Option<PulseRead> {
-    let _asking = ASKING.lock().ok()?;
+    let _asking = held(&ASKING);
     let (roots, batches) = {
-        let mut state = state().lock().ok()?;
+        let mut state = held(state());
         if state.off {
             return None;
         }
@@ -110,7 +115,7 @@ pub(crate) fn pulse_read(
         })
         .collect();
     let accepted = watch(&roots, soft_open_file_limit);
-    let mut state = state().lock().ok()?;
+    let mut state = held(state());
     if state.off {
         return None;
     }
@@ -168,10 +173,8 @@ fn affordable_roots(
 /// Watches exactly `roots`, rebuilding the watcher when they change; the roots macOS accepted
 /// among the affordable ones.
 fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Vec<PathBuf> {
-    let Ok(mut live) = WATCHER.lock() else {
-        return vec![];
-    };
-    if state().lock().map_or(true, |state| state.off) {
+    let mut live = held(&WATCHER);
+    if held(state()).off {
         *live = None;
         return vec![];
     }
@@ -214,21 +217,18 @@ fn watch(roots: &[PathBuf], soft_open_file_limit: u64) -> Vec<PathBuf> {
 fn end_when_unasked(generation: u64) {
     loop {
         std::thread::sleep(ask_lapse() / LAPSE_CHECKS);
-        let Ok(mut live) = WATCHER.lock() else {
-            return;
-        };
+        let mut live = held(&WATCHER);
         if live.as_ref().map(|current| current.generation) != Some(generation) {
             return;
         }
-        let lapsed = state().lock().map_or(true, |mut state| {
-            let lapsed = state
-                .last_ask
-                .is_none_or(|ask| ask.elapsed() >= ask_lapse());
-            if lapsed {
-                state.pulse.forget_waiting();
-            }
-            lapsed
-        });
+        let mut state = held(state());
+        let lapsed = state
+            .last_ask
+            .is_none_or(|ask| ask.elapsed() >= ask_lapse());
+        if lapsed {
+            state.pulse.forget_waiting();
+        }
+        drop(state);
         if lapsed {
             let stopped = live.take();
             drop(live);
@@ -239,9 +239,7 @@ fn end_when_unasked(generation: u64) {
 }
 
 fn take_notice(shared: &Mutex<State>, event: &Event) {
-    let Ok(mut state) = shared.lock() else {
-        return;
-    };
+    let mut state = held(shared);
     let asked_lately = state
         .last_ask
         .is_some_and(|ask| ask.elapsed() < ask_lapse());
@@ -276,30 +274,30 @@ pub(crate) fn is_counted_kind(kind: EventKind) -> bool {
 /// Work status was hidden: the watcher stops, paths waiting for Git are dropped, and the counts
 /// stay for when it is shown again. Waits for an ask in flight, so the ask cannot restart it.
 pub(crate) fn stop_watching() {
-    let _asking = ASKING.lock();
-    if let Ok(mut state) = state().lock() {
-        state.last_ask = None;
-        state.pulse.forget_waiting();
-    }
+    let _asking = held(&ASKING);
+    let mut state = held(state());
+    state.last_ask = None;
+    state.pulse.forget_waiting();
+    drop(state);
     drop_watcher();
 }
 
 /// Whether the person leaves the pulse on. Off stops the watcher and drops every count held,
 /// waiting for an ask in flight.
 pub(crate) fn set_watching(on: bool) {
-    let _asking = ASKING.lock();
-    if let Ok(mut state) = state().lock() {
-        state.off = !on;
-        state.last_ask = None;
-        if !on {
-            state.pulse.forget_counts();
-        }
+    let _asking = held(&ASKING);
+    let mut state = held(state());
+    state.off = !on;
+    state.last_ask = None;
+    if !on {
+        state.pulse.forget_counts();
     }
+    drop(state);
     drop_watcher();
 }
 
 fn drop_watcher() {
-    let stopped = WATCHER.lock().ok().and_then(|mut live| live.take());
+    let stopped = held(&WATCHER).take();
     drop(stopped);
 }
 

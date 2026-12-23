@@ -480,6 +480,22 @@ mod with_the_watcher {
         )
     }
 
+    #[test]
+    fn an_ask_that_panicked_leaves_the_next_one_answered() {
+        fn poison<T: Send>(lock: &'static Mutex<T>) {
+            let panicked = std::thread::spawn(move || {
+                let _held = lock.lock();
+                panic!("planted");
+            })
+            .join();
+            assert!(panicked.is_err());
+            assert!(lock.is_poisoned());
+        }
+        poison(&super::super::ASKING);
+        poison(state());
+        assert!(pulse_read(vec![], &[], soft_open_file_limit(), |_| None).is_some());
+    }
+
     /// The hardened runner reads pathspecs literally, which `check-ignore` refuses outright.
     #[test]
     fn git_names_the_ignored_paths_and_never_a_tracked_one() {

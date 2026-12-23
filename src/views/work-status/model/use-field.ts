@@ -83,7 +83,10 @@ export function useField(ask: FieldAsk): FieldState {
       isFieldDue = false;
       const { worktreeIds, width: across, height: down } = wanted.current;
       laidOutFor = keyOf(wanted.current);
-      const field = await readField(root, worktreeIds, across, down);
+      const field = await readField(root, worktreeIds, across, down).catch((error: unknown) => {
+        isFieldDue = true;
+        throw error;
+      });
       if (isOver) return;
       if (field === null) isFieldDue = true;
       else hold({ field, lights: field.generation === held.field?.generation ? held.lights : NO_LIGHTS });
