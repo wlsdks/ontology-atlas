@@ -543,3 +543,14 @@ pass the door (S10).
   They get one of their own, with the consent files and the undo store first, because only those
   lose what a person cannot get back. Until then each stands in `NO_CASE_YET` of
   `act-door/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.
+- 2026-12-24: S29 is built in two parts. Part 1 holds every row of its table down to `bin/` and
+  `.atlas-signed-in-here`; its "today" column is what an older build did before it. Part 2, after
+  S28, holds the source briefing's `llm-audit.jsonl` and the last two rows, which stay in
+  `NO_CASE_YET`. Three choices the table left open:
+  - Improve's four files name each other, so one of them written by a newer Atlas keeps the
+    repository's whole folder, from Delete and from a folder leaving the list too.
+  - The undo scan and the pull request copies move under `vault-scan/1/` and `public-pr-copies/1/`.
+    The built-in model does not move: a build before this slice empties `models/bge-m3` of names it
+    does not know, so a later format's folder stands beside it, never inside it.
+  - `prune_other_formats` in `confined-files` is the 30-day removal of Q53 for these files.
+    `last_place.rs` still has its own copy.
