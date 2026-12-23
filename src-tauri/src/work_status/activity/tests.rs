@@ -412,10 +412,12 @@ fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
-    assert!(git_read(&dir, &["rev-parse", "--git-dir"]).is_ok());
+    // Where a repository is takes no Git once it was asked, and then no time either.
+    let only_git_knows = ["rev-parse", "--is-inside-work-tree"];
+    assert!(git_read(&dir, &only_git_knows).is_ok());
     let _installed = crate::git::stand_in::install(&dir, std::time::Duration::ZERO);
     assert_eq!(
-        git_read(&dir, &["rev-parse", "--git-dir"]),
+        git_read(&dir, &only_git_knows),
         Err(LocalReadFailure::TimedOut)
     );
 }
