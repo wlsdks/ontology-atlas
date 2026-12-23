@@ -1,4 +1,4 @@
-import { openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
+import { askForSummary, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -22,9 +22,7 @@ const open = () => openLibrary({
 describe('Library question desk across a move inside the app', () => {
   it('does not offer to file a report again that was filed while the person was elsewhere', async () => {
     const page = await open();
-    fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: QUESTION } });
-    press(screen.getByTestId('question-desk-search'));
-    press(await screen.findByTestId('question-desk-summarize'));
+    await askForSummary(QUESTION);
     await prompted(page.bridge);
     page.bridge.agent.answer(REPORT);
     press(await screen.findByTestId('question-desk-file-report'));

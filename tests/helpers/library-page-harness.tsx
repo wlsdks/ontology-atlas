@@ -274,6 +274,22 @@ export async function settle() {
   await act(async () => {});
 }
 
+/**
+ * Asks the question desk and has the agent summarise what it found. A question asked before every page
+ * was read is outdated once they are: the desk says to search again, and a person does.
+ */
+export async function askForSummary(question: string) {
+  fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: question } });
+  const search = () => screen.getByTestId<HTMLButtonElement>('question-desk-search');
+  press(search());
+  press(await waitFor(() => {
+    const summarize = screen.getByTestId<HTMLButtonElement>('question-desk-summarize');
+    if (!summarize.disabled) return summarize;
+    if (screen.queryByText(enMessages.library.questionDesk.outdated) && !search().disabled) press(search());
+    throw new Error('the desk has no current answer to summarise yet');
+  }));
+}
+
 /** Waits until `command` was sent `count` times. */
 export async function sentTimes(bridge: LibraryBridge, command: string, count: number) {
   await waitFor(() => expect(bridge.named(command)).toHaveLength(count));
