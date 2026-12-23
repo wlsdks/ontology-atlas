@@ -29,7 +29,7 @@
   },
   "sourceAccessRequired": "接続されたコードフォルダを読み取る権限がアプリに必要です。",
   "sourceAccessHint": "接続されたフォルダ{path}を選択してください。その後、調査を確認します。",
-  "sourceAccessNewerHint": "新しいAtlasが選択済みコードフォルダーの一覧を書いたため、このAtlasはそのまま残しています。接続されたフォルダー{path}を選ぶと、アプリを終了するまで読み取ります。その後、調査を確認します。",
+  "sourceAccessNewerHint": "新しいAtlasが選択済みコードフォルダの一覧を書いたため、このAtlasはそのまま残しています。接続されたフォルダ{path}を選ぶと、アプリを終了するまで読み取ります。その後、調査を確認します。",
   "selectSourceFolder": "接続されたコードフォルダを選択",
   "sourcePickerTitle": "接続されたコードフォルダを選択",
   "sourceSelectionFailed": "Atlasはそのフォルダの選択を使用できませんでした。接続されたコードフォルダをもう一度選択してください。",
