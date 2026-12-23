@@ -9,6 +9,7 @@ vi.mock('@/shared/ui/routing/link', () => ({
   Link: ({ to, search, children, ...rest }: { to: string; search?: Record<string, string>; children: ReactNode }) => <a href={`${to}?${new URLSearchParams(search)}`} {...rest}>{children}</a>,
 }));
 import { LocalVaultProvider } from '@/entities/vault-session';
+import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import { buildRecheck, type Recheck } from '../../model/recheck';
 import { rowKey, rowStand, triageRecheck, type ChangesBehind, type RecheckCauseInfo } from '../../model/recheck-triage';
@@ -45,7 +46,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, checked: 0, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -86,6 +87,54 @@ describe('Recheck', () => {
     render(page);
     expect(screen.getByRole('button', { name: /^Concept 8/ })).toHaveAttribute('aria-pressed', 'true');
     expect(within(screen.getByTestId('recheck-pane')).getByRole('heading')).toHaveTextContent('Concept 8');
+  });
+
+  it('leaves every group as the person left it when they come back, the folded first one too', () => {
+    const recheck = buildRecheck({ locale: 'en', nodes: [...nodes as never[], ...Array.from({ length: 7 }, (_, at) => ({ id: `capability:c${at}`, title: `Concept ${at}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${at}`] }))] as never, reviewRows: [],
+      stalePaths: new Map([
+        ['capability:refund', { path: 'src/refund.ts', gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-16T05:02:00Z' }],
+        ...Array.from({ length: 7 }, (_, at) => [`capability:c${at}`, { path: `src/c${at}.ts`, gone: false, commit: 'b'.repeat(40), changedAt: '2026-12-15T05:02:00Z' }] as const),
+      ]) });
+    const causes = new Map(['a', 'b'].map((commit) => [commit.repeat(40), { subject: `feat: ${commit}`, committedAt: '2026-12-16T05:02:00Z' }]));
+    const page = view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', {}) }));
+    const headers = () => screen.getAllByTestId('recheck-group').map((group) => within(group).getAllByRole('button')[0]!);
+    const open = () => headers().map((header) => header.getAttribute('aria-expanded'));
+    const first = render(page);
+    expect(open()).toEqual(['true', 'false']);
+    fireEvent.click(headers()[1]!);
+    fireEvent.click(screen.getByRole('button', { name: /1 more/ }));
+    first.unmount();
+    const second = render(page);
+    expect(open()).toEqual(['true', 'true']);
+    expect(screen.queryByRole('button', { name: /1 more/ })).toBeNull();
+    fireEvent.click(headers()[0]!);
+    second.unmount();
+    render(page);
+    expect(open()).toEqual(['false', 'true']);
+  });
+
+  it('says before any press why a part cannot be marked on the default branch, and drafts the request that changes it', () => {
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-16T05:02:00Z' }]]) });
+    const reading = { recheck, availability: 'measured', reading: false, mapCheck: null } as const;
+    const { rerender } = render(view(reading, 'en', boardFor(recheck, { hold: { reason: 'branch', detail: 'main' } })));
+    const note = screen.getByTestId('recheck-hold');
+    expect(note).toHaveTextContent("This folder is on main, the remote's default branch.");
+    expect(note.compareDocumentPosition(screen.getAllByTestId('recheck-group')[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId('recheck-still-true')).toBeNull();
+    expect(screen.queryByTestId('recheck-all-still-true')).toBeNull();
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeDisabled();
+    const ask = within(note).getByRole('link', { name: 'Ask an agent for a branch' });
+    ask.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(ask);
+    expect(consumeQueuedAgentChatIntent()).toMatchObject({ mode: 'draft', prompt: expect.stringContaining('is on main, its default branch') });
+
+    rerender(view(reading, 'en', boardFor(recheck, { hold: { reason: 'git', detail: 'merge in progress' } })));
+    expect(screen.getByTestId('recheck-hold')).toHaveTextContent(/^Still true cannot be saved now\. \S/);
+    expect(within(screen.getByTestId('recheck-hold')).queryByRole('link')).toBeNull();
+
+    rerender(view(reading, 'en', boardFor(recheck)));
+    expect(screen.queryByTestId('recheck-hold')).toBeNull();
+    expect(screen.getByTestId('recheck-pane-still-true')).toBeEnabled();
   });
 
   it('says the commits behind the changes could not be read', () => {

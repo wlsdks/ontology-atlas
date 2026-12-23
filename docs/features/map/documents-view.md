@@ -38,7 +38,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)
 
 #### Header (always visible)
-- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which counts the folder's files, concepts and relations. The open folder is named and switched only in the title bar
+- Mobile tree-open button (<lg) · **folder checks button**: opens the checks dialog, which counts the folder's files, concepts and relations and leads to the documents and the map; it validates nothing itself. The open folder is named and switched only in the title bar
 - From `lg`, with the list open, the list's search, order and new tools stand after that button as 36px tiles over the list column; the list starts with its own rows (2026-10-15)
 - Folder management lives in Settings → Ontology folder (B2 2026-07 — the vault tools dropdown was retired)
 - **Palette button** (`⌘K`)

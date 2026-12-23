@@ -52,9 +52,9 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
       {row.nodeId !== null ? <Link {...topologyFocusAddress(row.nodeId)} aria-label={reach('showOnMapLabel', { concept: row.name })} className={SECONDARY}>{reach('showOnMap')}</Link> : null}
     </div>
     {canMarkStillTrue(row) && board.canWrite && place ? <>
-      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={!board.steady || board.busy.has(scope) || board.awaiting.has(rowKey(row))}
+      <Button variant="primary" size="md" data-testid="recheck-pane-still-true" className="mt-2 w-full" disabled={board.hold !== null || !board.steady || board.busy.has(scope) || board.awaiting.has(rowKey(row))}
         aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.settle(scope, [row], place)}>{t('stillTrue')}</Button>
-      <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)] [word-break:keep-all]">{t('stillTrueNote')}</p>
+      <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)] [word-break:keep-all]">{t(board.hold === null ? 'stillTrueNote' : 'stillTrueWaits')}</p>
     </> : null}
     <CheckedPart row={row} board={board} />
     {notice ? <NoticeLine notice={notice} className="mt-2" /> : null}

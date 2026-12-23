@@ -45,7 +45,8 @@ A press on it again, or Escape, lets it go. Changing tab adds a step to Back;
 choosing a session, a unit or a span does not. The address holds the view, a
 key such as `k3` that the page counts itself, and on Timeline the unit, span and
 moment: never a process id, a name or an id of Claude Code's. A key from before a
-restart opens the tab plain.
+restart opens the tab plain. The menu opens the tab the folder was left on; a
+door that means the waiting sessions, as on Needs you, opens Sessions.
 
 Each session has a number. A session takes the lowest free one and keeps it; one
 to five have a colour, from six on the tile is neutral, and a number is free

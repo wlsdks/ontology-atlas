@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { useCitingCapabilities } from '@/features/vault-ontology';
+import { MAP_CONCEPT_KINDS } from '@/shared/lib/open-vault/validation-protocol';
 import { changedPaths, groupBriefing } from './briefing-model';
 import { buildChangeDigest } from './change-digest';
 
 const NO_PATHS: readonly string[] = [];
 
-export function useChangeDigest(data: ChangeBriefing | null, docs: readonly VaultDoc[], locale: string, project: string, show: { digest: boolean; files: boolean }) {
+export function useChangeDigest(data: ChangeBriefing | null, docs: readonly VaultDoc[], locale: string, project: string, vaultRoot: string | null, show: { digest: boolean; files: boolean }) {
   const needsGroups = show.digest || show.files;
   const paths = useMemo(() => data && needsGroups ? changedPaths(data.commits) : NO_PATHS, [data, needsGroups]);
   // A repository picked beside the vault has no map here, so nothing is asked of the open folder.
@@ -25,9 +26,25 @@ export function useChangeDigest(data: ChangeBriefing | null, docs: readonly Vaul
     return { byPath, titles };
   }, [capabilityGroups]);
   const conceptDomains = useMemo(() => domainTitles(concepts.titles, docs, locale), [concepts.titles, docs, locale]);
+  const documents = useMemo(() => conceptDocumentPaths(docs, vaultRoot, data?.sourceRoot ?? ''), [docs, vaultRoot, data?.sourceRoot]);
   const readable = data && (data.status === 'measured' || data.status === 'partial');
-  const digest = useMemo(() => show.digest && readable && data.commits.length && capabilityGroups ? buildChangeDigest(data.commits, concepts.byPath) : null, [show.digest, readable, data, capabilityGroups, concepts]);
+  const digest = useMemo(() => show.digest && readable && data.commits.length && capabilityGroups ? buildChangeDigest(data.commits, concepts.byPath, documents) : null, [show.digest, readable, data, capabilityGroups, concepts, documents]);
   return { capabilityGroups, conceptTitles: concepts.titles, conceptDomains, digest };
+}
+
+const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '');
+
+/**
+ * The open folder's concept documents as the paths Git gives them in the repository read: empty when
+ * the folder is not inside it. A document deleted since is not among them. O(docs).
+ */
+export function conceptDocumentPaths(docs: readonly VaultDoc[], vaultRoot: string | null, sourceRoot: string): ReadonlySet<string> {
+  if (!vaultRoot || !sourceRoot) return new Set();
+  const [vault, source] = [slashed(vaultRoot), slashed(sourceRoot)];
+  if (vault !== source && !vault.startsWith(`${source}/`)) return new Set();
+  const folder = vault === source ? '' : `${vault.slice(source.length + 1)}/`;
+  const kinds: readonly unknown[] = MAP_CONCEPT_KINDS;
+  return new Set(docs.filter(doc => kinds.includes(doc.frontmatter.kind)).map(doc => folder + doc.path));
 }
 
 /** The display name of the domain each concept sits in, for concepts whose document names one. O(docs). */

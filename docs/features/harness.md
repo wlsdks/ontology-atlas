@@ -109,7 +109,8 @@ under every filter because they run whichever agent worked, and their groups say
 
 **Each tab is two panes** (`HarnessPanes`; the app's window is at least 1040px wide): the list on the page gutter and
 an inspector docked to the window's right edge (`--harness-inspector-w`, 360 to 560px), both the
-window's full height under the toolbar and each scrolling on its own. The inspector's head (what is
+window's full height under the toolbar and each scrolling on its own. The list stands where it was
+left when the person comes back to Harness. The inspector's head (what is
 selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
 while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
 the selected pair's lines on the wide side. The panes have no narrower layout, since no app window
@@ -191,7 +192,7 @@ Pull request adds its Only in CI count. Push is selected on arrival (else the fi
 something); arrow keys, Home and End move along the band. The selected stage's heading says when it
 runs and its list fills the list pane, on column tracks the stage's rows share: Edit is the hook list above; Commit lists commit-time Git
 hooks, then those after a pull or a branch switch; Push lists `pre-push`, the checks it runs and the
-scripts it calls, each command marked Also in CI when a pull-request job's verdict names the same
+scripts it calls (a path inside a pattern is no call), each command marked Also in CI when a pull-request job's verdict names the same
 check, This computer only when none does, and Can't tell for a script Atlas does not read; Pull
 request lists jobs grouped by what the files tell (Only in CI, Partly before
 push, Also before push, Can't tell), a group with no jobs not drawn and a group past twelve rows

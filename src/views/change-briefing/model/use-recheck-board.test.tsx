@@ -54,6 +54,7 @@ beforeEach(() => {
   own.marked.clear();
   own.session = 'vault#1';
   git.causes.mockReset();
+  git.state.mockResolvedValue(null);
 });
 
 const SHA = 'a'.repeat(40);
@@ -75,6 +76,18 @@ describe('useRecheckBoard', () => {
     const { result } = renderHook(() => useRecheckBoard(recheck, reviews, true));
     await waitFor(() => expect(result.current.readingCauses).toBe(false));
     expect(result.current.causesUnread).toBe(true);
+  });
+
+  it('knows before a press that the default branch is checked out, and sees it switched at the next look', async () => {
+    git.causes.mockResolvedValue([]);
+    git.state.mockResolvedValue({ ...stateAt('d'.repeat(40)), hold: { reason: 'branch', detail: 'main' } });
+    const { result, rerender } = renderHook(() => useRecheckBoard(recheck, reviews, true));
+    await waitFor(() => expect(result.current.hold).toEqual({ reason: 'branch', detail: 'main' }));
+    expect(git.commit).not.toHaveBeenCalled();
+    git.state.mockResolvedValue(stateAt('d'.repeat(40)));
+    branch.look += 1;
+    rerender();
+    await waitFor(() => expect(result.current.hold).toBeNull());
   });
 
   it('reads as known once Git answers', async () => {
@@ -338,12 +351,18 @@ describe('what a mark covers', () => {
     if (page === 'left') first.unmount();
     branch.marks.clear();
     branch.look += 1;
-    git.state.mockRejectedValueOnce(new Error('busy'));
+    const answers = git.state.getMockImplementation()!;
+    // Only the question how the rows stand goes unanswered; whether Git can commit is another.
+    git.state.mockImplementation(async (root: string, listed?: readonly ListedRow[]) => {
+      if (listed) throw new Error('busy');
+      return answers(root);
+    });
     const { result, rerender } = page === 'left' ? board(list) : first;
     rerender({ list });
     await waitFor(() => expect(git.state).toHaveBeenCalled());
     await act(() => Promise.resolve());
     expect(result.current.triage.total, 'Git has not answered').toBe(1);
+    git.state.mockImplementation(answers);
     branch.look += 1;
     rerender({ list });
     await waitFor(() => expect(result.current.triage.total).toBe(2));

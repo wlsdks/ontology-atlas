@@ -6,7 +6,7 @@ import type { useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
-import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo } from '@/shared/lib/git/tauri-recheck';
+import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, type RecheckGitState } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -45,6 +45,8 @@ export interface RecheckBoard {
   /** The `rowKey` of each row Git is being asked about: what is behind it is not on the page yet. */
   awaiting: ReadonlySet<string>;
   canWrite: boolean;
+  /** Why Git would refuse a mark now, asked before any press: the remote's default branch is checked out, or Git cannot commit. */
+  hold: RecheckGitState['hold'];
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
@@ -231,6 +233,20 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [asked, bridge, desk, recheck]);
 
   const look = useGitLook();
+  const [hold, setHold] = useArrivalMemory<RecheckGitState['hold']>(`${rootPath ?? identity}:recheck-hold`, null);
+  const canMark = useMemo(() => recheck.groups.some((group) => group.rows.some(canMarkStillTrue)), [recheck]);
+  // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
+  useEffect(() => {
+    if (!bridge || !canMark) return;
+    let live = true;
+    // Unanswered, the last answer stands, and a press asks Git again before it commits.
+    void bridge.state().then((state) => {
+      if (live && state) setHold(state.hold);
+    });
+    return () => {
+      live = false;
+    };
+  }, [bridge, canMark, look, setHold]);
   const doubted = useMemo(() => (isMeasured ? recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && hidden.has(rowStand(row))) : []), [hidden, isMeasured, recheck]);
   // A list that still names a settled row is older than its mark, or read on a branch without it. A
   // reading equal to the last one changes nothing here, so each look at Git asks again.
@@ -301,9 +317,12 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         if (fellBehind.size === 0) return;
         desk.change(({ listed }) => ({ listed: new Map([...listed].filter(([stand]) => !fellBehind.has(stand))) }));
         lookAtGitAgain();
-      } else tell(desk, scope, outcome);
+      } else {
+        if (outcome.kind === 'held') setHold({ reason: outcome.reason, detail: outcome.detail });
+        tell(desk, scope, outcome);
+      }
     });
-  }, [bridge, desk, listedNow, steadyNow]);
+  }, [bridge, desk, listedNow, setHold, steadyNow]);
 
   const undo = useCallback((id: string) => {
     if (!bridge) return;
@@ -349,5 +368,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
 }

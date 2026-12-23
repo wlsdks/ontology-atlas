@@ -83,11 +83,19 @@ the first one added; the section's total counts each concept once across all gro
 Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
 (the map focused on that concept with its compact panel). The pane's one filled press answers the row:
 **Still true** where code moved, **Mark as checked** where a person was asked or the cited file is gone.
+Still true commits, and never on the remote's default branch. With that branch checked out, or while Git
+can make no commit, a note over the list says so before any press, the pane's press is disabled and the
+rows offer none. No screen switches a branch, so on the default branch the note offers **Ask an agent for a
+branch**, which leaves a request in the map's conversation for the person to read and send; a branch
+switched there or in a terminal is seen when the window is focused again, or within a minute.
 Mark as checked is the Documents view's own press (`useReviewMark`): it says what it did, with Undo in the
 message and, while the review stands as written, on the pane. A concept whose file is gone stays listed,
 last in its group with the day it was checked, and counts as settled; a review made before the file was
 deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
 says it leaves the list once the document is committed.
+
+A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
+menu.
 
 When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
 kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
@@ -149,9 +157,10 @@ reads from the plain story down to the raw commits.
   distinct files they touched. Beside it a line saying what the page is for, then
   the period in sentences built only from the read: how many changes touched
   code behind which concepts on the map (up to three named, the rest counted),
-  how many touched only code no concept records, that the documents of those
-  concepts deserve a check, and how many changes are worth a look. When no
-  change touched a recorded concept the story says the map is unchanged; a
+  how many edited concept documents of the open folder, how many touched only
+  code no concept records, that the documents of those concepts deserve a
+  check, and how many changes are worth a look. When no change touched a
+  recorded concept or edited a document the story says the map is unchanged; a
   repository read without an ontology folder says no concept is matched. Under
   the number, the kinds of work in plain words with their counts (New features,
   Fixes, Documentation, Upkeep and so on), each title's conventional-commit type
@@ -166,8 +175,8 @@ reads from the plain story down to the raw commits.
   next steps: Show on the map and Open document. Pressing a listed change
   selects it in Every change with its detail open. A last card holds the
   changes that touched only code no concept records, with See every change,
-  which moves focus to the selected group. Without an ontology folder the
-  section is not drawn.
+  which moves focus to the selected group. Without an ontology folder, or when
+  every change only edited concept documents, the section is not drawn.
 - **Worth a look.** Cards of equal height, each leading with its reason, then
   the kind of work and the plain title, number and time, and up to three
   recorded concepts it touches, linking to the map. Pressing a card selects that

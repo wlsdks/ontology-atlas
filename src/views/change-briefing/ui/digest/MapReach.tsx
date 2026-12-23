@@ -26,7 +26,7 @@ interface MapReachProps {
 /**
  * The period's changes by what they touched on the map: one card per recorded concept, busiest
  * first, with its newest changes and the two next steps (the concept on the map, its document),
- * then one card for the changes no concept records.
+ * then one card for the changes no concept records. Nothing is drawn when only documents changed.
  */
 export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onReveal, onSeeAll }: MapReachProps) {
   const t = useTranslations('changeDigest');
@@ -35,6 +35,7 @@ export function MapReach({ reach, conceptTitle, conceptDomain, formatTime, onRev
   const drawn = expanded ? reach.concepts : reach.concepts.slice(0, CONCEPTS_DRAWN);
   const hidden = reach.concepts.length - drawn.length;
   const cards = drawn.length + (reach.offMap.length ? 1 : 0);
+  if (cards === 0) return null;
   return <section aria-labelledby={headingId} data-testid="change-digest-map-reach" className="space-y-3">
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h3 id={headingId} className="text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('reach.title')}</h3>
