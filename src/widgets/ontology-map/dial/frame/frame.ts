@@ -174,7 +174,7 @@ export function paintDialFrame(input: DialFrameInput): DialFrameResult {
     freeRect: input.freeRect, nodeScreen: input.nodeScreen, toScreen: input.toScreen, appearOf: input.appearOf, measureText,
     elementLabel: input.elementLabel, focusedNodeId: input.focusedNodeId, hoveredNodeId: input.hoveredNodeId, agentFocusNodeId: input.agentFocusNodeId, contextAlphas: input.contextAlphas,
     requiredBranchIds: input.requiredBranchIds, contextInkAlphas: input.contextInkAlphas,
-    selectionPulse: input.selectionPulse, hubCount: input.hubCount, hubLines: [placementText], disclosure,
+    selectionPulse: input.selectionPulse, hubLines: [placementText], disclosure,
   }, pool);
   crossfadeNumerals(pool, input.worldKey, input.now, input.reducedMotion);
   if (!input.deferPaint) paintDialMarks(input.ctx, pool, input.mapTokens, { now: input.now, reducedMotion: input.reducedMotion, numeralHaloPx: input.dialTokens.numeralHaloPx });

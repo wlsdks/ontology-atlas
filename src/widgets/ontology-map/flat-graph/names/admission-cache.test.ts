@@ -4,7 +4,7 @@ import { mapModelOf } from "../../../../../tests/helpers/map-model";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { frozenVaultDerivation } from "@/tests/fixtures/map-vault/frozen-vault";
 
@@ -59,7 +59,7 @@ function sweep(from: number, to: number, trips: number): number[] {
   return Array.from({ length: trips }, () => [...leg(from, to), ...leg(to, from)]).flat();
 }
 
-type Attention = Pick<NameInput, "lit" | "focusId" | "attentionKey" | "selected" | "named" | "reach" | "lines" | "openStarId">;
+type Attention = Pick<NameInput, "lit" | "focusId" | "attentionKey" | "selected" | "named" | "reach" | "lines" | "openStarId" | "asked">;
 const REST: Attention = { lit: null, focusId: null, attentionKey: "rest", selected: false, named: new Set(), reach: null, lines: [], openStarId: null };
 function openStar(domainId: string): Attention {
   const a = cachedGraphAttention(model, domainId, true);
@@ -106,4 +106,23 @@ it.each([
     if (got.names.some((n) => n.role === "element")) namedElements += 1;
   }
   expect(namedElements).toBeGreaterThan(0);
+});
+
+describe("a path the person asked for", () => {
+  /** Two capabilities the overview leaves unnamed, and an element no element name reaches at this zoom. */
+  const atRest = new Set(namesAt({ ...layout }, FIT, REST).names.map((n) => n.id));
+  const unnamed = [...model.capabilityById.keys()].filter((id) => !atRest.has(id));
+  const asked = [unnamed[0]!, [...model.capabilityOf.keys()][0]!, unnamed.at(-1)!];
+
+  it("names both ends and what lies between, which the names at rest had crowded out", () => {
+    const named = new Set(namesAt({ ...layout }, FIT, { ...REST, asked }).names.map((n) => n.id));
+    expect(asked.filter((id) => !named.has(id))).toEqual([]);
+  });
+
+  it("is answered for the path asked, not for the one drawn before it on the same map", () => {
+    const shared = { ...layout };
+    namesAt(shared, FIT, { ...REST, asked: [unnamed[1]!, unnamed[2]!] });
+    expect(namesAt(shared, FIT, { ...REST, asked })).toEqual(namesAt({ ...layout }, FIT, { ...REST, asked }));
+    expect(namesAt(shared, FIT, REST)).toEqual(namesAt({ ...layout }, FIT, REST));
+  });
 });

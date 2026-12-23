@@ -369,7 +369,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null,
+    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
   });
   collectGrownMarks();
   collectLeavingNames();

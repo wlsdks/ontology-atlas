@@ -95,7 +95,7 @@ function frameInput(model: DialModel, over: Partial<DialFrameInput> = {}): DialF
         nodeScreen: (id) => { const p = scene.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, toScreen, scale, zoomRatio: 1,
         viewportWidth: W, viewportHeight: H, freeRect: { minX: 8, minY: 60, maxX: W - 60, maxY: H - 30 },
         mapTokens: MAP, dialTokens: TOKENS, labels: LABELS, evidence: null,
-        hoveredNodeId: null, focusedNodeId: null, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1, hubCount: null,
+        hoveredNodeId: null, focusedNodeId: null, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1,
         now: 0, reducedMotion: false, domainAppear: 1, elementLabel: (id) => id,
         ...over,
     };

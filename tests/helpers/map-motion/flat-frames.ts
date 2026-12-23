@@ -135,7 +135,7 @@ export function cameraOn(centreId: string | null, worldKey: object, world = { mo
       nodeScreen: (id) => { const p = graph.positions.get(id); return p ? toScreen(p.x, p.y) : null; }, toScreen, scale, zoomRatio,
       viewportWidth: W, viewportHeight: H, freeRect: free,
       mapTokens: { canvasBgNear: "#101014" } as unknown as OntologyMapTokens, dialTokens: {} as DialFrameInput["dialTokens"], labels: LABELS, evidence: null,
-      hoveredNodeId: null, focusedNodeId: null, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1, hubCount: null,
+      hoveredNodeId: null, focusedNodeId: null, agentFocusNodeId: null, selectionPulse: null, appearOf: () => 1,
       now: 0, reducedMotion: false, domainAppear: 1, elementLabel: (id) => id,
       ...over,
     };
