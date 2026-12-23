@@ -265,17 +265,19 @@ test("a file with a secret name is never asked for, and says why there is no tex
   expect((await askedFor(page)).flat()).not.toContain(".env");
 });
 
-test("only the tick over a changed text file's lines says that the whole file goes in", async ({ page }) => {
+test("both ticks of a changed text file say that the whole file goes in, and no other tick does", async ({ page }) => {
   const edited = rowLike("src/app.ts", "src/edited.ts");
   const added = rowLike("src/new.ts", "src/added.ts");
   const picture = recordedChanges("every kind").rows.find((row) => row.kind === "binary" && row.change === "modified" && row.noTick === null)!;
   await openRepository(page, { changes: [changesWith([edited, added, picture])] });
   const tickIn = (path: string) => paneFile(page, path).getByRole("checkbox", { name: `Include ${path} in the commit` });
-  await expect(tickIn(edited.path)).toHaveAttribute("title", "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.");
-  await expect(tickOf(page, edited.path)).not.toHaveAttribute("title");
+  for (const tick of [tickIn(edited.path), tickOf(page, edited.path)]) {
+    await expect(tick).toHaveAttribute("title", "The whole file goes in. To commit only some lines, ask your agent or run git commit -p in a terminal.");
+  }
   for (const { path } of [added, picture]) {
     await fileRow(page, path).getByRole("button").click();
     await expect(tickIn(path)).not.toHaveAttribute("title");
+    await expect(tickOf(page, path)).not.toHaveAttribute("title");
   }
 });
 

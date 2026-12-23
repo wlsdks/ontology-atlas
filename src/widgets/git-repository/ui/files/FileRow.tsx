@@ -8,6 +8,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Checkbox, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
+import { hasLinesToChoose } from "../../model/pane-file";
 import { ListLine } from "../ListLine";
 import { FileName } from "./FileName";
 import { LineCounts } from "./LineCounts";
@@ -79,6 +80,7 @@ export const FileRow = memo(function FileRow({
         <Checkbox
           tone="quiet"
           aria-label={t("files.tick", { name: row.path })}
+          title={hasLinesToChoose(row) ? t("files.wholeFile") : undefined}
           checked={ticked}
           // The list is one stop: Space on the row ticks it.
           tabIndex={-1}

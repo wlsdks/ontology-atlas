@@ -38,6 +38,9 @@ export function fileOfConflict(conflict: GitConflict, row: GitChangedRow | undef
 /** A file that cannot be chosen now is read as one of a commit is: with its lines, without a tick or a press. */
 export const readOnly = (file: PaneFile): PaneFile => ({ ...file, row: null });
 
+/** Its tick takes every line, where a person may want only some. */
+export const hasLinesToChoose = (row: GitChangedRow): boolean => row.kind === "text" && row.change === "modified";
+
 /** The changed lines of a commit's file that start folded, as Rust folds an uncommitted one. */
 const FOLDS_OVER = 1_000;
 

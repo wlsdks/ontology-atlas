@@ -7,7 +7,7 @@ import { Checkbox } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 
-import type { PaneFile } from "../../model/pane-file";
+import { hasLinesToChoose, type PaneFile } from "../../model/pane-file";
 import { LineCounts } from "../files/LineCounts";
 import type { RowWords } from "../files/use-row-words";
 import { FolderBeside } from "./FolderBeside";
@@ -43,7 +43,7 @@ export function FileHeading({ file, words, tick, onRenew, press, children }: {
           <Checkbox
             aria-label={t("files.tick", { name: file.path })}
             // The system's own hint: the shared one opens on focus, and would follow every step of the keyboard.
-            title={file.row?.kind === "text" && file.change === "modified" ? t("files.wholeFile") : undefined}
+            title={file.row && hasLinesToChoose(file.row) ? t("files.wholeFile") : undefined}
             checked={tick.ticked}
             onChange={(event) => tick.onTick(file.path, event.target.checked)}
           />

@@ -134,8 +134,8 @@ an edit Git was told not to look at. A terminal can commit most of these.
 
 ### Commit
 
-A tick is for the whole file. The hint of the one over a changed text file's lines
-says so and names `git commit -p` for a part of it.
+A tick is for the whole file. The hint of a changed text file's tick says so, in
+the list and over its lines, and names `git commit -p` for a part of it.
 
 **A commit holds exactly the files the person ticked, as they were shown.**
 A subject is needed; a description is optional. *Commit and push* sends the
