@@ -283,10 +283,12 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     }
   }, [notRuledOut, offerUndo, reread, rootPath, t]);
 
-  /** Gives the last write's Undo up, so its line leaves the screen. */
+  /** Gives the last write's Undo up, so its line and its notice leave the screen. */
   const letGoOfLast = useCallback(() => {
-    if (lastKey) keepLastWrite(lastKey, null);
-  }, [lastKey]);
+    if (!lastKey) return;
+    keepLastWrite(lastKey, null);
+    toast.dismiss(lastKey);
+  }, [lastKey, toast]);
 
   return { addDocument, addRelation, askRuleOut, describe, letGoOfLast, lookAt, remove, ruleOut, undo, last };
 }
