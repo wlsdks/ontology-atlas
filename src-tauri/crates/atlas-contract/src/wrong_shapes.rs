@@ -184,6 +184,18 @@ struct IdAsText;
 
 /// ```
 /// # use atlas_contract::wire;
+/// # #[wire(output)] struct RoundId(String);
+/// #[wire(output)] struct Log { round_ids: Vec<RoundId> }
+/// ```
+/// ```compile_fail
+/// # use atlas_contract::wire;
+/// # #[wire(output)] struct RoundId(String);
+/// #[wire(output)] struct Log { round_ids: Vec<String> }
+/// ```
+struct IdsAsTexts;
+
+/// ```
+/// # use atlas_contract::wire;
 /// # use atlas_contract::Moment;
 /// #[wire(output)] struct Log { sent_at: Moment }
 /// ```

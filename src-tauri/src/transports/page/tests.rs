@@ -466,9 +466,18 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
     );
     for wrong in [
         InvokeBody::Json(json!({ "shelfPosition": 1, "shelfColour": "green" })),
+        InvokeBody::Json(json!({ "shelfPosition": "1" })),
+        InvokeBody::Json(json!({})),
+        InvokeBody::Json(json!(null)),
         InvokeBody::Raw(b"{\"shelfPosition\":1}".to_vec()),
+        InvokeBody::Raw(b"{\"shelfPosition\":".to_vec()),
     ] {
-        assert_eq!(ask(wrong), Err(json!("invalid-input")));
+        let refused = ask(wrong);
+        assert_eq!(
+            refused,
+            Err(json!("invalid-input")),
+            "[R-VAL-1] a transport hands every input on as it came"
+        );
     }
 }
 
