@@ -123,7 +123,8 @@ pub fn editor_edit_frontmatter(raw: &str, changes: &[KeyChange]) -> String {
 /// ending.
 pub fn editor_replace_body(raw: &str, body: &str) -> String {
     let after = with_body(raw, body);
-    if raw.contains("\r\n") {
+    // A lone return is no line ending to put back, so such a text keeps the endings it was sent with.
+    if raw.contains("\r\n") && !after.replace("\r\n", "\n").contains('\r') {
         // Written in one ending throughout; the lines the edit left alone take their own again.
         return in_shape_of(raw, after.replace("\r\n", "\n"));
     }
