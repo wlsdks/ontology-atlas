@@ -264,8 +264,12 @@ impl Named {
         for part in whole.split('/') {
             match part {
                 "" | "." => {}
-                ".." if parts.pop().is_none() && !is_absolute => return None,
-                ".." => {}
+                ".." => {
+                    let left = parts.pop();
+                    if left.is_none() && !is_absolute {
+                        return None;
+                    }
+                }
                 part => parts.push(part),
             }
         }
