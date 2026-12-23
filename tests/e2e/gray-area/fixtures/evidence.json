@@ -43,15 +43,21 @@
   "drift": [
     {
       "documentChangedAt": "2026-09-20T09:00:00Z",
+      "documentCommit": "c0ffee00112233445566778899aabbccddeeff00",
       "path": "src/retry/index.ts",
       "slug": "elements/retry-dispatch",
-      "sourceChangedAt": "2026-09-22T09:00:00Z"
+      "sourceChangedAt": "2026-09-22T09:00:00Z",
+      "sourceCommit": "3f0c1d2a9b8e7f6054433221100ffeeddccbbaa9",
+      "subject": "Retry requests through one policy check"
     },
     {
       "documentChangedAt": "2026-09-20T09:00:00Z",
+      "documentCommit": "c0ffee00112233445566778899aabbccddeeff00",
       "path": "src/policy/index.ts",
       "slug": "elements/write-policy",
-      "sourceChangedAt": "2026-09-21T09:00:00Z"
+      "sourceChangedAt": "2026-09-21T09:00:00Z",
+      "sourceCommit": "7a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
+      "subject": "Name the read-only flag"
     }
   ],
   "edges": [
@@ -196,7 +202,12 @@
     {
       "body": "\nStarts an investigation with read-only authority.\n\n## Includes\n- Passing a read-only request to retry dispatch.\n\n## Excludes\n- Authorizing a Wiki write.\n\n## Uncertainty\n- The retry behavior in src/retry/index.ts was not verified.\n",
       "bodyDigest": "sha256:4e127f0656b0ed318bbd9330d6ae2b7ca92ce9ec13f9e825144468bee83eeca6",
+      "definition": "Starts an investigation with read-only authority.",
       "kind": "capability",
+      "names": {
+        "display_en": "Read-only research",
+        "display_ko": "읽기 전용 조사"
+      },
       "path": "src/research/index.ts",
       "slug": "capabilities/read-only-research",
       "title": "Read-only research",
@@ -205,7 +216,12 @@
     {
       "body": "\nNames the read-only request field for TypeScript.\n\n## Includes\n- A compile-time boolean field.\n\n## Excludes\n- Runtime authorization.\n\n## Uncertainty\n- The type declaration is not runtime evidence.\n",
       "bodyDigest": "sha256:3be88c58c0aa4499355d589e46a533a0dfab836b6a1a26f6600df4c7e85a1379",
+      "definition": "Names the read-only request field for TypeScript.",
       "kind": "element",
+      "names": {
+        "display_en": "Request shape",
+        "display_ko": "요청 자료형"
+      },
       "path": "src/types/index.ts",
       "slug": "elements/request-shape",
       "title": "Request shape",
@@ -214,7 +230,12 @@
     {
       "body": "\nPasses the request to the local write-policy decision.\n\n## Includes\n- Preserving request fields while selecting a policy.\n\n## Excludes\n- Persisting a report.\n\n## Uncertainty\n- The behavior at src/retry/index.ts:3-5 was not verified after changing the runner.\n",
       "bodyDigest": "sha256:66814a69e450f044b217dccc550898c0d0b363a470aba5437e0c96efb6ad3c6c",
+      "definition": "Passes the request to the local write-policy decision.",
       "kind": "element",
+      "names": {
+        "display_en": "Retry dispatch",
+        "display_ko": "재시도 전달"
+      },
       "path": "src/retry/index.ts",
       "slug": "elements/retry-dispatch",
       "title": "Retry dispatch",
@@ -223,7 +244,12 @@
     {
       "body": "\nDerives whether a local request permits writing.\n\n## Includes\n- The readOnly flag check.\n\n## Excludes\n- Executing a write.\n\n## Uncertainty\n- Resolved on 2026-09-20: src/policy/index.ts was read and its synchronous flag decision verified.\n",
       "bodyDigest": "sha256:1f3f566c4a545605ed2e61c0d4661664435da1130363dedc52658aa0f35564bf",
+      "definition": "Derives whether a local request permits writing.",
       "kind": "element",
+      "names": {
+        "display_en": "Write policy",
+        "display_ko": "쓰기 권한 규칙"
+      },
       "path": "src/policy/index.ts",
       "slug": "elements/write-policy",
       "title": "Write policy",
