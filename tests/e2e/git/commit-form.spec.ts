@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { answerCommits, commitAnswer, identityWhere, recordedNameElsewhere, statusNow, type CommitAnswers } from "./commit-answers";
 import { gitActs, installGitBridge, type GitAnswers } from "./git-bridge";
-import { answerRepository, changesWith, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
+import { answerRepository, changesWith, comeBackFromTerminal, comeToFront, linesLike, nowAnswers, recordedChanges, repositoryCalls, rowLike } from "./repository-answers";
 
 /** The form of the next commit: what goes in, what the press comes to, and whose name it carries. */
 
@@ -339,6 +339,29 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
 const onRelease = { branch: "release", upstream: "origin/release", headHash: "a".repeat(40), aheadHashes: ["a".repeat(40)], ahead: 1, behind: 0 };
 const pushesTo = async (page: Page) => (await repositoryCalls(page, "git_push_only")).map((asked) => [asked.expectedBranch, asked.expectedHead]);
 
+test("a commit whose push was refused still asks for a pull after a fetch brought what it lacks", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
+    {
+      git: {
+        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" } },
+        fetch: { answer: { ok: true, upstream: "origin/main", ahead: 1, behind: 1, summary: null } },
+      },
+    },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
+  await statusNow(page, { behind: 1 });
+  await page.getByTestId("git-bar").getByRole("button", { name: "Fetch" }).click();
+  await expect(page.getByTestId("git-bar-told")).toContainText("Fetched");
+  await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
+  await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
+});
+
 test("a commit whose push failed is sent only from its own branch", async ({ page }) => {
   const after = changesWith([rows[2]!], { branch: "main", head: HASH });
   await openForm(
@@ -397,12 +420,10 @@ test("a commit is said to be pushed once its branch has nothing left to push, no
   await expect(page.getByTestId("git-bar-facts")).not.toContainText("unpushed");
   await expect(said).toContainText("Committed 2 files.");
 
-  // Rows under the pointer do not move, and the bar waits with them.
-  await page.mouse.move(0, 0);
   // git reset HEAD@{1} and git push
   await nowAnswers(page, after);
   await statusNow(page, { headHash: HASH });
-  await comeToFront(page);
+  await comeBackFromTerminal(page);
   await expect(said).toContainText("Committed 2 files and pushed.");
 });
 
@@ -469,6 +490,25 @@ test("a file read in another state holds the commit until it is read again", asy
   await expect.poll(async () => (await sent(page)).length).toBe(1);
   const [asked] = (await sent(page)) as { files: { stamp: string }[] }[];
   expect(asked!.files[0]!.stamp).toBe("a later state");
+});
+
+test("a file that is away while another Git writes and comes back with other text holds the commit too", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }] });
+  await tickOf(page, "src/b.ts").click();
+  await title(page).fill("fix(shop): count refunds");
+  await expect(page.locator('[data-pane-file="src/a.ts"] [data-line]').first()).toBeVisible();
+  // git commit src/b.ts, with a hook that sets the other files aside.
+  await nowAnswers(page, { ...before, rows: rows.slice(1), total: 2, lock: { file: "/repo/.git/index.lock", forSeconds: 12 } });
+  await comeBackFromTerminal(page);
+  await expect(page.getByTestId("git-file-row")).toHaveCount(2);
+  const later = structuredClone(before);
+  later.rows[0]!.stamp = "a later state";
+  await nowAnswers(page, later);
+  await comeBackFromTerminal(page);
+  await expect(tickOf(page, "src/a.ts")).toBeChecked();
+  await expect(page.getByTestId("git-commit-place")).toContainText("Changed after it was shown: a.ts");
+  await pressWaiting(page);
+  expect(await sent(page)).toEqual([]);
 });
 
 const elsewhere = {

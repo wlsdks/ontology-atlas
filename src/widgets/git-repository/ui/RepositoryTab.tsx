@@ -59,8 +59,8 @@ interface OpenedCommit {
 const NONE_MEANWHILE: readonly string[] = [];
 
 export interface RepositoryTabHandle {
-  /** Reads the files beside the bar and shows both at once. `isAfterAct`: the bar did an act. */
-  readWith: (bar: Promise<ReadBeside>, isAfterAct: boolean) => Promise<void>;
+  /** Reads the files and the bar and shows both at once. `isAfterAct`: the bar did an act. */
+  readAll: (isAfterAct: boolean) => Promise<void>;
 }
 
 /** The whole repository: every changed file with its lines, the next commit, and all past ones. */
@@ -95,9 +95,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   });
   useEffect(() => {
     if (!shown) return;
-    // A file that is away while another Git writes may be back in a moment, so the choice about it stays.
-    const { ticks: chosen } = nextCommitOf(vaultPath);
-    change({ ticks: shown.lock ? chosen : keepListed(chosen, shown.rows), ...(shown.operation === "merge" ? {} : { notFinished: null }) });
+    if (shown.operation !== "merge") change({ notFinished: null });
     endAsked(vaultPath, shown.stopped);
   }, [vaultPath, shown, change]);
   const chooseFiles = useCallback(
@@ -137,17 +135,17 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   const sectionRef = useRef<HTMLElement | null>(null);
   const { read: readName } = name;
   /** After an act, wherever it was pressed, the name and the commits are read too. */
-  const readWith = useCallback(
-    async (bar: Promise<ReadBeside>, isAfterAct: boolean) => {
-      await Promise.all([refresh(bar, isAfterAct), isAfterAct ? readName() : null]);
+  const readAll = useCallback(
+    async (isAfterAct: boolean) => {
+      await Promise.all([refresh(isAfterAct), isAfterAct ? readName() : null]);
       if (isAfterAct) setActs((before) => before + 1);
     },
     [refresh, readName],
   );
-  useImperativeHandle(ref, () => ({ readWith }), [readWith]);
+  useImperativeHandle(ref, () => ({ readAll }), [readAll]);
   const readAgain = () => {
     onActed();
-    return readWith(readBar(), true);
+    return readAll(true);
   };
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -180,8 +178,12 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
   );
   const { keepListed: keepLines } = lines;
   useEffect(() => {
-    if (shown) keepLines(new Set(shown.rows.map((row) => row.path)));
-  }, [shown, keepLines]);
+    // A file that is away while another Git writes may be back in a moment. Its tick stays, and with it
+    // the state it was read in, or the commit would take another text unsaid.
+    if (!shown || shown.lock) return;
+    change({ ticks: keepListed(nextCommitOf(vaultPath).ticks, shown.rows) });
+    keepLines(new Set(shown.rows.map((row) => row.path)));
+  }, [vaultPath, shown, change, keepLines]);
   const [inView, setInView] = useArrivalMemory<string | null>(`${vaultPath}:git-in-view`, null);
   const filesRef = useRef<ListHandle | null>(null);
   const restRef = useRef<ListHandle | null>(null);
@@ -290,7 +292,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
     },
     onRenew: (path) => {
       lines.renew(path);
-      void refresh(readBar(), true);
+      void refresh(true);
     },
     onShowInFolder: openInEditor,
     onBack: (path, chosen) => {
@@ -358,7 +360,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
       // With nothing left to push on the branch that holds it the bar, or a pull and a push, sent it too.
       isPushed={made.push.state === "done" || (standing === "here" && status.upstream !== null && status.ahead === 0)}
       standing={standing}
-      needsPull={isRemoteAhead}
+      needsPull={isRemoteAhead || (status.behind ?? 0) > 0}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.
@@ -373,7 +375,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
       press={isClean ? null : { isUp: areCommitsUp, onPress: () => (areCommitsUp ? scrollRef.current?.scrollTo({ top: 0 }) : bringCommitsUp()) }}
     />
   );
-  const again = () => void refresh(readBar(), true);
+  const again = () => void refresh(true);
   return (
     <section
       ref={sectionRef}

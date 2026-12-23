@@ -192,6 +192,11 @@ export function comeToFront(page: Page): Promise<void> {
   return page.evaluate(() => void window.dispatchEvent(new Event("focus")));
 }
 
+/** The person was in a terminal: the window lost the focus and has it again. */
+export function comeBackFromTerminal(page: Page): Promise<void> {
+  return page.evaluate(() => ["blur", "focus"].forEach((name) => void window.dispatchEvent(new Event(name))));
+}
+
 export function repositoryCalls(page: Page, command: string): Promise<Record<string, unknown>[]> {
   return page.evaluate(
     (wanted) =>

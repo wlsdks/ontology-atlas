@@ -36,7 +36,6 @@ async function readRepositoryState(vaultPath: string): Promise<RepositoryState |
 
 /** What a read came to, not on the screen before `land`: the files beside it may still be on their way. */
 interface StateRead {
-  now: RepositoryState | null;
   land: () => void;
 }
 
@@ -49,33 +48,31 @@ export function useRepositoryState(vaultPath: string | null, failureLookup: Fail
   const [unreadable, setUnreadable] = useState<string | null>(null);
   const asked = useRef(0);
   /** Reads overlap and Git answers in any order: none lands over one that was asked later. */
-  const landed = useRef(0);
+  const newest = useRef(0);
+  /** What the last read came to, also before it is drawn; `null` when it failed. */
+  const landed = useRef<RepositoryState | null>(null);
   const folder = useLatestRef(vaultPath);
   /** Asked by what began in this folder: another one may be open by the time it ends. */
   const isOnScreen = useCallback(() => folder.current === vaultPath, [folder, vaultPath]);
 
   const readState = useCallback((): Promise<StateRead> => {
-    if (!vaultPath) return Promise.resolve({ now: null, land: () => {} });
+    if (!vaultPath) return Promise.resolve({ land: () => {} });
     asked.current += 1;
     const mine = asked.current;
-    const landing = (show: () => void) => () => {
-      if (!isOnScreen() || mine < landed.current) return;
-      landed.current = mine;
-      show();
+    const landing = (now: RepositoryState | null, reason: string | null) => () => {
+      if (!isOnScreen() || mine < newest.current) return;
+      newest.current = mine;
+      landed.current = now;
+      setUnreadable(reason);
+      if (now) remember(now);
     };
     return readRepositoryState(vaultPath).then(
-      (now) => ({
-        now,
-        land: landing(() => {
-          setUnreadable(null);
-          if (now) remember(now);
-        }),
-      }),
-      (error: unknown) => ({ now: null, land: landing(() => setUnreadable(gitErrorMessage(error, failureLookup))) }),
+      (now) => ({ land: landing(now, null) }),
+      (error: unknown) => ({ land: landing(null, gitErrorMessage(error, failureLookup)) }),
     );
   }, [vaultPath, isOnScreen, remember, failureLookup]);
 
-  return { state, unreadable, readState, isOnScreen };
+  return { state, unreadable, readState, landed, isOnScreen };
 }
 
 /** Whether a push from Atlas leaves out this repository's pre-push hook. Asked only where Push can act. */

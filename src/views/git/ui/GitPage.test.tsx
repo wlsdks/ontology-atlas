@@ -497,6 +497,47 @@ describe("the bar and the files", () => {
     expect(await facts()).not.toBe(shown[0]);
   });
 
+  it("tell of a commit made in a terminal to whoever comes back by the keyboard, wherever the pointer rests", async () => {
+    let head = "a";
+    answerWith({
+      git_status: () => ({ ...TRACKING, headHash: head, ahead: head === "a" ? 0 : 1 }),
+      git_repository_changes: () => ({ ...EVERY, lock: null, head, rows: head === "a" ? EVERY.rows : EVERY.rows.slice(3) }),
+      git_push_only: { pushed: true, upstreamSet: true, message: null, guidance: null },
+    });
+    await openPage();
+    (await screen.findByTestId("git-files")).parentElement!.dispatchEvent(new Event("pointerenter"));
+    const height = listHeight();
+    await act(async () => void window.dispatchEvent(new Event("blur")));
+    head = "b";
+    await comeBack();
+    await waitFor(() => expect(listHeight()).not.toBe(height));
+    await press("push");
+    await waitFor(() => expect(called("git_push_only")).toHaveLength(1));
+  });
+
+  it("are shown while the folder changes faster than it is read, and read one at a time", async () => {
+    let ahead = 1;
+    let isSlow = false;
+    const waiting: Array<() => void> = [];
+    answerWith({
+      git_status: () => ({ ...TRACKING, ahead }),
+      git_repository_changes: () => (isSlow ? new Promise((resolve) => waiting.push(() => resolve(CHANGES))) : CHANGES),
+    });
+    await openPage();
+    await waitFor(() => expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("1개"));
+    await waitFor(() => expect(called("git_repository_changes").length).toBeGreaterThan(0));
+    isSlow = true;
+    for (ahead = 2; ahead < 5; ahead += 1) await comeBack();
+    expect(waiting).toHaveLength(1);
+    await act(async () => waiting.shift()!());
+    expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("2개");
+    // One more for all that happened meanwhile.
+    expect(waiting).toHaveLength(1);
+    await act(async () => waiting.shift()!());
+    expect(screen.getByTestId("git-bar-facts")).toHaveTextContent("5개");
+    expect(waiting).toHaveLength(0);
+  });
+
   it.each(["a press", "a return to the page"])("keep a chosen file that is away while another Git writes, after %s", async (way) => {
     const rows = EVERY.rows.filter((row) => row.noTick === null && row.leftOut === null).slice(0, 3);
     let answer: object = { ...EVERY, lock: null, rows, total: 3 };
