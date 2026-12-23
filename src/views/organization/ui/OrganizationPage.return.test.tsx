@@ -125,6 +125,7 @@ it('says that nothing was undone when a claim of the ruling is no longer as it l
   fireEvent.doubleClick(screen.getByTestId('detail'));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   expect(await screen.findByText('The file was changed since, so nothing was undone.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
   restoreRefused.with = null;
 });
 
