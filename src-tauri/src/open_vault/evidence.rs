@@ -83,7 +83,7 @@ pub(crate) async fn open_vault_evidence_states(
             return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
         }
         EvidenceQuestion::ConceptsOf { paths, from } => {
-            let held = file_concepts(&webview, &folders, at, look).await?;
+            let held = file_concepts(&folders, webview.label(), at, look).await?;
             return run_blocking(move || Ok(held.answer(&paths, from.as_deref()))).await;
         }
         EvidenceQuestion::States => GitEvidence::States,
@@ -112,10 +112,11 @@ pub(crate) async fn open_vault_doc_dates(
 }
 
 /// The table files are looked up in, made once for each revision and `look`. The code folders are read
-/// once for each `look`: no revision moves them, so a folder an agent is writing runs no Git.
+/// once for each `look`: no revision moves them, so a folder an agent is writing runs no Git. A kept
+/// table is given only while the window holds the folder it is of.
 async fn file_concepts(
-    webview: &tauri::Webview,
     folders: &HeldFolders,
+    window: &str,
     at: OpenVaultIdentity,
     look: u32,
 ) -> Result<Arc<HeldFileConcepts>, String> {
@@ -124,14 +125,14 @@ async fn file_concepts(
         revision: at.revision,
         look,
     };
+    let (root, rows) = taken(folders, window, at).await?;
     let making = async {
-        let (root, rows) = taken(folders, webview.label(), at).await?;
         let reading = run_blocking(move || Ok(Some(HeldCodeFolders::of(&root))));
         let every_revision = Look {
             revision: 0,
             ..look
         };
-        let read = CODE_FOLDERS.read(webview.label(), every_revision, reading);
+        let read = CODE_FOLDERS.read(window, every_revision, reading);
         let folders = read.await?.ok_or("read-failed")?;
         run_blocking(move || {
             Ok(Some(HeldFileConcepts {
@@ -141,7 +142,7 @@ async fn file_concepts(
         })
         .await
     };
-    let made = FILE_CONCEPTS.read(webview.label(), look, making).await?;
+    let made = FILE_CONCEPTS.read(window, look, making).await?;
     made.ok_or_else(|| "read-failed".to_string())
 }
 
@@ -200,10 +201,23 @@ async fn taken(
     Ok(taken.await?)
 }
 
+/// Whether a file named by its whole path has no concept, as one in a worktree not read yet has none.
+fn leaves_a_file_open(answer: &EvidenceReply, paths: &[String], from: Option<&str>) -> bool {
+    let EvidenceReply::ConceptsOf { concepts } = answer else {
+        return false;
+    };
+    let mut files = concepts.iter().zip(paths);
+    files.any(|(concept, path)| {
+        concept.is_none() && (from.is_some() || Path::new(path).is_absolute())
+    })
+}
+
 impl HeldFileConcepts {
     fn answer(&self, paths: &[String], from: Option<&str>) -> EvidenceReply {
-        self.folders
-            .with_current(|folders| self.concepts.answer(folders, paths, from))
+        self.folders.with_current(
+            |folders| self.concepts.answer(folders, paths, from),
+            |answer| !leaves_a_file_open(answer, paths, from),
+        )
     }
 }
 
