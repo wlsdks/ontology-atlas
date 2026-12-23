@@ -7,6 +7,7 @@ import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
+import { suiteImportingAScript } from '../lib/import-graph/suite-importing-a-script.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { JOB_OF_OUTPUT } from './rust-impact.mjs';
@@ -152,9 +153,9 @@ test('a message part runs the suites importing the composed catalogue as a relat
 });
 
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
-  const unit = buildImpactPlan({ files: [], deletedFiles: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).lanes.unit;
-  const stale = 'src/views/download/lib/release/release-facts.test.ts';
-  assert.ok(unit.extraCommands.some((command) => command.split(' ').includes(stale)));
+  const { script, suite } = suiteImportingAScript();
+  const unit = buildImpactPlan({ files: [], deletedFiles: [script] }).lanes.unit;
+  assert.ok(unit.extraCommands.some((command) => command.split(' ').includes(suite)), `${suite} imports ${script}`);
 });
 
 test('a filesystem-scanned UI file runs affected units and mapped e2e only', () => {
