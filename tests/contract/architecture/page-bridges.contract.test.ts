@@ -5,15 +5,19 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { CONTRACT, operationsOf } from '../../../scripts/catalogue/contract.mjs';
+import { generatedFiles, pageProgram, wireTypes } from '../../../scripts/catalogue/wire-types.mjs';
 import { repositoryFiles } from '../../helpers/repository-files';
 
 /**
  * What the page writes by hand of the joint with Rust: no name of a catalogue operation outside the
- * typed `call` (T2), and no type a generated file could give it (R2). The types that stand in a
- * bridge today are `bridge-types.json`, a list that only shrinks.
+ * typed `call` (T2), and no type a generated file could give it (R2). The types written by hand
+ * today are `wire-types.json`, a list that only shrinks: by name, so a type may move to another file.
+ * `wire-types.mjs` says how one that crosses is told from one only the page uses.
  */
 const ROOT = process.cwd();
-const LIST = 'tests/contract/architecture/bridge-types.json';
+const LIST = 'tests/contract/architecture/wire-types.json';
+/** The commands of the old handler list, whose answers are the page's to describe. */
+const COMMANDS = new Set([...readFileSync(path.join(ROOT, 'src-tauri/shrinking-lists.toml'), 'utf8').matchAll(/^(?:shell_)?commands = \[([^\]]*)\]/gm)].flatMap(([, list]) => [...list!.matchAll(/"(\w+)"/g)].map((match) => match[1]!)));
 const parsed = (file: string, text: string) => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 
 const shippedPage = new Map(
@@ -41,24 +45,12 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
   return found;
 }
 
-/** Each type a bridge declares, exported or not, as `file: Type`. */
-function bridgeTypes(files: ReadonlyMap<string, string>): string[] {
-  return [...files]
-    .filter(([file]) => /\/tauri-[^/]+\.ts$/.test(file))
-    .flatMap(([file, text]) =>
-      parsed(file, text).statements.flatMap((statement) =>
-        ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement) || ts.isEnumDeclaration(statement) ? [`${file}: ${statement.name.text}`] : [],
-      ),
-    )
-    .sort();
-}
-
 function listOffences(committed: readonly string[], now: readonly string[]): string[] {
   const added = now.filter((line) => !committed.includes(line));
   const gone = committed.filter((line) => !now.includes(line));
   return [
-    ...added.map((line) => `[R2] types declared by hand in bridges rose, ${line}: declare the answer in Rust as an operation (\`pnpm operation:new\`), whose types are generated`),
-    ...(gone.length > 0 ? [`[R2] types declared by hand in bridges fell by ${gone.length}: take ${gone.join(', ')} off ${LIST}, or run this test with ATLAS_LOWER_LISTS=1`] : []),
+    ...added.map((line) => `[R2] types written by hand of what crosses to Rust rose, ${line}: declare what crosses in Rust as an operation (\`pnpm operation:new\`), whose types are generated; a type only the page uses is made from it, and is not sent`),
+    ...(gone.length > 0 ? [`[R2] types written by hand of what crosses to Rust fell by ${gone.length}: take ${gone.join(', ')} off ${LIST}, or run this test with ATLAS_LOWER_LISTS=1`] : []),
   ];
 }
 
@@ -71,28 +63,76 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(namesTypedByHand(shippedPage, names)).toEqual([]);
   });
 
-  it('declares no new type in a bridge', () => {
-    const now = bridgeTypes(shippedPage);
+  it('writes no new type by hand of what crosses', { timeout: 60_000 }, () => {
+    expect(COMMANDS.size, 'no command read').toBeGreaterThan(0);
+    const rust = repositoryFiles('src-tauri').filter((file) => file.endsWith('.rs')).map((file) => readFileSync(path.join(ROOT, file), 'utf8'));
+    const contract = repositoryFiles(CONTRACT).map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8')] as const);
+    const generated = generatedFiles([...shippedPage, ...contract], rust);
+    expect(generated.size, 'no generated file read').toBeGreaterThan(0);
+    const now = wireTypes(pageProgram(ROOT, [...shippedPage.keys()]), COMMANDS, generated);
     let committed = JSON.parse(readFileSync(path.join(ROOT, LIST), 'utf8')) as string[];
     if (process.env.ATLAS_LOWER_LISTS) {
       committed = committed.filter((line) => now.includes(line));
       writeFileSync(path.join(ROOT, LIST), `${JSON.stringify(committed, null, 2)}\n`);
     }
-    expect(now.length, 'no bridge type read').toBeGreaterThan(0);
     expect(listOffences(committed, now)).toEqual([]);
   });
 
-  it('finds a planted name and a planted type, and passes the right ones', () => {
-    const planted = (text: string) => namesTypedByHand(new Map([['src/a.ts', text]]), new Set(['shelf_book']));
-    expect(planted("void invoke('shelf_book', {});")).toEqual([expect.stringMatching(/^\[T2\] /)]);
-    expect(planted('const name = `shelf_book`;')).toHaveLength(1);
-    expect(planted("void call('shelf_book', {}); // 'shelf_book'")).toEqual([]);
+  it('finds a planted name, and passes one the compiler holds', () => {
+    const found = (text: string) => namesTypedByHand(new Map([['src/a.ts', text]]), new Set(['shelf_book']));
+    expect(found("void invoke('shelf_book', {});")).toEqual([expect.stringMatching(/^\[T2\] /)]);
+    expect(found('const name = `shelf_book`;')).toHaveLength(1);
+    expect(found("void call('shelf_book', {}); // 'shelf_book'")).toEqual([]);
+  });
 
-    const types = (text: string) => bridgeTypes(new Map([['src/tauri-shelf.ts', text], ['src/shelf.ts', 'type Ours = 1;']]));
-    const before = types("import type { Book } from '@/shared/contract/shelf';\ninterface Row { a: 1 }");
-    expect(before).toEqual(['src/tauri-shelf.ts: Row']);
-    expect(listOffences(before, before)).toEqual([]);
-    const renamed = types('export type Column = 1;');
-    expect(listOffences(before, renamed)).toEqual([expect.stringMatching(/^\[R2\] .*Column/), expect.stringMatching(/^\[R2\] .*fell by 1/)]);
+  /** The wire types of a page of these files, asked of one command, `shelf_rows`. */
+  function planted(files: Record<string, string>, generated: string[] = []): string[] {
+    const texts = new Map<string, string>(Object.entries({ 'src/tauri.ts': 'export declare function invoke<T>(command: string, args?: object): Promise<T>;\nexport declare class Channel<T> { onmessage: (part: T) => void }\nexport declare function listen<T>(name: string, heard: (event: { payload: T }) => void): void;', ...files }).map(([file, text]) => [`/page/${file}`, text]));
+    const host: ts.CompilerHost = {
+      ...ts.createCompilerHost({}),
+      fileExists: (file) => texts.has(file),
+      directoryExists: () => true,
+      realpath: (file) => file,
+      readFile: (file) => texts.get(file),
+      getCurrentDirectory: () => '/page',
+      getSourceFile: (file) => (texts.has(file) ? parsed(file, texts.get(file)!) : undefined),
+    };
+    return wireTypes(ts.createProgram([...texts.keys()], { noLib: true, moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, paths: { '@/*': ['/page/src/*'] } }, host), new Set(['shelf_rows']), new Set(generated));
+  }
+  const ROW = 'export interface Row { book: Book }\nexport type Book = { title: string };\nexport type Shown = Row & { isOpen: boolean };\n';
+
+  it('counts a type that crosses wherever it stands, and none that only the page uses', () => {
+    const uses = (from: string) => `import { invoke } from './tauri';\nimport type { Row } from '${from}';\nexport const rows = () => invoke<Row[]>('shelf_rows');\n`;
+    const inBridge = planted({ 'src/tauri-shelf.ts': `import { invoke } from './tauri';\n${ROW}export const rows = () => invoke<Row[]>('shelf_rows');` });
+    expect(inBridge).toEqual(['Book', 'Row']);
+    expect(planted({ 'src/shelf-protocol.ts': ROW, 'src/tauri-shelf.ts': uses('./shelf-protocol') }), 'a move changes nothing').toEqual(inBridge);
+    expect(planted({ 'src/deep/rows.ts': ROW, 'src/deep/index.ts': "export type { Row } from './rows';", 'src/tauri-shelf.ts': uses('@/deep/index') })).toEqual(inBridge);
+    expect(planted({ 'src/shelf.ts': ROW })).toEqual([]);
+    expect(planted({ 'src/shelf-protocol.ts': ROW, 'src/tauri-shelf.ts': uses('./shelf-protocol') }, ['src/shelf-protocol.ts'])).toEqual([]);
+  });
+
+  it('believes a head that says generated only of a file a Rust test names', () => {
+    const texts: [string, string][] = [['src/a.ts', '// Generated from `a.rs`.'], ['src/b.ts', '// Generated from `b.rs`.'], ['src/c.ts', 'type C = 1;']];
+    expect(generatedFiles(texts, ['const PATH: &str = "src/a.ts";', 'join("../../src/c.ts")'])).toEqual(new Set(['src/a.ts']));
+  });
+
+  it.each([
+    ['a channel', "import { Channel } from './tauri';\nexport const parts = new Channel<Row>();"],
+    ['an event', "import { listen } from './tauri';\nlisten<Row>('shelf-changed', () => undefined);"],
+    ['what is sent', "import { invoke } from './tauri';\nexport const put = (row: Row) => invoke<void>('shelf_rows', { row });"],
+    ['a helper that names the command', "import { invoke } from './tauri';\nconst ask = (name: string): Promise<Row> => invoke(name);\nexport const row = () => ask('shelf_rows');"],
+  ])('counts a type of %s', (_, text) => {
+    expect(planted({ 'src/shelf.ts': `${ROW}${text}` })).toEqual(['Book', 'Row']);
+  });
+
+  it('counts a second type of one name, and one written in place', () => {
+    const asks = (name: string) => `import { invoke } from './tauri';\ntype Row = { ${name}: 1 };\nexport const row = () => invoke<Row>('shelf_rows');`;
+    expect(planted({ 'src/a.ts': asks('a'), 'src/b.ts': asks('b') })).toEqual(['Row', 'Row (2)']);
+    expect(planted({ 'src/a.ts': "import { invoke } from './tauri';\nexport const row = () => invoke<{ a: 1 }>('shelf_rows');" })).toEqual(['{…} of shelf_rows']);
+  });
+
+  it('refuses a type the list lacks, and one it holds too long', () => {
+    expect(listOffences(['Row'], ['Row'])).toEqual([]);
+    expect(listOffences(['Row'], ['Column'])).toEqual([expect.stringMatching(/^\[R2\] .*rose, Column/), expect.stringMatching(/^\[R2\] .*fell by 1/)]);
   });
 });

@@ -194,12 +194,12 @@ export const rules = [
     reason: 'an operation, its domain\'s list, the contract the page reads or a check of them changed — every operation is listed, named, typed for the page and closed to unknown fields',
     matches: [
       /^src-tauri\/(?:src|crates\/[^/]+\/src)\/(?:.+\/)?operations(?:\.rs|\/.+\.rs)$/,
-      /^src-tauri\/src\/(?:lib|operation_inputs_tests|transports(?:\/.+)?)\.rs$/,
+      /^src-tauri\/src\/(?:lib|transports(?:\/.+)?)\.rs$/,
       /^src-tauri\/crates\/(?:act-door|atlas-contract)\/.+\.rs$/,
       /^src-tauri\/shrinking-lists\.toml$/,
       /^src\/shared\/contract\//,
-      /^tests\/contract\/architecture\/(?:page-bridges\.contract\.test\.ts|bridge-types\.json)$/,
-      /^scripts\/catalogue\/(?:check|contract)\.mjs$/,
+      /^tests\/contract\/architecture\/(?:page-bridges\.contract\.test\.ts|wire-types\.json)$/,
+      /^scripts\/catalogue\/(?:check|contract|wire-types)\.mjs$/,
     ],
   },
   {
