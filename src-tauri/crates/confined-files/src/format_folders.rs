@@ -1,0 +1,113 @@
+//! A derived file lives in a folder named by its format number, so two builds of Atlas keep two
+//! copies and neither discards the other's. Another format's folder goes once no build opened it
+//! for [`OTHER_FORMAT_KEPT`] (`docs/architecture/detail/persistence.md` 2.1, Q53).
+
+use std::ffi::OsStr;
+use std::fs;
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+const OTHER_FORMAT_KEPT: Duration = Duration::from_hours(720);
+
+/// Removes each folder of `formats` named by a format number other than `own` whose files are all
+/// `files` and were all last written too long before `now`. A folder holding any other name is
+/// left whole.
+pub fn prune_other_formats(formats: &Path, own: u32, files: &[&str], now: SystemTime) {
+    let Ok(folders) = fs::read_dir(formats) else {
+        return;
+    };
+    for folder in folders.flatten().filter(|folder| {
+        folder.file_type().is_ok_and(|kind| kind.is_dir())
+            && is_another_format(&folder.file_name(), own)
+    }) {
+        let folder = folder.path();
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        let held: Vec<_> = entries.collect();
+        let only_unopened_files = held.iter().all(|entry| {
+            entry.as_ref().is_ok_and(|entry| {
+                files.iter().any(|name| entry.file_name() == *name)
+                    && is_unopened(&entry.path(), now)
+            })
+        });
+        if held.is_empty() || !only_unopened_files {
+            continue;
+        }
+        for entry in held.iter().flatten() {
+            let _ = fs::remove_file(entry.path());
+        }
+        let _ = fs::remove_dir(&folder);
+    }
+}
+
+/// Removes `file`, where builds before format folders kept what now has one, once it was last
+/// written too long before `now`.
+pub fn prune_earlier_file(file: &Path, now: SystemTime) {
+    if is_unopened(file, now) {
+        let _ = fs::remove_file(file);
+    }
+}
+
+fn is_another_format(name: &OsStr, own: u32) -> bool {
+    name.to_str()
+        .filter(|name| !name.starts_with('0') && name.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|name| name.parse::<u32>().ok())
+        .is_some_and(|format| format != own)
+}
+
+fn is_unopened(file: &Path, now: SystemTime) -> bool {
+    fs::symlink_metadata(file)
+        .ok()
+        .filter(fs::Metadata::is_file)
+        .and_then(|metadata| metadata.modified().ok())
+        .and_then(|written| now.duration_since(written).ok())
+        .is_some_and(|age| age > OTHER_FORMAT_KEPT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn another_formats_folder_goes_once_unopened_for_thirty_days_and_holding_only_known_files() {
+        let place = tempfile::tempdir().unwrap();
+        let days = |count: u64| Duration::from_hours(24 * count);
+        let now = SystemTime::now() + days(31);
+        for file in [
+            "1/scan.json",
+            "2/scan.json",
+            "3/scan.json",
+            "3/lock",
+            "4/scan.json",
+            "4/a-name-this-build-does-not-know",
+            "notes/scan.json",
+            "earlier.json",
+        ] {
+            let path = place.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "{}").unwrap();
+        }
+        fs::File::options()
+            .write(true)
+            .open(place.path().join("3/lock"))
+            .unwrap()
+            .set_modified(now - days(29))
+            .unwrap();
+        prune_earlier_file(&place.path().join("earlier.json"), now - days(2));
+        assert!(place.path().join("earlier.json").exists());
+
+        prune_other_formats(place.path(), 1, &["scan.json", "lock"], now);
+        prune_earlier_file(&place.path().join("earlier.json"), now);
+
+        let mut left: Vec<String> = fs::read_dir(place.path())
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["1", "3", "4", "notes"]);
+        assert_eq!(fs::read_dir(place.path().join("3")).unwrap().count(), 2);
+        assert_eq!(fs::read_dir(place.path().join("4")).unwrap().count(), 2);
+    }
+}

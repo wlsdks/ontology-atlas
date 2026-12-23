@@ -27,6 +27,7 @@ mod background_workers;
 mod confined_file_read;
 mod durable_write;
 pub mod fault_points;
+mod format_folders;
 #[cfg(windows)]
 mod held_folder;
 // Public only because `mcp-server` imports `confined_files::confined_root::...` by this path;
@@ -72,6 +73,7 @@ pub use atomic_write::{
 pub use background_workers::background_worker_count;
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
+pub use format_folders::{prune_earlier_file, prune_other_formats};
 #[cfg(windows)]
 pub use held_folder::{Created, HeldFolder, HeldFolderError};
 pub use markdown_walk::utf16_order;

@@ -21,17 +21,6 @@ const RECORD_FORMAT: u32 = 1;
 /// The length of a content copy's name: a SHA-256 in lower hex.
 const COPY_NAME_HEX: usize = 64;
 
-#[derive(Debug)]
-struct WrittenByNewerAtlas;
-
-impl std::fmt::Display for WrittenByNewerAtlas {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("the record was written by a newer Atlas and is kept as it is")
-    }
-}
-
-impl std::error::Error for WrittenByNewerAtlas {}
-
 enum StoredRecord {
     Readable(ConversationRecord),
     Newer(Value),
@@ -86,9 +75,7 @@ impl UndoStore {
         };
         let record = match StoredRecord::parse(&text) {
             StoredRecord::Readable(record) => record,
-            StoredRecord::Newer(_) => {
-                return Err(std::io::Error::other(WrittenByNewerAtlas).into());
-            }
+            StoredRecord::Newer(_) => return Err(UndoError::WrittenByNewerAtlas),
             StoredRecord::Damaged(error) => return Err(error.into()),
         };
         Ok((record.conversation_id == conversation_id).then_some(record))

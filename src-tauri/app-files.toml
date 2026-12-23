@@ -75,6 +75,7 @@ owner = "agent_undo::content_store"
 written_by = ["ContentStore::appender", "ContentStore::sweep"]
 kind = "record"
 cap = "256 MiB a pack, 1 GiB of copies"
+newer_case = "a_newer_undo_pack_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -82,20 +83,24 @@ path = "agent-undo/<vault key>/content/index.txt"
 owner = "agent_undo::content_store"
 written_by = ["ContentStore::appender", "ContentStore::sweep"]
 kind = "record"
+newer_case = "a_newer_undo_index_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
-path = "agent-undo/<vault key>/vault-scan.json"
-owner = "agent_undo::undo_store"
-written_by = ["UndoStore::save_scan"]
+path = "agent-undo/<vault key>/vault-scan/1/vault-scan.json"
+owner = "agent_undo::undo_store::kept_files"
+written_by = ["ScanFile::write"]
 kind = "derived"
+format = 1
+newer_case = "a_newer_undo_scan_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
 path = "agent-undo/<vault key>/vault-root"
-owner = "agent_undo::undo_store"
-written_by = ["UndoStore::begin_turn"]
+owner = "agent_undo::undo_store::kept_files"
+written_by = ["RecordedRoot::write"]
 kind = "record"
+newer_case = "a_newer_undo_vault_root_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -103,6 +108,8 @@ path = "agent-undo/<vault key>/open-turn.json"
 owner = "agent_undo::cut_short_turn"
 written_by = ["OpenTurnMark::write"]
 kind = "record"
+format = 1
+newer_case = "a_newer_open_turn_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"

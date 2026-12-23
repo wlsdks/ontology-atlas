@@ -20,15 +20,18 @@ use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, changed_files};
-use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
+use crate::cut_short_turn::{CutShortTurn, LeftMark, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
 use crate::held_back::held_back;
 use crate::undo_error::UndoError;
 use crate::vault_scan::{VaultScan, below_any, current_version, scan, tracks};
 
 mod answers;
+mod kept_files;
 #[cfg(test)]
 mod newer_record_tests;
+#[cfg(test)]
+mod newer_store_tests;
 mod put_back;
 mod records;
 mod state;
@@ -37,6 +40,7 @@ pub use answers::{
     ChangedFile, ChangedGroup, ConversationChanges, FileChange, RefusedFile, RefusedGroup,
     TurnBegun, UndoOutcome,
 };
+use kept_files::{RecordedRoot, ScanFile};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
     StateCell, VaultState, lock, now_ms, states,
@@ -53,7 +57,6 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// Versions dropped from the scan since the last sweep before the copies are swept again; a sweep
 /// lists every copy, so it waits until there is something to find.
 const SWEEP_AFTER_DROPPED: usize = 256;
-const SCAN_FILE: &str = "vault-scan.json";
 const CONTENT_FOLDER: &str = "content";
 const CONVERSATIONS_FOLDER: &str = "conversations";
 const STORE_KEY_HEX: usize = 16;
@@ -291,7 +294,7 @@ impl UndoStore {
             let Some(turn) = state.open.take() else {
                 continue;
             };
-            let Some(root) = Self::recorded_root(&dir) else {
+            let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir) else {
                 continue;
             };
             let store = Self {
@@ -303,18 +306,15 @@ impl UndoStore {
         }
     }
 
-    fn recorded_root(dir: &Path) -> Option<PathBuf> {
-        fs::read_to_string(dir.join("vault-root"))
-            .ok()
-            .map(PathBuf::from)
-    }
-
     fn state(&self) -> Arc<StateCell> {
         let cell = lock(states()).entry(self.dir.clone()).or_default().clone();
         // A crash between a temporary file's write and its rename leaves the temporary file.
         cell.swept.call_once(|| {
+            let scan = self.scan_file();
+            scan.prune_other_builds();
             sweep_partials(&[
                 &self.dir,
+                scan.folder(),
                 &self.dir.join(CONVERSATIONS_FOLDER),
                 &self.dir.join(CONTENT_FOLDER),
             ]);
@@ -344,17 +344,17 @@ impl UndoStore {
     fn load_scan(&self, state: &mut VaultState) {
         if state.scan.is_none() {
             // An unreadable scan only costs a full read of the vault.
-            state.scan = Some(Arc::new(self.read_scan().unwrap_or_default()));
+            state.scan = Some(Arc::new(self.scan_file().read().unwrap_or_default()));
         }
     }
 
-    fn read_scan(&self) -> Option<VaultScan> {
-        serde_json::from_slice(&fs::read(self.dir.join(SCAN_FILE)).ok()?).ok()
+    fn scan_file(&self) -> ScanFile {
+        ScanFile::of(&self.dir)
     }
 
     fn save_scan(&self, state: &VaultState) -> Result<(), UndoError> {
         match &state.scan {
-            Some(scan) => write_json(&self.dir.join(SCAN_FILE), &**scan),
+            Some(scan) => self.scan_file().write(scan),
             None => Ok(()),
         }
     }
@@ -432,6 +432,7 @@ impl UndoStore {
             return Err(UndoError::UnknownConversation);
         }
         let cell = self.state();
+        self.refuse_over_newer_records()?;
         let mut state = self.settle_cut_short(&cell, cell.lock());
         // The scan runs with no lock held, so a turn opened or a close failed meanwhile is settled
         // and the vault scanned again; another conversation's turn refuses this one.
@@ -457,19 +458,12 @@ impl UndoStore {
             let cost = rescanned.cost;
             Self::commit_scan(&mut state, rescanned);
             self.save_scan(&state)?;
-            write_durably(
-                &self.dir.join("vault-root"),
-                self.root.to_string_lossy().as_bytes(),
-            )?;
+            RecordedRoot::write(&self.dir, &self.root)?;
             // A record is written only once a group is: a turn that writes nothing leaves none.
             let turns = self
                 .read_record(conversation_id)?
                 .map_or(0, |record| record.turns);
-            OpenTurnMark {
-                conversation_id: conversation_id.to_string(),
-                turn: turns + 1,
-            }
-            .write(&self.dir)?;
+            OpenTurnMark::new(conversation_id, turns + 1).write(&self.dir)?;
             // From here the mark is this launch's own.
             state.looked_for_cut_short = true;
             state.last_turn_id += 1;
@@ -488,6 +482,16 @@ impl UndoStore {
             });
         }
         Err(UndoError::TurnOpenElsewhere)
+    }
+
+    /// A turn writes the mark and the vault's path, so it begins over neither of a newer Atlas's.
+    fn refuse_over_newer_records(&self) -> Result<(), UndoError> {
+        if matches!(OpenTurnMark::left_in(&self.dir), LeftMark::Newer)
+            || matches!(RecordedRoot::read(&self.dir)?, RecordedRoot::Newer)
+        {
+            return Err(UndoError::WrittenByNewerAtlas);
+        }
+        Ok(())
     }
 
     fn open_turn(
@@ -595,11 +599,11 @@ impl UndoStore {
         if state.looked_for_cut_short {
             return state;
         }
-        let Some(mark) = OpenTurnMark::left_in(&self.dir) else {
+        let LeftMark::Own(mark) = OpenTurnMark::left_in(&self.dir) else {
             state.looked_for_cut_short = true;
             return state;
         };
-        let has_baseline = self.read_scan().is_some();
+        let has_baseline = self.scan_file().read().is_some();
         let (mut state, rescanned) = self.rescan(cell, state);
         // Another caller settled it while the folder was read.
         if state.looked_for_cut_short {

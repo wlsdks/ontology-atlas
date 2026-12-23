@@ -594,7 +594,11 @@ fn a_crash_whose_saved_scan_cannot_be_read_names_no_file() {
     store.begin_turn(CONVERSATION, false).unwrap();
     place.put("changed.md", "two\n");
     let folder = fs::read_dir(&place.stores).unwrap().flatten().next();
-    fs::write(folder.unwrap().path().join("vault-scan.json"), "{").unwrap();
+    fs::write(
+        folder.unwrap().path().join("vault-scan/1/vault-scan.json"),
+        "{",
+    )
+    .unwrap();
     let cut_short = place.relaunched().changes(CONVERSATION).unwrap().cut_short;
     assert_eq!(cut_short, Some(CutShortTurn::default()));
 }
