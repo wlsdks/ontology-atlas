@@ -18,7 +18,16 @@ import { applyPrune, githubPulls, headLanded, makeGit, parseWorktrees, prunePlan
 
 export const PREFIX = 'integration/';
 const BASE = 'origin/main';
+/**
+ * How many slices one integration branch may carry. Of the 300 merges to 2026-12-24, a branch of two to
+ * four slices changed 15 files at the median and reached main 0.9 hours after its first commit; one
+ * of five to ten changed 163 and took 4.3 hours, and 45 of the 50 merges over 100 files were joined.
+ */
+export const MAX_SLICES = 4;
 const TOPIC = /^[a-z0-9][a-z0-9-]*$/;
+
+/** Opens the line of a merge commit that says why its slice joined a full branch. */
+const OVER = 'Joined past the slice limit: ';
 
 /** The lanes the lead runs once on the merged tree, after `checks:changed` on every path it changed. */
 export const REPO_WIDE_LANES = ['pnpm knip', 'pnpm typecheck'];
@@ -106,14 +115,18 @@ function mergeOf(git, head) {
  * Merges `branch` into the checked-out integration branch with `--no-ff`, so the slice keeps its own
  * commits behind one merge commit. A conflict stops with the merge in progress and its files listed.
  * Running `add` again for a merged slice, after a resolution or a fix commit, re-checks every path
- * changed since the merge's first parent.
+ * changed since the merge's first parent. A slice past `MAX_SLICES` is refused unless `over` says why
+ * it cannot land apart; the reason stays in its merge commit and reaches the pull request.
  */
-export function add(git, branch) {
+export function add(git, branch, { over = '' } = {}) {
   currentIntegration(git);
   const head = git.out('rev-parse', '--verify', `${branch}^{commit}`);
   if (git.try('merge-base', '--is-ancestor', head, 'HEAD').status !== 0) {
     requireClean(git);
-    const merged = git.try('merge', '--no-ff', '--no-edit', head, '-m', `Merge branch '${branch}' into ${git.out('branch', '--show-current')}`);
+    const held = components(git, 'HEAD', BASE).filter((item) => item.branch).length;
+    if (held >= MAX_SLICES && !over) return { state: 'full', head, held };
+    const reason = held >= MAX_SLICES ? ['-m', `${OVER}${over}`] : [];
+    const merged = git.try('merge', '--no-ff', '--no-edit', head, '-m', `Merge branch '${branch}' into ${git.out('branch', '--show-current')}`, ...reason);
     if (merged.status !== 0) {
       const conflicts = lines(git.out('diff', '--name-only', '--diff-filter=U'));
       if (conflicts.length > 0) return { state: 'conflict', head, conflicts };
@@ -141,7 +154,8 @@ export function components(git, ref, exclude) {
     const named = /^Merge (?:branch|remote-tracking branch) '([^']+)'/.exec(subject)?.[1] ?? null;
     const trial = git.try('merge-tree', '--write-tree', '--name-only', '--no-messages', first, second);
     const conflicts = trial.status === 0 ? [] : lines(trial.stdout).slice(1);
-    return { merge, head: second, branch: fromMain ? null : named, from: named ?? second.slice(0, 9), conflicts };
+    const over = lines(git.out('log', '-1', '--format=%b', merge)).find((line) => line.startsWith(OVER))?.slice(OVER.length) ?? '';
+    return { merge, head: second, branch: fromMain ? null : named, from: named ?? second.slice(0, 9), conflicts, over };
   });
 }
 
@@ -153,7 +167,7 @@ export function prBody({ items, lanes, notes = '' }) {
     ...(notes.trim() ? [notes.trim(), ''] : []),
     '### Components',
     '',
-    ...items.filter((item) => item.branch).map((item) => `- \`${item.branch}\` @ ${item.head.slice(0, 9)}, merged with \`--no-ff\` in ${item.merge.slice(0, 9)}`),
+    ...items.filter((item) => item.branch).map((item) => `- \`${item.branch}\` @ ${item.head.slice(0, 9)}, merged with \`--no-ff\` in ${item.merge.slice(0, 9)}${item.over ? `; past the slice limit: ${item.over}` : ''}`),
     '',
     '### Conflicts',
     '',
@@ -198,8 +212,12 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
     return 0;
   }
   if (step === 'add') {
-    if (!args[0]) throw new Error('usage: pnpm integration:add <slice branch>');
-    const result = add(git, args[0]);
+    if (!args[0] || args[0].startsWith('--')) throw new Error('usage: pnpm integration:add <slice branch> [--over="<why it cannot land apart>"]');
+    const result = add(git, args[0], { over: (argValue(args, 'over') ?? '').trim() });
+    if (result.state === 'full') {
+      io.log(`this integration branch holds ${result.held} slices, the most that merge quickly. Land it now (pnpm integration:pr, pnpm pr:land), then land ${args[0]} by itself or start the next integration branch. Only a slice that cannot work apart may join: --over="<why>"`);
+      return 1;
+    }
     if (result.state === 'already') {
       io.log(`${args[0]} @ ${result.head.slice(0, 9)} is already in this integration branch`);
       return 0;
@@ -288,7 +306,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
     if (kept.length > 0) io.log(`\n${kept.length} branch(es) kept: main's history does not hold them as they are; report each, never delete by hand`);
     return kept.length > 0 ? 1 : 0;
   }
-  throw new Error('usage: integration.mjs start <topic> | add <branch> | pr --title=<title> [--notes=<file>] | prune [<integration branch>] [--apply]');
+  throw new Error('usage: integration.mjs start <topic> | add <branch> [--over=<why>] | pr --title=<title> [--notes=<file>] | prune [<integration branch>] [--apply]');
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {

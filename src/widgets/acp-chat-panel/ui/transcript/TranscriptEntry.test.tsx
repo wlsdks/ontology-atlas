@@ -27,8 +27,8 @@ describe('a request of a run in the conversation', () => {
     expect(userLine()).toHaveTextContent('Map the rest of the code · request 2');
     expect(screen.queryByText('the whole instruction')).toBeNull();
     fireEvent.click(screen.getByTestId('acp-chat-request-full'));
-    // The one quiet action opens exactly what was sent, nothing added or dropped.
-    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText('the whole instruction', { normalizer: (text) => text })).toBeInTheDocument();
+    // The one quiet action opens exactly what was sent, its short line included.
+    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText('Ontology Atlas: `Map the rest of the code · request 2`\n\nthe whole instruction', { normalizer: (text) => text })).toBeInTheDocument();
   });
 
   it('shows Organization\'s one line for its request and keeps the sent text byte for byte', () => {
@@ -36,7 +36,7 @@ describe('a request of a run in the conversation', () => {
     renderRequest(sent, 'ko', '새 자료 1개 읽기');
     expect(userLine()).toHaveTextContent(/^새 자료 1개 읽기$/);
     fireEvent.click(screen.getByText('보낸 내용 보기'));
-    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText((_content, element) => element?.tagName === 'P' && element.textContent === sent)).toBeInTheDocument();
+    expect(within(screen.getByTestId('acp-chat-request-dialog')).getByText((_content, element) => element?.tagName === 'P' && element.textContent === `Ontology Atlas: \`새 자료 1개 읽기\`\n\n${sent}`)).toBeInTheDocument();
   });
 
   it('opens a brief the person started in the same dialog, under its readable first sentence', () => {
@@ -52,7 +52,7 @@ describe('a request of a run in the conversation', () => {
   ])('leaves %s the person typed as they wrote it', async (_kind, text) => {
     // With the run request's openings read, as History reads them, it still is not relabelled.
     const openings = renderHook(() => useRequestOpenings(true));
-    await waitFor(() => expect(openings.result.current).toHaveLength(4));
+    await waitFor(() => expect(openings.result.current).toHaveLength(8));
     renderRequest(text);
     expect(userLine()).toHaveAttribute('data-user-request', 'typed');
     expect(userLine()).toHaveTextContent(text);

@@ -22,8 +22,9 @@ import type { FileStep } from '../file-step';
 import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
 import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
+import { RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
-import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
+import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback, withRequestLine } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
 import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
@@ -104,7 +105,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           >
             {shown}
           </p>
-          <SentRequest text={event.text} />
+          <SentRequest text={withRequestLine(event.text, shown)} />
         </>
       );
     }
@@ -313,7 +314,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
-            ? t('notice.autoRefused', { detail: event.detail ?? '' })
+            ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
             : event.text === 'applied-without-review'
               ? t('notice.appliedWithoutReview', {
                 target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),

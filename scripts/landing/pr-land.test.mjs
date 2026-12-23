@@ -1515,17 +1515,21 @@ describe('the fast checks before a landing spends CI', () => {
     assert.deepEqual([called(direct, 'fastChecks').length, called(queued, 'fastChecks').length], [0, 0]);
   });
 
-  it("select only the plan's lanes that are Node's own tests", () => {
+  it("select only the plan's lanes that read files, those first, or are Node's own tests", () => {
     const scripts = {
       'test:quick': 'node --test scripts/a.test.mjs', 'test:both': 'pnpm test:quick && node --test scripts/b.test.mjs',
       'test:desktop:bridge': 'pnpm exec vitest run src/a && node scripts/ci/rust-test.mjs --workspace', 'rust:test': 'node scripts/ci/rust-test.mjs',
       'test:desktop:check': 'node --test scripts/slow.test.mjs', 'test:vault:audit': 'node --test scripts/program.test.mjs', typecheck: 'tsc -b',
+      'docs:move': 'node scripts/docs/move-doc.mjs', 'decisions:check': 'node scripts/records/check-decision-record.mjs',
+      'test:sleeps': 'node --test scripts/quality/sleeps.test.mjs', 'sleeps:check': 'node scripts/quality/sleeps.mjs',
+      'vault:audit': 'node scripts/vault/audit.mjs', 'acp:registry:check': 'node scripts/registry-snapshots/build-acp-registry.mjs --check',
     };
-    const kept = ['pnpm test:quick', 'pnpm test:both', 'pnpm exec node --test scripts/c.test.mjs', 'node --test scripts/d.test.mjs'];
+    const reads = ["pnpm decisions:check -- --base='abc'", 'pnpm docs:move -- --check'];
+    const kept = ['pnpm test:quick', 'pnpm test:both', 'pnpm exec node --test scripts/c.test.mjs', 'node --test scripts/d.test.mjs', 'pnpm test:sleeps && pnpm sleeps:check'];
     assert.deepEqual(fastGates([
-      ...kept, 'pnpm typecheck', 'pnpm test:desktop:bridge', 'pnpm rust:test', 'pnpm test:quick && pnpm rust:test', 'pnpm test:desktop:check',
+      ...kept, ...reads, 'pnpm vault:audit', 'pnpm acp:registry:check', 'pnpm sleeps:check && pnpm vault:audit', 'pnpm typecheck', 'pnpm test:desktop:bridge', 'pnpm rust:test', 'pnpm test:quick && pnpm rust:test', 'pnpm test:desktop:check',
       'pnpm test:vault:audit', 'pnpm unknown', 'cargo test -p x', 'pnpm exec playwright test tests/e2e/a.spec.ts',
-    ], scripts), kept);
+    ], scripts), [...reads, ...kept]);
   });
 
   describe('on a real trial merge', () => {
@@ -1586,6 +1590,11 @@ describe('the fast checks before a landing spends CI', () => {
       const other = commit('other-side', main, { 'knip.mjs': 'process.exit(0); // one\n' });
       const conflicting = commit('this-side', main, { 'knip.mjs': 'process.exit(0); // two\n' });
       assert.deepEqual([check(conflicting, { main: other }).state], ['skipped']);
+    }));
+
+    it('compare added lines with the main they merge onto, not with whatever `origin/main` names', () => planted(({ commit, main, check }) => {
+      const head = commit('adds', main, { 'other.mjs': `process.exit(process.env.DECISION_BASE_REF === '${main}' ? 0 : 1);\n` });
+      assert.equal(check(head).state, 'passed');
     }));
 
     it('cannot start a Rust build', () => planted(({ commit, main, check }) => {
