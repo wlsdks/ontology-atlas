@@ -10,6 +10,8 @@ import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../
 
 export const CULL_PX = 80;
 export const DRAWN_INK = 0.02;
+/** The ink of an element dot with all the room it needs. */
+export const DOT_ALPHA = 0.7;
 
 /**
  * A dot its capability's disc covers, or a name the drawn marks or an earlier name crowd, fades
@@ -130,7 +132,6 @@ export interface FramePlan {
   domains: Disc[];
   project: Disc[];
   selection: Ring | null;
-  agentRing: Ring | null;
   names: Name[];
 }
 export const L = {
@@ -140,7 +141,7 @@ export const L = {
 };
 export const framePlan: FramePlan = {
   lights: L.lights.items, segments: L.segments.items, arcs: L.arcs.items, focusArcs: L.focusArcs.items, dots: L.dots.items,
-  glows: L.glows.items, discs: L.discs.items, domains: L.domains.items, project: L.project.items, selection: null, agentRing: null,
+  glows: L.glows.items, discs: L.discs.items, domains: L.domains.items, project: L.project.items, selection: null,
   names: L.names.items,
 };
 export const PLAN_LISTS = [L.lights, L.segments, L.arcs, L.focusArcs, L.dots, L.glows, L.discs, L.domains, L.project, L.names];

@@ -308,7 +308,7 @@ export function admit(
     // A name the step below placed tries that side first, so names do not trade sides and crowd one another out.
     const tries = kept !== undefined && kept > from && kept < from + own.length ? [all[kept]!, ...own.filter((group) => group !== all[kept])] : own;
     const lit = polylines.length > 0 && input.lit!.has(cand.id);
-    const yields = input.lit !== null && cand.id !== input.focusId && cand.id !== input.agentFocusId;
+    const yields = input.lit !== null && cand.id !== input.focusId;
     const keepsOffTitles = cand.id === selectedId || (cand.element && input.lit !== null);
     const offRing = (group: readonly PlacedName[]) => !(yields && cand.element) || !onRing(at, group);
     const leaderClear = (group: readonly PlacedName[]) => leaderClearAt(at, group);
@@ -624,7 +624,7 @@ export function admit(
   };
   for (const cand of pending) {
     if (ids.has(cand.id) || (ceiling && !ceiling.has(cand.id))) continue;
-    const forced = cand.id === input.focusId || cand.id === input.agentFocusId;
+    const forced = cand.id === input.focusId;
     if (!forced && overBudget(cand)) continue;
     tryPlace(cand, forced, forced, forced ? "all" : "row");
     if (ids.has(cand.id)) countName(cand.id);

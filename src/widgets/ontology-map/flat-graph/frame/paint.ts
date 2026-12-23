@@ -1,3 +1,5 @@
+import { paintAgentRings, paintTintedDisc, paintTintedDots } from "../agent/agent-paint";
+import { agentPlan } from "../agent/agent-plan";
 import { paintExitTags } from "./exit-tags";
 import { glowSprite, lightSprite, sunk, type ArcPath } from "../marks";
 import { leaderSegment } from "../names/lit-lines";
@@ -11,7 +13,6 @@ const FOCUS_RIM_PX = 2.4;
 const TAPER_STEPS = 18;
 const TAPER_TIP_PX = 0.35;
 
-const AGENT_RING_WIDTH_PX = 1;
 const UNKNOWN_DASH = [2, 2];
 
 /**
@@ -191,8 +192,9 @@ const HOLLOW_RIM_STEP = 0.5;
 const discKey = (d: Disc): number => ((((inkCode(d.hue) * GROUP_LEVELS + level(d.ink)) * GROUP_LEVELS + level(d.hollow)) * 2 + (d.focus ? 1 : 0)) * 2 + (d.state === "unknown" ? 1 : 0)) | 0;
 const segmentKey = (s: Segment): number => ((inkCode(s.ink) * 3 + (s.spoke ? 2 : s.toElement ? 1 : 0)) * GROUP_LEVELS + level(s.alpha * 8)) | 0;
 const segmentDrawn = (s: Segment): boolean => s.alpha > 0.004;
-const dotLit = (d: Dot): boolean => d.lit;
-const dotUnlit = (d: Dot): boolean => !d.lit;
+const dotLit = (d: Dot): boolean => d.lit && !agentPlan.dots.has(d);
+const dotUnlit = (d: Dot): boolean => !d.lit && !agentPlan.dots.has(d);
+const discUntinted = (d: Disc): boolean => !agentPlan.discs.has(d);
 
 /** Lit element dots paint over the discs: a selected disc grows over its own elements' ring. */
 function paintDots(ctx: CanvasRenderingContext2D, marks: readonly Dot[], ground: string, keep: (d: Dot) => boolean): void {
@@ -217,15 +219,20 @@ const dotKey = (d: Dot): number => ((inkCode(d.hue) * GROUP_LEVELS + level(d.ink
 const NO_DASH: number[] = [];
 /** Slack under the smallest full disc, so rounding never paints an uncrowded disc as a dot. */
 const RADIUS_EPSILON_PX = 1e-6;
+type DiscKind = "domain" | "capability" | "project";
 const discBuckets = buckets<Disc>();
 const segmentBuckets = buckets<Segment>();
 const dotBuckets = buckets<Dot>();
 
-function paintDiscs(ctx: CanvasRenderingContext2D, marks: readonly Disc[], tokens: FlatGraphTokens, ground: string, warning: string, kind: "domain" | "capability" | "project", growth: number): void {
+function corePxOf(d: Disc, kind: DiscKind, P: FlatGraphPaintTokens, growth: number): number {
+  return kind === "project" ? P.projectCorePx * growth : kind === "domain" ? P.domainCorePx * growth : Math.max(P.capCoreMinPx, d.r - P.capCoreInsetPx);
+}
+
+function paintDiscs(ctx: CanvasRenderingContext2D, marks: readonly Disc[], tokens: FlatGraphTokens, ground: string, warning: string, kind: DiscKind, growth: number): void {
   const P = tokens.paint;
   const rimPx = kind === "capability" ? P.capRimPx : P.domainRimPx;
   const ringMinPx = kind === "capability" ? P.capDiscMinPx * growth - RADIUS_EPSILON_PX : 0;
-  const discLists = group(discBuckets, marks, discKey);
+  const discLists = group(discBuckets, marks, discKey, agentPlan.discs.size > 0 ? discUntinted : undefined);
   for (let listIndex = 0; listIndex < discLists.size; listIndex += 1) {
     const list = discLists.items[listIndex]!;
     const first = list.items[0]!;
@@ -255,7 +262,7 @@ function paintDiscs(ctx: CanvasRenderingContext2D, marks: readonly Disc[], token
     for (let dIndex = 0; dIndex < list.size; dIndex += 1) {
       const d = list.items[dIndex]!;
       if (d.r < ringFromPx) continue;
-      const core = kind === "project" ? P.projectCorePx * growth : kind === "domain" ? P.domainCorePx * growth : Math.max(P.capCoreMinPx, d.r - P.capCoreInsetPx);
+      const core = corePxOf(d, kind, P, growth);
       ctx.moveTo(d.x + core, d.y);
       ctx.arc(d.x, d.y, core, 0, Math.PI * 2);
     }
@@ -263,6 +270,12 @@ function paintDiscs(ctx: CanvasRenderingContext2D, marks: readonly Disc[], token
     ctx.globalAlpha = kept;
     ctx.fill();
     ctx.globalAlpha = 1;
+  }
+  // The agents' marks change their colours frame by frame, so each paints alone rather than leaving a bucket per shade.
+  if (agentPlan.discs.size > 0) for (let dIndex = 0; dIndex < marks.length; dIndex += 1) {
+    const d = marks[dIndex]!;
+    const tint = agentPlan.discs.get(d);
+    if (tint) paintTintedDisc(ctx, d, tint, corePxOf(d, kind, P, growth), d.r < ringMinPx && !d.focus && d.state !== "unknown", tokens, ground);
   }
   // Stale evidence recolours the rim at its own width, the amber the legend names; a heavier ring outshouts the map when most evidence is stale.
   ctx.lineWidth = rimPx;
@@ -415,14 +428,8 @@ export function paintPlan(ctx: CanvasRenderingContext2D, plan: FramePlan, tokens
   paintDiscs(ctx, plan.domains, tokens, ground, warning, "domain", growth);
   if (plan.project.length > 0) paintDiscs(ctx, plan.project, tokens, ground, warning, "project", growth);
   paintDots(ctx, plan.dots, ground, dotLit);
-  if (plan.agentRing) {
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = plan.agentRing.ink;
-    ctx.lineWidth = AGENT_RING_WIDTH_PX;
-    ctx.beginPath();
-    ctx.arc(plan.agentRing.x, plan.agentRing.y, plan.agentRing.r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  paintTintedDots(ctx, agentPlan.dots, ground);
+  paintAgentRings(ctx, agentPlan);
   if (plan.selection && plan.selection.alpha > DRAWN_INK) {
     ctx.globalAlpha = plan.selection.alpha;
     ctx.strokeStyle = plan.selection.ink;

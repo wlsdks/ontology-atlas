@@ -22,8 +22,13 @@ export interface OntologyMapTokens {
   indigo: string;
   indigoBright: string;
   amberHub: string;
-  /** Teal reserved for the recent changes lens; distinct from the hub amber. */
+  /** Teal for what changed: the recent changes lens and an agent's change; distinct from the hub amber. */
   recentChange: string;
+  /** The lighter teal of a changed concept's name. */
+  recentChangeName: string;
+  /** The whites of what an agent has read: its last call's places, and the calls before it. */
+  agentRead: string;
+  agentReadEarlier: string;
   /**
    * The lit 3D map's kind light: the kind ramp triples (`--color-kind-*-rgb`, "r g b"), the same
    * hues as the legend, so a node's light and its legend dot agree.
@@ -271,6 +276,9 @@ const TOKEN_SPECS: readonly TokenSpec[] = [
   { key: "indigoBright", cssVar: "--map-indigo-bright", kind: "color" },
   { key: "amberHub", cssVar: "--map-amber-hub", kind: "color" },
   { key: "recentChange", cssVar: "--map-recent-change", kind: "color" },
+  { key: "recentChangeName", cssVar: "--map-recent-change-name", kind: "color" },
+  { key: "agentRead", cssVar: "--map-agent-read", kind: "color" },
+  { key: "agentReadEarlier", cssVar: "--map-agent-read-earlier", kind: "color" },
   { key: "kindRgbProject", cssVar: "--color-kind-project-rgb", kind: "color" },
   { key: "kindRgbDomain", cssVar: "--color-kind-domain-rgb", kind: "color" },
   { key: "kindRgbCapability", cssVar: "--color-kind-capability-rgb", kind: "color" },

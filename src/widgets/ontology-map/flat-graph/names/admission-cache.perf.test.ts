@@ -123,7 +123,7 @@ it("admits each zoom step once per element-name visibility however often a zoom 
     for (const attention of attentions) {
       admittedNames({
         model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-        elementLabel: (id) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null, ...attention,
+        elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null, ...attention,
       });
     }
   }
@@ -136,7 +136,7 @@ it("admits again when the font changes, and keeps at most the focus cap of atten
   const scale = FIT;
   const base = {
     model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, growth: 1, scale,
-    elementLabel: (id: string) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null,
+    elementLabel: (id: string) => id, staleByDomain: null, discRadius: () => 4, elementSpacingPx: PITCH * scale, hubCaption: null,
     lit: null, focusId: null, selected: false, named: new Set<string>(), reach: null, lines: [],
   };
   const fresh = handPlacedLayout(model);

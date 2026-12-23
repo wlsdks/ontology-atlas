@@ -67,6 +67,8 @@ export interface AgentRun {
   phase: AgentTurn["phase"];
   /** The concepts this request changed, in the order it changed them. */
   changed: readonly string[];
+  /** How many of its calls so far named a concept the map holds: how fast the agent moves. */
+  mapped: number;
 }
 
 export interface AgentMarks {
@@ -136,7 +138,7 @@ export function agentMarksOf(turns: readonly AgentTurn[], openedAt: ReadonlyMap<
     if (turn.phase === "running") {
       for (const call of turn.calls) if (call.status === "open" && call.places && call.places.length > 1) bursts.push({ callId: call.id, places: call.places });
     }
-    runs.push({ agentId: turn.agentId, agentName: turn.agentName, turnId: turn.turnId, phase: turn.phase, changed: [...new Set(turn.changes.map((change) => change.concept))] });
+    runs.push({ agentId: turn.agentId, agentName: turn.agentName, turnId: turn.turnId, phase: turn.phase, changed: [...new Set(turn.changes.map((change) => change.concept))], mapped: turn.calls.filter(isMapped).length });
   }
   const rings = turns.flatMap((turn) => ringOf(turn) ?? []).slice(0, AGENT_RINGS_MAX);
   return { read, changed, rings: working > 1 ? rings : rings.map((ring) => ({ ...ring, agentName: null })), bursts, runs };

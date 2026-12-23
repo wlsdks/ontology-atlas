@@ -116,7 +116,7 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
     const admission = admitNamesAt({
       model, layout, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif", scale: camera.tscale, growth,
       elementLabel: (of) => titles.get(of) ?? null, staleByDomain: null, lit: attention.lit, focusId: id, selected: true,
-      named: attention.named, reach: attention.reach, lines: attention.lines, agentFocusId: null, attentionKey: attention.key,
+      named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
       discRadius: radius, elementSpacingPx: scene.medianElementPitch * camera.tscale, hubCaption: null,
     });
     const p = at(id);
@@ -144,7 +144,7 @@ function vaultMap(vault: VaultOntologyDerivation, viewport: { width: number; hei
     const admission = admitNamesAt({
       model, layout, tokens: paint, labels: LABELS, measureText, fontFamily: "sans-serif", scale: camera.tscale, growth,
       elementLabel: (of) => titles.get(of) ?? null, staleByDomain: null, lit: attention.lit, focusId: id, selected: true, openStarId: id,
-      named: attention.named, reach: attention.reach, lines: attention.lines, agentFocusId: null, attentionKey: attention.key,
+      named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
       discRadius: radius, elementSpacingPx: scene.medianElementPitch * camera.tscale, hubCaption: null,
     });
     return admission.names.filter((n) => near.has(n.id)).map((n) => {

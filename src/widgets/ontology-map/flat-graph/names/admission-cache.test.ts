@@ -73,7 +73,7 @@ function selected(capabilityId: string): Attention {
 function namesAt(on: FlatGraphLayout, scale: number, attention: Attention): NameAdmission {
   return admittedNames({
     model, layout: on, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-    elementLabel: (id) => id, staleByDomain: null, agentFocusId: null, discRadius: () => 4,
+    elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4,
     elementSpacingPx: PITCH * scale, hubCaption: null, ...attention,
   });
 }

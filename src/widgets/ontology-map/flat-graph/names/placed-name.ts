@@ -71,8 +71,6 @@ export interface NameInput {
   reach: { needs: number; neededBy: number } | null;
   /** The focus's lines; lit names take a side none of them crosses. */
   lines: readonly GraphLine[];
-  /** The concept a connected agent is working on: always named, like the focus. */
-  agentFocusId: string | null;
   /**
    * Concepts a map lens counts, with the figures of their count: each is named right after the
    * focus, ahead of every other name, with room after its name for the count. Null without a lens.

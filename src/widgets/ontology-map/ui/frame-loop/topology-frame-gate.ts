@@ -23,6 +23,7 @@ import {
   type RealmTransitionState
 } from "../../model/realm/realm-transition";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
+import type { FlatDialFrameProps } from "../loop/topology-loop-contract";
 import type { OntologyMapProps } from "../OntologyMap";
 import type { NodeDragState } from "../input/topology-pointer-types";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
@@ -90,6 +91,7 @@ interface Dependencies {
   idleDebugEnabledRef: RefObject<boolean>;
   lastActiveCausesRef: RefObject<{ t: number; causes: string[]; } | null>;
   lightActiveRef: RefObject<boolean>;
+  flatDialRef: RefObject<Pick<FlatDialFrameProps, "agent">>;
 }
 interface FrameResult {
   tokens: OntologyMapTokens;
@@ -163,6 +165,7 @@ export function createFrameGate({
   idleDebugEnabledRef,
   lastActiveCausesRef,
   lightActiveRef,
+  flatDialRef,
 }: Dependencies) {
   const result = {} as FrameResult;
   return function runFrameGate(
@@ -332,6 +335,7 @@ export function createFrameGate({
             }
             // Neural paints no comets: once it alone is on screen, a focus rests after its signal.
             const neuralAlone = neuralRampRef.current >= 0.999;
+            const flat = world.dial?.scene.graph !== undefined && !view3dRef.current && neuralRampRef.current <= 0.001 && (domeRt?.rampClock ?? 0) <= 0;
             const idleFlags = {
                 pointerActive: pointerMachineRef.current.phase !== "idle",
                 // The sim counts as warm only while a drag grab/release is charging
@@ -375,7 +379,8 @@ export function createFrameGate({
                     visitedTrailRef.current.length > 1,
                 // The fresh breathe is nearly always true when an agent edits the vault, so it needs the
                 // ambient-sleep guard for the idle gate to close.
-                breathing: !reducedMotionRef.current && !ambientAsleep && world.nodes.some((n) => n.fresh),
+                // Flat draws no breathe, so an agent's write there must not keep it painting.
+                breathing: !flat && !reducedMotionRef.current && !ambientAsleep && world.nodes.some((n) => n.fresh),
                 cameraMoving,
                 // Deselect fade: with no live focus but a retained colorFocus, the loop must stay awake until the focus ramp decays to 0; the decay and
                 // the colorFocus clear happen only in the frame body, so count it as activity explicitly rather than rely on comets or the camera.
@@ -385,6 +390,7 @@ export function createFrameGate({
                 // only inside the frame body.
                 spotlightSettling: Math.abs(spotlightRampRef.current - (spotlightIdsRef.current !== null ? 1 : 0)) > 0.01,
                 lightActive: lightActiveRef.current,
+                agentMotionActive: flat && flatDialRef.current.agent?.wantsFrame === true,
                 neuralSignalTravelling: neuralRampRef.current > 0 && isNeuralSignalTravelling(now, reducedMotionRef.current),
             };
             const activeBesidesLight = extendsGrace(idleFlags) ||
@@ -392,9 +398,9 @@ export function createFrameGate({
                 realmTransitionRef.current.phase === "entering" ||
                 realmTransitionRef.current.phase === "exiting" ||
                 domeMotion;
-            const active = activeBesidesLight || idleFlags.lightActive;
+            const active = activeBesidesLight || idleFlags.lightActive || idleFlags.agentMotionActive;
             result.awake = active;
-            result.lightOnly = !activeBesidesLight && idleFlags.lightActive;
+            result.lightOnly = !activeBesidesLight && !idleFlags.agentMotionActive && idleFlags.lightActive;
             result.sceneStill =
                 !isSceneActive(idleFlags) &&
                     previewTransitionRef.current === null &&

@@ -5,6 +5,7 @@ import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } 
 import { restArcs, zoomGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
+import { agentPlan } from "./agent/agent-plan";
 import { paintPlan } from "./frame/paint";
 import { forgetSettledStars } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
@@ -37,11 +38,11 @@ export function lastDrawnDots(): readonly { id: string; x: number; y: number; r:
   return framePlan.dots;
 }
 
-/** The rings the last Flat frame drew around a mark: the selection's and the agent's focus. */
+/** The rings the last Flat frame drew around a mark: the selection's and the agents'. */
 export function lastDrawnRings(): readonly { x: number; y: number; r: number }[] {
   const rings = [];
   if (framePlan.selection) rings.push(framePlan.selection);
-  if (framePlan.agentRing) rings.push(framePlan.agentRing);
+  rings.push(...agentPlan.circles);
   return rings;
 }
 
@@ -95,6 +96,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const layout = input.dial.scene.graph!;
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));
   const mix = motion.settled ? 1 : Math.min(motion.progress, UNSETTLED_MIX);
+  input.agent?.step({ now: input.now, reducedMotion: input.reducedMotion, homeOf: (id) => input.nodeAt?.(id) ?? layout.positions.get(id) });
   const built = buildPlan(input, tokens, motion);
   forgetSettledStars(input.focusedNodeId);
   const ground = input.mapTokens.canvasBgNear;

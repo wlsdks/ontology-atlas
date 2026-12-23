@@ -106,11 +106,11 @@ const LABELS: DialLabels = {
 };
 const measure = (text: string, font: string) => text.length * (Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1]) || 12) * 0.6;
 
-function namesAt(model: DialModel, layout: FlatGraphLayout, scale: number, focusId: string | null, agentFocusId: string | null = null, elementSpacingPx = TOKENS.paint.elementNameSpacingPx * 2, elementLabel: (id: string) => string | null = (id) => id) {
+function namesAt(model: DialModel, layout: FlatGraphLayout, scale: number, focusId: string | null, elementSpacingPx = TOKENS.paint.elementNameSpacingPx * 2, elementLabel: (id: string) => string | null = (id) => id) {
   const attention = cachedGraphAttention(model, focusId, focusId !== null);
   return admittedNames({
     model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-    elementLabel, staleByDomain: null, lit: attention.lit, focusId: attention.focusId, attentionKey: attention.key, agentFocusId,
+    elementLabel, staleByDomain: null, lit: attention.lit, focusId: attention.focusId, attentionKey: attention.key,
     selected: attention.selected, named: attention.named, reach: attention.reach, lines: attention.lines,
     discRadius: () => 4, elementSpacingPx, hubCaption: null,
   });
@@ -213,7 +213,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
             const admitted = admittedNames({
               model, layout, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
               elementLabel: (id) => id, staleByDomain: null, lit: lens ? null : attention.lit, focusId: cap.id,
-              attentionKey: `${attention.key}|${lens}`, agentFocusId: null, openStarId: cap.id, selected: true, named: attention.named,
+              attentionKey: `${attention.key}|${lens}`, openStarId: cap.id, selected: true, named: attention.named,
               reach: attention.reach, lines: lens ? [] : attention.lines, discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
             });
             for (const n of admitted.names) {
@@ -259,7 +259,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
           : capabilityDiscRadiusPx(fitted, model.domainOf.get(id) ?? ORPHAN_ROOM, model.capabilityById.get(id)?.elementIds.length ?? 0, t, scale, growth));
         const admitted = admittedNames({
           model, layout: fitted, tokens: t, labels: LABELS, measureText: measureWide, fontFamily: `sans-serif ${wide}`, scale, growth,
-          elementLabel: (id) => id, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+          elementLabel: (id) => id, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", selected: false,
           named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
         });
         for (const n of admitted.names) {
@@ -294,7 +294,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
           const attention = cachedGraphAttention(model, cap.id, true);
           const admitted = admittedNames({
             model, layout, tokens: t, labels: LABELS, measureText: measureWide, fontFamily: `sans-serif ${wide}`, scale, growth: 1,
-            elementLabel: (id) => id, staleByDomain: null, lit: attention.lit, focusId: cap.id, attentionKey: attention.key, agentFocusId: null,
+            elementLabel: (id) => id, staleByDomain: null, lit: attention.lit, focusId: cap.id, attentionKey: attention.key,
             openStarId: cap.id, selected: true, named: attention.named, reach: attention.reach, lines: attention.lines,
             discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
           });
@@ -316,26 +316,6 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
     expect(over.length, over.slice(0, 8).join("; ")).toBe(0);
   });
 
-  it("always names the concept an agent is working on, even an element too dense to name", () => {
-    const element = layout.clusters.flatMap((c) => c.items.flatMap((it) => it.elementIds))[0]!;
-    const admitted = namesAt(model, layout, 0.5, null, element, 0);
-    expect(admitted.ids.has(element)).toBe(true);
-    expect(namesAt(model, layout, 0.5, null, null, 0).ids.has(element)).toBe(false);
-  });
-
-  it("names the agent's element while a domain is pointed at", () => {
-    const elements = layout.clusters.flatMap((c) => c.items.flatMap((it) => it.elementIds));
-    const unnamed = [...model.domainById.keys()].flatMap((domain) => {
-      const attention = cachedGraphAttention(model, domain, false);
-      return elements.filter((element) => !admittedNames({
-        model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: 0.5, growth: 1,
-        elementLabel: (id) => id, staleByDomain: null, lit: attention.lit, focusId: domain, attentionKey: attention.key, agentFocusId: element,
-        selected: false, named: attention.named, reach: attention.reach, lines: attention.lines, discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
-      }).ids.has(element)).map((element) => `${element} under ${domain}`);
-    });
-    expect(unnamed).toEqual([]);
-  });
-
   it("keeps every capability name off the project's caption row", () => {
     const perOctave = TOKENS.paint.zoomStepsPerOctave;
     const caption = "Evidence not measured for this project yet";
@@ -344,7 +324,7 @@ describe.each(VAULTS)("names and captions on the laid out map: %s", (_, model) =
       const attention = cachedGraphAttention(model, null, false);
       const names = admittedNames({
         model, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-        elementLabel: (id) => id, staleByDomain: null, lit: attention.lit, focusId: null, attentionKey: attention.key, agentFocusId: null,
+        elementLabel: (id) => id, staleByDomain: null, lit: attention.lit, focusId: null, attentionKey: attention.key,
         selected: false, named: attention.named, reach: null, lines: attention.lines, discRadius: () => 4,
         elementSpacingPx: 0, hubCaption: caption,
       }).names.filter((n) => n.role !== "element");
@@ -394,7 +374,7 @@ describe("attention and discs", () => {
       for (const scale of [0.35, 0.7, 1.4, 2.8]) {
         const ids = admittedNames({
           model, layout, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-          elementLabel: (id) => id, staleByDomain: null, lit: pointed.lit, focusId: cap.id, attentionKey: pointed.key, agentFocusId: null,
+          elementLabel: (id) => id, staleByDomain: null, lit: pointed.lit, focusId: cap.id, attentionKey: pointed.key,
           selected: false, named: pointed.named, reach: pointed.reach, lines: pointed.lines, discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
         }).ids;
         const owner = layout.positions.get(cap.id)!;
@@ -485,7 +465,7 @@ describe("attention and discs", () => {
     const radius: Record<string, number> = { big: 6, low: 4 };
     const admitAt = (layout: FlatGraphLayout) => admit({
       model: star, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
-      elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+      elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", selected: false,
       named: new Set(), reach: null, lines: [], discRadius: (id) => radius[id] ?? 2, elementSpacingPx: 0, hubCaption: null,
     }, 0, null, null);
     const lowest = 2 ** (-0.5 / TOKENS.paint.zoomStepsPerOctave);
@@ -606,7 +586,7 @@ describe("a selected capability's fan", () => {
       const anchors = fanAnchors(model, layout, 0.4, cap.id);
       if (anchors.size === 0) continue;
       fanned += anchors.size;
-      const admitted = namesAt(model, layout, 0.4, cap.id, null, undefined, (id) => TITLES.get(id) ?? id);
+      const admitted = namesAt(model, layout, 0.4, cap.id, undefined, (id) => TITLES.get(id) ?? id);
       for (const id of anchors.keys()) if (!admitted.ids.has(id)) unnamed += 1;
       expect(overlapping(admitted.names.filter((n) => n.role === "element" || n.role === "capability"), layout, 0.4, anchors), cap.id).toEqual([]);
     }
@@ -784,7 +764,7 @@ describe("selection reach", () => {
         const pointedAt = cachedGraphAttention(vault, id, false);
         const hovered = admittedNames({
           model: vault, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-          elementLabel: (of) => of, staleByDomain: null, lit: pointedAt.lit, focusId: id, attentionKey: pointedAt.key, agentFocusId: null,
+          elementLabel: (of) => of, staleByDomain: null, lit: pointedAt.lit, focusId: id, attentionKey: pointedAt.key,
           selected: false, named: pointedAt.named, reach: pointedAt.reach, lines: pointedAt.lines, discRadius: () => 4, elementSpacingPx: TOKENS.paint.elementNameSpacingPx * 2, hubCaption: null,
         });
         for (const n of hovered.names) if (n.leader) hoverLeaders.push(`${id} at ${at}: ${n.id}`);
@@ -811,7 +791,7 @@ describe("selection reach", () => {
   it("names every lit endpoint and the selection even at a crowded zoom, and keeps the selection off every domain name", () => {
     const layout = layoutOf(model);
     for (const scale of [0.25, 0.5, 1]) {
-      const admitted = namesAt(model, layout, scale, "a", null, 0);
+      const admitted = namesAt(model, layout, scale, "a", 0);
       for (const id of ["a", "b", "c", "e", "f", "g"]) expect(admitted.ids.has(id), `${id} at ${scale}`).toBe(true);
       const boxAt = (n: PlacedName) => {
         const at = layout.positions.get(n.id)!;
@@ -887,7 +867,7 @@ describe("a lit element's name beside the selection", () => {
     return admittedNames({
       model, layout, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
       elementLabel: (id) => (id === "y" ? label : id), staleByDomain: null, lit: attention.lit, focusId: "a", attentionKey: attention.key,
-      agentFocusId: null, selected: true, named: attention.named, reach: attention.reach, lines: attention.lines,
+      selected: true, named: attention.named, reach: attention.reach, lines: attention.lines,
       discRadius: (id) => (model.domainById.has(id) ? t.domainDiscPx : capPx), elementSpacingPx: t.elementNameSpacingPx, hubCaption: null,
     }).names.filter((n) => n.id === "y");
   }
@@ -963,7 +943,7 @@ describe("domain reach", () => {
       const att = resolveGraphAttention(model, id, selected);
       return admittedNames({
         model, layout, tokens: TOKENS.paint, labels, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
-        elementLabel: (id) => id, staleByDomain: null, lit: att.lit, focusId: att.focusId, attentionKey: att.key, agentFocusId: null,
+        elementLabel: (id) => id, staleByDomain: null, lit: att.lit, focusId: att.focusId, attentionKey: att.key,
         selected, named: att.named, reach: att.reach, lines: att.lines, discRadius: () => 4, elementSpacingPx: 0, hubCaption: null,
       }).names.filter((n) => n.id === id && n.role !== "domain");
     };
@@ -985,7 +965,7 @@ describe("domain reach", () => {
         const att = resolveGraphAttention(vault, id, true);
         const row = admittedNames({
           model: vault, layout, tokens: TOKENS.paint, labels, measureText: measure, fontFamily: "sans-serif", scale: 1, growth: 1,
-          elementLabel: (of) => of, staleByDomain: null, lit: att.lit, focusId: id, attentionKey: att.key, agentFocusId: null,
+          elementLabel: (of) => of, staleByDomain: null, lit: att.lit, focusId: id, attentionKey: att.key,
           selected: true, named: att.named, reach: att.reach, lines: att.lines, discRadius: () => TOKENS.paint.domainDiscPx, elementSpacingPx: 0, hubCaption: null,
         }).names.find((n) => n.id === id && n.role === "reach");
         if (row && Math.max(-row.box.minX, row.box.maxX) > blocks.get(id)!.halfWidthPx + 1e-6) wider.push(`${name} ${id}: ${row.text}`);
@@ -1006,7 +986,7 @@ describe("domain reach", () => {
         const att = resolveGraphAttention(vault, focus, selected);
         const admitted = admittedNames({
           model: vault, layout, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth: 1,
-          elementLabel: (id) => id, staleByDomain: null, lit: att.lit, focusId: focus, attentionKey: att.key, agentFocusId: null,
+          elementLabel: (id) => id, staleByDomain: null, lit: att.lit, focusId: focus, attentionKey: att.key,
           selected, named: att.named, reach: att.reach, lines: att.lines, discRadius: radius, elementSpacingPx: 0, hubCaption: null,
         });
         for (const n of admitted.names.filter((n) => n.id !== focus && vault.domainById.has(n.id) && n.dy < 0)) {
@@ -1281,7 +1261,7 @@ describe("resting capability names in a small window", () => {
         : capabilityDiscRadiusPx(fitted, store.domainOf.get(id) ?? ORPHAN_ROOM, store.capabilityById.get(id)?.elementIds.length ?? 0, t, entry, growth));
       const admitted = admittedNames({
         model: store, layout: fitted, tokens: t, labels: LABELS, measureText: measureHangul, fontFamily: "sans-serif hangul", scale: entry, growth,
-        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", selected: false,
         named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
       });
       unnamed.push(...capabilities.filter((id) => !admitted.ids.has(id)).map((id) => `${id} at ${width}px`));
@@ -1317,7 +1297,7 @@ describe("resting capability names on the storefront's overview", () => {
         : capabilityDiscRadiusPx(layout, model.domainOf.get(id) ?? ORPHAN_ROOM, model.capabilityById.get(id)?.elementIds.length ?? 0, t, scale, growth));
       return {
         model, layout, tokens: t, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale, growth,
-        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", agentFocusId: null, selected: false,
+        elementLabel: () => null, staleByDomain: null, lit: null, focusId: null, attentionKey: "rest", selected: false,
         named: new Set(), reach: null, lines: [], discRadius: radius, elementSpacingPx: 0, hubCaption: null, zoomFloorScale: fit,
       };
     };

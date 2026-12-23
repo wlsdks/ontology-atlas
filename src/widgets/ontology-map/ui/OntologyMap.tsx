@@ -366,6 +366,8 @@ export interface OntologyMapProps {
    * the agent's focus or a hover.
    */
   selectionImpact?: NeuralImpact | null;
+  /** The folder whose agents' marks Flat draws; null for a map no agent works in. */
+  agentMarksFolder?: string | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatPlacedStore?: FlatPlacedStore | null;
   loadProgress?: { read: number; total: number;
@@ -556,6 +558,7 @@ export function OntologyMap(props: OntologyMapProps) {
       evidenceStates: props.evidenceStates ?? null,
       impactLens: props.impactLens ?? false,
       selectionImpact: props.selectionImpact ?? null,
+      agentMarksFolder: props.agentMarksFolder ?? null,
       onFlatDialChange: props.onFlatDialChange,
       flatPlacedStore: props.flatPlacedStore ?? null,
       loadProgress: props.loadProgress ?? null,
