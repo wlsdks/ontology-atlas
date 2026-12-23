@@ -43,4 +43,23 @@ alsoOnWitnessedShape(() => {
     }
     expect([...twice].slice(0, 6)).toEqual([]);
   });
+
+  it("comes to rest after one concept is chosen straight after another, wherever its names land", () => {
+    const ids = [...model.domainById.keys(), ...model.capabilityById.keys()];
+    const restless: string[] = [];
+    ids.forEach((id, i) => {
+      const next = ids[(i + 3) % ids.length]!;
+      const camera = cameraOn(id, {});
+      let now = settleAt(camera, 1, {});
+      for (const focusedNodeId of [id, next]) {
+        let left = 240;
+        for (; left > 0; left -= 1) {
+          now += FRAME_MS;
+          if (!paintFlatGraphFrame(camera(0.8, { focusedNodeId, now }), TOKENS).branchMembersAnimating) break;
+        }
+        if (left === 0) restless.push(`${id} then ${next}: ${focusedNodeId}`);
+      }
+    });
+    expect(restless).toEqual([]);
+  });
 });

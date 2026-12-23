@@ -383,12 +383,17 @@ export function noteLitNames(list: readonly PlacedName[], chrome: readonly Box[]
         const row = drawnNameOf(n, false);
         // A name the frame before kept out, for want of room, takes none from a tag.
         if (id !== focusId && row.admitted === F.frame - 1 && row.frame !== F.frame - 1) continue;
-        row.name = n;
-        glideName(row);
-        const x = at.x + row.dx - n.dx;
-        const y = at.y + row.dy - n.dy;
-        if (id === focusId) addOwnName(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY, false);
-        else addLitBox(x + n.box.minX, x + n.box.maxX, y + n.box.minY, y + n.box.maxY);
+        // Where the frame before drew it on a fallback place of the same side, that is the one it keeps:
+        // gliding it here toward admission's place, and to the fallback again when it plans, never ends.
+        if (row.frame !== F.frame - 1 || (row.name.dx === n.dx && row.name.dy === n.dy)) {
+          row.name = n;
+          glideName(row);
+        }
+        const { box, dx, dy } = row.name;
+        const x = at.x + row.dx - dx;
+        const y = at.y + row.dy - dy;
+        if (id === focusId) addOwnName(x + box.minX, x + box.maxX, y + box.minY, y + box.maxY, false);
+        else addLitBox(x + box.minX, x + box.maxX, y + box.minY, y + box.maxY);
       }
     }
     from = end;
