@@ -219,11 +219,12 @@ describe('chat panel: the permission card really blocks', () => {
 
   it('pressing decline delivers the rejection and the card disappears', async () => {
     await bootSession();
-    emit(permissionRequest('/somewhere/else.md'));
+    // An id no other case uses: an answer left over from one of them would pass here.
+    emit(permissionRequest('/somewhere/else.md', 79));
     await waitFor(() => expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('acp-permission-reject'));
-    await waitFor(() => expect(answerFor(77)).toEqual({ outcome: 'selected', optionId: 'reject' }));
+    await waitFor(() => expect(answerFor(79)).toEqual({ outcome: 'selected', optionId: 'reject' }));
     /*
      * The card does **not** disappear immediately — it stays while the exit animation
      * runs. Being pressable during that window would send the answer twice, so it has

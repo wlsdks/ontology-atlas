@@ -79,6 +79,19 @@ describe('permission card: says what is about to happen, not only where', () => 
     expect(screen.getByTestId('acp-permission-path').textContent).toBe('/etc/hosts');
   });
 
+  it('says unknown for a kind it does not know, because guessing a read fails toward the most dangerous side', () => {
+    render(card('something-the-adapter-invented'));
+    expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('unknown');
+  });
+
+  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
+    render(card('edit'));
+    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
+    // The dialog role also promises a body that reads out what is being asked.
+    const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
+    expect(body?.textContent).toBeTruthy();
+  });
+
   it('still says what is about to happen when the path is unknown', () => {
     render(card('execute', null));
     expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('execute');
@@ -644,14 +657,6 @@ describe('ontology write: a card a person reads in eight sentences', () => {
     expect(card.className).toContain('max-h-full');
 
     expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
-  });
-
-  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
-    render(writeCard());
-    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
-    // The dialog role also promises a body that reads out what is being asked.
-    const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
-    expect(body?.textContent).toBeTruthy();
   });
 });
 
