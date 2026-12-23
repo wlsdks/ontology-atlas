@@ -12,8 +12,6 @@ import { DialogBody } from '@/shared/ui/surfaces/dialog-sections';
 import { BUILTIN_MODEL_NAME, choiceIdOf, choiceTag, isLive, modelChoices, recommendedChoiceId, type ModelChoice } from '../model/model-choices';
 import { prepare, removeModel, useVectorStatus } from '../model/vector-store';
 import { MeaningModelDetail, type Notice } from './MeaningModelDetail';
-import { WizardIntro } from './WizardIntro';
-import { WizardSteps, type WizardStep } from './WizardSteps';
 
 type ProbeAnswer = { probe: VectorProbe } | { failed: true };
 const RUNNING_PHASES: readonly VectorPhase[] = ['waitingTurn', 'modelDownloading', 'modelConverting', 'preparing'];
@@ -59,11 +57,9 @@ function ChoiceRow({ choice, selected, working, recommended, onSelect }: { choic
   );
 }
 
-export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, onClose }: {
+export function MeaningModelDialog({ open, rootPath, onClose }: {
   open: boolean;
   rootPath: string;
-  guided?: boolean;
-  onStarted?: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations('library.questionDesk.meaning');
@@ -77,10 +73,8 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [deleting, setDeleting] = useState(false);
-  const [introRead, setIntroRead] = useState(false);
   const [rereading, setRereading] = useState(false);
   const unreadable = answer !== null && 'failed' in answer;
-  const wizardStep: WizardStep | null = guided && !unreadable ? (introRead ? 'choose' : 'intro') : null;
 
   const readProbe = useCallback(() => {
     let live = true;
@@ -107,13 +101,11 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
   const startBuiltin = () => {
     if (!probe) return;
     onClose();
-    onStarted?.();
     // The one press that may fetch the model: the facts above it state the size and the hosts.
     void prepare(rootPath, { kind: 'builtin' }, !probe.builtin.onDisk);
   };
   const startRunner = (choice: Extract<ModelChoice, { kind: 'runner' }>) => {
     onClose();
-    onStarted?.();
     void prepare(rootPath, { kind: 'runner', baseUrl: choice.baseUrl, model: choice.model });
   };
   const deleteBuiltin = async () => {
@@ -138,7 +130,7 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
     <Dialog
       open={open}
       onClose={onClose}
-      onExited={() => { setAnswer(null); setSelectedId(null); setNotice(null); setIntroRead(false); }}
+      onExited={() => { setAnswer(null); setSelectedId(null); setNotice(null); }}
       size="lg"
       labelledBy={titleId}
       testId="meaning-setup-dialog"
@@ -146,19 +138,14 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-2">
         <div className="flex shrink-0 items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]">{t(guided ? 'setup' : 'dialogTitle')}</h2>
-            {wizardStep ? <div className="mt-2"><WizardSteps at={wizardStep} /></div> : (
-              <p className="mt-1 max-w-[70ch] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="meaning-setup-lead">
-                {t('lead')}
-                {/* The count is known only once the folder is read: its sentence keeps its place until then. */}
-                {unreadable ? null : <span className={cn('block', !probe && 'invisible')}>{t('leadReads', { files: probe?.files ?? 0 })}</span>}
-              </p>
-            )}
+            <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] leading-title text-[color:var(--color-text-primary)]">{t('dialogTitle')}</h2>
+            <p className="mt-1 max-w-[70ch] text-body leading-body text-[color:var(--color-text-secondary)]" data-testid="meaning-setup-lead">
+              {t('lead')}
+              {/* The count is known only once the folder is read: its sentence keeps its place until then. */}
+              {unreadable ? null : <span className={cn('block', !probe && 'invisible')}>{t('leadReads', { files: probe?.files ?? 0 })}</span>}
+            </p>
           </div>
-          <div className="flex flex-none items-center gap-1">
-            {wizardStep === 'choose' ? <Button variant="ghost" size="sm" onClick={() => setIntroRead(false)} data-testid="meaning-wizard-back">{t('wizard.back')}</Button> : null}
-            <Button variant="ghost" size="sm" onClick={onClose} data-testid="meaning-setup-cancel">{t('close')}</Button>
-          </div>
+          <Button variant="ghost" size="sm" onClick={onClose} data-testid="meaning-setup-cancel" className="flex-none">{t('close')}</Button>
         </div>
         <DialogBody>
         <AnimatePresence initial={false} mode="wait">
@@ -168,11 +155,6 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
             <Button variant="outline" size="sm" disabled={rereading} data-testid="meaning-setup-retry" onClick={() => { setRereading(true); readProbe(); }}>
               {t(rereading ? 'unreadableReading' : 'unreadableRetry')}
             </Button>
-          </motion.div>
-        ) : wizardStep === 'intro' ? (
-          <motion.div key="intro" className="min-h-[22rem] rounded-card border border-[color:var(--color-divider)] p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
-            {probe ? <WizardIntro probe={probe} runners={choices.filter((choice) => choice.kind === 'runner' && choice.reachable).length} onNext={() => setIntroRead(true)} />
-              : <Placeholder />}
           </motion.div>
         ) : (
         <motion.div key="choose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
@@ -197,7 +179,6 @@ export function MeaningModelDialog({ open, rootPath, guided = false, onStarted, 
                     current={current}
                     working={working}
                     recommended={selected.id === recommendedId}
-                    guided={guided}
                     notice={notice}
                     deleting={deleting}
                     onStartBuiltin={startBuiltin}

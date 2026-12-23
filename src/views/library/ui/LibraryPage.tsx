@@ -554,6 +554,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                 landingRef.current = claim ? { slug, ...claim } : null;
                 choose({ kind: 'wiki', slug });
               }}
+              onShowSources={() => changeSegment('sources')}
               onOpenSource={(path, anchor) => {
                 choose({ kind: 'source', path, anchor });
               }}

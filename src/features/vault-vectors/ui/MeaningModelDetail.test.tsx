@@ -36,7 +36,6 @@ function detail(probe: VectorProbe, pick: (choices: ModelChoice[]) => ModelChoic
         current={null}
         working={false}
         recommended={false}
-        guided={false}
         notice={null}
         deleting={false}
         onStartBuiltin={ignore}

@@ -61,56 +61,46 @@ describe('Library search by meaning setup', () => {
 });
 
 const PROJECT = '---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n';
-const GUIDE_FILES = { 'project.md': PROJECT, 'wiki/architecture.md': '---\ntitle: Architecture\nstatus: draft\n---\n\n## Summary\n\nHow the launch is built.\n' };
+const OFFER_FILES = { 'project.md': PROJECT, 'wiki/architecture.md': '---\ntitle: Architecture\nstatus: draft\n---\n\n## Summary\n\nHow the launch is built.\n' };
 const prepares = (page: LibraryPage) => page.bridge.named('vault_vectors_prepare').map((call) => call.args);
 
-/** A returning person in every other way: only the search-by-meaning guide is still unseen. */
+/** A returning person in every other way: only the search-by-meaning offer has not been answered. */
 async function openFirstDesk(options: LibraryOptions = {}) {
   const storage = Object.fromEntries(FIRST_RUN_SEEN_ENTRIES.filter(([key]) => key !== MEANING_GUIDE_SEEN_KEY));
-  const page = await openLibrary({ files: GUIDE_FILES, address: '/en/library/?tab=wiki', firstVisit: true, storage, ...options });
+  const page = await openLibrary({ files: OFFER_FILES, address: '/en/library/?tab=wiki', firstVisit: true, storage, ...options });
   await waitFor(() => expect(line()).toHaveAttribute('data-state', 'words'));
   return page;
 }
 
-describe('Library search by meaning guide', () => {
-  it('prepares nothing on Not now and stays away after a return, and Escape from its dialog gives focus back', async () => {
+describe('the offer to search by meaning', () => {
+  it('leaves its sentence and prepares nothing on Not now, stays so after a return, and Escape from its dialog gives focus back', async () => {
     const page = await openFirstDesk();
     // A click alone: WebKit does not focus a pressed button.
-    fireEvent.click(await screen.findByTestId('meaning-guide-start'));
-    await screen.findByTestId('meaning-wizard-intro');
+    fireEvent.click(await screen.findByTestId('meaning-desk-setup'));
+    await screen.findByTestId('meaning-model-choices');
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    await waitFor(() => expect(screen.getByTestId('meaning-guide-start')).toHaveFocus());
+    await waitFor(() => expect(screen.getByTestId('meaning-desk-setup')).toHaveFocus());
 
-    press(screen.getByTestId('meaning-guide-later'));
-    await waitFor(() => expect(screen.queryByTestId('meaning-guide-card')).toBeNull());
+    press(screen.getByTestId('meaning-desk-later'));
+    await waitFor(() => expect(screen.queryByTestId('meaning-desk-setup')).toBeNull());
+    expect(screen.queryByTestId('meaning-desk-later')).toBeNull();
     page.leave();
     await page.visit();
-    await waitFor(() => expect(line()).toHaveAttribute('data-state', 'words'));
-    expect(screen.queryByTestId('meaning-guide-card')).toBeNull();
+    await waitFor(() => expect(line()).toHaveTextContent('Finds only passages with the same words.'));
+    expect(screen.queryByTestId('meaning-desk-setup')).toBeNull();
     expect(prepares(page)).toEqual([]);
   });
 
-  it('walks what happens, then the model, and only its primary press fetches', async () => {
+  it('downloads only on the dialog’s own press, and the same line then counts the model', async () => {
     const page = await openFirstDesk();
-    press(await screen.findByTestId('meaning-guide-start'));
-    const steps = await screen.findByTestId('meaning-wizard-steps');
-    expect(steps).toHaveAttribute('data-wizard-step', 'intro');
-    expect(await screen.findByTestId('meaning-wizard-row-download')).toHaveTextContent('2.3 GB');
-    expect(screen.getByTestId('meaning-wizard-row-read')).toHaveTextContent('2,000 Markdown files');
-    expect(screen.queryByTestId('meaning-model-choices')).toBeNull();
-    press(screen.getByTestId('meaning-wizard-next'));
-    await waitFor(() => expect(steps).toHaveAttribute('data-wizard-step', 'choose'));
-    await screen.findByTestId('meaning-model-choices');
-    press(await screen.findByTestId('meaning-wizard-back'));
-    await waitFor(() => expect(steps).toHaveAttribute('data-wizard-step', 'intro'));
+    press(await screen.findByTestId('meaning-desk-setup'));
+    expect(await screen.findByTestId('meaning-setup-primary')).toHaveTextContent('Download and prepare');
     expect(prepares(page)).toEqual([]);
-
-    press(await screen.findByTestId('meaning-wizard-next'));
-    press(await screen.findByTestId('meaning-setup-primary'));
+    press(screen.getByTestId('meaning-setup-primary'));
     await waitFor(() => expect(prepares(page)).toEqual([{ rootPath: page.bridge.root, enabled: true, source: { kind: 'builtin' }, download: true }]));
     page.bridge.vectors.emit(VECTOR_SCRIPT.downloading);
-    await screen.findByTestId('meaning-run-stage');
-    expect(screen.queryByTestId('meaning-guide-card')).toBeNull();
-    expect(localStorage.getItem(MEANING_GUIDE_SEEN_KEY)).toBe('on');
+    await waitFor(() => expect(screen.getByTestId('meaning-desk-amount')).toHaveTextContent('734 MB of 2.3 GB'));
+    expect(screen.getByTestId('meaning-desk-bar')).toHaveAttribute('data-measure', 'bytes');
+    expect(within(line()).getByTestId('meaning-desk-stop')).toBeInTheDocument();
   });
 });

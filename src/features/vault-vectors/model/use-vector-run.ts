@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { VectorPhase, VectorStatus } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { vaultVectorSource } from '@/shared/lib/vault-folder/vault-vectors/vault-vector-source';
-import { deskLine, minutesLeftOf, UPDATE_RING_FILES, type DeskLine } from './desk-line';
+import { deskLine, minutesLeftOf, UPDATE_COUNTED_FILES, type DeskLine } from './desk-line';
 import { pressOf, resume, statusOf, stop, subscribe } from './vector-store';
 
 const RUN_PHASES: ReadonlySet<VectorPhase> = new Set([
@@ -52,7 +52,7 @@ export function useVectorRun(rootPath: string | null): VectorRun | null {
     return {
       phase: status.phase,
       updating: status.updating,
-      quiet: status.phase === 'preparing' && status.updating && status.filesTotal < UPDATE_RING_FILES,
+      quiet: status.phase === 'preparing' && status.updating && status.filesTotal < UPDATE_COUNTED_FILES,
       fraction: Math.min(1, bytes ?? files),
       filesDone: status.filesDone,
       filesTotal: status.filesTotal,
