@@ -419,7 +419,7 @@
       "quoteNeverCloses": "{line}행의 따옴표가 닫히지 않아서 문서의 머리글을 읽지 못해요",
       "quoteClosesEarly": "{line}행의 따옴표가 값 중간에서 닫혀서 문서의 머리글을 읽지 못해요",
       "bracketNeverCloses": "{line}행의 [ 가 닫히지 않아서 문서의 머리글을 읽지 못해요",
-      "braceNeverCloses": "{line}행의 '{' 가 닫히지 않아서 문서의 머리글을 읽지 못해요",
+      "braceNeverCloses": "{line}행의 중괄호가 닫히지 않아서 문서의 머리글을 읽지 못해요",
       "headNeverCloses": "{line}행에서 연 --- 가 닫히지 않아서 문서의 머리글을 읽지 못해요"
     }
   },

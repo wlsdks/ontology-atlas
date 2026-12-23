@@ -23,7 +23,7 @@
     "note": "先頭のfrontmatterがマップの元です。このブロックがマップの概念と関係になります。",
     "definitionLabel": "定義",
     "ariaLabel": "先頭のfrontmatterにあるマップ用の項目",
-    "collapsedSummary": "プロパティ {count}件",
+    "collapsedSummary": "プロパティ{count}件",
     "close": "frontmatterを閉じる",
     "editAction": "種類・ドメイン・タイトル・名前を編集",
     "editKindLabel": "種類",
@@ -395,7 +395,7 @@
   "documentHead": {
     "offMap": "地図にありません",
     "chooseKind": "種類を選ぶ",
-    "properties": "プロパティ {count}件",
+    "properties": "プロパティ{count}件",
     "showOnMap": "地図で見る",
     "changedTitle": "最後に変わったのは{day}です。確認した日とは別です"
   },
@@ -411,7 +411,7 @@
     "stillRightEffect": "今の文章も正しければ押してください。レビューから外れます。",
     "fixLine": "{line}行目を直す",
     "fault": {
-      "noKeyValue": "{line}行目が「名前: 値」の形ではないため、文書のヘッダーを読めません",
+      "noKeyValue": "{line}行目が名前と値をコロンでつないだ形ではないため、文書のヘッダーを読めません",
       "itemWithoutKey": "{line}行目の項目の上にリストの名前がないため、文書のヘッダーを読めません",
       "indentedUnderKey": "{line}行目が字下げされているため、文書のヘッダーを読めません",
       "unsafeKey": "{line}行目の名前は使えないため、文書のヘッダーを読めません",
@@ -419,8 +419,8 @@
       "quoteNeverCloses": "{line}行目の引用符が閉じていないため、文書のヘッダーを読めません",
       "quoteClosesEarly": "{line}行目の引用符が値の途中で閉じているため、文書のヘッダーを読めません",
       "bracketNeverCloses": "{line}行目の [ が閉じていないため、文書のヘッダーを読めません",
-      "braceNeverCloses": "{line}行目の '{' が閉じていないため、文書のヘッダーを読めません",
-      "headNeverCloses": "{line}行目で開いた --- が閉じていないため、文書のヘッダーを読めません"
+      "braceNeverCloses": "{line}行目の波かっこが閉じていないため、文書のヘッダーを読めません",
+      "headNeverCloses": "{line}行目で開いた区切り線が閉じていないため、文書のヘッダーを読めません"
     }
   },
   "documentEnd": {

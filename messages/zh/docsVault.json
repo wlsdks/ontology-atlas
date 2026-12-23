@@ -403,15 +403,15 @@
     "markDecided": "标记为已决定",
     "decidedEffect": "这会移除问题。请先把决定写进正文。",
     "noQuestion": "这份文档被标记为有待决定的事，但没有写下问题",
-    "changed": "{date}确认无误之后，这份文档又改动了",
-    "changedBy": "{name}于{date}确认无误之后，这份文档又改动了",
+    "changed": "{date} 确认无误之后，这份文档又改动了",
+    "changedBy": "{name} 于 {date} 确认无误之后，这份文档又改动了",
     "changedUndated": "确认无误之后，这份文档又改动了",
-    "changedByUndated": "{name}确认无误之后，这份文档又改动了",
+    "changedByUndated": "{name} 确认无误之后，这份文档又改动了",
     "stillRight": "仍然正确",
     "stillRightEffect": "如果现在的内容也正确，请按下。它会离开审阅。",
     "fixLine": "修正第 {line} 行",
     "fault": {
-      "noKeyValue": "第 {line} 行不是“名称: 值”的形式，因此无法读取文档的头部",
+      "noKeyValue": "第 {line} 行没有用冒号连接名称和值，因此无法读取文档的头部",
       "itemWithoutKey": "第 {line} 行的列表项上方没有列表名称，因此无法读取文档的头部",
       "indentedUnderKey": "第 {line} 行有缩进，因此无法读取文档的头部",
       "unsafeKey": "第 {line} 行的名称不允许使用，因此无法读取文档的头部",
@@ -420,7 +420,7 @@
       "quoteClosesEarly": "第 {line} 行的引号在值的中间闭合，因此无法读取文档的头部",
       "bracketNeverCloses": "第 {line} 行的 [ 没有闭合，因此无法读取文档的头部",
       "braceNeverCloses": "第 {line} 行的 '{' 没有闭合，因此无法读取文档的头部",
-      "headNeverCloses": "第 {line} 行打开的 --- 没有闭合，因此无法读取文档的头部"
+      "headNeverCloses": "第 {line} 行打开的分隔线没有闭合，因此无法读取文档的头部"
     }
   },
   "documentEnd": {
@@ -445,8 +445,8 @@
       "label": "读完之后",
       "stillRight": "仍然正确",
       "effect": "记录这份文档已由人确认。",
-      "rightOn": "{date}标记为仍然正确",
-      "rightOnBy": "{name}于{date}确认仍然正确"
+      "rightOn": "{date} 标记为仍然正确",
+      "rightOnBy": "{name} 于 {date} 确认仍然正确"
     }
   }
 }
