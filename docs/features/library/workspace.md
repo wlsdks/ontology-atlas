@@ -190,6 +190,15 @@ back to the conversation. The entry material leaving and the results rising are
 one motion, appended rows rise in order, and an interrupted motion continues from
 the value last drawn; reduced-motion settings show the end state.
 
+**An answer read in the reader is one sentence in the conversation** (2026-12-24,
+`src/views/library/model/turns/use-answer-place.ts`): a report on the desk, and a new answer beside a
+saved one. The conversation keeps its first sentence with the citation and says that the rest is on the
+left; where the conversation covers the reader, or the reader has moved on, a chip opens it instead, and
+below 1280px closes the conversation. It stays so after another tab, and after the report is saved or the
+new answer taken. Once it stands nowhere else (the turn was cut off, the draft was refused or put aside,
+the question was changed, a later request took the desk) the whole text is in the conversation again. A
+report is saved on the desk only.
+
 **Retained questions and explicit revisions.** The Library landing lists saved
 questions, each with its current answer. **An answer asks for a review only when
 something about it moved**: a source it cites, a page it links, or a new source about its

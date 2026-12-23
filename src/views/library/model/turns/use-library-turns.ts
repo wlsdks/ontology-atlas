@@ -98,7 +98,7 @@ export function useLibraryTurns({
   latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen, latestSelectedRef,
   skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
   docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent, captureAnswerRefresh,
-  receiveAnswerRefresh, knownSlugs, workActivity,
+  receiveAnswerRefresh, knownSlugs, workActivity, onAnswerSaved,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -127,6 +127,7 @@ export function useLibraryTurns({
   receiveAnswerRefresh: ReturnType<typeof useAnswerRefresh>["receive"];
   knownSlugs: Set<string>;
   workActivity: ReturnType<typeof useLibraryWorkActivity>;
+  onAnswerSaved: (answer: RetainedLibraryAnswer, slug: string) => void;
 }) {
   const { libraryWorkActivity, setLibraryWorkActivity } = workActivity;
   const writeMode = useWikiWriteMode();
@@ -259,6 +260,7 @@ export function useLibraryTurns({
       }
       if (!created) throw new Error('Could not reserve a fresh answer filename; existing pages were preserved.');
       reservedSelfWrite = null;
+      onAnswerSaved(filed, page.slug);
       setLastAnswer((current) => clearFiledAnswer(current, filed));
       setSelected((current) =>
         answerGenerationRef.current === turnAtFileStart && current === selectionAtFileStart
@@ -291,7 +293,7 @@ export function useLibraryTurns({
     } finally {
       setFilingAnswer((current) => current === filed ? null : current);
     }
-  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.sources, model.wikiPages, nativeVaultRootPath, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
+  }, [agent.runtime, failureSentence, handle, lastAnswer, latestSelectedRef, markSelfWrite, model.sources, model.wikiPages, nativeVaultRootPath, onAnswerSaved, readLastAnswer, setLastAnswer, setSelected, t, toast, unmarkSelfWrite]);
 
   const sourceFailureReason = useSourceFailureReason();
   const handleFileReport = useCallback(async () => {

@@ -1,12 +1,12 @@
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
+import { firstSentence } from '@/shared/lib/agent-chat/first-sentence';
 import { Chip } from '@/shared/ui';
-import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
 import type { AnswerFold } from '../chat-panel/chat-panel-props';
-import { firstSentence } from '@/shared/lib/agent-chat/first-sentence';
+import { CitedChatMarkdown } from '../chat-markdown/CitedChatMarkdown';
 
 /** An answer that stands in the reader: its first sentence with the citations, then where the rest is. */
 export function AnswerInReader({ text, fold, streaming, components }: {
@@ -24,7 +24,7 @@ export function AnswerInReader({ text, fold, streaming, components }: {
       className="flex flex-col items-start gap-1.5"
     >
       <div className={CHAT_MARKDOWN}>
-        <ChatMarkdown text={firstSentence(text)} components={components} />
+        <CitedChatMarkdown text={firstSentence(text)} isStreaming={streaming} components={components} />
       </div>
       {/* The sentence may still be on its way; where it will stand is said once it has. */}
       {streaming ? null : fold.onOpen ? (

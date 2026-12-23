@@ -71,8 +71,8 @@ export function LibraryAgentDock({
   vaultRoot: string;
   mcpServers: unknown[];
   openingRequest: LibraryAgentOpeningRequest | null;
-  /** The app-authored turn whose answer belongs on a page; see `AcpChatPanel`'s `answerFold`. */
-  answerFold?: { request: string; line: string; doorLabel: string; onOpen: () => void } | null;
+  /** The turn whose answer is read outside the conversation; see `AcpChatPanel`'s `answerFold`. */
+  answerFold?: AcpChatPanelProps["answerFold"];
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
   /** What becomes of a request the agent has not taken; see `useLeaveLibraryRequest`. */

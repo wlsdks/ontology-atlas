@@ -41,7 +41,7 @@ import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { useToast, useToastAnchor } from "@/shared/ui";
 import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
 import { answerRefreshLine } from "../lib/agent/request-lines";
-import { useLibraryAgent } from "../lib/agent/use-library-agent";
+import { useLibraryAgent, type LibraryRequest } from "../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../lib/questions/use-answer-refresh";
 import { answerThreadOf } from "../model/questions/use-open-answer";
 import { useAnswerChoice } from "../model/questions/use-answer-choice";
@@ -89,7 +89,7 @@ import { useSourcePick } from "../model/sources/use-source-pick";
 import { useConversationWorkReports } from "../model/turns/use-conversation-work-reports";
 import { useAsideTurn } from "../model/turns/use-aside-turn";
 import { useWorkRunDoors } from "../model/turns/use-work-run-doors";
-import { answerFilingKind } from "../model/turns/library-answer";
+import { useAnswerFold, useAnswerPlace } from "../model/turns/use-answer-place";
 import { agentWriterId } from "../model/turns/writer-id";
 import { wikiRevisionStamp } from "../model/turns/wiki-revision-stamp";
 
@@ -104,7 +104,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
 }) {
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
-  const tChat = useTranslations("acpChat");
   const locale = useLocale();
   const toast = useToast();
   const failureSentence = useFailureSentence();
@@ -232,10 +231,17 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   const stageAgentName = agent.runtime?.label ?? null;
   const answerReviews = useAnswerReviews(retainedAnswers.length > 0 ? model.asked : null);
   const answerRefreshLineOf = useCallback((question: string, asks: AnswerReview | null) => answerRefreshLine(question, asks, t), [t]);
+  const answerPlace = useAnswerPlace(workVaultScope);
+  const { startAside } = agent;
+  const { rewriteAsked } = answerPlace;
+  const startRewrite = useCallback((request: LibraryRequest, slug: string) => {
+    rewriteAsked(request.text, slug);
+    startAside(request);
+  }, [rewriteAsked, startAside]);
   const answerRefresh = useAnswerRefresh({
     handle, sources: model.sources, vaultRoot: nativeVaultRootPath, reviews: answerReviews,
     writer: agentWriterId(agent.runtime), agentLabel: agent.runtime?.label ?? "",
-    start: agent.startAside, withdraw: agent.withdraw, lineOf: answerRefreshLineOf,
+    start: startRewrite, withdraw: agent.withdraw, lineOf: answerRefreshLineOf,
   });
   const { capture: captureAnswerRefresh, receive: receiveAnswerRefresh } = answerRefresh;
   const newAnswers = useMemo(() => new Set([...answerRefresh.rewrites].flatMap(([slug, { phase }]) => (phase === "ready" ? [slug] : []))), [answerRefresh.rewrites]);
@@ -326,7 +332,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     latestWorkVaultScopeRef, handle, nativeVaultRootPath, setSelected, writeOnOpen: writing.setWriteOnOpen, latestSelectedRef,
     skipReaderFocusRef, setTurnRunning, setCompileRunning, choose,
     docs, model, currentDeskListingVersion, latestDeskListingVersionRef, agent,
-    captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity,
+    captureAnswerRefresh, receiveAnswerRefresh, knownSlugs, workActivity, onAnswerSaved: answerPlace.answerSaved,
   });
   const {
     pendingAskRef, lastAnswer, deskReport, setDeskWorkRequest, deskWorkActivity, reportEpochRef,
@@ -352,7 +358,19 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     setDeskQuestion(question);
     setAskedOutside(question);
   };
-  const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
+  const [isReportShown, setReportShown] = useState(false);
+  const answerFold = useAnswerFold({
+    answers: answerPlace, openingRequest: agent.openingRequest, turnRunning, isReportShown,
+    rewriting: answerRefresh.running, rewrites: answerRefresh.rewrites, knownSlugs,
+    isDeskVisible: homeVisible && indexSegment === "wiki", selected, choose,
+    showDesk: () => {
+      setSelected(null, "wiki");
+      setHomeSurface(null);
+    },
+    closeDock: () => agent.setOpen(false),
+  });
+  // A report is saved where it stands, on the desk.
+  const canSaveFromChat = lastAnswer !== null && lastAnswer.origin !== "question-report";
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
     selected, setSelected, homeSurface, answerThread: answerThreadOf(reader.selectedAnswer),
@@ -434,7 +452,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           onTurnWorkChange={asideTurn.onWorkChange}
           turnReadOnly={turns.turnReadOnly}
           turnOutlivesScreen={turns.turnOutlivesScreen}
-          onFileAnswer={answerFiling === "report" ? handleFileReport : answerFiling === "answer" ? () => void handleFileAnswer() : null}
+          onFileAnswer={canSaveFromChat ? () => void handleFileAnswer() : null}
           filingAnswer={lastAnswer !== null && filingAnswer === lastAnswer}
           fileAnswerNote={fileAnswerNote}
           noticeActions={{
@@ -448,16 +466,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           vaultRoot={nativeVaultRootPath}
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
-          answerFold={
-            agent.openingRequest?.kind === "lint"
-              ? {
-                  request: agent.openingRequest.text,
-                  line: tChat("checkAnswerLine"),
-                  doorLabel: tChat("checkAnswerDoor"),
-                  onOpen: () => choose({ kind: "report" }),
-                }
-              : null
-          }
+          answerFold={answerFold}
           knownSlugs={knownSlugs}
           indexBeside={!libraryIsEmpty && !indexFolded}
           onClose={() => agent.setOpen(false)}
@@ -599,9 +608,11 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
                 invalidateDeskReport();
                 setDeskWorkRequest({ scope: vaultScope, startedAt: Date.now() });
                 pendingAskRef.current = { question, askedOn: null, report: { searchId, listingVersion, vaultScope, coverage, limits, epoch: reportEpochRef.current } };
+                answerPlace.reportAsked(brief);
                 agent.start({ kind: 'ask', text: brief, shown: question });
               }}
               onInvalidateReport={invalidateDeskReport}
+              onReportShown={setReportShown}
               onFileReport={deskReport && deskReport.answer === lastAnswer ? () => void handleFileReport() : null}
               filingReport={lastAnswer !== null && filingAnswer === lastAnswer}
               fileReportNote={fileAnswerNote}

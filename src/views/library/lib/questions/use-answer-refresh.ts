@@ -40,8 +40,8 @@ export function useAnswerRefresh({ handle, sources, writer, agentLabel, vaultRoo
   writer: string;
   agentLabel: string;
   vaultRoot: string | null;
-  /** Hands the request to the agent. */
-  start: (request: LibraryRequest) => void;
+  /** Hands the request to write the saved answer `slug` again to the agent. */
+  start: (request: LibraryRequest, slug: string) => void;
   /** Takes back a request the agent has not taken yet. */
   withdraw: () => void;
   /** What the conversation shows for the request about the saved answer `slug`. */
@@ -81,7 +81,7 @@ export function useAnswerRefresh({ handle, sources, writer, agentLabel, vaultRoo
           question: snapshot.question, previousSlug: slug, previousText: snapshot.previousText,
           vaultRoot, sources: snapshot.sourcePaths,
         }),
-      });
+      }, slug);
     } catch (error) {
       end(turn, { phase: 'failed', asks: turn.asks, reason: copyOf(error) });
     }

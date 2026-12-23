@@ -562,8 +562,8 @@
   "checkAnswerDoor": "検査結果を開く",
   "checkAnswerFull": "エージェントの報告（原文）",
   "inReader": {
-    "report": "レポートは左に開いています",
-    "answer": "新しい回答は左のページにあります",
+    "report": "レポートは左に開いています。",
+    "answer": "新しい回答は左のページにあります。",
     "seeReport": "レポートを見る",
     "seeAnswer": "新しい回答を見る"
   },
