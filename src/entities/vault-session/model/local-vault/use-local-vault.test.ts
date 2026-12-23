@@ -627,6 +627,15 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
       new Set(),
     );
     expect(result.current.selfEditTimestamps.has('wiki/failed-create')).toBe(false);
+
+    // A file put back as it was is the app's own change, and no edit by the person.
+    act(() => result.current.markSelfWrite('wiki/put-back', { isEdit: false }));
+    expect(result.current.selfEditTimestamps.has('wiki/put-back')).toBe(false);
+    expect(result.current.consumeSelfWrittenSlugs(new Set(['wiki/put-back']))).toEqual(new Set(['wiki/put-back']));
+    // An edit made before it, taken back or not, is still theirs.
+    act(() => result.current.markSelfWrite('wiki/edited'));
+    act(() => result.current.unmarkSelfWrite('wiki/edited', { isEdit: false }));
+    expect(result.current.selfEditTimestamps.has('wiki/edited')).toBe(true);
   });
 });
 

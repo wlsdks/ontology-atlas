@@ -8,7 +8,7 @@ import { useOntologyReset, type ClearedConcepts } from './use-ontology-reset';
 
 const session = vi.hoisted(() => ({ handle: null as unknown, manifest: null as unknown, refresh: async () => {}, marked: new Set<string>() }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVault: () => ({ status: 'loaded', handle: session.handle, manifest: session.manifest, refresh: session.refresh, markSelfWrite: (slug: string) => void session.marked.add(slug), unmarkSelfWrite: (slug: string) => void session.marked.delete(slug) }),
+  useLocalVault: () => ({ status: 'loaded', handle: session.handle, manifest: session.manifest, refresh: session.refresh, markSelfWrite: (slug: string, { isEdit = true } = {}) => void session.marked.add(isEdit ? `edited ${slug}` : slug), unmarkSelfWrite: (slug: string) => void session.marked.delete(slug) }),
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ verifyHandlePermission: async () => 'granted' }));
 

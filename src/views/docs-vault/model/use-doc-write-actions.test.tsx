@@ -265,7 +265,7 @@ describe('the same notice and Undo as on the map', () => {
     expect(lastToast()).toEqual(['conceptEdit.deleted', 'success', { label: 'manualWrite.undo', onClick: expect.any(Function) }]);
     await act(async () => {
       lastToast()[2].onClick();
-      await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, '# Legacy\n'));
+      await vi.waitFor(() => expect(localVault.createDoc).toHaveBeenCalledWith(SLUG, '# Legacy\n', { isEdit: false }));
     });
   });
 

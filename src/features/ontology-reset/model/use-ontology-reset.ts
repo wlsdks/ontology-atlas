@@ -77,14 +77,15 @@ export function useOntologyReset() {
 
   /**
    * Marks each document as the app's own change before it happens, since the folder is read again
-   * while the run goes on, and takes the mark back from one that did not change.
+   * while the run goes on, and takes the mark back from one that did not change. A file taken away
+   * and put back as it was is no edit by the person.
    */
   const watch = (step: () => void): MoveWatcher => {
     const slugOf = (path: string) => path.replace(/\.md$/, '');
     return {
-      onStart: (path) => markSelfWrite(slugOf(path)),
+      onStart: (path) => markSelfWrite(slugOf(path), { isEdit: false }),
       onEnd: (path, isDone) => {
-        if (!isDone) unmarkSelfWrite(slugOf(path));
+        if (!isDone) unmarkSelfWrite(slugOf(path), { isEdit: false });
         step();
       },
     };

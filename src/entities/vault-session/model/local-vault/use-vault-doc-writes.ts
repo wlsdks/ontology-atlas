@@ -65,6 +65,11 @@ function editOfSeen({ expectedMtime }: SeenNote): EditOf {
   return { seenAt: knownTime(expectedMtime) };
 }
 
+/** Whether a write the app makes is the person's edit of the document; it is unless said otherwise. */
+export interface OwnChange {
+  isEdit?: boolean;
+}
+
 /** A write that failed because its folder is gone says so: the system only names a missing file. */
 function useWriteInFolder<Args extends unknown[], Reply>(
   write: (...args: Args) => Promise<Reply>,
@@ -147,16 +152,19 @@ export function useVaultDocWrites(
   const [selfEditTimestamps, setSelfEditTimestamps] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
-  const markSelfWrite = useCallback((slug: string) => {
+  /** `isEdit: false` for a removal, or a file put back as it was: the app's own, but no edit by the person. */
+  const markSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.add(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       const next = new Map(previous);
       next.set(slug, Date.now());
       return next;
     });
   }, []);
-  const unmarkSelfWrite = useCallback((slug: string) => {
+  const unmarkSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.delete(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       if (!previous.has(slug)) return previous;
       const next = new Map(previous);
@@ -293,7 +301,7 @@ export function useVaultDocWrites(
   );
 
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean } = {}) => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean } & OwnChange = {}) => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
@@ -307,7 +315,7 @@ export function useVaultDocWrites(
         if (!(error instanceof ChangedOnDiskError)) throw error;
         throw new Error(`Document already exists: "${slug}"`);
       }
-      markSelfWrite(slug);
+      markSelfWrite(slug, { isEdit: options.isEdit });
       // `opts.skipRefresh` lets a caller that creates several documents in a row (bootstrap)
       // reload only on the last write — same contract as `updateFrontmatter`.
       if (!options.skipRefresh) await reloadIfOpen(live);
@@ -327,11 +335,11 @@ export function useVaultDocWrites(
       const { parent, fileName } = resolved;
       const version = await readSeen(slug, await parent.getFileHandle(fileName), seen);
       // Marked first: the folder may be read again before the removal answers.
-      markSelfWrite(slug);
+      markSelfWrite(slug, { isEdit: false });
       try {
         await writingOver(slug, () => removeFile(parent, fileName, version));
       } catch (error) {
-        unmarkSelfWrite(slug);
+        unmarkSelfWrite(slug, { isEdit: false });
         throw error;
       }
       await reloadIfOpen(live);

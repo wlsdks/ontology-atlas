@@ -116,7 +116,7 @@ export function useManualWriteUndo({
               removalFailed();
               throw error;
             });
-          } else if (step.action === "create") await writer.createDoc(slug, step.content);
+          } else if (step.action === "create") await writer.createDoc(slug, step.content, { isEdit: false });
           else await writer.saveDoc(slug, step.content, { expectedText: step.written });
           write.files = write.files.filter((file) => file.slug !== slug);
         }
