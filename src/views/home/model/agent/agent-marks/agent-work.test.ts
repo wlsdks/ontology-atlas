@@ -164,6 +164,33 @@ describe('a turn on the map', () => {
     expect(marks('/work/other')).toEqual(NO_AGENT_MARKS);
     expect([...marks().changed.keys()]).toEqual(['id:a']);
   });
+
+  it('a folder left at rest is told its concepts again, and its marks never leave meanwhile', () => {
+    const { work, report, marks } = setUp();
+    work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
+    const events = [user('1'), done(atlas('w', 'patch_concept', { slug: 'a' }))];
+    report(events);
+    report(events, { running: false, sessionId: null });
+    const left = marks();
+    work.leaveGraph(FOLDER);
+    work.setGraph('/work/other', { ids: ids('a'), at: AT, look: 0 });
+    work.leaveGraph('/work/other');
+    // Its screen speaks of an agent outside before the folder's concepts have been read again.
+    work.setOutside(FOLDER, null);
+    expect(marks()).toBe(left);
+    work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
+    expect(marks()).toEqual(left);
+  });
+
+  it('a turn that goes on in the folder left still finds the concepts it names', () => {
+    const { work, report, marks } = setUp();
+    work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 0 });
+    report([user('1'), atlas('r', 'get_concept', { slug: 'a' })]);
+    work.leaveGraph(FOLDER);
+    work.setGraph('/work/other', { ids: ids('a'), at: AT, look: 0 });
+    report([user('1'), done(atlas('r', 'get_concept', { slug: 'a' })), done(atlas('w', 'patch_concept', { slug: 'b' }))]);
+    expect([...marks().changed.keys()]).toEqual(['id:b']);
+  });
 });
 
 describe('a file and its concept', () => {
