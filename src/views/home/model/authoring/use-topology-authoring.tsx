@@ -501,6 +501,11 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     (error: unknown) => error instanceof VaultConflictError ? t("explanationEdit.conflict") : failureSentence(error, t("explanationEdit.error")).sentence,
     [failureSentence, t],
   );
+  /** Says why the document at `slug` was not saved, naming its file. The caller rethrows, so the editor keeps the text. */
+  const showNotSaved = useCallback(
+    (error: unknown, slug: string) => toast.show(whyNotSaved(error), "error", undefined, { description: `${slug}.md` }),
+    [toast, whyNotSaved],
+  );
   /** Nothing is left to write to, or only a file that no longer reads as a concept: the editor stays open with the text, as after any refused save. */
   const refuseLostDocument = useCallback((): never => {
     toast.show(t(heldEditTarget ? "documentUnreadableSave" : "documentGoneSave"), "error");
@@ -512,8 +517,9 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       if (documentLost) refuseLostDocument();
       if (nodeBody?.slug !== nodeEditTarget.vaultSlug) {
         // Thrown so the editor stays open: closing it would drop the text as if it were saved.
-        toast.show(t("explanationEdit.error"), "error");
-        throw new Error("document-unread");
+        const unread = new Error("document-unread");
+        showNotSaved(unread, nodeEditTarget.vaultSlug);
+        throw unread;
       }
       const slug = nodeEditTarget.vaultSlug;
       const name = nameOf(selectedOntologyNode);
@@ -529,19 +535,26 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         // A conflict says the file changed elsewhere and what the next save does, unlike a broken
         // disk.
         // Rethrown so `NodeExplanationEdit` stays open with the person's draft.
-        toast.show(whyNotSaved(error), "error");
+        showNotSaved(error, slug);
         throw error;
       }
     },
-    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, runManualWrite, selectedOntologyNode, vault, toast, t, whyNotSaved],
+    [documentLost, nodeEditTarget, nodeBody, refuseLostDocument, runManualWrite, selectedOntologyNode, showNotSaved, vault, t],
   );
   const readEditTarget = useCallback(async () => {
     if (!nodeEditTarget || !selectedOntologyNode) return null;
     if (documentLost) refuseLostDocument();
-    const handle = vault.fileHandles.get(nodeEditTarget.vaultSlug);
-    const raw = handle ? await (await handle.getFile()).text() : nodeBody?.slug === nodeEditTarget.vaultSlug ? nodeBody.raw : null;
-    return raw === null ? null : { target: nodeEditTarget, node: selectedOntologyNode, raw };
-  }, [documentLost, nodeBody, nodeEditTarget, refuseLostDocument, selectedOntologyNode, vault.fileHandles]);
+    const slug = nodeEditTarget.vaultSlug;
+    try {
+      const handle = vault.fileHandles.get(slug);
+      const raw = handle ? await (await handle.getFile()).text() : nodeBody?.slug === slug ? nodeBody.raw : null;
+      if (raw === null) throw new Error("document-unread");
+      return { target: nodeEditTarget, node: selectedOntologyNode, raw };
+    } catch (error) {
+      showNotSaved(error, slug);
+      throw error;
+    }
+  }, [documentLost, nodeBody, nodeEditTarget, refuseLostDocument, selectedOntologyNode, showNotSaved, vault.fileHandles]);
   // The person saw the manifest's version (`target.mtime`); `raw` is what `content` was made from.
   const saveInPlace = useCallback(
     async (edit: ConceptEdit, content: string, message: string) => {
@@ -550,11 +563,11 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
       try {
         await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
       } catch (error) {
-        toast.show(whyNotSaved(error), "error");
+        showNotSaved(error, slug);
         throw error;
       }
     },
-    [runManualWrite, toast, vault, whyNotSaved],
+    [runManualWrite, showNotSaved, vault],
   );
   // A key edit Rust writes; the person saw the manifest's version (`target.mtime`).
   const saveKeysInPlace = useCallback(
@@ -573,11 +586,11 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
           message,
         });
       } catch (error) {
-        toast.show(whyNotSaved(error), "error");
+        showNotSaved(error, slug);
         throw error;
       }
     },
-    [runManualWrite, toast, vault, whyNotSaved],
+    [runManualWrite, showNotSaved, vault],
   );
   const renameConcept = useCallback(
     async (next: string) => {
