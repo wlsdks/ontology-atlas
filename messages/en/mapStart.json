@@ -7,8 +7,8 @@
   "bodyCodeAnyone": "An agent reads your code and maps what it does and how its parts connect.",
   "bodyNotes": "{agent} reads your documents and maps what they cover and how it connects.",
   "bodyNotesAnyone": "An agent reads your documents and maps what they cover and how it connects.",
-  "goes": "What it reads goes to the AI service {agent} uses. The map is saved in {place}.",
-  "goesHere": "What it reads goes to the AI service {agent} uses. The map is saved in this folder.",
+  "goes": "What {agent} reads goes to {provider}. The map is saved in {place}.",
+  "goesHere": "What {agent} reads goes to {provider}. The map is saved in this folder.",
   "build": "Build the map",
   "byHand": "Build it yourself",
   "openDocuments": "Open documents",
@@ -27,7 +27,9 @@
     "copy": "Copy prompt for your agent",
     "copied": "Copied. Paste it into the agent in your terminal. First time? Connect MCP first.",
     "openMcp": "Open MCP",
-    "copyFailed": "Copy failed. Try again"
+    "copyFailed": "Copy failed. Try again",
+    "goesCode": "Code that Claude reads goes to Anthropic. Your files stay on this computer.",
+    "goesNotes": "Documents that Claude reads go to Anthropic. Your files stay on this computer."
   },
   "drawing": {
     "title": "Building the first map",
@@ -57,5 +59,6 @@
     "action": "Create project",
     "chooseFolder": "Choose code folder"
   },
-  "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to."
+  "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to.",
+  "unknownProvider": "the AI service it uses"
 }

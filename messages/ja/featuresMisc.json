@@ -12,6 +12,8 @@
     "addedKind": "外部で追加された{kind}：{name}",
     "edited": "外部で変更：{name}",
     "editedKind": "外部で変更された{kind}：{name}",
+    "removed": "外部で削除：{name}",
+    "removedKind": "外部で削除された{kind}：{name}",
     "digestAdded": "{breakdown}を追加",
     "digestModified": "{breakdown}を編集",
     "digestRemoved": "{count}件を削除",
@@ -20,7 +22,8 @@
     "digestKindPlain": "{count}件",
     "digestKindJoin": " · ",
     "digestJoin": "、",
-    "outside": "外部で変更：{changes}",
+    "outsideMany": "外部で文書{count}件が変わりました",
+    "openRecent": "新しい順に見る",
     "open": "文書を開く"
   },
   "folderGone": {

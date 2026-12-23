@@ -36,7 +36,7 @@ export interface RecheckRow {
   changedAt?: string | null;
   /** The newest change of its code that is not a tidy-up, with a file it touched, when later ones are. The row is told by it; a mark still covers the row as it was listed. */
   behind?: { commit: string; path: string; changedAt: string };
-  /** The day a person's standing review of the document was made, when it came after `path` moved or was deleted. */
+  /** The day a person said the document still holds after `path` was deleted. */
   checkedOn?: string;
   /** Files its text names that are gone. */
   goneFiles?: NamesGoneRow['files'];
@@ -61,31 +61,11 @@ export interface Recheck {
 export interface RecheckInput {
   nodes: readonly KnowledgeGraphNode[];
   reviewRows: readonly ReviewQueueRow[];
-  /** Only a measured Git walk passes stale paths; any other availability passes an empty map. */
-  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'> }>;
-  /** The day of each standing review: confirmed, and the document unchanged since. */
-  reviewedOn?: ReadonlyMap<string, string>;
-  /** By document whose review was written in this run of the app: when the code it answered had last moved. */
-  reviewedNow?: ReadonlyMap<string, string | null>;
+  /** Only a measured Git walk passes stale paths, less the concepts a person reviewed since; any other availability passes an empty map. */
+  stalePaths: ReadonlyMap<string, { path: string; gone: boolean; commit?: string | null; changedAt?: string | null; source?: Pick<CodeSource, 'root' | 'connected'>; reviewedOn?: string }>;
   /** What the last finished map check found; null where no check belongs, as in the example folder. */
   mapCheck?: MapCheckRecheck | null;
   locale: string;
-}
-
-/** A day as `reviewed_at` writes it, in the reader's own time zone. */
-const localDay = (iso: string) => new Date(iso).toLocaleDateString('sv-SE');
-
-/**
- * The day `docSlug` was checked, or null when that review came before its code moved. A review holds
- * only its day: on the day of the move, a deleted file counts as seen and a changed one does not,
- * unless the review was written here and the code has not moved again.
- */
-function checkedAfter(input: RecheckInput, docSlug: string | null, stale: { gone: boolean; changedAt?: string | null }): string | null {
-  const day = docSlug === null ? undefined : input.reviewedOn?.get(docSlug);
-  if (day === undefined || docSlug === null) return null;
-  if (!stale.changedAt || input.reviewedNow?.get(docSlug) === stale.changedAt) return day;
-  const moved = localDay(stale.changedAt);
-  return day > moved || (stale.gone && day === moved) ? day : null;
 }
 
 const newFirst = (a: { isNew?: boolean }, b: { isNew?: boolean }) => Number(b.isNew ?? false) - Number(a.isNew ?? false);
@@ -116,7 +96,6 @@ export function buildRecheck(input: RecheckInput): Recheck {
     const stale = input.stalePaths.get(node.id);
     if (!stale) continue;
     const docSlug = node.hasOwnDocument === false ? null : (node.evidenceIds[0] ?? null);
-    const checkedOn = checkedAfter(input, docSlug, stale);
     byReason.get('stale')!.push({
       reason: 'stale',
       nodeId: node.id,
@@ -128,7 +107,7 @@ export function buildRecheck(input: RecheckInput): Recheck {
       source: stale.source?.connected ? stale.source.root : null,
       commit: stale.commit ?? null,
       changedAt: stale.changedAt ?? null,
-      ...(checkedOn !== null ? { checkedOn } : {}),
+      ...(stale.reviewedOn !== undefined ? { checkedOn: stale.reviewedOn } : {}),
       ...(docSlug !== null && check?.newlyStale.has(docSlug) ? { isNew: true } : {}),
     });
   }

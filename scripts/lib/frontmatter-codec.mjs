@@ -321,6 +321,7 @@ function readEntryAt(lines, i, frontmatter, diagnostics) {
     }
   } else {
     pushQuotedScalarDiagnostic(diagnostics, key, i + 2, value);
+    pushUnclosedMarkDiagnostic(diagnostics, key, i + 2, value);
     const scalar = parseScalar(value);
     if (assignParsedKey(frontmatter, key, scalar, diagnostics, i + 2)) {
       pushGraphArrayDiagnostic(diagnostics, key, i + 2, scalar);
@@ -402,6 +403,18 @@ function pushQuotedScalarDiagnostic(diagnostics, key, line, value) {
         ? 'closes its quote before the end of the value, so the rest is read as literal text'
         : 'opens a quote the value never closes, so the quote is read as literal text') +
       `. Close the quote or remove it${fix}`,
+  });
+}
+
+/** `title: [unclosed` is read as literal text; a relation key is reported for holding no list instead. */
+function pushUnclosedMarkDiagnostic(diagnostics, key, line, value) {
+  if (GRAPH_ARRAY_KEYS.has(key)) return;
+  const mark = value.trim()[0];
+  if (!(mark === '[' && !value.includes(']')) && !(mark === '{' && !value.includes('}'))) return;
+  diagnostics.push({
+    code: 'malformed-frontmatter-line',
+    line,
+    message: `Frontmatter line ${line} \`${key}:\` opens \`${mark}\` and never closes it, so it is read as literal text. Close it, or put the value in quotes.`,
   });
 }
 

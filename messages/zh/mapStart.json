@@ -7,8 +7,8 @@
   "bodyCodeAnyone": "智能体会读取代码，把有哪些功能、彼此如何相连画成地图。",
   "bodyNotes": "{agent} 会读取文档，把讲了什么、彼此如何相连画成地图。",
   "bodyNotesAnyone": "智能体会读取文档，把讲了什么、彼此如何相连画成地图。",
-  "goes": "读取的内容会发送到 {agent} 使用的 AI 服务，地图保存在 {place}。",
-  "goesHere": "读取的内容会发送到 {agent} 使用的 AI 服务，地图保存在此文件夹。",
+  "goes": "{agent} 读取的内容会发给 {provider}，地图保存在 {place} 文件夹。",
+  "goesHere": "{agent} 读取的内容会发给 {provider}，地图保存在这个文件夹。",
   "build": "创建地图",
   "byHand": "不用智能体，自己创建",
   "openDocuments": "打开文档",
@@ -27,7 +27,9 @@
     "copy": "复制给智能体的提示词",
     "copied": "已复制。请粘贴到终端里的智能体中。第一次使用时，请先连接 MCP。",
     "openMcp": "打开 MCP 连接",
-    "copyFailed": "复制失败，请重试"
+    "copyFailed": "复制失败，请重试",
+    "goesCode": "Claude 读取的代码会发给 Anthropic。文件留在这台电脑上。",
+    "goesNotes": "Claude 读取的文档会发给 Anthropic。文件留在这台电脑上。"
   },
   "drawing": {
     "title": "正在创建第一张地图",
@@ -57,5 +59,6 @@
     "action": "创建项目",
     "chooseFolder": "选择代码文件夹"
   },
-  "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。"
+  "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。",
+  "unknownProvider": "它使用的 AI 服务"
 }

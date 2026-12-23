@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
 import { useLocale, useTranslations } from "use-intl";
-import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
+import type { VaultDoc } from "@/entities/docs-vault";
 import { useOntologyKindLabel } from "@/entities/ontology-class";
 import { VaultConflictError, type AgentActivityStatus } from "@/entities/vault-session";
 import { useDocumentProblems } from "@/features/vault-ontology";
@@ -13,12 +13,13 @@ import { useDebounced } from "@/shared/lib/scheduling/use-debounced";
 import type { DocumentDraft, DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import { previewNodeFile } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
 import { CloseButton, Dialog, LastEditSubjectRow, MtimeConflictBadge } from "@/shared/ui";
-import { kindFolderAddress, reclassifyMoveTarget } from "../lib/doc-actions/kind-folder-move";
+import { reclassifyMoveTarget } from "../lib/doc-actions/kind-folder-move";
 import { hasDocMtimeConflict, resolveDocLastEditSubject } from "../lib/doc-actions/resolve-doc-edit-subject";
 import { collectCodeLocations, graphFieldKeys, REFERENCE_KEYS, toRefTokens, formatValue } from "../lib/doc-frontmatter/fields";
 import { buildFrontmatterPatch, isEditableKind, nameLocalesFor } from "../lib/doc-frontmatter/quick-patch";
 import type { DocFrontmatterPatch } from "../model/use-doc-write-actions";
 import { CodeLocationsList } from "./doc-frontmatter/CodeLocationsList";
+import { DocumentFacts } from "./doc-frontmatter/DocumentFacts";
 import { FrontmatterExample } from "./doc-frontmatter/FrontmatterExample";
 import { FrontmatterFieldRows } from "./doc-frontmatter/FrontmatterFieldRows";
 import { QuickPatchSection, type KindChangeReferrerRow } from "./doc-frontmatter/QuickPatchSection";
@@ -26,16 +27,17 @@ import { ValidationIssueRows } from "./doc-frontmatter/ValidationIssueRows";
 
 const EMPTY_SELF_EDIT_TIMESTAMPS: ReadonlyMap<string, number> = new Map();
 /** Before Rust answers: nothing is reported yet, which is not a clean document. */
-const NO_PROBLEMS: DocumentProblems = { issues: [], dangling: [], misfiled: [] };
+const NO_PROBLEMS: DocumentProblems = { issues: [], dangling: [], misfiled: [], unreadLine: null };
 /** A draft is checked once the person stops changing it for this long, not at every pick. */
 const DRAFT_SETTLE_MS = 400;
 
 export interface DocFrontmatterBlockProps {
   doc: VaultDoc;
+  open: boolean;
+  onClose: () => void;
   canEdit?: boolean;
   domainOptions?: Array<{ slug: string; title: string }>;
   onPatch?: (patch: DocFrontmatterPatch) => Promise<void>;
-  onMoveToKindFolder?: (target: string) => void;
   /** What a kind change would do to the notes that name this one, asked of Rust. */
   kindChangeReferrers?: (newKind: string, newSlug: string) => Promise<KindChangeReferrerRow[]>;
   onNavigate?: (slug: string) => void;
@@ -43,31 +45,35 @@ export interface DocFrontmatterBlockProps {
   resolveRef?: (token: string) => string | null;
   agentActivityStatus?: AgentActivityStatus | null;
   selfEditTimestamps?: ReadonlyMap<string, number>;
-  /** For a document without a kind: its line on the page asked for the kind form, which stays open until `onKindChosen`. */
+  /** The page asked for the form that gives a document its kind: the sheet opens on it. */
   choosingKind?: boolean;
-  onKindChosen?: () => void;
 }
 
+/** How many properties the sheet lists for `doc`. */
+export function propertyCountOf(doc: VaultDoc): number {
+  return graphFieldKeys(doc.frontmatter).filter((key) => formatValue(doc.frontmatter?.[key], key) !== null).length;
+}
+
+/** A document's properties: every field the map reads, the facts about the file, and the form that changes them. */
 export function DocFrontmatterBlock({
   doc,
+  open,
+  onClose,
   canEdit = false,
   domainOptions = [],
   onPatch,
-  onMoveToKindFolder,
   kindChangeReferrers,
   onNavigate,
   resolveRef,
   agentActivityStatus = null,
   selfEditTimestamps,
   choosingKind = false,
-  onKindChosen,
 }: DocFrontmatterBlockProps) {
   const t = useTranslations("docsVault.frontmatterBlock");
   const tProvenance = useTranslations("editProvenance");
   const locale = useLocale();
   const kindLabel = useOntologyKindLabel();
   const failureSentence = useFailureSentence();
-  const [open, setOpen] = useState(false);
   const [patching, setPatching] = useState(false);
   const [saving, setSaving] = useState(false);
   // `sentence` is the reader's language and the only half on the page; `detail` is the
@@ -184,17 +190,6 @@ export function DocFrontmatterBlock({
 
   const kindValue = currentKind;
   const danglingSet = new Set(problems.dangling);
-  const kindFolderTarget =
-    kindValue && canEdit && onMoveToKindFolder ? kindFolderAddress(doc.slug, kindValue) : null;
-
-  const diagnosticOnly = !kindValue;
-  // A wiki page has no `kind:` by contract (the page check flags one), so no diagnosis.
-  if (isWikiPage(doc)) return null;
-  if (diagnosticOnly && !editing && problems.issues.length + problems.dangling.length === 0) return null;
-  if (!diagnosticOnly && fields.length === 0 && codeLocations.length === 0 && !definitionLede) {
-    return null;
-  }
-
   const canQuickPatch =
     canEdit && Boolean(onPatch) && (kindValue == null || isEditableKind(kindValue));
 
@@ -209,13 +204,12 @@ export function DocFrontmatterBlock({
   function closeForm() {
     setPatching(false);
     resetDraft();
-    if (choosingKind) onKindChosen?.();
+    if (choosingKind) onClose();
   }
 
   function startEditing() {
     resetDraft();
     setPatching(true);
-    setOpen(true);
   }
 
   async function handleSave() {
@@ -243,17 +237,7 @@ export function DocFrontmatterBlock({
     }
   }
 
-  const issueRows = (
-    <ValidationIssueRows
-      problems={problems}
-      kindFolderTarget={kindFolderTarget}
-      editing={editing}
-      onMoveToKindFolder={onMoveToKindFolder}
-    />
-  );
-
-  // Without a kind, the line above the text says what is missing and opens this form.
-  const quickPatchSection = canQuickPatch && (editing || !diagnosticOnly) ? (
+  const quickPatchSection = canQuickPatch ? (
     <QuickPatchSection
       docSlug={doc.slug}
       editing={editing}
@@ -277,64 +261,10 @@ export function DocFrontmatterBlock({
     />
   ) : null;
 
-  if (diagnosticOnly) {
-    return (
-      <section
-        aria-label={t("diagnosticAriaLabel")}
-        data-testid="doc-frontmatter-block"
-        data-variant="diagnostic"
-        className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
-      >
-        <div className="rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3">
-          {issueRows}
-          {quickPatchSection}
-        </div>
-      </section>
-    );
-  }
-
   return (
-    <section
-      aria-label={t("ariaLabel")}
-      data-testid="doc-frontmatter-block"
-      data-variant="full"
-      className="mx-auto mt-4 max-w-[var(--measure-doc-column)] px-10"
-    >
-      {definitionLede ? (
-        <div
-          data-testid="doc-frontmatter-definition"
-          className="mb-3 border-l-2 border-[color:var(--color-border-strong)] pl-3"
-        >
-          <div className="text-label text-[color:var(--color-text-quaternary)]">
-            {t("definitionLabel")}
-          </div>
-          <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">
-            {definitionLede}
-          </p>
-        </div>
-      ) : null}
-      <button
-        type="button"
-        data-testid="doc-frontmatter-summary"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="flex min-h-10 w-full items-center gap-2 rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-2.5 text-left font-sans text-body leading-body text-[color:var(--color-text-tertiary)] shadow-[inset_0_1px_2px_var(--color-shadow-a35)] transition-colors hover:border-[color:var(--color-border-strong)] hover:bg-[color:var(--color-overlay-1)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
-      >
-          {kindValue ? (
-            <span data-testid="doc-frontmatter-summary-kind" data-kind={kindValue} className="inline-flex min-w-0 items-center gap-1.5 text-[color:var(--color-text-secondary)]">
-              <OntologyMapKindGlyph kind={kindValue} size={12} className="flex-none" />
-              <span className="truncate font-[var(--font-weight-emphasis)]">{kindLabel(kindValue)}</span>
-            </span>
-          ) : null}
-        <span className="ml-auto flex-none text-label leading-label">
-          {t("collapsedSummary", { count: fields.length })}
-        </span>
-      </button>
-      {/* The fields open in a centred sheet, not a disclosure that pushes the body down. */}
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={onClose}
         size="md"
         labelledBy="doc-frontmatter-dialog-title"
         testId="doc-frontmatter-dialog"
@@ -348,10 +278,32 @@ export function DocFrontmatterBlock({
             {t("collapsedSummary", { count: fields.length })}
           </span>
         </h2>
-          <CloseButton label={t("close")} onClick={() => setOpen(false)} className="-mt-1 -mr-1 flex-none" />
+          <CloseButton label={t("close")} onClick={onClose} className="-mt-1 -mr-1 flex-none" />
         </div>
         <div className="-mx-4 mt-3 min-h-0 overflow-y-auto px-4 font-mono text-body leading-prose text-[color:var(--color-text-tertiary)]">
-        <div className="border-t border-[color:var(--color-divider)] pt-2">
+        <DocumentFacts doc={doc} />
+        {lastEditSubjectRow ? (
+          <div className="mt-2 font-sans">
+            <LastEditSubjectRow
+              kind={lastEditSubjectRow.kind}
+              prefixLabel={lastEditSubjectRow.prefixLabel}
+              subjectLabel={lastEditSubjectRow.subjectLabel}
+              ageLabel={lastEditSubjectRow.ageLabel}
+            />
+          </div>
+        ) : null}
+        {mtimeConflict ? (
+          <div className="mt-2 font-sans">
+            <MtimeConflictBadge message={tProvenance("conflictMessage")} />
+          </div>
+        ) : null}
+        {definitionLede ? (
+          <div data-testid="doc-frontmatter-definition" className="mt-3 font-sans">
+            <div className="text-label text-[color:var(--color-text-quaternary)]">{t("definitionLabel")}</div>
+            <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{definitionLede}</p>
+          </div>
+        ) : null}
+        {fields.length > 0 ? <div className="mt-3 border-t border-[color:var(--color-divider)] pt-2">
           <div className="text-[color:var(--color-text-quaternary)]" aria-hidden>
             ---
           </div>
@@ -376,9 +328,10 @@ export function DocFrontmatterBlock({
               </p>
             </div>
           ) : null}
-        </div>
+        </div> : null}
         {codeLocations.length > 0 ? <CodeLocationsList codeLocations={codeLocations} /> : null}
         {quickPatchSection}
+        {editing && isDrafting ? <ValidationIssueRows problems={problems} kindFolderTarget={null} editing /> : null}
         <p
           data-testid="doc-frontmatter-note" className="mt-2 flex items-center gap-1.5 font-sans text-label text-[color:var(--color-text-quaternary)]">
           <svg width="16" height="6" viewBox="0 0 16 6" aria-hidden="true" className="shrink-0">
@@ -405,22 +358,5 @@ export function DocFrontmatterBlock({
         ) : null}
         </div>
       </Dialog>
-      {lastEditSubjectRow ? (
-        <div className="mt-2 font-sans">
-          <LastEditSubjectRow
-            kind={lastEditSubjectRow.kind}
-            prefixLabel={lastEditSubjectRow.prefixLabel}
-            subjectLabel={lastEditSubjectRow.subjectLabel}
-            ageLabel={lastEditSubjectRow.ageLabel}
-          />
-        </div>
-      ) : null}
-      {mtimeConflict ? (
-        <div className="mt-2 font-sans">
-          <MtimeConflictBadge message={tProvenance("conflictMessage")} />
-        </div>
-      ) : null}
-      {issueRows}
-    </section>
   );
 }

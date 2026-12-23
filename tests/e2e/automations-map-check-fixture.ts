@@ -95,7 +95,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         case "git_recheck_state":
           return {
             repository: state.inGit, head: state.inGit ? commit : null, branch: "main", remoteDefault: "main", hold: null,
-            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: true, changes: null })) } } : {}),
+            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes("evidence_checked:"), changes: null })) } } : {}),
           };
         case "git_recheck_recover":
           return null;

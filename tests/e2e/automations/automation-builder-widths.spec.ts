@@ -33,7 +33,7 @@ test.describe("the automation builder's widths", () => {
       await openOntologyAutomations(page);
       await capture(page, testInfo, `${width}-empty`);
 
-      await page.getByTestId("automations-stage-new").click();
+      await page.getByTestId("automation-start-reviewOntology").click();
       await capture(page, testInfo, `${width}-editing`);
       const blocks = await page.locator('[data-testid^="automation-block-"]').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
       const inset = await page.getByTestId("automation-inset").boundingBox();

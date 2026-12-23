@@ -12,10 +12,6 @@ export {
 export { domainAround, holderByConcept, isContainmentRelation } from "./relations";
 export { formatAgentPostChangeSyncPacket } from "./agent-readiness";
 export {
-  DOGFOOD_MCP_WALK_COMMAND,
-  DOGFOOD_MCP_WALK_CHECK_COUNT,
-} from "./agent-readiness";
-export {
   keepChangeBaseline,
   renewFirstForms,
   restorePersistedBaseline,

@@ -92,7 +92,8 @@ export function AutomationBuilder({
   const [chain, setChain] = useState<Chain>(() => (round ? chainOfRecord(round) : startsOn ?? defaultChain(lane)));
   const [settings, setSettings] = useState<AutomationSettings>(() => {
     const start = settingsOfRecord(round, lane);
-    return round === null && startsOn?.do === 'checkMap' ? { ...start, ...NIGHTLY } : start;
+    if (round === null && startsOn?.do === 'checkMap') return { ...start, ...NIGHTLY };
+    return round === null && startsOn?.do === 'importService' ? { ...start, services: servicesToStartOn(services) } : start;
   });
   const [cadenceChosen, setCadenceChosen] = useState(false);
   const [view, setView] = useState<InsetView>(() => insetFor('do'));
@@ -124,7 +125,7 @@ export function AutomationBuilder({
   const pick = (block: ChainBlock) => {
     const slot = slotOfBlock(block);
     setChain((current) => ({ ...current, [slot]: block }));
-    if (block === 'importService' && settings.services.length === 0) setSettings((current) => ({ ...current, services: firstServiceDraft(usable.kind === 'usable' ? usable.services : []) }));
+    if (block === 'importService' && settings.services.length === 0) setSettings((current) => ({ ...current, services: servicesToStartOn(services) }));
     if (block === 'checkMap' && round === null && !cadenceChosen) setSettings((current) => ({ ...current, ...NIGHTLY }));
     setView(insetFor(slot));
   };
@@ -238,6 +239,11 @@ export function AutomationBuilder({
       </footer>
     </section>
   );
+}
+
+function servicesToStartOn(services: ServiceList) {
+  const usable = usableServices(services);
+  return firstServiceDraft(usable.kind === 'usable' ? usable.services : []);
 }
 
 type AutomationsTranslator = ReturnType<typeof useTranslations<'automations'>>;

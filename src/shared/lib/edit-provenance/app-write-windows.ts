@@ -54,3 +54,10 @@ export function wroteInApp(rootPath: string, atMs: number | null | undefined, sl
     window.rootPath === rootPath && (window.slug === null || window.slug === slug) &&
     wholeMs >= window.startMs && (window.endMs === null || wholeMs <= window.endMs));
 }
+
+/** Whether the app may have written or removed this document at some moment from `sinceMs` on. */
+export function wroteInAppSince(rootPath: string, sinceMs: number, slug: string): boolean {
+  return windows.some((window) =>
+    window.rootPath === rootPath && (window.slug === null || window.slug === slug) &&
+    (window.endMs === null || window.endMs >= sinceMs));
+}

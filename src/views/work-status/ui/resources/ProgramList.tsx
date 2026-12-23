@@ -69,7 +69,7 @@ function PlainRow({ height, name, held }: { height: number; name: ReactNode; hel
   return <li className="flex items-center" style={{ height }}>{name}<Figures held={held} /></li>;
 }
 
-/** Who holds what: a row a session, then the largest programs outside sessions, then what is left of the computer. */
+/** Who holds what: a row a session, then the largest programs outside sessions and what is left of the computer, the larger of the two first. */
 export function ProgramList({ sample, sessions, size, selected, namesGone, dim, onSelect }: {
   sample: LoadRead;
   sessions: readonly MonitorSession[];
@@ -86,6 +86,7 @@ export function ProgramList({ sample, sessions, size, selected, namesGone, dim, 
   const outside = outsideRowsOf(sample, sessions, form.outsidePrograms);
   const height = sessions.length > DENSE_OVER ? form.denseSessionRow : form.sessionRow;
   const nameOf = (name: string, ink: string) => <span className={cn('flex-none truncate pl-6.5 pr-1.5', ink)} style={{ width: form.name }} title={name}>{name}</span>;
+  const system = outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), outside.isSystemLargest ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')} held={outside.system} /> : null;
   return (
     <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn('min-w-0 flex-1 pt-3.5 text-body leading-body', dim && 'opacity-55')}>
       <div className="mb-3 flex h-5.5 items-baseline">
@@ -109,9 +110,10 @@ export function ProgramList({ sample, sessions, size, selected, namesGone, dim, 
         {outside.named === null || namesGone ? <span className="ml-2">{t(namesGone ? 'computer.verdict.first' : 'computer.verdict.unread')}</span> : null}
       </div>
       <ul>
+        {outside.isSystemLargest ? system : null}
         {namesGone ? null : outside.named?.map(({ name, ...held }) => <PlainRow key={name} height={form.outsideRow} name={nameOf(name, 'text-[color:var(--color-text-secondary)]')} held={held} />)}
         {outside.more && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.rest', { count: outside.more.count }), 'text-[color:var(--color-text-secondary)]')} held={outside.more} /> : null}
-        {outside.system && !namesGone ? <PlainRow height={form.outsideRow} name={nameOf(t('resources.system'), 'text-[color:var(--color-text-tertiary)]')} held={outside.system} /> : null}
+        {outside.isSystemLargest ? null : system}
       </ul>
     </section>
   );

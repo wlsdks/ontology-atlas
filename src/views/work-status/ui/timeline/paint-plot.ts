@@ -47,6 +47,8 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
   };
 
   if (load) {
+    // Time before the record began is no gap in it.
+    const gaps = load.record.unread.filter(({ why }) => why !== 'before');
     const y = yOf(frame, load.scale.top);
     g.lineWidth = 1;
     g.strokeStyle = ink('--color-divider');
@@ -56,10 +58,10 @@ export const paintPlot = ({ frame, window, load, hues, single, waitSinceMs, band
     g.strokeStyle = ink('--color-text-primary');
     g.globalAlpha = HATCH_ALPHA;
     g.beginPath();
-    for (const { fromMs, toMs } of load.record.unread) g.rect(x(fromMs), top, x(toMs) - x(fromMs), foot - top);
+    for (const { fromMs, toMs } of gaps) g.rect(x(fromMs), top, x(toMs) - x(fromMs), foot - top);
     g.clip();
     g.beginPath();
-    for (let at = left - (foot - top); load.record.unread.length > 0 && at < right; at += HATCH_PITCH) {
+    for (let at = left - (foot - top); gaps.length > 0 && at < right; at += HATCH_PITCH) {
       g.moveTo(at, foot);
       g.lineTo(at + foot - top, top);
     }

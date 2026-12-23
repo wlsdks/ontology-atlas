@@ -19,17 +19,11 @@
     "stripAriaLabel": "Open documents",
     "closeAria": "Close {title} tab"
   },
-  "editorHeader": {
-    "previewTab": "Preview",
-    "editTab": "Edit",
-    "localSynced": "Synced · local",
-    "unsaved": "Not saved yet"
-  },
   "frontmatterBlock": {
     "note": "The frontmatter at the top is the map: it becomes the concepts and relations on the map.",
     "definitionLabel": "Definition",
     "ariaLabel": "Map fields in the frontmatter at the top",
-    "collapsedSummary": "{count, plural, one {# field} other {# fields}}",
+    "collapsedSummary": "{count, plural, one {# property} other {# properties}}",
     "close": "Close fields",
     "editAction": "Edit kind / domain / title / names",
     "editKindLabel": "Kind",
@@ -44,7 +38,7 @@
     "editCancel": "Cancel",
     "saveConflict": "This file was changed elsewhere (another editor or an agent) first, so nothing was saved. What you entered is still here; check the change, then save again.",
     "saveFailed": "Could not save. What you entered is still here; try again.",
-    "danglingRefs": "{count, plural, one {Points at a document this folder does not have} other {Points at # documents this folder does not have}}: {names}{more}. The map draws no line for {count, plural, one {that reference} other {those references}}; remove or repoint {count, plural, one {it} other {them}} from Edit.",
+    "danglingRefs": "{count, plural, one {Points at a document this folder does not have} other {Points at # documents this folder does not have}}: {names}{more}. The map knows {count, plural, one {it} other {them}} by name only. Write {count, plural, one {that document} other {those documents}}, or remove or repoint {count, plural, one {it} other {them}} from Edit.",
     "danglingRefsMore": " and {count} more",
     "danglingRefTitle": "No document in this folder has this name",
     "misfiledRefs": "{count, plural, one {Lists a document under a list for another kind} other {Lists # documents under lists for another kind}}: {names}{more}. The map and every count take {count, plural, one {it} other {them}} by the list, not by what {count, plural, one {it is} other {they are}}; move {count, plural, one {it} other {them}} to a list that fits, or remove {count, plural, one {it} other {them}}, from Edit.",
@@ -89,8 +83,6 @@
       "malformedFrontmatterLine": "One line in the frontmatter could not be read. Check the colon and the spacing on that line.",
       "malformedQuotedScalar": "A quoted value in the frontmatter never closes its quote. Add the missing quote mark.",
       "definitionMissing": "There is no sentence yet saying what this concept is. One sentence that does not restate the title is enough.",
-      "boundaryMissing": "It does not yet say what it includes and what it leaves out. One line each under Includes and Excludes is enough.",
-      "uncertaintyMissing": "It does not yet say what could not be checked. One line under Uncertainty is enough.",
       "epistemicExclusion": "An Excludes line says there is no evidence. That is an unknown, not a product boundary, so move it to Uncertainty.",
       "slugOutsideKindFolder": "This document sits outside its kind folder. Move it inside so it groups with its kind.",
       "folderOnlyEvidence": "The evidence points only at a folder, so a code change cannot be checked. Name the one file to open first.",
@@ -107,18 +99,11 @@
     "codeLocationsCopy": "Copy",
     "codeLocationsCopied": "Copied",
     "codeLocationsCopyAriaLabel": "Copy the path {path}",
-    "issueSeverityError": "error",
-    "issueSeverityWarning": "warning",
-    "editKindUnset": "Not set yet",
-    "diagnosticAriaLabel": "Why this document is not on the map"
+    "editKindUnset": "Not set yet"
   },
   "readingAids": {
     "backToTop": "Back to top",
     "backToTopAria": "Scroll to top of document"
-  },
-  "backlinksStrip": {
-    "openInOntology": "Open in the map",
-    "empty": "No documents link here yet"
   },
   "vaultStatus": {
     "permissionNeededBanner": "Folder access is paused: allow access again to keep editing.",
@@ -152,7 +137,7 @@
     "contractGraphValue": "The frontmatter at the top is the map",
     "contractGraphBody": "Kinds and relation names feed the document list, the map and the checks.",
     "contractAgentLabel": "Agent check",
-    "contractAgentValue": "{count, plural, one {# graph check} other {# graph checks}}",
+    "contractAgentValue": "Checks the map before writing",
     "contractAgentBody": "Claude Code, Codex and Cursor run the same local graph check before writing.",
     "actionsAriaLabel": "Folder actions",
     "openTitle": "Open existing folder",
@@ -169,26 +154,14 @@
     "recentEmpty": "No recent folders yet. Open or create a folder to pin it here."
   },
   "sourceContract": {
-    "filesLabel": "Folder files",
-    "filesLocalValue": "{count, plural, one {# local markdown file} other {# local markdown files}}",
-    "filesBody": "The selected folder is the source of truth; every ontology change is a change to the frontmatter at the top of a file.",
-    "filesChip": "local md",
-    "filesCta": "Source",
-    "graphLabel": "Graph",
+    "filesLabel": "Documents",
+    "filesValue": "{count, plural, one {# document} other {# documents}}",
+    "filesBody": "The Markdown files in the folder. What you change stays in these files.",
+    "graphLabel": "Map",
     "graphValue": "{nodes, plural, one {# concept} other {# concepts}} · {edges, plural, one {# relation} other {# relations}}",
-    "graphBody": "The frontmatter at the top feeds the document list, the map and the checks for this folder.",
-    "graphChip": "graph built",
-    "graphCta": "Browse",
-    "agentLabel": "Agent check",
-    "agentValue": "{count, plural, one {# graph check} other {# graph checks}}",
-    "agentBody": "Claude Code, Codex and Cursor run the same graph checks before writing.",
-    "agentChip": "reads before writing",
-    "agentCta": "Open the map",
-    "agentCopyGate": "Copy graph check",
-    "agentCopyGateAriaLabel": "Copy the docs graph check command",
-    "agentCopyGateSuccess": "Graph check command copied.",
-    "copyFailed": "Copy failed",
-    "modalSubtitle": "The files, the graph and the checks an agent must pass for this ontology folder",
+    "graphBody": "Drawn from the kind and the relations written at the top of each document.",
+    "graphLeftOut": "{count, plural, one {# document of a kind the map does not draw is} other {# documents of a kind the map does not draw are}} not counted here.",
+    "modalSubtitle": "The documents and the map read from this folder, and the documents that need a correction.",
     "closeTitle": "Close (Esc)",
     "filesTruncated": "Part of the folder was not read: it is nested more than 12 folders deep or holds more than 100,000 files. Pick a narrower document folder.",
     "filesPruned": "Skipped {count} build/dependency folder(s) ({names}).",
@@ -315,7 +288,7 @@
     "print": "Print · Save as PDF",
     "edit": "Edit this file",
     "newDoc": "Create new doc",
-    "rename": "Rename this doc",
+    "rename": "Rename this document's file",
     "renameKeywords": "change name move address path slug",
     "insertToc": "Insert table of contents",
     "deleteDoc": "Delete this doc",
@@ -329,14 +302,18 @@
     "title": "New document",
     "subtitle": "Pick what kind of concept this document is first: its folder and starter content follow that choice.",
     "cancel": "Cancel",
+    "domainLabel": "Domain it belongs to",
+    "domainNone": "No domain",
     "create": "Create"
   },
   "fileActions": {
-    "rename": "Rename",
-    "delete": "Delete this doc"
+    "rename": "Rename file",
+    "delete": "Delete this doc",
+    "edit": "Edit",
+    "unsaved": "You have unsaved text"
   },
   "renameDialog": {
-    "title": "Rename",
+    "title": "Rename file",
     "body": "Changes the file name and slug of {title}. The title and display names stay as they are.",
     "nameLabel": "New name",
     "addressHint": "New slug · {path}",
@@ -350,13 +327,13 @@
     "errorConflict": "This file was changed elsewhere (another editor or an agent) first, so it was not moved. Check the change, then try again.",
     "errorFailed": "Could not rename the file. Try again.",
     "cancel": "Cancel",
-    "confirm": "Rename",
+    "confirm": "Rename file",
     "confirming": "Renaming…"
   },
   "deleteDialog": {
     "title": "Delete “{title}”?",
-    "body": "This removes {path} from the folder. Anything not committed to Git cannot be recovered.",
-    "referrers": "{count, plural, one {One document still points here.} other {# documents still point here.}} Deleting leaves {count, plural, one {that reference} other {those references}} pointing at nothing, and the map drops {count, plural, one {that line} other {those lines}}.",
+    "body": "This removes {path} from the folder. The notice after it can bring it back.",
+    "referrers": "{count, plural, one {# document still points} other {# documents still point}} here. Until you undo, {count, plural, one {it keeps} other {they keep}} the name of a document that is gone.",
     "referrersMore": "and {count} more",
     "errorConflict": "This file was changed elsewhere (another editor or an agent) first, so it was not deleted. Check the change, then try again.",
     "errorFailed": "Could not delete the file. Try again.",
@@ -387,9 +364,10 @@
   "review": {
     "writeFailed": "Could not save your review to the file. Nothing was changed.",
     "conflict": "This document changed since, so its review was left as it is.",
-    "confirmed": "Marked as checked.",
-    "released": "Marked as decided.",
-    "undo": "Undo"
+    "confirmed": "Marked as still right.",
+    "released": "The question is gone. Keep what you decided in the text.",
+    "undo": "Undo",
+    "questionOpen": "This document still has something to decide, so nothing was written. Write the decision in the document first, then mark it as decided."
   },
   "workspace": {
     "title": "Documents",
@@ -398,6 +376,7 @@
     "conceptSets": "Concept sets",
     "backToMap": "Back to the map",
     "backToReview": "Back to Review",
+    "backToNeedsYou": "Back to Needs you",
     "backToDomains": "Back to Domains",
     "allDocuments": "All documents"
   },
@@ -413,5 +392,62 @@
     "starterBusy": "Creating…",
     "starterFailed": "Starter documents could not be finished. Saved files are kept. Check the folder’s write permissions and available disk space, then try again. Existing files will not be overwritten.",
     "retry": "Try again"
+  },
+  "documentHead": {
+    "offMap": "Not on the map",
+    "chooseKind": "Choose a kind",
+    "properties": "{count, plural, one {# property} other {# properties}}",
+    "showOnMap": "Show on the map",
+    "changedTitle": "Last changed on {day}, which is not the day someone checked it"
+  },
+  "documentBand": {
+    "markDecided": "Mark as decided",
+    "decidedEffect": "This removes the question. Write what you decided in the text first.",
+    "noQuestion": "This document is marked as something to decide, with no question written",
+    "changed": "This document changed after you said it was right on {date}",
+    "changedBy": "This document changed after {name} said it was right on {date}",
+    "changedUndated": "This document changed after you said it was right",
+    "changedByUndated": "This document changed after {name} said it was right",
+    "stillRight": "Still right",
+    "stillRightEffect": "Press it if the text is right as it stands now. It leaves Review.",
+    "fixLine": "Fix line {line}",
+    "fault": {
+      "noKeyValue": "Line {line} is not written as “name: value”, so the document’s head cannot be read",
+      "itemWithoutKey": "Line {line} is a list item with no list name above it, so the document’s head cannot be read",
+      "indentedUnderKey": "Line {line} is indented, so the document’s head cannot be read",
+      "unsafeKey": "Line {line} uses a name that is not allowed, so the document’s head cannot be read",
+      "notAList": "Line {line} does not hold a [ ] list, so the document’s head cannot be read",
+      "quoteNeverCloses": "Line {line} opens a quote and never closes it, so the document’s head cannot be read",
+      "quoteClosesEarly": "Line {line} closes its quote in the middle of the value, so the document’s head cannot be read",
+      "bracketNeverCloses": "Line {line} opens [ and never closes it, so the document’s head cannot be read",
+      "braceNeverCloses": "Line {line} opens '{' and never closes it, so the document’s head cannot be read",
+      "headNeverCloses": "Line {line} opens --- and nothing closes it, so the document’s head cannot be read"
+    }
+  },
+  "documentEnd": {
+    "offMap": {
+      "label": "Why it is not there",
+      "wiki": "This is a wiki page about sources. The map holds concepts, and a page like this is read in the Wiki beside its source.",
+      "organization": "An organization document. It is never drawn on the code map.",
+      "kind": "The map does not draw this kind of document.",
+      "noKind": "This document has no kind, so it is not on the map.",
+      "noKindChoose": "This document has no kind, so it is not on the map. Choose one above to add it."
+    },
+    "missing": {
+      "label": "Still missing",
+      "definition": "a sentence that says what it is",
+      "boundary": "what it covers and leaves out",
+      "uncertainty": "what is not yet verified",
+      "separator": ", "
+    },
+    "toFix": "To fix",
+    "linkedFrom": "Linked from",
+    "read": {
+      "label": "After reading it",
+      "stillRight": "Still right",
+      "effect": "Records that a person checked this document.",
+      "rightOn": "Marked as still right on {date}",
+      "rightOnBy": "{name} said it was still right on {date}"
+    }
   }
 }

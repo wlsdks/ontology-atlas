@@ -403,6 +403,7 @@ fn expected_rule_three() -> BTreeMap<String, Option<KeptReason>> {
         ("branch:feat/origin-ahead", Some(KeptReason::OriginAhead)),
         ("branch:feat/squashed", Some(KeptReason::NotInBase)),
         ("branch:feat/dirty", Some(KeptReason::Uncommitted)),
+        ("listed:0", Some(KeptReason::Main)),
     ]
     .into_iter()
     .map(|(key, reason)| (key.to_string(), reason))
@@ -415,7 +416,7 @@ fn rule_three_keeps_each_planted_item_with_its_reason_and_removes_only_the_safe_
     let repo = &planted.repo;
     let plan = plan::plan(&repo.main, &census(repo), fetched());
     assert_eq!(verdicts(&plan), expected_rule_three());
-    assert_eq!(ROW_KEYS.len(), expected_rule_three().len());
+    assert_eq!(ROW_KEYS.len() + 1, expected_rule_three().len());
 
     let events = run_plan(repo, &plan, true);
     let removed: Vec<&str> = events
@@ -827,7 +828,50 @@ fn the_owners_census_keeps_every_idle_worktree_and_names_the_integration_branch(
         !found.contains_key("branch:main"),
         "the base is never listed"
     );
-    assert_eq!(found.len(), 13);
+    assert_eq!(found.len(), 14, "and the main checkout");
+}
+
+#[test]
+fn every_worktree_git_lists_has_an_answer() {
+    let repo = Repo::new("every-worktree");
+    let fresh = repo.dir.join("fresh");
+    let started = repo.dir.join("started");
+    let detached = repo.dir.join("detached");
+    let second = repo.dir.join("second-main");
+    let add = |rest: &[&str]| {
+        repo.git(&[&["worktree", "add", "-q"], rest].concat());
+    };
+    add(&["-b", "fix/fresh", fresh.to_str().unwrap()]);
+    add(&["-b", "fix/started", started.to_str().unwrap()]);
+    add(&["--detach", detached.to_str().unwrap()]);
+    add(&["--force", second.to_str().unwrap(), "main"]);
+    fs::write(started.join("draft.md"), "unsaved").unwrap();
+    let gone = repo.merged_worktree("feat/gone");
+    fs::remove_dir_all(&gone).unwrap();
+
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    assert!(plan.remove.is_empty(), "{:?}", plan.remove);
+    let kept: BTreeMap<String, KeptReason> = plan
+        .kept
+        .iter()
+        .filter_map(|(item, reason)| {
+            let path = &item.worktree.as_ref()?.path;
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            Some((name, reason.clone()))
+        })
+        .collect();
+    let name_of = |path: &Path| path.file_name().unwrap().to_string_lossy().into_owned();
+    assert_eq!(
+        kept,
+        BTreeMap::from([
+            (name_of(&repo.main), KeptReason::Main),
+            (name_of(&fresh), KeptReason::NoWork),
+            (name_of(&started), KeptReason::Uncommitted),
+            (name_of(&detached), KeptReason::NoWork),
+            (name_of(&second), KeptReason::Base),
+            (name_of(&gone), KeptReason::FolderGone),
+        ])
+    );
 }
 
 #[test]

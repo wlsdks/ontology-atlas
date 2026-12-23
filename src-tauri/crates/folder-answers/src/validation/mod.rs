@@ -23,7 +23,8 @@ use serde::{Deserialize, Serialize};
 pub use code_entry::{CodeEntry, CodeEntryAsked, CodeRange, ask_code_entry};
 pub use document_lists::{DocumentCollection, DocumentLists, ListCounts, MeaningGaps};
 pub use document_problems::{
-    DocumentDraft, DocumentIssue, DocumentProblems, IssueSeverity, MisfiledReference,
+    DocumentDraft, DocumentIssue, DocumentProblems, HeadFault, IssueSeverity, MisfiledReference,
+    UnreadLine,
 };
 pub use note_details::{NoteDetails, NoteHeading};
 pub use position_set::PositionSet;

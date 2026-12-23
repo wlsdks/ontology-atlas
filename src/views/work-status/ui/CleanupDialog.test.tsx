@@ -71,6 +71,20 @@ describe('CleanupDialog', () => {
     expect(screen.getByTestId('cleanup-kept')).toHaveTextContent('4 kept');
   });
 
+  it('with nothing to remove it names every worktree it kept under why', () => {
+    const { lastCommitAt, sha } = item(1);
+    const stays = (branch: string | null, worktree: string, kind: 'main' | 'base' | 'noWork'): CleanupKept => ({ key: worktree, branch, sha, worktree, lastCommitAt, reason: { kind } });
+    const planned = { ...plan(0), kept: [stays('fix/old-merged', 'old-merged', 'noWork'), stays('main', 'second', 'base'), stays('main', 'shop', 'main')] };
+    show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: planned });
+    const list = screen.getByTestId('cleanup-kept');
+    expect(list).toHaveTextContent('3 kept');
+    expect([...list.querySelectorAll('[data-kept-group]')].map(group => [group.querySelector('h4')!.textContent, group.querySelector('li')!.textContent])).toEqual([
+      ['No commit of its own: nothing was committed there yet, or main already moved onto it1', 'fix/old-merged'],
+      ['It is on main itself1', 'second'],
+      ['The main checkout, which cleaning up never removes1', 'main'],
+    ]);
+  });
+
   it('removing counts what went, says the time left once one item ended, and pulses only the working row', () => {
     show(removingThreeOfEleven());
     expect(screen.getByTestId('cleanup-progress')).toHaveTextContent('3 of 11 removed · About 8 min left');
@@ -102,7 +116,7 @@ describe('CleanupDialog', () => {
     expect(screen.getByTestId('cleanup-freed')).toHaveTextContent('About 14.3 GB of disk space freed');
     expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Changed after Atlas checked it');
     const groups = screen.getByTestId('cleanup-kept');
-    expect(groups.querySelectorAll('details')).toHaveLength(3);
+    expect(groups.querySelectorAll('[data-kept-group]')).toHaveLength(3);
     expect(groups).toHaveTextContent('In integration/lens, which is not in main yet2');
     expect(groups).toHaveTextContent('A terminal is open in its folder. Close it, then clean up again.');
     expect(groups).toHaveTextContent('Holds ignored files your main checkout does not have: notes');

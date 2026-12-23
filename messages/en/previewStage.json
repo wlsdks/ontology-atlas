@@ -27,28 +27,6 @@
       "script": "Script"
     }
   },
-  "merge": {
-    "count": "merged changes · today",
-    "concepts": {
-      "payment": {
-        "name": "Payment approval",
-        "domain": "Orders"
-      },
-      "stock": {
-        "name": "Stock sync",
-        "domain": "Catalog"
-      },
-      "coupon": {
-        "name": "Coupon apply",
-        "domain": "Orders"
-      },
-      "offMap": {
-        "name": "Off the map",
-        "domain": "No concept"
-      }
-    },
-    "touched": "{domain} · {count}"
-  },
   "workshop": {
     "working": "Working · {minutes} min",
     "waiting": "Waiting for an answer · {minutes} min",

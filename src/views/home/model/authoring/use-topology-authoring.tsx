@@ -5,6 +5,7 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { domainAround, edgeAuthoredByFromNode, holderByConcept, type KnowledgeGraphNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
+import { trackHandEdit, useManualWriteUndo, type ChosenConcept } from "@/features/manual-write-undo";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
 import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
 import { editDescription } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
@@ -19,7 +20,6 @@ import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../l
 import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnreadableDocument, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput, type CreatePlace } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./create-defaults";
-import { trackHandEdit, useManualWriteUndo } from "./use-manual-write-undo";
 import { selectTopologyNodeRouteState } from "../route-state/url-state";
 import { useAgentConnectModel } from "../agent/use-agent-connect-model";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -61,7 +61,7 @@ interface Options {
 export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEditorIntent, meaningEditParam, toast, topologyVaultReadModel, topologyPreferences }: Options) {
   const { selectedOntologyNode, vault, ontologyInsight, setNeedsVaultReason, recentChanges, docFreshnessIndex, updatedAgoNowMs, vaultIdentity, documentLost, expectRemoval, expectMade, placeRoot } = topologyVaultReadModel;
   const { tMeaningEditor, t, relationVocabulary, relationRegister, activeLocale } = topologyPreferences;
-  const chooseAgain = useCallback((nodeId: string) => {
+  const chooseAgain = useCallback(({ slug, nodeId = slug }: ChosenConcept) => {
     expectMade(nodeId);
     setRouteState((current) => ({ ...current, selectedSlug: nodeId }));
   }, [expectMade, setRouteState]);
@@ -688,7 +688,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         name: nameOf(selectedOntologyNode),
         write: () => vault.deleteDoc(slug, { expectedMtime: nodeEditTarget.mtime }),
         written: null,
-        chosen: selectedOntologyNode.id,
+        chosen: { slug, nodeId: selectedOntologyNode.id },
         message: t("conceptEdit.deleted", { name: nameOf(selectedOntologyNode) }),
       });
       setRouteState((current) => ({ ...current, selectedSlug: null }));

@@ -4,13 +4,13 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { WorkGlyph } from '@/shared/motion/status-glyphs/WorkGlyph';
-import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
+import { RowGlyph } from './row-glyph';
 import { useRowPresence, type RowPhase } from './row-presence';
 import { AGE_SLOT, AroundAge } from './stage-parts';
 
@@ -18,13 +18,10 @@ import { AGE_SLOT, AroundAge } from './stage-parts';
 export const GROUP_PAGE = 40;
 
 /**
- * The questions group draws only this many at first: a question carries no age yet, so a long
- * list of them would push the decisions with one out of sight.
+ * The questions and the documents to decide each draw only this many at first: neither carries an
+ * age yet, so a long list of them would push the decisions with one out of sight.
  */
 export const QUESTIONS_FIRST = 3;
-
-/** The glyph each kind of row carries in the queue and on the stage. */
-export const ROW_GLYPH = { ask: 'agents', session: 'agents', kept: 'unknowns', question: 'unknowns', harness: 'harness' } as const;
 
 /** The title's weight and ink by the row's age: a stopped agent and a week-old row lead; the open row takes primary ink. */
 const TITLE_INK: Record<WaitWeight | 'none', string> = {
@@ -43,12 +40,8 @@ const AGE_INK: Record<WaitWeight, string> = {
   fresh: 'text-[color:var(--color-text-tertiary)]',
 };
 
-/** A document row's second line: the concept a question belongs to, then its domain; a kept row names its concept already. */
-export function conceptLineOf(row: ForYouKeptRow | ForYouQuestionRow): string | null {
-  const parts = row.kind === 'question' ? [conceptNameOf(row), row.domain] : [row.domain];
-  const line = parts.filter((part): part is string => Boolean(part)).join(' · ');
-  return line || null;
-}
+/** A document row's second line: its concept, then the domain. */
+const conceptLineOf = (row: ForYouKeptRow | ForYouQuestionRow): string => [conceptNameOf(row), row.domain].filter(Boolean).join(' · ');
 
 /** The row's one line, as the person reads what waits. */
 export function useRowTitle(): (row: ForYouRow) => string {
@@ -61,7 +54,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
       case 'session':
         return t(`session.${row.state}`, { worktree: row.worktree });
       case 'kept':
-        return t('kept.title', { concept: conceptNameOf(row) });
+        // The document's own words for what is to decide; without any, only what was read may be said.
+        return row.note ?? row.questions[0]?.statement ?? t(row.document === null ? 'kept.unread' : 'kept.nothing');
       case 'question':
         return row.statement;
       case 'harness':
@@ -81,10 +75,8 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'session':
         return row.branch ? { text: row.branch, mono: true } : null;
       case 'kept':
-      case 'question': {
-        const line = conceptLineOf(row);
-        return line ? { text: line, mono: false } : null;
-      }
+      case 'question':
+        return { text: conceptLineOf(row), mono: false };
       case 'harness':
         return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
@@ -92,7 +84,7 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
 }
 
 export interface QueueGroup {
-  id: 'stopped' | 'questions' | 'harness';
+  id: keyof ForYouGroups;
   rows: readonly ForYouRow[];
   /** Rows the group holds beyond those drawn. */
   rest: number;
@@ -127,7 +119,7 @@ export function QueueGroupSection({
   const t = useTranslations('forYou');
   const locale = useLocale();
   const format = useFormatter();
-  const label = { stopped: 'groupStopped', questions: 'groupQuestions', harness: 'groupHarness' } as const;
+  const label = { stopped: 'groupStopped', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;
@@ -220,6 +212,8 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
   const since = forYouWaitingSince(row);
   const waited = since === null ? null : Math.max(0, nowMs - since);
   const weight = waitWeight(row, waited);
+  // What a document says can run long, and carries no age.
+  const isDocument = row.kind === 'question' || row.kind === 'kept';
   // A session's age counts from when Atlas first saw it waiting: "over" that, and nothing in the first minute.
   const age = waited === null || !weight || (row.kind === 'session' && waited < 60_000) ? null : (
     <AgeFigure
@@ -241,11 +235,11 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
       onClick={onSelect}
       onFocus={onSelect}
       // The open row is the sheet's own surface running left into the queue, so it has no right edge.
-      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', row.kind === 'question' ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
+      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', isDocument ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
     >
-      <AtlasIcon name={ROW_GLYPH[row.kind]} className="mt-px size-5 text-[color:var(--color-text-tertiary)]" />
+      <span className="mt-px grid size-5 place-items-center"><RowGlyph kind={row.kind} /></span>
       <span className="flex min-w-0 flex-col">
-        <span data-row-title className={cn('break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'], selected && 'text-[color:var(--color-text-primary)]')}>{title}</span>
+        <span data-row-title title={isDocument ? title : undefined} className={cn(isDocument && 'line-clamp-3', 'break-keep [overflow-wrap:anywhere] text-body-lg leading-body-lg', TITLE_INK[weight ?? 'none'], selected && 'text-[color:var(--color-text-primary)]')}>{title}</span>
         {sub ? (
           <span className={cn('mt-1 flex items-start gap-2 text-label leading-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', sub.mono ? 'font-mono' : 'tabular-nums')}>
             <span className="min-w-0">{sub.text}</span>
@@ -257,7 +251,7 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
         <span data-testid="for-you-age" className="text-right text-label leading-label whitespace-pre text-[color:var(--color-text-tertiary)]">
           {row.kind === 'session' ? <AroundAge sentence={t('ageAtLeast', { age: AGE_SLOT })}>{age}</AroundAge> : age}
         </span>
-      ) : row.kind === 'question' ? null : (
+      ) : isDocument ? null : (
         <span />
       )}
     </RowButton>

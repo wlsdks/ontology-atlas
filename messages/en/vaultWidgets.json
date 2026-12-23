@@ -119,25 +119,9 @@
     "loadFailed": "Failed to load file",
     "loadingLabel": "Loading file…",
     "close": "Close",
-    "editorEyebrow": "Edit · <value>{slug}</value>",
     "textareaAriaLabel": "Markdown editor",
-    "dirty": "Unsaved changes",
-    "dirtyDetail": "not on disk until Save",
-    "draftSaved": "Draft saved",
-    "draftSavedDetail": "held unsaved · final Save required",
-    "clean": "No changes",
-    "cleanDetail": "same as disk",
-    "saved": "Saved",
-    "savedDetail": "written to disk",
     "preview": "Side by side",
-    "previewTooltip": "Show the result next to what you type",
-    "saving": "Saving",
-    "savingDetail": "writing to disk",
     "save": "Save",
-    "saveTooltip": "Save (⌘S)",
-    "cancel": "Cancel",
-    "closeAction": "Close",
-    "closeUnsavedTooltip": "Discard changes and close (Esc)",
     "closeTooltip": "Close (Esc)",
     "saveFailed": "Save failed",
     "saveConflict": "This file changed on disk first. Your text is still here and is not saved yet.",
@@ -176,7 +160,13 @@
     "mentionRelationExists": "Relation already exists",
     "mentionRelationFailed": "Could not add the relation. Nothing was changed.",
     "mentionHint": "You choose the relation next",
-    "saveRefused": "{file} was not saved. The app is not allowed to change this file. Unlock it or allow writing to it, then save again. Your text is still here."
+    "saveRefused": "{file} was not saved. The app is not allowed to change this file. Unlock it or allow writing to it, then save again. Your text is still here.",
+    "state": {
+      "saved": "Saved",
+      "unsaved": "Not saved",
+      "saving": "Saving",
+      "failed": "Could not save"
+    }
   },
   "palette": {
     "dialogAriaLabel": "Ontology documents palette",
@@ -216,24 +206,12 @@
     "footerLegend": "> command · # tag"
   },
   "backlinks": {
-    "heading": "Documents that link here · {count}"
+    "more": "{count} more"
   },
   "parts": {
     "meta": {
-      "recordProofAria": "Map evidence",
       "wordsUnit": "{count, plural, one {# word} other {# words}}",
       "readingMinutes": "≈ {minutes} min read",
-      "topologyLinkLabel": "Map",
-      "topologyLinkTitle": "Open this concept on the map",
-      "notOnMapAria": "Not on the map",
-      "notOnMapLabel": "Not on the map",
-      "noKindBody": "This document has no kind, so it is not on the map.",
-      "noKindChoose": "This document has no kind, so it is not on the map. Choose one to add it.",
-      "chooseKind": "Choose a kind",
-      "notOnMapKindBody": "The map does not draw this kind of document.",
-      "notOnMapWikiBody": "This is a wiki page about sources, so it is not on the map. That is expected: the map holds concepts, and a page like this is read in the Wiki beside its source.",
-      "notOnMapOrganizationBody": "An organization document. It is never drawn on the code map.",
-      "recordTimeTitle": "Last changed {at}. That is when the document changed, which is not the same as when someone checked it.",
       "revisionLabel": "rev {count}",
       "revisionTitle": "{count, plural, one {# commit has} other {# commits have}} changed this document. Git keeps the count; nobody edits it."
     },
@@ -283,13 +261,11 @@
       "newDocButtonLabel": "New document",
       "newDocDisabledHint": "Open your ontology folder to create documents: click to pick one",
       "review": {
-        "raisedHeader": "Needs a decision · {count}",
+        "raisedHeader": "To decide · {count}",
         "changedHeader": "Changed after review · {count}",
         "changedBy": "{name} checked it, and it changed afterwards",
         "changedPlain": "Checked once, and it changed afterwards",
-        "docChipRaised": "A person has to decide this",
-        "actionConfirm": "Mark as checked",
-        "actionRelease": "Mark as decided",
+        "docChipRaised": "To decide",
         "unverifiableHeader": "Could not be checked · {count}",
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
         "reviewedOn": "checked {date}",

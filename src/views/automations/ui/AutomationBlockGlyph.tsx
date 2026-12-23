@@ -1,18 +1,19 @@
-import { BadgeCheck, CalendarClock, Cable, FilePen, FileSearch, Lightbulb, ListChecks, Map as MapIcon, ScanSearch, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Download, FilePen, Inbox, Lightbulb, ListChecks, RefreshCw, Scale, type LucideIcon } from 'lucide-react';
 
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ChainBlock } from '../model/automation-chain';
 import styles from './automation-builder.module.css';
 
-const BLOCK_ICONS: Record<ChainBlock, LucideIcon> = {
+/** One picture for each block, on the builder and on the rows that lead to it. */
+export const BLOCK_ICONS: Record<ChainBlock, LucideIcon> = {
   schedule: CalendarClock,
-  checkSources: FileSearch,
-  importService: Cable,
-  recheckConcepts: ScanSearch,
+  checkSources: Scale,
+  importService: Download,
+  recheckConcepts: RefreshCw,
   reviewOntology: Lightbulb,
-  checkMap: MapIcon,
-  leaveForReview: ListChecks,
+  checkMap: ListChecks,
+  leaveForReview: Inbox,
   writeDraft: FilePen,
   markAccurate: BadgeCheck,
 };

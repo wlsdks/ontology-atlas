@@ -102,14 +102,8 @@ function writeCleanWorkbenchFixtures(root) {
     [
       "function DocsVaultAuditModal() {}",
       "sourceContract.filesLabel",
-      "sourceContract.filesChip",
       "sourceContract.graphLabel",
-      "sourceContract.graphChip",
-      "sourceContract.agentLabel",
-      "sourceContract.agentChip",
-      "SOURCE_VAULT_RUNTIME_REPLAY_MARKERS",
-      "pattern_walk/project_map",
-      "sourceContract.agentCopyGate",
+      "sourceContract.problemsLabel",
     ].join("\n"),
   );
   writeFixture(
@@ -253,14 +247,14 @@ test("ontology design surface does not accept a workbench marker that survives o
     modal,
     fs.readFileSync(path.join(root, modal), "utf8")
       .replace("function DocsVaultAuditModal() {}", "// function DocsVaultAuditModal() {}")
-      .replace("sourceContract.graphChip", "/* sourceContract.graphChip */"),
+      .replace("sourceContract.graphLabel", "/* sourceContract.graphLabel */"),
   );
 
   const report = evaluateOntologyDesignSurface({ root, targetDirs: ["src/views/ontology-view"] });
 
   assert.deepEqual(
     report.violations.map((violation) => violation.source),
-    ["missing marker: function DocsVaultAuditModal", "missing marker: sourceContract.graphChip"],
+    ["missing marker: function DocsVaultAuditModal", "missing marker: sourceContract.graphLabel"],
   );
 });
 
@@ -272,7 +266,7 @@ test("ontology design surface reports missing workspace execution cells", () => 
     "src/views/docs-vault/ui/DocsVaultAuditModal.tsx",
     [
       "function DocsVaultAuditModal() {}",
-      "sourceContract.agentCopyGate",
+      "sourceContract.problemsLabel",
     ].join("\n"),
   );
 
@@ -290,13 +284,7 @@ test("ontology design surface reports missing workspace execution cells", () => 
     report.violations.map((violation) => violation.source),
     [
       "missing marker: sourceContract.filesLabel",
-      "missing marker: sourceContract.filesChip",
       "missing marker: sourceContract.graphLabel",
-      "missing marker: sourceContract.graphChip",
-      "missing marker: sourceContract.agentLabel",
-      "missing marker: sourceContract.agentChip",
-      "missing marker: SOURCE_VAULT_RUNTIME_REPLAY_MARKERS",
-      "missing marker: pattern_walk/project_map",
     ],
   );
 });

@@ -62,6 +62,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     repository: 'repo',
     baseBranch: 'main',
     map: 'none',
+    gitOpensHere: true,
     platform: 'macos',
     switches: { list: true, names: true, steps: true, pulse: true, load: true },
     sessionList: 'read',

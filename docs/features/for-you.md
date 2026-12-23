@@ -26,14 +26,14 @@ Needs input), and the waiting count stays on its tile.
   is stopped and a row's source says when it began.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
-- Read the queue on the left, from the title bar to the window's foot, in three groups with their
-  counts:
+- Read the queue on the left, from the title bar to the window's foot, in four groups with their
+  counts, each counted as the title bar counts it:
   **Agents stopped for you**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
   waiting for approval or an answer in a worktree of the folder's
-  repository); **Questions to answer** (concepts kept for a person,
-  `review_state: human_decides`, then the questions the documents ask, by
-  concept); **Claude Code memory proposals** (Harness › Improve's proposals,
+  repository); **Questions to answer** (the questions the documents ask, by
+  concept); **To decide** (concepts kept for a person, `review_state: human_decides`, each titled
+  by what its own document leaves open); **Claude Code memory proposals** (Harness › Improve's proposals,
   each titled by its kind with one fact under it, a number with its noun).
   Rows wrap rather than truncate. A right-aligned age column draws a
   week-old row strongest and a row under a day faintest; a stopped agent is
@@ -41,13 +41,14 @@ Needs input), and the waiting count stays on its tile.
   every proposal came from a check on one day, the group's line says that age
   once and the rows carry none. Questions carry no age; the group draws three
   of them, then forty more at each press. With no agent stopped and Claude
-  Code sessions working, the queue's foot says how many work, above the line that the page sends
-  nothing but an answer you send.
+  Code sessions working, the queue's foot says how many work.
 - Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills
   the rest of the window, beside the queue at every app width; each side scrolls on its own and the
-  button stays in view. A long question runs from the top of the sheet in columns. Everything
-  short (a proposal, a stopped agent, a session, a question whose document holds 1,300 characters
-  or fewer) is one centred card with its button inside.
+  button stays in view. Every item takes one form: who asks, the ask as the headline, the answer or the
+  buttons with a line that says what each does, then what the document says under a rule.
+- A kept document is headed by its agent's note or, without one, its first open question; the rest of
+  its questions stand under it, and the line beside the button says to write the decision in the
+  document and mark it decided there. A document that says neither says so.
 - A question or a kept concept shows what its document says, whole: the definition, what it leaves
   out, its unverified lines, what it covers and the code file it starts in. A part the document
   lacks draws nothing. Its place on the map opens from beside its path.
@@ -55,7 +56,9 @@ Needs input), and the waiting count stays on its tile.
   field breaks the line, Esc goes back to the row, and only Command+Enter or Record the answer sends.
   Before that the item shows the change the agent will be asked to make: the words, the dated mark,
   the line that goes, that the answer is written in the document's language, and that the agent keeps
-  the line when the answer contradicts the code. A half-written answer stays while the app
+  the line when the answer contradicts the code. The dated mark stays in English, because Atlas finds
+  the answer again by its exact words; in another language a line beside it says what it means. Where
+  the answer goes, with the files the agent reads, is said beside the button that sends it. A half-written answer stays while the app
   runs, its row says Draft, and that row is never behind the button for more. When its question is
   reworded, removed or set aside for a person's decision meanwhile, a row under the old words keeps
   the answer, to go on writing and to copy, and says why it cannot be sent. While the same document
@@ -63,6 +66,8 @@ Needs input), and the waiting count stays on its tile.
   field is empty. Discard answer lets them go; Undo in its toast brings them back. A field the cursor
   stands in keeps its item the same way before anything is typed. The same holds after an answer that
   was undone or not written. A question whose document could not be read has no field, only Open the document.
+- Without a connected agent, **Copy answer** stands beside Connect an agent, so the words can be put in
+  the document by hand.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
@@ -142,8 +147,7 @@ Needs input), and the waiting count stays on its tile.
   question among the folder's documents; the last check of Claude Code sessions. Beside them,
   Improve's recent decisions, each by a verdict word and one sentence: a
   judged change's figure before and after and which way it went, a watched
-  one's sessions left, a put-off one's return. The line under the queue says
-  an answer you send goes to your agent's provider with the files it reads, and nothing else leaves.
+  one's sessions left, a put-off one's return.
 
 ## Where it lives
 

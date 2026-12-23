@@ -15,7 +15,7 @@ import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { useCallback } from "react";
 import { shouldSuppressGlobalShortcuts } from "../../lib/keyboard/blocking-surface";
 import { resolveTopologyEscLadderAction } from "../../lib/keyboard/topology-esc-ladder";
-import { handEditOnItsWay } from "../authoring/use-manual-write-undo";
+import { handEditOnItsWay } from "@/features/manual-write-undo";
 import { leavePathRouteState } from "../route-state/url-state";
 import { useFocusReturnOnClose } from "./use-focus-return-on-close";
 

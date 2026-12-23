@@ -2,11 +2,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslations } from "use-intl";
 import { FolderCode, ListChecks } from "lucide-react";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { useMapEvidenceStates } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
 import { recheckLineState } from "./recheck-line-counts";
-import { useToReviewCounts } from "./use-to-review-counts";
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 

@@ -1,7 +1,7 @@
 import type { SessionHue } from '../../../model/monitor-view';
 import { sessionColour } from '../../bar/session-colour';
 import { UNOWNED_COLOUR } from '../list-layout';
-import { dotRadius, LIGHT_RADIUS, lightSize, RING_RADIUS, type FieldGeometry } from './field-geometry';
+import { LIGHT_RADIUS, lightSize, RING_RADIUS, type FieldGeometry } from './field-geometry';
 import { glowAt, type Risen } from './field-glow';
 import type { Mark, MarkPart } from './field-marks';
 
@@ -10,7 +10,6 @@ export interface FieldInks {
   plate: string;
   innerPlate: string;
   dot: string;
-  quietDot: string;
   /** The ring, and the core of a glow. */
   strong: string;
   light: (part: MarkPart, alpha: number) => string;
@@ -30,7 +29,6 @@ export function readInks(probe: HTMLElement): FieldInks {
     plate: read('var(--color-elevated)'),
     innerPlate: read('var(--color-overlay-2)'),
     dot: read('var(--work-field-dot)'),
-    quietDot: read('var(--work-field-dot-quiet)'),
     strong: read('var(--color-text-primary)'),
     light: ({ session }, alpha) => `rgb(${session ? ofHue.get(session.hue)! : ofNobody} / ${alpha})`,
   };
@@ -45,10 +43,9 @@ function disc(context: CanvasRenderingContext2D, x: number, y: number, radius: n
 }
 
 /**
- * The plates and every file as a grey dot. `quiet` says for each plate how far it has stepped back,
- * 0 to 1. One path a dot: a single path of all of them is three times slower in WebKit. O(dots).
+ * The plates and every file as a grey dot. One path a dot: a single path of all of them is three times slower in WebKit. O(dots).
  */
-export function paintGround(context: CanvasRenderingContext2D, field: FieldGeometry, inks: FieldInks, quiet: Float32Array): void {
+export function paintGround(context: CanvasRenderingContext2D, field: FieldGeometry, inks: FieldInks): void {
   for (const plate of field.plates) {
     if (plate.kind === 'loose') continue;
     context.beginPath();
@@ -59,19 +56,12 @@ export function paintGround(context: CanvasRenderingContext2D, field: FieldGeome
     context.fillStyle = inks.innerPlate;
     context.fill();
   }
-  const draw = (ink: string, alphaOf: (home: number) => number) => {
-    context.fillStyle = ink;
-    for (let dot = 0; dot < field.x.length; dot += 1) {
-      const alpha = alphaOf(field.home[dot]!);
-      if (alpha === 0 || Number.isNaN(field.x[dot]!)) continue;
-      context.globalAlpha = alpha;
-      disc(context, field.x[dot]!, field.y[dot]!, dotRadius(field, dot));
-      context.fill();
-    }
-    context.globalAlpha = 1;
-  };
-  draw(inks.dot, home => 1 - quiet[home]!);
-  draw(inks.quietDot, home => quiet[home]!);
+  context.fillStyle = inks.dot;
+  for (let dot = 0; dot < field.x.length; dot += 1) {
+    if (Number.isNaN(field.x[dot]!)) continue;
+    disc(context, field.x[dot]!, field.y[dot]!, field.dotRadius);
+    context.fill();
+  }
 }
 
 export interface LightsLook {

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { BEAT, PREVIEW_SPRING } from '../preview-clock';
 import { HARNESS_FILES, HARNESS_LANES, HARNESS_SCENE, GLYPH_CLEARANCE_PX, ROW_BAR_BOX, ROW_INK_BOX, crosses } from './harness-specimen';
 import { TEXT_CLEARANCE_PX, harnessBarsAt, harnessTextsAt } from './harness-specimen.fixture';
-import { MERGES, MERGE_CONCEPTS, MERGE_SCENE, conceptXs, dayFraction } from './merge-specimen';
 import { WORKSHOP_SCENE, WORKTREES } from './workshop-specimen';
 
 const sorted = (values: readonly number[]) => [...values].sort((a, b) => a - b);
@@ -96,71 +95,6 @@ describe('harness scene', () => {
       expect(lane.lineAt + BEAT.fast).toBe(Math.max(...rows.map(row => row.landAt)));
     }
     expect(HARNESS_LANES).toHaveLength(HARNESS_SCENE.lanes.length);
-  });
-});
-
-describe('merge scene', () => {
-  it('holds one sample day of fourteen merges inside the drawn hours', () => {
-    expect(MERGES).toHaveLength(14);
-    for (const merge of MERGES) {
-      expect(dayFraction(merge.minute)).toBeGreaterThan(0);
-      expect(dayFraction(merge.minute)).toBeLessThan(1);
-      expect(merge.touched.length).toBeGreaterThan(0);
-    }
-  });
-
-  it('drops the merges in time of day order', () => {
-    const drops = MERGE_SCENE.ticks.map(tick => tick.dropAt);
-    expect(drops).toEqual(sorted(drops));
-  });
-
-  it('draws one line per touched concept and counts them on each concept', () => {
-    const touches = MERGES.flatMap(merge => merge.touched);
-    expect(MERGE_SCENE.links).toHaveLength(touches.length);
-    for (const concept of MERGE_SCENE.concepts) {
-      expect(concept.count).toBe(touches.filter(touched => touched === concept.concept).length);
-    }
-    expect(MERGE_SCENE.concepts.map(concept => concept.concept).sort()).toEqual([...MERGE_CONCEPTS].sort());
-  });
-
-  it('gathers concepts in the order the day first touched them, after every merge has landed', () => {
-    const firstTouch = (concept: string) => MERGES.findIndex(merge => merge.touched.some(touched => touched === concept));
-    const gathers = [...MERGE_SCENE.concepts].sort((a, b) => a.gatherAt - b.gatherAt);
-    expect(gathers.map(concept => firstTouch(concept.concept))).toEqual(sorted(gathers.map(concept => firstTouch(concept.concept))));
-    const lastLand = Math.max(...MERGE_SCENE.ticks.map(tick => tick.landAt));
-    expect(Math.min(...MERGE_SCENE.links.map(link => link.drawAt))).toBeGreaterThan(lastLand);
-  });
-});
-
-describe('merge columns', () => {
-  /** Pairs of lines whose ends swap order between the merges and the concepts: each such pair crosses once. */
-  function crossings(widthPx: number): number {
-    const columns = conceptXs(widthPx);
-    const lines = MERGE_SCENE.links.map(link => ({ from: dayFraction(MERGES[link.merge].minute) * widthPx, to: columns[link.concept] }));
-    let count = 0;
-    for (let i = 0; i < lines.length; i += 1) {
-      for (let j = i + 1; j < lines.length; j += 1) if ((lines[i].from - lines[j].from) * (lines[i].to - lines[j].to) < 0) count += 1;
-    }
-    return count;
-  }
-
-  it.each([608, 640])('lets at most two lines cross at %i px', (widthPx) => {
-    expect(crossings(widthPx)).toBeLessThanOrEqual(2);
-  });
-
-  it('falls back to the quarter centres where four labels cannot keep apart', () => {
-    expect(MERGE_CONCEPTS.map(concept => conceptXs(480)[concept])).toEqual([60, 180, 300, 420]);
-  });
-
-  it('keeps every two labels apart and inside the plate', () => {
-    for (const widthPx of [520, 608, 640]) {
-      const xs = MERGE_CONCEPTS.map(concept => conceptXs(widthPx)[concept]).sort((a, b) => a - b);
-      xs.forEach((x, i) => {
-        expect(x).toBeGreaterThanOrEqual(56);
-        expect(x).toBeLessThanOrEqual(widthPx - 56);
-        if (i > 0) expect(x - xs[i - 1]).toBeGreaterThanOrEqual(127.5);
-      });
-    }
   });
 });
 

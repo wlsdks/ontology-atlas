@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -10,7 +10,7 @@ import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
-import { caretPoint, clampMenuToBox } from '../lib/caret-position';
+import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
 import {
   clearEditorDraft,
   readEditorDraft,
@@ -22,6 +22,7 @@ import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   insertLinkEdit,
+  lineRange,
   prefixLineEdit,
   stripFrontmatterBlock,
   wrapSelectionEdit,
@@ -29,6 +30,7 @@ import {
 import { fromFirstDifference } from '../lib/editor/first-difference';
 import { cycleIndex, matchMentionCandidates } from '../lib/editor/mention-candidates';
 import { saveFailureMessageKey } from '../lib/editor/save-failure';
+import { saveStateOf } from '../lib/editor/save-status';
 import {
   detectMentionTrigger,
   insertMentionRelation,
@@ -36,14 +38,14 @@ import {
   type MentionRelationId,
 } from '../lib/mention-relation';
 import { Button, Chip, Dialog } from '@/shared/ui';
+import { DocumentBand, type DocumentBandMark } from './DocumentBand';
+import { EditorBar } from './editor/EditorBar';
 import { EditorConflictBar } from './editor/EditorConflictBar';
 import { EditorPreview } from './editor/EditorPreview';
-import { EditorStatusBar } from './editor/EditorStatusBar';
-import { EditorToolbar } from './editor/EditorToolbar';
 import { MENTION_MENU_MAX_HEIGHT, MENTION_MENU_WIDTH } from './editor/mention-menu-box';
 import { MentionRelationMenu } from './editor/MentionRelationMenu';
 import { MentionTargetMenu } from './editor/MentionTargetMenu';
-import { holdFor, afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { holdFor, afterRest } from '@/shared/lib/scheduling/delays';
 
 
 interface Props {
@@ -65,6 +67,10 @@ interface Props {
    * overwrite each other's drafts.
    */
   vaultScope: string;
+  /** One line that stays above the text while it is written: the question it answers, or its fault. */
+  note?: { mark: DocumentBandMark; text: string } | null;
+  /** The 1-based line of the file to open on, selected. Without it the text opens at its own start. */
+  openAtLine?: number | null;
 }
 
 export function DocsVaultEditor({
@@ -74,6 +80,8 @@ export function DocsVaultEditor({
   onClose,
   allDocs,
   vaultScope,
+  note = null,
+  openAtLine = null,
 }: Props) {
   const t = useTranslations('vaultWidgets.editor');
   const failureSentence = useFailureSentence();
@@ -96,8 +104,7 @@ export function DocsVaultEditor({
   const discardAsked = useHeldValue(discardOpen);
   /** The one asked about, from where it parts from the text on screen: two drafts of a document begin alike. */
   const askedText = useHeldValue(discardOpen === 'aside' && aside[0] !== undefined ? fromFirstDifference(aside[0], content ?? '') : null);
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [legacyDraftConflict, setLegacyDraftConflict] = useState(false);
   const [preview, setPreview] = useState(false);
   const [debounced, setDebounced] = useState<string | null>(null);
@@ -116,7 +123,6 @@ export function DocsVaultEditor({
   // by its text, since a time cannot see an edit inside the clock's grain; a draft records its time.
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
   const baseTextRef = useRef<string | undefined>(undefined);
-  const savedFlashTimerRef = useRef<CancelDelay | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
   const [autocomplete, setAutocomplete] = useState<{
@@ -155,16 +161,18 @@ export function DocsVaultEditor({
   );
 
   const dirty = content !== null && content !== savedContent;
-  // Text back at what is on disk has no draft to speak of: the next edit starts one again.
-  if (!dirty && draftSavedAt !== null && content !== null && savedContent !== null && loadedSlug === doc.slug) setDraftSavedAt(null);
   // Words that are not in the file: the ones on screen, or a text put aside while another shows.
   const holdsWords = dirty || aside.length > 0;
-  // In a ref so the load effect can skip a poll-driven re-fetch without listing it as a dependency
+  // In refs so the load effect can judge a poll-driven re-fetch without listing them as dependencies
   // (which would re-fetch on every save).
   const holdsWordsRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
   useEffect(() => {
     holdsWordsRef.current = holdsWords;
-  }, [holdsWords]);
+    dirtyRef.current = dirty;
+    savingRef.current = saving;
+  }, [dirty, holdsWords, saving]);
 
   // Preview debounce of 200ms to cushion react-markdown re-renders; a no-op while the preview is
   // off.
@@ -313,6 +321,7 @@ export function DocsVaultEditor({
       return;
     }
     setSaving(true);
+    setSaveFailed(false);
     setError(null);
     try {
       // Saving over the file's change is asked for by name, and still refused if it changes once more.
@@ -325,20 +334,13 @@ export function DocsVaultEditor({
       baseTextRef.current = content;
       setSavedContent(content);
       if (left.length === 0) clearEditorDraft(vaultScope, doc.slug);
-      setDraftSavedAt(null);
-      setSavedFlash(true);
       setLegacyDraftConflict(false);
-      if (savedFlashTimerRef.current) {
-        savedFlashTimerRef.current?.();
-      }
-      savedFlashTimerRef.current = holdFor(() => {
-        setSavedFlash(false);
-      }, 1500);
     } catch (caughtError) {
       // A rejected save (e.g. VaultConflictError) must not mark the buffer clean, so the poll guard
       // keeps the edits; show a localized message for conflicts.
       const messageKey = saveFailureMessageKey(caughtError);
       setConflict(messageKey === 'saveConflict');
+      setSaveFailed(messageKey !== 'saveConflict');
       if (messageKey !== 'saveConflict') setError(
         messageKey
           ? { sentence: t(messageKey), detail: null }
@@ -394,20 +396,38 @@ export function DocsVaultEditor({
     if (aside.length > 0 && savedContent !== null) {
       writeEditorDraft(vaultScope, { slug: doc.slug, content: savedContent, diskContent: savedContent, diskMtime: loadedMtimeRef.current, updatedAt: Date.now(), aside });
     } else clearEditorDraft(vaultScope, doc.slug);
-    setDraftSavedAt(null);
     setDiscardOpen(null);
     onClose();
   }, [aside, doc.slug, onClose, savedContent, vaultScope]);
 
+  /** The file read again while words are held: its change is told now, not at the save, and the words stay. */
+  const onFileRead = useEffectEvent((text: string) => {
+    // A save under way answers for the file itself.
+    if (savingRef.current || baseTextRef.current === undefined) return;
+    const isChanged = text !== baseTextRef.current;
+    if (dirtyRef.current && text !== contentNowRef.current) {
+      setConflict(isChanged || legacyDraftConflict);
+      return;
+    }
+    if (!isChanged) return;
+    // The screen shows the file, or the file now holds the very words on it.
+    setContent(text);
+    setSavedContent(text);
+    baseTextRef.current = text;
+    setConflict(false);
+    setLegacyDraftConflict(false);
+  });
+
   useEffect(() => {
-    // Data-loss guard: a poll gives `getDocContent` a new identity; with unsaved edits do not
-    // re-fetch. A clean editor still re-fetches, and new documents mount fresh with the ref false.
-    if (holdsWordsRef.current) return;
     let cancelled = false;
     getDocContent(doc.slug)
       .then((text) => {
-        // Re-check dirty: an in-flight clean re-fetch must not land over edits started meanwhile.
-        if (cancelled || holdsWordsRef.current) return;
+        if (cancelled) return;
+        // Data-loss guard: a poll gives `getDocContent` a new identity, and words typed since must stay.
+        if (holdsWordsRef.current) {
+          onFileRead(text);
+          return;
+        }
         const opened = resolveLoadedContent(readEditorDraft(vaultScope, doc.slug), text, doc.mtime);
         setContent(opened.content);
         setAside(opened.aside);
@@ -419,16 +439,14 @@ export function DocsVaultEditor({
         setLegacyDraftConflict(opened.legacyDraftConflict);
         setError(null);
         setConflict(opened.diskChangedSinceDraft);
-        setSavedFlash(false);
-        setDraftSavedAt(opened.draftSavedAt);
         setAutocomplete(null);
       })
       .catch((caughtError) => {
-        if (cancelled) return;
+        // With words held, a file that cannot be read is told at the save.
+        if (cancelled || holdsWordsRef.current) return;
         setContent(null);
         setSavedContent(null);
         setLoadedSlug(doc.slug);
-        setDraftSavedAt(null);
         setLegacyDraftConflict(false);
         setError(failureSentence(caughtError, t('loadFailed')));
       });
@@ -444,15 +462,6 @@ export function DocsVaultEditor({
       loadedMtimeRef.current = doc.mtime;
     }
   }, [dirty, doc.mtime, doc.slug, loadedSlug]);
-
-  useEffect(
-    () => () => {
-      if (savedFlashTimerRef.current) {
-        savedFlashTimerRef.current?.();
-      }
-    },
-    [],
-  );
 
   useEffect(() => {
     if (!dirty) return;
@@ -495,10 +504,9 @@ export function DocsVaultEditor({
     const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);
       pendingDraftRef.current = null;
-      if (dirty) setDraftSavedAt(draft.updatedAt);
     }, 250);
     return () => handle();
-  }, [aside, content, dirty, doc.slug, holdsWords, loadedSlug, savedContent, vaultScope]);
+  }, [aside, content, doc.slug, holdsWords, loadedSlug, savedContent, vaultScope]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -531,12 +539,20 @@ export function DocsVaultEditor({
     if (loadedSlug !== doc.slug || content === null || !ta || caretPlacedForRef.current === doc.slug) return;
     caretPlacedForRef.current = doc.slug;
     ta.focus({ preventScroll: true });
+    if (openAtLine !== null) {
+      const { start, end } = lineRange(content, openAtLine);
+      ta.setSelectionRange(start, end);
+      scrollToOffset(ta, start, 'middle');
+      return;
+    }
     // The words that came back are the ones the place was kept in; the file's own open at their start.
     const kept = content === savedContent ? null : keptEditorPlace(vaultScope, doc.slug);
     const start = kept?.selectionStart ?? bodyStartOffset(content);
     ta.setSelectionRange(start, kept?.selectionEnd ?? start);
     if (kept) ta.scrollTop = kept.scrollTop;
-  }, [content, doc.slug, loadedSlug, savedContent, vaultScope]);
+    // The head can fill a small window: the text a person came to write stands first.
+    else scrollToOffset(ta, start, 'top');
+  }, [content, doc.slug, loadedSlug, openAtLine, savedContent, vaultScope]);
   // A layout effect, since the textarea is gone by the time an ordinary one is cleaned up.
   useLayoutEffect(() => () => {
     const ta = taRef.current;
@@ -576,7 +592,7 @@ export function DocsVaultEditor({
     );
   }
   return (
-    <div className="flex h-full flex-col">
+    <div className="motion-swap-in flex h-full flex-col">
       <Dialog open={discardOpen !== null} onClose={() => setDiscardOpen(null)} labelledBy="docs-discard-title" size="sm">
         <h2 id="docs-discard-title" className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {t(discardAsked === 'aside' ? 'asideDiscardConfirm' : 'discardConfirm')}
@@ -591,16 +607,15 @@ export function DocsVaultEditor({
           <Button variant="primary" onClick={discardAsked === 'aside' ? discardAside : discardChanges}>{t(discardAsked === 'aside' ? 'asideDiscard' : 'discardAction')}</Button>
         </div>
       </Dialog>
-      <EditorStatusBar
-        slug={doc.slug}
-        dirty={dirty}
-        saving={saving}
-        savedFlash={savedFlash}
-        draftSavedAt={draftSavedAt}
+      <EditorBar
+        state={saveStateOf({ saving, dirty, failed: saveFailed })}
         preview={preview}
         onTogglePreview={() => setPreview((v) => !v)}
         onSave={() => void doSave()}
         onClose={requestClose}
+        onWrapSelection={wrapSelection}
+        onPrefixLine={prefixLine}
+        onInsertLink={insertLink}
       />
       {error ? (
         <div
@@ -621,14 +636,16 @@ export function DocsVaultEditor({
         onShowAside={showAside}
         onDiscardAside={() => setDiscardOpen('aside')}
       />
-      <EditorToolbar
-        onWrapSelection={wrapSelection}
-        onPrefixLine={prefixLine}
-        onInsertLink={insertLink}
-      />
+      {note ? (
+        <div role="status" className="mx-auto mt-5 mb-3 w-full max-w-[var(--measure-doc-column)] flex-none">
+          <DocumentBand mark={note.mark} dense data-testid="docs-editor-note">
+            <p className="break-keep text-pretty">{note.text}</p>
+          </DocumentBand>
+        </div>
+      ) : null}
       <div className="flex min-h-0 flex-1">
         <div
-          className={`relative min-h-0 ${
+          className={`relative min-h-0 [container-type:size] ${
             preview ? 'w-1/2 border-r border-[color:var(--color-overlay-2)]' : 'flex-1'
           }`}
         >
@@ -706,7 +723,7 @@ export function DocsVaultEditor({
               if (allDocs) followMention(e.currentTarget.value, e.currentTarget.selectionStart);
             }}
             spellCheck={false}
-            className="absolute inset-0 resize-none bg-[color:var(--color-surface-deep-a40)] py-6 font-mono text-body leading-prose text-[color:var(--color-text-secondary)] outline-none px-10"
+            className="absolute inset-0 size-full resize-none bg-[color:var(--color-canvas)] px-[calc(max(0px,(100%_-_var(--measure-doc-column))/2)_+_var(--measure-doc-gutter))] pt-3 pb-[max(2.5rem,calc(100cqh_-_3rem))] font-mono text-body leading-body-lg text-[color:var(--color-text-secondary)] outline-none"
           />
           {heldAutocomplete ? (
             <MentionTargetMenu

@@ -140,19 +140,21 @@ export interface ForYouSources {
 export interface ForYouGroups {
   /** Agents stopped mid-turn, the longest wait first. */
   stopped: ForYouRow[];
-  /** Kept concepts, then questions by concept. */
+  /** Questions by concept. */
   questions: ForYouRow[];
+  /** Documents kept for the person's own decision, by concept. */
+  kept: ForYouRow[];
   /** Harness › Improve proposals, in Improve's order. */
   harness: ForYouRow[];
 }
 
 /** The groups in the order the queue draws them, which is also the order J and K walk. */
-export const FOR_YOU_GROUP_ORDER = ['stopped', 'questions', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
+export const FOR_YOU_GROUP_ORDER = ['stopped', 'questions', 'kept', 'harness'] as const satisfies readonly (keyof ForYouGroups)[];
 
 const bySince = (a: { since: number }, b: { since: number }) => a.since - b.since;
 
 /**
- * The page's three groups. A question of a kept document is in that row's detail, never a row of
+ * The page's groups. A question of a kept document is in that row's detail, never a row of
  * its own, so one document never asks twice; one the person has words typed for, or stands in, asks nothing.
  */
 export function forYouGroups(sources: ForYouSources): ForYouGroups {
@@ -170,7 +172,7 @@ export function forYouGroups(sources: ForYouSources): ForYouGroups {
     .sort((a, b) => compareText(a.row.slug, b.row.slug) || (a.row.line ?? Infinity) - (b.row.line ?? Infinity) || a.order - b.order)
     .map(({ row }) => row);
   const harness = sources.proposals.map((proposal): ForYouHarnessRow => ({ kind: 'harness', proposal }));
-  return { stopped, questions: [...kept, ...questions], harness };
+  return { stopped, questions, kept, harness };
 }
 
 /** How many rows wait, of each kind, and how long the oldest decision with a known start has waited. */
@@ -187,13 +189,13 @@ export interface ForYouHead {
 /** `isAnswered` names the questions the person has dealt with, whose rows stay and wait for nothing. */
 export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: ForYouRow) => boolean = () => false): ForYouHead {
   const groups = { ...all, questions: all.questions.filter((row) => !isAnswered(row)) };
-  const decisions = [...groups.questions, ...groups.harness];
+  const decisions = [...groups.questions, ...groups.kept, ...groups.harness];
   const starts = decisions.map(forYouWaitingSince).filter((since): since is number => since !== null);
   return {
     count: groups.stopped.length + decisions.length,
     stopped: groups.stopped.length,
-    questions: groups.questions.filter((row) => row.kind === 'question').length,
-    kept: groups.questions.filter((row) => row.kind === 'kept').length,
+    questions: groups.questions.length,
+    kept: groups.kept.length,
     harness: groups.harness.length,
     longestMs: starts.length ? Math.max(0, nowMs - Math.min(...starts)) : null,
   };
@@ -238,16 +240,4 @@ export function waitWeight(row: ForYouRow, waitedMs: number | null): WaitWeight 
 /** What a document row calls its concept: the name Rust read, else the slug's last part. */
 export function conceptNameOf(row: ForYouKeptRow | ForYouQuestionRow): string {
   return row.name ?? row.slug.split('/').at(-1) ?? row.slug;
-}
-
-/**
- * The most a question's document may hold to open as a card; past it the document takes the whole
- * sheet. Counted by Rust with the row, never by measuring the page, so a resize cannot flip the form.
- */
-export const CARD_READING_MAX = 1300;
-
-/** Whether a question opens as the full sheet: only a document too long for a card does. An answer that lengthens it flips nothing. */
-export function opensAsSheet({ asSent, ...row }: ForYouQuestionRow): boolean {
-  const document = asSent ? asSent.document : row.document;
-  return document !== null && document.readingChars > CARD_READING_MAX;
 }
