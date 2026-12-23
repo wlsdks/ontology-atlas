@@ -24,6 +24,8 @@ pub mod macos;
 mod no_resources;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod no_source;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod one_tree;
 #[cfg(any(target_os = "linux", test))]
 mod proc_stat;
 pub mod process_key;

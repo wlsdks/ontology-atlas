@@ -4,8 +4,12 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+use machine_facts::TABLE_KEPT_FOR;
 
 use super::ports::ServerStopOffer;
 use crate::work_status::process_signal::StopTarget;
@@ -24,6 +28,30 @@ struct Held {
 pub(crate) struct Offers {
     last_id: u64,
     held: Vec<Held>,
+    /// The number of the last ask about each repository, to tell whether another followed one.
+    last_asks: HashMap<PathBuf, u64>,
+    asks: u64,
+}
+
+/// The app's one set of offers; a clone is the same set. Those of a repository leave memory with
+/// the reading they were made from, once nobody asks about it.
+#[derive(Clone, Default)]
+pub(crate) struct HeldOffers(Arc<Mutex<Offers>>);
+
+impl HeldOffers {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Offers> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The offers of `root` are kept from now for as long as a reading of load is.
+    pub(crate) fn keep_for(&self, root: &Path) {
+        let ask = self.lock().asked_about(root);
+        let (offers, root) = (self.clone(), root.to_path_buf());
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(TABLE_KEPT_FOR).await;
+            offers.lock().let_go(&root, ask);
+        });
+    }
 }
 
 impl Offers {
@@ -68,8 +96,24 @@ impl Offers {
             .map(|held| held.target.clone())
     }
 
+    /// Tells the number of this ask about `root`.
+    fn asked_about(&mut self, root: &Path) -> u64 {
+        self.asks += 1;
+        self.last_asks.insert(root.to_path_buf(), self.asks);
+        self.asks
+    }
+
+    /// Drops the offers of `root` unless another ask about it followed `ask`.
+    fn let_go(&mut self, root: &Path, ask: u64) {
+        if self.last_asks.get(root) == Some(&ask) {
+            self.last_asks.remove(root);
+            self.held.retain(|held| held.root != root);
+        }
+    }
+
     /// Drops every offer; the next number still follows the last one given.
-    pub(super) fn clear(&mut self) {
+    pub(crate) fn clear(&mut self) {
         self.held.clear();
+        self.last_asks.clear();
     }
 }

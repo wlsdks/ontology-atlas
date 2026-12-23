@@ -6,12 +6,11 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
-use crate::work_status::load::{Asked, LoadAnswer, load_read};
-use crate::work_status::running::Running;
-use crate::work_status::worktree_folders;
+use crate::work_status::load::LoadAnswer;
+use crate::work_status::running::{Running, Shown};
 
-/// Sampled at most once in 4 s. `None` until switched on and while a sample runs; where this system
-/// has no load source, an unknown answer with its reason.
+/// Read at most once in 4 s, for every repository together. `None` until switched on; where this
+/// system has no load source, an unknown answer with its reason.
 pub(crate) struct WorkStatusLoad;
 
 #[derive(Deserialize)]
@@ -45,18 +44,15 @@ impl Fetches<WorkStatusLoad> for Running {
     fn fetch(
         &self,
         input: WorkStatusLoadInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<LoadAnswer>, Halt<Infallible>> {
-        Ok(input.repository_path.granted().ok().and_then(|root| {
-            load_read(
-                &worktree_folders(&root),
-                Asked {
-                    root: &root,
-                    acp_pids: &self.agent_pids(),
-                    session_pids: input.session_pids.as_deref().unwrap_or_default(),
-                    step_starts_ms: input.step_starts_ms.as_ref(),
-                },
-            )
-        }))
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        let shown = Shown {
+            session_pids: input.session_pids.unwrap_or_default(),
+            step_starts_ms: input.step_starts_ms,
+        };
+        Ok(self.load(&root, &shown, budget)?)
     }
 }

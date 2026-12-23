@@ -17,14 +17,15 @@ use std::path::{Path, PathBuf};
 #[cfg(target_os = "macos")]
 use std::sync::Mutex;
 #[cfg(target_os = "macos")]
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use machine_calls::processes::Unlisted;
+use machine_calls::processes::{Processes, Unlisted};
+use machine_calls::resources::Resources;
 use serde::Serialize;
 
 use super::load::holder::{Holder, holder_of};
-use super::load::source::LoadSource;
-use super::process_signal::{SignalSender, StopTarget, terminate_if_unchanged};
+use super::load::offers::HeldOffers;
+use super::process_signal::{SignalSender, StopTarget, look, terminate_if_unchanged};
 use stop_log::StopLog;
 
 /// How long one look waits for the next.
@@ -62,6 +63,7 @@ pub(crate) enum ServerStop {
 /// `acp_pids` is ever signalled. `None`: not now, and nothing was sent.
 #[cfg(target_os = "macos")]
 pub(super) fn stop(
+    offers: &HeldOffers,
     root: &Path,
     offer_id: u64,
     acp_pids: &[u32],
@@ -69,12 +71,14 @@ pub(super) fn stop(
 ) -> Option<ServerStop> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _stopping = ONE_AT_A_TIME.try_lock().ok()?;
-    let Some(offered) = super::load::offered(root, offer_id) else {
+    let offered = offers.lock().find(root, offer_id, Instant::now());
+    let Some(offered) = offered else {
         return Some(ServerStop::Changed);
     };
+    let (computer, mut signals) = super::process_signal::this_computer();
     stop_offered(
-        &mut super::load::source::MacSource,
-        &mut super::process_signal::KernelSignals,
+        &computer,
+        &mut signals,
         &offered,
         &super::agent_sessions::worktree_folders(root),
         acp_pids,
@@ -86,6 +90,7 @@ pub(super) fn stop(
 /// No server is offered on any system but macOS.
 #[cfg(not(target_os = "macos"))]
 pub(super) fn stop(
+    _offers: &HeldOffers,
     _root: &Path,
     _offer_id: u64,
     _acp_pids: &[u32],
@@ -97,7 +102,7 @@ pub(super) fn stop(
 /// The line goes to the log before the look that ends in the signal, so nothing but the look
 /// stands between them. `None`: the line could not be written, so nothing was sent.
 fn stop_offered(
-    source: &mut impl LoadSource,
+    computer: &(impl Processes + Resources),
     sender: &mut impl SignalSender,
     offered: &StopTarget,
     worktrees: &[(PathBuf, String)],
@@ -105,10 +110,10 @@ fn stop_offered(
     log: &StopLog,
     wait: impl FnMut(),
 ) -> Option<ServerStop> {
-    let memory_bytes = source.usage(offered.pid).map(|usage| usage.memory_bytes);
+    let memory_bytes = computer.usage(offered.pid).map(|usage| usage.memory_bytes);
     let line = log.begin(&offered.ports, offered.kind).ok()?;
-    let answer = if terminate_if_unchanged(source, sender, offered, worktrees, acp_pids) {
-        after_the_signal(source, offered, acp_pids, memory_bytes, wait)
+    let answer = if terminate_if_unchanged(computer, sender, offered, worktrees, acp_pids) {
+        after_the_signal(computer, offered, acp_pids, memory_bytes, wait)
     } else {
         ServerStop::Changed
     };
@@ -118,7 +123,7 @@ fn stop_offered(
 }
 
 fn after_the_signal(
-    source: &mut impl LoadSource,
+    computer: &(impl Processes + Resources),
     offered: &StopTarget,
     acp_pids: &[u32],
     memory_bytes: Option<u64>,
@@ -126,21 +131,19 @@ fn after_the_signal(
 ) -> ServerStop {
     let ended = (0..LOOKS_FOR_ITS_END).any(|_| {
         wait();
-        source
-            .processes()
-            .is_ok_and(|listing| !listing.has(offered.birth.key))
+        look(computer).is_ok_and(|listing| !listing.has(offered.birth.key))
     });
     if !ended {
         return ServerStop::StillRunning;
     }
     let started_again = (0..LOOKS_FOR_ANOTHER).any(|_| {
         wait();
-        session_listens(source, offered, acp_pids)
+        session_listens(computer, offered, acp_pids)
     });
     if started_again {
         return ServerStop::Again;
     }
-    match any_process_listens(source, &offered.ports) {
+    match any_process_listens(computer, &offered.ports) {
         Ok(true) => ServerStop::StillRunning,
         Ok(false) => ServerStop::Stopped { memory_bytes },
         Err(_) => ServerStop::EndedUnchecked,
@@ -148,8 +151,12 @@ fn after_the_signal(
 }
 
 /// Whether a process of the offer's session listens on a port the server held. O(processes × ancestor chain).
-fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids: &[u32]) -> bool {
-    let Ok(listing) = source.processes() else {
+fn session_listens(
+    computer: &(impl Processes + Resources),
+    offered: &StopTarget,
+    acp_pids: &[u32],
+) -> bool {
+    let Ok(listing) = look(computer) else {
         return false;
     };
     if !listing.has(offered.session_birth.key) {
@@ -159,16 +166,19 @@ fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids:
     let session = HashSet::from([offered.session_pid]);
     listing.processes.iter().any(|process| {
         holder_of(process, &by_pid, acp_pids, &session) == Holder::Session(offered.session_pid)
-            && source
+            && computer
                 .listening_ports(process.pid)
                 .is_some_and(|ports| ports.iter().any(|port| offered.ports.contains(port)))
     })
 }
 
-fn any_process_listens(source: &mut impl LoadSource, held: &[u16]) -> Result<bool, Unlisted> {
-    let listing = source.processes()?;
+fn any_process_listens(
+    computer: &(impl Processes + Resources),
+    held: &[u16],
+) -> Result<bool, Unlisted> {
+    let listing = look(computer)?;
     Ok(listing.processes.iter().any(|process| {
-        source
+        computer
             .listening_ports(process.pid)
             .is_some_and(|ports| ports.iter().any(|port| held.contains(port)))
     }))

@@ -1,10 +1,16 @@
 use std::fmt::Debug;
+use std::time::Duration;
 
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::ProcessRecord;
 use machine_calls::scripted::{Scripted, ScriptedProcesses};
 
+use actor_kit::Known;
+use tokio::runtime::Handle;
+
 use super::*;
+use crate::MachineFacts;
+use crate::limits::{FIRST_REST, SHARED_FOR, TABLE_KEPT_FOR};
 use crate::{AgentTool, Listing};
 
 const PERSON: u32 = 501;
@@ -64,7 +70,7 @@ async fn pids(facts: &MachineFacts) -> Known<Vec<u32>> {
 fn a_board_ask_lists_once_and_a_process_started_since_is_in_the_next_table() {
     on_a_paused_clock(async {
         let source = computer([process(40, 1, "codex")]);
-        let facts = MachineFacts::of(&Handle::current(), source.clone());
+        let facts = MachineFacts::of(&Handle::current(), source.clone(), |_, _| None);
         assert_eq!(pids(&facts).await, Known::Yes(vec![40]));
         source.start(process(41, 40, "zsh"));
         for _ in 0..2 {
@@ -91,7 +97,7 @@ fn a_refused_list_is_unknown_and_never_a_table_of_nobody() {
             (Unlisted::NoSource, Why::NoSource),
         ] {
             let source = ScriptedProcesses::unlisted(unlisted);
-            let facts = MachineFacts::of(&Handle::current(), source);
+            let facts = MachineFacts::of(&Handle::current(), source, |_, _| None);
             assert_eq!(pids(&facts).await, Known::Unknown(why));
         }
     });
@@ -101,7 +107,7 @@ fn a_refused_list_is_unknown_and_never_a_table_of_nobody() {
 fn a_panic_and_a_refusal_are_told_with_the_last_table_until_the_next_listing_after_the_rest() {
     on_a_paused_clock(async {
         let source = computer([process(40, 1, "codex")]);
-        let facts = MachineFacts::of(&Handle::current(), source.clone());
+        let facts = MachineFacts::of(&Handle::current(), source.clone(), |_, _| None);
         pids(&facts).await;
         source.panic_once();
         tokio::time::advance(SHARED_FOR).await;
@@ -128,7 +134,7 @@ fn the_table_holds_an_agent_s_command_tree_with_its_folders_and_the_login_above_
         process(54, 53, "make"),
         process(60, 1, "zsh"),
     ]);
-    let table = TableOf(source.clone()).read().expect("a table");
+    let table = TableOf(source.clone()).read(None).expect("a table");
     let with_folder = table
         .listing
         .processes
@@ -138,7 +144,7 @@ fn the_table_holds_an_agent_s_command_tree_with_its_folders_and_the_login_above_
     assert_eq!(with_folder, [53, 54]);
     assert_eq!(table.logins, HashMap::from([(51, 50)]));
     source.end_after_the_list(ProcessKey::fixture(53));
-    let table = TableOf(source).read().expect("a table");
+    let table = TableOf(source).read(None).expect("a table");
     let ended = table.listing.processes.iter().find(|fact| fact.pid == 53);
     assert!(ended.is_some_and(|fact| fact.folder.is_none()));
 }

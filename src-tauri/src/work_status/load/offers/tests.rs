@@ -75,3 +75,23 @@ fn a_full_table_drops_the_offer_made_longest_ago() {
     assert!(offers.find(root, ids[0], now).is_some());
     assert!(offers.find(root, ids[1], now).is_none());
 }
+
+/// Nobody asked about it again, so nothing of it stays; another repository's offers do.
+#[test]
+fn a_repository_s_offers_go_unless_another_ask_about_it_followed() {
+    let mut offers = Offers::default();
+    let (root, other) = (Path::new(ROOT), Path::new("/other"));
+    let now = Instant::now();
+    let id = offers.offer(root, target(22), now).id;
+    let of_the_other = offers.offer(other, target(22), now).id;
+    let first = offers.asked_about(root);
+    let second = offers.asked_about(root);
+    offers.asked_about(other);
+    offers.let_go(root, first);
+    assert!(offers.find(root, id, now).is_some());
+    offers.let_go(root, second);
+    assert!(offers.find(root, id, now).is_none());
+    assert!(offers.find(other, of_the_other, now).is_some());
+    assert!(offers.offer(root, target(22), now).id > of_the_other);
+    assert_eq!(offers.last_asks.len(), 1);
+}

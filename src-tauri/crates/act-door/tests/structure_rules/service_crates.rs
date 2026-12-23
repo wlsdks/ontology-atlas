@@ -11,7 +11,10 @@ use syn::{Item, UseTree, Visibility};
 use crate::shipped_source::Module;
 
 /// Each port with a scripted stand-in, and the crate both live in.
-const PORTS: [(&str, &str); 1] = [("Processes", "machine-calls")];
+const PORTS: [(&str, &str); 2] = [
+    ("Processes", "machine-calls"),
+    ("Resources", "machine-calls"),
+];
 
 /// The folder of each workspace crate whose manifest says it is a service.
 pub fn folders(workspace: &Path) -> Vec<(String, PathBuf)> {

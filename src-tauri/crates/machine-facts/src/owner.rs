@@ -1,0 +1,158 @@
+use std::ops::Deref;
+use std::sync::Arc;
+use std::time::Duration;
+
+use actor_kit::{Known, Lane, Pace};
+use machine_calls::processes::{KernelProcesses, Processes};
+use machine_calls::resources::Resources;
+use tokio::runtime::Handle;
+use tokio::sync::watch;
+use tokio::time::timeout;
+
+use crate::limits::{
+    FIRST_REST, LOAD_READ_DEADLINE, LOAD_SHARED_FOR, LONGEST_REST, READ_DEADLINE, SHARED_FOR,
+    TABLE_KEPT_FOR,
+};
+use crate::load::{Load, LoadOf, ScriptName};
+use crate::process_table::{ProcessTable, TableOf};
+
+#[cfg(test)]
+mod tests;
+
+/// The one owner of what Atlas knows of this computer. A clone asks the same owner.
+#[derive(Clone)]
+pub struct MachineFacts {
+    processes: Arc<Lane<ProcessTable>>,
+    load: Arc<LoadSwitch>,
+}
+
+/// Load is measured only while a person has it switched on: until then there is no lane to ask.
+struct LoadSwitch {
+    measuring: watch::Sender<Option<Measuring>>,
+    start: Box<dyn Fn() -> Measuring + Send + Sync>,
+}
+
+struct Measuring {
+    lane: Arc<Lane<Load>>,
+    /// Closes once the lane is gone, with its source and every reading it held.
+    gone: watch::Receiver<()>,
+}
+
+/// A reading of load. While one is held, switching load off waits.
+pub struct HeldLoad {
+    load: Arc<Load>,
+    _lane: Arc<Lane<Load>>,
+}
+
+impl Deref for HeldLoad {
+    type Target = Load;
+
+    fn deref(&self) -> &Load {
+        &self.load
+    }
+}
+
+impl MachineFacts {
+    pub fn of_this_computer(on: &Handle, script_name: ScriptName) -> Self {
+        Self::of(on, KernelProcesses, script_name)
+    }
+
+    /// The facts of the computer `source` tells of.
+    pub fn of<C>(on: &Handle, source: C, script_name: ScriptName) -> Self
+    where
+        C: Processes + Resources + Clone + Send + Sync + 'static,
+    {
+        let pace = Pace {
+            shared_for: SHARED_FOR,
+            deadline: READ_DEADLINE,
+            first_rest: FIRST_REST,
+            longest_rest: LONGEST_REST,
+            kept_for: TABLE_KEPT_FOR,
+        };
+        let table_source = source.clone();
+        let processes = Lane::start(on, pace, move || TableOf(table_source.clone()));
+        let processes = Arc::new(processes);
+        let start = {
+            let (on, processes) = (on.clone(), Arc::clone(&processes));
+            move || Measuring::start(&on, &processes, &source, script_name)
+        };
+        Self {
+            processes,
+            load: Arc::new(LoadSwitch {
+                measuring: watch::Sender::new(None),
+                start: Box::new(start),
+            }),
+        }
+    }
+
+    /// The processes that run, waited for no longer than `limit`.
+    pub async fn processes(&self, limit: Duration) -> Known<Arc<ProcessTable>> {
+        self.processes.ask(limit).await
+    }
+
+    /// What this computer spends, waited for no longer than `limit`; `None` until load is switched
+    /// on and while it is off.
+    pub async fn load(&self, limit: Duration) -> Option<Known<HeldLoad>> {
+        let lane = {
+            let measuring = self.load.measuring.borrow();
+            Arc::clone(&measuring.as_ref()?.lane)
+        };
+        let load = lane.ask(limit).await;
+        Some(load.map(|load| HeldLoad { load, _lane: lane }))
+    }
+
+    /// "On" again changes nothing. Off ends once a reading in flight did and each one told was let
+    /// go. It does not wait for a reading that hangs, which nobody is told and which goes when it
+    /// returns.
+    pub async fn switch_load(&self, on: bool) {
+        let mut ended = None;
+        self.load.measuring.send_modify(|measuring| {
+            if !on {
+                ended = measuring.take();
+            } else if measuring.is_none() {
+                *measuring = Some((self.load.start)());
+            }
+        });
+        if let Some(Measuring { lane, mut gone }) = ended {
+            drop(lane);
+            // Nothing is ever sent: a change is the end.
+            let _ = timeout(LOAD_READ_DEADLINE, gone.changed()).await;
+        }
+    }
+}
+
+impl Measuring {
+    fn start<C>(
+        on: &Handle,
+        processes: &Arc<Lane<ProcessTable>>,
+        computer: &C,
+        script_name: ScriptName,
+    ) -> Self
+    where
+        C: Processes + Resources + Clone + Send + 'static,
+    {
+        let pace = Pace {
+            shared_for: LOAD_SHARED_FOR,
+            deadline: LOAD_READ_DEADLINE,
+            first_rest: FIRST_REST,
+            longest_rest: LONGEST_REST,
+            kept_for: TABLE_KEPT_FOR,
+        };
+        let (held_by_the_lane, gone) = watch::channel(());
+        let (computer, processes) = (computer.clone(), Arc::clone(processes));
+        let handle = on.clone();
+        let lane = Lane::start(on, pace, move || {
+            let _ = &held_by_the_lane;
+            LoadOf {
+                processes: Arc::clone(&processes),
+                computer: computer.clone(),
+                script_name,
+                on: handle.clone(),
+            }
+        });
+        Self {
+            lane: Arc::new(lane),
+            gone,
+        }
+    }
+}

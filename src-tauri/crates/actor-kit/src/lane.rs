@@ -16,8 +16,26 @@ mod tests;
 pub trait Source: Send + 'static {
     type Reading: Send + Sync + 'static;
 
-    fn read(&mut self) -> Result<Self::Reading, Why>;
+    /// `earlier` is the last reading while the lane holds one, for what only two readings tell, such
+    /// as a rate.
+    fn read(&mut self, earlier: Option<Earlier<'_, Self::Reading>>) -> Result<Self::Reading, Why>;
 }
+
+/// The reading before one.
+#[derive(Debug)]
+pub struct Earlier<'a, T> {
+    pub reading: &'a T,
+    /// From the beginning of its read to the beginning of this one.
+    pub ago: Duration,
+}
+
+impl<T> Clone for Earlier<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Earlier<'_, T> {}
 
 /// How often a lane reads and how long what it read is good for.
 #[derive(Debug, Clone, Copy)]
@@ -166,8 +184,13 @@ async fn read_once<S: Source>(
     tells: &watch::Sender<Told<S::Reading>>,
 ) -> Option<S> {
     let began = Instant::now();
+    let last = tells.borrow().held.last();
     let mut reading = spawn_blocking(move || {
-        let read = source.read();
+        let earlier = last.as_ref().map(|(reading, at)| Earlier {
+            reading: reading.as_ref(),
+            ago: began.saturating_duration_since(*at),
+        });
+        let read = source.read(earlier);
         (source, read)
     });
     let (ended, is_late) = match timeout_at(began + pace.deadline, &mut reading).await {

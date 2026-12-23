@@ -17,6 +17,8 @@ const PACE: Pace = Pace {
 };
 
 type Step = Box<dyn FnOnce() -> Result<usize, Why> + Send>;
+/// What a read was given of the one before it.
+type Follows = Option<(usize, Duration)>;
 
 /// Answers what the test wrote, in order, and then the number of the read.
 #[derive(Clone, Default)]
@@ -27,12 +29,15 @@ struct Script {
     steps: Mutex<VecDeque<Step>>,
     reads: AtomicUsize,
     made: AtomicUsize,
+    follows: Mutex<Vec<Follows>>,
 }
 
 impl Source for ScriptedSource {
     type Reading = usize;
 
-    fn read(&mut self) -> Result<usize, Why> {
+    fn read(&mut self, earlier: Option<Earlier<'_, usize>>) -> Result<usize, Why> {
+        let follows = earlier.map(|earlier| (*earlier.reading, earlier.ago));
+        self.0.follows.lock().expect("follows").push(follows);
         let number = self.0.reads.fetch_add(1, SeqCst) + 1;
         let step = self.0.steps.lock().expect("steps").pop_front();
         step.map_or(Ok(number), |step| step())
@@ -54,6 +59,16 @@ impl ScriptedSource {
 
     fn reads(&self) -> usize {
         self.0.reads.load(SeqCst)
+    }
+
+    fn last_follows(&self) -> Follows {
+        *self
+            .0
+            .follows
+            .lock()
+            .expect("follows")
+            .last()
+            .expect("a read")
     }
 
     fn lane(&self) -> Lane<usize> {
@@ -241,6 +256,28 @@ fn what_was_read_leaves_memory_once_nobody_asks_and_nothing_reads_after() {
         sleep(Duration::from_hours(1)).await;
         assert!(read.upgrade().is_none(), "it is still held");
         assert_eq!(source.reads(), 1);
+    });
+}
+
+/// A rate is told by two readings; the one before is still there after a miss, and gone with the rest
+/// once nobody asks.
+#[test]
+fn a_read_is_given_the_reading_before_it_and_how_long_ago_that_began() {
+    on_a_paused_clock(async {
+        let source = ScriptedSource::default();
+        let lane = source.lane();
+        told(&lane).await;
+        assert_eq!(source.last_follows(), None);
+        advance(SECOND * 3).await;
+        source.then(|| Err(Why::Refused));
+        told(&lane).await;
+        assert_eq!(source.last_follows(), Some((1, SECOND * 3)));
+        advance(PACE.first_rest).await;
+        told(&lane).await;
+        assert_eq!(source.last_follows(), Some((1, SECOND * 5)));
+        sleep(PACE.kept_for * 2).await;
+        told(&lane).await;
+        assert_eq!((source.reads(), source.last_follows()), (4, None));
     });
 }
 

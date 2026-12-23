@@ -3,12 +3,17 @@
 use std::path::Path;
 use std::process::Command;
 #[cfg(target_os = "macos")]
-use std::{process::Stdio, time::Duration};
+use std::{
+    process::Stdio,
+    time::{Duration, Instant},
+};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{ProcessRecord, Unlisted};
 use machine_calls::scripted::{Scripted, ScriptedProcesses};
+#[cfg(target_os = "macos")]
+use machine_calls::{resources::Usage, scripted::ScriptedUse};
 use machine_facts::MachineFacts;
 use serde_json::{Value, json};
 use tauri::Manager;
@@ -20,25 +25,26 @@ use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::grants::EnforcedScope;
 use crate::work_status::running::Running;
+#[cfg(target_os = "macos")]
+use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
 use crate::work_status::{
     work_status_set_agent_sessions_read, work_status_set_file_pulse, work_status_set_load,
     work_status_set_session_names, work_status_set_steps_read,
 };
 
-/// The person's five privacy switches, as the page sends them.
-const SWITCHES: [fn(bool); 5] = [
+/// The person's privacy switches, as the page sends them; load's needs the app and waits.
+const SWITCHES: [fn(bool); 4] = [
     work_status_set_agent_sessions_read,
     work_status_set_session_names,
     work_status_set_steps_read,
     work_status_set_file_pulse,
-    work_status_set_load,
 ];
 
 fn app_on(computer: ScriptedProcesses) -> tauri::App<MockRuntime> {
     let app = tauri::test::mock_app();
     let runtime = tauri::async_runtime::handle();
-    app.manage(MachineFacts::of(runtime.inner(), computer));
+    app.manage(MachineFacts::of(runtime.inner(), computer, |_, _| None));
     app
 }
 
@@ -69,7 +75,14 @@ impl Reads {
         for send in SWITCHES {
             send(true);
         }
-        Self::with_no_switch_sent(pool, app)
+        let reads = Self::with_no_switch_sent(pool, app);
+        reads.switch_load(true);
+        reads
+    }
+
+    fn switch_load(&self, on: bool) {
+        let app = self.app.handle().clone();
+        self.pool.block_on(work_status_set_load(app, on));
     }
 
     fn with_no_switch_sent(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
@@ -304,6 +317,7 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
     for send in SWITCHES {
         send(false);
     }
+    reads.switch_load(false);
     nothing_is_read("off");
 
     start_no_program();
@@ -467,6 +481,106 @@ fn load_says_this_system_has_no_source() {
     assert_eq!(load, known_on(false));
 }
 
+/// `computer` where codex is process 40, using seven bytes.
+#[cfg(target_os = "macos")]
+fn measured_computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
+    let computer = computer_with_codex_in(folder);
+    let what = ScriptedUse {
+        usage: Some(Usage {
+            memory_bytes: 7,
+            cpu_ns: 1,
+            children_cpu_ns: 0,
+        }),
+        ..ScriptedUse::default()
+    };
+    computer.uses(40, what);
+    computer
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_board_ask_with_load_lists_the_processes_once() {
+    let folder = repository();
+    let computer = measured_computer_with_codex_in(folder.path());
+    let reads = Reads::open_on(computer.clone());
+    reads.about(folder.path(), "work_status_read", &json!({}));
+    let shown = json!({ "sessionPids": [40] });
+    let load = reads.about(folder.path(), "work_status_load", &shown);
+    assert_eq!(load["sessions"]["40"]["memoryBytes"], 7);
+    assert_eq!(
+        computer.listings(),
+        1,
+        "[R-FACT-1] load listed the processes itself: it takes the owner's table"
+    );
+}
+
+/// Two boards on two repositories ask at once, each for its own session.
+#[cfg(target_os = "macos")]
+#[test]
+fn two_asks_for_load_at_once_are_both_answered_from_one_reading() {
+    let folders = [repository(), repository()];
+    let computer = measured_computer_with_codex_in(folders[0].path());
+    let reads = Reads::open_on(computer.clone());
+    let held = computer.hold_the_computer();
+    let shown = json!({ "sessionPids": [40] });
+    let asks = folders.each_ref().map(|folder| {
+        let input = about(folder.path(), &shown);
+        let asked = reads
+            .catalogue
+            .dispatch(&MINT.caller(), "work_status_load", &input);
+        let Ok(Dispatched::Pending(fetch)) = asked else {
+            panic!("load is a fetch");
+        };
+        reads.pool.spawn(fetch.run())
+    });
+    while computer.reads().usages == 0 {
+        std::thread::yield_now();
+    }
+    drop(held);
+    for ask in asks {
+        let answer = reads.pool.block_on(ask).expect("the ask ran");
+        let answer = answer.expect("an ask was left without an answer");
+        let answer: Value = serde_json::from_str(&answer.into_string()).expect("JSON");
+        assert_eq!(answer["status"], "read", "an ask was left without figures");
+        assert_eq!(answer["sessions"]["40"]["memoryBytes"], 7);
+    }
+    assert_eq!(computer.reads().computers, 1);
+}
+
+/// Off drops every offer: a stop pressed after it names nothing.
+#[cfg(target_os = "macos")]
+#[test]
+fn switching_load_off_drops_the_stops_it_offered() {
+    let folder = repository();
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    let computer = ScriptedProcesses::running(
+        501,
+        vec![
+            process(40, 1, "codex", &root),
+            process(41, 40, "zsh", &root),
+            process(42, 41, "node", &root),
+        ],
+    );
+    let what = ScriptedUse {
+        ports: Some(vec![5173]),
+        ..ScriptedUse::default()
+    };
+    computer.uses(42, what);
+    let reads = Reads::open_on(computer);
+    let shown = json!({ "sessionPids": [40] });
+    let ask = || reads.about(folder.path(), "work_status_load", &shown);
+    let offered = ask()["ports"][0]["stop"]["id"].as_u64().expect("a stop");
+    let offers = offers_of(reads.app.handle());
+    let is_held = || offers.lock().find(&root, offered, Instant::now()).is_some();
+    assert!(is_held());
+    reads.switch_load(true);
+    assert!(is_held(), "on again dropped a stop the page still shows");
+    reads.switch_load(false);
+    assert!(!is_held(), "[R-FACT-7] a stop outlived the switch");
+    reads.switch_load(true);
+    assert!(ask()["ports"][0]["stop"]["id"].as_u64() > Some(offered));
+}
+
 /// A stand-in session: this test binary copied under the name `claude`, so the kernel names it as
 /// Claude Code. It has a `stepCpuCores` only when the page sent step starts, and none is known from
 /// one sample. No message prints an answer: it lists the programs of the computer it ran on.
@@ -508,9 +622,9 @@ fn load_is_measured_for_the_sessions_and_steps_it_is_sent() {
     assert!(measured["memoryBytes"].as_u64() > Some(0));
     assert!(measured.get("stepCpuCores").is_none());
 
-    work_status_set_load(false);
+    reads.switch_load(false);
     assert_eq!(ask(json!({})), Value::Null);
-    work_status_set_load(true);
+    reads.switch_load(true);
     let read = ask(json!({ "sessionPids": [pid], "stepStartsMs": { pid.to_string(): 1 } }));
     let measured = &read["sessions"][pid.to_string()];
     assert_eq!(measured.get("stepCpuCores"), Some(&Value::Null));
