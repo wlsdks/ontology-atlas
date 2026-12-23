@@ -141,8 +141,11 @@ describe('useWorktreeActivity', () => {
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(2);
   });
 
-  it('asks again in a minute, not on every beat, when Git ran out of time for the files', async () => {
-    native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, uncommitted: null });
+  it.each([
+    ['for the files', () => native.readWorktreeActivity.mockResolvedValueOnce({ ...READ, uncommitted: null })],
+    ['before the deadline', () => native.readWorktreeActivity.mockRejectedValueOnce('deadline-passed')],
+  ])('asks again in a minute, not on every beat, when Git ran out of time %s', async (_when, answerLate) => {
+    answerLate();
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
     await settle(55_000);
     expect(native.readWorktreeActivity).toHaveBeenCalledTimes(1);

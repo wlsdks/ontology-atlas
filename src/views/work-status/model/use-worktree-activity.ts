@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import { DEADLINE_PASSED } from '@/shared/lib/atlas-client/call';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -33,7 +33,7 @@ interface Visit {
   stamp: string | null;
   /**
    * When to read again though nothing changed and no agent runs there: on the beat after no answer
-   * (it failed, or Rust was busy with another), in a minute after Git ran out of time for the files.
+   * (it failed, or Rust was busy with another), in a minute after Git ran out of time or left the files out.
    */
   again: 'onBeat' | 'inAMinute' | null;
 }
@@ -127,11 +127,8 @@ export function useWorktreeActivity(
         const askedAtMs = Date.now();
         if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
         listsHeldAtMs = askedAtMs;
-        // Unread, every worktree is read on its beat instead of when its stamp moves.
-        const stamps = await readActivityStamps(root).catch((error: unknown) => {
-          reportWebviewError('unhandledrejection', error);
-          return null;
-        });
+        // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
+        const stamps = await readActivityStamps(root).catch(() => null);
         for (;;) {
           if (cancelled || !visible()) return;
           const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;
@@ -147,7 +144,10 @@ export function useWorktreeActivity(
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
-          const read = await readWorktreeActivity(root, key, base).catch((): WorktreeActivity => ACTIVITY_NOT_READ);
+          const read = await readWorktreeActivity(root, key, base).catch((code: unknown): WorktreeActivity => {
+            if (code === DEADLINE_PASSED) visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'inAMinute' });
+            return ACTIVITY_NOT_READ;
+          });
           if (cancelled) return;
           if (read === null) continue;
           if (read !== ACTIVITY_NOT_READ) {

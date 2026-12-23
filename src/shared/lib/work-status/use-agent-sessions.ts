@@ -7,7 +7,6 @@ import {
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -97,10 +96,7 @@ export function useAgentSessions(
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
-        const answer = await readAgentSessions(root, heldSerial, stepsRef.current).catch((error: unknown): typeof FAILED_ASK => {
-          reportWebviewError('unhandledrejection', error);
-          return FAILED_ASK;
-        });
+        const answer = await readAgentSessions(root, heldSerial, stepsRef.current).catch((): typeof FAILED_ASK => FAILED_ASK);
         if (cancelled) return;
         if (answer === FAILED_ASK) {
           // The rows held stay, said to be from a read that failed; the next answer is read whole.

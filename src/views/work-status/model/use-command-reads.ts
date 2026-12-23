@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { readCommandLine, type CommandLineRead } from '@/shared/lib/work-status/tauri-work-status';
 
 /**
@@ -23,10 +22,7 @@ export function useCommandReads(commands: readonly string[], visible: boolean): 
         read => {
           if (read && asked.current.has(command)) setReads(current => new Map(current).set(command, read));
         },
-        (error: unknown) => {
-          asked.current.delete(command);
-          reportWebviewError('unhandledrejection', error);
-        },
+        () => asked.current.delete(command),
       );
     }
   }, [commands, visible]);
