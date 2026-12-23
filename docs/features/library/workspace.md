@@ -542,7 +542,10 @@ rows held at the column's width so they leave view rather than rewrap, and a fol
 inert. Below `lg` the index is the bottom half of one column and has nowhere to fold to. A fold
 stored by an older version (`atlas.library.index-collapsed`) is no longer read.
 
-Rows are 32px with the name truncated at its end, and none crosses the column's side edge at 1512, 1040, 768 or 390. **`compiled` lost its
+Rows are 32px, and a source's name comes first: its folder is written after it only while the whole
+name fits, without the folders every source shares, so one folder for all is not written at all. A
+name too long for the row gives way in its middle and keeps its extension. Two sources of one name
+both keep their folder, since nothing else tells the rows apart. No row crosses the column's side edge at 1512, 1040, 768 or 390. **`compiled` lost its
 chip** on 2026-09-06: on the owner's folder all seven rows wore the same green pill, which
 is a texture rather than a state. A row with a page carries no mark, a source no page was
 written from says so at its end, and one that just came in says *just added* until Sources is left; a row picked on the

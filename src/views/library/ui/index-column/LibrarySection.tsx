@@ -23,6 +23,7 @@ import { useVisibleClock } from "@/shared/lib/render-timing/use-visible-clock";
 
 import { useSourceSearch } from "../../lib/sources/use-source-search";
 import { narrowSources, pagesMatching, sourcesMatching } from "../../model/index-column/index-search";
+import { sourceRowFolders } from "../../model/index-column/source-row-folders";
 import { wikiDayText } from "../../model/index-column/wiki-day-text";
 import { wikiViewValues } from "../../model/index-column/wiki-view-values";
 import { INDEX_HOME_ROW_TEST_ID, type IndexHomeRow } from "../../model/index-column/index-home-row";
@@ -185,6 +186,7 @@ export function LibrarySection({
     () => narrowSources(visibleSources, stateFilter, groupFilter),
     [groupFilter, stateFilter, visibleSources],
   );
+  const rowFolders = useMemo(() => sourceRowFolders(model.sources), [model.sources]);
   const [sourceWindow, sourceListRef, scrollToSource] = useWindowedRows({ count: listedSources.length, estimate: SOURCE_ROW_ESTIMATE_PX });
   const sourceRoving = useRovingRows({ count: listedSources.length, listRef: sourceListRef, scrollToRow: scrollToSource, rendered: sourceWindow });
   const { onRowFocus: sourceRowFocus } = sourceRoving;
@@ -325,6 +327,7 @@ export function LibrarySection({
                   <SourceRow
                     key={row.path}
                     row={row}
+                    folders={rowFolders}
                     rowIndex={rowIndex}
                     active={active}
                     hit={hit}

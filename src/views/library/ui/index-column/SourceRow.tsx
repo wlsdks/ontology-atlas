@@ -6,20 +6,28 @@ import { passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { RowButton } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
+import { MiddleCutName } from "@/shared/ui/middle-cut-name/middle-cut-name";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { WorkGlyph } from "@/shared/motion/status-glyphs/WorkGlyph";
 
 import { captionWindow } from "../../lib/sources/caption-window";
 import type { SourceSearchState } from "../../lib/sources/use-source-search";
+import type { SourceRowFolders } from "../../model/index-column/source-row-folders";
 import { nameCarriesFormat } from "../../model/sources/source-name-format";
 import { IndexGlyph } from "./IndexGlyph";
 import { INDEX_ROW_INSET } from "./index-column-layout";
+
+/** Of a name cut in its middle, the end that stays: its last letters and the extension. */
+const NAME_END = 7;
+/** A name this short is never cut into two pieces. */
+const SHORT_NAME = 12;
 
 type SourceSearchHit = NonNullable<ReturnType<SourceSearchState["hits"]["get"]>>;
 
 /** One source in the Sources list, with the passage the search found under it when one matched. */
 export function SourceRow({
   row,
+  folders,
   rowIndex,
   active,
   hit,
@@ -35,6 +43,7 @@ export function SourceRow({
   t,
 }: {
   row: LibrarySourceRow;
+  folders: SourceRowFolders;
   rowIndex: number;
   /** The reader is showing this source. */
   active: boolean;
@@ -56,7 +65,9 @@ export function SourceRow({
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
   const stateLabel = t(`sources.state.${row.state}.label`);
-  const folder = sourceFolderOf(row.path);
+  const wholeFolder = sourceFolderOf(row.path);
+  const folder = folders.folderOf(row);
+  const isNameShared = folder !== null && folders.isNameShared(row);
   const mark = row.state === "not-compiled" ? t("sources.rowNoPage") : row.state === "stale" ? t("sources.rowChanged") : null;
   return (
     <li>
@@ -69,7 +80,7 @@ export function SourceRow({
         onFocus={onFocusRow}
         onClick={onOpen}
         // The full name first: a 280px column truncates, and the row's hover text is the only place the rest of the name exists.
-        title={`${row.name} · ${formatSourceBytes(row.bytes)}${folder ? ` · ${folder}` : ""}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
+        title={`${row.name} · ${formatSourceBytes(row.bytes)}${wholeFolder ? ` · ${wholeFolder}` : ""}\n${row.isBlank ? t("sources.blankHint") : t(`sources.state.${row.state}.hint`, {
           pages: row.citedBy.join(", ") || t("sources.state.nobody"),
         })}`}
         hoverSurface="lift"
@@ -77,13 +88,22 @@ export function SourceRow({
         className={cn("group relative", INDEX_ROW_INSET, active && "bg-[color:var(--color-indigo-a16)]")}
       >
         <IndexGlyph><FileText size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
-        <span className="min-w-0 flex-auto truncate">{row.name}</span>
-        {/* Copies keep their folders, so two rows may share a name; the folder tells them apart, and gives way first. */}
-        {folder ? (
-          <span data-testid="library-source-folder" className="min-w-6 shrink-[1000] truncate text-label text-[color:var(--color-text-tertiary)]">
-            {folder}
-          </span>
-        ) : null}
+        <span className="sr-only">{row.name}</span>
+        {/*
+         * The name first: the folder wraps to a second line, which is not drawn, before a letter of the name is cut.
+         * Beside a name two sources share it stays, since nothing else tells the rows apart.
+         */}
+        <span className={cn("flex h-lh min-w-0 flex-1 items-baseline gap-x-2 overflow-hidden", !isNameShared && "flex-wrap")}>
+          <MiddleCutName path={row.path} keepEnd={NAME_END} wholeUpTo={SHORT_NAME} isSaidAround testId="library-source-name" className="max-w-full" />
+          {folder ? (
+            <span
+              data-testid="library-source-folder"
+              className={cn("truncate text-label text-[color:var(--color-text-tertiary)]", isNameShared ? "max-w-1/2 flex-none" : "min-w-12 flex-[1_1_3rem]")}
+            >
+              {folder}
+            </span>
+          ) : null}
+        </span>
         {nameCarriesFormat(row.name, row.format) ? null : (
           <span
             data-testid="library-source-format"
