@@ -12,9 +12,12 @@ import { callServerTool } from '../server-session/call-server-tool';
 
 const OUTSIDE = '/etc';
 
-/** One tool call, asked of a real server over stdio; `text` is the whole answer as an agent reads it. */
-async function callTool(vaultRoot: string, name: string, args: Record<string, unknown>) {
-  const { isError, value } = await callServerTool(vaultRoot, name, args);
+/**
+ * One tool call, asked of a real server over stdio; `text` is the whole answer as an agent reads it.
+ * No repository is named: with one, the boundary would be tested only where the launcher drew it.
+ */
+async function callTool(vaultRoot: string, name: string, args: Record<string, unknown>, startIn?: string) {
+  const { isError, value } = await callServerTool(vaultRoot, name, args, { repoRoot: null, startIn });
   return { isError, text: typeof value === 'string' ? value : JSON.stringify(value) };
 }
 
@@ -80,5 +83,16 @@ describe('MCP scan boundary: reads only the folder it was opened on', () => {
     const vault = makeVault();
     const result = await callTool(vault, 'validate_vault', { repoRoot: OUTSIDE });
     expect(result.isError, `validate_vault looked at «${OUTSIDE}»`).toBe(true);
+    // A server that crashed is an error too; only the boundary says this.
+    expect(result.text).toMatch(/repoRoot must be inside the vault/);
+  });
+
+  it('started in the vault folder, it refuses a checkout elsewhere on the disk', async () => {
+    const vault = makeVault();
+    for (const [tool, argument] of [['analyze_repo_structure', 'rootPath'], ['validate_vault', 'repoRoot']] as const) {
+      const result = await callTool(vault, tool, { [argument]: process.cwd() }, vault);
+      expect(result.isError, `${tool} read this checkout: ${result.text.slice(0, 200)}`).toBe(true);
+      expect(result.text).toContain(`${argument} must be inside the vault`);
+    }
   });
 });

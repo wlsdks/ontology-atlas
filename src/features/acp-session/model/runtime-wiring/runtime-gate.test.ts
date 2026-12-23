@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { McpServerLaunch } from '@/shared/config';
 
+import registry from '../../../../../src-tauri/src/acp-registry.json';
 import { readAcpRust } from '../../../../../tests/helpers/read-acp-rust';
 
-import { runtimeOwnsWriteGate } from './runtime-gate';
+import { runtimeCarriesConnectors, runtimeOwnsWriteGate } from './runtime-gate';
 import { vaultMcpServers } from './vault-mcp-server';
 
 const LAUNCH = {
@@ -67,9 +68,11 @@ describe('who holds the write checkpoint', () => {
       (m) => m[1],
     );
     expect(isolated.length, 'the Rust isolation table must not be empty').toBeGreaterThan(0);
-    for (const id of [...isolated, 'codex-acp', 'amp-acp', 'unknown-agent']) {
-      if (runtimeOwnsWriteGate(id)) {
-        expect(isolated, `${id} owns the gate but Rust does not isolate it`).toContain(id);
+    const agents = registry.agents.map((agent) => agent.id);
+    expect(agents).toEqual(expect.arrayContaining(isolated));
+    for (const id of [...agents, 'unknown-agent']) {
+      if (runtimeOwnsWriteGate(id) || runtimeCarriesConnectors(id)) {
+        expect(isolated, `${id} is trusted to ask, but Rust does not isolate it`).toContain(id);
       }
     }
   });

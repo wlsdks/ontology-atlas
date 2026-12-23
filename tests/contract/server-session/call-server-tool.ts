@@ -20,8 +20,10 @@ export interface ServerToolCall {
 }
 
 export interface ServerSessionOptions {
-  /** The code folder, when the vault sits inside a repository; the vault itself by default. */
-  repoRoot?: string;
+  /** The code folder the launcher names: the vault itself by default, `null` to name none, as a client config that gives only the vault does. */
+  repoRoot?: string | null;
+  /** The folder the server starts in, which it searches for a repository when none is named; this checkout by default. */
+  startIn?: string;
   /** The name the client greets the server with. */
   clientName?: string;
 }
@@ -55,11 +57,14 @@ export async function callServerTools(
   calls: readonly ServerToolCall[],
   options: ServerSessionOptions = {},
 ): Promise<ServerToolAnswer[]> {
+  // `undefined` starts the server without the variable, even when this process has it.
+  const repoRoot = options.repoRoot === null ? undefined : (options.repoRoot ?? vault);
   const { responses } = await runServer({
     command: process.execPath,
     args: [join(process.cwd(), 'mcp', 'src', 'index.js')],
     timeoutMs: 60_000,
-    env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: options.repoRoot ?? vault },
+    cwd: options.startIn,
+    env: { ...process.env, OATLAS_VAULT: vault, OATLAS_REPO_ROOT: repoRoot },
     requests: [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: options.clientName ?? 'contract-test', version: '1' } } },
       { jsonrpc: '2.0', method: 'notifications/initialized' },

@@ -31,6 +31,11 @@
     { "path": "docs/data.json", "bytes": 9000, "offered": false, "rule": "format" },
     { "path": "docs/server.log", "bytes": 9000, "offered": false, "rule": "format" },
 
+    { "path": "target/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
+    { "path": "dist/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
+    { "path": "build/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
+    { "path": "out/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
+    { "path": "coverage/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
     { "path": "public/whitepaper.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
     { "path": "site/static/brochure.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
     { "path": "Output/report.pdf", "bytes": 9000, "offered": false, "rule": "folder" },
@@ -91,10 +96,10 @@
     { "path": "client secrets.xlsx", "bytes": 9000, "offered": false, "rule": "credential" },
     { "path": "db_password.txt", "bytes": 9000, "offered": false, "rule": "credential" },
     { "path": "docs/api_key.txt", "bytes": 9000, "offered": false, "rule": "credential" },
-    { "path": "id_rsa", "bytes": 9000, "offered": false, "rule": "credential" },
-    { "path": "id_ed25519", "bytes": 9000, "offered": false, "rule": "credential" },
-    { "path": "server.pem", "bytes": 9000, "offered": false, "rule": "credential" },
-    { "path": "store.p12", "bytes": 9000, "offered": false, "rule": "credential" },
+    { "path": "id_rsa.txt", "bytes": 9000, "offered": false, "rule": "credential" },
+    { "path": "id_ed25519.txt", "bytes": 9000, "offered": false, "rule": "credential" },
+    { "path": "server.pem.txt", "bytes": 9000, "offered": false, "rule": "credential" },
+    { "path": "store.p12.txt", "bytes": 9000, "offered": false, "rule": "credential" },
 
     { "path": "docs/placeholder.txt", "bytes": 63, "offered": false, "rule": "size" },
     { "path": "docs/empty.pdf", "bytes": 0, "offered": false, "rule": "size" }

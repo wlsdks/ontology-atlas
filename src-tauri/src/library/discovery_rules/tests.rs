@@ -59,3 +59,38 @@ fn the_shared_directory_table_holds_with_either_separator() {
         );
     }
 }
+
+/// Refused by the secret name itself: a format discovery does not know would refuse a bare
+/// `id_rsa` even with that name taken off the list.
+#[test]
+fn the_shared_table_refuses_password_key_and_hidden_files_by_their_names() {
+    let cases = discovery_cases();
+    let names_refused_by = |rule: &str| -> Vec<String> {
+        cases["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| row["rule"] == rule)
+            .map(|row| {
+                let path = row["path"].as_str().unwrap();
+                path.rsplit('/').next().unwrap().to_string()
+            })
+            .collect()
+    };
+    let secrets = names_refused_by("credential");
+    let hidden = names_refused_by("dotfile");
+    assert!(!secrets.is_empty() && !hidden.is_empty());
+    for name in secrets {
+        assert_eq!(
+            discovery_skip_reason(&name),
+            Some(SkipReason::SecretName),
+            "{name}"
+        );
+    }
+    for name in hidden {
+        assert!(
+            name.starts_with('.') && !discovery_accepts_file(&name),
+            "{name}"
+        );
+    }
+}

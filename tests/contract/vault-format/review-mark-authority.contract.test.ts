@@ -10,7 +10,10 @@ import { callServerTool } from '../server-session/call-server-tool';
  * enough, so the refusal lives on the call path. Direct file edits are covered by `reviewDigest`.
  */
 
-/** One tool call, asked of a real server over stdio; `text` is the whole answer as an agent reads it. */
+/**
+ * One tool call, asked of a real server over stdio; `text` is the whole answer as an agent reads it.
+ * A crash is an error too, so each refusal below is also read for its reason.
+ */
 async function callTool(vaultRoot: string, name: string, args: Record<string, unknown>) {
   const { isError, value } = await callServerTool(vaultRoot, name, args);
   return { isError, text: typeof value === 'string' ? value : JSON.stringify(value) };
@@ -76,6 +79,7 @@ describe('review marks — only a path that proves a person writes a human judgm
       frontmatter: { review_state: 'confirmed' },
     });
     expect(result.isError).toBe(true);
+    expect(result.text).toContain('states that a person judged this node');
     expect(read(vault, 'capabilities/open.md')).not.toContain('confirmed');
   });
 
@@ -86,6 +90,7 @@ describe('review marks — only a path that proves a person writes a human judgm
       frontmatter: { review_state: null },
     });
     expect(result.isError).toBe(true);
+    expect(result.text).toContain('a reservation is released by the person who made it');
     expect(read(vault, 'capabilities/reserved.md')).toContain('review_state: human_decides');
   });
 
@@ -130,6 +135,7 @@ describe('review marks — only a path that proves a person writes a human judgm
       overwrite: true,
     });
     expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/capabilities\/reserved carries .*reserved for a person/);
     // The casualty of a rename is still a write. Guarding only the operand left
     // the reserved document read, replaced, and its reservation gone with it.
     expect(read(vault, 'capabilities/reserved.md')).toBe(before);
@@ -144,6 +150,7 @@ describe('review marks — only a path that proves a person writes a human judgm
       confirm: true,
     });
     expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/capabilities\/reserved-referrer carries .*reserved for a person/);
     expect(read(vault, 'capabilities/reserved-referrer.md')).toBe(before);
     // All or nothing: the operation that was refused must not have half-landed.
     expect(() => read(vault, 'capabilities/open.md')).not.toThrow();

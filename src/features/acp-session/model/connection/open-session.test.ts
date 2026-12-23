@@ -79,6 +79,12 @@ describe('the permission gate raised on a new conversation', () => {
     expect(client.setMode.mock.calls).toEqual([['new', 'read-only']]);
   });
 
+  it('puts a resumed Codex conversation in read-only mode too, whatever mode it was left in', async () => {
+    const { client, opened } = open('codex-acp', null, { resumed: true });
+    expect(await opened).toMatchObject({ choices: { currentModeId: 'read-only' } });
+    expect(client.setMode.mock.calls).toEqual([['old', 'read-only']]);
+  });
+
   it('does not open when Codex refuses read-only mode, and says why', async () => {
     const refused = open('codex-acp', null, { gateTaken: false });
     await expect(refused.opened).rejects.toThrow('gate-mode-failed:read-only');

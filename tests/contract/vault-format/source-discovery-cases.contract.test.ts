@@ -6,6 +6,7 @@ import {
   discoveryAcceptsFile,
   discoveryExtension,
   discoveryOffersNote,
+  discoverySkipReason,
   discoveryVaultOwns,
 } from '../../e2e/source-discovery-rules';
 import offered from '../../../src-tauri/src/library/source_discovery/fixtures/offered-sources.json';
@@ -48,6 +49,17 @@ describe('the shared discovery table (tests/fixtures/source-discovery-cases.json
     for (const row of discoveryCases.files) {
       expect(offeredByTheRules(row), row.path).toBe(row.offered);
     }
+  });
+
+  const namesRefusedBy = (rule: string) =>
+    discoveryCases.files.filter((row) => row.rule === rule).map((row) => row.path.split('/').at(-1)!);
+
+  it('refuses password, key and hidden files by their names, not by a format it does not know', () => {
+    const [secrets, hidden] = [namesRefusedBy('credential'), namesRefusedBy('dotfile')];
+    expect(secrets).not.toEqual([]);
+    expect(hidden).not.toEqual([]);
+    for (const name of secrets) expect(discoverySkipReason(name), name).toBe('secretName');
+    for (const name of hidden) expect(name.startsWith('.') && !discoveryAcceptsFile(name), name).toBe(true);
   });
 
   it("offers none of the owner's three junk files", () => {
