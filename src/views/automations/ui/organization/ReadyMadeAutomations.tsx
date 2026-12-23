@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import type { ListedAutomation } from '@/shared/lib/automations/automation-listing';
 import { addReadyMadeAutomation, AUTOMATION_ALREADY_THERE } from '@/shared/lib/automations/tauri-automations';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { Button, useToast } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -39,7 +40,7 @@ export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
     setAdding(automation.name);
     setFailure(null);
     try {
-      await addReadyMadeAutomation(rootPath, automation.name, locale);
+      await withinAppWriteWindow(rootPath, () => addReadyMadeAutomation(rootPath, automation.name, locale));
       toast.show(t('added', { path: automation.path }), 'info');
       onAdded(automation.path);
     } catch (error) {
