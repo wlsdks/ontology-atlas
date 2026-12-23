@@ -5,6 +5,8 @@
  */
 interface AppWriteWindow {
   rootPath: string;
+  /** The one document written; null when the act may write any file of the folder. */
+  slug: string | null;
   startMs: number;
   /** Null while the writing goes on. */
   endMs: number | null;
@@ -15,9 +17,9 @@ const KEPT_WINDOWS = 64;
 
 const windows: AppWriteWindow[] = [];
 
-/** Opens a window for the folder and returns what closes it. */
-export function openAppWriteWindow(rootPath: string): () => void {
-  const opened: AppWriteWindow = { rootPath, startMs: Date.now(), endMs: null };
+/** Opens a window for the folder, or for the one document named, and returns what closes it. */
+export function openAppWriteWindow(rootPath: string, slug: string | null = null): () => void {
+  const opened: AppWriteWindow = { rootPath, slug, startMs: Date.now(), endMs: null };
   windows.push(opened);
   if (windows.length > KEPT_WINDOWS) {
     const oldestEnded = windows.findIndex((window) => window.endMs !== null);
@@ -28,8 +30,12 @@ export function openAppWriteWindow(rootPath: string): () => void {
   };
 }
 
-export async function withinAppWriteWindow<Answer>(rootPath: string, write: () => Promise<Answer>): Promise<Answer> {
-  const close = openAppWriteWindow(rootPath);
+export async function withinAppWriteWindow<Answer>(
+  rootPath: string,
+  write: () => Promise<Answer>,
+  slug: string | null = null,
+): Promise<Answer> {
+  const close = openAppWriteWindow(rootPath, slug);
   try {
     return await write();
   } finally {
@@ -37,10 +43,14 @@ export async function withinAppWriteWindow<Answer>(rootPath: string, write: () =
   }
 }
 
-/** Whether the app was writing in this folder at that moment. A moment nobody knows was not. */
-export function wroteInApp(rootPath: string, atMs: number | null | undefined): boolean {
+/**
+ * Whether the app was writing this document at that moment or, with no document named, anything in
+ * the folder. A moment nobody knows was not.
+ */
+export function wroteInApp(rootPath: string, atMs: number | null | undefined, slug: string | null = null): boolean {
   if (typeof atMs !== 'number') return false;
   const wholeMs = Math.floor(atMs);
   return windows.some((window) =>
-    window.rootPath === rootPath && wholeMs >= window.startMs && (window.endMs === null || wholeMs <= window.endMs));
+    window.rootPath === rootPath && (window.slug === null || window.slug === slug) &&
+    wholeMs >= window.startMs && (window.endMs === null || wholeMs <= window.endMs));
 }

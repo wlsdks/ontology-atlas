@@ -321,6 +321,47 @@ describe('VaultDiffToaster', () => {
     expect(lastMessage()).toBe('밖에서 바뀜: pay');
   });
 
+  it('uses up the mark of a file an open window covers, so the next outside edit of it is told', () => {
+    const marks = new Set(['organization/roles/lead']);
+    const show = (mtime: number) => localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      handle,
+      manifest: manifestWith([{ slug: 'organization/roles/lead', mtime }]),
+      consumeSelfWrittenSlugs: (changed: ReadonlySet<string>) => new Set([...changed].filter((slug) => marks.delete(slug))),
+    });
+    const handle = { rootPath: '/marked-inside-a-turn' };
+    show(1_000);
+    const { rerender } = render(<VaultDiffToaster />);
+    const close = openAppWriteWindow('/marked-inside-a-turn');
+    const during = Date.now();
+    close();
+    show(during);
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).not.toHaveBeenCalled();
+    show(during + 3_600_000);
+    rerender(<VaultDiffToaster />);
+    expect(lastMessage()).toBe('밖에서 바뀜: lead');
+  });
+
+  it('tells an outside edit of one document made while the app wrote another', () => {
+    const handle = { rootPath: '/one-document-written' };
+    const show = (mtime: number) => localVaultMocks.useLocalVault.mockReturnValue({
+      status: 'loaded',
+      handle,
+      manifest: manifestWith([{ slug: 'ruled', mtime }, { slug: 'other', mtime }]),
+      consumeSelfWrittenSlugs: () => new Set(),
+    });
+    show(1_000);
+    const { rerender } = render(<VaultDiffToaster />);
+    const close = openAppWriteWindow('/one-document-written', 'ruled');
+    const during = Date.now();
+    close();
+    show(during);
+    rerender(<VaultDiffToaster />);
+    expect(toastMocks.show).toHaveBeenCalledTimes(1);
+    expect(lastMessage()).toBe('밖에서 바뀜: other');
+  });
+
   it('consumes a self-write record once and keeps a later external edit of the same slug and other additions', () => {
     let suppressOwn = false;
     const consumeSelfWrittenSlugs = () => {
