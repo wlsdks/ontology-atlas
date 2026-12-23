@@ -13,9 +13,9 @@ const before = changesWith(rows, { branch: "main" });
 const HASH = "5f0c1d27".padEnd(40, "0");
 const OPENED = [{ path: "src/hook.ts", oldPath: null }];
 
-async function openForm(page: Page, commits: CommitAnswers, { changes = before, git = {} }: { changes?: typeof before; git?: GitAnswers } = {}): Promise<void> {
+async function openForm(page: Page, commits: CommitAnswers, { changes = before, git = {}, readMs }: { changes?: typeof before; git?: GitAnswers; readMs?: number } = {}): Promise<void> {
   await installGitBridge(page, { status: { ahead: 0 }, ...git });
-  await answerRepository(page, { changes: [changes], lines: PATHS.map((path) => linesLike("src/app.ts", path)) });
+  await answerRepository(page, { changes: [changes], readMs, lines: PATHS.map((path) => linesLike("src/app.ts", path)) });
   await answerCommits(page, commits);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
@@ -113,6 +113,34 @@ test("with nothing left the form goes, and what was committed stands over the pa
   await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
   await expect(page.getByTestId("git-commit-row").first()).toContainText("fix(shop): count refunds");
   await expect(page.getByRole("button", { name: "View commit" })).toBeFocused();
+});
+
+const fileRows = (page: Page) => page.getByTestId("git-file-row");
+
+test("the committed files leave the list from under the pointer, before the page says so", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: changesWith([rows[2]!], { branch: "main", head: HASH }) }] },
+    { readMs: 200 },
+  );
+  await tickOf(page, "src/c.ts").click();
+  await title(page).fill("fix(shop): count refunds");
+  await fileRows(page).nth(1).hover();
+  await title(page).press("Enter");
+  await expect(page.getByTestId("git-commit-made")).toContainText("Committed 2 files.");
+  expect(await fileRows(page).count()).toBe(1);
+  await expect(tickOf(page, "src/c.ts")).not.toBeChecked();
+});
+
+test("a list that went from under the pointer still shows what changes next", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
+  await title(page).fill("fix(shop): count refunds");
+  await fileRows(page).nth(1).hover();
+  await title(page).press("Enter");
+  await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
+  await nowAnswers(page, changesWith([{ ...rows[0]!, stamp: "edited again" }], { branch: "main", head: HASH }));
+  await comeToFront(page);
+  await expect(fileRows(page)).toHaveCount(1);
 });
 
 test("a refusal says its words beside the press and takes nothing away, also over a visit elsewhere", async ({ page }) => {

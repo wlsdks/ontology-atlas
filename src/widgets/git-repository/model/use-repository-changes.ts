@@ -13,8 +13,8 @@ const isInFront = () => document.visibilityState === "visible" && document.hasFo
 
 /**
  * The repository's changed files: read on arrival, on focus, on `refresh` after an act, and again on
- * the clock of `landRead` while the window is in front. `overList` holds back an answer that would move
- * the rows under a pointer until it leaves.
+ * the clock of `landRead` while the window is in front. An answer that would move the rows under a
+ * pointer waits until it leaves the list of `listRef`.
  */
 export function useRepositoryChanges(vaultPath: string) {
   const [read, setRead] = useArrivalMemory<ChangesRead>(`${vaultPath}:git-changes`, NOTHING_READ);
@@ -22,7 +22,10 @@ export function useRepositoryChanges(vaultPath: string) {
   const latest = useRef(read);
   /** Reads overlap and Git answers in any order: only the newest may land. */
   const asked = useRef(0);
+  const newest = useRef(Promise.resolve());
   const isOver = useRef(false);
+  /** A person's own press moved the rows and no read has shown it yet, whichever read comes to do so. */
+  const hasActed = useRef(false);
   const held = useRef<RepositoryRead | null>(null);
   const cancelNext = useRef<(() => void) | null>(null);
 
@@ -34,8 +37,7 @@ export function useRepositoryChanges(vaultPath: string) {
     [setRead],
   );
 
-  /** `afterAnAct` lands under the pointer too: the person's own press moved these rows. */
-  const refresh = useCallback(async (afterAnAct = false): Promise<void> => {
+  const ask = useCallback(async (): Promise<void> => {
     asked.current += 1;
     const mine = asked.current;
     cancelNext.current?.();
@@ -44,23 +46,33 @@ export function useRepositoryChanges(vaultPath: string) {
       const files = await gitRepositoryChanges(vaultPath);
       // Read with the files every time, so nothing here remembers a merge as ready.
       const answer = files && { ...files, stopped: files.operation === null ? null : await gitStopped(vaultPath) };
-      if (mine !== asked.current) return;
+      if (mine !== asked.current) return newest.current;
       if (answer) {
         next = landRead(latest.current, answer, Date.now());
         held.current = null;
-        if (isOver.current && !afterAnAct && next.shown && movesRows(latest.current.shown, next.shown)) {
+        if (isOver.current && !hasActed.current && next.shown && movesRows(latest.current.shown, next.shown)) {
           held.current = next.shown;
           next = { ...latest.current, nextInMs: next.nextInMs };
-        }
+        } else if (next.shown === answer) hasActed.current = false;
       }
     } catch (error) {
-      if (mine !== asked.current) return;
+      if (mine !== asked.current) return newest.current;
       reportWebviewError("unhandledrejection", error);
       next = landFailure(latest.current);
     }
     // Always a new object, so the clock below starts again after an answer that changed nothing.
     land({ ...next });
   }, [vaultPath, land]);
+
+  /**
+   * `afterAnAct` lands under the pointer too: the person's own press moved these rows. Settles once the
+   * newest read has landed, so what an act came to is never said beside older rows.
+   */
+  const refresh = useCallback((afterAnAct = false): Promise<void> => {
+    if (afterAnAct) hasActed.current = true;
+    newest.current = ask();
+    return newest.current;
+  }, [ask]);
 
   const readNow = useEffectEvent(() => void refresh());
   useEffect(() => {
@@ -75,6 +87,7 @@ export function useRepositoryChanges(vaultPath: string) {
       behind();
       // An answer still on its way belongs to a screen that is gone.
       asked.current += 1;
+      newest.current = Promise.resolve();
     };
   }, [vaultPath]);
 
@@ -96,16 +109,29 @@ export function useRepositoryChanges(vaultPath: string) {
   useEffect(() => agree("bar"), [known]);
   useEffect(() => agree("list"), [total]);
 
-  const overList = useCallback(
-    (over: boolean) => {
-      isOver.current = over;
-      const waiting = held.current;
-      if (over || !waiting) return;
-      held.current = null;
-      land({ ...landRead(latest.current, waiting, Date.now()), nextInMs: latest.current.nextInMs });
+  /** Set on the list itself. A list that goes from under the pointer sends no leave event, so its going counts as one. */
+  const listRef = useCallback(
+    (list: HTMLElement | null) => {
+      if (!list) return undefined;
+      const enter = () => void (isOver.current = true);
+      const leave = () => {
+        isOver.current = false;
+        const waiting = held.current;
+        if (!waiting) return;
+        held.current = null;
+        land({ ...landRead(latest.current, waiting, Date.now()), nextInMs: latest.current.nextInMs });
+      };
+      list.addEventListener("pointerenter", enter);
+      list.addEventListener("pointerleave", leave);
+      return () => {
+        list.removeEventListener("pointerenter", enter);
+        list.removeEventListener("pointerleave", leave);
+        isOver.current = false;
+        held.current = null;
+      };
     },
     [land],
   );
 
-  return { read, refresh, overList };
+  return { read, refresh, listRef };
 }

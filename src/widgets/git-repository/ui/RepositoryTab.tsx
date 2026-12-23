@@ -70,7 +70,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
 }) {
   const t = useTranslations("atlasGit");
   const format = useFormatter();
-  const { read, refresh, overList } = useRepositoryChanges(vaultPath);
+  const { read, refresh, listRef } = useRepositoryChanges(vaultPath);
   const { shown, notice } = read;
   const rows = useMemo(() => shown?.rows ?? [], [shown]);
   /** What Git was stopped in the middle of. Nothing is chosen or committed by file until that is over. */
@@ -454,7 +454,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
           {unsettled.some((row) => !hasMarks(row)) ? <ListNotice>{t("files.conflictNoActTerminal")}</ListNotice> : null}
           {shown && !isClean ? (
             <>
-              <div onPointerEnter={() => overList(true)} onPointerLeave={() => overList(false)}>
+              <div ref={listRef}>
                 {operation !== null ? (
                   stopped ? (
                     <StoppedFiles
