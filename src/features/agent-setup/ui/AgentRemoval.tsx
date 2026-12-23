@@ -108,7 +108,7 @@ function RemoveDialog({ open, held, onCancel, onConfirm }: { open: boolean; held
           <Button variant="ghost" size="md" data-testid="agent-setup-remove-cancel" onClick={onCancel}>
             {t('cancel')}
           </Button>
-          <Button variant="danger" size="md" data-testid="agent-setup-remove-confirmed" onClick={onConfirm}>
+          <Button variant="danger" size="md" data-confirm-step data-testid="agent-setup-remove-confirmed" onClick={onConfirm}>
             {t('confirm')}
           </Button>
         </DialogFooter>
