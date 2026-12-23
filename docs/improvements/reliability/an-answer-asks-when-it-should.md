@@ -18,7 +18,7 @@ answer to be read again, so the mark said nothing and people learned to pass ove
 
 An answer is marked when a source it cites changed or is gone, when a wiki page it links was written
 again, or when one line of a new or changed source holds a word of its question. Asking words such as
-*how long* or *며칠* do not count, and an English word counts in any of its endings. In a folder of
+*how long* do not count, in English or Korean, and an English word counts in any of its endings. In a folder of
 12 sources or more, a word that stands in more than nine in ten of them does not count either, as long
 as a rarer word of the question stands in a source the answer cites. A file words cannot judge (a PDF,
 a picture, another alphabet) marks the answer. No model is asked. A source's time is compared with the
@@ -52,8 +52,9 @@ only one they shared. A miss is worse than a mark too many, so the share is nine
 
 ## What it can miss, and when to go back
 
-**A source that says it in other words is not found.** *받은 돈은 앞으로 영업일 7일 안에 돌려준다*
-shares no word with *환불은 며칠 안에 끝나나요?*, and eight of the 43 lines are like it. A ninth shares
+**A source that says it in other words is not found.** *The money goes back within
+7 working days* shares no word with *How long does a refund take?*, in English or in Korean, and
+eight of the 43 lines are like it. A ninth shares
 only the word nearly every file of its folder has. In a folder about one subject four to six in
 ten unrelated files still mark an answer, so the mark says that a source came in, never that the answer is
 wrong. After a folder is copied its files have new times, and an edit within a minute of the copy to a
