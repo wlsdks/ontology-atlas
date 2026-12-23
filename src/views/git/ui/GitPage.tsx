@@ -9,7 +9,7 @@ import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount } from "@/widgets/git-repository";
+import { refreshChangedFileCount, RepositoryTab, useIsRemoteAhead, useKnownChangedFileCount, type RepositoryTabHandle } from "@/widgets/git-repository";
 
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
 import { useConnectRemote } from "../model/use-connect-remote";
@@ -43,7 +43,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { vaultPath, reading, pickAnother } = useOpenFolder();
   const { tab: addressed, selectTab } = useGitTab(search, vaultPath);
   const { gitInstalled, probeGit } = useGitProbe(vaultPath);
-  const { state, unreadable, refresh } = useRepositoryState(vaultPath, failureLookup);
+  const { state, unreadable, readState, refresh } = useRepositoryState(vaultPath, failureLookup);
   const changedFiles = useKnownChangedFileCount(vaultPath);
 
   const status = state?.status ?? null;
@@ -52,11 +52,19 @@ export function GitPage({ search }: { search: GitSearch }) {
     if (vaultPath) void refreshChangedFileCount(vaultPath);
     return refresh();
   }, [vaultPath, refresh]);
-  const [barActs, setBarActs] = useState(0);
+  /** Read for the bar beside the files of the first tab, which shows both at once. */
+  const readBar = useCallback(() => {
+    if (vaultPath) void refreshChangedFileCount(vaultPath);
+    return readState();
+  }, [vaultPath, readState]);
+  const repositoryTab = useRef<RepositoryTabHandle | null>(null);
   const refreshAfterAct = useCallback(async () => {
-    setBarActs((before) => before + 1);
-    return refreshAll();
-  }, [refreshAll]);
+    const reading = readBar();
+    if (repositoryTab.current) await repositoryTab.current.readWith(reading);
+    const read = await reading;
+    read.land();
+    return read.now;
+  }, [readBar]);
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
@@ -223,7 +231,7 @@ export function GitPage({ search }: { search: GitSearch }) {
               unreadable={unreadableStage}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} barActs={barActs} onActed={onActedInTab} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} status={status} ref={repositoryTab} readBar={readBar} onActed={forget} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

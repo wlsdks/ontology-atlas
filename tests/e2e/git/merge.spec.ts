@@ -196,6 +196,48 @@ test("a file fixed in an editor is read again by itself, and only Git's fresh an
   await expect(place(page)).toHaveCount(0);
 });
 
+test.describe("the bar and the list leave a merge at once, however long the bar's read takes", () => {
+  const settled = () => onlyOf("all settled", PAGE);
+  const ends: [string, () => Parameters<typeof openStopped>[1], (page: Page) => Promise<void>, string, string][] = [
+    ["finished", () => ({ stopped: settled(), finishes: { answer: finishComesTo("all settled") } }), (page) => finish(page).click(), "git-commit-made", "Merge finished."],
+    [
+      "aborted",
+      () => ({ stopped: settled(), asks: abortAsks("an edit on top of the merge"), aborts: abortComesTo("an edit on top of the merge") }),
+      async (page) => {
+        await abort(page).click();
+        await question(page).getByTestId("git-abort-confirm").click();
+      },
+      "git-merge-aborted",
+      "Merge aborted.",
+    ],
+  ];
+  for (const [name, answers, end, place, words] of ends) {
+    test(name, async ({ page }) => {
+      await openStopped(page, answers());
+      await expect(page.getByTestId("git-bar")).toContainText("Merge not finished");
+      await page.evaluate(() => {
+        const { __TAURI_INTERNALS__: internals } = window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } };
+        const answer = internals.invoke.bind(internals);
+        internals.invoke = async (command, args) => {
+          if (command === "git_status") await new Promise((resolve) => setTimeout(resolve, 600));
+          return answer(command, args);
+        };
+        const seen = new Set<string>();
+        (window as unknown as { __seen: Set<string> }).__seen = seen;
+        const look = () => {
+          const bar = document.querySelector('[data-testid="git-bar"]')?.textContent?.includes("Merge not finished") ? "bar merges" : "bar is done";
+          seen.add(`${bar}, ${document.querySelector('[data-testid="git-conflict-row"]') ? "list merges" : "list is done"}`);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await end(page);
+      await expect(page.getByTestId(place)).toContainText(words);
+      expect(await page.evaluate(() => [...(window as unknown as { __seen: Set<string> }).__seen])).toEqual(["bar merges, list merges", "bar is done, list is done"]);
+    });
+  }
+});
+
 test.describe("Finish that makes no commit says why beside the press, and the merge stands", () => {
   const cases: [string, NonNullable<MergeAnswers["finishes"]>, string[]][] = [
     ["a hook refuses", { answer: commitAnswer("refused by a hook", { output: ["the subject is too long"] }) }, ["the subject is too long"]],

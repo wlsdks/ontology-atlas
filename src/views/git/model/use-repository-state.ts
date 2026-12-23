@@ -21,11 +21,22 @@ function unlessItFails<T>(read: Promise<T>): Promise<T | undefined> {
   });
 }
 
+/** Both reads start at once: together they take as long as the slower one. */
 async function readRepositoryState(vaultPath: string): Promise<RepositoryState | null> {
+  const lastFetch = gitLastFetch(vaultPath);
+  // Outside a repository it has nothing to answer from, and the status says so.
+  // eslint-disable-next-line no-restricted-syntax -- awaited below where it counts; this only keeps a refusal nobody waits for out of the log
+  lastFetch.catch(() => {});
   const status = await gitStatus(vaultPath);
   if (!status) return null;
-  const lastFetchMs = status.upstream ? await unlessItFails(gitLastFetch(vaultPath)) : null;
+  const lastFetchMs = status.upstream ? await unlessItFails(lastFetch) : null;
   return { status, lastFetchMs, readAtMs: Date.now() };
+}
+
+/** What a read came to, not on the screen before `land`: the files beside it may still be on their way. */
+interface StateRead {
+  now: RepositoryState | null;
+  land: () => void;
 }
 
 /**
@@ -36,37 +47,47 @@ async function readRepositoryState(vaultPath: string): Promise<RepositoryState |
 export function useRepositoryState(vaultPath: string | null, failureLookup: FailureLookup) {
   const [state, remember] = useArrivalMemory<RepositoryState | null>(vaultPath && `${vaultPath}:git-state`, null);
   const [unreadable, setUnreadable] = useState<string | null>(null);
-  /** Reads overlap and Git answers in any order: only the newest may land. */
   const asked = useRef(0);
+  /** Reads overlap and Git answers in any order: none lands over one that was asked later. */
+  const landed = useRef(0);
 
-  const refresh = useCallback((): Promise<RepositoryState | null> => {
-    if (!vaultPath) return Promise.resolve(null);
+  const readState = useCallback((): Promise<StateRead> => {
+    if (!vaultPath) return Promise.resolve({ now: null, land: () => {} });
     asked.current += 1;
     const mine = asked.current;
+    const landing = (show: () => void) => () => {
+      if (mine < landed.current) return;
+      landed.current = mine;
+      show();
+    };
     return readRepositoryState(vaultPath).then(
-      (next) => {
-        if (mine === asked.current) {
+      (now) => ({
+        now,
+        land: landing(() => {
           setUnreadable(null);
-          if (next) remember(next);
-        }
-        return next;
-      },
-      (error: unknown) => {
-        if (mine === asked.current) setUnreadable(gitErrorMessage(error, failureLookup));
-        return null;
-      },
+          if (now) remember(now);
+        }),
+      }),
+      (error: unknown) => ({ now: null, land: landing(() => setUnreadable(gitErrorMessage(error, failureLookup))) }),
     );
   }, [vaultPath, remember, failureLookup]);
+  const refresh = useCallback(async (): Promise<RepositoryState | null> => {
+    const { now, land } = await readState();
+    land();
+    return now;
+  }, [readState]);
 
   const read = useEffectEvent(() => void refresh());
   useEffect(() => {
+    // A read of another folder that is still on its way belongs to a screen that is gone.
+    landed.current = asked.current + 1;
     read();
     const again = () => read();
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [vaultPath]);
 
-  return { state, unreadable, refresh };
+  return { state, unreadable, readState, refresh };
 }
 
 /** Whether a push from Atlas leaves out this repository's pre-push hook. Asked only where Push can act. */
