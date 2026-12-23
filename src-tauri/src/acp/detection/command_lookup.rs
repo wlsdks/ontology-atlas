@@ -129,9 +129,31 @@ pub(crate) fn candidate_bin_dirs(
     }
     if let Some(bin) = managed_node_bin {
         push(bin.to_path_buf(), &mut dirs);
+        lead_with_a_usable_node(&mut dirs, probe);
     }
 
     dirs
+}
+
+/// npm, npx and what they start run the first `node` of the search path. When that one does not
+/// count, a Node.js older than the agents run on say, the folder of the first one that does moves
+/// in front of it, and nothing else moves.
+fn lead_with_a_usable_node(dirs: &mut Vec<PathBuf>, probe: &FsProbe<'_>) {
+    let node = crate::acp::install::node::NODE_FILE;
+    let Some(usable) = dirs
+        .iter()
+        .position(|dir| (probe.is_executable)(&dir.join(node)))
+    else {
+        return;
+    };
+    let refused = dirs
+        .iter()
+        .take(usable)
+        .position(|dir| (probe.list_dir)(dir).iter().any(|name| name == node));
+    if let Some(refused) = refused {
+        let dir = dirs.remove(usable);
+        dirs.insert(refused, dir);
+    }
 }
 
 /// `None` when not found; a guessed path fails later with an unreadable error.

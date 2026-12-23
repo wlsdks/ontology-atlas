@@ -323,7 +323,8 @@ export function useAgentSetup(
   const removeError = useRemoveError(runtimeId);
   useEffect(() => () => forgetRefusal(runtimeId), [runtimeId]);
   const remove = useCallback(async () => {
-    const before = phase;
+    /* A refusal is the last thing said; the plan still holds why an install failed. */
+    const before: SetupPhase = phase.kind === 'failed' && plan && installs(plan) ? { kind: 'offer' } : phase;
     const signInWent = plan !== null && plan.facts.removes.signIn !== 'none';
     /* Remove ends a sign-in that waits, and that ending is not one to report. */
     const signInAttempt = attempt.current;

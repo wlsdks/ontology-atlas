@@ -3,6 +3,7 @@
     "title": "Set up Claude and it answers here",
     "factFound": "{thing}: on this computer",
     "factMissing": "{thing}: not yet",
+    "factUpdate": "{thing}: needs a security update",
     "things": {
       "program": "Claude Code",
       "runtime": "Node.js (runs Claude Code)",
@@ -61,11 +62,27 @@
     "stop": "Cancel sign-in"
   },
   "error": {
-    "hashMismatch": "The Node.js download did not match the published file, so Atlas deleted it. Nothing was installed. Try again.",
-    "network": "The download stopped when the connection dropped. Nothing was installed. Try again when you are online.",
-    "offline": "This computer is offline. Setting up Claude downloads about {size}. Try again when you are online.",
-    "disk": "Setting up needs {size}, and {free} is free on this disk. Free some space, then try again.",
-    "installFailed": "Claude could not be set up. Press Try again.",
+    "servers": {
+      "nodejs": "nodejs.org",
+      "npm": "your npm registry"
+    },
+    "offline": "Atlas could not reach {server}, so nothing new was installed. Check that this computer is online, and on your VPN if that server needs one.",
+    "dropped": "The connection to {server} broke off during the download, so nothing new was installed. Move to a steadier connection first.",
+    "timedOut": "The download from {server} took too long and was ended, so nothing new was installed. Move to a faster connection first.",
+    "refusedSignIn": "A sign-in is needed on {server} (HTTP {status}), so nothing new was installed. Run npm login in your terminal first.",
+    "refusedNotAllowed": "The download was refused by {server} (HTTP {status}), so nothing new was installed. Ask whoever manages your network or that server to allow it.",
+    "refusedBusy": "There is a problem on {server} itself (HTTP {status}), so nothing new was installed. Give it a few minutes.",
+    "notFound": "The version Atlas installs is not on {server}, so nothing new was installed. Ask whoever manages that server to add it.",
+    "certificate": "The secure connection to {server} could not be verified, so nothing new was installed. Ask whoever manages your network which certificate this computer needs.",
+    "proxy": "The proxy this computer uses did not let the download from {server} through, so nothing new was installed. Check the proxy's address and sign-in.",
+    "hashMismatch": "The download from {server} did not match the published file, so it was deleted and nothing new was installed. Use another network: something on this one may change downloads.",
+    "disk": "Setting up needs {size}, and the disk with Atlas's folder has {free} free. Nothing was installed. Free some space on it first.",
+    "diskNpmCache": "The connector needs {size}, and the disk with npm's cache has {free} free. Nothing was installed. Free some space on it first.",
+    "diskFull": "The disk filled up during the install, so Atlas removed what it had added. Free some space first.",
+    "noPermission": "A folder the install writes to is closed to your account, so nothing new was installed. Open Details to see which one, and give your account access to it.",
+    "programDoesNotStart": "Claude Code was installed but did not start, so Atlas removed it again. Check whether security software, or npm's ignore-scripts setting, blocks it.",
+    "nodeDoesNotStart": "Node.js was installed but did not start, so Atlas removed it again. Check whether security software on this computer blocks it.",
+    "installFailed": "Claude could not be set up, and nothing new was installed. Open Details to see what stopped it.",
     "unsupported": "Atlas cannot set up Claude on this kind of computer yet. Other ways to answer still work.",
     "tryAgain": "Try again"
   },
@@ -99,6 +116,7 @@
     "failedFiles": "The sign-in was deleted and open chats have ended, but some files are still on this computer. Try again.",
     "failedChat": "One open chat did not stop, so Remove could not finish. Your other open chats may have ended. Try again.",
     "doneNode": "Node.js stayed, because another agent uses it.",
+    "doneNodeInUse": "Part of Node.js stayed, because a program still runs on it. Once that program ends, you can remove it here.",
     "doneOwn": "Claude still answers here with the Claude Code you installed yourself.",
     "bodyPrograms": "Deletes Atlas's own Claude Code and Node.js. Open chats end.",
     "staysPrograms": "Your past chats stay. So does a Claude Code you installed yourself.",

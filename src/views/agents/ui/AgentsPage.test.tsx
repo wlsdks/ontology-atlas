@@ -236,11 +236,11 @@ describe('chat agents tab', () => {
   const claudePlan = (steps: 'signIn' | 'none') => ({
     runtimeId: 'claude-acp',
     facts: {
-      program: true, runtime: true, signIn: steps === 'none' ? 'app' : 'signed-out', atlasInstalled: true,
+      program: true, runtime: 'found', signIn: steps === 'none' ? 'app' : 'signed-out', atlasInstalled: true,
       removes: { program: true, node: true, signIn: 'app' }, pastChats: false,
     },
     steps: steps === 'none' ? [] : [{ kind: 'sign-in', version: null, size: null, commands: ['claude auth login'] }],
-    downloadBytes: 0, diskBytes: 0, running: false, signingIn: false,
+    downloadBytes: 0, diskBytes: 0, running: false, signingIn: false, lastFailure: null,
   });
 
   it('with no answer about the sign-in, keeps Remove and puts Sign in beside Open chat', async () => {

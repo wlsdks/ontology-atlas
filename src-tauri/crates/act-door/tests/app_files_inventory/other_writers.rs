@@ -34,7 +34,7 @@ pub const PASSES_ON: [&str; 67] = [
     "confined_files::write_plan::apply_all_or_nothing",
     "confined_files::write_plan::apply_with_rollback",
     "ontology_atlas::acp::install::node::download_with_progress",
-    "ontology_atlas::acp::install::setup::commands::AppEffects::download",
+    "ontology_atlas::acp::install::setup::effects::AppEffects::download",
     "ontology_atlas::acp::isolation::link_credentials",
     "ontology_atlas::agent_setup::stable_copy::fill_temp",
     "ontology_atlas::agent_setup::stable_copy::replace",
@@ -75,7 +75,11 @@ pub const PASSES_ON: [&str; 67] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 26] = [
+pub const NO_APP_FILE: [(&str, &str); 27] = [
+    (
+        "ontology_atlas::acp::install::node::older::a_program_runs_from",
+        "nothing: Windows refuses to open a running program for writing, and that is the question",
+    ),
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",

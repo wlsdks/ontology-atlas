@@ -4,6 +4,9 @@
 )]
 use crate::acp::clearing::{NotCleared, Users, Why, once_nothing_runs};
 use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
+use crate::acp::install::answers::AgentPrograms;
+use crate::acp::install::failure::InstallError;
+use crate::acp::install::setup::commands as setup;
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -19,8 +22,9 @@ pub(crate) fn acp_detect_runtimes(
     probe_login: Option<bool>,
 ) -> Vec<acp::detection::AcpRuntimeStatus> {
     crate::blocking::in_place(|| {
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let programs = AgentPrograms::here();
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let skip = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
@@ -175,7 +179,7 @@ pub(crate) fn acp_install_node(
     app: tauri::AppHandle,
     runtime_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
-    crate::blocking::in_place(|| {
+    crate::blocking::in_place_to_the_end(|| {
         let app_data = app
             .path()
             .app_data_dir()
@@ -183,15 +187,12 @@ pub(crate) fn acp_install_node(
         let reporter = |stage: &'static str, received: Option<u64>, total: Option<u64>| {
             emit_install_progress(&app, &runtime_id, "node", stage, received, total, None);
         };
-        acp::install::setup::commands::run_doctor_node_install(
-            &app,
-            &runtime_id,
-            &app_data,
-            &reporter,
-        )
-        .inspect_err(|_| {
-            emit_install_progress(&app, &runtime_id, "node", "failed", None, None, None);
-        })?;
+        setup::run_doctor_node_install(&app, &runtime_id, &app_data, &reporter).map_err(
+            |failure| {
+                emit_install_progress(&app, &runtime_id, "node", "failed", None, None, None);
+                failure.to_string()
+            },
+        )?;
         emit_install_progress(
             &app,
             &runtime_id,
@@ -204,7 +205,7 @@ pub(crate) fn acp_install_node(
         let after = doctor_context(&app, &runtime_id)?;
         emit_install_progress(&app, &runtime_id, "node", "done", None, None, None);
         Ok(doctor::diagnose(&after.borrow()))
-    })
+    })?
 }
 
 /// The screen shows the raw command before the press; `None` leaves only the guide link.
@@ -222,18 +223,17 @@ pub(crate) fn acp_install_cli(
     app: tauri::AppHandle,
     runtime_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
-    crate::blocking::in_place(|| {
+    crate::blocking::in_place_to_the_end(|| {
         let package = acp::install::cli::installable_package(&runtime_id)
             .ok_or_else(|| format!("not-installable:{runtime_id}"))?;
         let app_data = app
             .path()
             .app_data_dir()
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        let prefix = acp::install::cli::managed_cli_prefix(&app_data);
-        std::fs::create_dir_all(&prefix).map_err(|err| format!("prefix-failed:{err}"))?;
 
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let programs = AgentPrograms::here();
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
             list_dir: &list_dir,
@@ -253,6 +253,7 @@ pub(crate) fn acp_install_cli(
         // Never by name: a GUI app's PATH differs from the shell's.
         let npm = acp::detection::command_lookup::resolve_command("npm", &dirs, &probe)
             .ok_or_else(|| "npm-missing".to_string())?;
+        acp::install::node::rely_on(&app_data, &npm);
         let child_path = std::env::join_paths(dirs.iter())
             .map_or_default(|joined| joined.to_string_lossy().to_string());
 
@@ -278,10 +279,10 @@ pub(crate) fn acp_install_cli(
             );
         };
         if let Err(failure) =
-            acp::install::setup::commands::run_doctor_install(&app, &runtime_id, command, &line)
+            setup::run_doctor_install(&app, &runtime_id, &app_data, command, &line)
         {
             emit_install_progress(&app, &runtime_id, "cli", "failed", None, None, None);
-            return Err(failure);
+            return Err(failure.to_string());
         }
 
         // Report re-verifying, then the verified value.
@@ -297,7 +298,7 @@ pub(crate) fn acp_install_cli(
         let after = doctor_context(&app, &runtime_id)?;
         emit_install_progress(&app, &runtime_id, "cli", "done", None, None, None);
         Ok(doctor::diagnose(&after.borrow()))
-    })
+    })?
 }
 
 /// Fetches the pinned npx adapter into npx's cache before a session starts, so the session
@@ -322,7 +323,9 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
     let Some(fetches) = app.try_state::<AdapterFetches>() else {
         return Ok(AdapterReadiness::NotApplicable);
     };
-    let (is_executable, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
+    let (_, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
+    let programs = AgentPrograms::here();
+    let is_executable = |path: &std::path::Path| programs.count(path);
     let skip_login = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
@@ -350,42 +353,51 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
     else {
         return Ok(AdapterReadiness::NotApplicable);
     };
+    acp::install::node::rely_on(&app_data, &launch.program);
     let plan = adapter::FetchPlan {
         runtime_id: runtime_id.to_string(),
         launch: launch.clone(),
         entry,
+        home: home.clone(),
         working_dir: app_data,
     };
     let reporter = app.clone();
     let recorder = fetches.inner().clone();
-    fetches.ensure(
-        runtime_id,
-        || {
-            adapter::CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
-                &launch,
-                home.as_deref(),
-            ))
-        },
-        move || {
-            let id = plan.runtime_id.as_str();
-            emit_install_progress(&reporter, id, "adapter", "downloading", None, None, None);
-            let on_spawn = |key| recorder.record_process(id, key);
-            let outcome = adapter::run_fetch(&plan, &on_spawn, &|bytes| {
-                emit_install_progress(
-                    &reporter,
-                    id,
-                    "adapter",
-                    "downloading",
-                    Some(bytes),
-                    None,
-                    None,
-                );
-            });
-            let stage = if outcome.is_ok() { "done" } else { "failed" };
-            emit_install_progress(&reporter, id, "adapter", stage, None, None, None);
-            outcome
-        },
-    )
+    fetches
+        .ensure(
+            runtime_id,
+            || {
+                adapter::CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
+                    &launch,
+                    home.as_deref(),
+                ))
+            },
+            move || {
+                let id = plan.runtime_id.as_str();
+                emit_install_progress(&reporter, id, "adapter", "downloading", None, None, None);
+                let on_spawn = |key| recorder.record_process(id, key);
+                let outcome = adapter::run_fetch(&plan, &on_spawn, &|bytes| {
+                    emit_install_progress(
+                        &reporter,
+                        id,
+                        "adapter",
+                        "downloading",
+                        Some(bytes),
+                        None,
+                        None,
+                    );
+                });
+                let stage = if outcome.is_ok() { "done" } else { "failed" };
+                emit_install_progress(&reporter, id, "adapter", stage, None, None, None);
+                outcome
+            },
+        )
+        .map_err(|InstallError { reason, detail }| {
+            let said = detail.unwrap_or_else(|| format!("{reason:?}"));
+            // One line: the chat's Details quotes the code and what follows it.
+            let lines: Vec<&str> = said.lines().take(2).collect();
+            format!("adapter-fetch-failed:{}", lines.join(" · "))
+        })
 }
 
 /// Returns facts per step; the screen writes the sentences.
@@ -499,7 +511,9 @@ impl OwnedDoctorContext {
 }
 
 fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDoctorContext, String> {
-    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let programs = AgentPrograms::here();
+    let is_executable = |path: &std::path::Path| programs.count(path);
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
         list_dir: &list_dir,

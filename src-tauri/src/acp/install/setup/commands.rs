@@ -6,26 +6,26 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use tauri::Manager;
 
+use super::effects::{AppEffects, run_for_job};
+use super::jobs::SetupJobs;
 use super::remove::Removed;
-use super::run::{Effects, Progress, run_plan};
+use super::run::{Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
 use crate::acp::clearing::{NotCleared, Users, Why, once_nothing_runs};
 use crate::acp::detection::command_lookup::FsProbe;
-use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
+use crate::acp::install::answers::AgentPrograms;
+use crate::acp::install::cli::AgentPackage;
+use crate::acp::install::failure::{InstallError, Program, Reason};
+use crate::acp::install::node::{NodeProgress, ensure_managed_node};
 use crate::acp::isolation::{ClaudeFolder, CurrentLogin};
-use crate::acp::session::agent_process::read_bounded_line;
-use crate::child_process::process_key::ProcessKey;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,9 +49,16 @@ pub(crate) struct PlanView {
     running: bool,
     /// A browser sign-in for this runtime waits for the person.
     signing_in: bool,
+    /// Why the last Install ended, if it failed and none has started since.
+    last_failure: Option<InstallError>,
 }
 
-fn plan_view(plan: &Plan, running: bool, signing_in: bool) -> PlanView {
+pub(crate) fn plan_view(
+    plan: &Plan,
+    running: bool,
+    signing_in: bool,
+    last_failure: Option<InstallError>,
+) -> PlanView {
     PlanView {
         runtime_id: plan.runtime_id.clone(),
         facts: plan.facts,
@@ -69,130 +76,7 @@ fn plan_view(plan: &Plan, running: bool, signing_in: bool) -> PlanView {
         disk_bytes: plan.disk_bytes(),
         running,
         signing_in,
-    }
-}
-
-/// One Install in flight per runtime: a second press, from another window too, waits on it. None
-/// starts while a removal deletes what one would add.
-#[derive(Default)]
-pub(crate) struct SetupJobs {
-    state: Mutex<Jobs>,
-    removal_over: Condvar,
-}
-
-#[derive(Default)]
-struct Jobs {
-    running: HashMap<String, Arc<SetupJob>>,
-    removing: bool,
-}
-
-/// No Install runs or starts until this drops.
-#[must_use]
-pub(crate) struct NoInstall<'a>(&'a SetupJobs);
-
-impl Drop for NoInstall<'_> {
-    fn drop(&mut self) {
-        self.0.jobs().removing = false;
-        self.0.removal_over.notify_all();
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct SetupJob {
-    stop: AtomicBool,
-    /// The process running now, so Stop can end it.
-    process: Mutex<Option<ProcessKey>>,
-    outcome: Mutex<Option<Result<(), String>>>,
-    finished: Condvar,
-}
-
-impl SetupJob {
-    fn wait(&self) -> Result<(), String> {
-        let mut slot = self.outcome.lock().unwrap_or_else(PoisonError::into_inner);
-        loop {
-            if let Some(outcome) = slot.as_ref() {
-                return outcome.clone();
-            }
-            slot = self
-                .finished
-                .wait(slot)
-                .unwrap_or_else(PoisonError::into_inner);
-        }
-    }
-
-    fn stop(&self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(key) = *self.process.lock().unwrap_or_else(PoisonError::into_inner) {
-            let _ = acp::session::agent_process::terminate_tree(key);
-        }
-    }
-}
-
-impl SetupJobs {
-    fn jobs(&self) -> MutexGuard<'_, Jobs> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn once_nothing_is_removed(&self) -> MutexGuard<'_, Jobs> {
-        self.removal_over
-            .wait_while(self.jobs(), |jobs| jobs.removing)
-            .unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Refuses with the runtime of an Install in flight: whichever it is, it may be adding the
-    /// Node.js a removal would take.
-    pub(crate) fn hold_for_removal(&self) -> Result<NoInstall<'_>, String> {
-        let mut jobs = self.once_nothing_is_removed();
-        if let Some(runtime_id) = jobs.running.keys().min() {
-            return Err(runtime_id.clone());
-        }
-        jobs.removing = true;
-        Ok(NoInstall(self))
-    }
-
-    fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
-        self.jobs().running.get(runtime_id).cloned()
-    }
-
-    /// Registers a new job, or hands back the one another press registered first.
-    fn claim(&self, runtime_id: &str) -> (Arc<SetupJob>, bool) {
-        let mut jobs = self.once_nothing_is_removed();
-        if let Some(job) = jobs.running.get(runtime_id) {
-            return (Arc::clone(job), false);
-        }
-        let job = Arc::new(SetupJob::default());
-        jobs.running
-            .insert(runtime_id.to_string(), Arc::clone(&job));
-        (job, true)
-    }
-
-    /// Runs `install` as this runtime's job, so Stop, quit and a removal know of it; a press while
-    /// another runs waits for that one's outcome.
-    pub(crate) fn run(
-        &self,
-        runtime_id: &str,
-        install: impl FnOnce(&Arc<SetupJob>) -> Result<(), String>,
-    ) -> Result<(), String> {
-        let (job, owner) = self.claim(runtime_id);
-        if !owner {
-            return job.wait();
-        }
-        let outcome = install(&job);
-        self.finish(runtime_id, &job, outcome.clone());
-        outcome
-    }
-
-    fn finish(&self, runtime_id: &str, job: &SetupJob, outcome: Result<(), String>) {
-        self.jobs().running.remove(runtime_id);
-        *job.outcome.lock().unwrap_or_else(PoisonError::into_inner) = Some(outcome);
-        job.finished.notify_all();
-    }
-
-    /// The app is exiting: every Install stops, and its run removes what it added.
-    pub(crate) fn stop_all(&self) {
-        for job in self.jobs().running.values() {
-            job.stop();
-        }
+        last_failure,
     }
 }
 
@@ -200,11 +84,11 @@ fn home_dir() -> Option<PathBuf> {
     crate::home::home_folder()
 }
 
-fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, String> {
+fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, InstallError> {
     let app_data = app
         .path()
         .app_data_dir()
-        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+        .map_err(|err| InstallError::failed(format!("app-data-dir-unavailable:{err}")))?;
     read_plan(
         runtime_id,
         &app_data,
@@ -220,8 +104,8 @@ fn read_plan(
     app_data: &Path,
     home: Option<&Path>,
     path_env: Option<&OsStr>,
-) -> Result<Plan, String> {
-    with_real_probe(|probe| {
+) -> Result<Plan, InstallError> {
+    with_real_probe(home, path_env, |probe| {
         let sign_in = |cli: &Path, path_env: &str| {
             let terminal = || {
                 let args = acp::detection::login_probe::login_probe_args(runtime_id)?;
@@ -247,8 +131,14 @@ fn read_plan(
     })
 }
 
-fn with_real_probe<T>(ask: impl FnOnce(&FsProbe<'_>) -> T) -> T {
-    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+fn with_real_probe<T>(
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+    ask: impl FnOnce(&FsProbe<'_>) -> T,
+) -> T {
+    let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let programs = AgentPrograms::new(home, path_env);
+    let is_executable = |path: &Path| programs.count(path);
     let probe = FsProbe {
         is_executable: &is_executable,
         list_dir: &list_dir,
@@ -263,38 +153,43 @@ fn with_real_probe<T>(ask: impl FnOnce(&FsProbe<'_>) -> T) -> T {
 pub(crate) fn acp_setup_plan(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<PlanView, String> {
+) -> Result<PlanView, InstallError> {
     crate::blocking::in_place(|| {
-        let running = app
-            .try_state::<SetupJobs>()
-            .is_some_and(|jobs| jobs.running(&runtime_id).is_some());
+        let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+        // Before the plan: a run that ends in between must not leave an old plan beside "not running".
+        let running = jobs.running(&runtime_id).is_some();
         let plan = plan_for(&app, &runtime_id)?;
+        if plan.install_steps().next().is_none() {
+            jobs.forget_failure(&runtime_id);
+        }
         let signing_in =
             acp::isolation::sign_in_is_running(&agent_folder(&plan.app_data, &runtime_id));
-        Ok(plan_view(&plan, running, signing_in))
+        let last_failure = jobs.last_failure(&runtime_id);
+        Ok(plan_view(&plan, running, signing_in, last_failure))
     })
 }
 
 /// Only on the Install press, with the lines the sheet showed. Waits until the run ends; a closed
-/// dock does not end it.
+/// dock does not end it, and a quit waits for it to take away what it added.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_run(
     app: tauri::AppHandle,
     runtime_id: String,
     shown: Vec<String>,
-) -> Result<(), String> {
-    crate::blocking::in_place(|| {
-        let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-        jobs.run(&runtime_id, |job| {
+) -> Result<(), InstallError> {
+    let install = || {
+        let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+        jobs.run_or_join(&runtime_id, |job| {
             // Read inside the job: a removal that just ended changed what is here.
             let plan = plan_for(&app, &runtime_id)?;
             if plan.shown() != shown {
-                return Err("plan-changed".to_string());
+                return Err(Reason::PlanChanged.into());
             }
             let effects = AppEffects {
                 app: app.clone(),
                 job: Arc::clone(job),
                 home: home_dir(),
+                programs: AgentPrograms::here(),
             };
             let report = |progress: Progress| {
                 acp::runtime::emit_setup_progress(
@@ -313,7 +208,8 @@ pub(crate) fn acp_setup_run(
             );
             outcome
         })
-    })
+    };
+    crate::blocking::in_place_to_the_end(install).unwrap_or_else(|_| Err(Reason::Stopped.into()))
 }
 
 fn agent_folder(app_data: &Path, runtime_id: &str) -> PathBuf {
@@ -392,7 +288,7 @@ fn folder_signed_in(
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
         return Err("unsupported".to_string());
     }
-    with_real_probe(|probe| {
+    with_real_probe(home, path_env, |probe| {
         let dirs = acp::detection::command_lookup::candidate_bin_dirs(
             home,
             path_env,
@@ -437,16 +333,17 @@ pub(crate) fn acp_setup_remove(
         let app_data = app.path().app_data_dir().map_err(|err| Why::Failed {
             detail: format!("app-data-dir-unavailable:{err}"),
         })?;
-        let (node_kept_for, chats_ended) = once_nothing_runs(
+        let (home, path_env) = (home_dir(), std::env::var_os("PATH"));
+        let (node_kept, chats_ended) = once_nothing_runs(
             Users::of(&app),
             &runtime_id,
             &agent_folder(&app_data, &runtime_id),
             || {
-                with_real_probe(|probe| {
+                with_real_probe(home.as_deref(), path_env.as_deref(), |probe| {
                     super::remove::remove_setup(
                         &runtime_id,
-                        home_dir().as_deref(),
-                        std::env::var_os("PATH").as_deref(),
+                        home.as_deref(),
+                        path_env.as_deref(),
                         &app_data,
                         probe,
                         acp::isolation::PASSWORD_DIALOG_TIME,
@@ -454,267 +351,78 @@ pub(crate) fn acp_setup_remove(
                 })
             },
         )?;
+        if let Some(jobs) = app.try_state::<SetupJobs>() {
+            jobs.forget_failure(&runtime_id);
+        }
         Ok(Removed {
-            node_kept_for,
+            node_kept,
             chats_ended,
         })
     })
 }
 
-/// Doctor's install of an agent program, run as Install runs its commands: with the time limit,
-/// and registered as this runtime's job, so the existing Stop (`acp_setup_stop`) and quit end it.
-/// A press while an Install of this runtime runs waits for that one instead.
+/// Check connection's install of an agent program, run as Install runs npm: registered as this
+/// runtime's job, so Stop (`acp_setup_stop`) and quit end it, and undone when it fails. A press
+/// while an Install of this runtime runs waits for that one instead.
 pub(crate) fn run_doctor_install(
     app: &tauri::AppHandle,
     runtime_id: &str,
+    app_data: &Path,
     command: Command,
     line: &dyn Fn(&str),
-) -> Result<(), String> {
-    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-    jobs.run(runtime_id, |job| {
-        run_install_command(command, job, &job.stop, COMMAND_DEADLINE, line)
+) -> Result<(), InstallError> {
+    let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+    jobs.run_or_join(runtime_id, |job| {
+        let package = AgentPackage::of(runtime_id, app_data).ok_or(Reason::Unsupported)?;
+        let run = || run_for_job(command, job, line).map_err(InstallError::npm);
+        let programs = AgentPrograms::here();
+        if programs.count(&package.program_path()) {
+            // npm keeps what it had when it cannot replace it.
+            return run();
+        }
+        let package = super::run::begin(package)?;
+        run()?;
+        let program = package.program_path();
+        if !programs.starts(&program) {
+            return Err(InstallError::from(Reason::DoesNotStart {
+                program: Program::Cli,
+            }));
+        }
+        super::run::finished(&package)?;
+        package.keep();
+        Ok(())
     })
 }
 
-/// Doctor's install of Node.js, registered and stopped as [`run_doctor_install`] is.
+/// Atlas's older Node.js copies go once its new one answers; the app's start asks too, for a copy
+/// a chat still ran on when the new one arrived.
+pub(crate) fn delete_replaced_node(app_data: &Path) {
+    if let Some(artifact) = &acp::install::node::MANAGED_NODE {
+        acp::install::node::older::delete_replaced(app_data, artifact, &|node| {
+            AgentPrograms::here().starts(node)
+        });
+    }
+}
+
+/// Check connection's install of Node.js, as this runtime's job for the same reasons.
 pub(crate) fn run_doctor_node_install(
     app: &tauri::AppHandle,
     runtime_id: &str,
     app_data: &Path,
-    report: acp::install::node::NodeProgress<'_>,
-) -> Result<(), String> {
-    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-    jobs.run(runtime_id, |job| {
-        acp::install::node::ensure_managed_node(app_data, &job.stop, report).map(|_| ())
+    report: NodeProgress<'_>,
+) -> Result<(), InstallError> {
+    let jobs = app.try_state::<SetupJobs>().ok_or(Reason::Unsupported)?;
+    jobs.run_or_join(runtime_id, |job| {
+        let unpack = |command: Command| run_for_job(command, job, &|_| {});
+        ensure_managed_node(app_data, &unpack, &job.stop, report)?;
+        delete_replaced_node(app_data);
+        Ok(())
     })
-}
-
-struct AppEffects {
-    app: tauri::AppHandle,
-    job: Arc<SetupJob>,
-    home: Option<PathBuf>,
-}
-
-/// npm's install was measured at 30-90 s; past this it is stuck.
-const COMMAND_DEADLINE: Duration = Duration::from_mins(20);
-const POLL: Duration = Duration::from_millis(200);
-/// A longer error line is skipped whole rather than held in memory.
-const MAX_ERROR_LINE_BYTES: usize = 4096;
-
-impl Effects for AppEffects {
-    fn online(&self, hosts: &[&str]) -> bool {
-        use std::net::ToSocketAddrs;
-        hosts.iter().any(|host| {
-            (*host, 443)
-                .to_socket_addrs()
-                .is_ok_and(|mut addresses| addresses.next().is_some())
-        })
-    }
-
-    fn free_space(&self, at: &Path) -> Option<u64> {
-        #[cfg(unix)]
-        {
-            let stat = rustix::fs::statvfs(at).ok()?;
-            Some(stat.f_bavail.saturating_mul(stat.f_frsize))
-        }
-        #[cfg(windows)]
-        {
-            crate::system_calls::windows::free_disk_space(at).ok()
-        }
-    }
-
-    fn download(
-        &self,
-        url: &str,
-        to: &Path,
-        total: u64,
-        stop: &AtomicBool,
-        received: &dyn Fn(u64),
-    ) -> Result<(), String> {
-        let report = |stage: &'static str, bytes: Option<u64>, _: Option<u64>| {
-            if stage == "downloading"
-                && let Some(bytes) = bytes
-            {
-                received(bytes);
-            }
-        };
-        acp::install::node::download_with_progress(
-            url,
-            to,
-            total,
-            Duration::from_mins(11),
-            stop,
-            &report,
-        )
-    }
-
-    fn run(&self, command: Command, stop: &AtomicBool, line: &dyn Fn(&str)) -> Result<(), String> {
-        run_install_command(command, &self.job, stop, COMMAND_DEADLINE, line)
-    }
-
-    fn fetch_connector(&self, plan: FetchPlan, stop: &AtomicBool) -> Result<(), String> {
-        let fetches = self
-            .app
-            .try_state::<AdapterFetches>()
-            .ok_or("unsupported")?
-            .inner()
-            .clone();
-        let recorder = fetches.clone();
-        let job = Arc::clone(&self.job);
-        let launch = plan.launch.clone();
-        let home = self.home.clone();
-        let runtime_id = plan.runtime_id.clone();
-        let outcome = fetches.ensure(
-            &runtime_id,
-            || {
-                CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
-                    &launch,
-                    home.as_deref(),
-                ))
-            },
-            move || {
-                let id = plan.runtime_id.clone();
-                let on_spawn = |key| {
-                    recorder.record_process(&id, key);
-                    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
-                };
-                adapter::run_fetch(&plan, &on_spawn, &|_| {})
-            },
-        );
-        if stop.load(Ordering::SeqCst) {
-            return Err("stopped".to_string());
-        }
-        outcome.map(|_| ())
-    }
-}
-
-/// Runs one install command to its end, started where Stop ends npm and everything npm started
-/// (`agent_process::start`), with Stop and `deadline`, its error stream passed on line by line and
-/// the last lines kept for the failure.
-fn run_install_command(
-    mut command: Command,
-    job: &SetupJob,
-    stop: &AtomicBool,
-    deadline: Duration,
-    line: &dyn Fn(&str),
-) -> Result<(), String> {
-    // Nobody reads the standard stream: piped, npm's own output would fill it and hold npm.
-    command
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped());
-    let (mut child, key) = acp::session::agent_process::start(&mut command)
-        .map_err(|err| format!("install-failed:{err}"))?;
-    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
-    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
-    let (sender, receiver) = std::sync::mpsc::channel::<String>();
-    let pump = child.stderr.take().map(|pipe| {
-        let lines = Arc::clone(&lines);
-        std::thread::spawn(move || {
-            // Bytes, made text with a replacement where they are not UTF-8: a code-page line must
-            // not end the reading, or the pipe fills and npm waits on it.
-            let mut reader = std::io::BufReader::new(pipe);
-            loop {
-                let text = match read_bounded_line(&mut reader, MAX_ERROR_LINE_BYTES) {
-                    Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).trim().to_string(),
-                    Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
-                    Ok(None) | Err(_) => break,
-                };
-                if text.is_empty() {
-                    continue;
-                }
-                let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-                if kept.len() == 50 {
-                    kept.remove(0);
-                }
-                kept.push(text.clone());
-                let _ = sender.send(text);
-            }
-        })
-    });
-    let started = Instant::now();
-    let status = loop {
-        while let Ok(text) = receiver.try_recv() {
-            line(&text);
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => break Ok(status),
-            Ok(None) => {}
-            Err(err) => break Err(format!("install-failed:{err}")),
-        }
-        if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
-            let _ = acp::session::agent_process::terminate_tree(key);
-            let _ = child.wait();
-            break Err(if stop.load(Ordering::SeqCst) {
-                "stopped".to_string()
-            } else {
-                "install-failed:timed out".to_string()
-            });
-        }
-        std::thread::sleep(POLL);
-    };
-    *job.process.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    if let Some(handle) = pump {
-        let _ = handle.join();
-    }
-    let status = status?;
-    if status.success() {
-        return Ok(());
-    }
-    let kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-    Err(format!("install-failed:{}", adapter::failure_line(&kept)))
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-
-    fn shell(script: &str) -> Command {
-        let mut command = Command::new("/bin/sh");
-        crate::child_process::no_console::hide_console(&mut command)
-            .arg("-c")
-            .arg(script)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        command
-    }
-
-    /// A line that is not UTF-8 (npm in a Windows code page) keeps the error stream read: the
-    /// reason printed after it reaches the failure.
-    #[test]
-    fn a_line_that_is_not_utf8_never_ends_the_reading() {
-        let job = SetupJob::default();
-        let failed = run_install_command(
-            shell("printf 'caf\\351\\n' >&2; echo 'npm error code E404' >&2; exit 1"),
-            &job,
-            &AtomicBool::new(false),
-            Duration::from_secs(60),
-            &|_| {},
-        );
-        assert_eq!(
-            failed,
-            Err("install-failed:npm error code E404".to_string())
-        );
-    }
-
-    /// Output on the standard stream, which nobody reads, never fills a pipe and holds npm: the
-    /// install ends when npm does, not at the time limit.
-    #[test]
-    fn output_nobody_reads_never_holds_the_install() {
-        let job = SetupJob::default();
-        let started = Instant::now();
-        let outcome = run_install_command(
-            shell(
-                "head -c 400000 /dev/zero; printf 'x\\377\\n' >&2; head -c 400000 /dev/zero | tr '\\0' 'y' >&2",
-            ),
-            &job,
-            &AtomicBool::new(false),
-            Duration::from_secs(20),
-            &|_| {},
-        );
-        assert_eq!(outcome, Ok(()));
-        assert!(started.elapsed() < Duration::from_secs(20));
-    }
 
     /// Opening the map or the Agents page reads the plan and asks detection. With the terminal
     /// signed in, both call Claude ready, and neither makes a folder, file, link or keychain item;
@@ -727,11 +435,11 @@ mod tests {
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
         for name in ["node", "npm", "npx"] {
-            crate::test_program::write_stand_in(&bin.join(name), "exit 0");
+            crate::test_program::write_stand_in(&bin.join(name), "echo v24.0.0");
         }
         crate::test_program::write_stand_in(
             &bin.join("claude"),
-            "[ -z \"$CLAUDE_CONFIG_DIR\" ] || { mkdir -p \"$CLAUDE_CONFIG_DIR\"; exit 1; }",
+            "[ \"$1\" = --version ] && { echo '2.1.237 (Claude Code)'; exit 0; }; [ -z \"$CLAUDE_CONFIG_DIR\" ] || { mkdir -p \"$CLAUDE_CONFIG_DIR\"; exit 1; }",
         );
         #[cfg(target_os = "macos")]
         let keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
@@ -741,15 +449,15 @@ mod tests {
         assert_eq!(plan.facts.sign_in, CurrentLogin::Terminal);
         assert!(!plan.facts.atlas_installed);
 
-        let runtimes = with_real_probe(|probe| {
+        let runtimes = with_real_probe(Some(&home), path_env, |probe| {
             acp::detection::detect_for_app(Some(&home), path_env, probe, Some(&app_data))
         });
         let claude = runtimes.iter().find(|runtime| runtime.id == "claude-acp");
         assert_eq!(claude.map(|claude| claude.state.as_str()), Some("ready"));
 
         assert_eq!(
-            sign_in_state("claude-acp", &app_data, Some(&home), path_env),
-            Ok(SignInState::Ended)
+            folder_signed_in("claude-acp", &app_data, Some(&home), path_env),
+            Ok(Some(false))
         );
 
         assert!(!app_data.exists(), "a read left Atlas's folder behind");
@@ -762,6 +470,75 @@ mod tests {
             "a read changed the keychain: {:?}",
             keychain.calls()
         );
+    }
+
+    /// The person's own Claude Code does not start and their Node.js is too old. Neither counts,
+    /// and Atlas's own copies, once they are here, are what the search path leads with.
+    #[test]
+    fn programs_that_cannot_be_used_are_installed_and_atlas_s_own_win() {
+        let base = crate::test_folder::TestFolder::new("setup-unusable");
+        let (home, bin, app_data) = (base.join("home"), base.join("bin"), base.join("app"));
+        for dir in [&home, &bin] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        #[cfg(target_os = "macos")]
+        let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
+        let put = |dir: &Path, name: &str, body: &str| {
+            std::fs::create_dir_all(dir).unwrap();
+            crate::test_program::write_stand_in(&dir.join(name), body);
+        };
+        for name in ["node", "npm", "npx"] {
+            put(&bin, name, "echo v18.20.0");
+        }
+        put(
+            &bin,
+            "claude",
+            "echo 'native binary not installed' >&2; exit 1",
+        );
+        // Only what stands in the test's folders is found: the machine's own Node.js would answer.
+        let read = || {
+            with_real_probe(Some(&home), Some(bin.as_os_str()), |probe| {
+                let here = |path: &Path| path.starts_with(&*base) && (probe.is_executable)(path);
+                super::super::plan(&super::super::Inputs {
+                    runtime_id: "claude-acp",
+                    home: Some(&home),
+                    path_env: Some(bin.as_os_str()),
+                    app_data: &app_data,
+                    probe: &FsProbe {
+                        is_executable: &here,
+                        ..*probe
+                    },
+                    sign_in: &|_, _| CurrentLogin::App,
+                    node_artifact: acp::install::node::MANAGED_NODE,
+                })
+                .unwrap()
+            })
+        };
+        let kinds = |plan: &Plan| plan.steps.iter().map(|step| step.kind).collect::<Vec<_>>();
+        let before = read();
+        assert_eq!(
+            kinds(&before)[..2],
+            [StepKind::Node, StepKind::Cli],
+            "{:?}",
+            before.facts
+        );
+
+        let own_node = acp::install::node::managed_node_bin_dir(&app_data).unwrap();
+        for name in ["node", "npm", "npx"] {
+            put(&own_node, name, "echo v24.22.1");
+        }
+        put(
+            &acp::install::cli::managed_cli_bin_dir(&app_data),
+            "claude",
+            "echo 2.1.237",
+        );
+        let after = read();
+        assert_eq!(kinds(&after), vec![StepKind::Connector]);
+        let (launch, _) = after.connector.unwrap();
+        assert_eq!(launch.program, own_node.join("npx"));
+        let first_node = std::env::split_paths(&launch.path_env)
+            .find(|dir| dir.join("node").exists() && dir.starts_with(&*base));
+        assert_eq!(first_node, Some(own_node));
     }
 
     /// A `claude` that is slow or fails right after a sign-in must not read as a sign-in that ended.
@@ -779,91 +556,15 @@ mod tests {
             (r#"echo '{"loggedIn":false}'"#, SignInState::Ended),
             (r#"echo '{"loggedIn":true}'"#, SignInState::SignedIn),
         ] {
-            crate::test_program::write_stand_in(&bin.join("claude"), answer);
+            crate::test_program::write_stand_in(
+                &bin.join("claude"),
+                &format!("[ \"$1\" = --version ] && {{ echo 2.1.237; exit 0; }}; {answer}"),
+            );
             assert_eq!(
                 state(),
                 Ok(expected),
                 "`claude auth status` with `{answer}`"
             );
         }
-    }
-
-    #[test]
-    fn stop_ends_the_command_and_answers_stopped() {
-        let job = SetupJob::default();
-        let stop = Arc::new(AtomicBool::new(false));
-        let pressed = Arc::clone(&stop);
-        let person = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            pressed.store(true, Ordering::SeqCst);
-        });
-        let outcome = run_install_command(
-            shell("sleep 30"),
-            &job,
-            &stop,
-            Duration::from_secs(60),
-            &|_| {},
-        );
-        person.join().unwrap();
-        assert_eq!(outcome, Err("stopped".to_string()));
-    }
-}
-
-#[cfg(all(test, windows))]
-mod windows_tests {
-    use super::*;
-
-    fn wait_for(path: &Path, within: Duration) -> bool {
-        let deadline = Instant::now() + within;
-        while Instant::now() < deadline && !path.exists() {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        path.exists()
-    }
-
-    /// Stop ends what npm started, not npm alone: the stand-in starts a program that marks once it
-    /// runs and again four seconds later unless it was ended, then waits.
-    #[test]
-    fn on_windows_stop_ends_the_whole_tree_of_an_install() {
-        let folder = tempfile::tempdir().expect("a temporary folder");
-        let running = folder.path().join("running");
-        let late = folder.path().join("late");
-        let grandchild = format!(
-            "Set-Content -LiteralPath ''{}'' -Value up; Start-Sleep -Seconds 4; \
-             Set-Content -LiteralPath ''{}'' -Value late",
-            running.display(),
-            late.display()
-        );
-        let install = format!(
-            "Start-Process -WindowStyle Hidden -FilePath powershell \
-             -ArgumentList '-NoProfile','-NonInteractive','-Command','{grandchild}'; \
-             Start-Sleep -Seconds 60"
-        );
-        let mut command = Command::new("powershell");
-        crate::child_process::no_console::hide_console(&mut command)
-            .args(["-NoProfile", "-NonInteractive", "-Command", &install])
-            .stdin(std::process::Stdio::null());
-        let job = SetupJob::default();
-        let stop = Arc::new(AtomicBool::new(false));
-        let pressed = Arc::clone(&stop);
-        let person = std::thread::spawn(move || {
-            let ran = wait_for(&running, Duration::from_secs(20));
-            pressed.store(true, Ordering::SeqCst);
-            ran
-        });
-
-        let outcome = run_install_command(command, &job, &stop, Duration::from_secs(60), &|_| {});
-        let ended_at = Instant::now();
-
-        assert!(
-            person.join().unwrap(),
-            "the grandchild never ran, so the test proves nothing"
-        );
-        assert_eq!(outcome, Err("stopped".to_string()));
-        std::thread::sleep(Duration::from_secs(6).saturating_sub(ended_at.elapsed()));
-        assert!(
-            !late.exists(),
-            "a program the install started outlived its Stop"
-        );
     }
 }

@@ -9,12 +9,14 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::acp::detection::search_path::is_node_modules_bin;
+use crate::acp::install::child_run::{Watch, run_to_end};
+use crate::acp::install::failure::{InstallError, Reason};
 use crate::acp::launch::AcpLaunch;
-use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
-use crate::acp::session::agent_process::{read_bounded_line, terminate_tree};
+use crate::acp::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth, place};
+use crate::acp::session::agent_process::terminate_tree;
 use crate::child_process::process_key::ProcessKey;
 
 /// What a request found; the screen needs only whether to go on to the session start.
@@ -50,9 +52,10 @@ impl CacheCheck {
     }
 }
 
-type FetchOutcome = Result<(), String>;
+type FetchOutcome = Result<(), InstallError>;
 
-pub(crate) const APP_CLOSING: &str = "adapter-fetch-failed:app closing";
+/// How often a request that joined another's fetch looks at its own Stop.
+const STOP_POLL: Duration = Duration::from_millis(200);
 
 #[derive(Default)]
 struct FetchJob {
@@ -70,16 +73,26 @@ impl FetchJob {
         self.finished.notify_all();
     }
 
-    fn wait(&self) -> FetchOutcome {
+    /// With `stop`, returns once it is pressed and leaves the fetch to whoever started it.
+    fn wait(&self, stop: Option<&AtomicBool>) -> FetchOutcome {
         let mut slot = self.outcome.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             if let Some(outcome) = slot.as_ref() {
                 return outcome.clone();
             }
-            slot = self
-                .finished
-                .wait(slot)
-                .unwrap_or_else(PoisonError::into_inner);
+            slot = if let Some(stop) = stop {
+                if stop.load(Ordering::SeqCst) {
+                    return Err(Reason::Stopped.into());
+                }
+                self.finished
+                    .wait_timeout(slot, STOP_POLL)
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0
+            } else {
+                self.finished
+                    .wait(slot)
+                    .unwrap_or_else(PoisonError::into_inner)
+            };
         }
     }
 }
@@ -141,7 +154,23 @@ impl AdapterFetches {
         runtime_id: &str,
         check: C,
         run: R,
-    ) -> Result<AdapterReadiness, String>
+    ) -> Result<AdapterReadiness, InstallError>
+    where
+        C: FnOnce() -> CacheCheck,
+        R: FnOnce() -> FetchOutcome + Send + 'static,
+    {
+        self.ensure_until(None, runtime_id, check, run)
+    }
+
+    /// [`Self::ensure`] for a press with its own Stop. A fetch this call started ends through its
+    /// own process; one it joined goes on for the request that started it.
+    pub(crate) fn ensure_until<C, R>(
+        &self,
+        stop: Option<&AtomicBool>,
+        runtime_id: &str,
+        check: C,
+        run: R,
+    ) -> Result<AdapterReadiness, InstallError>
     where
         C: FnOnce() -> CacheCheck,
         R: FnOnce() -> FetchOutcome + Send + 'static,
@@ -149,13 +178,13 @@ impl AdapterFetches {
         if !crate::acp::registry::chat_eligible(runtime_id) {
             return Ok(AdapterReadiness::NotApplicable);
         }
-        let job = {
+        let (job, stop) = {
             let mut in_flight = self
                 .in_flight
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
             if let Some(job) = in_flight.get(runtime_id) {
-                Arc::clone(job)
+                (Arc::clone(job), stop)
             } else {
                 match check() {
                     CacheCheck::NotApplicable => return Ok(AdapterReadiness::NotApplicable),
@@ -163,16 +192,16 @@ impl AdapterFetches {
                     CacheCheck::Fetch => {}
                 }
                 if self.closing.load(Ordering::SeqCst) {
-                    return Err(APP_CLOSING.to_string());
+                    return Err(Reason::Stopped.into());
                 }
                 let job = Arc::new(FetchJob::default());
                 self.spawn_owner(runtime_id.to_string(), Arc::clone(&job), run)?;
                 in_flight.insert(runtime_id.to_string(), Arc::clone(&job));
-                job
+                (job, None)
             }
         };
         job.waiters.fetch_add(1, Ordering::SeqCst);
-        job.wait().map(|()| AdapterReadiness::Fetched)
+        job.wait(stop).map(|()| AdapterReadiness::Fetched)
     }
 
     /// The job is registered only once its thread exists, so a refused thread leaves no ownerless
@@ -188,7 +217,7 @@ impl AdapterFetches {
             .spawn(move || {
                 // A panic must still wake the waiters, or every later start for this runtime hangs.
                 let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
-                    .unwrap_or_else(|_| Err("adapter-fetch-failed:panicked".to_string()));
+                    .unwrap_or_else(|_| Err(InstallError::failed("the download panicked")));
                 // Removed before publishing, so a request after the wake reads the cache, not this job.
                 in_flight
                     .lock()
@@ -197,7 +226,7 @@ impl AdapterFetches {
                 job.publish(outcome);
             })
             .map(|_| ())
-            .map_err(|err| format!("adapter-fetch-failed:thread {err}"))
+            .map_err(|err| InstallError::failed(format!("no thread for the download: {err}")))
     }
 }
 
@@ -220,45 +249,24 @@ pub(crate) fn path_without_package_bins(path_env: &str) -> String {
     std::env::join_paths(kept).map_or_default(|joined| joined.to_string_lossy().to_string())
 }
 
-/// npm prints its error code first and a log path last; the first two error lines are the guidance.
-pub(crate) fn failure_line(lines: &[String]) -> String {
-    let errors: Vec<&str> = lines
-        .iter()
-        .map(|line| line.trim())
-        .filter(|line| line.starts_with("npm error") || line.starts_with("npm ERR!"))
-        .take(2)
-        .collect();
-    if !errors.is_empty() {
-        return errors.join(" · ");
-    }
-    lines
-        .iter()
-        .rev()
-        .map(|line| line.trim())
-        .find(|line| !line.is_empty())
-        .unwrap_or("exit-without-output")
-        .to_string()
-}
-
 /// The session's own download used the same bound before this fetch existed.
 const FETCH_DEADLINE: Duration = Duration::from_mins(20);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
-const KEPT_STDERR_LINES: usize = 50;
-/// npm's lines are short; a longer one is dropped rather than held.
-const MAX_STDERR_LINE_BYTES: usize = 4096;
 
 pub(crate) struct FetchPlan {
     pub runtime_id: String,
     pub launch: AcpLaunch,
-    /// Where the bytes received so far are measured.
+    /// Where the bytes received so far are measured, unless npm names another cache.
     pub entry: PathBuf,
+    pub home: Option<PathBuf>,
     /// App data, never the vault, as for the session.
     pub working_dir: PathBuf,
 }
 
 /// The one fetch command: the setup sheet shows its program and arguments, and `run_fetch` runs it.
-pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, String> {
-    let args = fetch_args(&plan.launch).ok_or("adapter-fetch-failed:not-npx")?;
+pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, InstallError> {
+    let args = fetch_args(&plan.launch)
+        .ok_or_else(|| InstallError::failed("the connector does not start through npx"))?;
     let mut command = Command::new(&plan.launch.program);
     crate::child_process::no_console::hide_console(&mut command);
     command
@@ -267,71 +275,62 @@ pub(crate) fn fetch_command(plan: &FetchPlan) -> Result<Command, String> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
-    crate::acp::launch::runtime_environment::apply_runtime_environment(
-        &mut command,
-        &plan.runtime_id,
-        &path_without_package_bins(&plan.launch.path_env),
-    );
+    set_environment(plan, &mut command);
     Ok(command)
 }
 
-/// Runs the fetch where its whole tree can be ended (`agent_process::start`), hands its process to
-/// `on_spawn`, and reports the bytes in the cache entry about once a second.
+fn set_environment(plan: &FetchPlan, command: &mut Command) {
+    crate::acp::launch::runtime_environment::apply_runtime_environment(
+        command,
+        &plan.runtime_id,
+        &path_without_package_bins(&plan.launch.path_env),
+    );
+}
+
+/// Runs the fetch where its whole tree can be ended, hands its process to `on_spawn`, and reports
+/// the bytes in the cache entry about once a second. A fetch that ends otherwise leaves no entry
+/// it made. Success is npm's word, not the entry's shape: a cache whose place nobody could tell
+/// must not block the session, which runs npx itself. The place of an entry that is whole is kept,
+/// so the next look finds the connector there.
 pub(crate) fn run_fetch(
     plan: &FetchPlan,
     on_spawn: &dyn Fn(ProcessKey),
     report: &dyn Fn(u64),
 ) -> FetchOutcome {
-    let (mut child, key) = crate::acp::session::agent_process::start(&mut fetch_command(plan)?)
-        .map_err(|err| format!("adapter-fetch-failed:spawn {err}"))?;
-    on_spawn(key);
-
-    let lines = Arc::new(Mutex::new(Vec::<String>::new()));
-    let pump = child.stderr.take().map(|pipe| {
-        let lines = Arc::clone(&lines);
-        std::thread::spawn(move || {
-            let mut reader = std::io::BufReader::new(pipe);
-            loop {
-                let line = match read_bounded_line(&mut reader, MAX_STDERR_LINE_BYTES) {
-                    Ok(Some(bytes)) => String::from_utf8_lossy(&bytes).into_owned(),
-                    Err(err) if err.kind() == std::io::ErrorKind::InvalidData => continue,
-                    Ok(None) | Err(_) => break,
-                };
-                let mut kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-                if kept.len() == KEPT_STDERR_LINES {
-                    kept.remove(0);
-                }
-                kept.push(line);
-            }
-        })
-    });
-
-    let started = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(err) => return Err(format!("adapter-fetch-failed:wait {err}")),
-        }
-        if started.elapsed() > FETCH_DEADLINE {
-            // The whole group: a Volta or asdf shim would leave npm running after its own exit.
-            let _ = terminate_tree(key);
-            let _ = child.wait();
-            return Err("adapter-fetch-failed:timed out".to_string());
-        }
-        report(npx_cache::dir_size_bytes(&plan.entry));
-        std::thread::sleep(PROGRESS_INTERVAL);
-    };
-    if let Some(handle) = pump {
-        let _ = handle.join();
+    let package = npx_cache::npx_launch_package(&plan.launch).unwrap_or_default();
+    let root = place::ask_npm(
+        &plan.launch,
+        |command| set_environment(plan, command),
+        &plan.working_dir,
+    );
+    let entry = root.as_deref().map_or_else(
+        || plan.entry.clone(),
+        |root| npx_cache::npx_cache_entry_dir(root, package),
+    );
+    let entry_existed = entry.exists();
+    let outcome = run_to_end(
+        fetch_command(plan)?,
+        &Watch {
+            limit: FETCH_DEADLINE,
+            every: PROGRESS_INTERVAL,
+            stop: None,
+            on_start: on_spawn,
+            on_line: &|_| {},
+            on_look: &|| report(npx_cache::dir_size_bytes(&entry)),
+        },
+    )
+    .map_err(InstallError::npm);
+    if outcome.is_err() && !entry_existed {
+        let _ = std::fs::remove_dir_all(&entry);
     }
-    if status.success() {
-        // Success is npm's word, not the entry's shape: a cache root we guessed wrong
-        // (`npx_cache_root`) must not block the session, which runs npx itself.
-        return Ok(());
+    if outcome.is_ok() {
+        if npx_cache::npx_entry_health(&entry, package) != NpxEntryHealth::Usable {
+            log::warn!("the connector was fetched and is not where npm's cache should be");
+        } else if let (Some(root), Some(home)) = (&root, &plan.home) {
+            place::remember(&plan.working_dir, home, root);
+        }
     }
-    let kept = lines.lock().unwrap_or_else(PoisonError::into_inner);
-    Err(format!("adapter-fetch-failed:{}", failure_line(&kept)))
+    outcome
 }
 
 #[cfg(test)]

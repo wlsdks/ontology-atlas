@@ -55,7 +55,10 @@ export function AgentSetupCard({
   const t = useTranslations('agentSetup');
   const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, deps });
   const titleId = useId();
-  const { plan, phase } = setup;
+  const { plan } = setup;
+  /* An install that failed while nobody looked says so to whoever comes back, but not beside what a Remove just did or could not do. */
+  const phase: SetupPhase =
+    setup.phase.kind === 'offer' && plan?.lastFailure && !removed && !setup.removeError ? { kind: 'failed', error: plan.lastFailure } : setup.phase;
   useEffect(() => {
     if (plan) onFacts?.(plan.facts);
   }, [plan, onFacts]);
@@ -132,13 +135,15 @@ function Facts({ plan, pastChats }: { plan: SetupPlan; pastChats: boolean }) {
   const t = useTranslations('agentSetup.card');
   const rows = [
     { key: 'program', found: plan.facts.program },
-    { key: 'runtime', found: plan.facts.runtime },
+    { key: 'runtime', found: plan.facts.runtime === 'found' },
     { key: 'signIn', found: plan.facts.signIn !== 'signed-out' },
     ...(pastChats ? [{ key: 'pastChats' as const, found: true }] : []),
   ] as const;
+  /* A Node.js of theirs is here, so "not yet" would be false; the sheet names the one Atlas installs. */
+  const shown = rows.filter((row) => row.key !== 'runtime' || plan.facts.runtime !== 'unusable');
   return (
     <ul data-testid="agent-setup-facts" className="grid gap-1.5">
-      {rows.map((row) => (
+      {shown.map((row) => (
         <li key={row.key} data-fact={row.key} data-found={row.found} className="flex min-w-0 items-start gap-2 text-body leading-body">
           <span aria-hidden className="mt-0.5 shrink-0">
             {row.found ? (
@@ -148,7 +153,9 @@ function Facts({ plan, pastChats }: { plan: SetupPlan; pastChats: boolean }) {
             )}
           </span>
           <span className={cn('min-w-0 break-keep', row.found ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>
-            {t(row.found ? 'factFound' : 'factMissing', { thing: t(`things.${row.key}`) })}
+            {row.key === 'runtime' && plan.facts.runtime === 'update'
+              ? t('factUpdate', { thing: t('things.runtime') })
+              : t(row.found ? 'factFound' : 'factMissing', { thing: t(`things.${row.key}`) })}
           </span>
         </li>
       ))}
@@ -212,7 +219,7 @@ function Next({ phase, setup }: { phase: SetupPhase; setup: ReturnType<typeof us
         <>
           <div className="grid min-w-0 gap-1">
             {line(<ErrorLine error={phase.error} />, true)}
-            <FailureDetails label={tFailure('details')} raw={phase.error.code === 'installFailed' ? phase.error.raw : null} />
+            <FailureDetails label={tFailure('details')} raw={phase.error.detail} />
           </div>
           {action(t('error.tryAgain'), setup.tryAgain)}
         </>
@@ -231,21 +238,36 @@ function ErrorLine({ error }: { error: SetupError }) {
   const t = useTranslations('agentSetup.error');
   const failureSentence = useFailureSentence();
   switch (error.code) {
+    case 'noRoom':
+      return t(error.disk === 'app' ? 'disk' : 'diskNpmCache', { size: sizeLabel(error.need), free: sizeLabel(error.free) });
     case 'offline':
-      return t('offline', { size: sizeLabel(error.size) });
-    case 'disk':
-      return t('disk', { size: sizeLabel(error.size), free: sizeLabel(error.free) });
+    case 'notFound':
+    case 'timedOut':
+    case 'dropped':
+    case 'certificate':
+    case 'proxy':
     case 'hashMismatch':
-      return t('hashMismatch');
-    case 'network':
-      return t('network');
+      return t(error.code, { server: t(`servers.${error.server}`) });
+    case 'refused':
+      return t(refusalOf(error.status), { server: t(`servers.${error.server}`), status: String(error.status) });
+    case 'doesNotStart':
+      return t(error.program === 'node' ? 'nodeDoesNotStart' : 'programDoesNotStart');
+    case 'diskFull':
+    case 'noPermission':
+      return t(error.code);
     case 'installFailed':
-      return failureSentence(error.raw, t('installFailed'), 'other-program').sentence;
+      return failureSentence(error.detail, t('installFailed'), 'other-program').sentence;
     case 'unsupported':
     case 'stopped':
     case 'planChanged':
       return t('unsupported');
   }
+}
+
+/** Who has to act on a refusal: the person, the server's own staff, or whoever set the rule. */
+function refusalOf(status: number): 'refusedSignIn' | 'refusedBusy' | 'refusedNotAllowed' {
+  if (status === 401) return 'refusedSignIn';
+  return status === 429 || status >= 500 ? 'refusedBusy' : 'refusedNotAllowed';
 }
 
 /**

@@ -1,6 +1,7 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::time::Instant;
 
 fn npx_launch(args: &[&str]) -> AcpLaunch {
     AcpLaunch {
@@ -22,7 +23,7 @@ fn held_fetch(
     let run = move || {
         runs.fetch_add(1, Ordering::SeqCst);
         held.recv()
-            .unwrap_or_else(|_| Err("released-without-outcome".to_string()))
+            .unwrap_or_else(|_| Err(InstallError::failed("released without an outcome")))
     };
     (run, release)
 }
@@ -174,11 +175,9 @@ fn a_failed_fetch_reaches_every_waiter_and_the_next_request_tries_again() {
     };
     wait_until(|| waiters(&fetches, "claude-acp") == 2);
     release
-        .send(Err(
-            "adapter-fetch-failed:npm error code ENOTFOUND".to_string()
-        ))
+        .send(Err(InstallError::failed("npm error code ENOTFOUND")))
         .unwrap();
-    let failure = Err("adapter-fetch-failed:npm error code ENOTFOUND".to_string());
+    let failure = Err(InstallError::failed("npm error code ENOTFOUND"));
     assert_eq!(first.join().unwrap(), failure);
     assert_eq!(second.join().unwrap(), failure);
 
@@ -194,7 +193,7 @@ fn a_failed_fetch_reaches_every_waiter_and_the_next_request_tries_again() {
 fn a_panicking_fetch_still_wakes_its_waiters() {
     let fetches = AdapterFetches::default();
     let answer = fetches.ensure("claude-acp", || CacheCheck::Fetch, || panic!("boom"));
-    assert_eq!(answer, Err("adapter-fetch-failed:panicked".to_string()));
+    assert_eq!(answer, Err(InstallError::failed("the download panicked")));
     assert!(!fetches.is_fetching("claude-acp"));
 }
 
@@ -282,24 +281,6 @@ fn only_a_download_or_a_healed_entry_asks_for_a_fetch() {
 }
 
 #[test]
-fn a_failure_names_npm_s_error_not_its_log_path() {
-    let lines: Vec<String> = [
-        "npm warn exec The following package was not found and will be installed",
-        "npm error code ENOTFOUND",
-        "npm error network request to https://registry.npmjs.org/x failed",
-        "npm error A complete log of this run can be found in: /Users/x/.npm/_logs/1.log",
-    ]
-    .map(String::from)
-    .to_vec();
-    assert_eq!(
-        failure_line(&lines),
-        "npm error code ENOTFOUND · npm error network request to https://registry.npmjs.org/x failed"
-    );
-    assert_eq!(failure_line(&["  killed  ".to_string()]), "killed");
-    assert_eq!(failure_line(&[]), "exit-without-output");
-}
-
-#[test]
 fn readiness_reaches_the_screen_under_its_serialized_name() {
     assert_eq!(
         serde_json::to_value(AdapterReadiness::NotApplicable).unwrap(),
@@ -335,6 +316,7 @@ fn plan_for(program: PathBuf, dir: &std::path::Path) -> FetchPlan {
             path_env: "/usr/bin:/bin".to_string(),
         },
         entry: dir.join("entry"),
+        home: Some(dir.join("home")),
         working_dir: dir.to_path_buf(),
     }
 }
@@ -354,7 +336,12 @@ fn the_runner_passes_the_fetch_arguments_and_reports_npm_s_failure() {
     let outcome = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {});
     assert_eq!(
         outcome,
-        Err("adapter-fetch-failed:npm error code E404 · npm error A complete log".to_string())
+        Err(InstallError::new(
+            Reason::NotFound {
+                server: crate::acp::install::failure::Server::Npm
+            },
+            "npm error code E404\nnpm error A complete log"
+        ))
     );
     assert_eq!(
         std::fs::read_to_string(&seen).unwrap(),
@@ -398,7 +385,7 @@ fn a_closing_app_starts_no_new_fetch() {
             || CacheCheck::Fetch,
             || panic!("must not fetch")
         ),
-        Err(APP_CLOSING.to_string())
+        Err(Reason::Stopped.into())
     );
     assert_eq!(
         fetches.ensure(
@@ -540,4 +527,113 @@ fn a_fetch_spawned_after_the_exit_collected_its_pids_is_still_ended() {
         child.wait().unwrap().code().is_none(),
         "the late fetch kept running"
     );
+}
+
+/// A person who joined a chat's download can stop waiting; the chat's download goes on.
+#[test]
+fn stop_leaves_a_joined_fetch_to_whoever_started_it() {
+    let fetches = AdapterFetches::default();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let (run, release) = held_fetch(&runs);
+    let chat = {
+        let fetches = fetches.clone();
+        std::thread::spawn(move || fetches.ensure("claude-acp", || CacheCheck::Fetch, run))
+    };
+    wait_until(|| fetches.is_fetching("claude-acp"));
+    let joined = fetches.ensure_until(
+        Some(&AtomicBool::new(true)),
+        "claude-acp",
+        || CacheCheck::Fetch,
+        || panic!("must join"),
+    );
+    assert_eq!(joined, Err(Reason::Stopped.into()));
+    assert!(fetches.is_fetching("claude-acp"));
+    release.send(Ok(())).unwrap();
+    assert_eq!(chat.join().unwrap(), Ok(AdapterReadiness::Fetched));
+}
+
+/// npx cannot go on with half an entry, so a fetch that failed leaves none it made.
+#[cfg(unix)]
+#[test]
+fn a_failed_fetch_leaves_no_entry_it_made() {
+    let dir = crate::acp::test_support::scratch("adapter-fetch-undo");
+    let program = fake_npx(
+        &dir,
+        &format!(
+            "mkdir -p '{}/node_modules'\necho 'npm error code ENOSPC' >&2\nexit 1",
+            dir.join("entry").display()
+        ),
+    );
+    let failed = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {}).unwrap_err();
+    assert_eq!(failed.reason, Reason::DiskFull);
+    assert!(!dir.join("entry").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Only npm knows a cache a computer-wide setting moved. After a fetch the connector is there, now
+/// and after a restart, and a person who clears that cache is asked to fetch again.
+#[cfg(unix)]
+#[test]
+fn a_connector_in_a_cache_only_npm_knows_is_there_after_the_fetch() {
+    let dir = crate::acp::test_support::scratch("adapter-cache-place");
+    let (home, cache) = (dir.join("home"), dir.join("elsewhere"));
+    std::fs::create_dir_all(&home).unwrap();
+    let package = "@agentclientprotocol/claude-agent-acp@0.110.0";
+    let entry = npx_cache::npx_cache_entry_dir(&cache.join("_npx"), package);
+    let asked = dir.join("asked");
+    crate::test_program::write_stand_in(
+        &dir.join("npm"),
+        &format!(
+            "echo \"$@\" >> '{}'; echo '{}'",
+            asked.display(),
+            cache.display()
+        ),
+    );
+    let program = fake_npx(
+        &dir,
+        &format!(
+            "/bin/mkdir -p '{0}/node_modules/.bin'; echo '{{}}' > '{0}/package.json'; \
+             echo > '{0}/node_modules/.bin/claude-agent-acp'",
+            entry.display()
+        ),
+    );
+    let plan = plan_for(program, &dir);
+    let look = || npx_cache::preflight_npx_cache(&plan.launch, Some(&home));
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    assert!(!asked.exists(), "a look asked npm");
+
+    assert_eq!(run_fetch(&plan, &|_| {}, &|_| {}), Ok(()));
+    assert_eq!(look(), NpxCachePreflight::CacheReady);
+    assert_eq!(
+        std::fs::read_to_string(&asked).unwrap(),
+        "config get cache\n"
+    );
+
+    place::forget_in_memory(&home);
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    place::load(&dir, &home);
+    assert_eq!(look(), NpxCachePreflight::CacheReady);
+
+    std::fs::remove_dir_all(&cache).unwrap();
+    assert_eq!(look(), NpxCachePreflight::FirstDownload);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// npm fails into the cache it named, and that is where the half entry goes from.
+#[cfg(unix)]
+#[test]
+fn a_failed_fetch_clears_the_cache_npm_named_and_keeps_no_place() {
+    let dir = crate::acp::test_support::scratch("adapter-cache-place-fails");
+    let cache = dir.join("elsewhere");
+    let package = "@agentclientprotocol/claude-agent-acp@0.110.0";
+    let entry = npx_cache::npx_cache_entry_dir(&cache.join("_npx"), package);
+    crate::test_program::write_stand_in(&dir.join("npm"), &format!("echo '{}'", cache.display()));
+    let program = fake_npx(
+        &dir,
+        &format!("/bin/mkdir -p '{}'; exit 1", entry.display()),
+    );
+    run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {}).unwrap_err();
+    assert!(cache.join("_npx").exists() && !entry.exists());
+    assert!(!dir.join("npx-cache-place").exists());
+    let _ = std::fs::remove_dir_all(&dir);
 }

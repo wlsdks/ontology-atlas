@@ -1,9 +1,15 @@
 use super::run::{Effects, Progress, run_plan};
 use super::*;
 use crate::acp::install::adapter::{FetchPlan, fetch_command};
+use crate::acp::install::child_run::ChildFailure;
+use crate::acp::install::disk::Volume;
+use crate::acp::install::failure::{Disk, InstallError, Program, Reason, Server};
 use std::cell::RefCell;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
+
+/// How a run ends: what it says, and what is left on the computer.
+mod run_ends;
 
 /// A computer made of folders: a home, a system bin on PATH, and the app's data folder. Only
 /// files under its root count as programs, so the test machine's own Node never answers.
@@ -47,6 +53,9 @@ impl Computer {
         let root = self.root.clone();
         let is_executable = move |path: &Path| path.starts_with(&root) && path.is_file();
         let list_dir = |path: &Path| {
+            if !path.starts_with(&self.root) {
+                return Vec::new();
+            }
             std::fs::read_dir(path).map_or_default(|entries| {
                 entries
                     .flatten()
@@ -71,7 +80,7 @@ impl Computer {
         runtime_id: &str,
         artifact: Option<node::ManagedNodeArtifact>,
         signed_in: bool,
-    ) -> Result<Plan, String> {
+    ) -> Result<Plan, InstallError> {
         let answer = move |_: &Path, _: &str| {
             if signed_in {
                 CurrentLogin::Terminal
@@ -92,7 +101,7 @@ impl Computer {
         })
     }
 
-    fn remove(&self) -> Result<Option<String>, crate::acp::clearing::Why> {
+    fn remove(&self) -> Result<Option<remove::NodeKept>, crate::acp::clearing::Why> {
         self.with_probe(|probe, path_env| {
             remove::remove_setup(
                 "claude-acp",
@@ -103,6 +112,19 @@ impl Computer {
                 std::time::Duration::from_secs(3),
             )
         })
+    }
+
+    /// A computer with a Node.js of the person's own, so only npm's steps are left.
+    fn with_node() -> Self {
+        let computer = Self::new();
+        for name in ["node", "npm", "npx"] {
+            computer.put_program(&computer.system_bin, name);
+        }
+        computer
+    }
+
+    fn claude_plan(&self) -> Plan {
+        self.plan("claude-acp", node::MANAGED_NODE, false).unwrap()
     }
 
     fn facts(&self) -> Facts {
@@ -117,7 +139,12 @@ impl Computer {
 
     /// Atlas's own Node.js and Claude Code, as Install leaves them.
     fn install(&self) {
-        std::fs::create_dir_all(node::managed_node_root(&self.app_data).join("v1/x/bin")).unwrap();
+        std::fs::create_dir_all(
+            node::managed_node_root(&self.app_data)
+                .join(node::MANAGED_NODE_VERSION)
+                .join("x/bin"),
+        )
+        .unwrap();
         self.put_package("@anthropic-ai/claude-code");
         self.put_program(&cli::managed_cli_bin_dir(&self.app_data), "claude");
     }
@@ -157,10 +184,15 @@ fn artifact_for(sha256: &str) -> node::ManagedNodeArtifact {
 /// What a real Install would do to the folders, with every command and download recorded.
 struct Recorder {
     archive: RefCell<Vec<u8>>,
-    online: bool,
+    /// Room on the disk of the app's folder, and on another disk that holds npm's cache.
     free: Option<u64>,
+    cache_disk_free: Option<u64>,
     /// Fails the npm step with this line, as npm prints it.
     npm_fails: Option<&'static str>,
+    /// Another agent, installed from its own row while npm runs.
+    neighbour: bool,
+    /// What npm wrote does not start.
+    does_not_start: bool,
     /// The download stops after a few bytes, as a dropped connection does.
     drops: bool,
     ran: RefCell<Vec<String>>,
@@ -170,9 +202,11 @@ impl Recorder {
     fn new(archive: Vec<u8>) -> Self {
         Self {
             archive: RefCell::new(archive),
-            online: true,
             free: None,
+            cache_disk_free: None,
             npm_fails: None,
+            neighbour: false,
+            does_not_start: false,
             drops: false,
             ran: RefCell::new(Vec::new()),
         }
@@ -180,12 +214,21 @@ impl Recorder {
 }
 
 impl Effects for Recorder {
-    fn online(&self, _: &[&str]) -> bool {
-        self.online
+    fn volume(&self, at: &Path) -> Option<Volume> {
+        let of = |id: &str, free| Volume {
+            id: id.into(),
+            free,
+        };
+        if at.components().any(|part| part.as_os_str() == "_npx")
+            && let Some(free) = self.cache_disk_free
+        {
+            return Some(of("cache", free));
+        }
+        self.free.map(|free| of("app", free))
     }
 
-    fn free_space(&self, _: &Path) -> Option<u64> {
-        self.free
+    fn starts(&self, _: &Path) -> bool {
+        !self.does_not_start
     }
 
     fn download(
@@ -194,8 +237,8 @@ impl Effects for Recorder {
         to: &Path,
         _: u64,
         _: &AtomicBool,
-        _: &dyn Fn(u64),
-    ) -> Result<(), String> {
+        received: &dyn Fn(u64),
+    ) -> Result<(), InstallError> {
         self.ran.borrow_mut().push(shown_line(&Action::Download {
             url: url.to_string(),
             to: to.to_path_buf(),
@@ -203,13 +246,22 @@ impl Effects for Recorder {
         let bytes = self.archive.borrow();
         if self.drops {
             std::fs::write(to, &bytes[..bytes.len() / 2]).unwrap();
-            return Err("node-download-failed".to_string());
+            return Err(Reason::Dropped {
+                server: Server::Nodejs,
+            }
+            .into());
         }
         std::fs::write(to, &*bytes).unwrap();
+        received(bytes.len() as u64);
         Ok(())
     }
 
-    fn run(&self, mut command: Command, _: &AtomicBool, _: &dyn Fn(&str)) -> Result<(), String> {
+    fn run(
+        &self,
+        mut command: Command,
+        _: &AtomicBool,
+        line: &dyn Fn(&str),
+    ) -> Result<(), ChildFailure> {
         let named: Vec<&str> = Vec::new();
         self.ran
             .borrow_mut()
@@ -222,13 +274,18 @@ impl Effects for Recorder {
                 .map(|arg| arg.to_string_lossy().into_owned())
                 .collect();
             let prefix = PathBuf::from(&args[2]);
-            std::fs::create_dir_all(prefix.join("lib/node_modules/@anthropic-ai/claude-code"))
-                .unwrap();
-            if let Some(line) = self.npm_fails {
-                return Err(format!("install-failed:{line}"));
+            let bin = cli::System::HERE.bin_dir(&prefix);
+            let modules = cli::System::HERE.modules_dir(&prefix);
+            line("npm notice");
+            std::fs::create_dir_all(modules.join("@anthropic-ai/claude-code")).unwrap();
+            if self.neighbour {
+                std::fs::create_dir_all(modules.join("@openai/codex")).unwrap();
+                std::fs::write(bin.join(exe_name("codex")), b"").unwrap();
             }
-            std::fs::create_dir_all(prefix.join("bin")).unwrap();
-            std::fs::write(prefix.join("bin").join(exe_name("claude")), b"").unwrap();
+            if let Some(line) = self.npm_fails {
+                return Err(ChildFailure::Exited(vec![line.to_string()]));
+            }
+            std::fs::write(bin.join(exe_name("claude")), b"").unwrap();
             return Ok(());
         }
         // The extract is real: the test archive is a real tarball.
@@ -236,20 +293,27 @@ impl Effects for Recorder {
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
-            .map_err(|err| err.to_string())?;
+            .map_err(|err| ChildFailure::NotStarted(err.to_string()))?;
         status
             .success()
             .then_some(())
-            .ok_or_else(|| "node-extract-failed".to_string())
+            .ok_or_else(|| ChildFailure::Exited(Vec::new()))
     }
 
-    fn fetch_connector(&self, plan: FetchPlan, _: &AtomicBool) -> Result<(), String> {
+    fn fetch_connector(&self, plan: FetchPlan, _: &AtomicBool) -> Result<(), InstallError> {
         let command = fetch_command(&plan)?;
         self.ran.borrow_mut().push(rendered_command(&command, &[]));
-        std::fs::create_dir_all(&plan.entry).unwrap();
-        std::fs::write(plan.entry.join("package.json"), b"{}").unwrap();
+        fill_entry(&plan.entry);
         Ok(())
     }
+}
+
+/// npx's cache entry as a finished fetch leaves it.
+fn fill_entry(entry: &Path) {
+    let bin = entry.join("node_modules/.bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("claude-agent-acp"), b"").unwrap();
+    std::fs::write(entry.join("package.json"), b"{}").unwrap();
 }
 
 /// A real `.tar.gz` holding `node-<pinned>-test-platform/bin/{node,npm,npx}`, and its sha256.
@@ -344,7 +408,7 @@ fn a_command_that_differs_from_its_line_is_refused() {
     command.arg("--ignore-scripts=false");
     assert_eq!(
         matches_shown(&command, &action),
-        Err("plan-mismatch".to_string())
+        Err(InstallError::failed("plan-mismatch"))
     );
 }
 
@@ -367,10 +431,7 @@ fn a_line_quotes_only_what_a_shell_would_split() {
 
 #[test]
 fn node_already_here_leaves_the_program_its_connector_and_the_sign_in() {
-    let computer = Computer::new();
-    for name in ["node", "npm", "npx"] {
-        computer.put_program(&computer.system_bin, name);
-    }
+    let computer = Computer::with_node();
     let plan = computer
         .plan("claude-acp", node::MANAGED_NODE, false)
         .unwrap();
@@ -379,7 +440,9 @@ fn node_already_here_leaves_the_program_its_connector_and_the_sign_in() {
         vec![StepKind::Cli, StepKind::Connector, StepKind::SignIn]
     );
     assert!(
-        !plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::SignedOut
+        !plan.facts.program
+            && plan.facts.runtime == RuntimeFact::Found
+            && plan.facts.sign_in == CurrentLogin::SignedOut
     );
 }
 
@@ -394,14 +457,15 @@ fn everything_here_and_signed_in_plans_nothing_to_install() {
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
     let (_, entry) = plan.connector.expect("an npx launch");
-    std::fs::create_dir_all(&entry).unwrap();
-    std::fs::write(entry.join("package.json"), b"{}").unwrap();
+    fill_entry(&entry);
     let plan = computer
         .plan("claude-acp", node::MANAGED_NODE, true)
         .unwrap();
     assert!(plan.steps.is_empty(), "{:?}", kinds(&plan));
     assert!(
-        plan.facts.program && plan.facts.runtime && plan.facts.sign_in == CurrentLogin::Terminal
+        plan.facts.program
+            && plan.facts.runtime == RuntimeFact::Found
+            && plan.facts.sign_in == CurrentLogin::Terminal
     );
 }
 
@@ -412,100 +476,158 @@ fn an_agent_whose_sign_in_stays_in_the_terminal_gets_no_setup() {
         computer
             .plan("codex-acp", node::MANAGED_NODE, false)
             .unwrap_err(),
-        "unsupported"
+        Reason::Unsupported.into()
     );
     // A computer with no pinned Node cannot be given one.
     assert_eq!(
         computer.plan("claude-acp", None, false).unwrap_err(),
-        "unsupported"
+        Reason::Unsupported.into()
     );
 }
 
-/// Acceptance 5: a tampered archive shows the hash error and leaves nothing; Try again with the
-/// published archive installs.
+/// The connector's entry holds npx's manifest and nothing else when a fetch ended early.
+#[test]
+fn a_connector_whose_fetch_ended_early_is_still_to_install() {
+    let computer = Computer::with_node();
+    computer.put_program(&computer.system_bin, "claude");
+    let plan = |computer: &Computer| {
+        computer
+            .plan("claude-acp", node::MANAGED_NODE, true)
+            .unwrap()
+    };
+    let (_, entry) = plan(&computer).connector.unwrap();
+    std::fs::create_dir_all(&entry).unwrap();
+    std::fs::write(entry.join("package.json"), b"{}").unwrap();
+    assert_eq!(kinds(&plan(&computer)), vec![StepKind::Connector]);
+    fill_entry(&entry);
+    assert!(plan(&computer).steps.is_empty());
+}
+
+/// The Node.js pin moved: Atlas's older copy does not count, and the plan says it is an update.
+/// The new copy is what every later step starts with.
+#[test]
+fn an_older_node_of_atlas_s_own_is_an_update_and_never_counts() {
+    let computer = Computer::new();
+    let artifact = node::MANAGED_NODE.unwrap();
+    assert_eq!(computer.claude_plan().facts.runtime, RuntimeFact::Missing);
+    let new_bin = node::managed_node_bin_dir_for(&computer.app_data, &artifact);
+    let relative = new_bin
+        .strip_prefix(node::managed_node_root(&computer.app_data))
+        .unwrap();
+    let old_bin = node::managed_node_root(&computer.app_data)
+        .join("v24.1.0")
+        .join(relative.iter().skip(1).collect::<PathBuf>());
+    for name in ["node", "npm"] {
+        computer.put_program(&old_bin, name);
+    }
+    assert_eq!(
+        computer.claude_plan().facts.runtime,
+        RuntimeFact::Missing,
+        "a half copy is no older version"
+    );
+    computer.put_program(&old_bin, "npx");
+    let plan = computer.claude_plan();
+    assert_eq!(plan.facts.runtime, RuntimeFact::Update);
+    assert_eq!(plan.steps[0].kind, StepKind::Node);
+    let Action::Run { program, .. } = &plan.steps[1].actions[0] else {
+        panic!("npm is a command");
+    };
+    assert!(program.starts_with(&new_bin), "{}", program.display());
+}
+
+/// A Node.js of the person's that the agents cannot use is not missing, and not Atlas's to update.
+#[test]
+fn a_node_of_the_person_s_that_cannot_be_used_is_not_called_missing() {
+    let computer = Computer::new();
+    computer.put_program(&computer.system_bin, "node");
+    let plan = computer.claude_plan();
+    assert_eq!(plan.facts.runtime, RuntimeFact::Unusable);
+    assert_eq!(plan.steps[0].kind, StepKind::Node);
+}
+
+/// Older copies of Atlas's Node.js are Atlas's to remove, also where the new one stays for
+/// another agent.
+#[test]
+fn remove_takes_older_node_copies_and_leaves_the_one_another_agent_runs_on() {
+    let computer = Computer::new();
+    computer.install();
+    computer.put_package("@openai/codex");
+    computer.remove().unwrap();
+    assert!(!computer.atlas_installed());
+    let root = node::managed_node_root(&computer.app_data);
+    std::fs::create_dir_all(root.join("v24.1.0/x/bin")).unwrap();
+    assert!(computer.atlas_installed() && computer.facts().removes.node);
+    computer.remove().unwrap();
+    assert!(!root.join("v24.1.0").exists() && root.join(node::MANAGED_NODE_VERSION).exists());
+    assert!(!computer.atlas_installed());
+}
+
+/// Its files stay under the running program, everything else goes, and the page says the true
+/// reason. The next Remove takes it once the program ended.
 #[cfg(unix)]
 #[test]
-fn a_tampered_node_archive_leaves_nothing_and_try_again_succeeds() {
+fn remove_says_that_a_node_copy_in_use_stayed() {
     let computer = Computer::new();
-    let (archive, sha) = node_archive(&computer.root.join("archive"));
-    let artifact = artifact_for(&sha);
-    let plan = computer.plan("claude-acp", Some(artifact), false).unwrap();
-
-    let mut tampered = archive.clone();
-    tampered[20] ^= 0xff;
-    let recorder = Recorder::new(tampered);
-    assert_eq!(
-        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("hash-mismatch".to_string())
-    );
-    assert!(nothing_installed(&computer));
-
-    *recorder.archive.borrow_mut() = archive;
-    assert_eq!(
-        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Ok(())
-    );
-    assert!(node::managed_node_present_for(
-        &computer.app_data,
-        &artifact
-    ));
+    computer.install();
+    let root = node::managed_node_root(&computer.app_data);
+    let old = root.join("v24.1.0");
+    let bin = old.join("x/bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::copy("/bin/sleep", bin.join("node")).unwrap();
+    let mut command = std::process::Command::new(bin.join("node"));
+    crate::child_process::no_console::hide_console(&mut command);
+    let mut running = command.arg("60").spawn().unwrap();
+    let kept = computer.remove();
+    let still_offered = computer.facts().removes.node;
+    running.kill().unwrap();
+    running.wait().unwrap();
+    assert_eq!(kept, Ok(Some(remove::NodeKept::InUse)));
+    assert!(bin.join("node").exists() && still_offered);
+    assert!(!root.join(node::MANAGED_NODE_VERSION).exists());
+    assert!(!cli::managed_cli_prefix(&computer.app_data).exists());
+    assert_eq!(computer.remove(), Ok(None));
+    assert!(!root.exists());
 }
 
-/// Acceptance 5: a connection that drops, during the Node download or during npm's, shows the
-/// network error and removes everything the run added, Node included.
-#[cfg(unix)]
+/// Where npm keeps its cache is a note every agent's connector is found by, and holds nothing of
+/// Claude's: it is no reason to offer Remove, and Remove leaves it.
 #[test]
-fn a_dropped_connection_leaves_nothing() {
+fn the_note_of_npm_s_cache_place_is_not_claude_s_to_remove() {
     let computer = Computer::new();
-    let (archive, sha) = node_archive(&computer.root.join("archive"));
-    let plan = computer
-        .plan("claude-acp", Some(artifact_for(&sha)), false)
-        .unwrap();
-
-    let mut recorder = Recorder::new(archive);
-    recorder.drops = true;
-    assert_eq!(
-        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("network".to_string())
-    );
-    assert!(nothing_installed(&computer));
-
-    recorder.drops = false;
-    recorder.npm_fails = Some("npm error code ECONNRESET");
-    assert_eq!(
-        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("network".to_string())
-    );
-    assert!(nothing_installed(&computer));
-
-    recorder.npm_fails = Some("npm error code EACCES");
-    assert_eq!(
-        run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet),
-        Err("install-failed:npm error code EACCES".to_string())
-    );
-    assert!(nothing_installed(&computer));
+    let note = computer.app_data.join("npx-cache-place/1/place.json");
+    std::fs::create_dir_all(note.parent().unwrap()).unwrap();
+    std::fs::write(&note, b"{}").unwrap();
+    assert!(!computer.atlas_installed());
+    computer.install();
+    computer.remove().unwrap();
+    assert!(note.exists() && !computer.atlas_installed());
 }
 
+/// Atlas ended while npm wrote. What that run left is Atlas's to remove, also beside another agent.
 #[test]
-fn offline_or_a_full_disk_is_said_before_the_first_byte() {
+fn remove_takes_what_an_unfinished_install_left() {
     let computer = Computer::new();
-    let plan = computer
-        .plan("claude-acp", node::MANAGED_NODE, false)
+    computer.put_package("@openai/codex");
+    let cut_off = cli::AgentPackage::of("claude-acp", &computer.app_data)
+        .unwrap()
+        .begin()
         .unwrap();
-    let mut recorder = Recorder::new(Vec::new());
-    recorder.online = false;
-    let offline = run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap_err();
-    assert!(offline.starts_with("offline:"), "{offline}");
-
-    recorder.online = true;
-    recorder.free = Some(1_000);
-    let disk = run_plan(&plan, &recorder, &AtomicBool::new(false), &quiet).unwrap_err();
+    let program = cut_off.program_path();
+    std::mem::forget(cut_off);
+    computer.put_package("@anthropic-ai/claude-code");
     assert!(
-        disk.starts_with("disk:") && disk.ends_with(":1000"),
-        "{disk}"
+        computer.facts().removes.program,
+        "npm had not placed the program yet"
     );
-    assert!(recorder.ran.borrow().is_empty());
-    assert!(nothing_installed(&computer));
+    std::fs::write(&program, b"").unwrap();
+    let retired = cli::managed_cli_prefix(&computer.app_data)
+        .join("lib/node_modules/@anthropic-ai/.claude-code-a1B2c3");
+    std::fs::create_dir_all(&retired).unwrap();
+    assert!(computer.atlas_installed() && cli::is_unfinished(&program));
+    computer.remove().unwrap();
+    assert!(!program.exists() && !cli::is_unfinished(&program));
+    assert!(!retired.exists(), "npm's old copy of the package stayed");
+    assert!(!computer.atlas_installed());
 }
 
 /// Acceptance 5: Remove deletes the app's folders and its sign-in, and leaves the terminal's
@@ -567,7 +689,12 @@ fn remove_keeps_node_while_another_agent_runs_on_it() {
             !computer.facts().removes.node,
             "a Node.js that stays is named"
         );
-        assert_eq!(computer.remove().unwrap().as_deref(), Some(agent));
+        assert_eq!(
+            computer.remove().unwrap(),
+            Some(remove::NodeKept::AnotherAgent {
+                runtime_id: agent.to_string()
+            })
+        );
         assert!(node::managed_node_root(&computer.app_data).exists());
         assert!(
             !cli::managed_cli_bin_dir(&computer.app_data)

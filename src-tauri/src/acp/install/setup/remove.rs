@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use crate::acp::clearing::Why;
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
+use crate::acp::install::node::older::Stays;
 use crate::acp::install::{cli, node};
 use crate::acp::registry::{RegistryLaunch, registry, registry_agent};
 
@@ -15,9 +16,20 @@ use crate::acp::registry::{RegistryLaunch, registry, registry_agent};
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Removed {
-    /// The agent Atlas's Node.js stayed for.
-    pub node_kept_for: Option<String>,
+    pub node_kept: Option<NodeKept>,
     pub chats_ended: bool,
+}
+
+/// Why Node.js, or an older copy of it, stayed.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(
+    tag = "because",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub(crate) enum NodeKept {
+    AnotherAgent { runtime_id: String },
+    InUse,
 }
 
 fn left(path: &Path, err: &std::io::Error) -> Why {
@@ -27,7 +39,7 @@ fn left(path: &Path, err: &std::io::Error) -> Why {
 }
 
 /// Deletes the app-owned copies for `runtime_id`, the sign-in first: while that may still be stored,
-/// nothing else goes. A part already gone is not an error. Answers the agent Node.js stayed for.
+/// nothing else goes. A part already gone is not an error. Answers why Node.js stayed.
 pub(crate) fn remove_setup(
     runtime_id: &str,
     home: Option<&Path>,
@@ -35,21 +47,53 @@ pub(crate) fn remove_setup(
     app_data: &Path,
     probe: &FsProbe<'_>,
     keychain_limit: Duration,
-) -> Result<Option<String>, Why> {
+) -> Result<Option<NodeKept>, Why> {
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
         return Err(Why::Unsupported);
     }
     crate::acp::isolation::clear_app_folder(runtime_id, app_data, keychain_limit)?;
     remove_cli(runtime_id, app_data)?;
-    let node = node::managed_node_root(app_data);
-    if !node.exists() {
-        return Ok(None);
+    let in_use = remove_older_node(app_data)?;
+    if let Some(runtime_id) = agent_node_serves(runtime_id, home, path_env, app_data, probe) {
+        return Ok(Some(NodeKept::AnotherAgent { runtime_id }));
     }
-    let served = agent_node_serves(runtime_id, home, path_env, app_data, probe);
-    if served.is_none() {
-        remove_folder(&node)?;
+    if in_use {
+        remove_node_except_older(app_data)?;
+        return Ok(Some(NodeKept::InUse));
     }
-    Ok(served)
+    remove_folder(&node::managed_node_root(app_data))?;
+    Ok(None)
+}
+
+/// No agent starts from an older copy, so those go even where the Node.js itself stays. Answers
+/// whether one stays because a program still runs from it.
+fn remove_older_node(app_data: &Path) -> Result<bool, Why> {
+    let mut in_use = false;
+    for (copy, stays) in node::older::delete_unused(app_data) {
+        match stays {
+            Stays::InUse => in_use = true,
+            Stays::NotDeleted(err) => return Err(left(&copy, &err)),
+        }
+    }
+    Ok(in_use)
+}
+
+fn remove_node_except_older(app_data: &Path) -> Result<(), Why> {
+    let older = node::older::older_copies(app_data);
+    let root = node::managed_node_root(app_data);
+    let entries = std::fs::read_dir(&root).map_err(|err| left(&root, &err))?;
+    for entry in entries {
+        let path = entry.map_err(|err| left(&root, &err))?.path();
+        if older.contains(&path) {
+            continue;
+        }
+        if path.is_dir() {
+            remove_folder(&path)?;
+        } else {
+            remove_file(&path)?;
+        }
+    }
+    Ok(())
 }
 
 fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), Why> {
@@ -70,10 +114,26 @@ fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), Why> {
             }
         }
     }
+    if let Some(package) = cli::AgentPackage::of(runtime_id, app_data) {
+        for path in package.leftovers() {
+            if path.is_dir() {
+                remove_folder(&path)?;
+            } else {
+                remove_file(&path)?;
+            }
+        }
+    }
     if another_package(&prefix, name).is_some() {
         return Ok(());
     }
     remove_folder(&prefix)
+}
+
+fn remove_file(file: &Path) -> Result<(), Why> {
+    match std::fs::remove_file(file) {
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(left(file, &err)),
+        _ => Ok(()),
+    }
 }
 
 fn remove_folder(folder: &Path) -> Result<(), Why> {

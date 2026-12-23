@@ -57,7 +57,7 @@ fn a_working_chat_refuses_before_the_first_deletion() {
 fn an_install_of_any_agent_refuses_and_is_named() {
     let app = App::default();
     app.setups
-        .run("codex-acp", |_| {
+        .run_or_join("codex-acp", |_| {
             assert_eq!(
                 app.refusal(),
                 serde_json::json!({
@@ -100,7 +100,7 @@ fn an_install_waits_until_the_removal_is_over() {
     std::thread::scope(|scope| {
         app.clear(|| {
             scope.spawn(|| {
-                app.setups.run("claude-acp", |_| {
+                app.setups.run_or_join("claude-acp", |_| {
                     assert!(over.load(Ordering::SeqCst), "installed during a removal");
                     Ok(())
                 })

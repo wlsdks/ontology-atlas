@@ -167,7 +167,9 @@ function Removed({ plan, removed }: { plan: SetupPlan | null; removed: RemovedSe
       <div className="grid min-h-8 min-w-0 grid-cols-[auto_minmax(0,1fr)] content-center items-baseline gap-x-2 gap-y-0.5 break-keep text-body leading-prose">
         <Check size={ICON_SIZE.sm} aria-hidden className="self-center text-[color:var(--color-success-text-a90)]" />
         <p className="text-[color:var(--color-text-primary)]">{t('done')}</p>
-        {removed.nodeKeptFor !== null ? <p className="col-start-2 text-[color:var(--color-text-secondary)]">{t('doneNode')}</p> : null}
+        {removed.nodeKept ? (
+          <p className="col-start-2 text-[color:var(--color-text-secondary)]">{t(removed.nodeKept.because === 'inUse' ? 'doneNodeInUse' : 'doneNode')}</p>
+        ) : null}
         {ownAnswers ? <p className="col-start-2 text-[color:var(--color-text-secondary)]">{t('doneOwn')}</p> : null}
       </div>
     </div>

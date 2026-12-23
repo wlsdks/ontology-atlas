@@ -6,7 +6,7 @@ use std::path::{Component, Path};
 use tauri::Manager;
 
 use crate::acp::install::adapter::AdapterFetches;
-use crate::acp::install::setup::commands::SetupJobs;
+use crate::acp::install::setup::jobs::SetupJobs;
 use crate::acp::isolation::{self, NotRemoved};
 use crate::acp::session::{AcpSessions, BusyChat};
 
