@@ -2,10 +2,14 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+mod changed_code;
+mod documents;
 mod left_out;
 mod rpc;
 pub(crate) mod scope;
 
+use changed_code::{read_change, read_drift};
+use documents::ReadDocument;
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
@@ -14,7 +18,7 @@ use scope::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
 const MAX_FILES: usize = 2000;
@@ -253,8 +257,10 @@ fn read_evidence(
             {
                 return Err("scope_changed".into());
             }
-            let fm = row.get("frontmatter").ok_or("scope_invalid")?;
-            documents.push(json!({"uid":string(&row,"uid"),"slug":string(&row,"slug"),"title":string(fm,"title"),"kind":string(fm,"kind"),"path":fm.get("path"),"body":string(&row,"body"),"bodyDigest":digest(string(&row,"body").as_bytes())}));
+            documents.push(ReadDocument::of(
+                &row,
+                checked.document(string(&row, "slug")),
+            )?);
         }
     }
     let growth = reader.call(
@@ -271,7 +277,7 @@ fn read_evidence(
         .collect();
     let mut source_paths: Vec<String> = documents
         .iter()
-        .map(|n| string(n, "path").to_string())
+        .map(|read| string(&read.row, "path").to_string())
         .filter(|p| !p.is_empty())
         .collect();
     source_paths.sort();
@@ -282,7 +288,8 @@ fn read_evidence(
         .iter()
         .map(|path| source_witness(&binding.root, &source, path))
         .collect();
-    let drift = read_drift(vault_path, &binding.root.to_string_lossy(), &documents);
+    let drift = read_drift(vault_path, &binding.root, &documents);
+    let documents: Vec<Value> = documents.into_iter().map(|read| read.row).collect();
     let basis = EvidenceBasis {
         project_slug,
         selected_uids,
@@ -357,44 +364,25 @@ pub fn read_gray_area_evidence(
     })
 }
 
+/// The changed lines behind one `drift` row of a check, read when its page opens; null when there are
+/// none Atlas may show. The code folder is the project's own binding, never one the page names.
+#[tauri::command(async)]
+pub fn read_gray_area_change(
+    vault_path: String,
+    project_slug: String,
+    drift: Value,
+) -> Result<Option<Value>, String> {
+    crate::blocking::in_place(|| {
+        let vault = crate::canonical_root(&vault_path)?;
+        let binding = resolve_binding(&vault, &project_slug)?;
+        Ok(read_change(&vault_path, &binding.root, &drift))
+    })
+}
+
 /// Whether the import scan left files out: it stopped at the cap while the inventory holds more
 /// than the cap. A repository of exactly `MAX_FILES` files, all scanned, is not limited.
 fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
     files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
-}
-
-fn read_drift(vault: &str, source: &str, docs: &[Value]) -> Vec<Value> {
-    let doc_paths: Vec<_> = docs
-        .iter()
-        .map(|n| format!("{}.md", string(n, "slug")))
-        .collect();
-    let source_paths: Vec<_> = docs
-        .iter()
-        .map(|n| string(n, "path").to_string())
-        .filter(|p| !p.is_empty())
-        .collect();
-    let dates = |root: &str, repo_paths, vault_paths| -> HashMap<String, String> {
-        crate::git::evidence::git_paths_last_change(root, repo_paths, vault_paths)
-            .ok()
-            .and_then(|r| serde_json::to_value(r).ok())
-            .and_then(|r| r.as_array().cloned())
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|r| {
-                r.get("lastChangedAt")
-                    .and_then(Value::as_str)
-                    .map(|date| (string(r, "path").into(), date.into()))
-            })
-            .collect()
-    };
-    let doc_dates = dates(vault, &[], &doc_paths);
-    let source_dates = dates(source, &source_paths, &[]);
-    docs.iter().filter_map(|doc| {
-        let slug = string(doc,"slug"); let path = string(doc,"path");
-        let before = doc_dates.get(&format!("{slug}.md"))?; let after = source_dates.get(path)?;
-        let before_date = crate::rfc3339::Timestamp::parse(before)?; let after_date = crate::rfc3339::Timestamp::parse(after)?;
-        (after_date > before_date).then(|| json!({"slug":slug,"path":path,"documentChangedAt":before,"sourceChangedAt":after}))
-    }).collect()
 }
 
 fn check_basis(

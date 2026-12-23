@@ -1,0 +1,256 @@
+//! The code that changed after its document: which concepts it holds for, the commit behind it, and
+//! the lines themselves. Dates and lines are Git's; whether the document is wrong is not said.
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::Path;
+
+use super::documents::ReadDocument;
+use super::scope::excerpt_source_path;
+use super::string;
+use crate::git::evidence::git_paths_last_change;
+use crate::git::recheck::{RecheckDiffRequest, causes::git_recheck_causes, git_recheck_diffs};
+use crate::git::{find_repo_root, local_git_read};
+use crate::rfc3339::Timestamp;
+
+#[cfg(test)]
+mod tests;
+
+/// Lines of one file's diff kept for the screen and for a request to an agent.
+const DIFF_LINES: usize = 240;
+
+/// Changed lines of one place in a file, under the line that opens what they stand in.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct ChangedPart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    within: Option<String>,
+    lines: Vec<ChangedLine>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct ChangedLine {
+    added: bool,
+    text: String,
+}
+
+struct Dated {
+    at: String,
+    commit: Option<String>,
+}
+
+/// One row for each concept whose code moved after its document and that no person has said still
+/// holds since. O(documents) after one walk of each history.
+pub(super) fn read_drift(vault: &str, source: &Path, documents: &[ReadDocument]) -> Vec<Value> {
+    let root = source.to_string_lossy();
+    let written = dates(
+        vault,
+        &[],
+        &paths_of(documents, |row| Some(document_file(row))),
+    );
+    let moved = dates(
+        &root,
+        &paths_of(documents, |row| {
+            let path = string(row, "path");
+            (!path.is_empty()).then(|| path.to_string())
+        }),
+        &[],
+    );
+    let mut rows: Vec<Value> = documents
+        .iter()
+        .filter_map(|document| {
+            let path = string(&document.row, "path");
+            let before = written.get(&document_file(&document.row))?;
+            let after = moved.get(path)?;
+            let changed_at = Timestamp::parse(&after.at)?;
+            (changed_at > Timestamp::parse(&before.at)? && !document.holds_since(&after.at)).then(
+                || {
+                    json!({
+                        "slug":string(&document.row,"slug"),"path":path,
+                        "documentChangedAt":before.at,"documentCommit":before.commit,
+                        "sourceChangedAt":after.at,"sourceCommit":after.commit,
+                    })
+                },
+            )
+        })
+        .collect();
+    name_commits(vault, &mut rows);
+    rows
+}
+
+fn document_file(row: &Value) -> String {
+    format!("{}.md", string(row, "slug"))
+}
+
+fn paths_of(documents: &[ReadDocument], path: impl Fn(&Value) -> Option<String>) -> Vec<String> {
+    documents
+        .iter()
+        .filter_map(|read| path(&read.row))
+        .collect()
+}
+
+fn dates(root: &str, repo_paths: &[String], vault_paths: &[String]) -> HashMap<String, Dated> {
+    let read = git_paths_last_change(root, repo_paths, vault_paths)
+        .ok()
+        .and_then(|rows| serde_json::to_value(rows).ok());
+    let text = |row: &Value, key| row.get(key).and_then(Value::as_str).map(str::to_string);
+    read.as_ref()
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let commit = text(row, "lastCommit");
+            Some((
+                text(row, "path")?,
+                Dated {
+                    at: text(row, "lastChangedAt")?,
+                    commit,
+                },
+            ))
+        })
+        .collect()
+}
+
+/// Adds the subject of each change's commit, in one read. The lines are [`read_change`]'s, since
+/// Git's reader looks for secrets in everything between the two commits, which a long history makes slow.
+fn name_commits(vault: &str, rows: &mut [Value]) {
+    let commits = rows
+        .iter()
+        .map(|row| string(row, "sourceCommit").to_string())
+        .collect();
+    let causes = git_recheck_causes(vault.to_string(), commits)
+        .ok()
+        .and_then(|causes| serde_json::to_value(causes).ok())
+        .unwrap_or_default();
+    let subjects: HashMap<&str, &str> = causes
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|cause| (string(cause, "commit"), string(cause, "subject")))
+        .collect();
+    for row in rows {
+        let subject = subjects.get(string(row, "sourceCommit")).copied();
+        if let Value::Object(row) = row {
+            row.insert("subject".into(), json!(subject));
+        }
+    }
+}
+
+/// The lines of one row of [`read_drift`] that changed since its document. `None` when Git has none
+/// to show, or withholds them because they, or the file they came from, may hold a secret.
+pub(super) fn read_change(vault: &str, source: &Path, row: &Value) -> Option<Value> {
+    let path = string(row, "path");
+    excerpt_source_path(Path::new(path)).then_some(())?;
+    let around = find_repo_root(Path::new(vault)).ok().flatten();
+    let connected = (around.as_deref() != Some(source)).then_some(source);
+    let commit = match connected {
+        None => string(row, "documentCommit").to_string(),
+        Some(_) => code_at(source, string(row, "documentChangedAt"))?,
+    };
+    let request: RecheckDiffRequest =
+        serde_json::from_value(json!({"commit":commit,"path":path,"source":connected})).ok()?;
+    let read = git_recheck_diffs(vault.to_string(), vec![request], DIFF_LINES).ok()?;
+    let read = serde_json::to_value(read).ok()?;
+    let diff = read.get(0)?;
+    let now = local_git_read(source, &["show", &format!("HEAD:{path}")]).unwrap_or_default();
+    let parts = changed_parts(diff.get("diff")?.as_str()?, &now);
+    (!parts.is_empty()).then(|| json!({"parts":parts,"cut":diff.get("cut")}))
+}
+
+/// The last commit of the code's own history no later than `at`: what a document kept in another
+/// repository was written beside.
+fn code_at(source: &Path, at: &str) -> Option<String> {
+    let before = format!("--before={at}");
+    let found = local_git_read(source, &["rev-list", "-1", &before, "HEAD"]).ok()?;
+    let commit = found.trim();
+    (!commit.is_empty()).then(|| commit.to_string())
+}
+
+/// The changed lines of a diff in order, a new part wherever they stop standing in the same thing.
+fn changed_parts(diff: &str, now: &str) -> Vec<ChangedPart> {
+    let file: Vec<&str> = now.lines().collect();
+    let mut parts: Vec<ChangedPart> = Vec::new();
+    let mut hunk: Option<Hunk<'_>> = None;
+    for line in diff.lines() {
+        if let Some(opened) = Hunk::of(line) {
+            hunk = Some(opened);
+            continue;
+        }
+        let Some(hunk) = hunk.as_mut() else { continue };
+        let Some(sign) = line.chars().next() else {
+            continue;
+        };
+        let text = line.get(1..).unwrap_or_default();
+        if sign == ' ' {
+            hunk.shown.push(text);
+            hunk.next += 1;
+            continue;
+        }
+        if !matches!(sign, '+' | '-') {
+            continue;
+        }
+        let changed = ChangedLine {
+            added: sign == '+',
+            text: text.to_string(),
+        };
+        let within = hunk.within(&file, text);
+        if changed.added {
+            hunk.shown.push(text);
+            hunk.next += 1;
+        }
+        match parts.last_mut() {
+            Some(part) if hunk.begun && part.within == within => part.lines.push(changed),
+            _ => parts.push(ChangedPart {
+                within,
+                lines: vec![changed],
+            }),
+        }
+        hunk.begun = true;
+    }
+    parts
+}
+
+struct Hunk<'a> {
+    /// The line Git names after the place, cut to its own length.
+    heading: &'a str,
+    /// The next line of the new file, counted from 0.
+    next: usize,
+    shown: Vec<&'a str>,
+    begun: bool,
+}
+
+impl<'a> Hunk<'a> {
+    fn of(line: &'a str) -> Option<Self> {
+        let (place, heading) = line.strip_prefix("@@ ")?.split_once(" @@")?;
+        let start = place.split_once('+')?.1.split(',').next()?;
+        Some(Self {
+            heading: heading.trim(),
+            next: start.parse::<usize>().ok()?.saturating_sub(1),
+            shown: Vec::new(),
+            begun: false,
+        })
+    }
+
+    /// The unindented line that opens what the next line stands in. Only a line the diff itself
+    /// printed is given, since Git's reader has looked at those for secrets.
+    fn within(&self, file: &[&str], changed: &str) -> Option<String> {
+        if !changed.starts_with([' ', '\t']) {
+            return None;
+        }
+        let opens = file
+            .get(..self.next.min(file.len()))?
+            .iter()
+            .rev()
+            .find(|line| {
+                !line.trim().is_empty() && !line.starts_with([' ', '\t', ')', '#', '/', '*'])
+            })?;
+        if opens.starts_with(['}', ']']) {
+            return None;
+        }
+        if self.shown.contains(opens) {
+            return Some(opens.trim_end().to_string());
+        }
+        (!self.heading.is_empty() && opens.starts_with(self.heading))
+            .then(|| self.heading.to_string())
+    }
+}

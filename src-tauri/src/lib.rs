@@ -587,6 +587,7 @@ pub fn run() {
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
             gray_area::read_gray_area_evidence,
+            gray_area::read_gray_area_change,
             gray_area::preview_gray_area_scope,
             gray_area::check_gray_area_evidence,
             library::source_picker::pick_source_files,

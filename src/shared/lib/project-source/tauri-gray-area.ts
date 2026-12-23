@@ -1,15 +1,35 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
-interface GrayAreaNode {
+export interface GrayAreaNode {
   uid: string;
   slug: string;
   title: string;
+  /** Every `display` name the document has, under the key it is written as. */
+  names?: Readonly<Record<string, string>>;
   kind: string;
-  path?: string;
+  path?: string | null;
+  /** The first paragraph, which defines the concept; absent when a table or a list stands there. */
+  definition?: string | null;
   body: string;
   bodyDigest: string;
 }
-interface GrayAreaEdge { from: string; to: string; via: string }
+/** `rationale` is the reason the document gives for the relation. */
+interface GrayAreaEdge { from: string; to: string; via: string; rationale?: string }
+/** Changed lines of one place, under the unindented line that opens what they stand in. */
+export interface GrayAreaChangedPart { within?: string; lines: { added: boolean; text: string }[] }
+/** Code whose last commit is later than its document's, by Git's dates alone. */
+export interface GrayAreaDrift {
+  slug: string;
+  path: string;
+  documentChangedAt: string;
+  documentCommit?: string | null;
+  sourceChangedAt: string;
+  sourceCommit?: string | null;
+  subject?: string | null;
+  /** Read when its page opens; null when Git has no lines to show or withholds them for a secret. */
+  change?: GrayAreaChange | null;
+}
+export interface GrayAreaChange { parts: GrayAreaChangedPart[]; cut: boolean }
 export interface GrayAreaWitness {
   path: string;
   status: 'read' | 'refused' | 'omitted';
@@ -43,7 +63,7 @@ export interface GrayAreaSnapshot {
   nodes: GrayAreaNode[];
   edges: GrayAreaEdge[];
   imports: { from: string; to: string; kind: string; sourceRole: string; importUsage: string }[];
-  drift: { slug: string; path: string; documentChangedAt: string; sourceChangedAt: string }[];
+  drift: GrayAreaDrift[];
   recordedReads: { slug: string; kind: string; statement: string; paths: string[]; ranges: { path: string; from: number; to: number }[] }[];
   witnesses: GrayAreaWitness[];
   /** Absent on a check made before documents could be left out. */
@@ -64,6 +84,12 @@ export interface GrayAreaSnapshot {
 export async function readGrayAreaEvidence(vaultPath: string, projectSlug: string, selectedUids: string[], expectedBindingDigest: string): Promise<GrayAreaSnapshot | null> {
   if (!isTauri()) return null;
   return invoke<GrayAreaSnapshot>('read_gray_area_evidence', { vaultPath, projectSlug, selectedUids, expectedBindingDigest });
+}
+
+/** The lines that changed since the document of `drift` was written. */
+export async function readGrayAreaChange(vaultPath: string, projectSlug: string, drift: GrayAreaDrift): Promise<GrayAreaChange | null> {
+  if (!isTauri()) return null;
+  return invoke<GrayAreaChange | null>('read_gray_area_change', { vaultPath, projectSlug, drift });
 }
 
 export async function checkGrayAreaEvidence(vaultPath: string, snapshot: GrayAreaSnapshot): Promise<boolean> {
