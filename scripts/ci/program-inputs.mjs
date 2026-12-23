@@ -78,7 +78,7 @@ export function recordInputs(root, program, { messages = cargoMessages } = {}) {
   }
   if (readsWholeLock(root, dependencyList)) {
     const reaches = cargo
-      ? lockReachesProgram({ messages: messages(root, cargo), bytes: readFileSync(built(root)) })
+      ? lockReachesProgram(root, { messages: messages(root, cargo), bytes: readFileSync(built(root)) })
       : 'a build script reads all of src-tauri/Cargo.lock';
     if (reaches) throw new Error(`${reaches}, and its cache key takes in only the packages ${program} links`);
   }

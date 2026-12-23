@@ -294,7 +294,7 @@ and install; just before the download each waits for the artifact
 (`scripts/ci/wait-for-run-artifact.mjs`, which reads the run with `actions: read`)
 and fails on the next poll when the build fails or is cancelled. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
-the locked packages it links, the workspace's build settings and the compiler, not the
+the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
 app's version or the app's own dependencies. A push to `main` saves the program and the Rust build
 cache every pull request reads. A pull request that changes a program keeps its own build for its
 later runs, under a key `main` never asks for and GitHub shows to no other pull request; the job

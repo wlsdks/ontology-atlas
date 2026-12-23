@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { lockedPackages, lockReachesProgram, programDigest, unnamedReads, workspaceManifest } from '../lib/packaging/program-inputs.mjs';
 import { siteDataBuildInputs, siteDataInputsDigest, siteDataProgramPath } from '../packaging/build-site-data.mjs';
@@ -120,6 +120,24 @@ for (const [what, relative, from, to] of [
   });
 }
 
+for (const [older, newer] of [['rust-toolchain', 'rust-toolchain.toml'], ['.cargo/config', '.cargo/config.toml']]) {
+  test(`the digest moves with ${older}, which wins over ${newer}`, () => {
+    const before = siteDataInputsDigest(root);
+    plant(older, 'one');
+    const added = siteDataInputsDigest(root);
+    assert.notEqual(added, before);
+    plant(older, 'two');
+    assert.notEqual(siteDataInputsDigest(root), added);
+  });
+}
+
+test('the digest moves with the Rust flags of the environment, and not with how many crates build at once', () => {
+  const digest = (env) => programDigest(root, { crate: 'site-data', files: siteDataBuildInputs(root), env });
+  const digests = [{}, { RUSTFLAGS: '-C debuginfo=0' }, { CARGO_PROFILE_RELEASE_LTO: 'false' }, { CARGO_PROFILE_RELEASE_LTO: 'true' }].map(digest);
+  assert.equal(new Set(digests).size, digests.length);
+  assert.equal(digest({ CARGO_BUILD_JOBS: '4', PATH: '/bin' }), digests[0]);
+});
+
 test('a build script beside the inputs is part of the digest', () => {
   plant('build.mjs', 'one');
   const digest = () => programDigest(root, { crate: 'site-data', files: siteDataBuildInputs(root), scripts: [file('build.mjs')] });
@@ -169,20 +187,43 @@ test('a build that read a file the digest leaves out is not recorded, so it is n
   assert.match(inputsRefusal(root, 'site-data'), /does not say what it was built from/);
 });
 
-const ran = (script) => JSON.stringify({ reason: 'build-script-executed', package_id: 'path+file:///w/crates/open-folder#0.1.0', env: [], cfgs: [], out_dir: '/none', ...script });
+/**
+ * Cargo's message for a build script of `crate` that ran, with what it printed kept where Cargo keeps
+ * it: `prints` null keeps nothing. The script declares the lock file unless `prints` says otherwise.
+ */
+function ran({ crate = 'open-folder', prints = `cargo::rerun-if-changed=${file('src-tauri/crates/open-folder/../../Cargo.lock')}`, kept = 'run/stdout', ...script } = {}) {
+  const made = `src-tauri/target/local/build/${crate}/1`;
+  if (prints !== null) plant(`${made}/${kept}`, `${prints}\n`);
+  return JSON.stringify({ reason: 'build-script-executed', package_id: `path+${pathToFileURL(file(`src-tauri/crates/${crate}`))}#0.1.0`, env: [], cfgs: [], out_dir: file(`${made}/out`), ...script });
+}
+const PROGRAM_BYTES = Buffer.from('program with name-of-rows in it');
+const lockReaches = (...scripts) => lockReachesProgram(root, { messages: scripts.join('\n'), bytes: PROGRAM_BYTES });
 
 test('a build script may read the whole lock file only while the program holds nothing it made of it', () => {
-  const bytes = Buffer.from('program with name-of-rows in it');
-  assert.equal(lockReachesProgram({ messages: ran({ env: [['ROWS', 'another-name']] }), bytes }), null);
-  assert.match(lockReachesProgram({ messages: ran({ env: [['ROWS', 'name-of-rows']] }), bytes }), /open-folder#0\.1\.0 .* its ROWS is in the program/);
-  assert.match(lockReachesProgram({ messages: ran({ cfgs: ['fast'] }), bytes }), /sets flags/);
-  assert.match(lockReachesProgram({ messages: ran({ package_id: 'registry+x#ring@1.0.0' }), bytes }), /no build script of this checkout ran/);
-
+  assert.equal(lockReaches(ran({ env: [['ROWS', 'another-name']] })), null);
+  assert.match(lockReaches(ran({ env: [['ROWS', 'name-of-rows']] })), /open-folder#0\.1\.0 .* its ROWS is in the program/);
+  assert.match(lockReaches(ran({ cfgs: ['fast'] })), /sets flags/);
+  assert.match(lockReaches(ran({ package_id: 'registry+x#ring@1.0.0' })), /no build script of this checkout says it does/);
   plantBuild(['src-tauri/crates/site-data/src/main.rs', 'src-tauri/Cargo.lock']);
   const messages = (value) => () => ran({ env: [['ROWS', value]] });
   assert.throws(() => recordInputs(root, 'site-data', { messages: messages('built program') }), /ROWS is in the program/);
   recordInputs(root, 'site-data', { messages: messages('another-name') });
   assert.equal(inputsRefusal(root, 'site-data'), null);
+});
+
+test('a build script that never opens the lock file may give the program anything', () => {
+  const reader = ran({ env: [['ROWS', 'another-name']] });
+  const label = { crate: 'site-data', prints: 'cargo::rerun-if-changed=build.rs\ncargo::rustc-cfg=second', cfgs: ['second'], env: [['LABEL', 'name-of-rows']] };
+  assert.equal(lockReaches(reader, ran(label)), null);
+  assert.equal(lockReaches(reader, ran({ ...label, crate: 'older', kept: 'output' })), null);
+  assert.match(lockReaches(ran(label)), /no build script of this checkout says it does/);
+  // The same script is judged once it declares the file: from its crate, in Cargo's older form and place.
+  const declares = { ...label, crate: 'tray', prints: 'cargo:rerun-if-changed=../../Cargo.lock', kept: 'output' };
+  assert.match(lockReaches(reader, ran(declares)), /tray#0\.1\.0 .* its LABEL is in the program/);
+});
+
+test('a build script whose output Cargo keeps elsewhere counts as one that reads the lock file', () => {
+  assert.match(lockReaches(ran({ crate: 'site-data', prints: null, cfgs: ['second'] })), /site-data#0\.1\.0 .* sets flags/);
 });
 
 test('the command ends a job with the reason, and prints the digest the job keys on', () => {

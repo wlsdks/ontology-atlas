@@ -15,11 +15,16 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { rustFlags } from '../program-store.mjs';
 
 const MANIFEST = 'src-tauri/Cargo.toml';
 const LOCK = 'src-tauri/Cargo.lock';
-/** The compiler and the Cargo settings every build in the checkout reads. */
-const TOOLCHAIN = Object.freeze(['rust-toolchain.toml', '.cargo/config.toml']);
+/** The compiler and the Cargo settings every build in the checkout reads. The older names win over the `.toml` ones. */
+const TOOLCHAIN = Object.freeze(['rust-toolchain', 'rust-toolchain.toml', '.cargo/config', '.cargo/config.toml']);
+/** What Cargo keeps of a build script's output, beside the script's `out` folder: since 1.100, and before. */
+const SCRIPT_OUTPUT = Object.freeze(['run/stdout', 'output']);
 
 const TABLE = /^\s*\[/;
 /** The tables of the app's own package. No other package of the workspace reads them. */
@@ -66,9 +71,10 @@ const inCheckout = (root, file) => path.relative(root, file).split(path.sep).joi
 
 /**
  * One SHA-256 over what builds `crate`: `files` (absolute paths, the manifest and the lock among
- * them) and `scripts`, each by path and content, with the compiler and Cargo settings.
+ * them) and `scripts`, each by path and content, with the compiler, the Cargo settings and the Rust
+ * flags `env` sets. Every step that names, records or checks one program must see the same flags.
  */
-export function programDigest(root, { crate, files, scripts = [] }) {
+export function programDigest(root, { crate, files, scripts = [], env = process.env }) {
   const digest = createHash('sha256');
   const settings = TOOLCHAIN.map((name) => path.join(root, name)).filter((file) => existsSync(file));
   const named = [...files, ...settings, ...scripts].map((file) => [inCheckout(root, file), file]);
@@ -78,6 +84,7 @@ export function programDigest(root, { crate, files, scripts = [] }) {
     if (name === LOCK) content = lockedPackages(content.toString('utf8'), crate);
     digest.update(`${name}\0${createHash('sha256').update(content).digest('hex')}\n`);
   }
+  for (const [name, value] of rustFlags(env)) digest.update(`env ${name}\0${value}\n`);
   return digest.digest('hex');
 }
 
@@ -115,17 +122,29 @@ export function readsWholeLock(root, dependencyList) {
 }
 
 /**
+ * Whether a build script told Cargo that it reads the lock file; Cargo takes a relative path from the
+ * script's crate. One whose output is not where this looks counts as reading it.
+ */
+function declaresLock(root, { package_id: id, out_dir: made }) {
+  const output = SCRIPT_OUTPUT.map((name) => path.join(path.dirname(made), name)).find((file) => existsSync(file));
+  if (output === undefined) return true;
+  const crate = fileURLToPath(id.slice('path+'.length).split('#')[0]);
+  return [...readFileSync(output, 'utf8').matchAll(/^cargo::?rerun-if-changed=(.*)$/gm)]
+    .some(([, read]) => inCheckout(root, path.resolve(crate, read.trim())) === LOCK);
+}
+
+/**
  * Why a build script's reading of the whole lock file reaches the program, or null. `open-folder`
  * names the rows the app keeps by all of it, and the digest may leave the rest of the lock out only
  * while no such name is in `bytes`, the built program. `messages` is what `cargo build
  * --message-format=json` prints for the finished build: one line per build script with what it gave
- * the compiler.
+ * the compiler. A script that does not declare the lock file may give the program anything.
  */
-export function lockReachesProgram({ messages, bytes }) {
-  const own = messages.split('\n').filter((line) => line.includes('"build-script-executed"')).map((line) => JSON.parse(line))
-    .filter((script) => script.package_id.startsWith('path+file:'));
-  if (own.length === 0) return 'something reads all of src-tauri/Cargo.lock, and no build script of this checkout ran';
-  for (const { package_id: id, env, cfgs, out_dir: made } of own) {
+export function lockReachesProgram(root, { messages, bytes }) {
+  const readers = messages.split('\n').filter((line) => line.includes('"build-script-executed"')).map((line) => JSON.parse(line))
+    .filter((script) => script.package_id.startsWith('path+file:') && declaresLock(root, script));
+  if (readers.length === 0) return 'something reads all of src-tauri/Cargo.lock, and no build script of this checkout says it does';
+  for (const { package_id: id, env, cfgs, out_dir: made } of readers) {
     const name = id.slice(id.lastIndexOf('/') + 1);
     const held = env.find(([, value]) => value === '' || bytes.includes(value));
     if (held) return `the build script of ${name} reads all of src-tauri/Cargo.lock and its ${held[0]} is in the program`;

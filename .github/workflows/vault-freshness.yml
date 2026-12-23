@@ -1,11 +1,8 @@
 name: Vault freshness
 
-# R+ — PR freshness bot (⑦). Reusable workflow: this repo runs it directly on
-# every PR (`pull_request` trigger below); other repos with an ontology-atlas
-# vault can call it via `uses: <owner>/<repo>/.github/workflows/vault-freshness.yml@main`
-# from their own workflow (needs `permissions: pull-requests: write` at the
-# call site — GitHub Actions caps a reusable workflow's permissions at what
-# the caller grants).
+# PR freshness bot. This repository runs it on every PR (`pull_request` trigger below).
+# The `workflow_call` trigger does not make it usable from another repository: every step runs a
+# script from the checkout, and in a call that is the caller's own repository, which has none of them.
 #
 # What it checks (side effect 0 on the vault itself):
 #   1. `scripts/vault/validate-vault.mjs` — the vault's findings, which the app's Rust validator

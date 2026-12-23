@@ -46,6 +46,11 @@ const RUST_FLAG_ENV = /^(?:RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|CARGO_PROFILE_\w+|C
 const NOT_IN_BYTES = new Set(['CARGO_BUILD_JOBS']);
 const CHECKSUM = '.sha256';
 
+/** The Rust flags `env` sets that can change what a build compiles to, as `[name, value]` by name. */
+export function rustFlags(env) {
+  return Object.keys(env).filter((key) => RUST_FLAG_ENV.test(key) && !NOT_IN_BYTES.has(key)).sort().map((name) => [name, env[name]]);
+}
+
 export function run(command, args, cwd) {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   return result.status === 0 ? result.stdout : null;
@@ -72,8 +77,7 @@ export function buildKey(checkout, { program, inputs, parts = [], env = process.
   part('rustc', compiler);
   const toolchain = path.join(checkout, 'rust-toolchain.toml');
   if (existsSync(toolchain)) part('toolchain', readFileSync(toolchain));
-  const flags = Object.keys(env).filter((key) => RUST_FLAG_ENV.test(key) && !NOT_IN_BYTES.has(key)).sort();
-  for (const name of flags) part(`env ${name}`, env[name]);
+  for (const [name, value] of rustFlags(env)) part(`env ${name}`, value);
   for (const [label, value] of parts) part(`part ${label}`, value);
   for (const file of inputs) part(path.relative(checkout, file).split(path.sep).join('/'), readFileSync(file));
   return hash.digest('hex');

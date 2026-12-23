@@ -12,7 +12,7 @@ export const CHECK_PROGRAMS_INPUTS = Object.freeze([
   /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
-  /^scripts\/(?:packaging\/build-site-data|lib\/packaging\/program-inputs)\.mjs$/,
+  /^scripts\/(?:packaging\/(?:build-site-data|replace-placed-program)|lib\/(?:packaging\/program-inputs|program-store))\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^\.githooks\/pre-push$/,
   /^\.github\/workflows\/[^/]+\.ya?ml$/,

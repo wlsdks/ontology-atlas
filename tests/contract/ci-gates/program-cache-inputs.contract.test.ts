@@ -5,6 +5,8 @@ import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
+import { rustFlags } from "../../../scripts/lib/program-store.mjs";
+
 /**
  * One job per run builds each Rust program the lanes start (`checks.yml`). It takes the program main
  * keeps, else the one an earlier run of the same pull request built, and builds only when neither
@@ -12,9 +14,10 @@ import { parse } from "yaml";
  * be handed a program of other sources. The steps' own conditions are evaluated here, case by case.
  */
 
-type Step = { name?: string; id?: string; if?: string; uses?: string; run?: string; with?: Record<string, string | boolean> };
-type Job = { env?: Record<string, string | boolean>; steps?: Step[] };
-type Workflow = { on: unknown; jobs: Record<string, Job> };
+type Env = Record<string, string | boolean>;
+type Step = { name?: string; id?: string; if?: string; uses?: string; run?: string; env?: Env; with?: Record<string, string | boolean> };
+type Job = { env?: Env; steps?: Step[] };
+type Workflow = { on: unknown; env?: Env; jobs: Record<string, Job> };
 
 const WORKFLOWS = path.join(process.cwd(), ".github/workflows");
 const workflows = new Map<string, Workflow>(
@@ -141,6 +144,21 @@ describe("every workflow that takes a cached program", () => {
       expect(checked, job).toBeGreaterThan(steps.indexOf(build));
       expect(checked, job).toBeLessThan(taken);
     }
+  });
+
+  // The digest takes these flags in: a step that sees others names or expects another program.
+  it("names, records and checks a program under the same Rust flags, which the Rust cache does not see", () => {
+    const flagsOf = (...envs: (Env | undefined)[]) => rustFlags(Object.assign({}, ...envs) as Record<string, string>);
+    for (const job of new Set(named.map(({ workflow, job: key }) => `${workflow} ${key}`))) {
+      const [workflow, key] = job.split(" ");
+      const { env, jobs } = workflows.get(workflow)!;
+      const steps = (jobs[key].steps ?? []).filter((each) => each.run?.includes("program-inputs.mjs"));
+      expect(steps.length, job).toBe(3);
+      for (const each of steps) expect(flagsOf(env, jobs[key].env, each.env), `${job}: ${each.name}`).toEqual(flagsOf(env, jobs[key].env, steps[0].env));
+      expect(flagsOf(env, jobs[key].env), `${job}: a job's flags rename the Rust cache other jobs restore`).toEqual([]);
+    }
+    const build = step("mcp-program", "Build the MCP program");
+    expect(flagsOf(build?.env)).toEqual([["CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16"], ["CARGO_PROFILE_RELEASE_LTO", "false"]]);
   });
 
   it("asks for what a pull request kept only where a pull request runs", () => {

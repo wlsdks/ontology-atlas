@@ -111,7 +111,13 @@ describe("validate-vault script arguments", () => {
     // Real path: the script runs only when Node names it as the file it was started for.
     const checkout = realpathSync(mkdtempSync(join(tmpdir(), "ontology-atlas-validate-vault-no-program-")));
     try {
-      for (const relative of ["scripts/vault/validate-vault.mjs", "scripts/packaging/build-site-data.mjs", "scripts/lib/packaging/program-inputs.mjs"]) {
+      for (const relative of [
+        "scripts/vault/validate-vault.mjs",
+        "scripts/packaging/build-site-data.mjs",
+        "scripts/lib/packaging/program-inputs.mjs",
+        "scripts/lib/program-store.mjs",
+        "scripts/packaging/replace-placed-program.mjs",
+      ]) {
         mkdirSync(dirname(join(checkout, relative)), { recursive: true });
         cpSync(join(ROOT, relative), join(checkout, relative));
       }
