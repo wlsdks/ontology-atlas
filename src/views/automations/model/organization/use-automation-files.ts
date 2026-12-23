@@ -25,7 +25,7 @@ const slugOf = (path: string) => path.replace(/\.md$/u, '');
 
 /**
  * Adding a ready-made automation and removing one from the folder at `rootPath`. Each says what it
- * did with Undo, which acts only while the file still is what this wrote, or while none has taken
+ * did with Undo, in a notice and on the page's line, one of which taken takes the other away. It acts only while the file still is what this wrote, or while none has taken
  * its place; `last` keeps that Undo after the toast is gone and the screen was left. `reread` runs
  * after every write. Both reject when nothing was written.
  */
@@ -43,6 +43,7 @@ export function useAutomationFiles(rootPath: string | null, reread: () => void) 
   const lookAt = useCallback((path: string) => lookAtFile(handle, path), [handle]);
 
   const undo = useCallback((write: AutomationWrite) => undoOnce(write, async () => {
+    if (lastKey) toast.dismiss(lastKey);
     const forget = () => {
       if (lastKey && lastWriteKept<AutomationWrite>(lastKey) === write) keepLastWrite(lastKey, null);
     };
@@ -66,12 +67,14 @@ export function useAutomationFiles(rootPath: string | null, reread: () => void) 
 
   const offerUndo = useCallback((write: AutomationWrite) => {
     if (lastKey) keepLastWrite(lastKey, write);
-    toast.show(t(write.kind, { path: write.path }), 'success', { label: t('undo'), onClick: () => void undo(write) });
+    toast.show(t(write.kind, { path: write.path }), 'success', { label: t('undo'), onClick: () => void undo(write) }, lastKey ? { offer: lastKey } : undefined);
   }, [lastKey, t, toast, undo]);
 
   const letGo = useCallback(() => {
-    if (lastKey) keepLastWrite(lastKey, null);
-  }, [lastKey]);
+    if (!lastKey) return;
+    keepLastWrite(lastKey, null);
+    toast.dismiss(lastKey);
+  }, [lastKey, toast]);
 
   const add = useCallback(async ({ name, path }: AutomationFile): Promise<void> => {
     if (!rootPath) throw new Error('no-open-folder');

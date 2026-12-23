@@ -67,7 +67,7 @@ export function ReadyMadeAutomations({ readyMade, first, disabled, onAdd }: {
               Icon={KIND_ICONS[automation.answer.automation.blocks.at(-1)?.step.kind ?? 'start']}
               name={automation.answer.automation.title}
               does={automationSentence(t as ChainWords, locale, automation.answer.automation, automation.answer.sentence)}
-              facts={[busy ? t('adding') : t('add')]} busy={busy || held} adds
+              facts={busy ? [t('adding')] : []} busy={busy || held} adds={t('add')}
               failure={failed ? (failed.already ? t('alreadyThere', { path: automation.path }) : t('addFailed')) : null}
               onStart={start} />;
           })}
