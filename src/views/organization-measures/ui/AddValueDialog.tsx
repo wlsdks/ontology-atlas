@@ -11,9 +11,9 @@ import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
 
-import { valueDraftReady, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
+import { valueDraftMissing, type ValueDraft, type ValueField, type ValueRefusal } from '../model/value-form';
 
 /** Where a value goes: a goal, and its measure, or `null` for a goal without one whose name is typed. */
 export interface AddValueTarget {
@@ -82,7 +82,8 @@ export function AddValueDialog({
   useUnsavedText([target.measure ? '' : draft.name, draft.value, draft.sample, draft.sentence].some((text) => text.trim() !== ''));
   // Escape, a press outside and Cancel ask first while something typed would go.
   const close = () => closeKeepingUnsavedText(onClose);
-  const ready = valueDraftReady(draft, today) && !saving;
+  const missing = valueDraftMissing(draft, today);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure?.unit ?? null;
 
@@ -242,6 +243,7 @@ export function AddValueDialog({
         ) : null}
 
         <DialogFooter>
+          <MissingAnswerLine missing={missing} />
           <Button variant="ghost" size="sm" onClick={close} data-testid="measure-add-value-cancel">
             {t('map.hand.cancel')}
           </Button>

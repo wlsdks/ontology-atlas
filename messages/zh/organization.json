@@ -581,6 +581,16 @@
       "handLine": "你最近一次手动更改",
       "undone": "已撤销",
       "showIt": "查看该文档",
+      "missing": {
+        "relation": "请先选择关系。",
+        "name": "请先填写指标名称。",
+        "value": "请先填写数字。",
+        "when": "请先选择今天或之前的日期。",
+        "basis": "请先选择你是怎么知道的。",
+        "by": "请先选择是谁告诉你的。",
+        "sentence": "请先写一句话，至少四个字。",
+        "sentenceLong": "请先把句子缩短。"
+      },
       "codeLabel": "代码：{code}",
       "mayHaveChanged": "文件可能在读取之后发生了变化。",
       "remove": {

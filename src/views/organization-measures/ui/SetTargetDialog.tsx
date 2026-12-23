@@ -12,9 +12,9 @@ import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
-import { HowYouKnowFields, type HandRole } from '@/widgets/organization-map';
+import { HowYouKnowFields, type HandRole, MissingAnswerLine } from '@/widgets/organization-map';
 
-import { targetDraftReady, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
+import { targetDraftMissing, type TargetBound, type TargetDraft, type TargetField, type TargetRefusal } from '../model/target-form';
 
 /** The measure a target is set for: its goal, its name and its unit. */
 export interface SetTargetTarget {
@@ -79,7 +79,8 @@ export function SetTargetDialog({
   useUnsavedText([draft.value, draft.judged, draft.sentence].some((text) => text.trim() !== ''));
   // Escape, a press outside and Cancel ask first while something typed would go.
   const close = () => closeKeepingUnsavedText(onClose);
-  const ready = targetDraftReady(draft) && !saving;
+  const missing = targetDraftMissing(draft);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
   const unit = target.measure.unit;
 
@@ -227,6 +228,7 @@ export function SetTargetDialog({
         ) : null}
 
         <DialogFooter>
+          <MissingAnswerLine missing={missing} />
           <Button variant="ghost" size="sm" onClick={close} data-testid="measure-set-target-cancel">
             {t('map.hand.cancel')}
           </Button>

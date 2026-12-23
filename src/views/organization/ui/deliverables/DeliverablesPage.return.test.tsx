@@ -67,3 +67,12 @@ it('comes back to the document and the pressed line, also while the list is stil
   expect(selected()).toBe(row.dataset.path);
   expect(screen.getAllByTestId('deliverable-line-panel').length).toBeGreaterThan(0);
 });
+
+it('says beside the greyed Ask to fix the form what it waits for', () => {
+  read.current = { rootPath: '/work/customer', items, documents };
+  visit();
+  fireEvent.click(screen.getAllByTestId('deliverable-row').find((one) => one.dataset.problem !== undefined)!);
+  const ask = screen.getAllByTestId('deliverable-fix-shape')[0];
+  expect(ask).toHaveProperty('disabled', true);
+  expect(document.getElementById(ask.getAttribute('aria-describedby')!)?.textContent).toBe('Connect a coding agent');
+});

@@ -87,15 +87,17 @@ describe('the relation form', () => {
     expect(screen.getByTestId('organization-map-relation-no-roles')).toBeTruthy();
   });
 
-  it('keeps Add relation unavailable until a told relation names who told it, then sends that role', () => {
+  it('keeps Add relation unavailable until a told relation names who told it, saying so beside it, then sends that role', () => {
     const { onSubmit } = relationForm();
     const save = screen.getByTestId('organization-map-relation-save');
     fireEvent.click(screen.getAllByTestId('organization-map-relation-option')[1]);
     fireEvent.click(screen.getByTestId('organization-map-relation-basis-said'));
     fireEvent.change(screen.getByTestId('organization-map-relation-sentence'), { target: { value: 'The agent said she reports to the lead.' } });
     expect(save).toHaveProperty('disabled', true);
+    expect(screen.getByText('Choose who told you first.')).not.toBeNull();
     fireEvent.click(screen.getAllByTestId('organization-map-relation-role')[0]);
     expect(save).toHaveProperty('disabled', false);
+    expect(screen.queryByTestId('hand-form-missing')).toBeNull();
     fireEvent.click(save);
     expect(onSubmit).toHaveBeenCalledWith({
       option: { from: AGENT.slug, says: 'reports_to', to: LEAD.slug },

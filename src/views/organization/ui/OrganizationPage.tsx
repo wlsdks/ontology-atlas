@@ -882,11 +882,14 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       size="sm"
                       data-testid="organization-repair"
                       disabled={blockedReason !== null}
-                      aria-describedby={blockedReason ? 'organization-read-blocked' : undefined}
+                      aria-describedby={blockedReason ? 'organization-repair-blocked' : undefined}
                       onClick={startRepair}
                     >
                       {t('repair')}
                     </Button>
+                  ) : null}
+                  {repairable.length > 0 && blockedReason ? (
+                    <p id="organization-repair-blocked" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
                   ) : null}
                 </div>
               ) : null}

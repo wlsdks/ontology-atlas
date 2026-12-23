@@ -1,5 +1,5 @@
 import { handRefusalOf, isFileChanged, rawFailure } from '@/shared/lib/organization/hand-write-failure';
-import { basisReady, sentenceReady } from '@/shared/lib/organization/hand-statement';
+import { missingBasis, missingSentence, type MissingAnswer } from '@/shared/lib/organization/hand-statement';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /** Which side of its value a target is met on. */
@@ -19,12 +19,13 @@ export interface TargetDraft {
 }
 
 /**
- * Whether Set target is offered: something typed for the number (whether it is a plain number is
+ * The first answer Set target still waits for, or `null` once it is offered: something typed for the number (whether it is a plain number is
  * the write's to say, beside the field), how it is known, and one sentence. The judged day is
  * optional and may be any day, past or coming.
  */
-export function targetDraftReady(draft: TargetDraft): boolean {
-  return draft.value.trim() !== '' && basisReady(draft.basis, draft.by) && sentenceReady(draft.sentence);
+export function targetDraftMissing(draft: TargetDraft): MissingAnswer | null {
+  if (draft.value.trim() === '') return 'value';
+  return missingBasis(draft.basis, draft.by) ?? missingSentence(draft.sentence);
 }
 
 /** Where in the target form a refusal is shown: beside the field it is about, or under the whole form. */

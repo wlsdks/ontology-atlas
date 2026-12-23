@@ -1199,7 +1199,10 @@ the basis and the sentence would pass the write's own checks; whether the
 number is a plain number is the write's to say, beside the number. Escape,
 Cancel or a press outside closes the form and the focus goes back to Record a
 number; with something typed it asks first, as leaving the screen does. The form also takes a
-goal without a measure and a typed name.
+goal without a measure and a typed name. While the form's button is greyed, a
+line beside it says the first answer still missing (Choose how you know it
+first), as in Set target and the Map's relation form; Have it fixed and Ask to
+fix the form say what they wait for the same way.
 
 `organization_add_reading(rootPath, goal, name, value, basis, by, when,
 sample, sentence, today)` (`hand_write.rs` `new_reading`) writes what a hand

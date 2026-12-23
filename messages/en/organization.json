@@ -581,6 +581,16 @@
       "handLine": "Your last change by hand",
       "undone": "Undone",
       "showIt": "Show it",
+      "missing": {
+        "relation": "Choose the relation first.",
+        "name": "Type the measure's name first.",
+        "value": "Type a number first.",
+        "when": "Choose a day up to today first.",
+        "basis": "Choose how you know it first.",
+        "by": "Choose who told you first.",
+        "sentence": "Write one sentence first, at least four characters.",
+        "sentenceLong": "Shorten the sentence first."
+      },
       "codeLabel": "Code: {code}",
       "mayHaveChanged": "The file may have changed since it was read.",
       "remove": {

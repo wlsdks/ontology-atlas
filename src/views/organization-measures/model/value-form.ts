@@ -1,5 +1,5 @@
 import { handRefusalOf, isFileChanged, rawFailure } from '@/shared/lib/organization/hand-write-failure';
-import { basisReady, dayReady, sentenceReady } from '@/shared/lib/organization/hand-statement';
+import { dayReady, missingBasis, missingSentence, type MissingAnswer } from '@/shared/lib/organization/hand-statement';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 /** What the value form asks: the number as typed, the day, how it is known, the cases, one sentence. */
@@ -17,15 +17,15 @@ export interface ValueDraft {
 }
 
 /**
- * Whether Add is offered: something typed for the number (whether it is a plain number is the
- * write's to say, beside the field), a name, how it is known, a day up to today, one sentence.
+ * The first answer Add still waits for, in the form's order, or `null` once it is offered: a name,
+ * something typed for the number (whether it is a plain number is the write's to say, beside the
+ * field), a day up to today, how it is known, one sentence.
  */
-export function valueDraftReady(draft: ValueDraft, today: string): boolean {
-  return draft.value.trim() !== ''
-    && draft.name.trim() !== ''
-    && basisReady(draft.basis, draft.by)
-    && dayReady(draft.when, today)
-    && sentenceReady(draft.sentence);
+export function valueDraftMissing(draft: ValueDraft, today: string): MissingAnswer | null {
+  if (draft.name.trim() === '') return 'name';
+  if (draft.value.trim() === '') return 'value';
+  if (!dayReady(draft.when, today)) return 'when';
+  return missingBasis(draft.basis, draft.by) ?? missingSentence(draft.sentence);
 }
 
 /** Where in the value form a refusal is shown: beside the field it is about, or under the whole form. */

@@ -9,10 +9,10 @@ import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
-import { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type OrganizationMapDocument } from '@/widgets/organization-map';
+import { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type OrganizationMapDocument, MissingAnswerLine } from '@/widgets/organization-map';
 
 import type { HandRefusal, RefusalField } from '../model/hand-refusal';
-import { relationDraftReady, type RelationDraft } from '../model/relation-form';
+import { relationDraftMissing, type RelationDraft } from '../model/relation-form';
 import type { RelationOption } from '../model/relation-options';
 import { HandRefusalText } from './HandRefusalText';
 
@@ -84,7 +84,8 @@ export function RelationDialog({
   useUnsavedText(draft.sentence.trim() !== '');
   // Escape, a press outside and Cancel ask first while something typed would go.
   const close = () => closeKeepingUnsavedText(onClose);
-  const ready = relationDraftReady(draft, today) && !saving;
+  const missing = relationDraftMissing(draft, today);
+  const ready = missing === null && !saving;
   const length = sentenceLength(draft.sentence);
 
   const save = async () => {
@@ -205,6 +206,7 @@ export function RelationDialog({
         {fieldAlert('general')}
 
         <DialogFooter>
+          <MissingAnswerLine missing={missing} />
           <Button variant="ghost" size="sm" onClick={close} data-testid="organization-map-relation-cancel">
             {t('map.hand.cancel')}
           </Button>

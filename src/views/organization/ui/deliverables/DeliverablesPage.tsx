@@ -379,7 +379,7 @@ export function DeliverablesPage() {
             size="sm"
             data-testid="deliverable-fix-shape"
             disabled={blockedReason !== null}
-            title={blockedReason ?? undefined}
+            aria-describedby={blockedReason ? 'deliverable-fix-blocked' : undefined}
             onClick={() => startFixShape(deliverable)}
           >
             {t('deliverables.fixShape')}
@@ -391,11 +391,16 @@ export function DeliverablesPage() {
             size="sm"
             data-testid="deliverable-fix"
             disabled={blockedReason !== null}
-            title={blockedReason ?? undefined}
+            aria-describedby={blockedReason ? 'deliverable-fix-blocked' : undefined}
             onClick={() => startFix(deliverable)}
           >
             {t('deliverables.fix')}
           </Button>
+        ) : null}
+        {blockedReason && (deliverable.problem || fixable > 0) ? (
+          <span id="deliverable-fix-blocked" data-testid="deliverable-fix-blocked" className="min-w-0 self-center text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {blockedReason}
+          </span>
         ) : null}
         {rootPath ? (
           <button
