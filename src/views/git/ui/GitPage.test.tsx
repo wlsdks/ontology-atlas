@@ -71,7 +71,23 @@ function answerWith(answers: Record<string, Answer> = {}) {
 }
 
 const called = (command: string) => native.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
-const WRITES = ["git_init", "git_set_remote", "git_fetch", "git_pull", "git_push_only", "git_restore_file"];
+/** What the page may ask without a press. None of them changes a file, a commit or a setting of the person's. */
+const READS = [
+  "git_probe",
+  "git_status",
+  "git_incoming",
+  "git_identity",
+  "git_repository_changes",
+  "git_changed_file_count",
+  "git_repository_history",
+  "git_agents_here",
+  // Lists the texts that can be put back, and returns a file that an act cut short had left aside.
+  "git_held_texts",
+  // Whether Atlas may look which agents run here, for `git_agents_here`.
+  "work_status_set_agent_sessions_read",
+];
+/** Every other command it called, a new one too. */
+const beyondReads = () => native.invoke.mock.calls.map(([name]) => String(name)).filter((name) => !READS.includes(name));
 
 async function openPage(address = "/ko/git/") {
   window.history.replaceState(null, "", address);
@@ -110,7 +126,7 @@ describe("the bar over both tabs", () => {
     await openPage();
     await screen.findByTestId("git-sync");
     await screen.findByTestId("git-repository");
-    for (const write of WRITES) expect(called(write), write).toHaveLength(0);
+    expect(beyondReads()).toEqual([]);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Git");
   });
 
@@ -740,8 +756,7 @@ describe("before a folder can be recorded", () => {
     expect(called("git_init")).toHaveLength(0);
     fireEvent.click(start);
     expect(await screen.findByTestId("git-bar")).toBeInTheDocument();
-    expect(called("git_init")).toHaveLength(1);
-    for (const write of WRITES.filter((name) => name !== "git_init")) expect(called(write), write).toHaveLength(0);
+    expect(beyondReads()).toEqual(["git_init"]);
   });
 
   it("offers another folder, and no new repository, where the open one is Git's own", async () => {

@@ -672,30 +672,32 @@ mod planted_weapons {
         );
     }
 
+    /// A run that may reach a remote is let through to every transport but this one.
     #[test]
     fn an_ext_transport_does_not_run_on_a_hardened_network_verb() {
-        assert_fires_then_stays_quiet(
-            "ext-transport",
-            |base, marker| {
-                let repo = new_repository(base, "repo");
-                commit_note(&repo);
-                let program = base.join("ext-transport.sh");
-                write_script(&program, marker);
-                // The hostile config allows the transport git refuses by default.
-                plain_git(&repo, &["config", "protocol.ext.allow", "always"]);
-                plain_git(
-                    &repo,
-                    &[
-                        "remote",
-                        "add",
-                        "origin",
-                        &format!("ext::{}", program.display()),
-                    ],
-                );
-                repo
-            },
-            &["ls-remote", "origin"],
-        );
+        let base = TempDir::new("ext-transport");
+        let marker = base.join("EXECUTED");
+        let program = base.join("ext-transport.sh");
+        write_script(&program, &marker);
+        let repo = new_repository(&base, "repo");
+        // The hostile config allows the transport git refuses by default.
+        plain_git(&repo, &["config", "protocol.ext.allow", "always"]);
+        let url = format!("ext::{}", program.display());
+        plain_git(&repo, &["remote", "add", "origin", &url]);
+        let args = ["ls-remote", "origin"];
+        plain_git_lenient(&repo, &args);
+        assert!(marker.exists(), "it runs under an unhardened git");
+        std::fs::remove_file(&marker).expect("marker");
+
+        let args = args.map(String::from);
+        for network in [false, true] {
+            let mut invocation = GitInvocation::new(&repo, &args);
+            invocation.environment = Some(isolated_environment());
+            invocation.network = network;
+            let output = run_git(invocation).expect("hardened git runs");
+            assert!(!output.success(), "{}", output.stderr_text());
+            assert!(!marker.exists(), "may reach a remote: {network}");
+        }
     }
 }
 

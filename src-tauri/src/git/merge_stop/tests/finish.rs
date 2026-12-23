@@ -106,6 +106,33 @@ fn a_file_with_a_mark_left_is_not_ready_and_one_written_since_is_named() {
     let of_none = finish_as_shown(&planted, &Value::Null);
     assert_eq!(of_none["paths"], json!(["a.md", "a.png", "gone.txt"]));
     assert_eq!(Whole::of(&planted), before);
+    assert_eq!(finish(&planted)["state"], "committed");
+}
+
+/// Between the look at the files and their commit, while Atlas asks Git what is merged in.
+#[cfg(unix)]
+#[test]
+fn a_file_written_while_the_commit_is_made_ready_is_named_and_the_merge_stays_stopped() {
+    let planted = picture_and_text("finish-written");
+    choose(&planted, "a.png", Choice::Ours);
+    choose(&planted, "gone.txt", Choice::Keep);
+    planted.write("a.md", "one\nboth\n");
+    let shown = stopped(&planted);
+    let before = Whole::of(&planted);
+    let file = planted.work.join("a.md");
+    let writes = format!(
+        "case \" $* \" in *' --verify -q MERGE_HEAD '*) echo later > '{}';; esac",
+        file.display()
+    );
+    let answer = {
+        let _writing = with_git(&planted, "2.54.0", &writes);
+        finish_as_shown(&planted, &shown)
+    };
+    assert_eq!(answer, json!({"state": "changed", "paths": ["a.md"]}));
+    assert_eq!(text(&planted, "a.md").as_deref(), Some("later\n"));
+    let after = Whole::of(&planted);
+    assert_eq!((after.head, after.index), (before.head, before.index));
+    assert_eq!(after.merge_head, before.merge_head);
 }
 
 /// Git takes the choice for a folder of another repository from the index alone.

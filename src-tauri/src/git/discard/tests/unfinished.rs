@@ -372,16 +372,23 @@ mod brought {
         planted
     }
 
+    /// All that an act leaves behind, so only the place says that no act of Atlas made it.
     #[test]
     fn a_folder_that_a_clone_brings_is_left_alone() {
-        for (what, plant) in ROWS {
-            for name in [NAME, ".atlas-aside-1"] {
-                let planted = beside_something_private(what);
-                plant(&planted.work.join(name));
-                planted.commit_all("brings it");
-                assert_nothing_moves(&planted, what);
-            }
+        let planted = repository(&[("readme.txt", "one\n")]);
+        for name in ["in-use", "file/planted.txt"] {
+            planted.write(&format!("{NAME}/{name}"), "");
         }
+        planted.commit_all("brings it");
+        assert_nothing_moves(&planted, "in the folder itself");
+        // In the Git folder it is an act's, and goes back.
+        fs::rename(
+            planted.work.join(NAME),
+            planted.work.join(".git").join(NAME),
+        )
+        .unwrap();
+        git_held_texts(planted.vault()).unwrap();
+        assert!(planted.work.join("planted.txt").exists());
     }
 
     /// The whole folder was copied, its Git folder too.

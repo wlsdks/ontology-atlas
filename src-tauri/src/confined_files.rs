@@ -385,6 +385,30 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_write_that_fails_or_is_refused_before_it_is_published_leaves_the_old_text_alone() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        fs::write(folder.path().join("a.json"), "old").unwrap();
+        let parent = fs::File::open(folder.path()).unwrap();
+        let write = |filled: fn() -> std::io::Result<()>, guard: fn() -> std::io::Result<()>| {
+            let fill = |file: &mut fs::File| file.write_all(b"new").and_then(|()| filled());
+            write_entry_atomically_with_guard(&parent, c"a.json", 0o600, fill, guard)
+        };
+        let fails = || Err(std::io::Error::other("planted"));
+        for (filled, guard) in [
+            (fails as fn() -> _, (|| Ok(())) as fn() -> _),
+            (|| Ok(()), fails),
+        ] {
+            assert!(write(filled, guard).is_err());
+            let names = fs::read_dir(folder.path()).unwrap().flatten();
+            let names: Vec<_> = names.map(|entry| entry.file_name()).collect();
+            assert_eq!(names, ["a.json"], "no temporary is left");
+            assert_eq!(fs::read(folder.path().join("a.json")).unwrap(), b"old");
+        }
+        write(|| Ok(()), || Ok(())).unwrap();
+        assert_eq!(fs::read(folder.path().join("a.json")).unwrap(), b"new");
+    }
+
     /// The app lists a source it copied in until the watcher tells that the file went.
     #[cfg(target_os = "macos")]
     #[test]

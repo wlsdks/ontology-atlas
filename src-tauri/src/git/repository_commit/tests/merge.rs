@@ -4,7 +4,6 @@ use super::hooks::wait_for;
 use super::stopped::without_own_settings;
 use super::*;
 use crate::git::repository_commit::merge::commit_stopped_merge;
-use crate::git::repository_files::look_at;
 
 /// The files that were in conflict, each settled in its own way.
 pub(super) const SETTLED: [&str; 3] = ["edited.txt", "gone.txt", "ours.txt"];
@@ -141,28 +140,6 @@ fn a_merge_takes_the_message_it_is_given() {
     assert_finished(&planted, &finish(" Bring in side "), &json!([]));
     let message = planted.git(&["log", "-1", "--format=%B"]);
     assert_eq!(message, "Bring in side\n\n# Why.");
-}
-
-#[test]
-fn a_file_no_longer_as_it_was_shown_keeps_the_merge_stopped() {
-    let planted = settled_merge("merge-changed");
-    let listing = Listing::read(&planted.work).unwrap();
-    let shown = |file: &&_| look_at(&planted.work, file, 0).stamp;
-    let edited = listing.files.iter().find(|file| file.path == "edited.txt");
-    let edited = edited.unwrap();
-    let before = shown(&edited);
-    let changed = || {
-        let is_shown = shown(&edited) == before;
-        Ok([edited.path.clone()]
-            .into_iter()
-            .filter(|_| !is_shown)
-            .collect())
-    };
-    planted.write("edited.txt", "written after it was shown\n");
-    let expected = json!({ "state": "changed", "paths": ["edited.txt"] });
-    planted.stays_stopped(&expected, || planted.finish_when(changed));
-    planted.write("edited.txt", "edited.txt\nboth\nend\n");
-    assert_finished(&planted, &planted.finish_when(changed), &json!([]));
 }
 
 /// The look at the stamps comes after the content was read, so what is written later is found.
