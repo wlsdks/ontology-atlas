@@ -5,6 +5,7 @@ import { type MapNavigationSpeed } from "@/shared/lib/preferences/map-navigation
 import type { HexCamera } from "@/shared/lib/navigation/last-place";
 import { useHexRelief, writeHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { OntologyHexBoardMap, type HexBoardLabels, type OntologyMapEdge, type OntologyMapNode } from "@/widgets/ontology-map";
+import { markedEvidence } from "../map-readouts/marked-evidence";
 import { useToReviewCounts } from "../map-readouts/use-to-review-counts";
 import { useHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
 import { useMapEvidenceStates, useRecheckedConcepts, type MapEvidenceAvailability } from "@/features/vault-ontology";
@@ -49,7 +50,10 @@ export function TopologyHexBoardSurface({
   const relief = useHexRelief();
   const evidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
   const measured = evidence.availability === "measured";
-  const toReview = useToReviewCounts(insightNodes, evidence)?.total ?? 0;
+  const review = useToReviewCounts(insightNodes, evidence);
+  const toReview = review?.total ?? 0;
+  // The tiles mark what the toolbar counts, as Flat and Neural do; with nothing compared, the rest stays not compared.
+  const marked = useMemo(() => markedEvidence(evidence, review?.due), [evidence, review]);
   const { placement, onPlacement } = useHexPlacement(vaultKey);
   const staleFiles = useMemo(() => {
     const m = new Map<string, string>();
@@ -86,8 +90,8 @@ export function TopologyHexBoardSurface({
   );
   const capabilityIds = useMemo(() => new Set(nodes.filter((n) => n.kind === "capability").map((n) => n.id)), [nodes]);
   const isCurrentCapability = useCallback(
-    (id: string) => measured && capabilityIds.has(id) && evidence.states.get(id) === "current",
-    [capabilityIds, evidence.states, measured],
+    (id: string) => measured && capabilityIds.has(id) && marked.get(id) === "current",
+    [capabilityIds, marked, measured],
   );
   const rechecked = useRecheckedConcepts({ nodes: insightNodes, current: isCurrentCapability }).size;
   const note: Record<Exclude<MapEvidenceAvailability, "measured">, string> = {
@@ -172,8 +176,8 @@ export function TopologyHexBoardSurface({
       nodes={nodes}
       edges={edges}
       selectedId={selectedId}
-      evidence={evidence.states}
-      evidenceMeasured={measured}
+      evidence={marked}
+      evidenceMeasured={measured || marked !== evidence.states}
       staleFiles={staleFiles}
       labels={labels}
       placement={placement}
