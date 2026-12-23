@@ -244,9 +244,9 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
 
 /// Ends the process [`start`] gave with everything it started, whether it still runs or has exited,
 /// and collects it: for the thread that owns `child`, where [`terminate_tree`] is for every other. On
-/// Unix it is collected last. Until then its number, which is its group's, passes to no other
-/// process, so the signals reach only what it started. On Windows its job is ended, which names no
-/// process by number.
+/// Unix its number, which is its group's, passes to no other process while it is uncollected or a
+/// member is left, so the signals reach only what it started. On Windows its job is ended, which
+/// names no process by number.
 pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
     debug_assert_eq!(child.id(), key.pid(), "another process's key");
     #[cfg(unix)]
