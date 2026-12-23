@@ -114,6 +114,23 @@ fn signal_group_or_leader(
     }
 }
 
+/// Sends the tree `target` leads its `TERM`, unless it had one. A Stop and the thread that sees the
+/// exit it causes both end the tree, and a second `TERM` ends a program that listens for one in the
+/// middle of what it does on it, such as a save.
+#[cfg(unix)]
+fn ask_to_end(target: ProcessKey) -> Result<(), String> {
+    use std::sync::{Mutex, PoisonError};
+    /// The trees asked so far. A key is a few bytes, one per end in the app's life.
+    static ASKED: Mutex<Vec<ProcessKey>> = Mutex::new(Vec::new());
+    // Held over the signal, so the thread that sees the exit it causes finds the key here.
+    let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    if !asked.contains(&target) {
+        signal_group_or_leader(target, crate::child_process::signal::Signal::TERM)?;
+        asked.push(target);
+    }
+    Ok(())
+}
+
 /// Why [`start`] gave no process.
 #[derive(Debug)]
 pub(crate) enum StartFailure {
@@ -216,12 +233,12 @@ mod held_jobs {
     }
 }
 
-/// SIGTERM, up to one second, then SIGKILL. On Windows the agent's job ends at once with every
+/// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends at once with every
 /// process in it.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
-        signal_group_or_leader(target, crate::child_process::signal::Signal::TERM)?;
+        ask_to_end(target)?;
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         while std::time::Instant::now() < deadline {
             if !process_group_is_running(target.pid())? {
@@ -250,7 +267,11 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
 pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
     debug_assert_eq!(child.id(), key.pid(), "another process's key");
     #[cfg(unix)]
-    crate::child_process::signal::end_group(child, OWNED_TREE_WAIT);
+    {
+        // An error leaves nothing to ask: the exited process alone answers `EPERM` on macOS.
+        let _ = ask_to_end(key);
+        crate::child_process::signal::outwait_group(child, OWNED_TREE_WAIT);
+    }
     #[cfg(not(unix))]
     if let Err(err) = terminate_tree(key) {
         log::warn!("the tree of process {} was not ended: {err}", key.pid());

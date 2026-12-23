@@ -68,8 +68,13 @@ pub(crate) const GROUP_END_WAIT: Duration = Duration::from_secs(5);
 /// alone would leave the lock files of a `git` on disk, and every later `git` would refuse to run
 /// beside them.
 pub(crate) fn end_group(leader: &mut Child, wait: Duration) {
+    let _ = signal_group(leader.id(), Signal::TERM);
+    outwait_group(leader, wait);
+}
+
+/// The rest of [`end_group`], for a group that has had its `TERM`.
+pub(crate) fn outwait_group(leader: &mut Child, wait: Duration) {
     let group = leader.id();
-    let _ = signal_group(group, Signal::TERM);
     let until = Instant::now() + wait;
     // An error says that no process is left which this one may signal.
     while probe_group(group).is_ok() {

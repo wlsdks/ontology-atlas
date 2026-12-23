@@ -275,6 +275,69 @@ fn a_stop_of_a_watched_agent_succeeds_and_leaves_nothing_running() {
     assert_eq!(stopped, Ok(()));
 }
 
+/// A program that listens for one `TERM`, as `process.once('SIGTERM')` does: it saves for 200 ms into
+/// the file it is given and ends. A second one before that ends it unsaved.
+#[cfg(unix)]
+const SAVES_ONCE: &str = r#"
+    my $asked;
+    $SIG{TERM} = sub { $asked = 1; $SIG{TERM} = "DEFAULT" };
+    $| = 1;
+    print "$$\n";
+    select(undef, undef, undef, 0.05) until $asked;
+    select(undef, undef, undef, 0.2);
+    open(my $saved, ">", $ARGV[0]);
+"#;
+
+/// Whether that program got to save when `end` ended the tree of the agent that started it. The
+/// agent takes 50 ms to exit.
+#[cfg(unix)]
+fn saved_when(end: impl FnOnce(Child, ProcessKey)) -> bool {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let saved = folder.path().join("saved");
+    let agent = format!(
+        "trap 'sleep 0.05; exit' TERM; perl -e '{SAVES_ONCE}' '{}' & wait",
+        saved.display()
+    );
+    let (agent, key, started) = stand_in_agent(&agent, 1);
+    end(agent, key);
+    assert!(all_gone(key, &started), "a program outlived its agent");
+    saved.exists()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_asks_what_the_agent_started_to_end_only_once() {
+    assert!(saved_when(|agent, key| {
+        let watcher = std::thread::spawn(move || wait_tree(agent, key));
+        assert_eq!(terminate_tree(key), Ok(()));
+        let _ = watcher.join();
+    }));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_crash_asks_what_the_agent_left_to_end() {
+    assert!(saved_when(|agent, key| {
+        key.signal(crate::child_process::signal::Signal::KILL)
+            .expect("the agent is killed");
+        let _ = wait_tree(agent, key);
+    }));
+}
+
+/// The person presses Stop while what a crashed agent left still ends.
+#[cfg(unix)]
+#[test]
+fn a_stop_after_a_crash_does_not_ask_again() {
+    assert!(saved_when(|agent, key| {
+        key.signal(crate::child_process::signal::Signal::KILL)
+            .expect("the agent is killed");
+        let watcher = std::thread::spawn(move || wait_tree(agent, key));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let _ = terminate_tree(key);
+        let _ = watcher.join();
+    }));
+}
+
 /// Waits until `path` exists, so a stand-in is known to have started before it is ended.
 #[cfg(windows)]
 fn wait_for(path: &std::path::Path, within: std::time::Duration) -> bool {
