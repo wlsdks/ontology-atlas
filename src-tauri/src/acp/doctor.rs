@@ -284,7 +284,12 @@ fn npx_entry_path(ctx: &DoctorContext<'_>) -> Option<PathBuf> {
     Some(acp::launch::npx_cache::npx_cache_entry_dir(&root, &package))
 }
 
-pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), String> {
+/// `press` is the person's press of a sign-in, which every other repair is without.
+pub(crate) fn repair(
+    ctx: &DoctorContext<'_>,
+    check_id: &str,
+    press: Option<acp::isolation::SignInPress>,
+) -> Result<(), String> {
     if !REPAIRABLE_IDS.contains(&check_id) {
         return Err(format!("not-repairable:{check_id}"));
     }
@@ -314,19 +319,17 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
             .map_err(|reason| format!("repair-failed:{reason}"))
         }
         "login" => {
-            let cli = ctx
+            let (cli, press) = ctx
                 .cli
                 .filter(|_| SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id))
+                .zip(press)
                 .ok_or_else(|| "repair-failed:no-sign-in".to_string())?;
             let login = acp::isolation::hold_login(ctx.runtime_id);
-            // The person pressed again, or another window did: the new page takes the old one's place.
-            acp::isolation::stop_sign_in().map_err(|acp::isolation::StillRunning| {
-                "repair-failed:sign-in-running".to_string()
-            })?;
+            press.take_the_place()?;
             // The folder must exist and carry its gate before the login lands in it.
-            let dir = acp::isolation::prepare_for_sign_in(ctx.runtime_id, ctx.app_data_dir)
+            acp::isolation::prepare_for_sign_in(ctx.runtime_id, ctx.app_data_dir)
                 .map_err(|reason| format!("repair-failed:{reason}"))?;
-            let attempt = acp::isolation::begin_sign_in(cli, &dir, ctx.path_env)?;
+            let attempt = press.begin(cli, ctx.path_env)?;
             // The browser may stay open for minutes; Remove must be able to end it meanwhile.
             drop(login);
             attempt.wait()
@@ -584,7 +587,7 @@ mod tests {
             }
         ));
         c.shadow_present = Some(true);
-        let repair = repair(&c, "shadow-keychain").unwrap_err();
+        let repair = repair(&c, "shadow-keychain", None).unwrap_err();
         assert!(
             repair.starts_with("repair-failed:sign-in-kept:"),
             "{repair}"
@@ -621,13 +624,17 @@ mod tests {
         let base = base_temp.path().join("atlas-doctor-a");
         let c = ctx(&base, None);
         assert!(
-            repair(&c, "login")
+            repair(&c, "login", None)
                 .unwrap_err()
                 .starts_with("repair-failed:no-sign-in")
         );
-        assert!(repair(&c, "cli").unwrap_err().starts_with("not-repairable"));
         assert!(
-            repair(&c, "made-up")
+            repair(&c, "cli", None)
+                .unwrap_err()
+                .starts_with("not-repairable")
+        );
+        assert!(
+            repair(&c, "made-up", None)
                 .unwrap_err()
                 .starts_with("not-repairable")
         );
@@ -746,7 +753,7 @@ mod tests {
         );
         assert!(cfg.fixable);
 
-        repair(&c, "config-dir").unwrap();
+        repair(&c, "config-dir", None).unwrap();
 
         let after = diagnose(&c);
         assert_eq!(
@@ -793,7 +800,7 @@ mod tests {
                 .state,
             "problem"
         );
-        repair(&c, "credentials-link").unwrap();
+        repair(&c, "credentials-link", None).unwrap();
         assert_eq!(
             diagnose(&c)
                 .iter()
@@ -868,7 +875,8 @@ mod tests {
         let press = |cli: &Path| {
             let mut c = ctx(&app, Some(&home));
             c.cli = Some(cli);
-            repair(&c, "login")
+            let pressed = acp::isolation::SignInPress::now(&folder);
+            repair(&c, "login", Some(pressed))
         };
         std::thread::scope(|scope| {
             let first = scope.spawn(|| press(&left_open));
@@ -884,6 +892,27 @@ mod tests {
         let checks = diagnose(&c);
         let login = checks.iter().find(|check| check.id == "login").unwrap();
         assert_eq!(login.detail.as_deref(), Some("app"), "made in Atlas");
+    }
+
+    /// Cancel answers at once while the checks still run, so nothing the press would have done may
+    /// follow: no page, and no change to the folder a chat signs in with.
+    #[cfg(unix)]
+    #[test]
+    fn a_cancelled_press_changes_nothing() {
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (base, home, app) = fresh_dirs("sign-in-cancelled");
+        let (cli, opened) = (base.join("claude"), base.join("opened"));
+        crate::test_program::write_stand_in(&cli, &format!("/usr/bin/touch {}", opened.display()));
+        let folder = app.join("agent-config").join("claude-acp");
+        let mut c = ctx(&app, Some(&home));
+        c.cli = Some(&cli);
+        let pressed = acp::isolation::SignInPress::now(&folder);
+        assert_eq!(acp::isolation::stop_sign_in(), Ok(()));
+        let answer = repair(&c, "login", Some(pressed));
+        assert_eq!(answer, Err("repair-failed:sign-in".to_string()));
+        assert!(!opened.exists() && !folder.exists());
     }
 
     #[test]

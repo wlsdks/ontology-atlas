@@ -7,6 +7,7 @@ use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::install::answers::AgentPrograms;
 use crate::acp::install::failure::InstallError;
 use crate::acp::install::setup::commands as setup;
+use crate::acp::isolation::SignInPress;
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -421,23 +422,36 @@ pub(crate) async fn acp_repair(
     runtime_id: String,
     check_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
+    // Known before anything is asked of this computer, so a Cancel ends it from here on.
+    let press = (check_id == "login")
+        .then(|| agent_folder(&app, &runtime_id))
+        .flatten()
+        .map(|folder| SignInPress::now(&folder));
     // A sign-in waits on the person's browser for minutes; it must not hold an async worker.
-    tauri::async_runtime::spawn_blocking(move || repair_blocking(&app, &runtime_id, &check_id))
-        .await
-        .map_err(|err| format!("repair-failed:{err}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        repair_blocking(&app, &runtime_id, &check_id, press)
+    })
+    .await
+    .map_err(|err| format!("repair-failed:{err}"))?
+}
+
+fn agent_folder(app: &tauri::AppHandle, runtime_id: &str) -> Option<PathBuf> {
+    let app_data = app.path().app_data_dir().ok()?;
+    acp::isolation::isolation_for(runtime_id).map(|spec| spec.dir(&app_data))
 }
 
 fn repair_blocking(
     app: &tauri::AppHandle,
     runtime_id: &str,
     check_id: &str,
+    press: Option<SignInPress>,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
     let ctx = doctor_context(app, runtime_id)?;
     // A download in flight looks broken on disk; deleting it would pull the files from under npm.
     if check_id == "npx-cache" && ctx.adapter_fetching {
         return Err("repair-failed:downloading".to_string());
     }
-    doctor::repair(&ctx.borrow(), check_id)?;
+    doctor::repair(&ctx.borrow(), check_id, press)?;
     // Return the re-verified state, never a bare claim of success.
     let after = doctor_context(app, runtime_id)?;
     Ok(doctor::diagnose(&after.borrow()))

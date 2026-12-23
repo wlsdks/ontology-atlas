@@ -15,11 +15,11 @@ pub(crate) fn sign_in_isolated(
     config_dir: &Path,
     path_env: &str,
 ) -> Result<(), String> {
-    begin_sign_in(cli, config_dir, path_env)?.wait()
+    SignInPress::now(config_dir).begin(cli, path_env)?.wait()
 }
 
 pub(in crate::acp::isolation) fn wait_until_running() {
-    while running().is_none() {
+    while slot().attempt.is_none() {
         std::thread::yield_now();
     }
 }
@@ -73,7 +73,9 @@ fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
 
     let mut sleeper = Command::new("/bin/sleep");
     sleeper.arg("30");
-    let abandoned = SignIn::begin(&mut sleeper, &config).expect("a second attempt starts");
+    let abandoned = SignInPress::now(&config)
+        .begin_with(&mut sleeper)
+        .expect("a second attempt starts");
     assert!(abandoned.wait_within(Duration::from_millis(300)).is_err());
 }
 
@@ -145,10 +147,68 @@ fn a_stop_for_another_folder_leaves_the_attempt() {
     let config = base.join("claude-acp");
     std::fs::create_dir_all(&config).expect("config folder");
     let cli = fake_cli(&base, "exec /bin/sleep 30");
-    let attempt = begin_sign_in(&cli, &config, "/bin").expect("an attempt");
+    let attempt = SignInPress::now(&config)
+        .begin(&cli, "/bin")
+        .expect("an attempt");
     assert_eq!(stop_sign_in_for(&base.join("codex-acp")), Ok(()));
     assert!(is_running(&config));
     let waiting = std::thread::spawn(move || attempt.wait());
     assert_eq!(stop_sign_in_for(&config), Ok(()));
     assert!(waiting.join().expect("attempt thread").is_err());
+}
+
+/// The checks before the browser may take seconds. A Cancel, a Remove of this agent or a quit in that
+/// time is answered "done", so no page may open after it.
+#[test]
+fn a_press_ended_before_the_browser_opens_no_page() {
+    let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let base = crate::test_folder::TestFolder::new("sign-in-early");
+    let config = base.join("claude-acp");
+    std::fs::create_dir_all(&config).expect("config folder");
+    let opened = base.join("opened");
+    let cli = fake_cli(&base, &format!("/usr/bin/touch {}", opened.display()));
+    let stops: [&dyn Fn() -> Result<(), StillRunning>; 2] =
+        [&stop_sign_in, &|| stop_sign_in_for(&config)];
+    for stop in stops {
+        for checked in [false, true] {
+            let press = SignInPress::now(&config);
+            assert!(is_under_way(&config), "a press nobody can see");
+            if checked {
+                assert_eq!(press.take_the_place(), Ok(()));
+            }
+            assert_eq!(stop(), Ok(()));
+            assert!(!is_under_way(&config));
+            assert_eq!(press.take_the_place(), Err(NOT_SIGNED_IN.to_string()));
+            let ended = press.begin(&cli, "/bin").map(SignIn::wait);
+            assert_eq!(ended, Err(NOT_SIGNED_IN.to_string()));
+        }
+    }
+    assert!(!opened.exists(), "a page opened after a cancel");
+
+    let press = SignInPress::now(&config);
+    assert_eq!(stop_sign_in_for(&base.join("codex-acp")), Ok(()));
+    let next = press.begin(&cli, "/bin").expect("the next press");
+    assert_eq!(next.wait(), Ok(()));
+    assert!(opened.exists() && !is_under_way(&config));
+}
+
+/// Two windows: whichever passes its checks first, the page left open is the newer press's.
+#[test]
+fn an_older_press_never_takes_the_page_of_a_newer_one() {
+    let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let base = crate::test_folder::TestFolder::new("sign-in-newest");
+    let config = base.join("claude-acp");
+    std::fs::create_dir_all(&config).expect("config folder");
+    let cli = fake_cli(&base, "exec /bin/sleep 30");
+    let older = SignInPress::now(&config);
+    let newer = SignInPress::now(&config);
+    assert_eq!(newer.take_the_place(), Ok(()));
+    let page = newer.begin(&cli, "/bin").expect("the newer page");
+    let waiting = std::thread::spawn(move || page.wait());
+    assert_eq!(older.take_the_place(), Err(NOT_SIGNED_IN.to_string()));
+    assert!(is_running(&config), "the older press ended the newer page");
+
+    let newest = SignInPress::now(&config);
+    assert_eq!(newest.take_the_place(), Ok(()));
+    assert!(waiting.join().expect("the replaced page").is_err());
 }

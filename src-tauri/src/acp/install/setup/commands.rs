@@ -163,7 +163,7 @@ pub(crate) fn acp_setup_plan(
             jobs.forget_failure(&runtime_id);
         }
         let signing_in =
-            acp::isolation::sign_in_is_running(&agent_folder(&plan.app_data, &runtime_id));
+            acp::isolation::sign_in_is_under_way(&agent_folder(&plan.app_data, &runtime_id));
         let last_failure = jobs.last_failure(&runtime_id);
         Ok(plan_view(&plan, running, signing_in, last_failure))
     })
@@ -232,7 +232,7 @@ pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum SignInState {
     SignedIn,
-    /// The attempt still waits for the person.
+    /// The person's sign-in is under way, whatever login the folder already holds.
     Waiting,
     /// No attempt runs, and the folder is not signed in.
     Ended,
@@ -267,12 +267,13 @@ fn sign_in_state(
     home: Option<&Path>,
     path_env: Option<&OsStr>,
 ) -> Result<SignInState, String> {
-    // Before the folder: an attempt that finishes between the two reads as signed in, not as ended.
-    let waits = acp::isolation::sign_in_is_running(&agent_folder(app_data, runtime_id));
+    // Before `claude` is asked: the folder may still answer for the login the person is replacing.
+    if acp::isolation::sign_in_is_under_way(&agent_folder(app_data, runtime_id)) {
+        return Ok(SignInState::Waiting);
+    }
     Ok(
         match folder_signed_in(runtime_id, app_data, home, path_env)? {
             Some(true) => SignInState::SignedIn,
-            _ if waits => SignInState::Waiting,
             Some(false) => SignInState::Ended,
             None => SignInState::Unknown,
         },
@@ -566,5 +567,29 @@ mod tests {
                 "`claude auth status` with `{answer}`"
             );
         }
+    }
+
+    /// The person signs in to use another account while the old one still answers. The state is that
+    /// of the sign-in they started, and `claude` is not even asked.
+    #[test]
+    fn a_sign_in_under_way_waits_whatever_login_the_folder_holds() {
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let base = crate::test_folder::TestFolder::new("setup-other-account");
+        let (bin, app_data) = (base.join("bin"), base.join("app"));
+        let folder = agent_folder(&app_data, "claude-acp");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        crate::test_program::write_stand_in(
+            &bin.join("claude"),
+            r#"[ "$1" = --version ] && { echo 2.1.237; exit 0; }; echo '{"loggedIn":true}'"#,
+        );
+        let state = || sign_in_state("claude-acp", &app_data, None, Some(bin.as_os_str()));
+        let press = acp::isolation::SignInPress::now(&folder);
+        assert_eq!(state(), Ok(SignInState::Waiting));
+        drop(press);
+        assert_eq!(state(), Ok(SignInState::SignedIn));
     }
 }

@@ -14,11 +14,13 @@ pub(crate) use removal::{
     remove_app_login,
 };
 pub(crate) use sign_in::{
-    SIGN_IN_FOLDER_ENV, StillRunning, begin_sign_in, is_running as sign_in_is_running,
+    SIGN_IN_FOLDER_ENV, SignInPress, StillRunning, is_under_way as sign_in_is_under_way,
     sign_in_command, signed_in_here, stop_sign_in, stop_sign_in_for,
 };
 #[cfg(all(unix, test))]
-pub(crate) use sign_in::{TEST_ATTEMPTS, tests::sign_in_isolated};
+pub(crate) use sign_in::{
+    TEST_ATTEMPTS, is_running as sign_in_is_running, tests::sign_in_isolated,
+};
 
 use std::path::{Path, PathBuf};
 

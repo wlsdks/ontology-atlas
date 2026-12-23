@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -21,10 +22,96 @@ const SIGNED_IN_HERE_MARK: &str = ".atlas-signed-in-here";
 /// every `SIGN_IN_POLL`.
 const STOP_WAIT: Duration = Duration::from_secs(2);
 
-/// The attempt in flight, so a second press is refused, app exit and Remove can end it, and nothing
-/// copies another login over it.
-static RUNNING: Mutex<Option<Arc<Attempt>>> = Mutex::new(None);
+/// The attempt in flight, so a second one is refused, app exit and Remove can end it, and nothing
+/// copies another login over it; and every press that may still make one, the oldest first.
+static SLOT: Mutex<Slot> = Mutex::new(Slot {
+    presses: Vec::new(),
+    attempt: None,
+});
 static ENDED: Condvar = Condvar::new();
+
+struct Slot {
+    presses: Vec<Arc<Press>>,
+    attempt: Option<Arc<Attempt>>,
+}
+
+struct Press {
+    config_dir: PathBuf,
+    ended: AtomicBool,
+}
+
+/// What a press whose sign-in was ended before the browser opened answers, as one ended after.
+const NOT_SIGNED_IN: &str = "repair-failed:sign-in";
+
+/// The person's press, from its first instant. The checks before the browser may take seconds, and
+/// a Cancel, a Remove or a quit in that time ends this press as it ends an open page.
+#[must_use]
+pub(crate) struct SignInPress(Arc<Press>);
+
+impl SignInPress {
+    pub(crate) fn now(config_dir: &Path) -> Self {
+        let press = Arc::new(Press {
+            config_dir: config_dir.to_path_buf(),
+            ended: AtomicBool::new(false),
+        });
+        slot().presses.push(Arc::clone(&press));
+        Self(press)
+    }
+
+    fn still_wanted(&self) -> Result<(), String> {
+        if self.0.ended.load(Ordering::SeqCst) {
+            Err(NOT_SIGNED_IN.to_string())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The newest press gets the page: the attempt of an older one ends, and one that has not
+    /// reached the browser yet opens none.
+    pub(crate) fn take_the_place(&self) -> Result<(), String> {
+        let attempt = {
+            let slot = slot();
+            self.still_wanted()?;
+            for older in &slot.presses {
+                if Arc::ptr_eq(older, &self.0) {
+                    break;
+                }
+                older.ended.store(true, Ordering::SeqCst);
+            }
+            slot.attempt.clone()
+        };
+        end_and_wait(attempt).map_err(|StillRunning| "repair-failed:sign-in-running".to_string())
+    }
+
+    /// Claude Code's own subscription sign-in, the command `claude-agent-acp` offers its clients
+    /// (`auth login --claudeai`), run against the app's folder so the login lands where sessions
+    /// read it. Output is never read: it names the account.
+    pub(crate) fn begin(self, cli: &Path, path_env: &str) -> Result<SignIn, String> {
+        let mut command = sign_in_command(cli, &self.0.config_dir, path_env);
+        self.begin_with(&mut command)
+    }
+
+    fn begin_with(self, command: &mut Command) -> Result<SignIn, String> {
+        let mut slot = slot();
+        self.still_wanted()?;
+        if slot.attempt.is_some() {
+            return Err("repair-failed:sign-in-running".to_string());
+        }
+        let attempt = Arc::new(Attempt::start(command, &self.0.config_dir)?);
+        slot.attempt = Some(Arc::clone(&attempt));
+        drop(slot);
+        Ok(SignIn {
+            attempt,
+            _press: self,
+        })
+    }
+}
+
+impl Drop for SignInPress {
+    fn drop(&mut self) {
+        slot().presses.retain(|press| !Arc::ptr_eq(press, &self.0));
+    }
+}
 
 struct Attempt {
     config_dir: PathBuf,
@@ -70,29 +157,22 @@ impl Attempt {
     }
 }
 
-/// A sign-in the person makes in the browser. It stays in `RUNNING` until its outcome, the mark
+/// A sign-in the person makes in the browser. It stays in `SLOT` until its outcome, the mark
 /// included, is on disk.
 #[must_use]
-pub(crate) struct SignIn(Arc<Attempt>);
+pub(crate) struct SignIn {
+    attempt: Arc<Attempt>,
+    _press: SignInPress,
+}
 
 impl SignIn {
-    fn begin(command: &mut Command, config_dir: &Path) -> Result<Self, String> {
-        let mut slot = running();
-        if slot.is_some() {
-            return Err("repair-failed:sign-in-running".to_string());
-        }
-        let attempt = Arc::new(Attempt::start(command, config_dir)?);
-        *slot = Some(Arc::clone(&attempt));
-        Ok(Self(attempt))
-    }
-
     /// Waits for the person. `Ok` only once the login is in the folder and its mark beside it.
     pub(crate) fn wait(self) -> Result<(), String> {
         self.wait_within(SIGN_IN_TIMEOUT)
     }
 
     fn wait_within(self, limit: Duration) -> Result<(), String> {
-        let attempt = &self.0;
+        let attempt = &self.attempt;
         let started = Instant::now();
         loop {
             let polled = attempt.child().try_wait();
@@ -118,26 +198,40 @@ impl SignIn {
                 Err(_) => break,
             }
         }
-        Err("repair-failed:sign-in".to_string())
+        Err(NOT_SIGNED_IN.to_string())
     }
 }
 
 impl Drop for SignIn {
     fn drop(&mut self) {
-        *running() = None;
+        slot().attempt = None;
         ENDED.notify_all();
     }
 }
 
-fn running() -> MutexGuard<'static, Option<Arc<Attempt>>> {
-    RUNNING.lock().unwrap_or_else(PoisonError::into_inner)
+fn slot() -> MutexGuard<'static, Slot> {
+    SLOT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether a sign-in started here is being made for `config_dir` now.
+/// Whether a browser sign-in is open for `config_dir` now, so no other login may be brought there.
 pub(crate) fn is_running(config_dir: &Path) -> bool {
-    running()
+    slot()
+        .attempt
         .as_ref()
         .is_some_and(|attempt| attempt.config_dir == config_dir)
+}
+
+/// Whether the person pressed Sign in for `config_dir` and its outcome is still to come, the time
+/// before the browser opens included.
+pub(crate) fn is_under_way(config_dir: &Path) -> bool {
+    let slot = slot();
+    slot.attempt
+        .as_ref()
+        .is_some_and(|attempt| attempt.config_dir == config_dir)
+        || slot
+            .presses
+            .iter()
+            .any(|press| press.config_dir == config_dir && !press.ended.load(Ordering::SeqCst))
 }
 
 pub(crate) fn signed_in_here(config_dir: &Path) -> bool {
@@ -152,45 +246,49 @@ fn mark_path(config_dir: &Path) -> PathBuf {
     config_dir.join(SIGNED_IN_HERE_MARK)
 }
 
-/// Claude Code's own subscription sign-in, the command `claude-agent-acp` offers its clients
-/// (`auth login --claudeai`), run against the app's folder so the login lands where sessions
-/// read it. Output is never read: it names the account.
-pub(crate) fn begin_sign_in(
-    cli: &Path,
-    config_dir: &Path,
-    path_env: &str,
-) -> Result<SignIn, String> {
-    SignIn::begin(&mut sign_in_command(cli, config_dir, path_env), config_dir)
-}
-
 /// The attempt was ended and is not over: its login could still arrive.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct StillRunning;
 
-/// Ends an attempt still waiting on the browser and returns once it is over: one that had just
-/// succeeded has then written its mark, and no login of it arrives later.
+/// Ends every sign-in: an attempt still waiting on the browser, and a press that has not opened it
+/// yet. Returns once the attempt is over: one that had just succeeded has then written its mark, and
+/// no login of it arrives later.
 pub(crate) fn stop_sign_in() -> Result<(), StillRunning> {
-    let Some(attempt) = running().clone() else {
+    stop_where(|_| true)
+}
+
+/// As [`stop_sign_in`], for `config_dir` alone.
+pub(crate) fn stop_sign_in_for(config_dir: &Path) -> Result<(), StillRunning> {
+    stop_where(|dir| dir == config_dir)
+}
+
+fn stop_where(ends: impl Fn(&Path) -> bool) -> Result<(), StillRunning> {
+    let attempt = {
+        let slot = slot();
+        for press in slot.presses.iter().filter(|press| ends(&press.config_dir)) {
+            press.ended.store(true, Ordering::SeqCst);
+        }
+        slot.attempt
+            .clone()
+            .filter(|attempt| ends(&attempt.config_dir))
+    };
+    end_and_wait(attempt)
+}
+
+fn end_and_wait(attempt: Option<Arc<Attempt>>) -> Result<(), StillRunning> {
+    let Some(attempt) = attempt else {
         return Ok(());
     };
     attempt.end();
     let (_slot, waited) = ENDED
-        .wait_timeout_while(running(), STOP_WAIT, |slot| {
-            slot.as_ref()
+        .wait_timeout_while(slot(), STOP_WAIT, |slot| {
+            slot.attempt
+                .as_ref()
                 .is_some_and(|held| Arc::ptr_eq(held, &attempt))
         })
         .unwrap_or_else(PoisonError::into_inner);
     if waited.timed_out() {
         Err(StillRunning)
-    } else {
-        Ok(())
-    }
-}
-
-/// As [`stop_sign_in`], for an attempt made in `config_dir` alone.
-pub(crate) fn stop_sign_in_for(config_dir: &Path) -> Result<(), StillRunning> {
-    if is_running(config_dir) {
-        stop_sign_in()
     } else {
         Ok(())
     }
@@ -228,7 +326,7 @@ fn starts_as_a_windows_program(file: &Path) -> bool {
         && start == *b"MZ"
 }
 
-/// The one sign-in command: the setup sheet shows it and `begin_sign_in` runs it.
+/// The one sign-in command: the setup sheet shows it and [`SignInPress::begin`] runs it.
 pub(crate) fn sign_in_command(cli: &Path, config_dir: &Path, path_env: &str) -> Command {
     #[cfg(windows)]
     let cli = &sign_in_program(cli);
