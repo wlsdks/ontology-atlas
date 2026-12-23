@@ -1,5 +1,6 @@
 import type { useTranslations } from "use-intl";
 
+import { textStart } from "@/shared/lib/library/drawn-part";
 import type { SourceOutline } from "@/shared/lib/library/source-text-client";
 import type { SourceOutlineState } from "../../lib/sources/use-source-outline";
 
@@ -25,7 +26,7 @@ export function outlineRows(
     rows.push({ text: t("source.outline.sheet", { sheet: sheet.sheet, rows: sheet.rows }) });
   }
   for (const heading of outline.headings) {
-    rows.push({ text: heading.title, anchor: heading.anchor });
+    rows.push({ text: textStart(heading.title), anchor: heading.anchor });
   }
   const paragraphs = outline.unitCount - outline.headings.length;
   const count =

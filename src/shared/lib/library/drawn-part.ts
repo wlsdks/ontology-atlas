@@ -64,3 +64,12 @@ export function drawnPart(lines: readonly string[], around: { index: number; at:
 export function pieceText(line: string, { from, to }: Pick<DrawnPiece, 'from' | 'to'>): string {
   return `${from > 0 ? '…' : ''}${line.slice(from, to)}${to < line.length ? '…' : ''}`;
 }
+
+/** A line that stands beside others, as a heading in a list, says itself in this many characters. */
+const LINE_CHARS = 400;
+
+/** The start of `text`, at most `max` characters of it, with an ellipsis when it goes on. */
+export function textStart(text: string, max: number = LINE_CHARS): string {
+  const to = Math.min(text.length, max);
+  return pieceText(text, { from: 0, to: splitsCharacter(text, to) ? to - 1 : to });
+}

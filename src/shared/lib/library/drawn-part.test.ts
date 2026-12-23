@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DRAWN_CHARS, DRAWN_LINES, drawnPart, pieceText } from './drawn-part';
+import { DRAWN_CHARS, DRAWN_LINES, drawnPart, pieceText, textStart } from './drawn-part';
 
 const drawn = (lines: string[], around?: { index: number; at: number }) =>
   drawnPart(lines, around).pieces.map((piece) => pieceText(lines[piece.index]!, piece));
@@ -33,5 +33,7 @@ describe('drawnPart', () => {
       const [text] = drawn([line], { index: 0, at });
       expect(text!.isWellFormed()).toBe(true);
     }
+    expect(textStart('ab😀', 3)).toBe('ab…');
+    expect(textStart('ab', 3)).toBe('ab');
   });
 });

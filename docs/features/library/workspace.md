@@ -337,7 +337,7 @@ at, as does the rail after a visit to another screen, a page's link to itself is
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
 that name. A citation is a quiet chip after its sentence; pressing it reads that one file
 exactly as opening the source would and opens a popover beside the chip (above it when there
-is no room below, never over it) with the cited unit and one unit either side, the file and
+is no room below, never over it) with the cited unit and one unit either side, each line by its first 400 characters, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read
 and the popover says it is too large to show; Escape or a second press closes it and focus
 returns to the chip. Escape pressed while the file is still being read cancels that read and leaves
@@ -615,7 +615,10 @@ The label is the extractor's own precision and no finer: `line 14` for a line, `
 for a CSV record, `heading: Records` for a Word heading, `the part with no heading` for a Word file's text before
 its first heading, `sheet Quarterly · row 3` for a
 workbook row. A heading address names the heading **and** the paragraphs beneath it, so a
-DOCX section arrives whole. An address the file no longer holds says exactly that and
+DOCX section arrives whole, up to 800 of its paragraphs and 100,000 characters; past that its
+start is shown and one line above it says so, with the characters shown out of all of them. A unit
+beside the cited one shows its first 2,000 characters, and a heading in the structure list its
+first 400. An address the file no longer holds says exactly that and
 shows **no** text — the paragraph beside a renamed heading is not the cited one — and
 names alternatives only where the extractor itself reported that heading occurring twice.
 A PDF keeps its page number and the Finder door. The app reads the one file in

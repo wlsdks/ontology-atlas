@@ -3,18 +3,20 @@ import { useEffect, useRef } from "react";
 
 import { passageLabelFor, passageLabelText } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
-import type { SourceUnit } from "@/shared/lib/library/source-text-client";
+import { drawnPart, pieceText, textStart } from "@/shared/lib/library/drawn-part";
 import { useSourceFailureReason } from "@/shared/lib/library/use-source-failure-reason";
 import type { CitedPassageState } from "../../lib/sources/use-cited-passage";
 import { citationKey } from "../../model/sources/source-summary-facts";
 
+/** Characters of one unit beside the cited ones shown at most. */
+const CONTEXT_CHARS = 2_000;
 const SOURCE_PASSAGE_HEADING_ID = "library-source-passage-heading";
 
 /**
- * One unit of the file's own text, verbatim. Context is quieter than the cited unit but not
+ * One unit of the file's own text, verbatim, or its start when it is too long to draw. Context is quieter than the cited unit but not
  * `text-caption`: a hard-wrapped line ends mid-sentence, so context finishes what is being checked.
  */
-function PassageLine({ unit, cited }: { unit: SourceUnit; cited: boolean }) {
+function PassageLine({ text, cited }: { text: string; cited: boolean }) {
   return (
     <p
       data-testid={cited ? "library-source-passage-cited" : "library-source-passage-context"}
@@ -25,7 +27,7 @@ function PassageLine({ unit, cited }: { unit: SourceUnit; cited: boolean }) {
           : "text-body leading-body text-[color:var(--color-text-tertiary)]",
       )}
     >
-      {unit.text}
+      {text}
     </p>
   );
 }
@@ -40,6 +42,8 @@ export function SourcePassageSection({ passage, t }: {
 }) {
   const failureReason = useSourceFailureReason()(passage.error);
   const placeText = passageLabelText(passageLabelFor(passage.anchor, passage.passage?.cited ?? [], passage.path), passage.anchor, t);
+  const cited = passage.passage?.cited.map((unit) => unit.text) ?? [];
+  const drawn = drawnPart(cited);
   const passageSectionRef = useRef<HTMLElement | null>(null);
   const landingKey = passage.phase !== "reading" ? citationKey(passage) : null;
   useEffect(() => {
@@ -94,20 +98,29 @@ export function SourcePassageSection({ passage, t }: {
         </p>
       ) : null}
 
+      {passage.phase === "ready" && drawn.shown < drawn.total ? (
+        <p
+          data-testid="library-source-passage-part"
+          className="mt-2 text-label leading-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]"
+        >
+          {t("source.passage.part", { shown: drawn.shown, total: drawn.total })}
+        </p>
+      ) : null}
+
       {passage.phase === "ready" && passage.passage?.state === "resolved" ? (
         <div className="mt-2 flex flex-col gap-1.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]">
           {passage.passage.before.map((unit, index) => (
-            <PassageLine key={`before-${index}-${unit.anchor}`} unit={unit} cited={false} />
+            <PassageLine key={`before-${index}-${unit.anchor}`} text={textStart(unit.text, CONTEXT_CHARS)} cited={false} />
           ))}
           {/* Every unit carrying the anchor. A `h:<slug>` address names a heading
               *and* the paragraphs under it, so the section is the unit there —
               showing only the first would offer the word "Records" as the evidence
               for what the Records section says. */}
-          {passage.passage.cited.map((unit, index) => (
-            <PassageLine key={`cited-${index}-${unit.anchor}`} unit={unit} cited />
+          {drawn.pieces.map((piece) => (
+            <PassageLine key={`cited-${piece.index}`} text={pieceText(cited[piece.index]!, piece)} cited />
           ))}
           {passage.passage.after.map((unit, index) => (
-            <PassageLine key={`after-${index}-${unit.anchor}`} unit={unit} cited={false} />
+            <PassageLine key={`after-${index}-${unit.anchor}`} text={textStart(unit.text, CONTEXT_CHARS)} cited={false} />
           ))}
         </div>
       ) : null}
