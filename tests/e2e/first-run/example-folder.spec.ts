@@ -85,6 +85,18 @@ async function expectNothingStored(page: Page, before: string) {
   expect(await storedState(page)).toBe(before);
 }
 
+test('Back leaves the example for the start screen, from the map and from another screen', async ({ page }) => {
+  await openExample(page, 'en');
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+  await page.getByTestId('door-example-open').click();
+  await page.getByTestId('app-nav-rail-item-projects').click();
+  await page.goBack();
+  await expect(page.getByTestId('vault-switch-chip')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('door-example')).toBeVisible();
+});
+
 test('the door opens the example as a read-only map, named Example, in General, on the reading rail', async ({ page }) => {
   await openExample(page, 'en');
 

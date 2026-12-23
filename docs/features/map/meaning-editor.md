@@ -98,7 +98,9 @@ permission card (below).
   comes back), only for the most recent write, and refuses in one sentence when
   the file changed on disk since. The toast stays ten seconds; after it is gone
   `⌘Z` on the map (outside a text field) takes the same write back, and the
-  shortcut sheet lists it. The last write is remembered while the app runs, so
+  shortcut sheet lists it. Pressed while an edit is still being written, from its
+  Enter on, it waits for that edit and takes that one back, never the one before.
+  A deleted concept is chosen again once it is back. The last write is remembered while the app runs, so
   this also works after looking at another screen. Undo writes nothing once another folder is open. It
   reads and writes through the folder's own handle, as the edit did.
 
