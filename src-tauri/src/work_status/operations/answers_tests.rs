@@ -1,0 +1,464 @@
+//! What the catalogue answers to each of Running's reads, as the JSON the page receives.
+
+use std::path::Path;
+use std::process::Command;
+#[cfg(target_os = "macos")]
+use std::{process::Stdio, time::Duration};
+
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
+use serde_json::{Value, json};
+use tauri::Manager;
+use tauri::test::MockRuntime;
+
+use super::register;
+use crate::acp::session::AcpSessions;
+use crate::transports::page::tests::MINT;
+use crate::vault::grants::EnforcedScope;
+use crate::work_status::running::Running;
+use crate::work_status::start_no_program;
+#[cfg(target_os = "macos")]
+use crate::work_status::work_status_set_load;
+
+struct Reads {
+    app: tauri::App<MockRuntime>,
+    catalogue: Catalogue,
+}
+
+impl Reads {
+    fn open() -> Self {
+        let app = tauri::test::mock_app();
+        app.manage(AcpSessions::default());
+        let mut catalogue = CatalogueBuilder::default();
+        register(&mut catalogue, &Running::of(app.handle()));
+        let catalogue = catalogue.build().expect("no name twice");
+        Self { app, catalogue }
+    }
+
+    /// The fetch runs on this thread, where an [`EnforcedScope`] of the test holds.
+    fn sent(&self, name: &str, input: &Value) -> Result<Value, Failure> {
+        let Dispatched::Pending(fetch) = self.catalogue.dispatch(&MINT.caller(), name, input)?
+        else {
+            panic!("{name} runs on the caller's thread, where a read may not wait");
+        };
+        Ok(serde_json::from_str(&fetch.run()?.into_string()).expect("JSON"))
+    }
+
+    fn answer(&self, name: &str, input: &Value) -> Value {
+        self.sent(name, input)
+            .unwrap_or_else(|failure| panic!("{name} {input}: {failure}"))
+    }
+
+    fn about(&self, root: &Path, name: &str, more: &Value) -> Value {
+        self.answer(name, &about(root, more))
+    }
+}
+
+/// `more` with the repository the page asks about.
+fn about(root: &Path, more: &Value) -> Value {
+    let mut input = json!({ "repositoryPath": root });
+    for (name, value) in more.as_object().expect("an object") {
+        input[name] = value.clone();
+    }
+    input
+}
+
+/// A repository with one commit of one file.
+fn repository() -> tempfile::TempDir {
+    let folder = tempfile::tempdir().expect("a folder");
+    std::fs::write(folder.path().join("notes.md"), "one\n").expect("a file");
+    let author = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    for arguments in [
+        &["init", "-q", "-b", "main"][..],
+        &["add", "notes.md"],
+        &[&author[..], &["commit", "-q", "-m", "first"]].concat(),
+    ] {
+        let ended = Command::new("git")
+            .current_dir(folder.path())
+            .args(arguments)
+            .status()
+            .expect("Git starts");
+        assert!(ended.success(), "{arguments:?}");
+    }
+    folder
+}
+
+fn known_on(is_read: bool) -> Value {
+    if is_read {
+        json!({ "kind": "known" })
+    } else {
+        json!({ "kind": "unknown", "why": "no-source" })
+    }
+}
+
+/// The snapshot of a repository nothing was read of.
+fn unread(status: &str) -> Value {
+    json!({
+        "status": status,
+        "root": "",
+        "repository": "",
+        "host": null,
+        "baseBranch": null,
+        "agentProcessesRead": known_on(cfg!(any(target_os = "macos", target_os = "linux"))),
+        "loadRead": known_on(cfg!(target_os = "macos")),
+        "worktrees": [],
+    })
+}
+
+#[test]
+fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |root: &Path| reads.about(root, "work_status_read", &json!({}));
+    let read = ask(folder.path());
+    assert_eq!(read["status"], "ready");
+    assert_eq!(read["baseBranch"], "main");
+    assert_eq!(read["worktrees"][0]["branch"], "main");
+    assert_eq!(read["worktrees"][0]["acpPids"], json!([]));
+
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    reads
+        .app
+        .state::<AcpSessions>()
+        .insert("acp-1".into(), 4242, root, std::io::sink())
+        .expect("registers");
+    assert_eq!(ask(folder.path())["worktrees"][0]["acpPids"], json!([4242]));
+
+    assert_eq!(ask(&folder.path().join("gone")), unread("unreadable"));
+    let plain = tempfile::tempdir().expect("a folder");
+    assert_eq!(ask(plain.path()), unread("not-repository"));
+}
+
+#[test]
+fn a_fingerprint_and_the_activity_stamps_change_with_a_commit() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |name: &str| reads.about(folder.path(), name, &json!({}));
+    let fingerprint = ask("work_status_fingerprint");
+    let stamps = ask("work_status_activity_stamps");
+    assert!(fingerprint.is_string(), "{fingerprint}");
+    let ids: Vec<_> = stamps.as_object().expect("a stamp by id").keys().collect();
+    assert_eq!(ids, ["main"]);
+
+    let author = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
+    let ended = Command::new("git")
+        .current_dir(folder.path())
+        .args(author)
+        .args(["commit", "-q", "--allow-empty", "-m", "second"])
+        .status()
+        .expect("Git starts");
+    assert!(ended.success());
+    assert_ne!(ask("work_status_fingerprint"), fingerprint);
+    assert_ne!(ask("work_status_activity_stamps"), stamps);
+}
+
+#[test]
+fn a_worktree_s_activity_is_measured_against_the_base_it_is_sent() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |more: Value| reads.about(folder.path(), "work_status_activity", &more);
+    for no_base in [
+        json!({ "worktreeId": "main" }),
+        json!({ "worktreeId": "main", "baseBranch": null }),
+    ] {
+        let read = ask(no_base);
+        assert_eq!(
+            (&read["commits"], &read["onBase"]),
+            (&Value::Null, &json!(false))
+        );
+        assert_eq!(read["uncommitted"], 0);
+    }
+    let read = ask(json!({ "worktreeId": "main", "baseBranch": "main" }));
+    assert_eq!(read["commits"][0]["subject"], "first");
+    assert_eq!(read["onBase"], true);
+    assert_eq!(ask(json!({ "worktreeId": "nowhere" })), Value::Null);
+}
+
+#[test]
+fn the_session_list_comes_without_rows_when_the_page_holds_its_serial() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |more: Value| reads.about(folder.path(), "work_status_agent_sessions", &more);
+    start_no_program();
+    let read = ask(json!({ "steps": false }));
+    assert!(read["readSerial"].is_u64(), "{read}");
+    assert_eq!(read["rows"], json!([]));
+    assert_eq!(ask(json!({ "steps": false, "readSerial": null })), read);
+    let held = json!({ "steps": false, "readSerial": read["readSerial"], "unknownArgument": 1 });
+    assert_eq!(ask(held).get("rows"), None);
+}
+
+/// Steps are read on macOS alone; an ask that says `steps` is what starts them.
+#[test]
+fn the_step_trail_starts_with_an_ask_for_steps_and_then_says_only_what_is_new() {
+    let folder = repository();
+    let reads = Reads::open();
+    let trail = |more: Value| reads.about(folder.path(), "work_status_step_trail", &more);
+    let sessions = |steps: bool| {
+        let more = json!({ "steps": steps });
+        reads.about(folder.path(), "work_status_agent_sessions", &more);
+    };
+    start_no_program();
+    sessions(false);
+    assert_eq!(trail(json!({})), Value::Null);
+    sessions(true);
+    if cfg!(not(target_os = "macos")) {
+        assert_eq!(trail(json!({})), Value::Null);
+        return;
+    }
+    let first = trail(json!({}));
+    assert_eq!(
+        (&first["whole"], &first["hands"]),
+        (&json!(true), &json!([]))
+    );
+    assert_eq!(trail(json!({ "since": null }))["whole"], true);
+    assert_eq!(trail(json!({ "since": first["serial"] }))["whole"], false);
+}
+
+#[test]
+fn a_command_line_names_its_kind_and_where_a_push_goes() {
+    let reads = Reads::open();
+    let ask = |command| reads.answer("work_status_command_line", &json!({ "command": command }));
+    let push = ask("cd app && git push origin main");
+    assert_eq!(
+        push["push"],
+        json!({ "remote": "origin", "refspecs": ["main"] })
+    );
+    assert_eq!(ask("pnpm vitest run")["line"]["kind"], "test");
+    assert_eq!(ask("")["push"], Value::Null);
+}
+
+#[test]
+fn the_file_pulse_watches_the_worktrees_it_is_sent() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |ids: Value| {
+        let more = json!({ "worktreeIds": ids });
+        reads.about(folder.path(), "work_status_file_pulse", &more)
+    };
+    if cfg!(not(target_os = "macos")) {
+        assert_eq!(ask(json!(["main"])), Value::Null);
+        return;
+    }
+    let read = json!({ "main": { "watched": true, "lastChangeAtMs": null, "steps": [] } });
+    assert_eq!(ask(json!(["main"])), json!({ "worktrees": read }));
+    assert_eq!(ask(json!(["nowhere"])), json!({ "worktrees": {} }));
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn load_says_this_system_has_no_source() {
+    let folder = repository();
+    let load = Reads::open().about(folder.path(), "work_status_load", &json!({}));
+    assert_eq!(load, known_on(false));
+}
+
+/// A stand-in session: this test binary copied under the name `claude`, so the kernel names it as
+/// Claude Code. It has a `stepCpuCores` only when the page sent step starts, and none is known from
+/// one sample. No message prints an answer: it lists the programs of the computer it ran on.
+#[cfg(target_os = "macos")]
+#[test]
+fn load_is_measured_for_the_sessions_and_steps_it_is_sent() {
+    const PLAYS_THE_SESSION: &str = "ATLAS_TEST_PLAYS_THE_SESSION";
+    if std::env::var_os(PLAYS_THE_SESSION).is_some() {
+        std::thread::sleep(Duration::from_secs(60));
+        return;
+    }
+    let folder = repository();
+    let program = folder.path().join("claude");
+    std::fs::copy(std::env::current_exe().expect("this program"), &program).expect("a copy");
+    let (_, module) = module_path!()
+        .split_once("::")
+        .expect("the crate's name first");
+    let this_test = "load_is_measured_for_the_sessions_and_steps_it_is_sent";
+    let session = Session(
+        Command::new(&program)
+            .args(["--exact", &format!("{module}::{this_test}")])
+            .env(PLAYS_THE_SESSION, "1")
+            .current_dir(folder.path())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the stand-in starts"),
+    );
+    let pid = session.0.id();
+
+    let reads = Reads::open();
+    let ask = |more: Value| reads.about(folder.path(), "work_status_load", &more);
+    let none = ask(json!({ "sessionPids": null, "stepStartsMs": null }));
+    assert_eq!(none["status"], "read");
+    assert_eq!(none["sessions"], json!({}));
+
+    let read = ask(json!({ "sessionPids": [pid] }));
+    let measured = &read["sessions"][pid.to_string()];
+    assert!(measured["memoryBytes"].as_u64() > Some(0));
+    assert!(measured.get("stepCpuCores").is_none());
+
+    work_status_set_load(false);
+    assert_eq!(ask(json!({})), Value::Null);
+    work_status_set_load(true);
+    let read = ask(json!({ "sessionPids": [pid], "stepStartsMs": { pid.to_string(): 1 } }));
+    let measured = &read["sessions"][pid.to_string()];
+    assert_eq!(measured.get("stepCpuCores"), Some(&Value::Null));
+}
+
+#[cfg(target_os = "macos")]
+struct Session(std::process::Child);
+
+#[cfg(target_os = "macos")]
+impl Drop for Session {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[test]
+fn the_field_fits_the_size_it_is_sent_and_its_dots_have_names_and_lights() {
+    let folder = repository();
+    std::fs::write(folder.path().join("notes.md"), "two\n").expect("a change");
+    let reads = Reads::open();
+    let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
+    let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
+    let field = ask("work_status_field", size);
+    assert_eq!(field["files"], 1, "{field}");
+    let plate = &field["folders"][0];
+    assert_eq!((&plate["w"], &plate["h"]), (&json!(636.0), &json!(196.0)));
+    let generation = &field["generation"];
+
+    let names = |generation: Value, dot: u32| {
+        let more = json!({ "generation": generation, "dot": dot });
+        ask("work_status_field_names", more)
+    };
+    assert_eq!(names(generation.clone(), 0), json!(["notes.md"]));
+    assert_eq!(names(json!(999), 0), Value::Null);
+
+    let lights = |since: Value| {
+        let more = json!({ "generation": generation, "since": since });
+        ask("work_status_field_lights", more)
+    };
+    let first = lights(Value::Null);
+    assert_eq!(
+        (&first["generation"], &first["whole"]),
+        (generation, &json!(true))
+    );
+    assert_eq!(lights(first["serial"].clone())["whole"], false);
+}
+
+/// Every read of a folder outside the grants, each while its own source is on and would answer.
+#[test]
+fn no_read_answers_for_a_folder_nobody_granted() {
+    let folder = repository();
+    let reads = Reads::open();
+    let ask = |name: &str, more: &Value| reads.about(folder.path(), name, more);
+    start_no_program();
+    let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
+    let generation = ask("work_status_field", &size)["generation"].clone();
+    let null = || Value::Null;
+    let on_mac = |answers: bool| answers || cfg!(target_os = "macos");
+    for (name, more, refused, is_answered_here) in [
+        ("work_status_read", json!({}), unread("ungranted"), true),
+        ("work_status_fingerprint", json!({}), null(), true),
+        ("work_status_activity_stamps", json!({}), null(), true),
+        (
+            "work_status_activity",
+            json!({ "worktreeId": "main" }),
+            null(),
+            true,
+        ),
+        (
+            "work_status_agent_sessions",
+            json!({ "steps": true }),
+            null(),
+            true,
+        ),
+        ("work_status_step_trail", json!({}), null(), on_mac(false)),
+        (
+            "work_status_file_pulse",
+            json!({ "worktreeIds": ["main"] }),
+            null(),
+            on_mac(false),
+        ),
+        ("work_status_load", json!({}), null(), true),
+        ("work_status_field", size, null(), true),
+        (
+            "work_status_field_names",
+            json!({ "generation": generation, "dot": 0 }),
+            null(),
+            true,
+        ),
+        (
+            "work_status_field_lights",
+            json!({ "generation": generation }),
+            null(),
+            true,
+        ),
+    ] {
+        assert_eq!(
+            ask(name, &more) != refused,
+            is_answered_here,
+            "{name}, granted"
+        );
+        let _nothing_granted = EnforcedScope::granting(&[]);
+        // Without the answer: load lists the programs of the computer it ran on.
+        assert!(ask(name, &more) == refused, "{name} answered");
+    }
+}
+
+#[test]
+fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_ignored() {
+    let folder = repository();
+    let reads = Reads::open();
+    start_no_program();
+    let taken = |name: &str, more: Value| {
+        let mut input = about(
+            folder.path(),
+            &json!({ "steps": false, "worktreeId": "main" }),
+        );
+        input["generation"] = json!(0);
+        for (field, value) in more.as_object().expect("an object") {
+            input[field] = value.clone();
+        }
+        match reads.sent(name, &input) {
+            Ok(_) => true,
+            Err(Failure::InvalidInput(_)) => false,
+            Err(failure) => panic!("{name} {input}: {failure}"),
+        }
+    };
+    for (name, argument, good, wrong) in [
+        (
+            "work_status_agent_sessions",
+            "readSerial",
+            json!(3),
+            json!(1.5),
+        ),
+        ("work_status_step_trail", "since", json!(0), json!(-1)),
+        ("work_status_field_lights", "since", json!(0), json!(-1)),
+        (
+            "work_status_activity",
+            "baseBranch",
+            json!("main"),
+            json!(1),
+        ),
+        (
+            "work_status_load",
+            "sessionPids",
+            json!([7, 8]),
+            json!([-1]),
+        ),
+        (
+            "work_status_load",
+            "stepStartsMs",
+            json!({ "7": 1_766_400_000_000_i64, "8": -1 }),
+            json!({ "seven": 1 }),
+        ),
+    ] {
+        assert!(
+            taken(name, json!({ "unknownArgument": 1 })),
+            "{name} without {argument}"
+        );
+        for (value, is_taken) in [(Value::Null, true), (good, true), (wrong, false)] {
+            let sent = json!({ argument: value });
+            assert_eq!(taken(name, sent.clone()), is_taken, "{name} {sent}");
+        }
+    }
+}

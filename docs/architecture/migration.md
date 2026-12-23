@@ -46,7 +46,8 @@ and its pull request names any that moved since.
    first. No feature is retired to make a slice smaller.
 3. **Old and new side by side, then the old is deleted in the same slice or the next named one.**
    Old command names keep answering until their last caller has moved; then the code is removed, not
-   left (no dead code). Where behaviour could differ, a switch chooses, and the slice that removes
+   left (no dead code). A command the catalogue answers is already unreachable, so the command, its
+   wrapper and its line on the handler list go in the commit that adds its operation. Where behaviour could differ, a switch chooses, and the slice that removes
    the switch is named.
 4. **Rollback is a revert.** No slice changes the format of a file a person owns. New files (the act
    log, the ledger's new line kinds) are additive and carry a format number from their first day.
@@ -174,14 +175,14 @@ make the common case cheap.
 
 | | **S04. The catalogue, the dispatcher in front of the handler list, and the first typed queries** |
 |---|---|
-| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
+| Does | creates `atlas-contract` and `act-door` (the dispatcher half only). The invoke handler asks the catalogue first and the old handler list second. Declares Running's reads (eight commands at the base; the slice counts them again at its start) as fetches over today's readers (each becomes a query in the slice that makes its owner); their page types are generated. Adds `pnpm operation:new`, `catalogue:find`, `catalogue:check`, and with them `SUMMARY` on `Operation`, which they print, before S28 declares more operations. Adds `pnpm architecture:check` (the package check of [detail/rulebook.md](detail/rulebook.md), section 5) to `docs/DEVELOPMENT-CHECKS.md`. Writes `app-files.toml` from today's write calls (R-PERS-1) and the app crate's module graph (R11). Adds tests T1 to T6, T15 to T18 and T20 |
 | Owns | two new crates; `src-tauri/src/transports/page.rs` (new); `src/shared/contract/` (new); `src-tauri/src/lib.rs`, its invoke handler (`lib.rs:388`); `src/shared/lib/work-status/tauri-work-status.ts`: it exports 35 types at the base, and the slice names which are hand-written bridge types before deleting them |
 | Keeps | every command name and its JSON, so no page call site and no browser fake changes |
 | Fails today | (0) the inventory test of R-PERS-1 fails on day one for each file [detail/persistence.md](detail/persistence.md) 2.1 lists and the walk finds, until its line is written; (1) the probe: three fall-through commands, one with a `Channel` argument, one with a raw-bytes reply, one that is not `async`, answer byte for byte as before through the composed handler; (2) the generator test compares the committed TypeScript with the Rust types, and a renamed Rust field fails it; today a renamed field compiles and the page gets an empty row; (3) `pnpm operation:new --dry-run` lists what Q24 allows; (4) a compile-fail case builds a `Caller` without a mint, and a schema test refuses an input with a `caller` field (I3); (5) the rulebook's test fails on a planted `enforced` row with no check that prints its id (R-CHECK-1, R-TEST-14), and `pnpm architecture:check` fails on a planted rule with no row (R-JOINT-1). The other rules the dispatcher will hold land with the first slice that needs them ([detail/rulebook.md](detail/rulebook.md), section 3) |
 | If the probe fails | plan B of [acts.md](acts.md), section 2: generated `#[tauri::command]` wrappers; the rest of the slice is unchanged |
 | Measures | the time to a first green check for a query, in a small crate and in the app crate |
-| Rollback | revert; the old handler list still holds every name during this slice |
-| Deletes | Running's hand-written bridge types (`tauri-work-status.ts`); the old handler list loses nothing yet |
+| Rollback | revert the merge. The catalogue is asked first, so a command kept on the old list behind it could never answer |
+| Deletes | Running's hand-written bridge types (`tauri-work-status.ts`), and the twelve commands of its reads with their lines on the old handler list, each in the commit that adds its operation (R1) |
 | On Linux, Windows | the same build; the fall-through probe also runs on the Windows runner, whose webview reaches the handler by another path |
 | Size | M |
 
@@ -227,7 +228,7 @@ make the common case cheap.
 
 | | **S05. One process listing per round: `actor-kit`, `machine-calls`, the process lane, `machine-facts`** |
 |---|---|
-| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port with its three readings, `run_blocking`, lane) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner, and the load and process reads become queries (T8, Q44). Adds the `topics!` list to `atlas-contract` with its compile-fail test (I7). Adds the service lint file and T19 |
+| Does | creates `actor-kit` (actor start, restart guard, inbox constructor, clock port with its three readings, `run_blocking`, lane) and `machine-calls`; moves the process listing and load sampling behind one lane; `machine-facts` owns load, long programs and the process table's present. The old commands answer from the owner, and the load and process reads become queries (T8, Q44). Its design note first settles how load becomes a query: a query may not touch a path, each read resolves the one it is sent to check its grant, and `RepositoryId` arrives only in S07. Gives `Fetch` its declared deadline and cancel handle ([processes.md](processes.md), section 4; [ai-extension.md](ai-extension.md), section 1). Adds the `topics!` list to `atlas-contract` with its compile-fail test (I7). Adds the service lint file and T19 |
 | Owns | three new crates; `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` move |
 | Keeps | every figure Running shows; the read caps (N16) |
 | Fails today | a counting process source: one board ask causes exactly one listing (Q3). Today it causes up to three (`work_status/mod.rs:84,114,143`). A planted panic in a read: the next read still answers, and the restart is counted (Q11); and the rules the first service crate is the first to need, each with a planted offender that its check refuses: a crate named `-utils`, a file `types.rs`, a new `mod.rs`, a `Manager` type, a test named `test_x` or not beside its file, an `operations.rs` with two kinds of line, a bare numeric limit, a crate lint table, an `#[allow]`, a service crate without `#![forbid(unsafe_code)]`, a product Cargo feature, an unlisted environment variable, a golden written by another switch, and a new `#[expect(` that `weakened-checks.mjs` must list (R-NAME-1 to R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-NAME-18, R-LINT-1, R-LINT-2, R-LINT-6, R-FLAG-1, R-FLAG-2, R-TEST-1, R-TEST-10, R-TEST-11, R-CHECK-4); the first owner's queries are the first typed operations, so the generator test refuses a skipped `Option`, an untagged enum, a raw `u64`, an id that is not a newtype, a quantity without its unit, a hand-written TypeScript type, an input with an unknown field or an unbounded field, and a clamped input (R-SER-1 to R-SER-10, R-NAME-9, R-NAME-12, R-VAL-2 to R-VAL-4, R-VAL-1 for the page); a failure with no class, with text, or reached by `?` alone does not build (R-ERR-2, R-ERR-3, R-ERR-6), an operation without its examples fails (R-TEST-3, R-PAGE-3), a log line carrying a path fails the log contract (R-OBS-6, R-ERR-10), an ask before admission is answered `starting` (R-LIFE-7), and the first family counted by R15 sets its baseline |
@@ -543,3 +544,21 @@ pass the door (S10).
   They get one of their own, with the consent files and the undo store first, because only those
   lose what a person cannot get back. Until then each stands in `NO_CASE_YET` of
   `act-door/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.
+- 2026-12-24: the design review of S04 part 2 (Running's twelve reads in the catalogue) settled these.
+  - A command, its wrapper and its line on the handler list go in the commit that adds its
+    operation. The first version kept all twelve beside the catalogue, where nothing could reach
+    them, and compared the two in tests that ran one function twice: inverted steps, dropped
+    session pids and a field's swapped sides passed.
+  - `Fetch` has no deadline, ceiling or cancel handle yet. [processes.md](processes.md) 4 and
+    [ai-extension.md](ai-extension.md) 1 promise both and no slice owned them; S05 does now.
+  - S05's design note first settles how load becomes a query (its "Does" row says what stands in
+    the way).
+  - On the wire a read resolves with its bare value and rejects with its failure; the page's one
+    `call` turns both into a `Reply`. [acts.md](acts.md) 2 said the JSON never changes while
+    [detail/errors.md](detail/errors.md) 3 and 11 and R-PAGE-4 wrapped every reply; those now say the
+    same. The failure object still arrives with S05 for reads and S10 for acts; until then `call`
+    passes on what the wire gives, a value or a rejection with the code.
+  - `SUMMARY` joins `Operation` in S04 part 3b, with `catalogue:find`, before S28.
+  - Debt: all twelve reads declare that they cannot fail (`Infallible`), and ten turn a typed
+    `Unread` into `null`, because today's JSON says no more. It is due when a read first rejects
+    with a typed failure.

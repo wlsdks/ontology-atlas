@@ -42,7 +42,7 @@ interface Visit {
  * What a room holds after Git did not answer for its worktree: the shape Rust sends when `git log` and
  * `git status` fail, so the room says its files were not read instead of reading forever.
  */
-export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], behind: null, unpushed: null, committedFiles: [], committedCount: null });
+export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null });
 
 type ActivityDue = 'changed' | 'beat';
 

@@ -351,8 +351,10 @@ name = "atlas-contract"
 version = "0.1.0"
 dependencies = [
  "act-door",
+ "atlas-contract",
  "serde",
  "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

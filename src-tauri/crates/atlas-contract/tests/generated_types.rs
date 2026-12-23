@@ -1,0 +1,48 @@
+//! `src/shared/contract/reading.ts` is written from this crate's types and committed; this test
+//! fails while the two differ.
+
+#![expect(
+    clippy::disallowed_methods,
+    reason = "this test reads and writes a generated source file, which is no vault"
+)]
+
+use std::path::Path;
+
+use atlas_contract::Reading;
+use atlas_contract::page_types::PageTypes;
+use ts_rs::TS;
+
+const GENERATED: &str = "src/shared/contract/reading.ts";
+const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p atlas-contract --test generated_types";
+
+#[test]
+fn the_committed_typescript_matches_the_rust_types() {
+    let generated = PageTypes::new("NoOperations")
+        .shared::<Reading>()
+        .text(COMMAND);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .join(GENERATED);
+    if std::env::var_os("ATLAS_WRITE_CONTRACT").is_some() {
+        std::fs::write(&path, &generated).expect("the TypeScript file is written");
+    }
+    let committed = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    assert!(
+        committed == generated,
+        "{GENERATED} differs from the Rust types; run `{COMMAND}`"
+    );
+}
+
+#[test]
+#[should_panic(expected = "two Rust types reach the page as Reading")]
+fn one_name_is_never_two_types() {
+    #[derive(TS)]
+    #[ts(rename = "Reading")]
+    struct Another;
+
+    let _ = PageTypes::new("NoOperations")
+        .shared::<Reading>()
+        .shared::<Another>();
+}

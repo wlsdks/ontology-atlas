@@ -17,7 +17,7 @@ use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use super::runner::{git_command, refusal_status, validate_vault_dir};
+use super::runner::{Refusal, git_command, validate_vault_dir};
 use crate::gray_area::scope::{resolve_binding_metadata, verify_identity};
 
 pub(crate) mod prs;
@@ -224,7 +224,7 @@ pub(super) fn picked_identity(source_path: &str) -> Result<Identity, String> {
         }
     })?;
     let repository = text_git(&root, &["rev-parse", "--show-toplevel"])
-        .map_err(|_| refusal_status(iter::once(root.as_path())))?;
+        .map_err(|_| Refusal::of(iter::once(root.as_path())).code())?;
     if crate::verbatim::canonicalize(repository).ok().as_ref() != Some(&root) {
         return Err("not-repository".into());
     }

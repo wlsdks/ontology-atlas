@@ -1,0 +1,97 @@
+use std::convert::Infallible;
+
+use atlas_contract::{Fetch, Fetches, Operation, Reading};
+use serde::{Deserialize, Serialize};
+
+use crate::work_status::asked_repository::AskedRepository;
+use crate::work_status::running::Running;
+use crate::work_status::unread::Unread;
+use crate::work_status::worktrees::{self, WorktreeRow};
+use crate::work_status::{agent_processes, load, pids_of};
+
+/// Which agent session holds which worktree of a repository, and how each worktree stands.
+pub(crate) struct WorkStatusRead;
+
+#[derive(Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkStatusReadInput {
+    pub(crate) repository_path: AskedRepository,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum SnapshotStatus {
+    Ready,
+    #[serde(untagged)]
+    Unread(Unread),
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct WorkStatusSnapshot {
+    status: SnapshotStatus,
+    /// The repository's top folder; the page watches it through `work_status_fingerprint`.
+    root: String,
+    /// `owner/name` from `origin` when it has that shape, else the folder name.
+    repository: String,
+    /// The remote host without user information, when `origin` names one.
+    host: Option<String>,
+    /// The branch merged rows are measured against.
+    base_branch: Option<String>,
+    /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
+    /// in which case an empty list does not mean no agent works there.
+    agent_processes_read: Reading,
+    /// Whether this system has a load source, told whether or not load is switched on.
+    load_read: Reading,
+    worktrees: Vec<WorktreeRow>,
+}
+
+impl WorkStatusSnapshot {
+    pub(super) fn unread(why: Unread) -> Self {
+        Self {
+            status: SnapshotStatus::Unread(why),
+            root: String::new(),
+            repository: String::new(),
+            host: None,
+            base_branch: None,
+            agent_processes_read: agent_processes::source_reading(),
+            load_read: load::source_reading(),
+            worktrees: vec![],
+        }
+    }
+}
+
+impl Operation for WorkStatusRead {
+    const NAME: &'static str = "work_status_read";
+}
+
+impl Fetch for WorkStatusRead {
+    type Input = WorkStatusReadInput;
+    type Output = WorkStatusSnapshot;
+    type Failure = Infallible;
+}
+
+impl Fetches<WorkStatusRead> for Running {
+    fn fetch(&self, input: WorkStatusReadInput) -> Result<WorkStatusSnapshot, Infallible> {
+        let read = || {
+            let root = input.repository_path.granted()?;
+            let agents = self.agent_roots();
+            let processes = agent_processes::agent_processes(&pids_of(&agents));
+            let read = worktrees::read_repository(&root, &agents, processes.rows())?;
+            Ok(WorkStatusSnapshot {
+                status: SnapshotStatus::Ready,
+                root: read.root.to_string_lossy().into_owned(),
+                repository: read.repository,
+                host: read.host,
+                base_branch: read.base_branch,
+                agent_processes_read: processes.reading(),
+                load_read: load::source_reading(),
+                worktrees: read.rows,
+            })
+        };
+        Ok(read().unwrap_or_else(WorkStatusSnapshot::unread))
+    }
+}

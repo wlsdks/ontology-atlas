@@ -49,16 +49,19 @@ const FIELD: char = '\u{1f}';
 static READING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CommitLine {
     pub(crate) hash: String,
-    /// Plain text: control and direction-override characters removed, at most 200 characters.
+    /// Untrusted text, shown as plain text only: control and direction-override characters removed,
+    /// at most 200 characters.
     pub(crate) subject: String,
     /// Seconds since the epoch.
     pub(crate) at: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChangedFile {
     /// Relative to the worktree, in Git's `/` spelling.
@@ -81,11 +84,12 @@ impl std::fmt::Debug for ChangedFile {
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeActivity {
     /// The stamp of `HEAD`, `index` and the reflog this read followed.
     pub(crate) stamp: String,
-    /// Newest first; `None` when the base branch is unknown or the log could not be read.
+    /// Newest first, at most twenty; none when the base branch is unknown or the log could not be read.
     pub(crate) commits: Option<Vec<CommitLine>>,
     /// Whether the worktree stands on the base branch, so `commits` are that branch's own newest
     /// rather than the commits beyond it.
@@ -94,17 +98,17 @@ pub(crate) struct WorktreeActivity {
     pub(crate) uncommitted: Option<u32>,
     /// The uncommitted path, relative to the worktree in Git's `/` spelling, that changed last.
     pub(crate) latest_file: Option<String>,
-    /// The uncommitted files, last changed first, at most `FILES_LISTED`.
+    /// The uncommitted files, last changed first, at most 500.
     pub(crate) files: Vec<ChangedFile>,
-    /// The tracked files that are gone, at most `FILES_LISTED`; `files` never names them.
+    /// The tracked files that are gone, at most 500; `files` never names them.
     pub(crate) removed_files: Vec<String>,
     /// When Git was asked for them.
     pub(crate) read_at_ms: i64,
-    /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
+    /// Commits on the base branch not in `HEAD`; none when the base is unknown or unread.
     pub(crate) behind: Option<u32>,
-    /// Commits of `HEAD` on no remote-tracking branch; `None` when unread.
+    /// Commits of `HEAD` on no remote-tracking branch; none when unread.
     pub(crate) unpushed: Option<u32>,
-    /// Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most `COMMITTED_LISTED`.
+    /// Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most 60.
     pub(crate) committed_files: Vec<String>,
     /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
     pub(crate) committed_count: Option<u32>,

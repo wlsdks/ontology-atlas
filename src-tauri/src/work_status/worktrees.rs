@@ -17,11 +17,12 @@ use std::time::Instant;
 use serde::Serialize;
 
 use crate::child_process::process_key::ProcessKey;
-use crate::git::{LocalReadFailure, refusal_status};
+use crate::git::{LocalReadFailure, Refusal};
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line};
+use super::unread::Unread;
 use kept_listing::Listing;
 use known_heads::{KnownHeads, LastCommit};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
@@ -31,6 +32,7 @@ const AUTHOR_MAX_CHARS: usize = 200;
 const MEASURE_WORKERS: usize = 6;
 /// Where a worktree's head stands against the base branch (`main` in most repositories).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WorktreeStanding"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Standing {
     /// The main checkout, or a worktree on the base branch itself; never a merged row.
@@ -48,6 +50,7 @@ pub(crate) enum Standing {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeLock {
     state: LockState,
@@ -61,6 +64,7 @@ pub(crate) struct WorktreeLock {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeRow {
     /// Git's administrative id, or `main` for the main checkout.
@@ -72,6 +76,7 @@ pub(crate) struct WorktreeRow {
     missing: bool,
     standing: Standing,
     ahead: Option<u32>,
+    /// Seconds since the epoch.
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
@@ -82,13 +87,14 @@ pub(crate) struct WorktreeRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeProcess {
     pid: u32,
     tool: AgentTool,
     /// Seconds since the epoch.
     started_at: Option<i64>,
-    /// The terminal program it runs in, from its ancestors' kernel names; `None` when none is in
+    /// The terminal program it runs in, from its ancestors' kernel names; none when none is in
     /// the closed list (tmux, a launchd job, an unknown program).
     terminal: Option<TerminalProgram>,
 }
@@ -179,13 +185,16 @@ pub(crate) fn standing_of(
     }
 }
 
-fn failure_status(failure: LocalReadFailure, folder: &Path) -> &'static str {
+fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
     match failure {
-        LocalReadFailure::Missing => "git-missing",
+        LocalReadFailure::Missing => Unread::GitMissing,
         LocalReadFailure::Unstartable | LocalReadFailure::TooLarge | LocalReadFailure::TimedOut => {
-            "unreadable"
+            Unread::Unreadable
         }
-        LocalReadFailure::Refused => refusal_status(folder.ancestors()),
+        LocalReadFailure::Refused => match Refusal::of(folder.ancestors()) {
+            Refusal::OfRepository => Unread::GitRefused,
+            Refusal::NotRepository => Unread::NotRepository,
+        },
     }
 }
 
@@ -193,7 +202,7 @@ pub(super) fn read_repository(
     chosen: &Path,
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
-) -> Result<RepositoryRead, &'static str> {
+) -> Result<RepositoryRead, Unread> {
     let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
         listing
     } else {
@@ -207,11 +216,11 @@ pub(super) fn read_repository(
     Ok(read)
 }
 
-fn list_repository(chosen: &Path) -> Result<Listing, &'static str> {
+fn list_repository(chosen: &Path) -> Result<Listing, Unread> {
     let read_at = Instant::now();
-    let refused = |failure| failure_status(failure, chosen);
+    let refused = |failure| unread_after(failure, chosen);
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
-    let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted")?;
+    let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| Unread::Ungranted)?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],

@@ -3,6 +3,7 @@ use std::process::Command;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
+use atlas_contract::Fetches;
 use serde_json::json;
 use tauri::Manager;
 use worktree_conflicts::{ConflictFileKind, Conflicts};
@@ -14,6 +15,8 @@ use super::{Opened, Remembered, holds_secrets, locked};
 use crate::acp::session::AcpSessions;
 use crate::test_folder::TestFolder;
 use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::work_status::operations::{WorkStatusRead, WorkStatusReadInput};
+use crate::work_status::running::Running;
 
 const SECRET: &str = "TOKEN=planted";
 
@@ -362,8 +365,10 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     grant_source_root(&fixture.repository);
     let app = tauri::test::mock_app();
     app.manage(AcpSessions::default());
-    let root = fixture.repository.to_string_lossy().into_owned();
-    let read = crate::work_status::work_status_read(app.state(), root);
+    let input = WorkStatusReadInput {
+        repository_path: fixture.repository.to_string_lossy().into_owned().into(),
+    };
+    let Ok(read) = Fetches::<WorkStatusRead>::fetch(&Running::of(app.handle()), input);
     let snapshot = serde_json::to_value(read).expect("json");
     let rows = snapshot["worktrees"].as_array().expect("rows");
     assert_eq!(rows.len(), 3);
