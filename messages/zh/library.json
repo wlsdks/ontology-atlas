@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "标题会成为文件名。",
     "newPageCreating": "正在创建…",
-    "compileAgain": "重写此页面",
+    "compileAgain": "重写所有相关页面",
     "compileSourceAgain": "重写 Wiki 页面",
     "linkAll": "一次添加全部 {count, number} 个链接",
     "answerPage": {

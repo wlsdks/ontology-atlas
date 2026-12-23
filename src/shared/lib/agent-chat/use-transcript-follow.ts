@@ -82,11 +82,13 @@ export function useTranscriptFollow({
       const box = read();
       if (box.clientHeight === 0) return false;
       if (box.scrollTop < state.lastTop - 0.5) {
-        // It went up before its scroll event arrived: only the person does that.
-        stateRef.current = { following: false, lastTop: box.scrollTop };
-        lastStepAt = 0;
-        syncJump(box);
-        return false;
+        // It went up before its scroll event arrived: the person's move, or rows that folded shorter.
+        stateRef.current = afterScroll(state, box);
+        if (!stateRef.current.following) {
+          lastStepAt = 0;
+          syncJump(box);
+          return false;
+        }
       }
       const elapsedMs = lastStepAt === 0 ? FRAME_MS : Math.min(now - lastStepAt, MAX_STEP_MS);
       const top = followStep(box, {

@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "The file is named after the title.",
     "newPageCreating": "Creating…",
-    "compileAgain": "Rewrite this page",
+    "compileAgain": "Rewrite all related pages",
     "compileSourceAgain": "Rewrite its wiki pages",
     "linkAll": "Add all {count, number} links",
     "answerPage": {

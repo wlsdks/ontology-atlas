@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "제목이 파일 이름이 돼요.",
     "newPageCreating": "만드는 중…",
-    "compileAgain": "이 문서 다시 쓰기",
+    "compileAgain": "관련 문서 모두 다시 쓰기",
     "compileSourceAgain": "위키 문서 다시 쓰기",
     "linkAll": "링크 {count, number}개 모두 잇기",
     "answerPage": {

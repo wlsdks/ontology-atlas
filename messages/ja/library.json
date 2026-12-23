@@ -599,7 +599,7 @@
     },
     "newPagePathWaits": "タイトルがファイル名になります。",
     "newPageCreating": "作成中…",
-    "compileAgain": "このページを書き直す",
+    "compileAgain": "関連ページをすべて書き直す",
     "compileSourceAgain": "Wikiページを書き直す",
     "linkAll": "リンク{count, number}件をまとめて追加",
     "answerPage": {
