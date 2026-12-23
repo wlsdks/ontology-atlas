@@ -50,7 +50,13 @@ const FAMILY: [(&str, &[&str]); 35] = [
     ("actor-kit", &["tokio"]),
     (
         "act-door",
-        &["atlas-contract", "serde", "serde_json", "thiserror"],
+        &[
+            "actor-kit",
+            "atlas-contract",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
     ),
     ("analysis-archive-format", &[]),
     (

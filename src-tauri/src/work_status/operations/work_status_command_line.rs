@@ -1,15 +1,15 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::command_line::{CommandLineRead, read_command};
 use crate::work_status::running::Running;
 
-/// A command reduced by the one rule the session files' steps use: the lead-in dropped, whole
-/// arguments, secret-named values masked, at most 160 characters shown and 4,096 kept, its kind
-/// when certain, and the target of an explicit `git push`. Nothing is run or kept; a command may be
-/// 256 KiB, so it is a fetch though it reads no disk.
+/// Reduced by the one rule the session files' steps use: the lead-in dropped, whole arguments, at
+/// most 160 characters shown and 4,096 kept. Nothing is run or kept; a command may be 256 KiB, so it
+/// is a fetch though it reads no disk.
 pub(crate) struct WorkStatusCommandLine;
 
 #[derive(Deserialize)]
@@ -21,16 +21,22 @@ pub(crate) struct WorkStatusCommandLineInput {
 
 impl Operation for WorkStatusCommandLine {
     const NAME: &'static str = "work_status_command_line";
+    const SUMMARY: &'static str = "A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`.";
 }
 
 impl Fetch for WorkStatusCommandLine {
+    const DEADLINE: Duration = Duration::from_secs(1);
     type Input = WorkStatusCommandLineInput;
     type Output = CommandLineRead;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusCommandLine> for Running {
-    fn fetch(&self, input: WorkStatusCommandLineInput) -> Result<CommandLineRead, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusCommandLineInput,
+        _: &Budget,
+    ) -> Result<CommandLineRead, Halt<Infallible>> {
         Ok(read_command(&input.command, None))
     }
 }

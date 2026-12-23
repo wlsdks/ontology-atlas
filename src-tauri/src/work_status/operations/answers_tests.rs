@@ -9,6 +9,7 @@ use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
+use tokio::runtime::{Builder, Runtime};
 
 use super::register;
 use crate::acp::session::AcpSessions;
@@ -22,25 +23,42 @@ use crate::work_status::work_status_set_load;
 struct Reads {
     app: tauri::App<MockRuntime>,
     catalogue: Catalogue,
+    pool: Runtime,
 }
 
 impl Reads {
     fn open() -> Self {
+        Self::reading_on(Builder::new_multi_thread())
+    }
+
+    /// No folder is granted on any thread a fetch reads on.
+    fn open_with_nothing_granted() -> Self {
+        let mut pool = Builder::new_multi_thread();
+        pool.on_thread_start(|| std::mem::forget(EnforcedScope::granting(&[])));
+        Self::reading_on(pool)
+    }
+
+    fn reading_on(mut pool: Builder) -> Self {
         let app = tauri::test::mock_app();
         app.manage(AcpSessions::default());
         let mut catalogue = CatalogueBuilder::default();
         register(&mut catalogue, &Running::of(app.handle()));
         let catalogue = catalogue.build().expect("no name twice");
-        Self { app, catalogue }
+        let pool = pool.enable_time().build().expect("a pool");
+        Self {
+            app,
+            catalogue,
+            pool,
+        }
     }
 
-    /// The fetch runs on this thread, where an [`EnforcedScope`] of the test holds.
     fn sent(&self, name: &str, input: &Value) -> Result<Value, Failure> {
         let Dispatched::Pending(fetch) = self.catalogue.dispatch(&MINT.caller(), name, input)?
         else {
             panic!("{name} runs on the caller's thread, where a read may not wait");
         };
-        Ok(serde_json::from_str(&fetch.run()?.into_string()).expect("JSON"))
+        let answer = self.pool.block_on(fetch.run())?;
+        Ok(serde_json::from_str(&answer.into_string()).expect("JSON"))
     }
 
     fn answer(&self, name: &str, input: &Value) -> Value {
@@ -227,6 +245,31 @@ fn a_command_line_names_its_kind_and_where_a_push_goes() {
     assert_eq!(ask("")["push"], Value::Null);
 }
 
+/// Running asks for the command line of every waiting command at once; two are read at a time.
+#[test]
+fn forty_command_lines_asked_for_at_once_are_all_answered_in_time() {
+    let reads = Reads::open();
+    let script = "a line of a long script\n".repeat(16 * 1024 / 24);
+    let command = format!("cat > notes.md <<'EOF'\n{script}EOF");
+    let asks: Vec<_> = (0..40)
+        .map(|_| {
+            let input = json!({ "command": command });
+            let asked =
+                reads
+                    .catalogue
+                    .dispatch(&MINT.caller(), "work_status_command_line", &input);
+            let Ok(Dispatched::Pending(fetch)) = asked else {
+                panic!("a command line is a fetch");
+            };
+            reads.pool.spawn(fetch.run())
+        })
+        .collect();
+    for ask in asks {
+        let answer = reads.pool.block_on(ask).expect("the ask ran");
+        assert!(answer.is_ok(), "{answer:?}");
+    }
+}
+
 #[test]
 fn the_file_pulse_watches_the_worktrees_it_is_sent() {
     let folder = repository();
@@ -349,6 +392,7 @@ fn the_field_fits_the_size_it_is_sent_and_its_dots_have_names_and_lights() {
 fn no_read_answers_for_a_folder_nobody_granted() {
     let folder = repository();
     let reads = Reads::open();
+    let nothing_granted = Reads::open_with_nothing_granted();
     let ask = |name: &str, more: &Value| reads.about(folder.path(), name, more);
     start_no_program();
     let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
@@ -398,9 +442,9 @@ fn no_read_answers_for_a_folder_nobody_granted() {
             is_answered_here,
             "{name}, granted"
         );
-        let _nothing_granted = EnforcedScope::granting(&[]);
+        let answer = nothing_granted.about(folder.path(), name, &more);
         // Without the answer: load lists the programs of the computer it ran on.
-        assert!(ask(name, &more) == refused, "{name} answered");
+        assert!(answer == refused, "{name} answered");
     }
 }
 

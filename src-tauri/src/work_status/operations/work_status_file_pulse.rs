@@ -1,16 +1,16 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::file_pulse::PulseRead;
 use crate::work_status::running::Running;
 
-/// How many files changed in each drawn worktree, per 10 s step for the last hour, and when the
-/// last change was. Watches the folders asked for that Git lists for the repository, one watcher for
-/// all, and answers from memory; at most one `git check-ignore` per worktree in 10 s. `None` while
-/// switched off, and on every platform but macOS.
+/// Watches the folders asked for that Git lists for the repository, one watcher for all, and answers
+/// from memory; at most one `git check-ignore` per worktree in 10 s. `None` while switched off, and on
+/// every platform but macOS.
 pub(crate) struct WorkStatusFilePulse;
 
 #[derive(Deserialize)]
@@ -23,16 +23,22 @@ pub(crate) struct WorkStatusFilePulseInput {
 
 impl Operation for WorkStatusFilePulse {
     const NAME: &'static str = "work_status_file_pulse";
+    const SUMMARY: &'static str = "How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did.";
 }
 
 impl Fetch for WorkStatusFilePulse {
+    const DEADLINE: Duration = Duration::from_secs(15);
     type Input = WorkStatusFilePulseInput;
     type Output = Option<PulseRead>;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusFilePulse> for Running {
-    fn fetch(&self, input: WorkStatusFilePulseInput) -> Result<Option<PulseRead>, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusFilePulseInput,
+        _: &Budget,
+    ) -> Result<Option<PulseRead>, Halt<Infallible>> {
         #[cfg(target_os = "macos")]
         {
             use crate::work_status::{file_pulse, worktree_folders};

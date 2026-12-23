@@ -3,7 +3,7 @@ use std::process::Command;
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant, SystemTime};
 
-use atlas_contract::Fetches;
+use atlas_contract::{Budget, Fetch, Fetches};
 use serde_json::json;
 use tauri::Manager;
 use worktree_conflicts::{ConflictFileKind, Conflicts};
@@ -368,7 +368,9 @@ fn workshops_snapshot_still_names_the_worktree_and_its_agents() {
     let input = WorkStatusReadInput {
         repository_path: fixture.repository.to_string_lossy().into_owned().into(),
     };
-    let Ok(read) = Fetches::<WorkStatusRead>::fetch(&Running::of(app.handle()), input);
+    let budget = Budget::of(WorkStatusRead::DEADLINE);
+    let running = Running::of(app.handle());
+    let read = Fetches::<WorkStatusRead>::fetch(&running, input, &budget).expect("in time");
     let snapshot = serde_json::to_value(read).expect("json");
     let rows = snapshot["worktrees"].as_array().expect("rows");
     assert_eq!(rows.len(), 3);

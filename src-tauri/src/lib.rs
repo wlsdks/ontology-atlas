@@ -133,9 +133,12 @@ const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
 const PATH_LOGGING_TARGETS: [&str; 2] = ["notify", "notify_debouncer_full"];
 
 fn app_log_levels(builder: tauri_plugin_log::Builder) -> tauri_plugin_log::Builder {
+    let builder = builder.level(log::LevelFilter::Info);
+    #[cfg(debug_assertions)]
+    let builder = builder.level_for(transports::page::LOG_TARGET, log::LevelFilter::Debug);
     PATH_LOGGING_TARGETS
         .iter()
-        .fold(builder.level(log::LevelFilter::Info), |builder, target| {
+        .fold(builder, |builder, target| {
             builder.level_for(*target, log::LevelFilter::Off)
         })
 }

@@ -1,14 +1,15 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::activity::{WorktreeActivity, read_activity};
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 
-/// What one worktree is doing: its newest commit subjects beyond the base branch and its
-/// uncommitted files. Two `git` processes, one read at a time.
+/// One worktree is read at a time; `None` while another read runs. What its commits say is kept until
+/// one of them or the base moves.
 pub(crate) struct WorkStatusActivity;
 
 #[derive(Deserialize)]
@@ -22,9 +23,11 @@ pub(crate) struct WorkStatusActivityInput {
 
 impl Operation for WorkStatusActivity {
     const NAME: &'static str = "work_status_activity";
+    const SUMMARY: &'static str = "What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes.";
 }
 
 impl Fetch for WorkStatusActivity {
+    const DEADLINE: Duration = Duration::from_secs(15);
     type Input = WorkStatusActivityInput;
     type Output = Option<WorktreeActivity>;
     type Failure = Infallible;
@@ -34,7 +37,8 @@ impl Fetches<WorkStatusActivity> for Running {
     fn fetch(
         &self,
         input: WorkStatusActivityInput,
-    ) -> Result<Option<WorktreeActivity>, Infallible> {
+        _: &Budget,
+    ) -> Result<Option<WorktreeActivity>, Halt<Infallible>> {
         Ok(input.repository_path.granted().ok().and_then(|root| {
             read_activity(&root, &input.worktree_id, input.base_branch.as_deref())
         }))

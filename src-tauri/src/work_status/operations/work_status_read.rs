@@ -1,6 +1,7 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation, Reading};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading};
 use serde::{Deserialize, Serialize};
 
 use crate::work_status::asked_repository::AskedRepository;
@@ -9,7 +10,6 @@ use crate::work_status::unread::Unread;
 use crate::work_status::worktrees::{self, WorktreeRow};
 use crate::work_status::{agent_processes, load, pids_of};
 
-/// Which agent session holds which worktree of a repository, and how each worktree stands.
 pub(crate) struct WorkStatusRead;
 
 #[derive(Deserialize)]
@@ -66,16 +66,22 @@ impl WorkStatusSnapshot {
 
 impl Operation for WorkStatusRead {
     const NAME: &'static str = "work_status_read";
+    const SUMMARY: &'static str = "Which agent session holds which worktree of a repository, and how each worktree stands against the base branch.";
 }
 
 impl Fetch for WorkStatusRead {
+    const DEADLINE: Duration = Duration::from_secs(30);
     type Input = WorkStatusReadInput;
     type Output = WorkStatusSnapshot;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusRead> for Running {
-    fn fetch(&self, input: WorkStatusReadInput) -> Result<WorkStatusSnapshot, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusReadInput,
+        _: &Budget,
+    ) -> Result<WorkStatusSnapshot, Halt<Infallible>> {
         let read = || {
             let root = input.repository_path.granted()?;
             let agents = self.agent_roots();

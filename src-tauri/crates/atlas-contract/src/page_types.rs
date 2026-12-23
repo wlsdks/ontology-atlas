@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::{Fetch, Query};
+use crate::{Fetch, Operation, Query};
 
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
@@ -50,12 +50,12 @@ impl PageTypes {
 
     #[must_use]
     pub fn query<Q: Query<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<Q::Input, Q::Output>(Q::NAME, "query")
+        self.operation::<Q, Q::Input, Q::Output>("query")
     }
 
     #[must_use]
     pub fn fetch<F: Fetch<Input: TS + 'static, Output: TS + 'static>>(self) -> Self {
-        self.operation::<F::Input, F::Output>(F::NAME, "fetch")
+        self.operation::<F, F::Input, F::Output>("fetch")
     }
 
     /// The names of the operations, sorted.
@@ -86,16 +86,22 @@ impl PageTypes {
         text
     }
 
-    fn operation<Input: TS + 'static, Output: TS + 'static>(
+    fn operation<Asked: Operation, Input: TS + 'static, Output: TS + 'static>(
         mut self,
-        name: &'static str,
         kind: &str,
     ) -> Self {
+        let (name, summary) = (Asked::NAME, Asked::SUMMARY);
+        assert!(
+            is_one_sentence(summary),
+            "the summary of {name} is one sentence on one line that ends in a full stop: {summary:?}"
+        );
         self.reach::<Input>();
         self.reach::<Output>();
         let input = Input::name(&self.config);
         let output = Output::name(&self.config);
-        let row = format!("  {name}: {{ kind: '{kind}'; input: {input}; output: {output} }};\n");
+        let row = format!(
+            "  /** {summary} */\n  {name}: {{ kind: '{kind}'; input: {input}; output: {output} }};\n"
+        );
         self.operations.insert(name, row);
         self
     }
@@ -121,6 +127,10 @@ impl PageTypes {
         self.declarations.insert(name, declaration);
         T::visit_dependencies(&mut Declares(self));
     }
+}
+
+fn is_one_sentence(text: &str) -> bool {
+    text.len() > 1 && text.ends_with('.') && !text.contains(['\n', '\r']) && !text.contains(". ")
 }
 
 struct Declares<'a>(&'a mut PageTypes);

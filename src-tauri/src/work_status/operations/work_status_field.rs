@@ -1,14 +1,13 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field::{self, FieldRead, MAX_SIDE_PX, MIN_SIDE_PX};
 use crate::work_status::running::Running;
 
-/// Every tracked file of the listed worktrees among those asked for as one dot, laid out by folder.
-/// Only names of the folders drawn reach the page.
 pub(crate) struct WorkStatusField;
 
 #[derive(Deserialize)]
@@ -24,16 +23,22 @@ pub(crate) struct WorkStatusFieldInput {
 
 impl Operation for WorkStatusField {
     const NAME: &'static str = "work_status_field";
+    const SUMMARY: &'static str = "Every tracked file of the asked worktrees as one dot, laid out by folder, with the names of the folders drawn.";
 }
 
 impl Fetch for WorkStatusField {
+    const DEADLINE: Duration = Duration::from_secs(15);
     type Input = WorkStatusFieldInput;
     type Output = Option<FieldRead>;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusField> for Running {
-    fn fetch(&self, input: WorkStatusFieldInput) -> Result<Option<FieldRead>, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusFieldInput,
+        _: &Budget,
+    ) -> Result<Option<FieldRead>, Halt<Infallible>> {
         let side = |px: u32| px.clamp(MIN_SIDE_PX, MAX_SIDE_PX);
         Ok(input.repository_path.granted().ok().and_then(|root| {
             field::read(

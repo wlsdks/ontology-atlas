@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::pin::Pin;
 use std::sync::Arc;
 
-use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Query};
+use actor_kit::{Slots, Stopped};
+use atlas_contract::{Answers, Budget, Fetch, Fetches, Halt, Query};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -13,6 +15,10 @@ use crate::{Caller, Defect, Failure};
 
 #[cfg(test)]
 mod tests;
+
+/// How many reads of one fetch run at once. One that hangs leaves the other for whoever asks next;
+/// a fetch asked for faster than it answers waits for its turn within its deadline.
+const FETCHES_AT_ONCE: usize = 2;
 
 type Ask = Box<dyn Fn(&Value) -> Result<Dispatched, Failure> + Send + Sync>;
 
@@ -50,13 +56,14 @@ pub enum Dispatched {
     Pending(PendingFetch),
 }
 
-/// A fetch whose input is decoded and whose read has not begun. Its transport runs it on the
-/// blocking pool.
-pub struct PendingFetch(Box<dyn FnOnce() -> Result<AnswerJson, Failure> + Send>);
+/// A fetch whose input is decoded and whose read has not begun.
+pub struct PendingFetch(Pin<Box<dyn Future<Output = Result<AnswerJson, Failure>> + Send>>);
 
 impl PendingFetch {
-    pub fn run(self) -> Result<AnswerJson, Failure> {
-        (self.0)()
+    /// Answers at the fetch's deadline at the latest, whatever became of the read. The deadline
+    /// counts from here.
+    pub async fn run(self) -> Result<AnswerJson, Failure> {
+        self.0.await
     }
 }
 
@@ -104,20 +111,30 @@ impl CatalogueBuilder {
             Q::NAME,
             Box::new(move |input| {
                 let input = decode::<Q::Input>(input)?;
-                answer_of(|| present.answer(input)).map(Dispatched::Answered)
+                caught(|| match present.answer(input) {
+                    Ok(output) => AnswerJson::of(&output).map(Dispatched::Answered),
+                    Err(failure) => Err(Failure::refused(&failure)),
+                })
             }),
         );
     }
 
     pub fn fetch<F: Fetch>(&mut self, reader: impl Fetches<F> + Send + Sync + 'static) {
         let reader = Arc::new(reader);
+        let slots = Slots::new(FETCHES_AT_ONCE);
         self.add(
             F::NAME,
             Box::new(move |input| {
                 let input = decode::<F::Input>(input)?;
-                let reader = Arc::clone(&reader);
-                Ok(Dispatched::Pending(PendingFetch(Box::new(move || {
-                    answer_of(|| reader.fetch(input))
+                let (reader, slots) = (Arc::clone(&reader), slots.clone());
+                Ok(Dispatched::Pending(PendingFetch(Box::pin(async move {
+                    let budget = Budget::of(F::DEADLINE);
+                    let read = move || fetched::<F>(&*reader, input, &budget);
+                    match slots.run(F::DEADLINE, read).await {
+                        Ok(answer) => answer,
+                        Err(Stopped::DeadlinePassed) => Err(Failure::DeadlinePassed),
+                        Err(Stopped::Panicked) => Err(Defect::Panicked.into()),
+                    }
                 }))))
             }),
         );
@@ -143,17 +160,24 @@ fn decode<Input: DeserializeOwned>(input: &Value) -> Result<Input, Failure> {
     caught(|| Input::deserialize(input).map_err(Failure::InvalidInput))
 }
 
-fn answer_of<Output: Serialize, Code: FailureCode>(
-    operation: impl FnOnce() -> Result<Output, Code>,
+fn fetched<F: Fetch>(
+    reader: &impl Fetches<F>,
+    input: F::Input,
+    budget: &Budget,
 ) -> Result<AnswerJson, Failure> {
-    caught(|| match operation() {
+    // The pool may start it only after its caller was told.
+    if budget.left().is_err() {
+        return Err(Failure::DeadlinePassed);
+    }
+    match reader.fetch(input, budget) {
         Ok(output) => AnswerJson::of(&output),
-        Err(failure) => Err(Failure::Refused(failure.code())),
-    })
+        Err(Halt::Late) => Err(Failure::DeadlinePassed),
+        Err(Halt::Refused(failure)) => Err(Failure::refused(&failure)),
+    }
 }
 
-/// A panic in an operation's own code ends here as this one call's failure: a query runs on the
-/// app's main thread, where it would take the app down.
+/// A panic in an operation's own code ends here as this one call's failure: a query is answered, and
+/// every input decoded, on the app's main thread, where it would take the app down.
 fn caught<Done>(work: impl FnOnce() -> Result<Done, Failure>) -> Result<Done, Failure> {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or(Err(Failure::Defect(Defect::Panicked)))
 }

@@ -1,14 +1,14 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field::{self, FieldLightsRead};
 use crate::work_status::running::Running;
 
-/// The files sessions opened or left uncommitted that changed since the answer the page holds, on
-/// the dots of one field; a join in memory.
+/// A join in memory, after one `git ls-files` for each worktree whose list is due.
 pub(crate) struct WorkStatusFieldLights;
 
 #[derive(Deserialize)]
@@ -24,9 +24,11 @@ pub(crate) struct WorkStatusFieldLightsInput {
 
 impl Operation for WorkStatusFieldLights {
     const NAME: &'static str = "work_status_field_lights";
+    const SUMMARY: &'static str = "The files of one field that a session opened or left uncommitted, each on its dot, as far as they changed since the answer the page holds.";
 }
 
 impl Fetch for WorkStatusFieldLights {
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = WorkStatusFieldLightsInput;
     type Output = Option<FieldLightsRead>;
     type Failure = Infallible;
@@ -36,7 +38,8 @@ impl Fetches<WorkStatusFieldLights> for Running {
     fn fetch(
         &self,
         input: WorkStatusFieldLightsInput,
-    ) -> Result<Option<FieldLightsRead>, Infallible> {
+        _: &Budget,
+    ) -> Result<Option<FieldLightsRead>, Halt<Infallible>> {
         Ok(input
             .repository_path
             .granted()

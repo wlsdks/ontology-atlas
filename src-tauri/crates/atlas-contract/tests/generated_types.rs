@@ -6,10 +6,11 @@
     reason = "this test reads and writes a generated source file, which is no vault"
 )]
 
+use std::convert::Infallible;
 use std::path::Path;
 
-use atlas_contract::Reading;
 use atlas_contract::page_types::PageTypes;
+use atlas_contract::{Operation, Query, Reading};
 use ts_rs::TS;
 
 const GENERATED: &str = "src/shared/contract/reading.ts";
@@ -45,4 +46,23 @@ fn one_name_is_never_two_types() {
     let _ = PageTypes::new("NoOperations")
         .shared::<Reading>()
         .shared::<Another>();
+}
+
+#[test]
+#[should_panic(expected = "the summary of shelf_book is one sentence on one line")]
+fn a_summary_is_one_sentence() {
+    struct ShelfBook;
+
+    impl Operation for ShelfBook {
+        const NAME: &'static str = "shelf_book";
+        const SUMMARY: &'static str = "The title at one place. Read from memory.";
+    }
+
+    impl Query for ShelfBook {
+        type Input = String;
+        type Output = String;
+        type Failure = Infallible;
+    }
+
+    let _ = PageTypes::new("ShelfOperations").query::<ShelfBook>();
 }

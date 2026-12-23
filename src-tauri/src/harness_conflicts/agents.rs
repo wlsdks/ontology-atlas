@@ -1,11 +1,12 @@
 //! Which agent program works in which worktree, on which branch and how far past the base branch,
 //! from Workshop's own snapshot, so the machine's processes and worktrees are read in one place.
 
+use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use atlas_contract::Fetches;
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Late};
 use serde_json::Value;
 use tauri::AppHandle;
 use worktree_conflicts::Agent;
@@ -15,7 +16,7 @@ use crate::work_status::operations::{
 };
 use crate::work_status::running::Running;
 
-/// The agents last seen at work. Workshop's snapshot runs Git without a time limit, so it is taken
+/// The agents last seen at work. Workshop's snapshot may take its whole deadline, so it is taken
 /// on a thread of its own, one at a time, and a reader waits for it only so long.
 #[derive(Clone, Default)]
 pub(super) struct AgentsAtWork(Arc<(Mutex<Known>, Condvar)>);
@@ -112,26 +113,41 @@ impl Drop for Asking {
     }
 }
 
-/// Workshop's snapshot of the repository at `root`, or `last` while its fingerprint stands.
+/// Workshop's snapshot of the repository at `root`, or `last` while its fingerprint stands and when
+/// a read ends late.
 pub(super) fn from_workshop(app: &AppHandle, root: &Path, last: Seen) -> Seen {
+    seen_now(&Running::of(app), root, last.fingerprint.as_deref())
+        .ok()
+        .flatten()
+        .unwrap_or(last)
+}
+
+/// `None` while the fingerprint is still `known`.
+fn seen_now(running: &Running, root: &Path, known: Option<&str>) -> Result<Option<Seen>, Late> {
     let root = root.to_string_lossy().into_owned();
-    let running = Running::of(app);
     let input = WorkStatusFingerprintInput {
         repository_path: root.clone().into(),
     };
-    let Ok(fingerprint) = Fetches::<WorkStatusFingerprint>::fetch(&running, input);
-    if fingerprint.is_some() && fingerprint == last.fingerprint {
-        return last;
+    let fingerprint = in_time::<WorkStatusFingerprint>(running, input)?;
+    if fingerprint.is_some() && fingerprint.as_deref() == known {
+        return Ok(None);
     }
     let input = WorkStatusReadInput {
         repository_path: root.into(),
     };
-    let Ok(snapshot) = Fetches::<WorkStatusRead>::fetch(&running, input);
-    let snapshot = serde_json::to_value(snapshot);
-    Seen {
+    let snapshot = serde_json::to_value(in_time::<WorkStatusRead>(running, input)?);
+    Ok(Some(Seen {
         fingerprint,
         worktrees: snapshot.as_ref().map_or_default(worktrees_in),
-    }
+    }))
+}
+
+fn in_time<F: Fetch<Failure = Infallible>>(
+    running: &impl Fetches<F>,
+    input: F::Input,
+) -> Result<F::Output, Late> {
+    let budget = Budget::of(F::DEADLINE);
+    running.fetch(input, &budget).map_err(|Halt::Late| Late)
 }
 
 /// Each worktree row with a path, and the first agent Workshop credits with it.

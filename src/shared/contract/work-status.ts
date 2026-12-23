@@ -4,17 +4,29 @@
 import type { Reading } from './reading';
 
 export interface WorkStatusOperations {
+  /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null };
+  /** A stamp for each worktree that moves when it commits, switches branch or stages a change. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null };
+  /** What each Claude Code session in the repository's worktrees says of itself (waiting for its person, working, or done replying) and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null };
+  /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
   work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead };
+  /** Every tracked file of the asked worktrees as one dot, laid out by folder, with the names of the folders drawn. */
   work_status_field: { kind: 'fetch'; input: WorkStatusFieldInput; output: FieldRead | null };
+  /** The files of one field that a session opened or left uncommitted, each on its dot, as far as they changed since the answer the page holds. */
   work_status_field_lights: { kind: 'fetch'; input: WorkStatusFieldLightsInput; output: FieldLightsRead | null };
+  /** The names of the files one dot of a field stands for, eight at most. */
   work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null };
+  /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
   work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null };
+  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one. */
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null };
+  /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null };
+  /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
   work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot };
+  /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
   work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null };
 }
 

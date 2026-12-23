@@ -1,14 +1,14 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
 use crate::work_status::step_trail::{self, StepTrailRead};
 
-/// The steps of the last 15 minutes that started or changed, for every session and subagent; from
-/// memory alone. `None` while the steps read is off.
+/// From memory alone. `None` while the steps read is off.
 pub(crate) struct WorkStatusStepTrail;
 
 #[derive(Deserialize)]
@@ -22,16 +22,22 @@ pub(crate) struct WorkStatusStepTrailInput {
 
 impl Operation for WorkStatusStepTrail {
     const NAME: &'static str = "work_status_step_trail";
+    const SUMMARY: &'static str = "The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent.";
 }
 
 impl Fetch for WorkStatusStepTrail {
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = WorkStatusStepTrailInput;
     type Output = Option<StepTrailRead>;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusStepTrail> for Running {
-    fn fetch(&self, input: WorkStatusStepTrailInput) -> Result<Option<StepTrailRead>, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusStepTrailInput,
+        _: &Budget,
+    ) -> Result<Option<StepTrailRead>, Halt<Infallible>> {
         Ok(input
             .repository_path
             .granted()

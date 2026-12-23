@@ -1,13 +1,13 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::field;
 use crate::work_status::running::Running;
 
-/// The names of the files one dot of a field stands for, 8 at most.
 pub(crate) struct WorkStatusFieldNames;
 
 #[derive(Deserialize)]
@@ -21,16 +21,23 @@ pub(crate) struct WorkStatusFieldNamesInput {
 
 impl Operation for WorkStatusFieldNames {
     const NAME: &'static str = "work_status_field_names";
+    const SUMMARY: &'static str =
+        "The names of the files one dot of a field stands for, eight at most.";
 }
 
 impl Fetch for WorkStatusFieldNames {
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = WorkStatusFieldNamesInput;
     type Output = Option<Vec<String>>;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusFieldNames> for Running {
-    fn fetch(&self, input: WorkStatusFieldNamesInput) -> Result<Option<Vec<String>>, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusFieldNamesInput,
+        _: &Budget,
+    ) -> Result<Option<Vec<String>>, Halt<Infallible>> {
         Ok(input
             .repository_path
             .granted()

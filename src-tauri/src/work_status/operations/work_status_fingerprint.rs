@@ -1,6 +1,7 @@
 use std::convert::Infallible;
+use std::time::Duration;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
 use crate::work_status::agent_processes;
@@ -8,9 +9,7 @@ use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::fingerprint::admin_fingerprint;
 use crate::work_status::running::Running;
 
-/// A digest of the Git administrative files that change when a worktree is added, removed,
-/// locked, unlocked or committed to, plus which agent works in which worktree; the page rereads
-/// only when it differs. Spawns no process.
+/// Spawns no process; the page rereads the snapshot only when it differs.
 pub(crate) struct WorkStatusFingerprint;
 
 #[derive(Deserialize)]
@@ -22,16 +21,22 @@ pub(crate) struct WorkStatusFingerprintInput {
 
 impl Operation for WorkStatusFingerprint {
     const NAME: &'static str = "work_status_fingerprint";
+    const SUMMARY: &'static str = "A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one.";
 }
 
 impl Fetch for WorkStatusFingerprint {
+    const DEADLINE: Duration = Duration::from_secs(5);
     type Input = WorkStatusFingerprintInput;
     type Output = Option<String>;
     type Failure = Infallible;
 }
 
 impl Fetches<WorkStatusFingerprint> for Running {
-    fn fetch(&self, input: WorkStatusFingerprintInput) -> Result<Option<String>, Infallible> {
+    fn fetch(
+        &self,
+        input: WorkStatusFingerprintInput,
+        _: &Budget,
+    ) -> Result<Option<String>, Halt<Infallible>> {
         let processes = || agent_processes::agent_processes(&self.agent_pids());
         Ok(input
             .repository_path

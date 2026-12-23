@@ -1,14 +1,20 @@
-use std::sync::{Arc, OnceLock};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Instant;
 
 use act_door::{
     AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
 };
+use atlas_contract::FailureClass;
 use serde_json::Value;
 use tauri::ipc::{Invoke, InvokeBody, Response};
 use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// The log target of this module. A development build logs how long each fetch took under it.
+pub(crate) const LOG_TARGET: &str = module_path!();
 
 /// Adds every operation the app answers, each bound to what it reads of the app.
 pub(crate) type Register<R> = fn(&AppHandle<R>, &mut CatalogueBuilder);
@@ -38,6 +44,7 @@ struct PageTransport<R: Runtime> {
     mint: Arc<PageMint>,
     register: Register<R>,
     catalogue: OnceLock<Catalogue>,
+    failures_logged: Arc<FailuresLogged>,
 }
 
 impl<R: Runtime> PageTransport<R> {
@@ -46,6 +53,7 @@ impl<R: Runtime> PageTransport<R> {
             mint,
             register,
             catalogue: OnceLock::new(),
+            failures_logged: Arc::default(),
         }
     }
 
@@ -56,15 +64,22 @@ impl<R: Runtime> PageTransport<R> {
         move |invoke| match self.dispatch(&invoke) {
             Err(Failure::UnknownOperation) => command_list(invoke),
             Ok(Dispatched::Pending(fetch)) => {
-                tauri::async_runtime::spawn_blocking(move || reply(invoke, fetch.run()));
+                let failures_logged = Arc::clone(&self.failures_logged);
+                tauri::async_runtime::spawn(async move {
+                    let asked_at = Instant::now();
+                    let answer = fetch.run().await;
+                    let took_ms = asked_at.elapsed().as_millis();
+                    log::debug!("operation {} took {took_ms} ms", invoke.message.command());
+                    failures_logged.reply(invoke, answer);
+                });
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
-                reply(invoke, Ok(answer));
+                self.failures_logged.reply(invoke, Ok(answer));
                 true
             }
             Err(failure) => {
-                reply(invoke, Err(failure));
+                self.failures_logged.reply(invoke, Err(failure));
                 true
             }
         }
@@ -91,16 +106,48 @@ impl<R: Runtime> PageTransport<R> {
     }
 }
 
-/// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of the
-/// failure as the rejection. The app log names the operation and the code; an error under the
-/// failure is not written, since it can quote what the page sent.
-fn reply<R: Runtime>(invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
-    match answer {
-        Ok(answer) => invoke.resolver.resolve(Response::new(answer.into_string())),
-        Err(failure) => {
-            let code = failure.code();
-            log::warn!("operation {} failed: {code}", invoke.message.command());
-            invoke.resolver.reject(code);
+/// The failures in the app log, by operation and code, of each operation since it last answered. A
+/// read that fails at every poll is one line, not one a second.
+#[derive(Default)]
+struct FailuresLogged(Mutex<HashSet<(String, &'static str)>>);
+
+impl FailuresLogged {
+    /// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of
+    /// the failure as the rejection. The app log names the operation and the code; an error under
+    /// the failure is not written, since it can quote what the page sent.
+    fn reply<R: Runtime>(&self, invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
+        let operation = invoke.message.command();
+        match answer {
+            Ok(answer) => {
+                self.forget(operation);
+                invoke.resolver.resolve(Response::new(answer.into_string()));
+            }
+            Err(failure) => {
+                let code = failure.code();
+                if self.is_new(operation, code) {
+                    let level = match failure.class() {
+                        FailureClass::Defect => log::Level::Error,
+                        FailureClass::Invalid
+                        | FailureClass::NotAllowed
+                        | FailureClass::Changed
+                        | FailureClass::Superseded
+                        | FailureClass::NotNow
+                        | FailureClass::Outside => log::Level::Warn,
+                    };
+                    log::log!(level, "operation {operation} failed: {code}");
+                }
+                invoke.resolver.reject(code);
+            }
         }
+    }
+
+    fn is_new(&self, operation: &str, code: &'static str) -> bool {
+        let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        logged.insert((operation.to_string(), code))
+    }
+
+    fn forget(&self, operation: &str) {
+        let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        logged.retain(|(failed, _)| failed != operation);
     }
 }
