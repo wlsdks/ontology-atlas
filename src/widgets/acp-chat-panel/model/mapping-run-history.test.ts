@@ -55,6 +55,7 @@ describe('the opening of the map-rest request', () => {
 
   it('does not take a conversation of the person\'s own for a request', () => {
     expect(isRunRequest('What does billing do?')).toBe(false);
+    for (const title of ['Ontology Atlas', 'Ontology Atlas:', 'Ontology Atlas: `']) expect(isRunRequest(title), title).toBe(false);
     expect(isRunRequest('48 of the tests failed; why?')).toBe(false);
     expect(isRunRequest('the 120 abilities found in this code are on the map')).toBe(false);
   });

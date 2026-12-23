@@ -61,6 +61,14 @@ describe('a conversation its agent tells again', () => {
     ]);
   });
 
+  it('never hides what the person typed behind the short line of the request before it', () => {
+    const rows = told([
+      words('user_message_chunk', withRequestLine('Do the thing.', 'Fix the form')),
+      words('user_message_chunk', 'Stop, use the other file.'),
+    ]);
+    expect(lines(rows)).toEqual(['user: Do the thing.', 'user: Stop, use the other file.']);
+  });
+
   it('draws nothing for a kind of update that only names something every object has', () => {
     for (const kind of ['constructor', 'toString', '__proto__']) {
       expect(isToldUpdate(kind), kind).toBe(false);

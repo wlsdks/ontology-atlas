@@ -47,7 +47,7 @@ export function createSessionReplay(sessionId: string, alreadyShown: boolean): S
       if (kind) {
         const text = (update.content as { text?: unknown } | undefined)?.text;
         if (typeof text !== 'string' || !text) return false;
-        tellWords(rows, kind, text, update.messageId !== undefined && update.messageId !== lastMessageId);
+        tellWords(rows, kind, text, startsMessage(rows.at(-1), update.messageId, lastMessageId));
         lastMessageId = update.messageId;
         return true;
       }
@@ -62,6 +62,10 @@ export function createSessionReplay(sessionId: string, alreadyShown: boolean): S
   };
   return replay;
 }
+
+/** Told without ids, words after a request Atlas wrote are the person's next message: joined to it, they would hide behind its short line. */
+const startsMessage = (last: AcpEvent | undefined, id: unknown, lastId: unknown): boolean =>
+  id === undefined ? last?.kind === 'user' && last.shown !== undefined : id !== lastId;
 
 /** A prompt's blocks and an answer's chunks join one row; a new message of the agent starts a new paragraph, the person's a new row. */
 function tellWords(rows: AcpEvent[], kind: 'user' | 'agent' | 'thought', text: string, newMessage: boolean): void {

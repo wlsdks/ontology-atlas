@@ -6,9 +6,9 @@ import { oneLine, quotedLine } from '@/shared/lib/agent-request/data-block';
  * name a file of the folder, so it is quoted, and a file named like an instruction stays a name.
  */
 const NAME = 'Ontology Atlas: ';
-const LINE = /^Ontology Atlas: (`+)(.+)\1\n\n([\s\S]+)$/;
+const LINE = /^Ontology Atlas: (`+)(?!`)(.+)\1\n\n([\s\S]+)$/;
 /** An agent names a conversation by its first words, on one line and often cut short. */
-const LINE_IN_TITLE = /^Ontology Atlas: (`+)(.+)/;
+const LINE_IN_TITLE = /^Ontology Atlas: (`+)(?!`)(.+)/;
 
 export function withRequestLine(text: string, shown: string | undefined): string {
   return shown && oneLine(shown) ? `${NAME}${quotedLine(shown)}\n\n${text}` : text;

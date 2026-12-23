@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { withRequestLine, type useAcpSession } from '@/features/acp-session';
+import { titleWithoutRequest, type useAcpSession } from '@/features/acp-session';
 
 /** One past conversation as the agent's `session/list` names it. */
 type AcpSessionSummary = ReturnType<typeof useAcpSession>['sessions'][number];
@@ -48,7 +48,7 @@ export function requestOpening(prompt: string): RequestOpening {
 
 /** A title begins with the request's short line; one from before that line was sent, with the request's words. */
 export const runRequestOpenings = ({ line, prompt }: { line: string; prompt: string }): RequestOpening[] =>
-  [withRequestLine('', line).trimEnd(), prompt].map(requestOpening);
+  [line, prompt].map(requestOpening);
 
 /** The request after its opening sentence, the one that states the count, for a run that read no figures. */
 export function requestWithoutCount(request: string): string {
@@ -165,5 +165,6 @@ export function useRequestOpenings(needed: boolean): readonly RequestOpening[] {
 
 /** The text opens as the app's map-rest request does, in any locale. */
 export function isRunRequestText(text: string, known: readonly RequestOpening[]): boolean {
-  return known.some((opening) => beginsWithOpening(text, opening));
+  const words = titleWithoutRequest(text);
+  return known.some((opening) => beginsWithOpening(words, opening));
 }

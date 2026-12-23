@@ -26,6 +26,11 @@ describe('the short line of a request Atlas wrote', () => {
     }
   });
 
+  it('does not hang on a line that never closes', () => {
+    const sent = `Ontology Atlas: ${'`'.repeat(20_000)}`;
+    expect(readRequestLine(sent)).toEqual({ text: sent });
+  });
+
   it('names a past conversation, also when the agent put the words on one line or cut them short', () => {
     const sent = withRequestLine(TEXT, '형식 고치기');
     expect(titleWithoutRequest(sent)).toBe('형식 고치기');
