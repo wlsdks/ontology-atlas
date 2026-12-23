@@ -3,6 +3,10 @@ import { useTranslations } from "use-intl";
 
 import { Button } from "@/shared/ui";
 import { AuthoredText } from "@/shared/ui/authored-text/authored-text";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { Link } from "@/shared/ui/routing/link";
+
+import { panelActionClass } from "./PanelFooter";
 
 const DEFINITION_TEXT =
   "text-body leading-body break-words [overflow-wrap:anywhere] text-[color:var(--map-panel-text-secondary)]";
@@ -11,9 +15,11 @@ const DEFINITION_TEXT =
  * The definition sentence as written, with no label: six lines, and a press opens the rest in
  * place. Only a sentence that is actually cut is pressable. A concept without one says so, quietly.
  */
-export function MeaningZone({ definition, undocumented, onWrite }: {
+export function MeaningZone({ definition, undocumented, unreadable, onWrite }: {
   definition: string | null;
   undocumented: boolean;
+  /** The document that is there but does not read as a concept. */
+  unreadable: { address: AppAddress; label: string } | null;
   onWrite?: () => void;
 }) {
   const tEdit = useTranslations("conceptPanel.edit");
@@ -44,9 +50,13 @@ export function MeaningZone({ definition, undocumented, onWrite }: {
           data-definition="missing"
           className="text-body leading-body text-[color:var(--map-panel-text-quaternary)]"
         >
-          {undocumented ? tEdit("undocumented") : t("definitionMissing")}
+          {unreadable ? tEdit("unreadable") : undocumented ? tEdit("undocumented") : t("definitionMissing")}
         </p>
-        {onWrite ? (
+        {unreadable ? (
+          <Link {...unreadable.address} data-testid="map-detail-panel-open-unreadable" className={`${panelActionClass(true)} mt-2`}>
+            {unreadable.label}
+          </Link>
+        ) : onWrite ? (
           <Button size="sm" className="mt-2" data-testid="map-detail-panel-write-document" onClick={onWrite}>
             {tEdit("writeDocument")}
           </Button>

@@ -158,6 +158,14 @@ describe("useTopologyAuthoring — a concept only other documents name", () => {
     });
   });
 
+  it("names the file standing at its address, and offers no new one, when that file does not read as a concept", () => {
+    const broken = node({ ...unwritten, id: "capability:doctor", kind: "capability", evidenceIds: ["domains/agent-access"], ref: "capabilities/doctor" });
+    const { result } = renderAuthoring({}, undefined, broken);
+    expect(result.current.unreadableDocument).toBe("capabilities/doctor");
+    expect(result.current.conceptUnwritten).toBe(false);
+    expect(renderAuthoring({}, undefined, unwritten).result.current.unreadableDocument).toBeNull();
+  });
+
   it("deletes nothing", async () => {
     const deleteDoc = vi.fn(async () => {});
     const { result } = renderAuthoring({ deleteDoc }, undefined, unwritten);

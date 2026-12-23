@@ -15,7 +15,7 @@ import { type AcpOntologyRelationPreview } from "@/widgets/acp-chat-panel";
 import { type IndexAddConcept } from "@/widgets/topology-index-panel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { resolveAgentFocusNodeId, resolveOntologyRelationPreview } from "../../lib/agent/resolve-agent-focus-node";
-import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
+import { resolveNodeVaultRef, resolveTopologyNodeEditTarget, resolveUnreadableDocument, resolveUnwrittenNodeSlug, type TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 import { type CreateNodeInput, type CreatePlace } from "../../ui/create/CreateNodeForm";
 import { type CreateSelection, firstKindToMake, newNodeRequestOf } from "./create-defaults";
 import { useManualWriteUndo } from "./use-manual-write-undo";
@@ -501,11 +501,11 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     (error: unknown) => error instanceof VaultConflictError ? t("explanationEdit.conflict") : failureSentence(error, t("explanationEdit.error")).sentence,
     [failureSentence, t],
   );
-  /** Nothing is left to write to: the editor stays open with the text, as after any refused save. */
+  /** Nothing is left to write to, or only a file that no longer reads as a concept: the editor stays open with the text, as after any refused save. */
   const refuseLostDocument = useCallback((): never => {
-    toast.show(t("documentGoneSave"), "error");
+    toast.show(t(heldEditTarget ? "documentUnreadableSave" : "documentGoneSave"), "error");
     throw new Error("document-gone");
-  }, [t, toast]);
+  }, [heldEditTarget, t, toast]);
   const saveNodeExplanation = useCallback(
     async (next: string) => {
       if (!nodeEditTarget || !selectedOntologyNode || !nodeBody || nodeBody.slug !== nodeEditTarget.vaultSlug) return;
@@ -590,7 +590,12 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     [activeLocale, readEditTarget, saveKeysInPlace, t],
   );
   // A concept other documents name but nobody has written: its first description makes its document.
-  const unwrittenSlug = selectedOntologyNode ? resolveUnwrittenNodeSlug(selectedOntologyNode) : null;
+  // Its document may be there and only not read as a concept: making one would meet that file.
+  const unreadableDocument = useMemo(
+    () => (selectedOntologyNode ? resolveUnreadableDocument(selectedOntologyNode, documents ?? []) : null),
+    [documents, selectedOntologyNode],
+  );
+  const unwrittenSlug = selectedOntologyNode && !unreadableDocument ? resolveUnwrittenNodeSlug(selectedOntologyNode) : null;
   const writeFirstDescription = useCallback(
     async (slug: string, node: { kind: CreateNodeInput["kind"]; title: string }, description: string) => {
       try {
@@ -666,7 +671,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     saveNodeExplanation, meaningEditorState, meaningEditorSource, edgePanelOpen, setHoverEdge,
     setMeaningEditorState, setSelectedEdge, closeCreateNode, selectedEdge,
     createNode: createNodeFromForm, createNodePlaces, createSelection, firstKindToMake: toMakeFirst,
-    runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, conceptUnwritten: unwrittenSlug !== null, deleteReferrers, deleteConcept,
+    runManualWrite, undoLastManualWrite, addConceptInGroup, renameConcept, saveConceptDescription, conceptUnwritten: unwrittenSlug !== null, unreadableDocument, deleteReferrers, deleteConcept,
     agentAttributedRecentNodeId, agentConnect, handleHoverEdge, mapRelationPreview,
     handleHoverCluster, openMeaningEditor, heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview,
     applyMeaningEditor, closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, clusterHoverCardModel, heldEdgePanelModel,

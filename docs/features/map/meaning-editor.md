@@ -109,7 +109,11 @@ permission card (below).
   writes raise no such notice. When the panel holds text for a document that
   changed since it was read, its warning row opens the document.
 - When the open concept's document is deleted or moved outside, a warning names
-  it, the panel stays, and the text being typed stays in its field.
+  it, the panel stays, and the text being typed stays in its field. When the file
+  is still in the folder but no longer reads as a concept (the block at its top
+  stopped closing), the warning says that instead and offers **Open document**;
+  the panel of a concept other documents still name says the same and opens the
+  file, and does not offer to make one.
 
 ### Agent writes
 

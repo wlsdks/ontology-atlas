@@ -82,6 +82,7 @@ export function OntologyMapDetailPanel({
   onRename,
   onSaveDescription,
   undocumented = false,
+  unreadableDocument = null,
   deleteConcept,
   askedEdit = null,
   onAskedEditTaken,
@@ -495,6 +496,7 @@ export function OntologyMapDetailPanel({
                 <MeaningZone
                   definition={definition}
                   undocumented={undocumented}
+                  unreadable={unreadableDocument ? { address: unreadableDocument, label: labels.actionDocument } : null}
                   onWrite={undocumented && onSaveDescription ? () => setEditMode("describe") : undefined}
                 />
               )}
