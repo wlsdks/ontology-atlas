@@ -15,6 +15,7 @@ use std::fmt::Display;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use test_git_settings as _;
 
 use worktree_conflicts::{
     Agent, Base, ConflictPair, Conflicts, Kept, Limits, Outcome, Request, TextRead, read,
@@ -25,13 +26,7 @@ pub const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 pub const COMMITTED_S: i64 = 1_790_000_000;
 
 pub fn environment() -> Vec<(OsString, OsString)> {
-    let nothing = if cfg!(windows) { "NUL" } else { "/dev/null" };
-    let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
-        .filter(|(name, _)| !name.to_string_lossy().starts_with("GIT_"))
-        .collect();
-    environment.push(("GIT_CONFIG_GLOBAL".into(), nothing.into()));
-    environment.push(("GIT_CONFIG_NOSYSTEM".into(), "1".into()));
-    environment
+    std::env::vars_os().collect()
 }
 
 /// `path` as Git for Windows takes and prints one: no `\\?\` in front, and forward slashes.
@@ -119,8 +114,6 @@ impl Repository {
             ("commit.gpgsign", "false"),
             ("core.autocrlf", "false"),
             ("gc.auto", "0"),
-            // The person's own ignore file answers without any config naming it.
-            ("core.excludesFile", "ignores-nothing"),
         ] {
             git(&root, &["config", name, value]);
         }
