@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, lateRead } from '@/tests/helpers/late-read';
 import { ACTIVITY_BEAT_MS, ACTIVITY_MIN_GAP_MS, READS_A_MINUTE, activityDue, beatFor, nextToRead, useWorktreeActivity } from './use-worktree-activity';
 
 const native = vi.hoisted(() => ({ readActivityStamps: vi.fn(), readWorktreeActivity: vi.fn() }));
@@ -165,6 +165,21 @@ describe('useWorktreeActivity', () => {
     await settle(10 * 60_000);
     expect(native.readWorktreeActivity.mock.calls.length).toBeLessThanOrEqual(most);
     expect(native.readWorktreeActivity.mock.calls.length).toBeGreaterThan(count + 5);
+  });
+
+  it('says the commits were not read, beside the files it held, once two reads in a row ask for a short pause', async () => {
+    native.readWorktreeActivity.mockResolvedValueOnce(READ).mockImplementation(() => Promise.reject(lateRead(250)));
+    const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
+    await settle(0);
+    native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
+    const settleUntilRead = async (times: number) => {
+      for (let seconds = 0; seconds < 120 && native.readWorktreeActivity.mock.calls.length < times; seconds += 1) await settle(1_000);
+      expect(native.readWorktreeActivity).toHaveBeenCalledTimes(times);
+    };
+    await settleUntilRead(2);
+    expect(result.current.get('feat-a')?.commits, 'one late read keeps what it showed').toBe(READ.commits);
+    await settleUntilRead(3);
+    expect(result.current.get('feat-a')).toMatchObject({ commits: null, whole: false, uncommitted: READ.uncommitted, readAtMs: READ.readAtMs });
   });
 
   it('asks once about worktrees whose branch Git can never compare with the base', async () => {

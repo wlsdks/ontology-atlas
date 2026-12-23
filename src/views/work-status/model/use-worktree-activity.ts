@@ -130,7 +130,7 @@ export function useWorktreeActivity(
     let wait = STAMP_INTERVAL_MS;
     const judges = new Map<string, Judge>();
     const judgeOf = (key: string) => {
-      const judge = judges.get(key) ?? createJudge(STAMP_INTERVAL_MS);
+      const judge = judges.get(key) ?? createJudge(ACTIVITY_MIN_GAP_MS);
       judges.set(key, judge);
       return judge;
     };

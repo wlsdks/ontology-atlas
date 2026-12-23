@@ -84,6 +84,17 @@ describe('useAgentSessions', () => {
     expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [true]]);
   });
 
+  it('never sends a lost choice of names again once its screen has gone, as another may have sent its own', async () => {
+    let lose = (_: Error) => {};
+    native.setSessionNamesRead.mockReturnValueOnce(new Promise((_, reject) => { lose = reject; }));
+    const { unmount } = renderHook(() => useAgentSessions('/repo', true, true));
+    await settle(0);
+    unmount();
+    lose(new Error('ipc closed'));
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[true]]);
+  });
+
   it('asks nothing while the read is off, however long the screen stays open', async () => {
     const { result } = renderHook(() => useAgentSessions('/repo', false));
     await settle(SESSIONS_ASK_MS * 30);

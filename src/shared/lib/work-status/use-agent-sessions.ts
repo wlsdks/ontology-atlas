@@ -110,6 +110,7 @@ export function useAgentSessions(
     const areNamesTold = async () => {
       const sent = namesSent.current;
       if (sent === null || (await sent.arrived)) return true;
+      if (cancelled) return false;
       if (namesSent.current === sent) namesSent.current = sendNames(sent.on);
       return (await namesSent.current?.arrived) ?? false;
     };
