@@ -6,6 +6,7 @@ import {
   CONTROL_PRESS_TRAVEL,
   CONTROL_TRANSITION,
   PRIMARY_DISABLED_CLASS,
+  waitingClass,
 } from '@/shared/ui/control-class';
 import { useBusyLabel } from './use-busy-label';
 
@@ -46,6 +47,8 @@ const buttonVariants = cva(
        * and fields beside it; only content boxes wear their own radius.
        */
       size: {
+        /** A press inside a heading or a row: a taller one outweighs the name beside it. */
+        xs: 'h-7 px-3 rounded-chip text-body leading-caption',
         sm: 'h-8 px-3.5 rounded-chip text-body leading-caption',
         md: 'h-10 px-4.5 rounded-chip text-body-lg leading-caption',
         lg: 'h-11 px-6 rounded-chip text-body-lg leading-caption',
@@ -72,6 +75,11 @@ export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   /**
+   * Cannot act now, and says why when pressed: sets `aria-disabled` and keeps focus. The press
+   * still arrives; the caller answers it.
+   */
+  waiting?: boolean;
+  /**
    * Doing what it was asked. Not disabled: it keeps its look, its place and the focus, and ignores
    * further presses, a form's submit included. Wins over `disabled` until the work and its label end.
    */
@@ -80,13 +88,18 @@ export interface ButtonProps
   busyLabel?: string;
 }
 
+/** Every variant that has a ground waits as one outlined box; `ghost` has none to keep. */
+const WAITING_EDGE = 'border-[color:var(--color-overlay-3)]';
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, busy = false, busyLabel, disabled, onClick, children, ...props }, ref) => {
+  ({ className, variant, size, waiting, busy = false, busyLabel, disabled, onClick, children, ...props }, ref) => {
+    const look = buttonVariants({ variant, size });
     const label = useRef<HTMLSpanElement>(null);
     const labelled = busyLabel !== undefined;
     // A button that loses its busy word mid-hold is another act by then, and is pressable at once.
     const saysBusy = useBusyLabel(busy && labelled, label) && labelled;
     const working = busy || saysBusy;
+    const waits = waiting && !working;
     const ignorePress = (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
       event.stopPropagation();
@@ -100,12 +113,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
          */
         type="button"
         className={cn(
-          buttonVariants({ variant, size }),
+          waits ? waitingClass(look) : look,
+          waits && variant !== 'ghost' && WAITING_EDGE,
           className,
           working && BUSY_CLASS,
           working && (variant ?? 'primary') === 'primary' && BUSY_PRIMARY_CLASS,
         )}
         {...props}
+        aria-disabled={waiting || props['aria-disabled']}
         {...(working ? { 'aria-busy': true, 'aria-disabled': true } : null)}
         disabled={disabled && !working}
         onClick={working ? ignorePress : onClick}

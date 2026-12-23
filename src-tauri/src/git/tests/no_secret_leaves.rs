@@ -11,11 +11,19 @@ use crate::git::briefing::{
     git_change_briefing, git_change_briefing_patch, git_source_briefing, git_source_briefing_patch,
 };
 use crate::git::commits::{git_commit_diff, git_diff, git_history};
+use crate::git::discard::{git_discard, git_discard_ask};
 use crate::git::document::git_document_diff;
 use crate::git::document::version_text::{git_text_at, git_text_before};
+use crate::git::held_text::{git_held_text, git_held_texts, git_put_back};
 use crate::git::incoming::git_incoming;
+use crate::git::merge_stop::{ConflictSide, git_conflict_image, git_conflict_lines, git_stopped};
 use crate::git::passages::git_passages;
 use crate::git::recheck::{RecheckDiffRequest, git_recheck_diffs};
+use crate::git::repository_changes::{
+    FileAsked, git_changed_file_count, git_file_lines, git_repository_changes,
+};
+use crate::git::repository_history::git_repository_history;
+use crate::git::repository_history::opened::git_repository_commit;
 use crate::git::status::git_status;
 use crate::git::test_support::Scratch;
 
@@ -42,6 +50,15 @@ fn answered<T: Serialize>(answer: Result<T, String>) -> String {
         |refusal| refusal,
         |answer| serde_json::to_string(&answer).unwrap(),
     )
+}
+
+/// The bytes of an answer that is no JSON, as text.
+fn sent_bytes(answer: tauri::ipc::Response) -> String {
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
+    match answer.body().unwrap() {
+        InvokeResponseBody::Raw(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+        InvokeResponseBody::Json(text) => text,
+    }
 }
 
 fn per_path_and_commit(asked: &Asked<'_>, read: impl Fn(String, String) -> String) -> Vec<String> {
@@ -89,7 +106,79 @@ fn per_briefed_path(
     asked.paths.iter().map(read).collect()
 }
 
-const READS: [(&str, Read); 12] = [
+/// Name, old name and stamp of each changed file of the repository at `vault`.
+fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
+    let changes = json!(git_repository_changes(vault.to_string()).unwrap_or_default());
+    let rows = changes["rows"].as_array().cloned().unwrap_or_default();
+    rows.iter()
+        .map(|row| {
+            let text = |name: &str| row[name].as_str().map(str::to_string);
+            (
+                text("path").unwrap(),
+                text("oldPath"),
+                text("stamp").unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap().flatten() {
+        let (at, kind) = (to.join(entry.file_name()), entry.file_type().unwrap());
+        if kind.is_dir() {
+            copy_folder(&entry.path(), &at);
+        } else if kind.is_symlink() {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(fs::read_link(entry.path()).unwrap(), at).unwrap();
+        } else {
+            fs::copy(entry.path(), at).unwrap();
+        }
+    }
+}
+
+/// Every answer about the files that can be discarded, once each is and somebody changed it again.
+/// It changes a copy, for the other reads.
+fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
+    let copy = crate::test_folder::TestFolder::plain("sweep-discard");
+    let vault = crate::git::runner::validate_vault_dir(&asked.vault).unwrap();
+    let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
+    copy_folder(&root, &copy);
+    let vault = copy.to_string_lossy().into_owned();
+    let mut answers = Vec::new();
+    for (path, old_path, stamp) in changed_files(&vault) {
+        answers.push(answered(git_discard(
+            vault.clone(),
+            path.clone(),
+            old_path,
+            stamp,
+            true,
+            None,
+        )));
+        // A name whose folder is a file or a link now stays as it is.
+        let _ = fs::write(copy.join(path), "newer\n");
+    }
+    let held = json!(git_held_texts(vault.clone()).unwrap());
+    answers.push(held.to_string());
+    for act in held.as_array().unwrap() {
+        let number = u32::try_from(act["putBack"].as_u64().unwrap()).unwrap();
+        answers.push(answered(git_held_text(vault.clone(), number)));
+        answers.push(answered(git_put_back(vault.clone(), number)));
+    }
+    answers
+}
+
+const READS: [(&str, Read); 22] = [
+    ("git_discard_ask", |asked| {
+        changed_files(&asked.vault)
+            .into_iter()
+            .map(|(path, old_path, stamp)| {
+                answered(git_discard_ask(asked.vault.clone(), path, old_path, stamp))
+            })
+            .collect()
+    }),
+    // With the answers of the press, the list and Put back.
+    ("git_held_text", discarded_and_changed_again),
     ("git_status", |asked| {
         vec![answered(git_status(asked.vault.clone()))]
     }),
@@ -115,6 +204,27 @@ const READS: [(&str, Read); 12] = [
         commits
             .chain([None])
             .map(|commit| answered(git_passages(asked.vault.clone(), commit)))
+            .collect()
+    }),
+    ("git_repository_changes", |asked| {
+        vec![answered(git_repository_changes(asked.vault.clone()))]
+    }),
+    ("git_changed_file_count", |asked| {
+        vec![answered(Ok(git_changed_file_count(asked.vault.clone())))]
+    }),
+    ("git_file_lines", |asked| {
+        let every: Vec<String> = asked.paths.iter().map(|path| (*path).to_string()).collect();
+        let files: Vec<FileAsked> =
+            serde_json::from_value(every.iter().map(|path| json!({ "path": path })).collect())
+                .unwrap();
+        let commits = asked.commits.iter().cloned().map(Some);
+        commits
+            .chain([None])
+            .flat_map(|commit| files.chunks(20).map(move |files| (commit.clone(), files)))
+            .map(|(commit, files)| {
+                let vault = asked.vault.clone();
+                answered(git_file_lines(vault, commit, files.to_vec(), every.clone()))
+            })
             .collect()
     }),
     ("git_document_diff", |asked| {
@@ -150,6 +260,22 @@ const READS: [(&str, Read); 12] = [
             answered(git_text_before(asked.vault.clone(), path, commit))
         })
     }),
+    ("git_repository_history", |asked| {
+        [None, Some(PLANTED.to_string())]
+            .map(|query| {
+                let vault = asked.vault.clone();
+                answered(git_repository_history(vault, None, 0, query))
+            })
+            .to_vec()
+    }),
+    ("git_repository_commit", |asked| {
+        let of = |commit: &String| git_repository_commit(asked.vault.clone(), commit.clone());
+        asked
+            .commits
+            .iter()
+            .map(|commit| answered(of(commit)))
+            .collect()
+    }),
     ("git_recheck_diffs", |asked| {
         per_path_and_commit(asked, |path, commit| {
             let request: RecheckDiffRequest =
@@ -183,11 +309,40 @@ const READS: [(&str, Read); 12] = [
             ))
         })
     }),
+    ("git_stopped", |asked| {
+        vec![answered(git_stopped(asked.vault.clone()))]
+    }),
+    ("git_conflict_lines", |asked| {
+        let read = |path: &&str| git_conflict_lines(asked.vault.clone(), (*path).to_string());
+        asked.paths.iter().map(read).map(answered).collect()
+    }),
+    ("git_conflict_image", |asked| {
+        let sides = [ConflictSide::Ours, ConflictSide::Theirs];
+        let read = |path: &&str| {
+            let path = (*path).to_string();
+            sides.map(|side| {
+                let picture = git_conflict_image(asked.vault.clone(), path.clone(), side);
+                picture.map_or_else(|refusal| refusal, sent_bytes)
+            })
+        };
+        asked.paths.iter().flat_map(read).collect()
+    }),
 ];
 
-/// Registered `git::` commands that no scenario here covers: they write, or send names, times,
+/// What the page is told of an unfinished act; each is silent where there is none.
+const OF_A_STOP: [&str; 3] = ["git_stopped", "git_conflict_lines", "git_conflict_image"];
+
+/// Registered `git::` commands with no line above: they write, or send names, times,
 /// subjects and states and no text of a file.
-const NOT_READ_HERE: [&str; 32] = [
+const NOT_READ_HERE: [&str; 44] = [
+    "git_conflict_settle",
+    "git_merge_abort",
+    "git_merge_abort_ask",
+    "git_merge_finish",
+    "git_discard",
+    "git_held_texts",
+    "git_put_back",
+    "git_show_trashed",
     "git_briefing_clear_saved_pulls",
     "git_briefing_public_inventory",
     "git_briefing_public_repositories",
@@ -198,8 +353,15 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_change_release_span",
     "git_change_release_walk",
     "git_change_releases",
+    // Names, and what Git and the hooks say of a commit that was not made.
+    "git_commit_chosen",
+    "git_commit_stop",
     "git_enclosing_repository",
     "git_fetch",
+    // These three answer the two settings of a commit's author and the files they stand in.
+    "git_identity",
+    "git_identity_set",
+    "git_identity_undo",
     "git_init",
     "git_init_project",
     "git_probe",
@@ -213,7 +375,6 @@ const NOT_READ_HERE: [&str; 32] = [
     "git_recheck_undo",
     "git_restore_file",
     "git_set_remote",
-    "git_snapshot",
     "git_source_briefing",
     "git_source_release_span",
     "git_source_release_walk",
@@ -295,8 +456,17 @@ fn an_ordinary_documents_text_is_found_by_the_sweep() {
     let second = commit_all(&scratch, "second");
     write(&scratch, "a.md", "---\nkind: hunter2\n---\nhunter2.\n");
     let mut sent: Vec<&str> = READS.iter().map(|(name, _)| *name).collect();
-    // The rows of the status carry names and states alone.
-    sent.retain(|name| !["git_status", "git_incoming"].contains(name));
+    // The rows of the status carry names and states alone, the count is a number, and a commit's
+    // files are names and counts of lines.
+    let without_text = [
+        "git_status",
+        "git_incoming",
+        "git_changed_file_count",
+        "git_repository_history",
+        "git_repository_commit",
+        "git_discard_ask",
+    ];
+    sent.retain(|name| !without_text.contains(name) && !OF_A_STOP.contains(name));
     // Its folder cannot be planted elsewhere, see `bound_vault`.
     #[cfg(not(unix))]
     sent.retain(|name| *name != "git_change_briefing_patch");
@@ -586,6 +756,52 @@ fn a_merge_stopped_on_another_file() {
         (names(&open), names(&done)),
         (json!([".env", "settings.md"]), names(&open))
     );
+}
+
+/// The file in conflict came from a secret one on their side alone, which only that change says.
+#[test]
+fn a_conflict_in_a_file_that_a_secret_was_renamed_to() {
+    for act in ["merge", "cherry-pick", "am"] {
+        let scratch = stopped_beside_a_renamed_secret(act, "Their key.\n");
+        let stopped = answered(git_stopped(scratch.vault()));
+        assert!(stopped.contains("settings.png"), "{stopped}");
+        nothing_leaves(&scratch, &["settings.png", ".env", "a.md"], &[]);
+        if act == "am" {
+            // Of a mailed patch nobody can say which file holds the secret text, so none is shown.
+            continue;
+        }
+        // The sweep finds what an ordinary file beside it says.
+        let scratch = stopped_beside_a_renamed_secret(act, "The key is hunter2.\n");
+        let found = leaking(&asked(&scratch, &["a.md"], &[]));
+        assert!(found.contains(&"git_conflict_lines"), "{act}: {found:?}");
+    }
+}
+
+fn stopped_beside_a_renamed_secret(act: &str, theirs: &str) -> Scratch {
+    let scratch = Scratch::new("sweep-stop");
+    write(&scratch, ".env", DOTENV);
+    write(&scratch, "a.md", "The key.\n");
+    commit_all(&scratch, "base");
+    scratch.git(&["switch", "-q", "-c", "side"]);
+    scratch.git(&["mv", ".env", "settings.png"]);
+    write(&scratch, "a.md", theirs);
+    commit_all(&scratch, "renamed");
+    scratch.git(&["switch", "-q", "main"]);
+    write(&scratch, ".env", &DOTENV.replace("PORT=1", "PORT=2"));
+    write(&scratch, "settings.png", "\0another picture\n");
+    write(&scratch, "a.md", "Our key.\n");
+    commit_all(&scratch, "edited");
+    let mut stop = Command::new("git");
+    if act == "am" {
+        let mail = scratch.git(&["format-patch", "-1", "--stdout", "side"]);
+        fs::write(scratch.work.join(".git/one.mbox"), mail + "\n").unwrap();
+        stop.args(["am", "-q", "--3way", ".git/one.mbox"]);
+    } else {
+        stop.args([act, "side"]);
+    }
+    let ended = stop.current_dir(&scratch.work).output();
+    assert!(!ended.unwrap().status.success(), "{act} stops");
+    scratch
 }
 
 /// A clone made without contents cannot compare the file with the text that went.

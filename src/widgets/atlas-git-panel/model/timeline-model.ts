@@ -22,7 +22,6 @@ export type TimelineItem =
   | { type: "section"; section: TimelineSection }
   | { type: "remote-row"; behind: number }
   | { type: "pending-row"; index: number }
-  | { type: "composer" }
   | { type: "day"; bucket: DayBucket }
   | { type: "commit-row"; index: number; stretch: CommitStretch }
   /** Commits only here that touch nothing in the folder, so its list cannot show them. */
@@ -33,8 +32,6 @@ export interface TimelineInput {
   behind: number | null;
   /** Changed files in the order the rows draw them (documents, then other files). */
   pendingCount: number;
-  /** The commit confirm is open: the composer sits after the changed rows. */
-  confirming: boolean;
   /** Commits read, newest first. */
   commits: readonly { isoTime: string }[];
   /**
@@ -46,10 +43,9 @@ export interface TimelineInput {
   split: CommitSplit;
   /**
    * Commits only here outside the folder's list (`CommitScope.outsideFolder`): a count is named
-   * under only here, so the section holds what its station counts. `"maybe"`, `null` or absent
-   * names none.
+   * under only here, so the section holds as many as the bar counts. `null` or absent names none.
    */
-  outsideFolder?: number | "maybe" | null;
+  outsideFolder?: number | null;
   referenceMs: number;
   locale: string;
   timeZone?: string;
@@ -67,10 +63,9 @@ export function buildTimeline(input: TimelineInput): TimelineItem[] {
   if (input.pendingCount > 0) {
     items.push({ type: "section", section: "pending" });
     for (let index = 0; index < input.pendingCount; index += 1) items.push({ type: "pending-row", index });
-    if (input.confirming) items.push({ type: "composer" });
   }
 
-  const outside = tracking && typeof input.outsideFolder === "number" ? input.outsideFolder : 0;
+  const outside = tracking ? (input.outsideFolder ?? 0) : 0;
   for (const stretch of ["unpushed", "commits", "shared"] as const) {
     const rows = rowsOf(input, stretch);
     const named = stretch === "unpushed" ? outside : 0;

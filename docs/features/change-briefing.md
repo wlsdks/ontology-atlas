@@ -17,8 +17,7 @@ reading each commit in another Git application. To review and Unverified read th
 Merged asks for a repository. It opens on the tab chosen last for this folder; with none, on To
 review, or on Merged when To review lists nothing. `/changes/?view=unverified` opens Unverified and
 counts as that choice; pressing a tab drops the parameter. Without a folder it is the Merged
-history alone, with no tabs. The Git destination remains scoped to vault documents and
-checkpoints; files not committed yet stay there.
+history alone, with no tabs. Files not committed yet stay on the Git screen.
 
 A folder inside a Git repository needs no choice, whether it is the repository's top or any folder
 below it: once the bound read answers that no source is recorded, the page asks for the Git work tree

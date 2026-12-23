@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 mod ended_runs;
+mod until_stopped;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
@@ -764,6 +765,11 @@ fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
         .err()
         .unwrap();
     assert!(lines.starts_with("git-read-timeout"), "{lines}");
+    let streamed = run_git_while(work, &["log", HUNG], |_| true).unwrap_err();
+    assert!(streamed.starts_with("git-read-timeout"), "{streamed}");
+    let on_index = run_git_on_index(work, &["ls-files", HUNG], Path::new("index"), b"");
+    let on_index = on_index.unwrap_err();
+    assert!(on_index.starts_with("git-read-timeout:"), "{on_index}");
     let write = run_git_write(work, &["add", HUNG]).unwrap_err();
     assert!(write.starts_with("git-timeout:"), "{write}");
     assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");
