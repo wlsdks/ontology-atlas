@@ -12,6 +12,7 @@ import {
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
 
+import { ownRefs } from '../model/connector-secrets';
 import { markSubject, whatRuns } from '../model/connector-summary';
 import type { VaultConnectorsState } from '../model/use-vault-connectors';
 import { WaitingHere } from './WaitingHere';
@@ -24,7 +25,7 @@ export function AttachedList({
   /* Destructure it: left out, `status` resolves to the global `window.status` and the static export throws on the server. */
   status,
   registeredNames,
-  storedRefs,
+  keychain,
   isOnHere,
   waitingHere,
   changedSinceAllowed,
@@ -37,8 +38,8 @@ export function AttachedList({
   connectors: ConnectorRecord[];
   status: VaultConnectorsState['status'];
   registeredNames: Set<string>;
-  /** `null` where no keychain could be read: "not asked", not "none". */
-  storedRefs: ReadonlySet<string> | null;
+  /** Whether each keychain reference has a token; one that is absent has not been answered yet. */
+  keychain: ReadonlyMap<string, boolean>;
   isOnHere: (connector: ConnectorRecord) => boolean;
   waitingHere: ReadonlySet<string>;
   changedSinceAllowed: ReadonlySet<string>;
@@ -79,7 +80,13 @@ export function AttachedList({
       className="mt-2 flex flex-col gap-2"
     >
       {connectors.map((connector) => {
-        const problems = connectorProblems(connector, connectors, storedRefs ?? undefined);
+        const refs = ownRefs(connector.id, [...connector.env, ...connector.headers]);
+        const keychainAsked = refs.some((ref) => !keychain.has(ref));
+        const problems = connectorProblems(
+          connector,
+          connectors,
+          keychainAsked ? undefined : new Set(refs.filter((ref) => keychain.get(ref))),
+        );
         const collides = registeredNames.has(connector.name.trim());
         const runs = whatRuns(connector);
         const on = isOnHere(connector);
@@ -129,7 +136,7 @@ export function AttachedList({
                   data-testid={`${testIdPrefix}-item-toggle`}
                   label={on ? t('on') : t('off')}
                   checked={on}
-                  disabled={problems.length > 0}
+                  disabled={problems.length > 0 || (keychainAsked && !on)}
                   onChange={(event) => onToggle(connector.id, event.target.checked)}
                   className="justify-center text-label text-[color:var(--color-text-secondary)]"
                 />

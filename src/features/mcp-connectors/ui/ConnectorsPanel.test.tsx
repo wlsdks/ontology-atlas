@@ -14,6 +14,10 @@ const bridge = vi.hoisted(() => ({
   secretDeletes: [] as string[],
   /** Makes `connector_secret_delete` reject, as a locked keychain does. */
   deleteRejects: false,
+  /** Makes `connector_secret_status` reject, as a keychain that cannot be opened does. */
+  statusRejects: false,
+  /** What each keychain read waits on before it answers. */
+  statusAfter: Promise.resolve(),
   stored: new Map<string, string>(),
 }));
 const toasts = vi.hoisted(() => ({ warning: vi.fn() }));
@@ -48,11 +52,11 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
   );
   return {
     ...actual,
-    connectorSecretStatus: async (secretRef: string) => ({
-      secretRef,
-      stored: bridge.stored.has(secretRef),
-      last4: bridge.stored.get(secretRef) ?? null,
-    }),
+    connectorSecretStatus: async (secretRef: string) => {
+      await bridge.statusAfter;
+      if (bridge.statusRejects) throw new Error('no keychain here');
+      return { secretRef, stored: bridge.stored.has(secretRef), last4: bridge.stored.get(secretRef) ?? null };
+    },
     connectorSecretDelete: async (secretRef: string) => {
       if (bridge.deleteRejects) throw new Error('keychain locked');
       bridge.secretDeletes.push(secretRef);
@@ -199,6 +203,8 @@ beforeEach(() => {
   bridge.discoveryRejects = false;
   bridge.secretDeletes = [];
   bridge.deleteRejects = false;
+  bridge.statusRejects = false;
+  bridge.statusAfter = Promise.resolve();
   bridge.stored = new Map();
   toasts.warning.mockClear();
 });
@@ -391,9 +397,9 @@ describe('connectors panel explains what runs before enabling', () => {
      */
     const vault = fakeVault(seeded(stdioRecord));
     draw(<Panel handle={vault.handle} />);
-    await waitFor(() => expect(screen.getByTestId('connectors-item-toggle')).toBeDisabled());
     // The reason stays in the row; a disabled control whose reason is a press away has none.
-    expect(screen.getByTestId('connectors-item-problem')).toBeInTheDocument();
+    expect(await screen.findByTestId('connectors-item-problem')).toBeInTheDocument();
+    expect(screen.getByTestId('connectors-item-toggle')).toBeDisabled();
 
     bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
     openDetail();
@@ -402,6 +408,34 @@ describe('connectors panel explains what runs before enabling', () => {
     });
     fireEvent.click(screen.getByTestId('connectors-item-secret-save'));
     await waitFor(() => expect(screen.getByTestId('connectors-item-toggle')).toBeEnabled());
+  });
+
+  it('holds a switch that needs a token off until the keychain answers, and no other switch', async () => {
+    let answer!: () => void;
+    bridge.statusAfter = new Promise((resolve) => { answer = resolve; });
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    const vault = fakeVault(seeded(
+      stdioRecord,
+      { ...stdioRecord, id: 'c2', name: 'files', env: [] },
+      { ...stdioRecord, id: 'c3', name: 'mail', env: [{ name: 'MAIL_TOKEN', secretRef: 'connector:c3:MAIL_TOKEN' }] },
+    ));
+    draw(<Panel handle={vault.handle} />);
+    const switches = await screen.findAllByTestId('connectors-item-toggle');
+    expect(switches.map((toggle) => (toggle as HTMLInputElement).disabled)).toEqual([true, false, true]);
+    expect(screen.queryByTestId('connectors-item-problem')).toBeNull();
+
+    answer();
+    await waitFor(() => expect(switches.map((toggle) => (toggle as HTMLInputElement).disabled)).toEqual([false, false, true]));
+    expect(screen.getAllByTestId('connectors-item-problem')).toHaveLength(1);
+  });
+
+  it('says the token is missing when the keychain cannot be read, as a locked one reads', async () => {
+    bridge.statusRejects = true;
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
+    const vault = fakeVault(seeded(stdioRecord));
+    draw(<Panel handle={vault.handle} />);
+    expect(await screen.findByTestId('connectors-item-problem')).toHaveTextContent(ko.connectors.problem['value-missing']);
+    expect(screen.getByTestId('connectors-item-toggle')).toBeDisabled();
   });
 
   it('allows choosing the keychain for a name that does not look like a credential', async () => {

@@ -19,12 +19,12 @@ import { forgetSecrets } from '../model/connector-secrets';
 /** The person chooses per variable, because a name does not reveal a credential (`OPENAPI_MCP_HEADERS` carries a bearer token). A credential-shaped name is still never written to the file. */
 export function VariableFields({
   connector,
-  storedRefs,
+  keychain,
   onUpsert,
   testIdPrefix,
 }: {
   connector: ConnectorRecord;
-  storedRefs: ReadonlySet<string> | null;
+  keychain: ReadonlyMap<string, boolean>;
   onUpsert: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
 }) {
@@ -55,7 +55,7 @@ export function VariableFields({
       {slots.flatMap(({ slot, entries }) =>
         entries.map((entry) => {
           const inKeychain = typeof entry.secretRef === 'string';
-          const stored = inKeychain && storedRefs !== null && storedRefs.has(entry.secretRef!);
+          const stored = inKeychain && keychain.get(entry.secretRef!) === true;
           const draftKey = `${slot}:${entry.name}`;
           return (
             <div

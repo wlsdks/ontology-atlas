@@ -14,7 +14,7 @@ import { VariableFields } from './VariableFields';
 export function ConnectorDetailDialog({
   connector,
   on,
-  storedRefs,
+  keychain,
   onClose,
   onUpsert,
   onRemove,
@@ -22,7 +22,7 @@ export function ConnectorDetailDialog({
 }: {
   connector: ConnectorRecord | null;
   on: boolean;
-  storedRefs: ReadonlySet<string> | null;
+  keychain: ReadonlyMap<string, boolean>;
   onClose: () => void;
   onUpsert: (connector: ConnectorRecord) => void;
   /** The whole record, not an id: what must be forgotten is written on it. */
@@ -99,7 +99,7 @@ export function ConnectorDetailDialog({
 
           <VariableFields
             connector={connector}
-            storedRefs={storedRefs}
+            keychain={keychain}
             onUpsert={onUpsert}
             testIdPrefix={testIdPrefix}
           />

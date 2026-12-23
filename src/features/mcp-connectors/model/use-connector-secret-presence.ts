@@ -8,28 +8,30 @@ import {
 
 import { ownRefs } from './connector-secrets';
 
-/** Read at the panel because the row decides whether the switch may turn on. `null` means the keychain has not answered yet; treating that as none would call every connector broken. */
+/**
+ * Whether each keychain reference has a token behind it. Read at the panel because the row decides
+ * whether the switch may turn on. A reference that is not in the map has not been answered yet:
+ * calling it missing would call a healthy connector broken, and calling it present would let one
+ * without a token be switched on.
+ */
 export function useConnectorSecretPresence(
   connectors: readonly ConnectorRecord[],
-): ReadonlySet<string> | null {
+): ReadonlyMap<string, boolean> {
   const refs = useMemo(
     () => connectors.flatMap((connector) => ownRefs(connector.id, [...connector.env, ...connector.headers])),
     [connectors],
   );
   const key = refs.join('\u0000');
-  const [stored, setStored] = useState<ReadonlySet<string> | null>(null);
+  const [stored, setStored] = useState<ReadonlyMap<string, boolean>>(() => new Map());
 
   const read = useCallback(async () => {
-    const present = await Promise.all(
-      key
-        .split('\u0000')
-        .filter(Boolean)
-        .map(async (reference) => {
-          const status = await connectorSecretStatus(reference);
-          return status?.stored ? reference : null;
-        }),
-    );
-    return new Set(present.filter((reference): reference is string => reference !== null));
+    const references = key.split('\u0000').filter(Boolean);
+    const answers = await Promise.allSettled(references.map((reference) => connectorSecretStatus(reference)));
+    // A read that failed counts as absent, as Rust already answers for a locked keychain.
+    return new Map(references.map((reference, index) => {
+      const answer = answers[index]!;
+      return [reference, answer.status === 'fulfilled' && answer.value?.stored === true] as const;
+    }));
   }, [key]);
 
   useEffect(() => {
