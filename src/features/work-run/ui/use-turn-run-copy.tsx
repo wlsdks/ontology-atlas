@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { TurnRun, TurnRunLine } from '../model/turn-run';
+import { isTypedTurn, type TurnRun, type TurnRunLine } from '../model/turn-run';
 import type { MoruState } from './WorkRunMoru';
 import type { SeatTint } from './use-scheduled-run-copy';
 import { displayPageName, type WorkRunMarks } from './use-work-run-copy';
@@ -105,7 +105,7 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
   const written = run.written.length;
   const tint = turnTint(run);
   const moru = turnMoru(run);
-  const doorName = run.door === 'typed' || run.door === 'typed-unverified'
+  const doorName = isTypedTurn(run)
     ? requestLine(run.request)
     : run.door === 'compile'
       ? tLibrary('stage.compile.title')

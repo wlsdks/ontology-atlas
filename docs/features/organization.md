@@ -1005,6 +1005,13 @@ What this does not cover:
 
 ### While and after the turn
 
+A question typed in the conversation beside Organization, Measures, Flow or
+Deliverables has a card too, named by its first line. While the dock is closed
+or another screen is open, the card says that the answer is ready, or that the
+agent ended early, and opens the conversation on the screen it was asked on;
+Stop on it stops the agent. A turn whose end the person sees in the dock leaves
+none. The empty screens say the sources are being read only while they are.
+
 The read-the-sources turn rings the Organization row and its card opens this
 screen. A document this page's read or repair turn writes raises no change
 toast of its own (the page counts it instead); a change made anywhere else

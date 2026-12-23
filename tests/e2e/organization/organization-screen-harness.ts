@@ -4,6 +4,8 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { seedFirstRunSeen } from "../first-run-seed";
+import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
 import { stubOrganizationBridge, type OrganizationBridgeOptions, type OrganizationOverviewJson } from "./organization-bridge";
 
 /**
@@ -35,4 +37,24 @@ export async function openOrganization(page: Page, overview: OrganizationOvervie
 export async function showList(page: Page) {
   await page.getByTestId("organization-view-list").click();
   await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-view", "list");
+}
+
+type WriteOptions = { permissionFile: string; permissionText: string };
+type AgentOptions = Pick<NonNullable<Parameters<typeof installLibraryWorkHarness>[1]>, "runtimeIds">;
+
+/** Opens the organization folder on its list with the work harness installed and an agent ready. */
+export async function openWithAgent(page: Page, overview: OrganizationOverviewJson, bridge: OrganizationBridgeOptions = {}, write?: WriteOptions, agents: AgentOptions = {}): Promise<LibraryWorkHarness> {
+  await seedFirstRunSeen(page);
+  const harness = await installLibraryWorkHarness(page, {
+    files: ORGANIZATION_FOLDER, askBeforeEveryWrite: false, ...agents,
+    ...(write ? { scenario: "successful-write", writeMode: "auto", filePermission: true, ...write } : {}),
+  });
+  await stubOrganizationBridge(page, overview, bridge);
+  // An organization folder opens on Organization, not the map.
+  await page.goto("/en/?guides=off");
+  await page.getByTestId("first-run-open").click();
+  await page.waitForURL(/\/en\/organization\/$/, { timeout: 30_000 });
+  await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-state", "rows", { timeout: 30_000 });
+  await showList(page);
+  return harness;
 }

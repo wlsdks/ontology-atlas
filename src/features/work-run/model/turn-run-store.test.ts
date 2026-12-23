@@ -186,6 +186,15 @@ describe('a turn that ends early with work still open', () => {
 });
 
 describe('the screen a turn belongs to', () => {
+  it('sends a typed question back to the screen it was asked on', () => {
+    expect(turnScreen({ door: 'typed-organization' })).toBe('organization');
+    expect(turnScreen({ door: 'typed-measures' })).toBe('measures');
+    expect(turnScreen({ door: 'typed-flow' })).toBe('flow');
+    expect(turnScreen({ door: 'typed-deliverables' })).toBe('deliverables');
+    expect(turnScreen({ door: 'typed-unverified' })).toBe('unverified');
+    expect(turnScreen({ door: 'typed' })).toBe('library');
+  });
+
   it("sends a deliverable's write and fix to Deliverables, the read to Organization, the find to Measures, and the rest to the Library", () => {
     expect(turnScreen({ door: 'write-deliverable' })).toBe('deliverables');
     expect(turnScreen({ door: 'fix-deliverable' })).toBe('deliverables');
