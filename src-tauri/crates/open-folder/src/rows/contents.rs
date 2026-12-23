@@ -53,4 +53,6 @@ pub struct FolderShape {
     pub organization: bool,
     /// An organization document with one of the seven types: there is something to draw.
     pub organization_documents: bool,
+    /// Any file under `sources/`: a wiki is made from it, before its first page is written.
+    pub sources: bool,
 }

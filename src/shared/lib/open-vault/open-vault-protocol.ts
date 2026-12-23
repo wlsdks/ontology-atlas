@@ -551,7 +551,11 @@ organization: boolean,
 /**
  * An organization document with one of the seven types: there is something to draw.
  */
-organizationDocuments: boolean, };
+organizationDocuments: boolean,
+/**
+ * Any file under `sources/`: a wiki is made from it, before its first page is written.
+ */
+sources: boolean, };
 
 export type NoteText = { frontmatter: Record<string, FrontmatterValue>,
 /**

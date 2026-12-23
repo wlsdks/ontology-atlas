@@ -36,6 +36,7 @@ pub(crate) fn contents_of(
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
     }
     shape.organization_documents = organization_documents > 0;
+    shape.sources = !sources.is_empty();
     // Plain notes are neither: nothing in them says code.
     let folder_kind = if shape.map {
         Some(FolderKind::Code)
@@ -165,5 +166,7 @@ mod tests {
             (held.organization_document_count, held.source_count),
             (2, 2)
         );
+        assert!(held.shape.sources && !held.shape.wiki);
+        assert!(!contents_of(&notes, &[]).shape.sources);
     }
 }
