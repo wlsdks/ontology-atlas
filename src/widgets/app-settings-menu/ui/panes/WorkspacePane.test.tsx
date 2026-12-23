@@ -45,7 +45,7 @@ vi.mock('@/entities/vault-session', async () => ({
 }));
 vi.mock('@/features/vault-ontology', () => ({ useVaultProblemCounts: () => env.problems }));
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.connectors }));
-vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => null }));
+vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => <p data-testid="block-import-module" /> }));
 vi.mock('@/entities/library-round', () => ({
   createVaultFileRoundStore: () => ({ read: env.roundsRead }),
   createVaultFileMapCheckStore: () => ({ read: env.mapCheckRead }),
@@ -112,6 +112,11 @@ beforeEach(() => {
 });
 
 describe('the Ontology folder pane', () => {
+  it('offers to import a block into the open folder', () => {
+    mount();
+    expect(screen.getByTestId('block-import-module')).toBeInTheDocument();
+  });
+
   it('forgets a recent folder only after the second press', async () => {
     vault.status = 'idle';
     vault.handle = null;

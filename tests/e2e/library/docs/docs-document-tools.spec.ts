@@ -171,6 +171,27 @@ test("Find tags stays open on tags, and Shift with the search key opens the comm
   await expect(field).toHaveValue("#");
 });
 
+test("the control that copies a section's place shows under the pointer and on keyboard focus", async ({ page }) => {
+  await openRefund(page);
+  const heading = page.locator("[data-docs-viewer]").getByRole("heading", { name: "Rule" });
+  const copy = heading.getByRole("button", { name: "Copy the file path of this section" });
+  await expect(copy).toHaveCSS("opacity", "0");
+  await heading.hover();
+  await expect(copy).toHaveCSS("opacity", "1");
+  await page.mouse.move(0, 0);
+  await expect(copy).toHaveCSS("opacity", "0");
+  await page.keyboard.press("Tab");
+  await copy.focus();
+  await expect(copy).toHaveCSS("opacity", "1");
+});
+
+test("a link in a table is as tall as a control, so it can be hit", async ({ page }) => {
+  await openRefund(page, `${REFUND}\n| Document | Use it for |\n| --- | --- |\n| [Card rules](https://example.com/cards) | Start here |\n`);
+  const link = page.locator("[data-docs-viewer]").getByRole("cell").getByRole("link", { name: "Card rules" });
+  await expect(link).toBeVisible();
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+});
+
 test("a printed document is dark text on white", async ({ page }) => {
   await openRefund(page);
   await page.emulateMedia({ media: "print" });
