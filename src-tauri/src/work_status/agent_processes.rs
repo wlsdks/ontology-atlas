@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use atlas_contract::{Reading, Why};
 use serde::Serialize;
 
-use super::known::{Reading, Why};
 use crate::child_process::process_key::StartTime;
 
 /// A command runs for seconds and the agent thinks between commands; this keeps the worktree
@@ -30,6 +30,7 @@ const SYSTEM_LAUNCHER_PID: u32 = 1;
     allow(dead_code, reason = "only macOS and Linux read agent processes")
 )]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum AgentTool {
     ClaudeCode,
@@ -38,6 +39,7 @@ pub(crate) enum AgentTool {
 
 /// The program an agent runs in, from the kernel names of its ancestors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum TerminalProgram {
     Terminal,

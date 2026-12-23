@@ -53,6 +53,7 @@ members = [
   "crates/workaround-count",
   "crates/atlas-contract",
   "crates/act-door",
+  "crates/actor-kit",
   "crates/test-git-settings",
 ]
 
@@ -132,12 +133,11 @@ test-git-settings = { path = "crates/test-git-settings" }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
+# Whether a fact could be read, with its TypeScript declaration (`work_status/operations/`).
+atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
 # `float_roundtrip` reads every number of `map-layout`'s goldens back to the exact double the
 # TypeScript writer printed (`open_vault/layout_tests.rs`); test builds only, no new crate.
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
-# The operations the page transport's tests declare (`transports/page/tests.rs`); already linked
-# through `act-door`, so no new crate.
-atlas-contract = { path = "crates/atlas-contract" }
 
 [dependencies]
 # An empty folder only this user can write, in which `claude` is asked whether the whole computer is
@@ -215,6 +215,8 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
+# What an operation is declared with (`src/work_status/operations.rs`).
+atlas-contract = { path = "crates/atlas-contract" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

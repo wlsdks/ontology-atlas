@@ -255,6 +255,7 @@ pub fn hardened_command<S: AsRef<str>>(
 /// Runs [`hardened_command`] with bounded output on both streams, an optional timeout, and no
 /// terminal input.
 pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> {
+    let deadline = Instant::now() + invocation.timeout;
     let stopped = || invocation.stop.is_some_and(|stop| stop());
     if stopped() {
         return Err(GitRunError::Stopped);
@@ -305,7 +306,6 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         .take()
         .map(|pipe| StreamReader::start(pipe, limit));
 
-    let deadline = Instant::now() + invocation.timeout;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,

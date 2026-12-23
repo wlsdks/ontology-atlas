@@ -176,6 +176,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. On Windows every write of a vault or library file (a save, a new note, an imported source, an analysis record) holds its folder open (`HeldFolder`): the handle's final path must be the real path that was checked, and the file is created and renamed relative to that handle, so a junction swapped in after the check cannot carry the write out. |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file and process access. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate, among them the Windows job object a Git run or an agent is held in and the resume of its suspended start: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
+| `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -309,11 +310,41 @@ handler (`src-tauri/src/transports/page.rs`) asks the catalogue of typed
 operations first (`Catalogue::dispatch` in `act-door`, over the traits of
 `atlas-contract`); a name the catalogue does not hold goes on, unread, to the
 list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
-stood before it. A query is answered on the calling thread, a fetch on the
-blocking pool, and a panic in either fails that one call. The page receives the
-value alone, or the failure's code as the rejection, as a command sends them. The
-app's catalogue is empty today, so every command is still answered by the list
-(design: `docs/architecture/acts.md`, section 2).
+stood before it. A query is answered on the calling thread. A fetch runs on the
+blocking pool and answers `deadline-passed` at the deadline it declares, which
+covers every read under it. It names what it is about (`Fetch::subject`: for
+Running, the repository's path as asked). An operation runs two at once for one
+subject and eight in all, so reads that never return cost that name its answers,
+and cost the operation's others theirs only once four names hang; one repository
+can have three, as the chosen folder, Git's root and the open folder. The second slot helps
+only a reader with no lock of its own: while one read hangs, activity, load and
+the session list answer `null`, and the field and the file pulse wait. A reader
+gives each part a share of its deadline: a late part is unknown in that answer,
+which says it is not whole, and is read again after a pause. What Git refuses is
+unknown too, and nothing is asked again for it. The page keeps what it showed
+through a late read, says that it is old, and asks again after a pause
+(`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
+value alone, or the failure's code as the rejection, as a command sends them.
+The handler builds the catalogue on the first call, the first moment it holds
+the app. The root (`register_operations` in `lib.rs`) names each family, so the
+transport names none. The catalogue holds the twelve reads of Running
+(`src-tauri/src/work_status/operations/`, one file each, named after the
+operation); every other name is still answered by the list, and no name is on
+both: a command leaves the list in the commit that adds its operation. When a
+call fails, the transport writes one line to the app log with the operation's
+name and the failure's code, never what was sent, and stays quiet about that code
+until the operation answers again. A development build also logs how long each
+fetch took (design:
+`docs/architecture/acts.md`, section 2).
+
+The page asks the catalogue through one function,
+`src/shared/lib/atlas-client/call.ts`. Its names, inputs and answers are typed by
+files written from the Rust operations into `src/shared/contract/` and
+committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
+from `atlas-contract`, whose `page_types` walks each operation's types in test
+builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
+list and the catalogue name different operations, so a renamed Rust field fails
+there and then in the page's typecheck. No line of either file is written by hand.
 
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
@@ -327,6 +358,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | Crate | Kind | Domain | Folder |
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
+| `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |

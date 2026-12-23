@@ -63,6 +63,16 @@ describe('Changes page reads', () => {
     expect(range()).toBeInTheDocument();
   });
 
+  it('says a choice lasts until Atlas quits when a newer Atlas wrote the code folders', async () => {
+    const page = await openChanges();
+    page.setMode('ungranted-newer');
+    refresh();
+    const stage = await screen.findByTestId('briefing-stage');
+    expect(stage).toHaveAttribute('data-briefing-state', 'ungranted');
+    expect(stage).toHaveTextContent('Choose storefront to read it until you quit Atlas.');
+    expect(stage).not.toHaveTextContent('every time after');
+  });
+
   it('returns from another route to the same calendar range and selected comparison, until the head moves', async () => {
     const page = await openChanges();
     await openOriginals();

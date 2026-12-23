@@ -61,7 +61,7 @@ export type RunningAgentState = 'asks' | 'waitingApproval' | 'waitingAnswer' | '
 /** One step on a line, with the kind the board settles (`compiling` from the Rust compiler's load). */
 export interface RunningStep {
   step: AgentStep;
-  kind: StepKind | null;
+  kind: StepKind | 'compiling' | null;
   running: boolean;
 }
 
@@ -280,7 +280,7 @@ export function rememberLoad(memory: RunningMemory, sample: RunningLoadSample): 
       hands.set(pid, { cpuAtMs, programsNow: null, programsGoneAtMs: before?.programsGoneAtMs ?? null, programs: before?.programs ?? [], rustCores: 0 });
       continue;
     }
-    const load = read.sessions[String(pid)];
+    const load = read.sessions[pid];
     const groups = (load?.groups ?? []).filter(group => group.tool !== 'agent' && group.count > 0);
     const programsNow = groups.length > 0;
     const stepCores = load?.stepCpuCores ?? null;

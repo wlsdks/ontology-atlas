@@ -18,8 +18,9 @@
 #[cfg(target_os = "macos")]
 mod call;
 mod pace;
-mod parse;
+pub(super) mod parse;
 pub(crate) mod plain_text;
+pub(super) mod session_facts;
 #[cfg(target_os = "macos")]
 mod session_files;
 #[cfg(test)]
@@ -45,14 +46,16 @@ use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
 use pace::{Pace, RecordsPace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;
+use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-use session_files::{Follower, SessionFacts, Target, config_homes};
+use session_files::{Follower, Target, config_homes};
 
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
 const MAIN_CHECKOUT_ID: &str = "main";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionRow"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionRow {
     /// The worktree the session's own folder lies in.
@@ -60,29 +63,27 @@ pub(crate) struct SessionRow {
     pid: u32,
     state: SessionState,
     /// One line of at most 60 characters; never written, logged or sent anywhere but the page.
+    /// Absent while names are switched off, or when the list gives none.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     name: Option<SessionName>,
-    /// What the session's own files said at the last read; absent until they were read.
-    #[cfg(target_os = "macos")]
     #[serde(flatten)]
-    files: Option<SessionFacts>,
+    files: SessionFacts,
 }
 
 impl SessionRow {
     /// The row as a stepless ask gets it: what is held stays for Running.
     fn without_steps(self) -> Self {
-        #[cfg(target_os = "macos")]
-        return Self {
-            files: self.files.as_ref().map(SessionFacts::without_steps),
+        Self {
+            files: self.files.without_steps(),
             ..self
-        };
-        #[cfg(not(target_os = "macos"))]
-        self
+        }
     }
 }
 
 /// How the last read of the list went: what the status line says beside its switch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionsReadStatus"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ReadStatus {
     /// Sessions run and the first read has not come due.
@@ -102,14 +103,16 @@ pub(crate) enum ReadStatus {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AgentSessionsRead"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SessionsRead {
     status: ReadStatus,
     /// Rises whenever what an answer says changes: the status, a row, its state or name, or what
     /// its files say.
     read_serial: u64,
-    /// Absent when the ask already held `read_serial`: nothing changed since.
+    /// Absent when the ask already held `readSerial`: nothing changed since.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
     rows: Option<Vec<SessionRow>>,
 }
 
@@ -478,6 +481,16 @@ pub(crate) fn status_with_no_session() -> ReadStatus {
     }
 }
 
+/// Keeps every later ask of this test process from starting the program.
+#[cfg(test)]
+pub(crate) fn start_no_program() {
+    let mut guard = READER.lock().expect("no test failed holding the reader");
+    let pace = &mut guard.get_or_insert_with(Reader::default).pace;
+    let now = Instant::now();
+    pace.take_turn(now, &[(1, None)]);
+    pace.read_ended(now + Duration::from_secs(3600));
+}
+
 /// The Claude Code programs the process read credits with work, one per pid, in pid order.
 pub(crate) fn claude_sessions(processes: &[AgentProcess]) -> Vec<SeenSession> {
     let mut sessions: Vec<SeenSession> = processes
@@ -738,7 +751,8 @@ pub(crate) fn rows(joined: &[(&ListedSession, String)], follower: &Follower) -> 
                 .key
                 .as_ref()
                 .and_then(|key| follower.facts(key))
-                .cloned(),
+                .cloned()
+                .unwrap_or_default(),
         })
         .collect()
 }

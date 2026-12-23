@@ -553,6 +553,11 @@ fn the_store_reports_its_bytes_and_deletes_everything() {
 
 #[test]
 fn the_pins_name_one_commit_and_full_hashes() {
+    assert_eq!(
+        (pins::MODEL_FORMAT, pins::REVISION),
+        (1, "5617a9f61b028005a4858fdac845db406aefb181"),
+        "another revision is another format, so that two builds keep two models"
+    );
     assert_eq!(pins::REVISION.len(), 40);
     for file in pins::DOWNLOADS {
         assert_eq!(file.sha256.len(), 64);
@@ -599,4 +604,196 @@ fn what_a_download_kept_counts_its_files_and_parts_but_not_a_converted_file() {
     assert!(matches!(failed.result, Err(EmbedError::Inference(_))));
     assert_eq!(store.downloaded_for(&served.recipe()), total);
     served.clean();
+}
+
+#[test]
+fn a_newer_model_manifest_is_kept_as_it_is() {
+    let served = served("newer-model");
+    let app_data = served.tiny.dir.join("app-data");
+    let newer = ModelStore::of_format(&app_data, pins::MODEL_FORMAT + 1);
+    let held: [(&str, &[u8]); 3] = [
+        (
+            "manifest.json",
+            include_bytes!("../../../../../tests/fixtures/format-plus-one/models/manifest.json"),
+        ),
+        ("model-00001.safetensors", b"weights"),
+        ("tokenizer.json", b"{}"),
+    ];
+    fs::create_dir_all(newer.dir()).unwrap();
+    for (name, bytes) in held {
+        fs::write(newer.dir().join(name), bytes).unwrap();
+    }
+    let store = served.store();
+    for _ in 0..2 {
+        served
+            .prepare(&served.fake(), &served.recipe())
+            .result
+            .unwrap();
+        assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
+        fs::remove_dir_all(store.dir()).unwrap();
+    }
+    for (name, bytes) in held {
+        assert_eq!(fs::read(newer.dir().join(name)).unwrap(), bytes, "{name}");
+    }
+    served.clean();
+}
+
+#[test]
+fn a_newer_open_run_is_kept_as_it_is() {
+    const NEWER: &[u8] =
+        include_bytes!("../../../../../tests/fixtures/format-plus-one/models/open-run.json");
+    let served = served("newer-run");
+    let store = served.store();
+    let marker = store.dir().join("download/open-run.json");
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
+    fs::write(&marker, NEWER).unwrap();
+    for _ in 0..2 {
+        served
+            .prepare(&served.fake(), &served.recipe())
+            .result
+            .unwrap();
+        assert_eq!(store.readiness_for(&served.recipe()), Readiness::Ready);
+        assert_eq!(fs::read(&marker).unwrap(), NEWER);
+        assert_eq!(names(marker.parent().unwrap()), ["open-run.json"]);
+    }
+    let lines = audit_lines(&served.vault);
+    assert_eq!(lines.len(), 2, "this build's own transfer only");
+    assert!(
+        lines
+            .iter()
+            .all(|line| line["download"]["run"] != "newer-run")
+    );
+    served.clean();
+}
+
+#[test]
+fn another_formats_model_goes_once_no_build_loaded_it_for_thirty_days() {
+    let app_data = temp_dir("model-formats");
+    let day = std::time::Duration::from_hours(24);
+    let now = std::time::SystemTime::now() + 31 * day;
+    let own = ModelStore::in_app_data(&app_data);
+    let stores = [2, 3, 4].map(|format| ModelStore::of_format(&app_data, format));
+    let unrelated = app_data.join("models/bge-m3-notes");
+    for dir in stores
+        .iter()
+        .map(ModelStore::dir)
+        .chain([own.dir(), &unrelated])
+    {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join("manifest.json"), "{}").unwrap();
+    }
+    let [unopened, in_use, unknown] = &stores;
+    fs::write(unknown.dir().join("shard-1"), "").unwrap();
+    in_use.note_opened(now - 29 * day);
+    own.note_opened(now);
+    assert!(!unopened.dir().exists());
+    for kept in [in_use.dir(), unknown.dir(), own.dir(), &unrelated] {
+        assert!(kept.join("manifest.json").exists(), "{kept:?}");
+    }
+    assert_eq!(
+        fs::metadata(own.dir().join("manifest.json"))
+            .unwrap()
+            .modified()
+            .unwrap(),
+        now
+    );
+}
+
+#[test]
+fn a_model_in_use_is_dated_by_each_load() {
+    let store = ModelStore::in_app_data(&temp_dir("model-loaded"));
+    fs::create_dir_all(store.dir()).unwrap();
+    fs::write(store.weights(), "no weights").unwrap();
+    let tokenizer = fs::File::create(store.tokenizer()).unwrap();
+    tokenizer.set_len(pins::TOKENIZER.bytes).unwrap();
+    let manifest = store.dir().join("manifest.json");
+    let written = serde_json::json!({
+        "model": MODEL_NAME,
+        "repository": pins::REPOSITORY,
+        "revision": pins::REVISION,
+        "weights": { "bytes": 10, "sha256": "" },
+        "tokenizer": { "bytes": pins::TOKENIZER.bytes, "sha256": pins::TOKENIZER.sha256 },
+    });
+    fs::write(&manifest, written.to_string()).unwrap();
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24 * 40);
+    let file = fs::File::options().write(true).open(&manifest).unwrap();
+    file.set_modified(long_ago).unwrap();
+    drop(file);
+
+    assert!(store.is_ready());
+    assert!(super::super::load_from_store(&store).is_err(), "no weights");
+
+    let opened = fs::metadata(&manifest).unwrap().modified().unwrap();
+    assert!(opened.elapsed().unwrap() < std::time::Duration::from_hours(1));
+}
+
+/// Another program puts a link in the download's place just before Atlas cleans up after itself.
+#[cfg(unix)]
+struct SwapsDownload<'a> {
+    inner: &'a InProcess,
+    outside: PathBuf,
+}
+
+#[cfg(unix)]
+impl ModelWork for SwapsDownload<'_> {
+    fn convert(
+        &self,
+        store: &ModelStore,
+        cancel: &AtomicBool,
+        on_progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<(), EmbedError> {
+        self.inner.convert(store, cancel, on_progress)
+    }
+
+    fn check(&self, store: &ModelStore, cancel: &AtomicBool) -> Result<(), EmbedError> {
+        self.inner.check(store, cancel)?;
+        fs::rename(store.download_dir(), store.dir().join("moved")).unwrap();
+        std::os::unix::fs::symlink(&self.outside, store.download_dir()).unwrap();
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_in_the_downloads_place_is_not_followed_during_cleanup() {
+    for marker in [None, Some("{ no marker this build reads")] {
+        let served = served("cleanup-link");
+        let outside = temp_dir("cleanup-link-outside");
+        fs::create_dir_all(outside.join("letters")).unwrap();
+        fs::write(outside.join("letters/a.txt"), "mine").unwrap();
+        fs::write(outside.join("tax.txt"), "mine").unwrap();
+        let mut kept = vec!["letters", "tax.txt"];
+        if let Some(marker) = marker {
+            fs::write(outside.join(OPEN_RUN), marker).unwrap();
+            kept.insert(1, OPEN_RUN);
+        }
+        let work = SwapsDownload {
+            inner: &served.work,
+            outside: outside.to_path_buf(),
+        };
+        let recipe = Recipe {
+            work: &work,
+            ..served.recipe()
+        };
+        served.prepare(&served.fake(), &recipe).result.unwrap();
+        assert_eq!(names(&outside), kept);
+        assert!(fs::symlink_metadata(served.store().download_dir()).is_err());
+    }
+}
+
+#[test]
+fn deleting_the_model_deletes_the_one_a_build_of_another_format_keeps() {
+    let app_data = temp_dir("delete-formats");
+    let own = ModelStore::in_app_data(&app_data);
+    let newer = ModelStore::of_format(&app_data, pins::MODEL_FORMAT + 1);
+    let unrelated = app_data.join("models/bge-m3-notes");
+    for dir in [own.dir(), newer.dir(), &unrelated] {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join("shard-1"), "1234").unwrap();
+    }
+    assert_eq!(own.bytes(), 8);
+    own.delete().unwrap();
+    assert!(!own.dir().exists() && !newer.dir().exists());
+    assert!(unrelated.exists());
+    assert_eq!(own.bytes(), 0);
 }

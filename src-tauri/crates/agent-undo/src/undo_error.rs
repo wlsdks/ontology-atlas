@@ -3,6 +3,8 @@
 use std::fmt;
 use std::io;
 
+use confined_files::StoredError;
+
 #[derive(Debug)]
 pub enum UndoError {
     /// Another conversation's turn is open in this vault, so its writes and this one's could not
@@ -34,6 +36,8 @@ pub enum UndoError {
     /// The undo stopped after some files moved: part of what was asked is back and the rest is not.
     /// The next undo goes on from there.
     Partway(Box<Self>),
+    /// A newer Atlas wrote a record of the store: it is kept as it is, and nothing is written over it.
+    WrittenByNewerAtlas,
     Io(io::Error),
 }
 
@@ -52,6 +56,7 @@ impl fmt::Display for UndoError {
             Self::CopyDamaged => formatter.write_str("copy-damaged"),
             Self::Write { path, message } => write!(formatter, "write-failed: {path}: {message}"),
             Self::Partway(reason) => write!(formatter, "undo-partway: {reason}"),
+            Self::WrittenByNewerAtlas => formatter.write_str("undo-store-newer"),
             Self::Io(error) => write!(formatter, "store-unavailable: {error}"),
         }
     }
@@ -62,6 +67,15 @@ impl std::error::Error for UndoError {}
 impl From<io::Error> for UndoError {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
+    }
+}
+
+impl From<StoredError> for UndoError {
+    fn from(error: StoredError) -> Self {
+        match error {
+            StoredError::WrittenByNewerAtlas => Self::WrittenByNewerAtlas,
+            StoredError::Changed | StoredError::Io(_) => Self::Io(error.into()),
+        }
     }
 }
 

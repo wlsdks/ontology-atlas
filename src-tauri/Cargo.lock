@@ -12,12 +12,24 @@ checksum = "415ed64958754dbe991900f3940677e6a7eefb4d7367afd70d642677b0c7d19d"
 name = "act-door"
 version = "0.1.0"
 dependencies = [
+ "actor-kit",
  "atlas-contract",
+ "proc-macro2",
+ "quote",
  "serde",
  "serde_json",
  "syn 2.0.119",
  "thiserror 2.0.21",
+ "tokio",
  "toml",
+ "ts-rs",
+]
+
+[[package]]
+name = "actor-kit"
+version = "0.1.0"
+dependencies = [
+ "tokio",
 ]
 
 [[package]]
@@ -351,8 +363,10 @@ name = "atlas-contract"
 version = "0.1.0"
 dependencies = [
  "act-door",
+ "atlas-contract",
  "serde",
  "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

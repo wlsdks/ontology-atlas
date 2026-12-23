@@ -1,4 +1,4 @@
-import type { FieldFolder, FieldLeaf, FieldLight, FieldLightsRead, FieldRead } from "../../src/shared/lib/work-status/tauri-work-status-field";
+import type { FieldFolder, FieldLeaf, FieldLight, FieldLightsRead, FieldRead } from "../../src/shared/contract/work-status";
 
 /**
  * A field of any size for Monitor's specs and pictures: invented folders and files, laid out as

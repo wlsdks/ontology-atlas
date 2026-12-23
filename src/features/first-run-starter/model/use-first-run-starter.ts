@@ -65,6 +65,8 @@ export function useFirstRunStarter({ mapSelectionActive = false }: { mapSelectio
           ? { sentence: t('errorRootRejected'), detail: null }
           : vault.errorCode === 'grant-needed'
             ? { sentence: t('errorGrantNeeded'), detail: null }
+            : vault.errorCode === 'newer-grants'
+            ? { sentence: t('errorNewerGrants'), detail: null }
             : vault.errorCode === 'path-missing'
             ? { sentence: t('errorPathMissing'), detail: null }
             : vault.errorCode === 'permission-denied'
