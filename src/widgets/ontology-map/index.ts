@@ -37,5 +37,5 @@ export { readDependencyCensus, type DependencyCensus } from "./model/dependency-
 export type { NeuralLabels } from './ui/frame-draw/neural/paint-neural';
 export { impactOfDependents, type NeuralImpact } from './model/dome-view/neural/impact-spread';
 export type { AgentTagWords } from './flat-graph/agent/AgentTags';
-export { agentMarksOf, NO_AGENT_MARKS, type AgentCall, type AgentChange, type AgentMarks, type AgentTurn, type AgentVerb } from './model/ambient/agent-marks/agent-marks';
-export { publishAgentMarks, readAgentMarks, subscribeToAgentMarks, useAgentMarks } from './model/ambient/agent-marks/agent-marks-store';
+export { agentMarksOf, type AgentCall, type AgentChange, type AgentMarks, type AgentTurn, type AgentVerb } from './model/ambient/agent-marks/agent-marks';
+export { publishAgentMarks, useAgentMarks } from './model/ambient/agent-marks/agent-marks-store';

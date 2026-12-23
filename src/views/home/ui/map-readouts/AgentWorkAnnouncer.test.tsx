@@ -2,12 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it } from "vitest";
 
-import { NO_AGENT_MARKS, publishAgentMarks, type AgentMarks } from "@/widgets/ontology-map";
+import { agentMarksOf, publishAgentMarks, type AgentMarks } from "@/widgets/ontology-map";
 import messages from "@/messages/ko.json";
 import { AgentWorkAnnouncer } from "./AgentWorkAnnouncer";
 
 const nodes = ["a", "b", "c", "d", "e"].map((id) => ({ id, title: `개념 ${id}` }));
 let folders = 0;
+
+const NO_AGENT_MARKS = agentMarksOf([], new Map());
 
 function hear(chatOpen: boolean, before: AgentMarks = NO_AGENT_MARKS) {
   const folder = `/folder-${(folders += 1)}`;

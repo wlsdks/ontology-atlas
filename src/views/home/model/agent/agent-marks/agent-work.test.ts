@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
 import type { FileConcept } from '@/shared/lib/open-vault/evidence-protocol';
 import type { UndoChangedGroup, UndoConversationChanges } from '@/shared/lib/agent-undo';
-import { NO_AGENT_MARKS, type AgentMarks } from '@/widgets/ontology-map';
+import { agentMarksOf, type AgentMarks } from '@/widgets/ontology-map';
 
 import { AgentWork, type TurnReport } from './agent-work';
 
+const NO_AGENT_MARKS = agentMarksOf([], new Map());
 const FOLDER = '/work/shop/ontology';
 const AT = { openId: 1, revision: 1 } as never;
 const ids = (...slugs: string[]) => new Map(slugs.map((slug) => [slug, `id:${slug}`]));

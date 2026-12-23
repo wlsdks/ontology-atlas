@@ -31,9 +31,8 @@ function map({ reducedMotion = false, frameMs = FRAME } = {}) {
     motion.endFrame();
   };
   const run = (ms: number) => {
-    const until = performance.now() + ms;
-    while (performance.now() < until) {
-      vi.advanceTimersByTime(Math.max(1, Math.min(frameMs, Math.round(until - performance.now()))));
+    for (let left = Math.round(ms); left > 0; left -= frameMs) {
+      vi.advanceTimersByTime(Math.min(frameMs, left));
       if (motion.wantsFrame || requested) {
         requested = false;
         paint();
