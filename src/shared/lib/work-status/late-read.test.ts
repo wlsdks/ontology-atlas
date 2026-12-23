@@ -6,7 +6,7 @@ import { lateRead } from '@/tests/helpers/late-read';
 import { PARTIAL_AGAIN_MS, readUntilInTime } from './late-read';
 
 const settle = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-const starting: OperationFailure = { code: 'starting', class: 'not-now', retry: { kind: 'after', afterMs: 250 } };
+const busy: OperationFailure = { code: 'busy', class: 'not-now', retry: { kind: 'after', afterMs: 250 } };
 const refusing = (failure: unknown) => vi.fn(() => replyOf<string>(Promise.reject(failure)));
 const heard = () => ({ answered: vi.fn(), late: vi.fn(), failed: vi.fn() });
 
@@ -55,17 +55,33 @@ it('asks no more after a rejection that is no failure of an operation', async ()
   }
 });
 
-it('tells what is still starting after ten seconds as a failure', async () => {
-  const read = refusing(starting);
+it('tells a failure whose short pauses came to ten seconds, whatever its code', async () => {
+  const read = refusing(busy);
   const told = heard();
   readUntilInTime({ read, ...told });
   await settle(9_999);
   expect(told.failed).not.toHaveBeenCalled();
   await settle(251);
-  expect(told.failed.mock.calls).toEqual([[starting]]);
+  expect(told.failed.mock.calls).toEqual([[busy]]);
   const asked = read.mock.calls.length;
   await settle(PARTIAL_AGAIN_MS);
   expect(read).toHaveBeenCalledTimes(asked);
+});
+
+it('counts no time in which it asked nothing', async () => {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const read = refusing(busy);
+  const told = heard();
+  const withdraw = readUntilInTime({ read, ...told });
+  await settle(300);
+  visibility.mockReturnValue('hidden');
+  await settle(30_000);
+  visibility.mockReturnValue('visible');
+  await settle(5000);
+  expect(told.failed).not.toHaveBeenCalled();
+  expect(read.mock.calls.length).toBeGreaterThan(15);
+  withdraw();
+  visibility.mockRestore();
 });
 
 it('goes on for ever with a late read, whose folder may answer yet', async () => {

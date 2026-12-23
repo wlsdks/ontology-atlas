@@ -5,9 +5,9 @@ import { pollAgain, type CancelDelay } from '../scheduling/delays';
 /** The pause after an answer that came with a part missing, which is no failure and names no pause of its own. */
 export const PARTIAL_AGAIN_MS = 60_000;
 
-/** How long a read may answer that it is still starting before nobody waits for it any more. */
-const STARTING_AT_MOST_MS = 10_000;
-const STARTING = 'starting';
+/** A pause under a second is for what passes by itself at once, so it is waited for only so long. */
+const SHORT_PAUSE_MS = 1000;
+const SHORT_PAUSES_AT_MOST_MS = 10_000;
 
 /**
  * What a reply means to whoever asked. `late`: nothing at all, so what was shown stays and the read
@@ -18,21 +18,54 @@ export type InTime<T> =
   | { kind: 'late'; afterMs: number }
   | { kind: 'failed'; failure: OperationFailure };
 
+export type Judge = <T>(reply: Reply<T>) => InTime<T>;
+
 /**
- * The one place that decides whether a failure is asked about again, by the `retry` it carries. One
- * for each screen's read: it holds since when that read has only been starting.
+ * Names what a reply means by the `retry` of its failure, never by its code: one judge for each
+ * read, which adds up the short pauses waited in a row. `paceMs`: how long a loop with a pace of its
+ * own waits at least. The loop keeps that pace; the judge only says whether to go on calling it late.
  */
-export function readsInTime(): <T>(reply: Reply<T>) => InTime<T> {
-  let startingSinceMs: number | null = null;
+export function createJudge(paceMs = 0): Judge {
+  let waitedMs = 0;
   return reply => {
-    if (reply.kind === 'ok') {
-      startingSinceMs = null;
-      return reply;
+    if (reply.kind === 'failed' && reply.failure.retry.kind === 'after') {
+      const { afterMs } = reply.failure.retry;
+      if (afterMs >= SHORT_PAUSE_MS) waitedMs = 0;
+      else if (waitedMs >= SHORT_PAUSES_AT_MOST_MS) return reply;
+      else waitedMs += Math.max(afterMs, paceMs);
+      return { kind: 'late', afterMs };
     }
-    const { code, retry } = reply.failure;
-    startingSinceMs = code === STARTING ? startingSinceMs ?? Date.now() : null;
-    const isStuck = startingSinceMs !== null && Date.now() - startingSinceMs >= STARTING_AT_MOST_MS;
-    return retry.kind === 'after' && !isStuck ? { kind: 'late', afterMs: retry.afterMs } : reply;
+    waitedMs = 0;
+    return reply;
+  };
+}
+
+/** `unsent`: the switch did not reach Rust, so nothing was asked. `unwanted`: the screen went meanwhile. */
+export type Switched<T> = InTime<T> | { kind: 'unsent' } | { kind: 'unwanted' };
+
+/** A read Rust answers only once it has heard its switch, which is sent before the first ask and again until it arrives. */
+export function createSwitchedRead(turnOn: () => Promise<void>, paceMs: number) {
+  const judge = createJudge(paceMs);
+  let isToldOn = false;
+  return {
+    async ask<T>(read: () => Promise<Reply<T> | 'unsent' | 'unwanted'>): Promise<Switched<T>> {
+      if (!isToldOn) {
+        // Before the wait: a screen that hides during it tells Rust "off", which must stand.
+        isToldOn = true;
+        try {
+          await turnOn();
+        } catch {
+          isToldOn = false;
+          return { kind: 'unsent' };
+        }
+      }
+      const reply = await read();
+      return typeof reply === 'string' ? { kind: reply } : judge(reply);
+    },
+    /** Rust holds "off" now, or may: the next ask sends the switch first. */
+    tellAgain() {
+      isToldOn = false;
+    },
   };
 }
 
@@ -48,9 +81,9 @@ interface UntilInTime<T> {
   failedAgainMs?: number;
 }
 
-/** One read for a screen that asks once: asked again until it answers in time, never while hidden. Returns its withdrawal. */
+/** One read for a screen that asks once, and the one place that asks again as a failure says: until it answers, never while hidden. Returns its withdrawal. */
 export function readUntilInTime<T>({ read, answered, late, failed, isPartial, failedAgainMs }: UntilInTime<T>): CancelDelay {
-  const inTime = readsInTime();
+  const judge = createJudge();
   let isOver = false;
   let next: CancelDelay | undefined;
   const askIn = (pauseMs: number) => {
@@ -60,7 +93,7 @@ export function readUntilInTime<T>({ read, answered, late, failed, isPartial, fa
     }, pauseMs);
   };
   const ask = async () => {
-    const reply = inTime(await read());
+    const reply = judge(await read());
     if (isOver) return;
     if (reply.kind === 'ok') {
       answered(reply.value);

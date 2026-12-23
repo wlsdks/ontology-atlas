@@ -4,11 +4,10 @@ import {
   setAgentSessionsRead,
   setSessionNamesRead,
   type AgentSessionRow,
-  type AgentSessionsRead,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { readsInTime, type InTime } from './late-read';
+import { createSwitchedRead } from './late-read';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -100,8 +99,8 @@ export function useAgentSessions(
   useEffect(() => {
     if (!root || !enabled) return;
     let cancelled = false;
-    let isToldOn = false;
-    const inTime = readsInTime();
+    /** Rust answers no ask before it hears "on". */
+    const list = createSwitchedRead(() => setAgentSessionsRead(true), SESSIONS_ASK_MS);
     let timer: CancelDelay | undefined;
     let heldSerial: number | null = null;
     let forgetting: CancelDelay | undefined;
@@ -114,33 +113,25 @@ export function useAgentSessions(
       if (namesSent.current === sent) namesSent.current = sendNames(sent.on);
       return (await namesSent.current?.arrived) ?? false;
     };
-    /** Rust answers no ask before it hears "on", so one that did not arrive is sent again first. */
-    const asked = async (): Promise<InTime<AgentSessionsRead | null> | 'unsent'> => {
-      try {
-        if (!isToldOn) await setAgentSessionsRead(true);
-      } catch {
-        return 'unsent';
-      }
-      isToldOn = true;
-      if (!(await areNamesTold())) return 'unsent';
-      return cancelled ? { kind: 'ok', value: null } : inTime(await readAgentSessions(root, heldSerial, stepsRef.current));
-    };
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
-        const reply = await asked();
-        if (cancelled) return;
-        const answer = reply !== 'unsent' && reply.kind === 'ok' ? reply.value : null;
-        if (reply === 'unsent' || reply.kind !== 'ok') {
+        const reply = await list.ask(async () => {
+          if (!(await areNamesTold())) return 'unsent';
+          return cancelled ? 'unwanted' : readAgentSessions(root, heldSerial, stepsRef.current);
+        });
+        if (cancelled || reply.kind === 'unwanted') return;
+        if (reply.kind !== 'ok') {
           // The rows held stay, said to be from before; the next answer is read whole.
           heldSerial = null;
-          const status = reply !== 'unsent' && reply.kind === 'late' ? 'late' : 'atlasFailed';
+          const status = reply.kind === 'late' ? 'late' : 'atlasFailed';
           setRead((held) => ({ ...(held.root === root ? held : NOT_ASKED), root, status }));
-        } else if (answer?.status === 'refused') {
+        } else if (reply.value?.status === 'refused') {
           // It says nothing of the rows held: they stay, and the next answer is read whole.
           heldSerial = null;
           setRead((held) => (held.root === root && held.status === 'refused' ? held : { ...(held.root === root ? held : NOT_ASKED), root, status: 'refused' }));
-        } else if (answer) {
+        } else if (reply.value) {
+          const answer = reply.value;
           const atMs = Date.now();
           watch?.noteAnswer(atMs);
           const { rows } = answer;

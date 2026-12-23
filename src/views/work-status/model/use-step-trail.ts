@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
-import { readsInTime } from '@/shared/lib/work-status/late-read';
+import { createJudge } from '@/shared/lib/work-status/late-read';
 import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
 import type { StepTrailState } from './monitor-view';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
@@ -37,7 +37,7 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     let serial: number | null = null;
     /** Rises when an answer still on its way may no longer be taken. */
     let turn = 0;
-    const inTime = readsInTime();
+    const judge = createJudge(TRAIL_ASK_MS);
 
     const stopAsking = () => {
       next?.();
@@ -49,12 +49,13 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     };
     const ask = async () => {
       const asked = turn;
-      const reply = inTime(await readStepTrail(root, serial));
+      const reply = judge(await readStepTrail(root, serial));
       if (asked !== turn) return;
       if (reply.kind === 'late') {
         next = pollAgain(() => void ask(), TRAIL_ASK_MS);
         return;
       }
+      // eslint-disable-next-line no-restricted-syntax -- a failed ask asks for the trail again from its start, as one Rust no longer holds; the app log holds the code
       const answer = reply.kind === 'ok' ? reply.value : null;
       if (answer) {
         serial = answer.serial;

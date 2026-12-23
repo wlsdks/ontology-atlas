@@ -362,13 +362,18 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - S28c implements `WireInput` and `Definite` by hand on `AskedVault`, as `AskedRepository` does, and
     adds its file to `BY_HAND` in `act-door/tests/structure_rules/wire_types.rs`.
   - `ActivityLog` as drafted cannot say that it was cut; S28c settles that.
+  - A read answered `starting` would be told as "this folder did not answer in time", which is false:
+    S28c, whose operations are the first that can answer it, settles that sentence.
 - 2026-12-24: S28b, as built.
-  - `code` is a `string` on the page: a wire type takes no parameter, and nothing but `starting` is told
-    apart by its code. `Reply` is written by hand around the generated `OperationFailure`.
-  - `readsInTime()` gives each asking loop its own judge, which holds since when a read has only been
-    starting. The hooks share that judge and no loop: each keeps a pace of its own.
+  - `code` is a `string` on the page: a wire type takes no parameter, and the page tells
+    nothing apart by its code. `Reply` is written by hand around the generated `OperationFailure`.
+  - `createJudge()` gives each read its own judge, which names what a reply means and adds up the pauses
+    under a second waited in a row: past ten seconds of them, whatever the code, the read has failed.
+    Time in which nothing was asked does not count. The hooks share the judge and no loop: each keeps
+    a pace of its own. The board alone changed one: it repeated a failed read at each look, about every
+    second, which nobody had chosen, and now waits the five seconds of a refused one.
   - A read with nothing to ask (outside the app) answers `ok` with `null`, as before.
-  - No operation answers `starting` yet. The ten seconds hold for the first that does.
+  - No operation answers `starting` yet. The bound holds for the first that does.
   - A command's reading has no final failure, since its card would have neither Allow nor Deny: its
     screen gives `readUntilInTime` a pause for that.
   - A choice of session names that was lost is sent again before the next ask, and no list is asked for

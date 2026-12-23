@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { readsInTime } from '@/shared/lib/work-status/late-read';
+import { createJudge } from '@/shared/lib/work-status/late-read';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { afterRest, holdFor, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { readField, readFieldLights, type FieldLight, type FieldLightsRead, type FieldRead } from '@/shared/lib/work-status/tauri-work-status-field';
@@ -73,8 +73,8 @@ export function useField(ask: FieldAsk): FieldState {
     let isAskedAgain = false;
     let laidOutFor = '';
     let held = NOTHING;
-    const fieldInTime = readsInTime();
-    const lightsInTime = readsInTime();
+    const judgeField = createJudge(LIGHTS_INTERVAL_MS);
+    const judgeLights = createJudge(LIGHTS_INTERVAL_MS);
     let next: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
 
@@ -86,8 +86,9 @@ export function useField(ask: FieldAsk): FieldState {
       isFieldDue = false;
       const { worktreeIds, width: across, height: down } = wanted.current;
       laidOutFor = keyOf(wanted.current);
-      const reply = fieldInTime(await readField(root, worktreeIds, across, down));
+      const reply = judgeField(await readField(root, worktreeIds, across, down));
       if (isOver) return;
+      // eslint-disable-next-line no-restricted-syntax -- the field held stays and is asked for again; the app log holds the code
       const field = reply.kind === 'ok' ? reply.value : null;
       if (field === null) isFieldDue = true;
       else hold({ field, lights: field.generation === held.field?.generation ? held.lights : NO_LIGHTS });
@@ -96,9 +97,10 @@ export function useField(ask: FieldAsk): FieldState {
     const light = async () => {
       if (held.field === null || isFieldDue) return false;
       const { generation } = held.field;
-      const reply = lightsInTime(await readFieldLights(root, generation, held.lights.serial));
+      const reply = judgeLights(await readFieldLights(root, generation, held.lights.serial));
       // Git had no time to list a worktree again within the lights' deadline; the field has more.
       if (reply.kind === 'late') isFieldDue = true;
+      // eslint-disable-next-line no-restricted-syntax -- the lights held stay and are asked for again; the app log holds the code
       const answer = reply.kind === 'ok' ? reply.value : null;
       if (isOver || answer === null || !isShown()) return false;
       if (answer.generation !== generation) return true;

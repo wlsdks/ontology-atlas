@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { pauseFilePulse, readFilePulse, setFilePulseRead, type FilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
+import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { readsInTime, type InTime } from '@/shared/lib/work-status/late-read';
+import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
@@ -58,32 +58,21 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
     if (!root || !enabled) return;
     let cancelled = false;
     let asking = false;
-    let isToldOn = false;
     let timer: CancelDelay | undefined;
-    const inTime = readsInTime();
+    /** Rust says `null` until it hears "on". */
+    const pulse = createSwitchedRead(() => setFilePulseRead(true), PULSE_ASK_MS);
     const visible = () => document.visibilityState === 'visible';
-
-    /** Rust says `null` until it hears "on", so one that did not arrive is sent again first. */
-    const asked = async (): Promise<InTime<FilePulseRead | null> | 'unsent' | 'unwanted'> => {
-      try {
-        if (!isToldOn) await setFilePulseRead(true);
-      } catch {
-        return 'unsent';
-      }
-      isToldOn = true;
-      return cancelled || !visible() ? 'unwanted' : inTime(await readFilePulse(root, wanted.current));
-    };
 
     const ask = async () => {
       timer = undefined;
       if (!visible()) return;
       asking = true;
-      const reply = await asked();
+      const reply = await pulse.ask(async () => (cancelled || !visible() ? 'unwanted' : readFilePulse(root, wanted.current)));
       asking = false;
       if (cancelled) return;
-      if (reply === 'unsent' || (reply !== 'unwanted' && reply.kind === 'failed')) {
+      if (reply.kind === 'unsent' || reply.kind === 'failed') {
         setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES }));
-      } else if (reply !== 'unwanted' && reply.kind === 'ok') {
+      } else if (reply.kind === 'ok') {
         const answer = reply.value;
         if (answer === null) {
           setState({ root, status: 'unsupported', worktrees: NO_PULSES });

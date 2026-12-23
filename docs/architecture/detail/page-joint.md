@@ -216,7 +216,7 @@ switch (reply.kind) {
 |---|---|---|---|---|---|
 | **A. Keep today's**: a rejected promise with a string, or a bare `null` | −− the compiler cannot see a forgotten failure; 33 files read the code again (pj-1); five causes share one `null` (line 8 of section 1) | 0 | ++ | − | − |
 | **B. Reject with a typed object** | − `catch (error)` is still `unknown`; an act's "cannot tell" has no place but an exception | + | + | − | + |
-| **C. Resolve with a tagged value** (chosen) | ++ a `switch` without the failed arm does not compile; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
+| **C. Resolve with a tagged value** (chosen) | ++ a caller cannot use the value without asking whether it failed; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
 | **D. Two calls**: one for the value, one for "what went wrong last" | −− a race between the two | + | − | − | − |
 
 **Today** a read's rejection holds `code`, `class` and `retry`, and `call` returns `ok` or `failed`;

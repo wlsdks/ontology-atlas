@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { PARTIAL_AGAIN_MS, readsInTime } from '@/shared/lib/work-status/late-read';
+import { PARTIAL_AGAIN_MS, createJudge, type Judge } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -128,7 +128,12 @@ export function useWorktreeActivity(
     let timer: CancelDelay | undefined;
     let watching = false;
     let wait = STAMP_INTERVAL_MS;
-    const inTime = readsInTime();
+    const judges = new Map<string, Judge>();
+    const judgeOf = (key: string) => {
+      const judge = judges.get(key) ?? createJudge(STAMP_INTERVAL_MS);
+      judges.set(key, judge);
+      return judge;
+    };
     const visits = new Map<string, Visit>();
     let readsAtMs: number[] = [];
     let listsHeldAtMs: number | null = null;
@@ -147,7 +152,7 @@ export function useWorktreeActivity(
         if (listsHeldAtMs !== null && askedAtMs - listsHeldAtMs >= LISTS_SURELY_HELD_MS) visits.clear();
         listsHeldAtMs = askedAtMs;
         const stampsRead = await readActivityStamps(root);
-        // Unread, every worktree is read on its beat instead of when its stamp moves.
+        // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
         const stamps = stampsRead.kind === 'ok' ? stampsRead.value : null;
         if (cancelled) return;
         setState(current => (current.root === root ? { root, activity: withoutOldCounts(current.activity, stamps) } : current));
@@ -166,7 +171,7 @@ export function useWorktreeActivity(
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
-          const reply = inTime(await readWorktreeActivity(root, key, base));
+          const reply = judgeOf(key)(await readWorktreeActivity(root, key, base));
           if (cancelled) return;
           const read = reply.kind === 'ok' ? reply.value : reply.kind === 'late' ? 'late' : ACTIVITY_NOT_READ;
           if (read === null) continue;

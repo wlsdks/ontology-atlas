@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
-import { readLoad, setLoadRead, type LoadAnswer, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { readsInTime, type InTime } from '@/shared/lib/work-status/late-read';
+import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
@@ -97,12 +97,11 @@ export function useWorktreeLoad(
     let cancelled = false;
     /** Starting or sampling: two samples never run together. */
     let busy = false;
-    /** Rust last heard "on" from this screen; hiding tells it "off". */
-    let toldOn = false;
+    /** Rust refuses a sample while it holds "off", which hiding tells it. */
+    const load = createSwitchedRead(() => setLoadRead(true), LOAD_SAMPLE_MS);
     /** Whether a sample is shown, which a late one leaves as it is. */
     let isSampled = false;
     let sentPids: readonly number[] = NO_PIDS;
-    const inTime = readsInTime();
     let timer: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
@@ -110,32 +109,21 @@ export function useWorktreeLoad(
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      let reply: InTime<LoadAnswer | null> | 'unsent';
-      try {
-        if (!toldOn) {
-          // Rust refuses a sample while it holds "off", so it hears "on" first.
-          toldOn = true;
-          await setLoadRead(true);
-          if (!visible() || cancelled) return;
-        }
+      const reply = await load.ask(async () => {
+        if (!visible() || cancelled) return 'unwanted';
         const { pids, stepStartsMs: starts } = asked.current;
         sentPids = pids;
-        reply = inTime(await readLoad(root, pids, starts));
-      } catch {
-        reply = 'unsent';
-      }
-      if (cancelled || !visible()) return;
-      const isLate = reply !== 'unsent' && reply.kind === 'late';
-      if (isLate && isSampled) {
+        return readLoad(root, pids, starts);
+      });
+      if (cancelled || !visible() || reply.kind === 'unwanted') return;
+      if (reply.kind === 'late' && isSampled) {
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
-      const answer = reply !== 'unsent' && reply.kind === 'ok' ? reply.value : FAILED_SAMPLE;
-      // Telling Rust "on" or the sample failed, so the next sample tells "on" again.
-      if (reply === 'unsent' || reply.kind === 'failed') toldOn = false;
+      const answer = reply.kind === 'ok' ? reply.value : FAILED_SAMPLE;
+      // The sample failed, or Rust holds load off or runs another one: the next ask tells it "on" again.
+      if (reply.kind === 'failed' || answer === null) load.tellAgain();
       if (answer === null) {
-        // Rust holds load off or runs another sample: ask again after telling it "on".
-        toldOn = false;
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
@@ -175,7 +163,7 @@ export function useWorktreeLoad(
       if (!visible()) {
         timer?.();
         timer = undefined;
-        toldOn = false;
+        load.tellAgain();
         void setLoadRead(false);
         recordHistory(root, history => closedAt(history, Date.now()));
         forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);

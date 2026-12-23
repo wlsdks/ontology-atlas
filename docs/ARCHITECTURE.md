@@ -340,7 +340,8 @@ fetch took (design:
 
 The page asks the catalogue through one function,
 `src/shared/lib/atlas-client/call.ts`, which never rejects: it answers `ok` with the value or `failed`
-with the failure, and only `late-read.ts` decides from its `retry` about asking again. Its names, inputs and answers are typed by
+with the failure. A failure's `retry` says whether to ask again, and `late-read.ts` acts on it for a
+read asked once; for a loop, which keeps its own pace, it only names the state (answered, late or failed). Its names, inputs and answers are typed by
 files written from the Rust operations into `src/shared/contract/` and
 committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
 and `failure.ts` from `atlas-contract`, whose `page_types` walks each operation's types in test

@@ -3,7 +3,7 @@ import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } fr
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { isHeld } from './held-worktree';
 import { areProcessesRefused, whyProcessesUnread } from '@/shared/lib/work-status/processes-refused';
-import { PARTIAL_AGAIN_MS, readsInTime } from '@/shared/lib/work-status/late-read';
+import { PARTIAL_AGAIN_MS, createJudge } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats Git's worktree records right after a change; a change shows within one interval plus one read. */
 export const WATCH_INTERVAL_MS = 1000;
@@ -51,10 +51,10 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     let wait = WATCH_INTERVAL_MS;
     /** When to read again though the digest stands still. */
     let dueAtMs: number | null = null;
-    /** Whether the last read was late: until `dueAtMs` not even a moved digest starts another. */
+    /** Whether the last read was late or failed: until `dueAtMs` not even a moved digest starts another. */
     let isResting = false;
 
-    const inTime = readsInTime();
+    const judge = createJudge(WATCH_INTERVAL_MS);
 
     const fingerprintOf = async (root: string) => {
       const digest = await readWorkStatusFingerprint(root);
@@ -64,9 +64,12 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     /** The digest is taken before the read, so a change during the read shows on the next tick. */
     const load = async () => {
       let digest = await fingerprintOf(watchRoot);
-      const reply = inTime(await readWorkStatus(repositoryPath));
+      const reply = judge(await readWorkStatus(repositoryPath));
       if (cancelled) return;
       if (reply.kind === 'failed') {
+        fingerprint = digest;
+        dueAtMs = Date.now() + REFUSED_AGAIN_MS;
+        isResting = true;
         setRead({ path: repositoryPath, attempt, snapshot: null, failure: 'failed', readAtMs: Date.now() });
         return;
       }
