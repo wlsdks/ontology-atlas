@@ -23,7 +23,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, HEADER_CONTROL, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { StartStage, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -31,6 +31,7 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 import {
   ORGANIZATION_TURN_SILENCE_MS,
   OrganizationAgentDock,
+  OrganizationConversationDoor,
   organizationKeepKey,
   type OrganizationRequestKind,
   type OrganizationTurnWrite,
@@ -461,10 +462,11 @@ export function DeliverablesPage() {
         <PageHeaderBar
           frame="page"
           title={t('deliverables.title')}
+          door={dockReady ? <OrganizationConversationDoor agent={agent} onClose={closeDock} /> : null}
           actions={hasRows ? (
             agentMissing ? (
               // Who writes is missing, so the press that would write becomes the way to connect it.
-              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), 'gap-2')}>
+              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), HEADER_CONTROL)}>
                 <Plug size={ICON_SIZE.sm} aria-hidden />
                 {t('start.connect')}
               </Link>
@@ -582,6 +584,7 @@ export function DeliverablesPage() {
           vaultRoot={rootPath}
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
+          onTurnActivityChange={agent.setActivity}
           sentSources={[]}
           turnSilenceLimitMs={running ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           onClose={closeDock}

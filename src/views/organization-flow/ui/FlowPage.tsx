@@ -16,7 +16,7 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
-import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
+import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
@@ -124,7 +124,11 @@ export function FlowPage() {
         data-flow-process={state === 'ready' ? process?.slug : undefined}
         className="relative flex min-h-0 min-w-0 flex-1 flex-col text-[color:var(--color-text-primary)]"
       >
-        <PageHeaderBar frame="page" title={tRail('flow')} />
+        <PageHeaderBar
+          frame="page"
+          title={tRail('flow')}
+          door={dockShown ? <OrganizationConversationDoor agent={find.agent} onClose={find.dock.onClose} /> : null}
+        />
         <div className="relative flex min-h-0 min-w-0 flex-1">
         {state === 'loading' ? (
           <div className="flex flex-1 items-center justify-center">
@@ -218,6 +222,7 @@ export function FlowPage() {
           vaultRoot={rootPath}
           mcpServers={find.agent.mcpServers}
           openingRequest={find.agent.openingRequest}
+          onTurnActivityChange={find.agent.setActivity}
           {...find.dock}
           // A find this screen sent reads several sources and writes in one answer, quiet meanwhile.
           turnSilenceLimitMs={find.finding ? ORGANIZATION_TURN_SILENCE_MS : undefined}

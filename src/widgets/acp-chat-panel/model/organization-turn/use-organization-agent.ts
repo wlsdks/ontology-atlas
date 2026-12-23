@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import type { AcpTurnActivity } from '@/features/acp-session';
 import { keptPanels } from '../kept-panels';
 import { nextRequestNonce } from '../request-nonce';
 import { useRequestGivenBack } from '../left-request';
@@ -27,6 +28,7 @@ export interface OrganizationOpeningRequest {
 export function useOrganizationAgent(vaultRoot: string | null) {
   const { route, runtime, runtimes, setRuntimeId, mcpServers } = useVaultAgentRuntime(vaultRoot);
   const [open, setOpen] = useState(false);
+  const [activity, setActivity] = useState<AcpTurnActivity | null>(null);
   const [request, setRequest] = useState<(OrganizationOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, shown: string, kind: OrganizationRequestKind = 'read-sources') => {
@@ -57,5 +59,5 @@ export function useOrganizationAgent(vaultRoot: string | null) {
     request: openingRequest,
     nameOf: (asked) => asked.shown,
   });
-  return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, openingRequest, start, withdraw, goesOn };
+  return { route, runtime, runtimes, setRuntimeId, mcpServers, open, setOpen, activity, setActivity, openingRequest, start, withdraw, goesOn };
 }

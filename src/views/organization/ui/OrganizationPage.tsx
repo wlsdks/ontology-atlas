@@ -47,6 +47,7 @@ import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared
 import {
   ORGANIZATION_TURN_SILENCE_MS,
   OrganizationAgentDock,
+  OrganizationConversationDoor,
   organizationDocumentSlug,
   organizationDocumentWritten,
   organizationKeepKey,
@@ -684,6 +685,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         <PageHeaderBar
           frame="page"
           title={t('title')}
+          door={dockReady ? <OrganizationConversationDoor agent={agent} onClose={closeDock} /> : null}
           tabsTestId="organization-view-switch-slot"
           tabs={hasRows && rootPath ? (
             <SegmentedControl<OrganizationView>
@@ -959,6 +961,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           vaultRoot={rootPath}
           mcpServers={agent.mcpServers}
           openingRequest={agent.openingRequest}
+          onTurnActivityChange={agent.setActivity}
           sentSources={sentSources}
           onClose={closeDock}
           autoDecide={autoDecide}

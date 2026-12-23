@@ -389,6 +389,10 @@
     "again": "If it keeps failing, press \"New chat\" below.",
     "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it."
   },
+  "conversationDoor": {
+    "open": "Conversation",
+    "runningLabel": "Open the conversation. {agent} is still working: {phase}."
+  },
   "notice": {
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",

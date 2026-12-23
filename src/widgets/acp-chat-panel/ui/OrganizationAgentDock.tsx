@@ -25,6 +25,7 @@ export function OrganizationAgentDock({
   autoDecide,
   onTurnStarted,
   onOpeningRequestUnsent,
+  onTurnActivityChange,
   onTurnWorkChange,
   onTerminalToolObservation,
   turnSilenceLimitMs,
@@ -49,6 +50,7 @@ export function OrganizationAgentDock({
   autoDecide: AcpChatPanelProps['autoDecide'];
   onTurnStarted: AcpChatPanelProps['onTurnStarted'];
   onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
+  onTurnActivityChange: AcpChatPanelProps['onTurnActivityChange'];
   onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
   onTerminalToolObservation: AcpChatPanelProps['onTerminalToolObservation'];
   /** Set while a turn this screen sent runs; the conversation's own rule otherwise. */
@@ -87,6 +89,7 @@ export function OrganizationAgentDock({
             autoDecide={autoDecide}
             onTurnStarted={onTurnStarted}
             onOpeningRequestUnsent={onOpeningRequestUnsent}
+            onTurnActivityChange={onTurnActivityChange}
             onTurnWorkChange={onTurnWorkChange}
             onTerminalToolObservation={onTerminalToolObservation}
             turnSilenceLimitMs={turnSilenceLimitMs}

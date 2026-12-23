@@ -37,7 +37,7 @@ async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
   await expect.poll(() => sent(page, harness, "session/prompt")).toBe(before + 1);
 }
 
-/** Opens the screen's conversation the only way there is, its button, and lets that request end. */
+/** Opens the screen's conversation by the action that sends a request, and lets that request end. */
 async function openConversation(page: Page, harness: LibraryWorkHarness, press: (page: Page) => Promise<void>) {
   await press(page);
   await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
@@ -85,6 +85,46 @@ for (const [name, screen, elsewhere, press] of [
     await expect(card(page)).toHaveCount(0);
   });
 }
+
+const door = (page: Page) => page.getByTestId("organization-open-conversation");
+
+test("the conversation opens again from its button on each of the four screens, at its answer, and sends nothing", async ({ page }) => {
+  // An idle conversation closes with its screen; the next one asks the agent to tell it again.
+  const harness = await openWithAgent(page, OVERVIEW, {}, undefined, { listsConversations: true });
+  await openConversation(page, harness, readSources);
+  await expect(door(page)).toHaveAttribute("aria-expanded", "true");
+  await door(page).click();
+  await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
+
+  for (const screen of ["organization", "measures", "flow", "deliverables"]) {
+    if (screen !== "organization") await go(page, screen);
+    for (const press of ["first", "second"]) {
+      await expect(door(page), `${screen}, before the ${press} press`).toHaveAttribute("aria-expanded", "false");
+      await door(page).click();
+      await expect(chat(page).getByText("Line 30 of what the sources say."), `${screen}, ${press} press`).toBeInViewport();
+      await door(page).click();
+      await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
+    }
+  }
+  expect(await sent(page, harness, "session/prompt"), "opening a conversation asks the agent nothing").toBe(1);
+});
+
+test("a turn started on one screen marks the button on another until it ends", async ({ page }) => {
+  const harness = await openWithAgent(page, OVERVIEW);
+  await readSources(page);
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await expect(door(page), "an open dock shows the turn itself").not.toHaveAttribute("data-agent-running", "true");
+  const width = (await door(page).boundingBox())!.width;
+
+  await go(page, "flow");
+  await expect(door(page)).toHaveAttribute("data-agent-running", "true");
+  await expect(door(page)).toHaveAccessibleName(/is still working/);
+  expect((await door(page).boundingBox())!.width, "the dot takes the icon's place").toBe(width);
+  await harness.answer(page, ANSWER);
+  await expect(door(page)).not.toHaveAttribute("data-agent-running", "true");
+  await door(page).click();
+  await expect(chat(page).getByText(ANSWER)).toBeInViewport();
+});
 
 test("a reader who left the end of the conversation comes back to the line they were on", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW);
