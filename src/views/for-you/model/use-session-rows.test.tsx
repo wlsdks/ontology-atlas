@@ -32,6 +32,17 @@ it('says the sessions were not read while the board is late, and shows who waits
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session', worktree: expect.anything() }] });
 });
 
+it.each([
+  ['the read failed', () => native.readWorkStatus.mockRejectedValue(new Error('atlas-defect'))],
+  ['the folder is unreadable', () => native.readWorkStatus.mockResolvedValue({ status: 'unreadable' })],
+  ['Git refused the folder', () => native.readWorkStatus.mockResolvedValue({ status: 'git-refused' })],
+])('says the sessions were not read, not that none waits, when %s', async (_why, answer) => {
+  answer();
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
+});
+
 it('says the sessions were not read, not that none waits, while the system refuses its processes', async () => {
   native.readWorkStatus.mockResolvedValue({ ...BOARD, agentProcessesRead: { kind: 'unknown', why: 'refused' } });
   native.readAgentSessions.mockResolvedValueOnce({ status: 'refused', readSerial: 0 });
