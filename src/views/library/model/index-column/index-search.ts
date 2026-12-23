@@ -24,9 +24,11 @@ export function sourcesMatching(
   indexedPaths: ReadonlySet<string> | null,
 ): readonly LibrarySourceRow[] {
   if (!needle) return sources;
+  // A file put into `sources/` by hand keeps the decomposed Hangul macOS gave its name.
+  const composed = needle.normalize("NFC");
   return sources.filter(
     (row) =>
-      row.path.toLowerCase().includes(needle) ||
+      row.path.normalize("NFC").toLowerCase().includes(composed) ||
       search.hits.has(row.path) ||
       (indexedPaths?.has(row.path) ?? false) ||
       (search.phase === "reading" && !isIndexedSource(row.path) && !search.read.has(row.path)),
