@@ -21,7 +21,7 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
-import { StartStage } from '@/widgets/organization-claim';
+import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { findMeasuresPlace } from '../model/find-arrival';
@@ -165,6 +165,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
       onPress={() => void find.press()}
     />
   ) : null;
+  const unreadNote = <FolderUnreadFilesNote rootPath={organizationFolder && !vaultLoading ? rootPath : null} folderStamp={vault.manifest} />;
   const arrivalLine = find.arrival && !find.finding ? <FindArrivalLine arrival={find.arrival} /> : null;
 
   return (
@@ -205,14 +206,17 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               action={<OpenVaultCta testId="measures-open-vault" />}
             />
           ) : state === 'no-goal' ? (
-            <StartStage
-              testId="measures-no-goal"
-              art={() => <MeasuresArtwork />}
-              title={t('measures.noGoalTitle')}
-              rootPath={rootPath}
-              agentMissing={find.agent.route === 'unavailable'}
-              kind="goal"
-            />
+            <>
+              {unreadNote}
+              <StartStage
+                testId="measures-no-goal"
+                art={() => <MeasuresArtwork />}
+                title={t('measures.noGoalTitle')}
+                rootPath={rootPath}
+                agentMissing={find.agent.route === 'unavailable'}
+                kind="goal"
+              />
+            </>
           ) : state === 'no-measure' && read.value ? (
             <FeatureStage
               data-testid="measures-no-measure"
@@ -246,6 +250,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
               action={findAction}
               note={(
                 <span className="flex flex-col items-center gap-2">
+                  {unreadNote}
                   {arrivalLine}
                   <span className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('transfer')}</span>
                 </span>
@@ -261,6 +266,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                   </p>
                 ) : null}
               </div>
+              {unreadNote}
               {arrivalLine}
               {read.staleAfterFailure ? (
                 <p data-testid="measures-kept" role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">

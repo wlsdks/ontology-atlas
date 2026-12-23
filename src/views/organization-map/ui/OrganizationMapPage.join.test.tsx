@@ -32,7 +32,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (orig
   nativeOrganizationMapFind: (query: string, documents: readonly OrganizationMapDocument[]) => Promise.resolve(documents.filter((document) => document.title.toLowerCase().includes(query))),
 }));
 vi.mock('../model/use-organization-map-read', async (original) => {
-  const value = { map: { documents: [LEAD, LEDGER, CLAIMS], links: [] }, details: new Map() };
+  const value = { map: { documents: [LEAD, LEDGER, CLAIMS], links: [] }, details: new Map(), problems: [] };
   const read = { value, failed: false, retry: () => undefined, reread: async () => undefined };
   return { ...(await original<object>()), useOrganizationMapRead: () => read };
 });

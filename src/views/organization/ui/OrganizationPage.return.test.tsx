@@ -108,3 +108,24 @@ it("rules an answer out and back as the app's own writes, so neither is announce
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(wroteAsApp).toEqual([true, true]));
 });
+
+it('names the file it could not read on the chart, and never calls work held by no one when its holder is that file', () => {
+  const lead = 'organization/roles/claims-lead';
+  const before = overview.problems;
+  overview.problems = [
+    { where: lead, code: 'unreadable', detail: 'the properties do not close' },
+    { where: 'organization/decisions/vendor-choice claim 1', code: 'target-missing', detail: lead },
+  ];
+  const first = visit({ view: 'chart' });
+  expect(screen.getByTestId('organization-unread-files').textContent).toContain('claims-lead.md');
+  const tray = (name: string) => screen.getByRole('group', { name }).textContent;
+  expect(tray('Held by no one')).not.toContain('Vendor choice');
+  expect(tray('Held by no one')).toContain('Ledger');
+  expect(tray("Holder's file could not be read")).toContain('Vendor choice');
+  first.unmount();
+  visit({ view: 'list' });
+  const line = screen.getByTestId('organization-set-aside').textContent;
+  expect(line).toContain('(1)');
+  expect(line).toContain('·');
+  overview.problems = before;
+});

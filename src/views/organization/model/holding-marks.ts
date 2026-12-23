@@ -30,3 +30,6 @@ export function holdingMarks(holds: readonly ChartHolding[]): HoldingMark[] {
   }
   return marks;
 }
+
+/** The relations that say who holds a document. */
+export const HOLDER_RELATIONS: ReadonlySet<string> = new Set(Object.values(RELATION_OF_HOLD));

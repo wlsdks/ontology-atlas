@@ -53,6 +53,12 @@
   "quoteUnchecked": "引用は未確認：このファイルはここでは読めません",
   "setAside": "記録{count}件を別にしました",
   "setAsideReason": "記録{count}件を別にしました：{reason}",
+  "setAsideReasonCount": "{reason}（{count}）",
+  "unread": {
+    "line": "{count}件のファイルを読み込めず、その内容がここに含まれていません：",
+    "more": "ほか{count}件",
+    "holder": "担当側のファイルを読み込めませんでした"
+  },
   "repair": "直してもらう",
   "stance": "{says, select, opposed_by {反対するところ} other {望むところ}}：{subject} · 話した人：{speaker}",
   "openQuestions": "未解決の質問",
@@ -74,6 +80,7 @@
     "endedUnknown": "なくなった・日付不明",
     "notPlaced": "所属の記録なし",
     "heldByNoOne": "持ち主なし",
+    "holderUnread": "担当側のファイルを読み込めませんでした",
     "holds": {
       "decides": "決めること",
       "owns": "持つシステム",

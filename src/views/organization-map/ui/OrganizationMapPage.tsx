@@ -8,6 +8,7 @@ import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { unreadFiles } from '@/shared/lib/organization/unread-files';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import type { Basis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -17,7 +18,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OrganizationMap, TypeGlyphSvg, wayCardSide, type CaptionWords, type MapPicking, type MapPosition, type MapWays, type OrganizationMapControls, type OrganizationMapDocument, type OrganizationMapDocumentType, type WayCardSide } from '@/widgets/organization-map';
 
 import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
-import { StartStage, takeHandRequest } from '@/widgets/organization-claim';
+import { StartStage, takeHandRequest, UnreadFilesNote } from '@/widgets/organization-claim';
 
 import { clearPlace } from '../model/clear-place';
 import { connectionsOf, documentsNaming } from '../model/document-panel';
@@ -464,6 +465,11 @@ export function OrganizationMapPage() {
           <div className="pointer-events-none absolute top-4 z-20 flex" style={{ right: rightCover + CARD_EDGE_PX }}>
             <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
+          {unreadFiles(read.value.problems).length > 0 && !wayCard ? (
+            <div className="pointer-events-none absolute top-14 z-10 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
+              <UnreadFilesNote problems={read.value.problems} className="pointer-events-auto max-w-[26rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2" />
+            </div>
+          ) : null}
           {wayAnswer && wayCard ? (
             <div
               data-testid="organization-map-way-dock"

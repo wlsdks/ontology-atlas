@@ -48,6 +48,7 @@ export function OrganizationChartView({
   rootPath,
   turnRunning,
   documents,
+  holderUnread,
   titleOf,
   relationLabel,
   answerLabel,
@@ -58,6 +59,8 @@ export function OrganizationChartView({
   rootPath: string;
   turnRunning: boolean;
   documents: ReadonlyMap<string, OverviewDocument>;
+  /** Documents whose holder's file could not be read: not held by no one, only not known here. */
+  holderUnread: ReadonlySet<string>;
   titleOf: (slug: string) => string;
   relationLabel: (says: string) => string;
   answerLabel: (says: string, answer: string) => string;
@@ -227,7 +230,10 @@ export function OrganizationChartView({
                     </div>
                   </div>
                 ) : <span aria-hidden />}
-                <HeldByNoOneTray holdings={chart.heldByNoOne} />
+                <div className="flex min-w-0 flex-col gap-4">
+                  <HeldByNoOneTray title={t('chart.heldByNoOne')} holdings={chart.heldByNoOne.filter((holding) => !holderUnread.has(holding.slug))} />
+                  <HeldByNoOneTray title={t('chart.holderUnread')} holdings={chart.heldByNoOne.filter((holding) => holderUnread.has(holding.slug))} />
+                </div>
               </div>
             ) : null}
             <ChartLineOverlay rootRef={floorRef} lines={light?.lines ?? NO_LINES} />

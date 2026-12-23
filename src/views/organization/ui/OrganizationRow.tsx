@@ -5,6 +5,7 @@ import type { OverviewDocument } from '@/shared/lib/vault-folder/native-vault/ta
 
 import { holderOf, standingAnswers } from '@/widgets/organization-claim';
 
+import { HOLDER_RELATIONS } from '../model/holding-marks';
 import type { ListRow } from '../model/organization-lists';
 import { todayStamp } from '../model/use-organization-overview';
 import { problemReasonKey } from './problem-reason';
@@ -36,8 +37,11 @@ export function OrganizationRow({
   documents,
   titleOf,
   relationLabel,
+  holderUnread,
 }: {
   row: ListRow;
+  /** Documents whose holder's file could not be read. */
+  holderUnread: ReadonlySet<string>;
   documents: ReadonlyMap<string, OverviewDocument>;
   titleOf: (slug: string) => string;
   relationLabel: (says: string) => string;
@@ -93,7 +97,7 @@ export function OrganizationRow({
           <span className="line-clamp-2 break-words">
             {row.lastAnswerEnded.length > 0
               ? t('paperNamesGone', { title: row.lastAnswerEnded.map(answerText).join(', ') })
-              : `${relationLabel(row.says)}: ${t('nobodySaid')}`}
+              : `${relationLabel(row.says)}: ${t(holderUnread.has(row.slug) && HOLDER_RELATIONS.has(row.says) ? 'unread.holder' : 'nobodySaid')}`}
           </span>
           <DocumentLine document={documents.get(row.slug)} fallback={row.slug} />
         </span>

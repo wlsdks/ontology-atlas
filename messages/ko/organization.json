@@ -53,6 +53,12 @@
   "quoteUnchecked": "인용 확인 못 함: 이 파일은 여기서 읽을 수 없어요",
   "setAside": "기록 {count}줄을 따로 뒀어요",
   "setAsideReason": "기록 {count}줄을 따로 뒀어요: {reason}",
+  "setAsideReasonCount": "{reason} ({count})",
+  "unread": {
+    "line": "파일 {count}개를 읽지 못해서 그 내용이 여기 빠져 있어요:",
+    "more": "외 {count}개",
+    "holder": "맡은 쪽의 파일을 읽지 못했어요"
+  },
   "repair": "고치게 하기",
   "stance": "{says, select, opposed_by {반대하는 곳} other {원하는 곳}} {subject} · 말한 사람 {speaker}",
   "openQuestions": "열린 질문",
@@ -74,6 +80,7 @@
     "endedUnknown": "없어짐 · 날짜 모름",
     "notPlaced": "소속 기록 없음",
     "heldByNoOne": "주인 없음",
+    "holderUnread": "맡은 쪽의 파일을 읽지 못했어요",
     "holds": {
       "decides": "정하는 결정",
       "owns": "가진 시스템",

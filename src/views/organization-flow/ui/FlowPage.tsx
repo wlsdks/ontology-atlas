@@ -15,7 +15,7 @@ import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents'
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { StartStage } from '@/widgets/organization-claim';
+import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
 import { DiffersMark, TypeGlyphSvg } from '@/widgets/organization-map';
 import { amountText, useMeasureFormat, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
@@ -110,6 +110,7 @@ export function FlowPage() {
   const transfer = find.dockReady ? (
     <p id={TRANSFER_ID} data-testid="flow-find-transfer" className="max-w-[26rem] text-label leading-label text-[color:var(--color-text-tertiary)]">{t('flow.transferAction', { action: t('flow.find') })} {t('transfer')}</p>
   ) : null;
+  const unreadNote = <FolderUnreadFilesNote rootPath={organizationFolder && !vaultLoading ? rootPath : null} folderStamp={vault.manifest} />;
   const arrivalLine = arrival ? <FindFlowArrivalLine arrival={arrival} /> : null;
 
   return (
@@ -173,6 +174,7 @@ export function FlowPage() {
                   </div>
                 )}
                 arrivalLine={arrivalLine}
+                unreadNote={unreadNote}
                 tMeasures={tMeasures}
               />
             ) : (
@@ -184,17 +186,20 @@ export function FlowPage() {
                     title={t('flow.emptyTitle')}
                     body={t('flow.emptyBody')}
                     action={findAction(flow.withoutSteps[0], 'stage', 'flow-find-stage')}
-                    note={<span className="flex flex-col items-center gap-2">{arrivalLine}{transfer}</span>}
+                    note={<span className="flex flex-col items-center gap-2">{unreadNote}{arrivalLine}{transfer}</span>}
                   />
                 ) : (
-                  <StartStage
-                    testId="flow-none"
-                    art={() => <FlowArtwork />}
-                    title={t('flow.emptyTitle')}
-                    rootPath={rootPath}
-                    agentMissing={find.agent.route === 'unavailable'}
-                    kind="work"
-                  />
+                  <div className="flex min-w-0 flex-col items-center gap-4">
+                    <StartStage
+                      testId="flow-none"
+                      art={() => <FlowArtwork />}
+                      title={t('flow.emptyTitle')}
+                      rootPath={rootPath}
+                      agentMissing={find.agent.route === 'unavailable'}
+                      kind="work"
+                    />
+                    {unreadNote}
+                  </div>
                 )}
               </div>
             )}
@@ -230,7 +235,7 @@ const rowGlyph = (type: unknown): 'unit' | 'role' | null => (type === 'unit' || 
 const playedArrivals = new Set<string>();
 
 /** One process: its name and facts floating at the top left, the drawing, the key, and the pressed step's panel. */
-function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure, header, arrivalLine, tMeasures }: {
+function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure, header, arrivalLine, unreadNote, tMeasures }: {
   flow: ProcessFlow;
   rootPath: string | null;
   manifestDocs: ReadonlyArray<{ slug: string; frontmatter?: Record<string, unknown> | null }> | null;
@@ -238,6 +243,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   staleAfterFailure: boolean;
   header: ReactNode;
   arrivalLine: ReactNode;
+  unreadNote: ReactNode;
   tMeasures: MeasuresTranslate;
 }) {
   const t = useTranslations('organization');
@@ -407,6 +413,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
               ))}
             </p>
           ) : null}
+          {unreadNote}
           {arrivalLine}
           {staleAfterFailure ? <p role="status" className="text-label leading-label text-[color:var(--color-text-tertiary)]">{t('readFailed')}</p> : null}
         </div>

@@ -19,6 +19,10 @@ describe('whatToAsk', () => {
       relationLabel: (says) => (says === 'owned_by' ? 'Who owns it' : says),
       nobodySaid: 'Nobody has said',
       nobodyNamed: 'Nobody named',
+      holderUnread: 'File not read',
     })).toBe('## Claims lead\n\n- [ ] Refunds: Who signs above 900?\n\n## Nobody named\n\n- [ ] Ledger: Who owns it: Nobody has said');
+    // The owner's own file could not be read: nobody having said is not what the folder shows.
+    const unread = { ...folder, problems: [{ where: 'organization/roles/lead', code: 'unreadable', detail: '' }, { where: 'organization/systems/ledger claim 1', code: 'target-missing', detail: 'organization/roles/lead' }] };
+    expect(whatToAsk(unread, { titleOf: String, relationLabel: String, nobodySaid: 'Nobody has said', nobodyNamed: 'Nobody named', holderUnread: 'File not read' })).toContain('organization/systems/ledger: owned_by: File not read');
   });
 });

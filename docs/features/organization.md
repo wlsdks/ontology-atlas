@@ -1013,6 +1013,17 @@ through. A write under `sources/`, in any folder, never applies without a
 card: a forged source would make any quote found. The read-the-sources turn
 adds one rule of its own: any other write inside the folder is refused.
 
+**A file that cannot be read.** A document whose text cannot be read, or that
+names no type, is left out whole. Every screen that draws a conclusion from the
+folder (the chart, the meeting, Today, Map, Flow, Measures and Deliverables)
+then names those files in one line, each opening as a document
+(`UnreadFilesNote`; `unreadFiles` in `shared/lib/organization/unread-files.ts`).
+Work whose holder is such a file is not called held by no one: the chart puts
+it in a tray of its own (Holder's file could not be read), the findings leave
+it out of that section, and the list and Copy what to ask say the holder's file
+could not be read instead of Nobody has said. The list's set-aside line counts
+each reason apart, the most frequent first.
+
 **At the read.** The overview sets aside every claim with a problem and never
 counts it. When a read-the-sources turn ends completed and the overview's
 problems name documents under `organization/`, the page sends one repair turn

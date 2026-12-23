@@ -5,6 +5,7 @@ import {
   nativeOrganizationOverview,
   type OrganizationMap,
   type OrganizationMapHeldPosition,
+  type OrganizationProblem,
   type OverviewDocument,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -38,9 +39,11 @@ export interface OrganizationMapRead {
   map: OrganizationMap;
   /** Each document's detail, for the panel. */
   details: ReadonlyMap<string, OverviewDocument>;
+  /** What the folder's reading set aside, so the map can say which files it could not draw. */
+  problems: readonly OrganizationProblem[];
 }
 
-const NOTHING: OrganizationMapRead = { map: { documents: [], links: [], extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } }, details: new Map() };
+const NOTHING: OrganizationMapRead = { map: { documents: [], links: [], extent: { minX: 0, minY: 0, maxX: 0, maxY: 0 } }, details: new Map(), problems: [] };
 
 async function readFolder(rootPath: string): Promise<OrganizationMapRead | null> {
   try {
@@ -50,7 +53,7 @@ async function readFolder(rootPath: string): Promise<OrganizationMapRead | null>
       nativeOrganizationOverview(rootPath, today),
     ]);
     if (!map) return NOTHING;
-    return { map, details: new Map((overview?.documents ?? []).map((document) => [document.slug, document])) };
+    return { map, details: new Map((overview?.documents ?? []).map((document) => [document.slug, document])), problems: overview?.problems ?? [] };
   } catch {
     return null;
   }

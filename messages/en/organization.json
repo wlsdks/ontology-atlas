@@ -53,6 +53,12 @@
   "quoteUnchecked": "Quote not checked: this file cannot be read here",
   "setAside": "{count} claims are set aside",
   "setAsideReason": "{count} claims are set aside: {reason}",
+  "setAsideReasonCount": "{reason} ({count})",
+  "unread": {
+    "line": "{count, plural, one {# file could not be read, so what it says is missing here:} other {# files could not be read, so what they say is missing here:}}",
+    "more": "and {count} more",
+    "holder": "Its holder's file could not be read"
+  },
   "repair": "Have them corrected",
   "stance": "{says, select, opposed_by {Opposed by} other {Wanted by}} {subject} · said by {speaker}",
   "openQuestions": "Open questions",
@@ -74,6 +80,7 @@
     "endedUnknown": "Ended, date unknown",
     "notPlaced": "Not placed",
     "heldByNoOne": "Held by no one",
+    "holderUnread": "Holder's file could not be read",
     "holds": {
       "decides": "Decides",
       "owns": "Owns",

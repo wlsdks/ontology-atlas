@@ -38,7 +38,7 @@ vi.mock('@/widgets/acp-chat-panel', async (original) => ({ ...(await original<ty
 vi.mock('../../model/use-organization-folder-open', () => ({ useOrganizationFolderOpen: () => 'organization' }));
 vi.mock('../../model/use-organization-overview', () => ({
   todayStamp: () => '2026-11-25',
-  useOrganizationOverview: () => ({ overview: { documents: [{ slug: 'organization/roles/a', relations: [] }] }, failed: false, readNow: async () => null }),
+  useOrganizationOverview: () => ({ overview: { documents: [{ slug: 'organization/roles/a', relations: [] }], problems: [] }, failed: false, readNow: async () => null }),
 }));
 vi.mock('../../model/use-organization-report', () => ({ useOrganizationReport: () => ({ report: null, failed: false, readNow: async () => null }) }));
 const read = vi.hoisted(() => ({ current: null as unknown }));

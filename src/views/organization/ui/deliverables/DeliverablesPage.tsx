@@ -25,7 +25,7 @@ import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tau
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
-import { StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import {
@@ -55,6 +55,7 @@ import {
 } from '../../model/deliverables/deliverable-text';
 import { useDeliverables } from '../../model/deliverables/use-deliverables';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -149,6 +150,11 @@ export function DeliverablesPage() {
     organizationFolder && selection.kind === 'report' && !failed,
     running,
   );
+  // Nobody standing as a holder is no finding while the holder's own file could not be read.
+  const shownReport = useMemo(() => {
+    const unread = holderUnread(overview?.problems ?? []);
+    return report && unread.size > 0 ? { ...report, heldByNoOne: report.heldByNoOne.filter((holding) => !unread.has(holding.slug)) } : report;
+  }, [overview, report]);
   const pageScroll = useKeptScroll(rootPath && `${rootPath}:deliverables:${selection.kind === 'report' ? 'report' : selection.path}`);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
@@ -488,6 +494,7 @@ export function DeliverablesPage() {
             />
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
+              {overview ? <UnreadFilesNote problems={overview.problems} /> : null}
               {blockedReason && !running && listRead.state === 'read' ? (
                 agentConnecting ? (
                   <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
@@ -519,7 +526,7 @@ export function DeliverablesPage() {
                 <div className="min-w-0">
                   {selection.kind === 'report' ? (
                     <OrganizationReport
-                      report={report}
+                      report={shownReport}
                       failed={reportFailed}
                       readNow={readReportNow}
                       relationLabel={relationLabel}

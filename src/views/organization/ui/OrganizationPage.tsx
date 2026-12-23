@@ -58,7 +58,7 @@ import {
   type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
-import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, WaitingSourceRows } from '@/widgets/organization-claim';
+import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, UnreadFilesNote, WaitingSourceRows } from '@/widgets/organization-claim';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 import { buildReadSourcesRequest, sourcesToSend } from '../lib/read-sources-request';
@@ -80,6 +80,7 @@ import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } 
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { holderUnread } from '@/shared/lib/organization/unread-files';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
@@ -95,7 +96,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
-import { problemReasonKey } from './problem-reason';
+import { problemReasonCounts, problemReasonKey } from './problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -512,6 +513,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     return organizationTurnScope(request, rootPath);
   }, [quietWrite, rootPath]);
 
+  const unreadHolders = useMemo(() => holderUnread(overview?.problems ?? []), [overview]);
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
@@ -521,7 +523,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const copyAsk = async () => {
     if (!overview) return;
-    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed') });
+    const text = whatToAsk(overview, { titleOf, relationLabel, nobodySaid: t('nobodySaid'), nobodyNamed: t('nobodyNamed'), holderUnread: t('unread.holder') });
     if (await copyText(text)) toast.show(t('copied'), 'info');
   };
 
@@ -649,8 +651,13 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       {t('addSources')}
     </Button>
   );
+  const unreadNote = overview ? <UnreadFilesNote problems={overview.problems} className="pb-4" /> : null;
   const listCount = counts && overview ? selectionCount(counts, selection, overview.documents.length, overview.problems.length) : 0;
-  const firstProblem = overview?.problems[0];
+  const setAsideReasons = problemReasonCounts(overview?.problems ?? []);
+  const setAsideWords = setAsideReasons.map(({ code, count }) => {
+    const reason = t(problemReasonKey(code), { key: code.split(':')[1] ?? '' });
+    return setAsideReasons.length === 1 ? reason : t('setAsideReasonCount', { reason, count });
+  }).join(' · ');
 
   return (
     <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
@@ -779,6 +786,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               />
             </>
           ) : meetingShown && rootPath ? (
+            <>
+            {unreadNote}
             <OrganizationMeeting
               rootPath={rootPath}
               room={room}
@@ -792,12 +801,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               onOpenLine={openBriefLine}
               noSeatsAction={toSend.length > 0 ? readButton('organization-meeting-read-sources', 'lg') : addButton('organization-meeting-add-sources', 'lg')}
             />
+            </>
           ) : chartShown && rootPath ? (
             chart ? (
+              <>
+              {unreadNote}
               <OrganizationChartView
                 key={rootPath}
                 chart={chart}
                 rootPath={rootPath}
+                holderUnread={unreadHolders}
                 turnRunning={running}
                 documents={documents}
                 titleOf={titleOf}
@@ -822,6 +835,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   ) : null;
                 }}
               />
+              </>
             ) : chartFailed ? (
               <FeatureStage
                 data-testid="organization-chart-failed"
@@ -862,7 +876,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                   {afterTurnParts(shownDifference).map((part) => t(`afterTurnPart.${part}`, { count: shownDifference[part] })).join(' · ')}
                 </p>
               ) : null}
-              {firstProblem ? (
+              {overview.problems.length > 0 ? (
                 <div data-testid="organization-problems-line" className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <button
                     type="button"
@@ -874,7 +888,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                       selection === 'problems' ? 'text-[color:var(--color-text-primary)] underline' : 'text-[color:var(--color-text-tertiary)]',
                     )}
                   >
-                    {t('setAsideReason', { count: overview.problems.length, reason: t(problemReasonKey(firstProblem.code), { key: firstProblem.code.split(':')[1] ?? '' }) })}
+                    {t('setAsideReason', { count: overview.problems.length, reason: setAsideWords })}
                   </button>
                   {repairable.length > 0 ? (
                     <Button
@@ -903,7 +917,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     onSelect={selectRow}
                     renderHeading={renderHeading}
                     headingLabel={headingLabel}
-                    renderRow={(row) => <OrganizationRow row={row} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
+                    renderRow={(row) => <OrganizationRow row={row} holderUnread={unreadHolders} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
                   />
                 </div>
                 <div ref={detailScroll} className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
