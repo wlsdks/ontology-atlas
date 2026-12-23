@@ -423,55 +423,57 @@ describe("a branch and its remote", () => {
 describe("the bar and the files", () => {
   const MERGING = recordedChanges.find((each) => each.state === "merge")!.answer!;
   const EVERY = recordedChanges.find((each) => each.state === "every kind")!.answer! as unknown as { rows: Array<{ path: string; noTick: string | null; leftOut: string | null }> };
-  const takesAMoment = (ms: number) => act(async () => void (await new Promise((resolve) => setTimeout(resolve, ms))));
   const comeBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
   /** Stands for the rows: jsdom has no height, so none of them is drawn. */
   const listHeight = () => screen.getByTestId("git-files").style.height;
   const barSays = () => screen.getByTestId("git-bar-facts").textContent!.includes(koMessages.atlasGit.merge.title);
 
-  /** Git in the middle of a merge, until `ends` is called as a terminal would. The files take longer to read. */
+  const says = () => `bar ${barSays() ? "merges" : "done"}, list ${screen.queryByTestId("git-stopped") ? "merges" : "done"}`;
+
+  /** Git in the middle of a merge, until `ends` as in a terminal. From then on an answer waits for its `release`. */
   function mergeOutside() {
     let isOver = false;
-    const answers = async (ms: number, during: unknown, after: unknown) => {
-      const answer = isOver ? after : during;
-      if (isOver) await new Promise((resolve) => setTimeout(resolve, ms));
-      return answer;
-    };
+    const waiting: Record<string, Array<() => void>> = { git_status: [], git_repository_changes: [] };
+    const answers = (command: string, during: unknown, after: unknown) => () =>
+      isOver ? new Promise((resolve) => waiting[command]!.push(() => resolve(after))) : during;
     answerWith({
-      git_status: () => answers(10, { ...TRACKING, operation: "merge" }, { ...TRACKING, headHash: "b" }),
-      git_repository_changes: () => answers(60, MERGING, { ...CHANGES, head: "b" }),
+      git_status: answers("git_status", { ...TRACKING, operation: "merge" }, { ...TRACKING, headHash: "b" }),
+      git_repository_changes: answers("git_repository_changes", MERGING, { ...CHANGES, head: "b" }),
       git_stopped: stoppedFixture.find((each) => (each.answer as { operation?: string } | null)?.operation === "merge")!.answer,
     });
-    return () => void (isOver = true);
-  }
-  /** Each pair of what the bar and the list said, once, until both are done with the merge. */
-  async function pairsSeen(start: () => unknown) {
-    const seen = new Set<string>();
-    const look = () => void seen.add(`bar ${barSays() ? "merges" : "done"}, list ${screen.queryByTestId("git-stopped") ? "merges" : "done"}`);
-    look();
-    start();
-    await waitFor(() => {
-      look();
-      expect([...seen]).toContain("bar done, list done");
-    }, { interval: 3 });
-    return [...seen];
+    return {
+      ends: () => void (isOver = true),
+      release: (command: string) => act(async () => waiting[command]!.splice(0).forEach((answer) => answer())),
+    };
   }
 
-  it("leave a merge that ended in a terminal at once, when the window comes back", async () => {
-    const ends = mergeOutside();
+  it.each([
+    ["git_status", "git_repository_changes"],
+    ["git_repository_changes", "git_status"],
+  ])("leave a merge that ended in a terminal at once, when the window comes back and %s is read first", async (first, second) => {
+    const { ends, release } = mergeOutside();
     await openPage();
     await screen.findByTestId("git-stopped");
-    expect(await pairsSeen(() => (ends(), window.dispatchEvent(new Event("focus"))))).toEqual(["bar merges, list merges", "bar done, list done"]);
+    ends();
+    await comeBack();
+    await release(first);
+    expect(says()).toBe("bar merges, list merges");
+    await release(second);
+    expect(says()).toBe("bar done, list done");
   });
 
   it("leave it at once when the page is opened again", async () => {
-    const ends = mergeOutside();
+    const { ends, release } = mergeOutside();
     const first = await openPage();
     await screen.findByTestId("git-stopped");
     first.unmount();
     ends();
     await openPage();
-    expect(await pairsSeen(() => {})).toEqual(["bar merges, list merges", "bar done, list done"]);
+    await screen.findByTestId("git-stopped");
+    await release("git_status");
+    expect(says()).toBe("bar merges, list merges");
+    await release("git_repository_changes");
+    expect(says()).toBe("bar done, list done");
   });
 
   it("stay as they are under a pointer on the list, and move together when it leaves", async () => {
@@ -486,8 +488,9 @@ describe("the bar and the files", () => {
     list.dispatchEvent(new Event("pointerenter"));
     const shown = [await facts(), listHeight()];
     head = "b";
+    const reads = called("git_repository_changes").length;
     await comeBack();
-    await takesAMoment(30);
+    expect(called("git_repository_changes").length).toBeGreaterThan(reads);
     expect([await facts(), listHeight()]).toEqual(shown);
     await act(async () => void list.dispatchEvent(new Event("pointerleave")));
     await waitFor(() => expect(listHeight()).not.toBe(shown[1]));
@@ -532,7 +535,8 @@ describe("the bar and the files", () => {
     await waitFor(() => expect(screen.getByTestId("git-branch")).toHaveTextContent("second"));
     const before = called("git_status").length;
     await act(async () => answerPush({ pushed: true, upstreamSet: true, message: null, guidance: null }));
-    await takesAMoment(30);
+    // The bar is free for the next press once the act is over.
+    await waitFor(() => expect(screen.getByTestId("git-fetch")).not.toHaveAttribute("aria-disabled"));
     expect(screen.getByTestId("git-branch")).toHaveTextContent("second");
     expect(called("git_status")).toHaveLength(before);
   });
