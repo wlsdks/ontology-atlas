@@ -183,7 +183,7 @@
     "agentValue": "그래프 검사 {count}개",
     "agentBody": "Claude Code, Codex, Cursor가 쓰기 전에 같은 그래프 검사를 실행해요.",
     "agentChip": "쓰기 전에 읽음",
-    "agentCta": "검증",
+    "agentCta": "지도 열기",
     "agentCopyGate": "그래프 검사 복사",
     "agentCopyGateAriaLabel": "온톨로지 문서 그래프 검사 명령 복사",
     "agentCopyGateSuccess": "그래프 검사 명령을 복사했어요.",
