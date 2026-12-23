@@ -14,9 +14,10 @@ const native = vi.hoisted(() => ({
   nativeOrganizationAddDocument: vi.fn(),
   nativeOrganizationAddRelation: vi.fn(),
   nativeOrganizationUndoHandWrite: vi.fn(),
+  nativeOrganizationAskRuleOut: vi.fn(),
   nativeOrganizationRuleOut: vi.fn(),
   nativeOrganizationRestore: vi.fn(),
-  organizationErrorCode: (error: unknown) => (String(error).startsWith('organization-ruling-refused') ? 'organization-ruling-refused' : null),
+  organizationErrorCode: (error: unknown) => ['organization-ruling-refused', 'organization-file-changed'].find((code) => String(error).startsWith(code)) ?? null,
 }));
 const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void }; metadata?: { description?: string } }>);
 const marked = vi.hoisted(() => [] as string[]);
@@ -388,7 +389,8 @@ describe('the last hand write belongs to its folder and its receipt', () => {
 
 describe('an answer that is not so', () => {
   const ANSWER = { slug: 'organization/roles/agent', says: 'reports_to', answer: 'organization/roles/lead' };
-  const RULING = { claims: [2], on: '2026-12-23' };
+  const ASKED = { claims: ['id'], standsAgain: [] };
+  const RULING = { claims: ['id'], on: '2026-12-23' };
 
   it('is ruled out once for a double press, as the app own write of that document, and Undo restores exactly it', async () => {
     let own: boolean[] = [];
@@ -396,13 +398,13 @@ describe('an answer that is not so', () => {
       own = [wroteInApp('/folder', Date.now(), ANSWER.slug), wroteInApp('/folder', Date.now(), 'organization/roles/other')];
       return RULING;
     });
-    native.nativeOrganizationRestore.mockResolvedValue(1);
+    native.nativeOrganizationRestore.mockResolvedValue(undefined);
     const { reread, view } = hands();
     await act(async () => {
-      await Promise.all([view.result.current.ruleOut(ANSWER), view.result.current.ruleOut(ANSWER)]);
+      await Promise.all([view.result.current.ruleOut(ANSWER, ASKED), view.result.current.ruleOut(ANSWER, ASKED)]);
     });
     expect(native.nativeOrganizationRuleOut).toHaveBeenCalledTimes(1);
-    expect(native.nativeOrganizationRuleOut).toHaveBeenCalledWith('/folder', { ...ANSWER, today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(native.nativeOrganizationRuleOut).toHaveBeenCalledWith('/folder', { ...ANSWER, asked: ASKED, today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
     expect(own).toEqual([true, false]);
     expect(reread).toHaveBeenCalledTimes(1);
     expect(shown.at(-1)).toMatchObject({ message: 'Ruled out', action: { label: 'Undo' } });
@@ -418,10 +420,45 @@ describe('an answer that is not so', () => {
     native.nativeOrganizationRuleOut.mockRejectedValue('organization-ruling-refused: x');
     const { reread, view } = hands();
     await act(async () => {
-      expect(await view.result.current.ruleOut(ANSWER)).toBe(false);
+      expect(await view.result.current.ruleOut(ANSWER, ASKED)).toBe(false);
     });
     expect(shown).toEqual([expect.objectContaining({ message: 'That answer no longer stands. The folder was read again.', tone: 'error' })]);
     expect(reread).toHaveBeenCalledTimes(1);
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('is never written a second time by itself when the file changed since the question', async () => {
+    native.nativeOrganizationRuleOut.mockRejectedValueOnce('organization-file-changed: organization/roles/agent.md').mockResolvedValue(RULING);
+    const { reread, view } = hands();
+    await act(async () => {
+      expect(await view.result.current.ruleOut(ANSWER, ASKED)).toBe(false);
+    });
+    expect(native.nativeOrganizationRuleOut).toHaveBeenCalledTimes(1);
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([expect.objectContaining({ message: 'The file changed while you were deciding. It was read again; decide once more.', tone: 'error' })]);
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('is asked about with the claims shown, and other ones by now are told and read again', async () => {
+    native.nativeOrganizationAskRuleOut.mockResolvedValueOnce(ASKED).mockRejectedValueOnce('organization-file-changed: organization/roles/agent.md');
+    const { reread, view } = hands();
+    await act(async () => {
+      expect(await view.result.current.askRuleOut(ANSWER, ['id'])).toEqual(ASKED);
+      expect(reread).not.toHaveBeenCalled();
+      expect(await view.result.current.askRuleOut(ANSWER, ['id'])).toBeNull();
+    });
+    expect(native.nativeOrganizationAskRuleOut).toHaveBeenCalledWith('/folder', { ...ANSWER, shown: ['id'], today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveLength(1);
+  });
+
+  it('never says Undone when its Undo is refused, and gives that Undo up', async () => {
+    native.nativeOrganizationRuleOut.mockResolvedValue(RULING);
+    native.nativeOrganizationRestore.mockRejectedValue('organization-hand-changed-since: organization/roles/agent.md');
+    const { view } = hands();
+    await act(async () => { await view.result.current.ruleOut(ANSWER, ASKED); });
+    await act(async () => { shown.at(-1)!.action!.onClick(); });
+    expect(shown.map(({ message }) => message)).toEqual(['Ruled out', 'The file was changed since, so nothing was undone.']);
     expect(view.result.current.last).toBeNull();
   });
 });

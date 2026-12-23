@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 import type { FileLook } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
-import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { Basis, OverviewDocument, RuleOutAsk } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, CloseButton, controlClass, IconButton } from '@/shared/ui';
 import { InlineEditable } from '@/shared/ui/fields/inline-editable';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -16,7 +16,7 @@ import type { AnswerRef } from '../model/use-hand-writes';
 import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
 import { RemoveConfirm } from './RemoveConfirm';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
-import { documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
+import { claimIdsOf, documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
 
 /** A row that selects the document at a line's other end; its inset sits in the margin, so its text lines up with the text around it. */
 const NEIGHBOUR_ROW = cn(controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift' }), 'min-w-0 gap-3 text-[color:var(--color-text-primary)]');
@@ -50,7 +50,7 @@ export function DocumentPanel({
   onDescribe,
   writeBlocked = null,
   removal,
-  onRuleOut,
+  ruling,
   handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
@@ -81,8 +81,16 @@ export function DocumentPanel({
    * `look` reads the file when the question opens; `onRemove` removes only what that read held.
    */
   removal?: { namedBy: readonly { slug: string; title: string }[]; look: () => Promise<FileLook>; onRemove: (seen: Promise<FileLook>) => Promise<void> };
-  /** Says one answer is not so; `true` once it is ruled out. Absent outside the app. */
-  onRuleOut?: (answer: AnswerRef) => Promise<boolean>;
+  /**
+   * Says one answer is not so; absent outside the app. `ask` answers what that would do to the claims
+   * shown, `null` after saying why not; `onRuleOut` does what was asked, `true` once it is written.
+   * `detailOf` finds the documents whose lines arrive here.
+   */
+  ruling?: {
+    detailOf: (slug: string) => OverviewDocument | null;
+    ask: (answer: AnswerRef, shown: readonly string[]) => Promise<RuleOutAsk | null>;
+    onRuleOut: (answer: AnswerRef, asked: RuleOutAsk) => Promise<boolean>;
+  };
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
 }) {
@@ -92,23 +100,29 @@ export function DocumentPanel({
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const removeRef = useRef<HTMLButtonElement | null>(null);
   const [removing, setRemoving] = useState<Promise<FileLook> | null>(null);
-  const [asked, setAsked] = useState<AnswerRef | null>(null);
+  const [asked, setAsked] = useState<NotSo['asked']>(null);
   const askedFrom = useRef<HTMLButtonElement | null>(null);
-  const notSo: NotSo | null = onRuleOut ? {
+  // The latest press: an answer to an earlier one opens nothing.
+  const askTurn = useRef(0);
+  const notSo: NotSo | null = ruling ? {
     asked: writeBlocked === null ? asked : null,
     blocked: writeBlocked,
-    onAsk: (answer, from) => {
+    onAsk: async (answer, shown, from) => {
       askedFrom.current = from;
-      setAsked(answer);
+      const turn = ++askTurn.current;
+      const ask = await ruling.ask(answer, shown);
+      if (turn === askTurn.current) setAsked(ask && { answer, ask });
     },
     onCancel: () => {
+      askTurn.current += 1;
       setAsked(null);
       intent.focus(askedFrom, { preventScroll: true });
     },
-    onRuleOut: async (answer) => {
-      if (!(await onRuleOut(answer))) return;
+    onRuleOut: async (answer, ask) => {
+      // Refused, the question is spent too: it was about what stood before, and the panel read again.
+      const written = await ruling.onRuleOut(answer, ask);
       setAsked(null);
-      intent.focus(titleRef, { preventScroll: true });
+      intent.focus(!written && askedFrom.current?.isConnected ? askedFrom : titleRef, { preventScroll: true });
     },
   } : null;
   const arrivingId = useId();
@@ -205,7 +219,7 @@ export function DocumentPanel({
             {model.rows.length > 0 ? (
               <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
                 {model.rows.map((row) => (
-                  <RelationRow key={row.says} slug={mapDocument.slug} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                  <RelationRow key={row.says} slug={mapDocument.slug} title={mapDocument.title} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
                 ))}
               </dl>
             ) : null}
@@ -233,6 +247,7 @@ export function DocumentPanel({
                   repeated={index > 0 && model.arriving[index - 1].link.says === connection.link.says}
                   onSelect={onSelect}
                   notSo={notSo}
+                  shown={claimIdsOf(ruling?.detailOf(connection.link.from), connection.link.says, connection.link.to)}
                 />
               ))}
             </ul>
@@ -310,7 +325,7 @@ export function DocumentPanel({
 }
 
 /** A line arriving here: the relation, the document that says it, and its mark to say it is not so. */
-function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null }) {
+function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo, shown }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null; shown: readonly string[] | null }) {
   const t = useTranslations('organization');
   const answer = { slug: link.from, says: link.says, answer: link.to };
   const askLabel = t('map.hand.notSo.label', { relation, answer: neighbour.title });
@@ -332,9 +347,9 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
           <Neighbour document={neighbour} />
           <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
         </button>
-        {notSo ? <NotSoButton notSo={notSo} answer={answer} label={askLabel} /> : null}
+        {notSo && shown ? <NotSoButton notSo={notSo} answer={answer} shown={shown} label={askLabel} /> : null}
       </div>
-      {notSo && isAsked(notSo, answer) ? <NotSoQuestion notSo={notSo} answer={answer} label={askLabel} /> : null}
+      {notSo && isAsked(notSo, answer) ? <NotSoQuestion notSo={notSo} answer={answer} title={neighbour.title} label={askLabel} /> : null}
     </li>
   );
 }
@@ -343,7 +358,7 @@ function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSe
  * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
  * earlier answers Organization keeps, and its standing answers beside it, one line each.
  */
-function RelationRow({ slug, row, label, basisWord, onSelect, notSo }: { slug: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+function RelationRow({ slug, title, row, label, basisWord, onSelect, notSo }: { slug: string; title: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
   const t = useTranslations('organization');
   const earlier = row.ruledOut ? t('ruledOut', { date: row.ruledOut }) : row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
   const several = row.answers.length > 1;
@@ -389,9 +404,9 @@ function RelationRow({ slug, row, label, basisWord, onSelect, notSo }: { slug: s
                 <span className="sr-only">{basisWord(answer.basis)}</span>
               </>
             )}
-            {notSo ? <NotSoButton notSo={notSo} answer={refs[index]} label={askLabel} /> : null}
+            {notSo && answer.claimIds ? <NotSoButton notSo={notSo} answer={refs[index]} shown={answer.claimIds} label={askLabel} /> : null}
           </dd>
-          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} label={askLabel} /></dd> : null}
+          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} title={title} label={askLabel} /></dd> : null}
           </Fragment>
           );
         })

@@ -131,7 +131,7 @@ export function OrganizationMapPage() {
   }, [select, selectedSlug]);
 
   const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
-  const { addDocument, addRelation, describe, lookAt, letGoOfLast, remove, ruleOut, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const { addDocument, addRelation, askRuleOut, describe, lookAt, letGoOfLast, remove, ruleOut, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
   const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details, vault.manifest) : []), [read.value, selectedSlug, vault.manifest]);
   const removeDocument = async (document: OrganizationMapDocument, seen: Promise<FileLook>) => {
@@ -558,7 +558,7 @@ export function OrganizationMapPage() {
               onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
               writeBlocked={turnRunning ? t('turnRunning') : null}
               removal={canWrite ? { namedBy, look: () => lookAt(selectedDocument.slug), onRemove: (seen) => removeDocument(selectedDocument, seen) } : undefined}
-              onRuleOut={canWrite ? ruleOut : undefined}
+              ruling={canWrite ? { detailOf: (slug) => read.value?.details.get(slug) ?? null, ask: askRuleOut, onRuleOut: ruleOut } : undefined}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}

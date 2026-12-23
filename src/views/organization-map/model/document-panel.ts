@@ -49,6 +49,14 @@ export interface PanelAnswer {
   neighbour: OrganizationMapDocument | null;
   /** The firmest basis behind it, in the map's order (seen, written, said): the stroke its line takes. */
   basis: Basis;
+  /** What identifies the claims behind it; `null` for a line the overview has not read. */
+  claimIds: string[] | null;
+}
+
+/** What identifies the claims by which `document` says `says` of `answer`; `null` when the overview holds no such standing answer. */
+export function claimIdsOf(document: OverviewDocument | null | undefined, says: string, answer: string): string[] | null {
+  const given = document?.relations.find((relation) => relation.says === says)?.answers.find((candidate) => (candidate.to ?? candidate.answer) === answer);
+  return given?.standing ? given.claimIds : null;
 }
 
 /** One relation of the pressed document: what stands now, and how many answers no longer do. */
@@ -110,7 +118,7 @@ export function documentPanelModel(document: OverviewDocument | null, connection
     for (const answer of standing) {
       const claims = answer.claims.filter((claim) => claim.ruledOut === null);
       const line = answer.to ? leaving.find(({ link }) => link.says === relation.says && link.to === answer.to) : undefined;
-      row.answers.push({ text: answer.answer, answer: answer.to ?? answer.answer, neighbour: line?.neighbour ?? null, basis: firmest(claims.map((claim) => claim.basis)) });
+      row.answers.push({ text: answer.answer, answer: answer.to ?? answer.answer, neighbour: line?.neighbour ?? null, basis: firmest(claims.map((claim) => claim.basis)), claimIds: answer.claimIds });
       for (const claim of claims) {
         if (!claim.quote) continue;
         const key = `${claim.source}\u0000${claim.quote}`;
@@ -128,7 +136,7 @@ export function documentPanelModel(document: OverviewDocument | null, connection
   for (const { link, neighbour } of leaving) {
     const named = rows.some((row) => row.says === link.says && row.answers.some((answer) => answer.neighbour?.slug === neighbour.slug));
     if (named) continue;
-    const answer: PanelAnswer = { text: neighbour.title, answer: neighbour.slug, neighbour, basis: firmest(link.bases) };
+    const answer: PanelAnswer = { text: neighbour.title, answer: neighbour.slug, neighbour, basis: firmest(link.bases), claimIds: null };
     const row = rows.find((candidate) => candidate.says === link.says);
     if (row) row.answers.push(answer);
     else rows.push({ says: link.says, answers: [answer], differs: link.differs, earlier: 0, ruledOut: null });

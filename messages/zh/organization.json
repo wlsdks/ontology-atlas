@@ -205,6 +205,7 @@
   },
   "errors": {
     "fileChanged": "你做决定时文件变了。已重新读取，请再决定一次。",
+    "changedSince": "文件在之后被修改过，因此没有撤销任何内容。",
     "notUtf8": "这个文件不是 UTF-8 文本，Atlas 不会改写它。",
     "refused": "那个答案已不再成立。已重新读取文件夹。",
     "failed": "Atlas 无法写入该文件。"
@@ -675,7 +676,8 @@
       "notSo": {
         "action": "事实并非如此",
         "label": "事实并非如此：{relation}，{answer}",
-        "hint": "它会作为已排除的内容保留在文档中。",
+        "hint": "将把《{title}》中的 {count} 条陈述标记为已排除。它们会保留在文档中。",
+        "standsAgain": "之前的答案将重新成立：{answers}",
         "done": "已排除"
       }
     },

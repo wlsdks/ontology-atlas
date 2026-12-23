@@ -46,10 +46,11 @@ vi.mock('../model/use-organization-overview', () => ({ todayStamp: () => '2026-1
 vi.mock('../model/use-organization-chart', () => ({ useOrganizationChart: () => ({ chart, failed: false, readNow: () => undefined }) }));
 vi.mock('../model/use-answer-certainty', () => ({ useAnswerCertainty: () => null }));
 const wroteAsApp = vi.hoisted(() => [] as boolean[]);
+const restoreRefused = vi.hoisted(() => ({ with: null as string | null }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', async (original) => {
   const { wroteInApp } = await import('@/shared/lib/edit-provenance/app-write-windows');
   const write = (root: string, slug: string) => Promise.resolve(void wroteAsApp.push(wroteInApp(root, Date.now(), slug) && !wroteInApp(root, Date.now(), 'organization/another')));
-  return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug }: { slug: string }) => write(root, slug).then(() => ({ claims: [0], ruledOut: '2026-11-25' })), nativeOrganizationRestore: write };
+  return { ...(await original<object>()), nativeOrganizationRule: (root: string, { slug }: { slug: string }) => write(root, slug).then(() => ({ claims: ['id'], on: '2026-11-25' })), nativeOrganizationRestore: (root: string, slug: string) => (restoreRefused.with ? Promise.reject(restoreRefused.with) : write(root, slug)) };
 });
 vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
 vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule }: { document: { slug: string }; onRule: (relation: object, answer: object) => void }) => (
@@ -107,6 +108,15 @@ it("rules an answer out and back as the app's own writes, so neither is announce
   fireEvent.doubleClick(screen.getByTestId('detail'));
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(wroteAsApp).toEqual([true, true]));
+});
+
+it('says that nothing was undone when a claim of the ruling is no longer as it left it', async () => {
+  restoreRefused.with = 'organization-hand-changed-since: organization/roles/lead.md';
+  visit({ view: 'list', document: overview.documents[0].slug });
+  fireEvent.doubleClick(screen.getByTestId('detail'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByText('The file was changed since, so nothing was undone.')).toBeInTheDocument();
+  restoreRefused.with = null;
 });
 
 it('names the file it could not read on the chart, and never calls work held by no one when its holder is that file', () => {

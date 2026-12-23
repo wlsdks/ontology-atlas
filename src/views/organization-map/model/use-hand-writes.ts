@@ -10,12 +10,14 @@ import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import {
   nativeOrganizationAddDocument,
   nativeOrganizationAddRelation,
+  nativeOrganizationAskRuleOut,
   nativeOrganizationRestore,
   nativeOrganizationRuleOut,
   nativeOrganizationUndoHandWrite,
   type HandBasis,
   type HandReceipt,
   type OrganizationRuling,
+  type RuleOutAsk,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
@@ -81,7 +83,7 @@ const outsideTheApp = (): HandRefusal => ({ sentence: 'general', field: 'general
  * the app's own so the folder's change toasts stay quiet, re-reads the map, and offers Undo in a
  * toast; the last one stays undoable from its documents' panels, also after the map was left, until
  * another write replaces it. A refusal comes back in plain words for the form to show; the folder changing under a
- * write is tried once more before it is.
+ * write is tried once more before it is, save for an answer ruled out.
  */
 export function useHandWrites({ rootPath, reread }: { rootPath: string | null; reread: () => Promise<void> }) {
   const t = useTranslations('organization');
@@ -112,8 +114,7 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
         await createDoc(receipt.removed, receipt.text);
         if (receipt.place) holdPositions(rootPath, [...heldPositionsOf(rootPath).filter(({ slug }) => slug !== receipt.removed), receipt.place]);
       } else if ('ruledOn' in receipt) {
-        const restored = await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRestore(rootPath, receipt.ruledOn, receipt.ruling)), receipt.ruledOn);
-        if (restored === 0) throw new Error('organization-hand-changed-since');
+        await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRestore(rootPath, receipt.ruledOn, receipt.ruling)), receipt.ruledOn);
       } else if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
       else if (handle) await replaceFile(await fileAt(handle, `${receipt.slug}.md`), receipt.before, { text: receipt.after });
     } catch (error) {
@@ -237,33 +238,56 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     }
   }, [deleteDoc, handle, knownFailure, offerUndo, reread, rootPath, t, toast]);
 
+  /** Reads the folder again and says why an answer was not ruled out, or not asked about. */
+  const notRuledOut = useCallback(async (error: unknown) => {
+    await reread();
+    const failure = rulingFailure(error);
+    const reason = failure === 'failed' ? knownFailure(error) : undefined;
+    toast.show(t(`errors.${failure}`), 'error', undefined, reason ? { description: reason } : undefined);
+  }, [knownFailure, reread, t, toast]);
+
+  /**
+   * What saying one answer is not so would do, for the question before it. `shown` identifies the
+   * claims the panel read; other ones by now are refused. `null` after saying why.
+   */
+  const askRuleOut = useCallback(async ({ slug, says, answer }: AnswerRef, shown: readonly string[]): Promise<RuleOutAsk | null> => {
+    if (!rootPath) return null;
+    try {
+      return await nativeOrganizationAskRuleOut(rootPath, { slug, says, answer, shown, today: todayStamp() });
+    } catch (error) {
+      await notRuledOut(error);
+      return null;
+    }
+  }, [notRuledOut, rootPath]);
+
   // One ruling at a time: a second press while the first is being written changes nothing.
   const rulingRef = useRef(false);
-  /** Says one answer is not so: it is ruled out and stays in its document. `true` once written; a refusal is said here. */
-  const ruleOut = useCallback(async ({ slug, says, answer }: AnswerRef): Promise<boolean> => {
+  /**
+   * Says one answer is not so: it is ruled out and stays in its document. `true` once written; a
+   * refusal is said here. Never tried again by itself: a file changed since the question holds what
+   * the person did not see.
+   */
+  const ruleOut = useCallback(async ({ slug, says, answer }: AnswerRef, asked: RuleOutAsk): Promise<boolean> => {
     if (!rootPath || rulingRef.current) return false;
     rulingRef.current = true;
     try {
-      const ruling = await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRuleOut(rootPath, { slug, says, answer, today: todayStamp() })), slug);
+      const ruling = await withinAppWriteWindow(rootPath, () => nativeOrganizationRuleOut(rootPath, { slug, says, answer, asked, today: todayStamp() }), slug);
       if (!ruling) return false;
       await reread();
       offerUndo(t('map.hand.notSo.done'), { touched: new Set([slug, answer]), receipt: { ruledOn: slug, ruling } });
       return true;
     } catch (error) {
-      await reread();
-      const failure = rulingFailure(error);
-      const reason = failure === 'failed' ? knownFailure(error) : undefined;
-      toast.show(t(`errors.${failure}`), 'error', undefined, reason ? { description: reason } : undefined);
+      await notRuledOut(error);
       return false;
     } finally {
       rulingRef.current = false;
     }
-  }, [knownFailure, offerUndo, reread, rootPath, t, toast]);
+  }, [notRuledOut, offerUndo, reread, rootPath, t]);
 
   /** Gives the last write's Undo up, so its line leaves the screen. */
   const letGoOfLast = useCallback(() => {
     if (lastKey) keepLastWrite(lastKey, null);
   }, [lastKey]);
 
-  return { addDocument, addRelation, describe, letGoOfLast, lookAt, remove, ruleOut, undo, last };
+  return { addDocument, addRelation, askRuleOut, describe, letGoOfLast, lookAt, remove, ruleOut, undo, last };
 }

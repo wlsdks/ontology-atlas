@@ -24,7 +24,7 @@ const PROMISE = 'Finance lead: I will send ledger access by November 15.';
 const claim = (quote: string, when = '2026-11-12', basis: OverviewClaim['basis'] = 'said'): OverviewClaim =>
   ({ basis, by: null, when, since: null, until: null, ruledOut: null, source: `sources/${when}.md`, quote, quoteChecked: true });
 const answer = (text: string, claims: OverviewClaim[], extra: Partial<OverviewAnswer> = {}): OverviewAnswer =>
-  ({ answer: text, to: null, standing: true, retired: null, claims, ...extra });
+  ({ answer: text, to: null, standing: true, retired: null, claims, claimIds: claims.map((held) => held.quote), ...extra });
 const relation = (says: string, answers: OverviewAnswer[], one = true): OverviewRelation => ({ says, one, answers });
 const overview = (relations: OverviewRelation[], openQuestions = 0): OverviewDocument => ({
   slug: COMMITMENT,
@@ -91,7 +91,7 @@ describe('the map panel of one document', () => {
 
   it('shows a leaving line the overview does not name yet as a row of its own', () => {
     const model = documentPanelModel(null, connectionsOf(ENGINEER, [link(ENGINEER, 'reports_to', FINANCE_LEAD)], drawn));
-    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', answer: FINANCE_LEAD, neighbour: drawn.get(FINANCE_LEAD), basis: 'said' }], differs: false, earlier: 0, ruledOut: null }]);
+    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', answer: FINANCE_LEAD, neighbour: drawn.get(FINANCE_LEAD), basis: 'said', claimIds: null }], differs: false, earlier: 0, ruledOut: null }]);
   });
 
   it('keeps the three newest of four sentences and counts the one more', () => {

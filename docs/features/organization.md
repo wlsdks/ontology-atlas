@@ -470,16 +470,24 @@ by hand").
   then. While an agent turn runs in the folder the bin waits and says why.
 - **This is not so** (the struck circle at the end of each standing answer and of
   each line under Arrives here) says one relation or answer does not hold. It
-  asks under the line, saying that it stays in the document as ruled out, and
-  `organization_rule_out` then marks every standing claim that gives that
-  answer with today's `ruled_out`, in the document that says it, and with them
-  an older claim of the same answer that would otherwise stand again. Other
-  answers are left, so an older different answer may stand again. The line leaves the
-  map and Flow. An answer that no longer stands, or a file that changed while
-  it was written, is refused and nothing is written. Undo hands those claims
-  to `organization_restore`. Where nothing stands any more, the panel's row,
+  asks under the line how many statements it marks in which document, by
+  title, and that they stay there. `organization_ask_rule_out` answers the
+  question: the claims to mark are every standing claim that gives the answer
+  and an older claim of the same answer that would otherwise stand again.
+  Other answers are left; an older different one that would stand again is
+  named in a second sentence. The panel sends what identifies the claims it
+  shows (an answer's `claimIds`, a hash of each claim's own fields), and other
+  claims by now are refused. The press sends that answer back, and
+  `organization_rule_out` marks exactly those claims with today's `ruled_out`
+  or, when it would now do anything else, writes nothing. Nothing tries it a
+  second time: the folder is read again, the sentence says why, and the
+  question closes. The line leaves the map and Flow. Undo hands the marked
+  claims to `organization_restore`, which finds each by what identifies it,
+  wherever it now stands in the list. An edit elsewhere in the file does not
+  end the Undo; a marked claim that was edited, removed or already restored
+  refuses the whole of it, and nothing is restored. Where nothing stands any more, the panel's row,
   Not known yet and its copied checklist say Ruled out and the day instead of
-  Nobody has said. No agent and no MCP tool reaches this command, and the
+  Nobody has said. No agent and no MCP tool reaches these commands, and the
   write judge refuses an agent that adds or removes `ruled_out` itself.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
@@ -497,7 +505,8 @@ by hand").
   form keeps what was typed; a taken title names the document carrying it
   and offers Show it. The judge's refusal and any code the map does not know
   read as one general sentence with the raw refusal under Details. When the folder
-  changes under a write, it is tried once more before the person is told.
+  changes under a write, it is tried once more before the person is told, save
+  for This is not so.
   The map re-reads with every shown position held. The files of a write are
   marked as the app's own so the folder's change toasts stay quiet: the
   document a relation is added to and the read log before the call, every
@@ -690,7 +699,8 @@ with today's date, the folder is read again, and a toast says how many other
 answers it ruled out and offers Undo. `organization_rule` answers which
 claims it ruled out and the date; Undo hands exactly those to
 `organization_restore`, so undoing a later ruling never undoes an earlier one
-of the same relation. Open questions name the role to ask. When the person
+of the same relation. When one of them is no longer as the ruling left it,
+nothing is restored and a toast says so. Open questions name the role to ask. When the person
 wrote under `## My reading`, one line says so; its text is never shown or sent.
 Show in Finder selects the document's file. A goal's detail lists its
 measures under what it says, one row each as Measures lists them: the name and

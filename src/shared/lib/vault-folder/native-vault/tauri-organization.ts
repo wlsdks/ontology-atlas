@@ -36,6 +36,8 @@ export interface OverviewAnswer {
   standing: boolean;
   retired: Retired | null;
   claims: OverviewClaim[];
+  /** What identifies each claim that is not ruled out: what somebody who says it is not so was shown. */
+  claimIds: string[];
 }
 
 export interface OverviewRelation {
@@ -1086,9 +1088,9 @@ export async function nativeOrganizationJudgeWrite(rootPath: string, path: strin
   return invoke<OrganizationJudgement>('organization_judge_write', { rootPath, path, text });
 }
 
-/** The claims one ruling ruled out, by their index in the document, and the date it wrote. */
+/** What identifies each claim one ruling ruled out, and the date it wrote. */
 export interface OrganizationRuling {
-  claims: number[];
+  claims: string[];
   on: string;
 }
 
@@ -1102,21 +1104,40 @@ export async function nativeOrganizationRule(
   return invoke<OrganizationRuling>('organization_rule', { rootPath, ...ruling });
 }
 
-/** Says `answer` (a link's slug, or the literal) is not so: its claims stay in the file as ruled out. `null` outside the app. */
+/** What saying an answer is not so would do: the claims it marks, and the other answers that stand again. */
+export interface RuleOutAsk {
+  claims: string[];
+  standsAgain: string[];
+}
+
+/** Asks what ruling `answer` out would do; refused when its claims are not the `shown` ones (`claimIds`). `null` outside the app. */
+export async function nativeOrganizationAskRuleOut(
+  rootPath: string,
+  ruling: { slug: string; says: string; answer: string; shown: readonly string[]; today: string },
+): Promise<RuleOutAsk | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<RuleOutAsk>('organization_ask_rule_out', { rootPath, ...ruling });
+}
+
+/**
+ * Says `answer` (a link's slug, or the literal) is not so: its claims stay in the file as ruled out.
+ * Refused when it would do anything but what `asked` said. `null` outside the app.
+ */
 export async function nativeOrganizationRuleOut(
   rootPath: string,
-  ruling: { slug: string; says: string; answer: string; today: string },
+  ruling: { slug: string; says: string; answer: string; asked: RuleOutAsk; today: string },
 ): Promise<OrganizationRuling | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return invoke<OrganizationRuling>('organization_rule_out', { rootPath, ...ruling });
 }
 
-/** Undoes one ruling: the `claims` it ruled out on `on`. Answers how many claims were restored. */
-export async function nativeOrganizationRestore(rootPath: string, slug: string, ruling: OrganizationRuling): Promise<number> {
+/** Undoes one ruling: all the `claims` it ruled out on `on`, or, when one is no longer as it left it, a refusal and no change. */
+export async function nativeOrganizationRestore(rootPath: string, slug: string, ruling: OrganizationRuling): Promise<void> {
   const invoke = getTauriInvoke();
-  if (!invoke) return 0;
-  return invoke<number>('organization_restore', { rootPath, slug, claims: ruling.claims, on: ruling.on });
+  if (!invoke) return;
+  await invoke('organization_restore', { rootPath, slug, claims: ruling.claims, on: ruling.on });
 }
 
 /** Appends one entry to `organization/_log.md`: `sources` were read at `at` by `writer`. */

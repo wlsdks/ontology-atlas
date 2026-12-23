@@ -30,7 +30,7 @@ describe('whatToAsk', () => {
   it('says when the last answer was ruled out, never that nobody has said', () => {
     const words = { nobodySaid: 'Nobody has said', holderUnread: 'File not read', ruledOut: (date: string) => `Ruled out ${date}` };
     const claim = (ruledOut: string | null) => ({ basis: 'said' as const, by: null, when: '2026-11-01', since: null, until: null, ruledOut, source: 's', quote: 'q', quoteChecked: true });
-    const answer = (to: string, ruledOut: string | null) => ({ answer: to, to, standing: ruledOut === null, retired: ruledOut ? 'ruledOut' as const : null, claims: [claim(ruledOut)] });
+    const answer = (to: string, ruledOut: string | null) => ({ answer: to, to, standing: ruledOut === null, retired: ruledOut ? 'ruledOut' as const : null, claims: [claim(ruledOut)], claimIds: [] });
     const ledger = (answers: ReturnType<typeof answer>[]) => document('organization/systems/ledger', 'system', { relations: [{ says: 'owned_by', one: true, answers }] });
     expect(missingAnswer(ledger([answer('a', '2026-11-20'), answer('b', '2026-11-25')]), 'owned_by', false, words)).toBe('Ruled out 2026-11-25');
     expect(missingAnswer(ledger([]), 'owned_by', false, words)).toBe('Nobody has said');

@@ -205,6 +205,7 @@
   },
   "errors": {
     "fileChanged": "The file changed while you were deciding. It was read again; decide once more.",
+    "changedSince": "The file was changed since, so nothing was undone.",
     "notUtf8": "This file is not UTF-8 text, so Atlas will not rewrite it.",
     "refused": "That answer no longer stands. The folder was read again.",
     "failed": "Atlas could not write the file."
@@ -675,7 +676,8 @@
       "notSo": {
         "action": "This is not so",
         "label": "This is not so: {relation}, {answer}",
-        "hint": "It stays in the document as ruled out.",
+        "hint": "{count, plural, one {# statement in {title} is marked as ruled out. It stays in the document.} other {# statements in {title} are marked as ruled out. They stay in the document.}}",
+        "standsAgain": "{answers} will stand again.",
         "done": "Ruled out"
       }
     },

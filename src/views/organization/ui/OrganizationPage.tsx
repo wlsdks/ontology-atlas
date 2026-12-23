@@ -531,7 +531,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // After a changed file or a refusal the folder is read again before anything is shown.
   const commandFailed = async (error: unknown) => {
     const code = organizationErrorCode(error);
-    if (code === 'organization-file-changed' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
+    if (code === 'organization-file-changed' || code === 'organization-hand-changed-since' || code === 'organization-ruling-refused' || code === 'organization-not-a-document') await readNow();
     const words = t(`errors.${rulingFailure(error)}`);
     const reason = code === null ? knownFailure(error) : undefined;
     toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);

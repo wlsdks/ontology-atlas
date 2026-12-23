@@ -46,6 +46,7 @@ impl From<&Claim> for OverviewClaim {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OverviewAnswer {
     /// The target's title for a link, the literal otherwise.
     pub answer: String,
@@ -55,6 +56,9 @@ pub struct OverviewAnswer {
     /// Why the answer no longer stands: its newest claim's reason.
     pub retired: Option<Retired>,
     pub claims: Vec<OverviewClaim>,
+    /// What identifies each of its claims that is not ruled out: what a person who says it is not
+    /// so was shown ([`crate::ruling::ask_rule_out`]).
+    pub claim_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -230,6 +234,7 @@ pub(crate) fn relations(
                 standing: false,
                 retired: None,
                 claims: Vec::new(),
+                claim_ids: Vec::new(),
             });
             newest.push((String::new(), None));
             relation.answers.len() - 1
@@ -244,6 +249,9 @@ pub(crate) fn relations(
                 *reason = *why;
             }
             answer.claims.push(OverviewClaim::from(claim));
+            if claim.ruled_out.is_none() {
+                answer.claim_ids.push(claim.id.clone());
+            }
         }
     }
     gathered.sort_by_key(|relation| relation.row);

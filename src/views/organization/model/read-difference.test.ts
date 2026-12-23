@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { afterTurnParts, readDifference } from './read-difference';
 import { claim, document, overview } from './organization-overview.fixture';
 
-const relation = (claims: number) => ({ says: 'held_by', one: true, answers: [{ answer: 'Kim', to: null, standing: true, retired: null, claims: Array.from({ length: claims }, () => claim()) }] });
+const relation = (claims: number) => ({ says: 'held_by', one: true, answers: [{ answer: 'Kim', to: null, standing: true, retired: null, claims: Array.from({ length: claims }, () => claim()), claimIds: [] }] });
 
 describe('readDifference', () => {
   it('counts claims added, new places that differ and unknowns that left', () => {
