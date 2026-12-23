@@ -71,9 +71,18 @@ it('lets no agent of a held board turn quiet by the clock alone', async () => {
   const { result, rerender } = open('/held', board);
   await settle(0);
   expect(result.current.sessions).toMatchObject([{ agent: { state: 'working' } }]);
+  native.readAgentSessions.mockResolvedValue({ status: 'refused', readSerial: 0 });
   rerender({ snapshot: board, heldSinceMs: NOW });
   await settle(20 * MINUTE);
   expect(result.current.sessions).toMatchObject([{ agent: { state: 'working' } }]);
   rerender({ snapshot: board, heldSinceMs: null });
   expect(result.current.sessions).toMatchObject([{ agent: { state: 'quiet' } }]);
+});
+
+it('tells of a step that failed while Git alone is late, as the list of sessions is still read', async () => {
+  const step = { tool: 'Bash', startedAtMs: NOW + 9 * MINUTE, endedAtMs: NOW + 10 * MINUTE, failed: true, line: { full: null, shown: null } };
+  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'a', pid: 42, state: 'working', steps: { recent: [step], background: [], contextTokens: null } }] });
+  const { result } = open('/late', boardOf('/late', { agents: [42] }), NOW);
+  await settle(15 * MINUTE);
+  expect(result.current.sessions).toMatchObject([{ agent: { state: 'failed' } }]);
 });
