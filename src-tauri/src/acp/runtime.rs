@@ -337,6 +337,10 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
     let Some(fetches) = app.try_state::<AdapterFetches>() else {
         return Ok(AdapterReadiness::NotApplicable);
     };
+    // Before the programs are looked for: a removal may be deleting the Node.js they would name.
+    let _preparing = fetches
+        .prepare(runtime_id)
+        .ok_or("adapter-fetch-failed:the app is closing")?;
     let (_, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
     let app_data = app
         .path()

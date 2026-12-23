@@ -30,9 +30,8 @@ fn held_fetch(
 
 fn waiters(fetches: &AdapterFetches, runtime_id: &str) -> usize {
     fetches
+        .hold()
         .in_flight
-        .lock()
-        .unwrap()
         .get(runtime_id)
         .map_or(0, |job| job.waiters.load(Ordering::SeqCst))
 }
@@ -481,9 +480,8 @@ fn the_app_s_exit_ends_a_running_fetch_and_its_children() {
     };
     let recorded_pid = || {
         fetches
+            .hold()
             .in_flight
-            .lock()
-            .unwrap()
             .get("claude-acp")
             .and_then(|job| *job.process.lock().unwrap())
     };

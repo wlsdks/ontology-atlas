@@ -124,12 +124,12 @@ pub(crate) fn once_nothing_runs<T>(
         .setups
         .hold_for_removal()
         .map_err(|runtime_id| Why::Installing { runtime_id })?;
-    if users.fetches.is_fetching(runtime_id) {
-        return Err(Why::Installing {
+    let _no_fetch = users
+        .fetches
+        .hold_for_removal(runtime_id)
+        .ok_or_else(|| Why::Installing {
             runtime_id: runtime_id.to_string(),
-        }
-        .into());
-    }
+        })?;
     let mut hold = users
         .sessions
         .hold_for_removal(runtime_id)

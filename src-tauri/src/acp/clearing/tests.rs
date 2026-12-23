@@ -2,6 +2,10 @@ use super::*;
 use crate::acp::install::adapter::CacheCheck;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// So a test whose answer never comes fails instead of waiting on.
+const SOON: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 struct App {
@@ -105,11 +109,83 @@ fn an_install_waits_until_the_removal_is_over() {
                     Ok(())
                 })
             });
-            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::thread::sleep(Duration::from_millis(200));
             over.store(true, Ordering::SeqCst);
             Ok(())
         })
         .unwrap();
+    });
+}
+
+/// A chat opened during a removal would find the Node.js that is being deleted. It looks for its
+/// programs once the removal is over; a quit does not wait for either.
+#[test]
+fn a_chat_looks_for_its_programs_once_the_removal_is_over() {
+    let app = App::default();
+    let (found, finds) = std::sync::mpsc::channel();
+    let look = |runtime_id: &'static str| found.send(app.fetches.prepare(runtime_id).is_some());
+    let waits = || finds.recv_timeout(Duration::from_millis(200)).is_err();
+    std::thread::scope(|scope| {
+        app.clear(|| {
+            look("codex-acp").unwrap();
+            assert_eq!(
+                finds.recv_timeout(SOON),
+                Ok(true),
+                "another agent's chat waits"
+            );
+            scope.spawn(|| look("claude-acp"));
+            assert!(waits(), "looked for programs during a removal");
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(finds.recv_timeout(SOON), Ok(true));
+        app.clear(|| {
+            scope.spawn(|| look("claude-acp"));
+            assert!(waits());
+            app.fetches.terminate_all();
+            assert_eq!(
+                finds.recv_timeout(SOON),
+                Ok(false),
+                "a quit waits for a removal"
+            );
+            Ok(())
+        })
+        .unwrap();
+    });
+}
+
+/// The other order: the chat has its programs and has not started the fetch yet.
+#[test]
+fn a_removal_waits_for_a_chat_that_has_found_its_programs() {
+    let app = App::default();
+    let (cleared, clears) = std::sync::mpsc::channel();
+    let remove = || cleared.send(app.clear(|| Ok(())).map_err(|refused| refused.why));
+    let waits = || clears.recv_timeout(Duration::from_millis(200)).is_err();
+    let runtime_id = "claude-acp";
+    std::thread::scope(|scope| {
+        let looks = app.fetches.prepare(runtime_id).unwrap();
+        scope.spawn(remove);
+        assert!(waits(), "removed under a chat's fetch");
+        drop(looks);
+        assert_eq!(clears.recv_timeout(SOON), Ok(Ok(((), false))));
+
+        let _looks = app.fetches.prepare(runtime_id).unwrap();
+        scope.spawn(remove);
+        assert!(waits());
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        scope.spawn(|| {
+            let fetch = move || {
+                wait.recv().ok();
+                Ok(())
+            };
+            app.fetches.ensure(runtime_id, || CacheCheck::Fetch, fetch)
+        });
+        let runtime_id = runtime_id.to_string();
+        assert_eq!(
+            clears.recv_timeout(SOON),
+            Ok(Err(Why::Installing { runtime_id }))
+        );
+        go.send(()).unwrap();
     });
 }
 
@@ -168,7 +244,7 @@ fn the_sign_in_is_held_while_it_is_deleted() {
                 let _login = isolation::hold_login("claude-acp");
                 assert!(deleted.load(Ordering::SeqCst), "copied over a deletion");
             });
-            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::thread::sleep(Duration::from_millis(200));
             deleted.store(true, Ordering::SeqCst);
             Ok(())
         })

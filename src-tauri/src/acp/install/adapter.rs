@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::acp::detection::search_path::is_node_modules_bin;
@@ -100,27 +100,97 @@ impl FetchJob {
 /// Tauri state: the fetches in flight, per runtime id.
 #[derive(Default, Clone)]
 pub(crate) struct AdapterFetches {
-    in_flight: Arc<Mutex<HashMap<String, Arc<FetchJob>>>>,
+    state: Arc<Mutex<State>>,
+    /// Rings when a state a caller may wait on has changed.
+    changed: Arc<Condvar>,
     closing: Arc<AtomicBool>,
 }
 
+#[derive(Default)]
+struct State {
+    in_flight: HashMap<String, Arc<FetchJob>>,
+    /// Requests that look for the programs to fetch with, one entry each.
+    preparing: Vec<String>,
+    removing: Option<String>,
+}
+
+/// While it lives, no removal of this agent takes the programs its request has found.
+#[must_use]
+pub(crate) struct Preparing<'a> {
+    fetches: &'a AdapterFetches,
+    runtime_id: &'a str,
+}
+
+impl Drop for Preparing<'_> {
+    fn drop(&mut self) {
+        let mut state = self.fetches.hold();
+        if let Some(at) = state.preparing.iter().position(|id| id == self.runtime_id) {
+            state.preparing.swap_remove(at);
+        }
+        self.fetches.changed.notify_all();
+    }
+}
+
+/// While it lives, no request for this agent looks for programs.
+#[must_use]
+pub(crate) struct NoFetch<'a>(&'a AdapterFetches);
+
+impl Drop for NoFetch<'_> {
+    fn drop(&mut self) {
+        self.0.hold().removing = None;
+        self.0.changed.notify_all();
+    }
+}
+
 impl AdapterFetches {
+    fn hold(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(crate) fn is_fetching(&self, runtime_id: &str) -> bool {
-        self.in_flight
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(runtime_id)
+        self.hold().in_flight.contains_key(runtime_id)
+    }
+
+    /// Waits until a removal of this agent is over. `None` when the app is closing.
+    pub(crate) fn prepare<'a>(&'a self, runtime_id: &'a str) -> Option<Preparing<'a>> {
+        let mut state = self
+            .changed
+            .wait_while(self.hold(), |state| {
+                state.removing.as_deref() == Some(runtime_id)
+                    && !self.closing.load(Ordering::SeqCst)
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if self.closing.load(Ordering::SeqCst) {
+            return None;
+        }
+        state.preparing.push(runtime_id.to_string());
+        Some(Preparing {
+            fetches: self,
+            runtime_id,
+        })
+    }
+
+    /// `None` while a fetch of this agent runs. A request that only looks for programs is waited
+    /// for, a few seconds at most: it ends, or it fetches.
+    pub(crate) fn hold_for_removal(&self, runtime_id: &str) -> Option<NoFetch<'_>> {
+        let mut state = self
+            .changed
+            .wait_while(self.hold(), |state| {
+                !state.in_flight.contains_key(runtime_id)
+                    && state.preparing.iter().any(|id| id == runtime_id)
+            })
+            .unwrap_or_else(PoisonError::into_inner);
+        if state.in_flight.contains_key(runtime_id) {
+            return None;
+        }
+        state.removing = Some(runtime_id.to_string());
+        Some(NoFetch(self))
     }
 
     /// Called by the running fetch once npx is spawned. A child spawned after `terminate_all`
     /// collected the processes would miss it, so this ends the tree itself once the app is closing.
     pub(crate) fn record_process(&self, runtime_id: &str, key: ProcessKey) {
-        if let Some(job) = self
-            .in_flight
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(runtime_id)
-        {
+        if let Some(job) = self.hold().in_flight.get(runtime_id) {
             *job.process.lock().unwrap_or_else(PoisonError::into_inner) = Some(key);
         }
         if self.closing.load(Ordering::SeqCst) {
@@ -133,12 +203,12 @@ impl AdapterFetches {
     pub(crate) fn terminate_all(&self) {
         self.closing.store(true, Ordering::SeqCst);
         let keys: Vec<ProcessKey> = self
+            .hold()
             .in_flight
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
             .values()
             .filter_map(|job| *job.process.lock().unwrap_or_else(PoisonError::into_inner))
             .collect();
+        self.changed.notify_all();
         for key in keys {
             let _ = terminate_tree(key);
         }
@@ -179,11 +249,8 @@ impl AdapterFetches {
             return Ok(AdapterReadiness::NotApplicable);
         }
         let (job, stop) = {
-            let mut in_flight = self
-                .in_flight
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if let Some(job) = in_flight.get(runtime_id) {
+            let mut state = self.hold();
+            if let Some(job) = state.in_flight.get(runtime_id) {
                 (Arc::clone(job), stop)
             } else {
                 match check() {
@@ -196,7 +263,10 @@ impl AdapterFetches {
                 }
                 let job = Arc::new(FetchJob::default());
                 self.spawn_owner(runtime_id.to_string(), Arc::clone(&job), run)?;
-                in_flight.insert(runtime_id.to_string(), Arc::clone(&job));
+                state
+                    .in_flight
+                    .insert(runtime_id.to_string(), Arc::clone(&job));
+                self.changed.notify_all();
                 (job, None)
             }
         };
@@ -211,7 +281,7 @@ impl AdapterFetches {
     where
         R: FnOnce() -> FetchOutcome + Send + 'static,
     {
-        let in_flight = Arc::clone(&self.in_flight);
+        let state = Arc::clone(&self.state);
         std::thread::Builder::new()
             .name("acp-adapter-fetch".into())
             .spawn(move || {
@@ -219,9 +289,10 @@ impl AdapterFetches {
                 let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
                     .unwrap_or_else(|_| Err(InstallError::failed("the download panicked")));
                 // Removed before publishing, so a request after the wake reads the cache, not this job.
-                in_flight
+                state
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
+                    .in_flight
                     .remove(&runtime_id);
                 job.publish(outcome);
             })
