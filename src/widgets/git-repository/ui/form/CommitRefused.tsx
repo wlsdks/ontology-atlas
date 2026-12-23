@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { useTranslations } from "use-intl";
 
 import type { GitFinishAnswer } from "@/shared/lib/git/repository/merge";
@@ -19,7 +20,7 @@ export function isRefusal(said: CommitSaid): boolean {
 }
 
 /** Why the press made no commit. */
-export function CommitRefused({ said, branch }: { said: CommitSaid; branch: string | null }) {
+export function CommitRefused({ said, branch }: { said: CommitSaid; branch: string | null }): ReactElement | null {
   const t = useTranslations("atlasGit");
   const lookup = useFailureLookup();
   const namesIn = useFileNames();
@@ -52,7 +53,10 @@ export function CommitRefused({ said, branch }: { said: CommitSaid; branch: stri
       return <FormSentence ink="warning">{t("commit.locked")}</FormSentence>;
     case "stopped":
       return <FormSentence>{t("commit.stopped")}</FormSentence>;
-    default:
+    case "committed":
+    case "noSubject":
+    case "noIdentity":
+    case "operation":
       return null;
   }
 }
