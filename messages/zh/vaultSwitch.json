@@ -115,6 +115,8 @@
     "createAction": "创建",
     "createChooseAction": "选择并创建"
   },
+  "forgetFailed": "无法将 {name} 从列表中移除，请重试。",
+  "forgetNewer": "{name} 所在的列表由较新的 Atlas 保存。请在那个 Atlas 中移除，或先在这里重新选择该文件夹再移除。",
   "door": {
     "another": "打开其他文件夹…",
     "missing": "{count} 个找不到",

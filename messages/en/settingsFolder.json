@@ -24,7 +24,6 @@
   "documentsCtaStatic": "Get started",
   "recentForget": "Remove from list",
   "recentForgetArmed": "Press again to remove",
-  "recentForgetFailed": "Could not remove {name} from the list. Try again.",
   "keywords": {
     "folder": "folder open change switch location",
     "path": "path location finder copy",

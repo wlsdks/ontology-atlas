@@ -281,11 +281,12 @@ pub(crate) fn is_recorded_missing(path: &Path) -> bool {
 pub(crate) fn forget_recorded_root(root: &Path) -> Result<bool, String> {
     with_registry(|registry| registry.forget_recorded(root)).map_err(|why| {
         log::error!("a folder could not be taken off the folder list: {why}");
-        let code = match why {
-            StoredError::WrittenByNewerAtlas => "folder-list-newer",
-            StoredError::Changed | StoredError::Io(_) => "folder-list-not-saved",
-        };
-        crate::coded_error::coded(code, why)
+        match why {
+            StoredError::WrittenByNewerAtlas => crate::coded_error::coded("folder-list-newer", why),
+            StoredError::Changed | StoredError::Io(_) => {
+                crate::coded_error::coded("folder-list-not-saved", why)
+            }
+        }
     })
 }
 

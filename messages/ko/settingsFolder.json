@@ -24,7 +24,6 @@
   "documentsCtaStatic": "시작하기",
   "recentForget": "목록에서 제거",
   "recentForgetArmed": "한 번 더 누르면 제거",
-  "recentForgetFailed": "{name} 폴더를 목록에서 빼지 못했어요. 다시 시도해 주세요.",
   "keywords": {
     "folder": "폴더 열기 바꾸기 전환 위치",
     "path": "경로 위치 파인더 복사",

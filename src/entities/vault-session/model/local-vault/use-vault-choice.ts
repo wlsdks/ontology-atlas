@@ -32,12 +32,12 @@ import {
   verifyRead,
 } from './vault-handle';
 import { launchFolderPreference, launchStopsAtChooser } from '@/shared/lib/preferences/launch-folder-preference';
+import { FoldersNotForgotten, stillListed } from './folders-not-forgotten';
 import { FULL_STARTER_SHAPE, NOT_OPENED, type VaultOpenOptions, type VaultOpenResult } from './vault-starter';
 import { emptyState, type VaultSessionCore } from './vault-state';
 import { readListedFolder } from '@/shared/lib/open-vault/tauri-open-vault-tree-facts';
 import { readListedFolderPictures, waitForPageIdle } from '../listed-folder-pictures/read-listed-folder-pictures';
 import { hasUnsavedText, leaveUnsavedText } from '@/shared/lib/navigation/unsaved-text';
-import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { ABSENT_AGENT_ACTIVITY_LOG } from '@/shared/lib/agent-activity/agent-activity-log';
 
@@ -291,23 +291,23 @@ export function useVaultChoice({
     }
   }, [beginVaultReadSession, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, stateRef, vaultReadSessionRef]);
 
-  /** Stops listing folders as known and deletes their search indexes; the folders are never touched. Every write goes through the store's queue and the list is read back once. */
+  /** Stops listing folders as known and deletes what Atlas keeps of them; the folders are never touched. Every write goes through the store's queue and the list is read back once. Throws `FoldersNotForgotten` with those the app still lists. */
   const forgetRecent = useCallback(
     async (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => {
       const records = ([] as LocalFsHandleRecord[]).concat(target);
       const unopened = stateRef.current.status === 'error' ? stateRef.current.handle : null;
       const unopenedRoot = unopened ? getTauriVaultRootPath(unopened) : null;
       const forgotten: LocalFsHandleRecord[] = [];
-      let refused: unknown = null;
+      const listed = { onNewerList: [] as LocalFsHandleRecord[], others: [] as LocalFsHandleRecord[] };
       for (const record of records) {
         // The app's search index holds the folder's words; it goes with the folder's place in the list.
         if (record.desktopRootPath) {
           try {
             await forgetVaultIndex(record.desktopRootPath);
           } catch (error) {
-            // The app still lists the folder and deleted nothing: the page lists it too.
-            if (parseNativeError(error).code === 'folder-list-not-saved') {
-              refused = error;
+            const where = stillListed(error);
+            if (where) {
+              listed[where].push(record);
               continue;
             }
             // A refused delete leaves a cache the two-week sweep removes; the list still lets go,
@@ -324,7 +324,7 @@ export function useVaultChoice({
       // launch would report it missing with nothing left in the list to say which folder that is.
       if (unopenedRoot && forgotten.some((record) => record.desktopRootPath === unopenedRoot)) await close();
       else await refreshRecentVaults();
-      if (refused !== null) throw refused;
+      if (listed.onNewerList.length > 0 || listed.others.length > 0) throw new FoldersNotForgotten(listed);
     },
     [close, refreshRecentVaults, stateRef],
   );

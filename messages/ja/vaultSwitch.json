@@ -115,6 +115,8 @@
     "createAction": "作成",
     "createChooseAction": "選んで作成"
   },
+  "forgetFailed": "{name}を一覧から削除できませんでした。もう一度お試しください。",
+  "forgetNewer": "{name}が載っている一覧は、より新しいAtlasが保存したものです。そのAtlasで削除するか、ここでフォルダを選び直してから削除してください。",
   "door": {
     "another": "別のフォルダを開く…",
     "missing": "見つからない{count}件",

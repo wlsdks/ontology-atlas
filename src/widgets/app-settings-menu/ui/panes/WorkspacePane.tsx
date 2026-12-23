@@ -9,7 +9,7 @@ import { createVaultFileMapCheckStore, createVaultFileRoundStore } from '@/entit
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
-import { folderCountsLabel } from '@/features/vault-switch';
+import { folderCountsLabel, useForgetFolders } from '@/features/vault-switch';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { listAutomations } from '@/shared/lib/automations/tauri-automations';
 import { cn } from '@/shared/lib/cn';
@@ -124,8 +124,7 @@ export function WorkspacePane({
   const { state: copyState, copy } = useCopyFeedback();
   const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
   const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
-  // The row whose removal was refused: it is still listed, and says why under itself.
-  const [forgetFailed, setForgetFailed] = useState<string | null>(null);
+  const forgetFolders = useForgetFolders(forgetRecent);
   const scopeTag = (
     <span className={SETTINGS_SECTION_LABEL}>
       {tNav(`settingsMenu.scope.${SETTINGS_SECTION_SCOPE.workspace}`)}
@@ -365,22 +364,9 @@ export function WorkspacePane({
                 <ArmedChip
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
-                  onConfirm={() =>
-                    forgetRecent(record).catch(() => 'refused' as const).then((outcome) =>
-                      setForgetFailed(outcome === 'refused' ? recentKey(record) : null),
-                    )
-                  }
+                  onConfirm={async () => void (await forgetFolders(record))}
                   testId="app-settings-recent-vault-forget"
                 />
-                {forgetFailed === recentKey(record) ? (
-                  <p
-                    role="alert"
-                    className="basis-full text-caption text-[color:var(--color-danger-text)]"
-                    data-testid="app-settings-recent-vault-forget-failed"
-                  >
-                    {t('recentForgetFailed', { name: record.name })}
-                  </p>
-                ) : null}
               </div>
             ))
           : null}
