@@ -285,7 +285,7 @@ command macro (VERIFIED `tauri-2.11.6/src/ipc/channel.rs:163-178`).
 - Against A. Of the three acts today, one has an offer, a log line and an undo, one removes a
   worktree with force and has no log, and one checks only a session id (audit finding 2; VERIFIED
   `work_status/cleanup.rs:51,53`; `workarounds/fix_worktree.rs:5-6`; `acp/session.rs:813-819`). The
-  shared signal helper checks a bare process id (VERIFIED `child_process/signal.rs:19-44`).
+  shared signal helper checked a bare process id until S05b.
 - Against B. The core spec tried it and found that "a handler that declares 'reads Atlas state' and
   starts a program compiles", and that labels typed by hand go stale (core spec 5.9 and 12).
 - Against C. 293 lists to keep, and a new caller kind means editing every one.

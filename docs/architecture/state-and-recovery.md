@@ -33,7 +33,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | An agent is called departed because a read no longer lists it | same branch, `running-board.ts:253-254` |
 | "Quiet for ten minutes" is counted on the wall clock, which runs while the lid is closed | same branch, `running-board.ts:31`; M8 |
 | A worktree row can carry one hosted agent only | VERIFIED `work_status/worktrees.rs:498-507` (`row.acp_pid = Some(*pid)`) |
-| A process is signalled by its number alone | VERIFIED `child_process/signal.rs:19-21` |
+| A process is signalled by its number alone | until S05b; since then only a process key or an uncollected child is signalled (`src-tauri/crates/machine-calls/src/process_key.rs`) |
 | A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` against `:63-70` |
 | A conversation's own state is not in Rust at all | audit finding 1 |
 

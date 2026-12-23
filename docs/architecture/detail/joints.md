@@ -168,8 +168,8 @@ written but not shown, or still to be built, and the slice that closes it.
   - One way: pass. The lease table in `actor-kit`; only a lane calls a source.
   - One failure form: pass. A gap with its reason.
   - One test style: gap. Counting is shown on macOS and Linux, and differs there: a descriptor count
-    on Linux, a count of registrations at the port on macOS. Windows has none until S05b gives it a
-    source. The lease's expiry (Q6) and renewal were not run (S06).
+    on Linux, a count of registrations at the port on macOS. Windows has none, because it has
+    no process source. The lease's expiry (Q6) and renewal were not run (S06).
   - No visible joint: gap. One renewal per visible screen (R-PAGE-14) is a page test (S06).
 
 ### J6. The turn engine and the act door (a stop never queues)
