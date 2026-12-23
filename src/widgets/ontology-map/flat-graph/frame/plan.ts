@@ -73,6 +73,7 @@ function hubBlocksNow(model: DialModel, labels: DialFrameInput["labels"], measur
     held.radii[i] = held.radii[i]! + grown;
     block.upPx += grown;
     block.downPx += grown;
+    block.gainedPx = (block.gainedPx ?? 0) + grown;
     block.at.x = at.x;
     block.at.y = at.y;
   }

@@ -1,3 +1,4 @@
+import { Occupancy } from "./zoom-step";
 import type { Box } from "../../dial/dial-shapes";
 import type { GraphLine } from "../attention";
 import { bowPastHubs, type HubBlock } from "../line-bow";
@@ -88,4 +89,18 @@ export function linesCross(polylines: readonly Float64Array[], b: Box): boolean 
     }
   }
   return false;
+}
+
+/** Air round a filed segment, as a share of a cell, so one that only touches a box is still asked about it. */
+const SEGMENT_AIR = 1e-6;
+
+/** `linesCross` for many boxes asked of the same lines, which are filed once by where each piece runs. O(pieces), then O(pieces near a box). */
+export function lineCrossings(polylines: readonly Float64Array[], cell: number): (b: Box) => boolean {
+  const pieces = new Occupancy<Box & { x0: number; y0: number; x1: number; y1: number }>(cell);
+  const air = cell * SEGMENT_AIR;
+  for (const pts of polylines) for (let k = 0; k < LINE_SAMPLES; k += 1) {
+    const [x0, y0, x1, y1] = [pts[k * 2]!, pts[k * 2 + 1]!, pts[k * 2 + 2]!, pts[k * 2 + 3]!];
+    pieces.add({ x0, y0, x1, y1, minX: Math.min(x0, x1) - air, maxX: Math.max(x0, x1) + air, minY: Math.min(y0, y1) - air, maxY: Math.max(y0, y1) + air });
+  }
+  return (b) => pieces.some(b, (o) => segmentCrossesBox(o.x0, o.y0, o.x1, o.y1, b));
 }

@@ -316,7 +316,8 @@ export function projectBlock(input: ProjectBlockInput, project: DialProject): Pl
 
 /** Each named project's block and disc about its centre: what the lines between domains pass beside. */
 export function hubBlocksOf(input: ProjectBlockInput): HubBlock[] {
-  const { model, layout, tokens: t, measureText, fontFamily } = input;
+  const { model, layout, tokens: t, measureText, fontFamily, zoomFloorScale: floor = 0 } = input;
+  const least = floor > 0 ? graphDiscRadiusPx("project", 0, t, drawnGrowth(model, layout, t, 1, floor)) : null;
   return model.projects.flatMap((project): HubBlock[] => {
     const at = layout.positions.get(project.id);
     if (at === undefined || !project.label) return [];
@@ -325,7 +326,7 @@ export function hubBlocksOf(input: ProjectBlockInput): HubBlock[] {
     const side = projectPlace(input, project.id);
     // A name beside its disc is not passed round: the lines to the domains there would swing out past it.
     const block = extentOf(side === "right" || side === "left" ? [] : projectBlock(input, project));
-    return [{ id: project.id, at, halfWidthPx: Math.max(r, block.halfWidthPx - t.namePadPx), upPx: Math.max(r, -block.topPx - t.namePadPx), downPx: Math.max(r, block.bottomPx - t.namePadPx) }];
+    return [{ id: project.id, at, halfWidthPx: Math.max(r, block.halfWidthPx - t.namePadPx), upPx: Math.max(r, -block.topPx - t.namePadPx), downPx: Math.max(r, block.bottomPx - t.namePadPx), gainedPx: least === null ? 0 : r - least }];
   });
 }
 

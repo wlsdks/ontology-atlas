@@ -6,6 +6,7 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
 import { mapModelOf } from "../../../../tests/helpers/map-model";
 import type { DialLabels, DialModel, Point } from "../dial/dial-shapes";
+import { lineCrossings, linesCross } from "./names/lit-lines";
 import { cachedGraphAttention } from "./attention";
 import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
 import { bowPastHubs, type HubBlock } from "./line-bow";
@@ -408,5 +409,16 @@ describe("a line past several projects", () => {
       const [a, b] = [{ x: lot(1200), y: lot(800) }, { x: lot(1200), y: lot(800) }];
       expect(bowPastHubs(a, b, 1, hubs, 0.1), `folder ${n}`).toBeCloseTo(everyGap(a, b, hubs, 0.1), 9);
     }
+  });
+
+  it("finds the same names crossed as asking every piece of every line", () => {
+    let seed = 3;
+    const lot = (most: number) => { seed = (seed * 48271) % 2147483647; return (seed / 2147483647) * most; };
+    const lines = Array.from({ length: 60 }, (_, n) => Float64Array.from({ length: 26 }, (_, k) => (k % 2 === 1 && n % 5 === 0 ? 300 : lot(900))));
+    const crosses = lineCrossings(lines, 96);
+    const boxes = Array.from({ length: 500 }, () => { const [minX, minY] = [lot(900), lot(900)]; return { minX, minY, maxX: minX + lot(6), maxY: minY + lot(6) }; });
+    const all = boxes.map((box) => linesCross(lines, box));
+    expect(new Set(all).size, "some are crossed and some are not").toBe(2);
+    expect(boxes.map(crosses)).toEqual(all);
   });
 });

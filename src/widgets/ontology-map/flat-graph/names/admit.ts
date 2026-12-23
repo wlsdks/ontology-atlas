@@ -2,7 +2,7 @@ import type { Box, Point } from "../../dial/dial-shapes";
 import { crowdShare, drawnGrowth, LIT_DOT_SHARE, ORPHAN_ROOM } from "../marks";
 import { openedElements } from "../open";
 import { candidates, degreeOf, type Candidate } from "./candidates";
-import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./lit-lines";
+import { leaderSegment, lineCrossings, linePolylines, segmentCrossesBox } from "./lit-lines";
 import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
@@ -234,7 +234,8 @@ export function admit(
     titles.add(hubAt, hubRow);
   }
   const polylines = input.lit !== null && input.lines.length > 0 ? linePolylines(input.lines, layout, tokens, scale, input.discRadius, hubBlocksOf(input), Math.min(1, floor > 0 ? floor / scale : 1)) : [];
-  const crossed = (at: Point, group: readonly PlacedName[]) => group.some((n) => linesCross(polylines, span(at, n.box)));
+  const crosses = lineCrossings(polylines, CELL_PX / scale);
+  const crossed = (at: Point, group: readonly PlacedName[]) => polylines.length > 0 && group.some((n) => crosses(span(at, n.box)));
   // An open domain star draws a line from its disc to each member, lit or not: a member's name keeps off it as off a lit line.
   const spokes: [number, number, number, number][] = [];
   const hubAt = starDomain === null ? undefined : layout.positions.get(starDomain);
