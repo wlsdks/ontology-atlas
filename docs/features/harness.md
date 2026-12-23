@@ -464,7 +464,10 @@ of each with the base branch, at most 200 in one read, and the tab lists only th
   are listed instead, each with its folder, the agent at work there if known, its commits ahead of
   the base branch and that it has no conflict with the base, or, when its pair with the base was
   not compared, that it was not (`compared`, filled from Workshop's snapshot). The sentence says one branch was compared with the base branch, or several with each
-  other and with the base branch.
+  other and with the base branch. "No branches collide" is said only when every pair got a
+  verdict. With some left out the title is "No collision found so far" and the sentence counts the
+  compared pairs of all; with none compared the page says the branches could not be compared, that a
+  collision is unknown, and when it tried (`harnessConflicts.notCompared.*`).
 - **Copy note** puts a note for one branch's session on the clipboard, only on the press
   (`conflictNote`, `src/views/architecture/ui/conflicts/conflict-note.ts`): the other branch and its
   folder, the lines, the reasons and what to do, at most 200 lines. Its first line says that quoted
