@@ -25,12 +25,27 @@ describe('what a change makes weaker', () => {
       `${SPEC}: 1 rule exception added`,
     ]);
     assert.deepEqual(weakenedChecks([changed(SPEC, '', '', { added: diff.removed, removed: diff.added })]), []);
-    for (const list of ['scripts/quality/dead-code/exceptions.json', 'src-tauri/shrinking-lists.toml', 'tests/contract/architecture/bridge-types.json']) {
+    for (const list of ['scripts/quality/dead-code/exceptions.json', 'tests/contract/ratchet-raises/a.json']) {
       assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['1', '2'], removed: ['3'] })]), [
         `${list}: the list of allowed cases grew by 1 line`,
       ]);
       assert.deepEqual(weakenedChecks([changed(list, '[]', '[1]', { added: ['3'], removed: ['1', '2'] })]), []);
     }
+  });
+
+  it('names each new line of a list of names, whatever else goes from it', () => {
+    const toml = (lists) => Object.entries(lists).map(([name, lines]) => `${name} = [\n${lines.map((line) => `  "${line}",\n`).join('')}]\n`).join('\n');
+    const file = 'src-tauri/shrinking-lists.toml';
+    const before = toml({ commands: ['a', 'b', 'c', 'd'], shell_commands: ['hide'], edges: ['x -> y'] });
+    const grown = (after) => weakenedChecks([changed(file, before, toml(after))]);
+    assert.deepEqual(grown({ commands: ['a'], shell_commands: ['hide'], edges: ['x -> y', 'y -> x'] }), [`${file}: new on a list that only shrinks: y -> x (edges)`]);
+    assert.deepEqual(grown({ commands: ['a', 'b', 'c'], shell_commands: ['d', 'hide'], edges: [] }), [`${file}: new on a list that only shrinks: d (shell_commands)`], 'a line that moved to another list');
+    assert.deepEqual(grown({ commands: ['b', 'a'], shell_commands: ['hide'], edges: ['x -> y'] }), []);
+
+    const types = 'tests/contract/architecture/wire-types.json';
+    const json = (...names) => `${JSON.stringify(names, null, 2)}\n`;
+    assert.deepEqual(weakenedChecks([changed(types, json('Row', 'Shelf'), json('Shelf', 'Column'))]), [`${types}: new on a list that only shrinks: Column`]);
+    assert.deepEqual(weakenedChecks([changed(types, null, json('Row', 'Shelf'))]), [`${types}: a new list of 2 allowed cases`]);
   });
 
   it('sees a lint silenced in Rust, however it is written, and not the expect of a test', () => {
