@@ -11,7 +11,11 @@ export type ValidationQuestion = { "type": "counts" } | { "type": "document", sl
  */
 address?: string | null, } | { "type": "gaps" } | { "type": "reviews" } | { "type": "review", slug: string, } | { "type": "reviewDigest", slug: string, } | { "type": "notMapped", slugs: Array<string>, } | { "type": "noteDetails", slugs: Array<string>, };
 
-export type ValidationAnswer = { "type": "counts" } & ProblemCounts | { "type": "document" } & DocumentProblems | { "type": "lists" } & DocumentLists | { "type": "gaps" } & MeaningGaps | { "type": "reviews", rows: Array<ReviewQueueRow>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, } | { "type": "noteDetails", notes: Array<NoteDetails | null>, };
+export type ValidationAnswer = { "type": "counts" } & ProblemCounts | { "type": "document" } & DocumentProblems | { "type": "lists" } & DocumentLists | { "type": "gaps" } & MeaningGaps | { "type": "reviews", rows: Array<ReviewQueueRow>,
+/**
+ * The slugs of the documents whose approval still describes what they say.
+ */
+current: Array<string>, } | { "type": "review", standing: ReviewStanding, } | { "type": "reviewDigest", digest: string, } | { "type": "notMapped", notes: Array<NotMappedNote>, } | { "type": "noteDetails", notes: Array<NoteDetails | null>, };
 
 export type ProblemCounts = { errors: number, warnings: number,
 /**

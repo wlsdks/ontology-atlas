@@ -1,51 +1,65 @@
 import { useMemo } from 'react';
 
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useOpenFolderManifest, useVaultSessionIdentityScope } from '@/entities/vault-session';
-import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
-import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
+import { useOpenFolderManifest } from '@/entities/vault-session';
 import type { MapEvidence, StaleEvidencePath } from './use-map-evidence-states';
 import { useReviewRows } from './use-review-rows';
 
-/** A person's review that still holds: the day its document names, and the moment of one written in this run. */
-export interface StandingReview {
+/** When a document says that a person reviewed it. */
+export interface ReviewTime {
+  /** `YYYY-MM-DD`: the day as written, or the reader's own day of a written moment. */
   day: string;
-  at?: string;
+  /** The moment in epoch ms; null where only the day is written. */
+  at: number | null;
 }
 
-const timesKey = (identity: string) => `${identity}:review-times`;
-const timesOf = (identity: string) => readArrivalMemory<Readonly<Record<string, string>>>(timesKey(identity)) ?? {};
+const WRITTEN = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
-/** Keeps when `slug` was reviewed, which its document holds only as a day; `null` forgets it. Kept before the write, whose reading asks for it. */
-export function keepReviewTime(identity: string, slug: string, at: string | null): void {
-  const { [slug]: _before, ...rest } = timesOf(identity);
-  writeArrivalMemory(timesKey(identity), at === null ? rest : { ...rest, [slug]: at });
+const localDay = (at: Date) => at.toLocaleDateString('sv-SE');
+
+/** What `reviewed_at` says; null for anything that is no day and no time of one. */
+export function readReviewTime(value: unknown): ReviewTime | null {
+  const [, day, time] = typeof value === 'string' ? (WRITTEN.exec(value) ?? []) : [];
+  // An engine may roll February 31 over into March, so the day has to read back as written.
+  const midnight = day ? Date.parse(`${day}T00:00:00Z`) : Number.NaN;
+  if (!day || Number.isNaN(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return null;
+  if (!time) return { day, at: null };
+  const at = Date.parse(value as string);
+  return Number.isNaN(at) ? null : { day: localDay(new Date(at)), at };
 }
 
-/** Every review that still stands: a document in the review queue changed since, or waits. O(docs). */
-export function standingReviews(docs: readonly Pick<VaultDoc, 'slug' | 'frontmatter'>[], waiting: readonly Pick<ReviewQueueRow, 'slug'>[], times: Readonly<Record<string, string>>): ReadonlyMap<string, StandingReview> {
-  const waits = new Set(waiting.map((row) => row.slug));
-  const standing = new Map<string, StandingReview>();
+/** `at` as `reviewed_at` is written: the reader's own clock with its offset, to the second. */
+export function reviewMoment(at: Date): string {
+  const offset = -at.getTimezoneOffset();
+  const two = (part: number) => String(Math.trunc(part)).padStart(2, '0');
+  const wall = new Date(at.getTime() + offset * 60_000).toISOString().slice(0, 19);
+  return `${wall}${offset < 0 ? '-' : '+'}${two(Math.abs(offset) / 60)}:${two(Math.abs(offset) % 60)}`;
+}
+
+/**
+ * The reviews that count, by slug: of the documents Rust says still read as approved (`current`), the
+ * ones that name a day or time that has been. O(docs).
+ */
+export function standingReviews(docs: readonly Pick<VaultDoc, 'slug' | 'frontmatter'>[], current: readonly string[], now = Date.now()): ReadonlyMap<string, ReviewTime> {
+  const approved = new Set(current);
+  const today = localDay(new Date(now));
+  const standing = new Map<string, ReviewTime>();
   for (const { slug, frontmatter } of docs) {
-    const day = frontmatter?.reviewed_at;
-    if (frontmatter?.review_state !== 'confirmed' || typeof day !== 'string' || waits.has(slug)) continue;
-    standing.set(slug, { day, ...(times[slug] ? { at: times[slug] } : {}) });
+    const review = approved.has(slug) ? readReviewTime(frontmatter?.reviewed_at) : null;
+    if (review && (review.at === null ? review.day <= today : review.at <= now)) standing.set(slug, review);
   }
   return standing;
 }
 
-/** A day as `reviewed_at` writes it, in the reader's own time zone. */
-export const localDay = (at: Date) => at.toLocaleDateString('sv-SE');
-
 /**
- * Whether the review came after the code moved or its file was deleted. On the day itself a deleted
- * file counts as seen, and changed code only when the review was written later in this run.
+ * Whether the review came after the code moved or its file was deleted. Where only the day is written
+ * and it is that same day, a deleted file counts as seen and changed code does not.
  */
-function answers({ day, at }: StandingReview, { gone, changedAt }: Pick<StaleEvidencePath, 'gone' | 'changedAt'>): boolean {
+function answers({ day, at }: ReviewTime, { gone, changedAt }: Pick<StaleEvidencePath, 'gone' | 'changedAt'>): boolean {
   if (changedAt === null) return gone;
+  if (at !== null) return at >= Date.parse(changedAt);
   const moved = localDay(new Date(changedAt));
-  if (day !== moved) return day > moved;
-  return gone || (at !== undefined && Date.parse(at) >= Date.parse(changedAt));
+  return day === moved ? gone : day > moved;
 }
 
 /**
@@ -53,7 +67,7 @@ function answers({ day, at }: StandingReview, { gone, changedAt }: Pick<StaleEvi
  * current, whether or not its document is committed yet. A file that is gone stays gone, with the day
  * somebody said the document still holds. O(stale).
  */
-export function afterReviews(evidence: MapEvidence, standing: ReadonlyMap<string, StandingReview>): MapEvidence {
+export function afterReviews(evidence: MapEvidence, standing: ReadonlyMap<string, ReviewTime>): MapEvidence {
   const answered = [...evidence.stalePaths].flatMap(([id, stale]) => {
     const review = stale.docSlug === null ? undefined : standing.get(stale.docSlug);
     return review && answers(review, stale) ? [{ id, stale, day: review.day }] : [];
@@ -74,11 +88,10 @@ export function afterReviews(evidence: MapEvidence, standing: ReadonlyMap<string
 
 /** `evidence` as every screen counts it, so a review takes a concept off all of them at once. */
 export function useReviewedEvidence(evidence: MapEvidence): MapEvidence {
-  const identity = useVaultSessionIdentityScope();
   const { docs } = useOpenFolderManifest();
-  const { rows, reading } = useReviewRows();
+  const { current, reading } = useReviewRows();
   return useMemo(
-    () => (reading || evidence.stalePaths.size === 0 ? evidence : afterReviews(evidence, standingReviews(docs, rows, timesOf(identity)))),
-    [docs, evidence, identity, reading, rows],
+    () => (reading || evidence.stalePaths.size === 0 ? evidence : afterReviews(evidence, standingReviews(docs, current))),
+    [current, docs, evidence, reading],
   );
 }

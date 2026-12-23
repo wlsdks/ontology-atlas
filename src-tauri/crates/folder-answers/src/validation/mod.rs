@@ -97,6 +97,8 @@ pub enum ValidationAnswer {
     Gaps(MeaningGaps),
     Reviews {
         rows: Vec<ReviewQueueRow>,
+        /// The slugs of the documents whose approval still describes what they say.
+        current: Vec<String>,
     },
     Review {
         standing: ReviewStanding,
@@ -181,9 +183,10 @@ impl FolderAsked {
             ValidationQuestion::Gaps => {
                 ValidationAnswer::Gaps(document_lists::meaning_gaps(&notes))
             }
-            ValidationQuestion::Reviews => ValidationAnswer::Reviews {
-                rows: reviews::review_queue(&notes, &reader),
-            },
+            ValidationQuestion::Reviews => {
+                let (rows, current) = reviews::reviews(&notes, &reader);
+                ValidationAnswer::Reviews { rows, current }
+            }
             ValidationQuestion::Review { slug } => ValidationAnswer::Review {
                 standing: reviews::review_standing(note_of(&notes, &slug)?, &reader),
             },

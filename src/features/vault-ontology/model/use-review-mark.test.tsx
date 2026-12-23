@@ -8,6 +8,7 @@ import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-va
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { VaultConflictError } from '@/entities/vault-session';
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { askTextCommand } from '@/tests/helpers/text-commands';
 import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
 
@@ -40,7 +41,7 @@ describe('useReviewMark', () => {
     api.invoke.mockImplementation((command: string, args: Record<string, unknown>) => (command === 'vault_edit_text' ? askTextCommand(command, args) : folder.invoke(command, args)));
     const saveDoc = async (_slug: string, text: string, { expectedText }: { expectedText: string }) => {
       if (refuse) throw refuse;
-      if (disk !== expectedText) throw new VaultConflictError(SLUG, 1, 2);
+      if (withoutByteOrderMark(disk) !== expectedText) throw new VaultConflictError(SLUG, 1, 2);
       disk = text;
       await folder.save({ [PATH]: text });
       Object.assign(vault, folder.vault());
@@ -73,6 +74,38 @@ describe('useReviewMark', () => {
     await pressUndo();
     // The mark goes once the save has ended, not when it begins.
     await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk).toBe(APPROVED);
+  });
+
+  it.each([
+    ['says it is still right', APPROVED, 'confirm'],
+    ['marks a question as decided', ASKED, 'release'],
+  ] as const)('keeps the byte order mark of a file when a person %s, and after Undo', async (_what, text, press) => {
+    await open(`\uFEFF${text}`);
+    const { result } = renderHook(() => useReviewMark(), { wrapper });
+    await act(() => (press === 'confirm' ? result.current.confirm(doc(), { waited: true }) : result.current.release(doc())));
+    expect(disk).toMatch(/^\uFEFF---\n/);
+    expect(disk).not.toBe(`\uFEFF${text}`);
+    await pressUndo();
+    await waitFor(() => expect(disk).toBe(`\uFEFF${text}`));
+  });
+
+  it('writes the moment of the review with its time zone, so it still counts after a restart', async () => {
+    const { result } = renderHook(() => useReviewMark(), { wrapper });
+    const before = Math.floor(Date.now() / 1000) * 1000;
+    await act(() => result.current.confirm(doc(), { waited: true }));
+    const written = /^reviewed_at: "?([^"\s]+)"?/m.exec(disk)![1]!;
+    expect(written).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/);
+    expect(Date.parse(written)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(written)).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('counts two quick presses on one document as one', async () => {
+    const { result } = renderHook(() => useReviewMark(), { wrapper });
+    const pressed = doc();
+    await act(() => Promise.all([result.current.confirm(pressed, { waited: true }), result.current.confirm(pressed, { waited: true })]));
+    expect(api.show.mock.calls.map(([message]) => message)).toEqual(['Marked as still right.']);
+    await act(() => result.current.undo(SLUG));
     expect(disk).toBe(APPROVED);
   });
 

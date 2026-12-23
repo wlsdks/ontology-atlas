@@ -77,7 +77,15 @@ impl Held {
 
     fn reviews(&self) -> Vec<ReviewQueueRow> {
         match self.ask(ValidationQuestion::Reviews) {
-            Ok(ValidationAnswer::Reviews { rows }) => rows,
+            Ok(ValidationAnswer::Reviews { rows, .. }) => rows,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The documents whose approval still describes them.
+    fn current(&self) -> Vec<String> {
+        match self.ask(ValidationQuestion::Reviews) {
+            Ok(ValidationAnswer::Reviews { current, .. }) => current,
             other => panic!("{other:?}"),
         }
     }
@@ -506,6 +514,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
         folder.standing("capabilities/by-hand"),
         ReviewStanding::Unknown
     );
+    assert!(folder.current().is_empty(), "an approval with no binding");
 
     let keys = format!("review_state: confirmed\nreviewed_by: Kim\nreviewed_digest: {digest}\n");
     let approved = held(&[
@@ -517,6 +526,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
     ]);
     assert_eq!(approved.standing("capabilities/a"), ReviewStanding::Current);
     assert_eq!(approved.reviews(), []);
+    assert_eq!(approved.current(), ["capabilities/a"]);
 
     approved.write(
         "capabilities/a.md",
@@ -529,6 +539,7 @@ fn an_approval_stands_until_the_document_says_something_else() {
     let row = approved.reviews().pop().unwrap();
     assert_eq!(row.reason, ReviewQueueReason::ChangedSinceReview);
     assert_eq!(row.reviewed_by.as_deref(), Some("Kim"));
+    assert!(approved.current().is_empty());
 
     approved.write("capabilities/a.md", None);
     assert_eq!(
@@ -539,6 +550,46 @@ fn an_approval_stands_until_the_document_says_something_else() {
         approved.reviews().pop().unwrap().reason,
         ReviewQueueReason::Unverifiable
     );
+}
+
+/// `reviewed_at` holds a day in older documents and the moment of the review, with its zone, in
+/// those the app writes: no reader takes one for a mistake, and neither moves the binding.
+#[test]
+fn a_review_may_name_its_day_or_its_moment() {
+    let slug = "capabilities/a";
+    let with = |keys: &str| {
+        held(&[(
+            "capabilities/a.md",
+            &concept("capability", UID[0], keys, DEFINED),
+        )])
+    };
+    let digest = |folder: &Held| match folder.ask(ValidationQuestion::ReviewDigest {
+        slug: slug.to_string(),
+    }) {
+        Ok(ValidationAnswer::ReviewDigest { digest }) => digest,
+        other => panic!("{other:?}"),
+    };
+    let bare = with("");
+    let bound = digest(&bare);
+    for at in [
+        "2026-12-23",
+        "2026-12-23T14:05:12+09:00",
+        "2026-12-23T05:05:12Z",
+    ] {
+        for written in [at.to_string(), format!("\"{at}\"")] {
+            let keys = format!(
+                "review_state: confirmed\nreviewed_at: {written}\nreviewed_digest: {bound}\n"
+            );
+            let folder = with(&keys);
+            assert_eq!(digest(&folder), bound, "{written}");
+            assert_eq!(folder.standing(slug), ReviewStanding::Current, "{written}");
+            assert_eq!(
+                folder.codes(slug, None),
+                bare.codes(slug, None),
+                "{written}"
+            );
+        }
+    }
 }
 
 #[test]
