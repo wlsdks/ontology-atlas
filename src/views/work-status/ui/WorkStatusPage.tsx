@@ -99,10 +99,10 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       <span><FolderGit2 size={ICON_SIZE.md} aria-hidden className="mr-2 inline-block align-text-bottom" />{connect('chooseOther')}</span>
     </Button>
   );
-  const stagePage = (stage: ReactNode) => (
+  const stagePage = (stage: ReactNode, meta?: ReactNode) => (
     // Keyed apart from the list's <main>: a reused node would carry the list's height into the stage's first frame.
     <main key="stage" id="main" data-work-status-surface className={MAIN_CLASS}>
-      <PageHeaderBar frame="panes" title={t('title')} />
+      <PageHeaderBar frame="panes" title={t('title')} meta={meta} />
       <section data-testid="agents-working" className="flex min-h-0 flex-1 flex-col">
         {/* Merged so the stage's bottom breath wins over the form frame's: every stage shares the wait's centre. */}
         <div className={cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL)}>{stage}</div>
@@ -127,10 +127,10 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   }
   const againAction = { label: t('readAgain'), onClick: readAgain, icon: <RefreshCw size={ICON_SIZE.md} aria-hidden />, testId: 'work-status-read-again' };
   if (status === 'late') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="late" title={t('unreadable', { repo: folder })} body={t('lateBody')} action={againAction} />, chooseButton);
   }
   if (status === 'git-refused') {
-    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />);
+    return stagePage(<ReadFailedStage data-testid="work-status-stage" data-work-status-state="git-refused" title={t('gitRefused', { repo: folder })} body={t('gitRefusedBody')} action={againAction} />, chooseButton);
   }
   // Nothing was connected or picked, and the open folder holds no repository: the first connection is made here.
   if (status === 'not-repository' && chosen === null && bound.root === null) {

@@ -50,9 +50,16 @@ export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', co
  */
 function shownAfter(read: WorktreeActivity | Late, held: WorktreeActivity | undefined): WorktreeActivity {
   if (read === LATE) return held ? { ...held, unpushed: null } : ACTIVITY_NOT_READ;
-  if (read.uncommitted !== null || !held) return read;
+  if (read.uncommitted !== null || read.whole || !held?.uncommitted) return read;
   const { uncommitted, latestFile, files, removedFiles, readAtMs } = held;
   return { ...read, uncommitted, latestFile, files, removedFiles, readAtMs };
+}
+
+/** Without the push counts of worktrees whose stamp moved since, or cannot be read. */
+function withoutOldCounts(activity: ReadonlyMap<string, WorktreeActivity>, stamps: Readonly<Record<string, string>> | null): ReadonlyMap<string, WorktreeActivity> {
+  const isOld = ([key, held]: [string, WorktreeActivity]) => held.unpushed !== null && stamps?.[key] !== held.stamp;
+  if (![...activity].some(isOld)) return activity;
+  return new Map([...activity].map(entry => [entry[0], isOld(entry) ? { ...entry[1], unpushed: null } : entry[1]]));
 }
 
 type ActivityDue = 'changed' | 'beat';
@@ -140,6 +147,8 @@ export function useWorktreeActivity(
         listsHeldAtMs = askedAtMs;
         // eslint-disable-next-line no-restricted-syntax -- unread, every worktree is read on its beat instead of when its stamp moves
         const stamps = await readActivityStamps(root).catch(() => null);
+        if (cancelled) return;
+        setState(current => (current.root === root ? { root, activity: withoutOldCounts(current.activity, stamps) } : current));
         for (;;) {
           if (cancelled || !visible()) return;
           const { keys: order, running: live, baseBranch: base, changedAt: changed } = wanted.current;

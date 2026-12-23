@@ -76,7 +76,9 @@ describe('Monitor and the connected code folder', () => {
     const stage = await screen.findByTestId('work-status-stage');
     expect(stage).toHaveTextContent(en.workStatus.lateBody);
     expect(screen.getByTestId('work-status-read-again')).toBeInTheDocument();
-    expect(screen.queryByTestId('work-status-choose')).toBeNull();
+    expect(stage.querySelector('[data-testid="work-status-choose"]')).toBeNull();
+    // The way out of a folder on a disk that no longer answers.
+    expect(screen.getByTestId('work-status-choose')).toHaveTextContent(en.codeFolder.chooseOther);
   });
 
   it('keeps a board whose later read was late, and says how old it is', async () => {

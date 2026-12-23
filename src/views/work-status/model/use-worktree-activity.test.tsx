@@ -185,6 +185,27 @@ describe('useWorktreeActivity', () => {
     expect(result.current.get('feat-a')).toEqual({ ...READ, stamp: 's2', unpushed: 3, whole: false });
   });
 
+  it('drops the count a push would send once the stamp moved, though Rust answers nothing while another read hangs', async () => {
+    native.readWorktreeActivity.mockResolvedValue({ ...READ, unpushed: 2 });
+    const { result } = renderHook(() => useWorktreeActivity('/r', 'main', KEYS, new Set(KEYS)));
+    await settle(0);
+    expect(result.current.get('feat-a')?.unpushed).toBe(2);
+    native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
+    native.readWorktreeActivity.mockResolvedValue(null);
+    await settle(10 * 60_000);
+    expect(result.current.get('feat-a')).toMatchObject({ unpushed: null, uncommitted: 2 });
+  });
+
+  it.each([{ why: 'was late for', whole: false, held: 0 }, { why: 'refused', whole: true, held: 2 }])('says files were not read when Git $why them and $held were held before', async ({ whole, held }) => {
+    native.readWorktreeActivity.mockResolvedValue({ ...READ, uncommitted: held });
+    const { result } = renderHook(() => useWorktreeActivity('/r', 'main', KEYS, new Set(KEYS)));
+    await settle(0);
+    native.readActivityStamps.mockResolvedValue({ 'feat-a': 's2' });
+    native.readWorktreeActivity.mockResolvedValue({ ...READ, stamp: 's2', uncommitted: null, unpushed: 3, whole });
+    await settle(ACTIVITY_MIN_GAP_MS * 2);
+    expect(result.current.get('feat-a')).toMatchObject({ uncommitted: null, unpushed: 3 });
+  });
+
   it('keeps the commits and files it showed when a later read is late, without the count a push would send', async () => {
     const { result } = renderHook(() => useWorktreeActivity('/repo', 'main', KEYS, NONE_RUNNING));
     await settle(0);
