@@ -6,7 +6,7 @@ import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion';
 import { Button } from '@/shared/ui/controls/button';
-import { seatTranslate, useCornerSeat } from '@/shared/ui/toast/use-corner-seat';
+import { useCornerSeat } from '@/shared/ui/toast/use-corner-seat';
 import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
 import {
   formatDownloadProgress,
@@ -136,7 +136,7 @@ function UpdateCard({
 }: UpdateToastProps & { open: boolean; layers: Layers }) {
   const reducedMotion = usePrefersReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
-  const { probe, ...seat } = useCornerSeat(open, cardRef);
+  const probe = useCornerSeat(open, cardRef);
   const putAway = (handler: () => void) => () => {
     const hadFocus = cardRef.current?.contains(document.activeElement) ?? false;
     handler();
@@ -162,7 +162,6 @@ function UpdateCard({
         'right-4 bottom-[var(--app-toast-bottom-offset,calc(var(--app-toast-bottom-reserve,0px)_+_16px))]',
         'rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]',
       )}
-      style={seatTranslate(seat)}
     >
       <span ref={probe} aria-hidden className="pointer-events-none invisible absolute h-0 w-[var(--app-toast-right-offset,16px)]" />
       <MoruLight />
