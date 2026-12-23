@@ -90,6 +90,7 @@ describe('the scaffold', () => {
     const operation = 'src-tauri/src/shelf_facts/operations/shelf_notes.rs';
     once(operation, 'use crate::shelf_facts::reads::Reads;');
     once(operation, 'const SUMMARY: &\'static str = "What \\"it\\" is: a \\\\ path.";');
+    assert.equal(read(operation).match(/fn subject\(/g).length, 1);
     assert.doesNotMatch(read(operation), /TheDomain|NewFetch|new_fetch/);
     assert.throws(() => make({}), /shelf_notes\.rs is there already$/);
   });
@@ -187,8 +188,10 @@ describe('what the scaffold refuses', () => {
     assert.ok(at('generate_handler!') < at("call('read_shelf_text', …)"));
     assert.ok(at("call('read_shelf_text', …)") < at('ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write'));
     assert.equal(nextSteps(plan(ASK, root), ASK).includes('generate_handler'), false);
+    assert.match(nextSteps(plan(ASK, root), ASK), /`subject` names/);
     const query = { ...ASK, kind: 'query' };
     assert.match(nextSteps(plan(query, root), query), /name `\w+` under QUERIES/);
+    assert.doesNotMatch(nextSteps(plan(query, root), query), /subject|deadline/);
     assert.doesNotMatch(nextSteps(plan({ ...ASK, kind: 'fetch' }, root), { ...ASK, kind: 'fetch' }), /QUERIES/);
   });
 });

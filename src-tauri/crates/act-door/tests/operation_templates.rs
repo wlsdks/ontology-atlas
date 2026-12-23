@@ -32,15 +32,21 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
     let caller = PageMint::take().expect("the one mint").caller();
     let ask = |name, input| catalogue.dispatch(&caller, name, &input);
     assert!(matches!(
-        ask("new_fetch", json!({})),
+        ask("new_fetch", json!({ "repositoryPath": "/shop" })),
         Ok(Dispatched::Pending(_))
     ));
     assert!(matches!(
         ask("new_query", json!({})),
         Ok(Dispatched::Answered(_))
     ));
-    for name in page.names() {
-        let refused = ask(name, json!({ "unknown": 1 }));
+    for (name, input) in [
+        (
+            "new_fetch",
+            json!({ "repositoryPath": "/shop", "unknown": 1 }),
+        ),
+        ("new_query", json!({ "unknown": 1 })),
+    ] {
+        let refused = ask(name, input);
         assert!(matches!(refused, Err(Failure::InvalidInput(_))), "{name}");
     }
 }
