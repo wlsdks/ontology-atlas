@@ -1,6 +1,6 @@
 ---
 name: integrate
-description: Carry parallel slices to main through one integration branch: `pnpm integration:start` before the fan-out, `pnpm integration:add` as each slice returns (merge --no-ff, slice-only checks), `pnpm integration:pr` for the one draft, `pnpm pr:land` for the one CI run, then `pnpm integration:prune`. Not for a single branch.
+description: Carry up to four slices that need each other to main through one integration branch: `pnpm integration:start` before the fan-out, `pnpm integration:add` as each slice returns (merge --no-ff, slice-only checks), `pnpm integration:pr` for the one draft, `pnpm pr:land` for the one CI run, then `pnpm integration:prune`. Not for a single branch or a slice that works alone.
 ---
 
 # integrate

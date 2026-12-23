@@ -389,6 +389,10 @@
     "again": "失敗が続く場合は、下の「新しい会話」を押してください。",
     "notReopened": "前の会話を開き直せませんでした。エージェントはここから新しく始まり、前の会話を覚えていません。"
   },
+  "conversationDoor": {
+    "open": "会話",
+    "runningLabel": "会話を開く。{agent}が作業中です：{phase}。"
+  },
   "notice": {
     "gateOff": "この会話では、このフォルダの外のファイルにアクセスする前に、Atlasが確認を求めることはできません。エージェントは、あなたが直接設定した内容に従って動きます。",
     "replayCutShort": "この会話は一部だけ戻りました。エージェントはここから新しく始まり、上の内容を覚えていません。",
@@ -398,6 +402,9 @@
     "modeMovedServerGate": "エージェントがこの会話を{mode}に切り替えました。このモードでは、確認なしでファイルの編集が受け入れられます。Atlasのツールで行う変更は、引き続きAtlasの書き込みルールに従います。",
     "autoAllowed": "{detail}を確認なしで書き込みました。Wikiページの形式に合っているためです。",
     "autoRefused": "確認なしで拒否しました · {detail}。この会話で行える範囲を超えています。",
+    "autoRefusedFor": "確認なしで拒否しました · {detail}。{reason}。",
+    "onlyOrganization": "この依頼でエージェントが書けるのはorganizationフォルダだけです",
+    "onlyDeliverables": "この依頼でエージェントが書けるのは、deliverablesフォルダの、日付と種類を名前にしたファイルだけです",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
     "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
     "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。"

@@ -844,10 +844,6 @@
     "capped": "some sources were left out: too many or too large",
     "inside": "Search inside the documents"
   },
-  "conversation": {
-    "open": "Conversation",
-    "runningLabel": "Open the conversation. {agent} is still working: {phase}."
-  },
   "answers": {
     "title": "Saved questions",
     "lede": "Keep an answer, its sources and unresolved questions together. Return when the evidence changes.",

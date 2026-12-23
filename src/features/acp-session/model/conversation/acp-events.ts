@@ -1,5 +1,18 @@
+import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+
 import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
+
+/** The rule that refused a write: the only folder the turn may write in, or the problems Atlas found. */
+export type AcpRefusalReason =
+  | { only: 'organization' | 'deliverables' }
+  | { problems: readonly OrganizationProblem[] };
+
+/** A write refused without a card: the path or tool it named, and the rule when one of its own refused it. */
+export interface AcpRefusal {
+  reject: string;
+  because?: AcpRefusalReason;
+}
 
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =
@@ -32,9 +45,12 @@ export type AcpEvent =
       text: string;
       /**
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
-       * `applied-without-review` let through under the write rules (a file or tool name).
+       * `applied-without-review` let through under the write rules (a file or tool name), or what
+       * `auto-refused` refused.
        */
       detail?: string;
+      /** Why `auto-refused` refused, when a rule of its own did; the screen puts it in words. */
+      because?: AcpRefusalReason;
       /** The concept an `applied-without-review` Atlas write names, when it names one. */
       concept?: string;
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */

@@ -1,6 +1,6 @@
 ---
 name: merge
-description: Review a returned slice or a ready branch (one independent review when due, one fix round) and merge a single branch into main with `pnpm pr:land`, then prune what main's history holds. Parallel slices merge through `/integrate`.
+description: Review a returned slice or a ready branch (one independent review when due, one fix round) and merge a single branch into main with `pnpm pr:land`, then prune what main's history holds. Slices that need each other merge through `/integrate`.
 ---
 
 # merge

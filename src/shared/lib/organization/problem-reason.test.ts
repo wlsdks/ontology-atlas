@@ -12,6 +12,8 @@ const MEASURE_CODES = [
   'measure-not-on-goal', 'measure-value', 'measure-without-name', 'measure-too-long', 'measure-value-not-a-number',
   'unit-not-on-measure', 'sample-not-on-reading', 'judged-not-on-target', 'bad-sample', 'bad-date:judged',
 ];
+/** Why an agent's write is refused; the conversation says these, a folder's read never finds them. */
+const REFUSAL_CODES = ['ruling-changed', 'reading-changed', 'mine-changed', 'current-unreadable', 'outside-organization', 'deliverable-kind-key'];
 const ORDER_CODES = ['then-across-processes', 'then-with-own-process', 'part-of-ring', 'then-to-itself', 'part-of-itself', 'if-not-on-then', 'bad-if'];
 
 describe('a problem code in words', () => {
@@ -24,6 +26,12 @@ describe('a problem code in words', () => {
   it('says each code of a step\'s order and condition in a sentence of its own, never the general one', () => {
     const sentences = ORDER_CODES.map((code) => english(problemReasonKey(code)));
     expect(new Set(sentences).size).toBe(ORDER_CODES.length);
+    expect(sentences).not.toContain(english('problems.other'));
+  });
+
+  it('says each reason a write is refused in a sentence of its own, never the general one', () => {
+    const sentences = REFUSAL_CODES.map((code) => english(problemReasonKey(code)));
+    expect(new Set(sentences).size).toBe(REFUSAL_CODES.length);
     expect(sentences).not.toContain(english('problems.other'));
   });
 

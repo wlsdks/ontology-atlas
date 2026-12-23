@@ -844,10 +844,6 @@
     "capped": "部分来源因数量或大小超出上限，未搜索",
     "inside": "在文档内容中搜索"
   },
-  "conversation": {
-    "open": "对话",
-    "runningLabel": "打开对话。{agent} 仍在工作：{phase}。"
-  },
   "answers": {
     "title": "已保存的问题",
     "lede": "把答案、来源和未解决的问题放在一起保存。依据变化时再回来看。",

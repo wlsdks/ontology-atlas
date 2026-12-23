@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import type { DeliverableKind } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { Button, Surface } from '@/shared/ui';
+import { Button, HEADER_CONTROL, Surface } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -53,7 +53,7 @@ export function WriteKindMenu({ blockedReason, onWrite }: {
   };
 
   return (
-    <div ref={containerRef} className="relative" onKeyDown={onKeyDown}>
+    <div ref={containerRef} className="relative min-w-0" onKeyDown={onKeyDown}>
       <Button
         ref={triggerRef}
         size="sm"
@@ -64,10 +64,10 @@ export function WriteKindMenu({ blockedReason, onWrite }: {
         disabled={blockedReason !== null}
         title={blockedReason ?? undefined}
         onClick={() => setOpen((current) => !current)}
-        className="gap-2"
+        className={HEADER_CONTROL}
       >
-        <PenLine size={ICON_SIZE.sm} aria-hidden />
-        {t('deliverables.write')}
+        <PenLine size={ICON_SIZE.sm} aria-hidden className="flex-none" />
+        <span className="min-w-0 truncate">{t('deliverables.write')}</span>
       </Button>
       <Surface
         ref={menuRef}

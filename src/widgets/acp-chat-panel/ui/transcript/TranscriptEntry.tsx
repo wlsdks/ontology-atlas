@@ -22,6 +22,7 @@ import type { FileStep } from '../file-step';
 import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
 import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
+import { RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
@@ -313,7 +314,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
-            ? t('notice.autoRefused', { detail: event.detail ?? '' })
+            ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
             : event.text === 'applied-without-review'
               ? t('notice.appliedWithoutReview', {
                 target: [appliedWrite.kind === 'known' ? t(`tool.${appliedWrite.text}`) : appliedWrite.text, event.concept].filter(Boolean).join(' · '),
