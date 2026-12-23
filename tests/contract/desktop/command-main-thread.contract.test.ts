@@ -303,7 +303,7 @@ function rustFiles(dir: string): string[] {
 
 /** The operations `body` declares, by kind; its tests declare their own. */
 function readsOf(body: string): { queries: string[]; fetches: string[] } {
-  const declared = (kind: string) => [...codeOnly(body).matchAll(new RegExp(`^impl (?:\\w+::)*${kind} for (\\w+)`, 'gm'))].map((match) => match[1]!);
+  const declared = (kind: string) => [...codeOnly(body).matchAll(new RegExp(`^[ \\t]*impl(?:<[^\\n]*>)? (?:\\w+::)*${kind} for (\\w+)`, 'gm'))].map((match) => match[1]!);
   return { queries: declared('Query'), fetches: declared('Fetch') };
 }
 
