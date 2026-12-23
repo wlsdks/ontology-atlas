@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::repo::find_repo_root;
+use super::repo::{find_repo_root, has_no_git_entry};
 use super::runner::{run_git, validate_vault_dir};
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
@@ -112,13 +112,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
 /// A `.git` Git refuses (dubious ownership, a missing `gitdir:` target, the home folder's own) is
 /// history the person has, never a project without Git; starting one inside it would nest them.
 fn plainly_untracked(folder: &Path) -> bool {
-    let no_git_entry = folder.ancestors().all(|folder| {
-        matches!(
-            std::fs::symlink_metadata(folder.join(".git")),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound
-        )
-    });
-    no_git_entry
+    has_no_git_entry(folder)
         && run_git(folder, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|out| !out.success)
 }
 /// Whether the binding file keeps its own answer for the project: it records the project, or it

@@ -145,7 +145,8 @@ fn a_folder_outside_git_reads_as_no_repository() {
     assert!(!state.repository);
 }
 
-/// The app asks this of every folder it opens. A folder that is not there is still a failure.
+/// The app asks this of every folder it opens. A folder that is not there, or a repository that
+/// cannot be read, is still a failure: a run may wait there to be put back.
 #[test]
 fn a_folder_outside_git_has_no_run_to_put_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -155,6 +156,14 @@ fn a_folder_outside_git_has_no_run_to_put_back() {
     fs::create_dir_all(&vault).unwrap();
     assert!(matches!(answer(&vault), Ok(None)), "{:?}", answer(&vault));
     assert!(answer(&dir.path().join("gone")).is_err());
+    let (scratch, vault) = vault_in_repository("recheck-recover-damaged");
+    assert!(matches!(answer(Path::new(&vault)), Ok(None)));
+    fs::write(scratch.work.join(".git/config"), "[core\n").unwrap();
+    let refused = answer(Path::new(&vault)).unwrap_err();
+    assert!(
+        refused.starts_with("git-repo-missing: fatal: bad config"),
+        "{refused}"
+    );
 }
 
 #[test]

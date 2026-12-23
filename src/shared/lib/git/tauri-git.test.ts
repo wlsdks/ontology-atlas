@@ -133,8 +133,10 @@ describe('tauri git bridge', () => {
     tauriApiMock.runtimeAvailable = true;
     tauriApiMock.invoke.mockRejectedValue('git-repo-missing');
     await expect(gitDiff('/v')).resolves.toBeNull();
-    tauriApiMock.invoke.mockRejectedValue('git-not-runnable: No such file or directory');
-    await expect(gitDiff('/v')).rejects.toBe('git-not-runnable: No such file or directory');
+    for (const failure of ['git-not-runnable: No such file or directory', 'git-repo-missing: fatal: bad config line 1 in file .git/config']) {
+      tauriApiMock.invoke.mockRejectedValue(failure);
+      await expect(gitDiff('/v')).rejects.toBe(failure);
+    }
   });
 
   it('propagates the Rust Err(String) rejection to the caller', async () => {
