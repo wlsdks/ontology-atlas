@@ -630,8 +630,6 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
     );
 }
 
-/// The real stdout reader records an agent's request before it hands the line to the page, so
-/// an answer can never arrive ahead of its record.
 /// The page reloads while its agent starts: the agent ends, the session goes with it, so Monitor
 /// shows no agent that is not there, and the start says what happened, not that ending it failed.
 #[cfg(unix)]
@@ -659,6 +657,8 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     assert!(!sessions.contains("started"));
 }
 
+/// The real stdout reader records an agent's request before it hands the line to the page, so
+/// an answer can never arrive ahead of its record.
 #[test]
 fn the_stdout_reader_records_a_request_before_the_page_sees_it() {
     let app = tauri::test::mock_app();
