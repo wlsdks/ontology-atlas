@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
@@ -20,14 +21,14 @@ pub struct AtOnce {
 /// its work returns, not when its deadline passes: a file read cannot be ended, so the thread it
 /// holds stays counted, against its subject and against all of them.
 #[derive(Debug, Clone)]
-pub struct Slots(Arc<Shared>);
+pub struct Slots<Subject = String>(Arc<Shared<Subject>>);
 
 #[derive(Debug)]
-struct Shared {
+struct Shared<Subject> {
     each_subject: usize,
     all: Arc<Semaphore>,
     /// Alive while work of the subject waits or runs.
-    of_subject: Mutex<HashMap<Option<String>, Weak<Semaphore>>>,
+    of_subject: Mutex<HashMap<Option<Subject>, Weak<Semaphore>>>,
 }
 
 /// Why work gave no answer.
@@ -37,7 +38,7 @@ pub enum Stopped {
     Panicked,
 }
 
-impl Slots {
+impl<Subject: Eq + Hash> Slots<Subject> {
     pub fn new(at_once: AtOnce) -> Self {
         Self(Arc::new(Shared {
             each_subject: at_once.each_subject,
@@ -50,7 +51,7 @@ impl Slots {
     /// `limit`, so no queue behind a slot outlives those who wait in it.
     pub async fn run<T: Send + 'static>(
         &self,
-        subject: Option<String>,
+        subject: Option<Subject>,
         limit: Duration,
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, Stopped> {
@@ -76,7 +77,7 @@ impl Slots {
 
     /// The turns of `subject`, forgetting every subject nothing waits for or runs on. O(subjects
     /// in use).
-    fn of(&self, subject: Option<String>) -> Arc<Semaphore> {
+    fn of(&self, subject: Option<Subject>) -> Arc<Semaphore> {
         let mut held = self
             .0
             .of_subject
