@@ -332,8 +332,9 @@ stopped, still running (anything of this account still listens on one of its
 ports), or started again, for 60 seconds. When the server ended and the system
 then refused its list of processes, the row says that it ended and that Atlas
 could not check whether something it started still uses the port. When the system refused
-that list from the signal on, the row says that Atlas asked the server to stop and could
-not check whether it did. Hiding the page
+every such list after the signal, the row says that Atlas asked the server to stop and could
+not check whether it did, until a sample that began later lists the server or 60 seconds
+pass. When only the later ones were refused, the last one answered counts. Hiding the page
 closes the question. Each stop adds a line to `<app data>/server-stop.log`: time,
 ports, kind and result, no path or name, the last 1,000. Why:
 [the decision](../records/decisions/2026-12-22-ports-and-programs-outside-sessions-e161d909-8221-4ae8-8873-0b795a8863bf.md).

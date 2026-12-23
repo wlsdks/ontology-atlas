@@ -55,7 +55,7 @@ pub(crate) enum ServerStop {
     Again,
     /// The server ended, and the system refused the listing that tells who holds its ports now.
     EndedUnchecked,
-    /// The signal was sent, and the system refused the last look at whether the server still runs.
+    /// The signal was sent, and the system refused every look at whether the server still runs.
     SentUnchecked,
     /// The offer is gone or its process is not the same any more, so nothing was sent.
     Changed,
@@ -131,18 +131,21 @@ fn after_the_signal(
     memory_bytes: Option<u64>,
     mut wait: impl FnMut(),
 ) -> ServerStop {
-    let mut still_there = Ok(true);
+    let mut last_seen_running = None;
     for _ in 0..LOOKS_FOR_ITS_END {
         wait();
-        still_there = look(computer).map(|listing| listing.has(offered.birth.key));
-        if still_there == Ok(false) {
-            break;
+        if let Ok(listing) = look(computer) {
+            let is_running = listing.has(offered.birth.key);
+            last_seen_running = Some(is_running);
+            if !is_running {
+                break;
+            }
         }
     }
-    match still_there {
-        Ok(true) => return ServerStop::StillRunning,
-        Err(_) => return ServerStop::SentUnchecked,
-        Ok(false) => {}
+    match last_seen_running {
+        Some(false) => {}
+        Some(true) => return ServerStop::StillRunning,
+        None => return ServerStop::SentUnchecked,
     }
     let started_again = (0..LOOKS_FOR_ANOTHER).any(|_| {
         wait();

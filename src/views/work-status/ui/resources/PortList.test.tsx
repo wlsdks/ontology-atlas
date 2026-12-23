@@ -18,9 +18,9 @@ const stop = vi.mocked(stopServer);
 const ROOT = '/sample/repo';
 const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
-const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null) => (
+const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
-    <PortList root={ROOT} lines={lines} notRead="" size="m" selected={null} focusPort={focusPort} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
+    <PortList root={ROOT} lines={lines} begunAfterMs={begunAfterMs} notRead="" size="m" selected={null} focusPort={focusPort} offersStand={offersStand} dim={false} nowMs={FIXTURE_NOW_MS} />
   </IntlProvider>
 );
 const buttons = () => screen.getAllByTestId('monitor-stop-server');
@@ -201,12 +201,14 @@ describe('a stop whose port could not be checked', () => {
   });
 
   it('says a stop was only asked for when nothing could be checked, and leaves its button', async () => {
-    render(list());
+    const view = render(list());
     press(buttons()[0]!);
     vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
     await answers({ status: 'sentUnchecked' });
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.sentUnchecked.replace('{port}', '3000'));
     expect(buttons()).toHaveLength(2);
+    view.rerender(list(LINES, true, null, Date.now()));
+    expect(screen.queryByTestId('monitor-stop-outcome')).toBeNull();
   });
 });
 

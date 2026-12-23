@@ -14,7 +14,8 @@ export const isUngranted = (status: WorkStatusSnapshot['status'] | 'late' | unde
 
 /**
  * Switch commands run on Rust's pool, so two sent together may apply in either order. Each waits for
- * the one before it: the last switch the page sends is the one Rust holds.
+ * the one before it: the last switch the page sends is the one Rust holds. Load's "off" waits up to
+ * four seconds for a sample that hangs, and any switch sent after it arrives that much later.
  */
 let switchesInOrder: Promise<unknown> = Promise.resolve();
 
@@ -130,8 +131,8 @@ export const MAX_SESSION_PIDS = 64;
 /**
  * One load sample: one process listing, one usage read per process under an agent, three reads for
  * the Mac; `sessionPids` are sessions the page shows, summed by their own command trees. `null`
- * while Rust holds load off or while another sample runs; where this system has no load read, the
- * answer is unknown with its reason.
+ * while Rust holds load off; where this system has no load read, the answer is unknown with its
+ * reason.
  * `stepStartsMs` gives, by session pid, when that session's step now started, for `stepCpuCores`;
  * sent only when given, and only for the pids sent.
  */
