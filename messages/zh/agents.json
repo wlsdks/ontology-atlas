@@ -295,6 +295,7 @@
       "adapter": "适配器",
       "guard": "写入确认",
       "license": "许可证",
+      "proprietary": "专有软件",
       "verified": "Atlas 验证",
       "npx": "npm 包 (npx)",
       "uvx": "Python 包 (uvx)",

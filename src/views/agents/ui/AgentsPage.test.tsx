@@ -135,6 +135,16 @@ async function openMcpTab() {
   return screen.findByTestId('agents-mcp');
 }
 
+it('keeps the tab a link opened when the rail is pressed on this screen', async () => {
+  window.history.replaceState(null, '', '/ko/agents/?tab=models');
+  const { router } = await renderPage();
+  await act(() => router.navigate({ to: '.', search: { focus: 'main' } } as never));
+  expect(await screen.findByTestId('model-connections')).toBeInTheDocument();
+  expect(new URLSearchParams(window.location.search).get('tab')).toBe('models');
+  await act(() => router.navigate({ to: '.', search: {} } as never));
+  expect(screen.getByRole('tab', { name: ko.agents.workspace.agents })).toHaveAttribute('aria-selected', 'true');
+});
+
 describe('chat agents tab', () => {
   it('lists the agents on this computer first, then the ones to install, then the ones it cannot chat with, with the MCP targets leading each group', async () => {
     await renderPage();

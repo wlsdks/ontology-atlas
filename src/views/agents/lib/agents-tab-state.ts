@@ -12,12 +12,12 @@ export type AgentsTab = (typeof AGENTS_VIEW_TABS)[number];
 
 export type { AgentsSearch } from '@/shared/lib/navigation/screen-searches';
 
-/** `?mcp=connectors` and an `install` link land on the outside servers, which the MCP tab holds. */
-export function agentsTabOf(search: AgentsSearch, landing: AgentsTab = 'agents'): AgentsTab {
+/** The tab an address names: `?mcp=connectors` and an `install` link land on the outside servers, which the MCP tab holds. */
+export function namedTabOf(search: AgentsSearch): AgentsTab | undefined {
   if (search.tab === 'models') return 'models';
   if (search.tab === 'mcp' || search.mcp === 'connectors' || search.install) return 'mcp';
   if (search.tab === 'agents') return 'agents';
-  return landing;
+  return undefined;
 }
 
 /** The folder's agent config files as read back from disk (`agentConfigStatus`). */
@@ -44,7 +44,7 @@ export function landingTabOf(folder: { open: boolean; byCommand?: boolean; agent
 
 /** Whether an arrival scrolls to the outside MCP servers: only `?mcp=connectors` asks for it. */
 export function landsOnConnectors(search: AgentsSearch): boolean {
-  return agentsTabOf(search) === 'mcp' && search.mcp === 'connectors';
+  return namedTabOf(search) === 'mcp' && search.mcp === 'connectors';
 }
 
 /**
