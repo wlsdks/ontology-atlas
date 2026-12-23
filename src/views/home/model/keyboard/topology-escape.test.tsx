@@ -123,6 +123,24 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
     untouchedMap();
   });
 
+  it("⌘O over the example opens the folder chooser, and over a folder its switcher", () => {
+    const openFolder = vi.fn();
+    const example = {
+      example: true, status: "loaded", handle: null, manifest: { docs: [] }, recentVaults: [],
+      open: openFolder, openRecent: vi.fn(), forgetRecent: vi.fn(), close: vi.fn(),
+    };
+    const over = (vault: object) => <TheMap><FixedLocalVault vault={vault as FixedVault}><VaultSwitchChip place="map" /></FixedLocalVault></TheMap>;
+    const pressOpen = () => fireEvent.keyDown(document.body, { key: "o", code: "KeyO", metaKey: true });
+    const { unmount } = render(over(example));
+    pressOpen();
+    expect(openFolder).toHaveBeenCalledTimes(1);
+    unmount();
+    render(over({ ...example, example: false, handle: { kind: "directory", name: "shop" } }));
+    pressOpen();
+    expect(screen.getByTestId("vault-switch-chip")).toHaveAttribute("aria-expanded", "true");
+    expect(openFolder).toHaveBeenCalledTimes(1);
+  });
+
   it("closes the agent usage popover and keeps the chosen concept", () => {
     act(() => agentUsage.record({ runtimeId: "codex-acp", name: null }, { sessionId: "s", context: { usedTokens: 1, windowTokens: 2 }, cost: null, limits: {} }, Date.UTC(2026, 10, 24)));
     render(<TheMap><AgentUsageTile /></TheMap>);

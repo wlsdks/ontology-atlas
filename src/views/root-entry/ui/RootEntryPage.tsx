@@ -1,9 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
+import { useLocalVaultState } from "@/entities/vault-session";
 import { RouteLoadingFallback } from "@/shared/ui/fallbacks/route-loading-fallback";
 import { isDesktopShell } from "@/shared/lib/desktop-shell/desktop-shell";
 import type { HomeSearch } from "@/shared/lib/navigation/screen-searches";
 import { requestRootWorkbench, useRootWorkbenchViews } from "../model/root-workbench";
+import { useBackLeavesExample } from "../model/use-back-leaves-example";
 import { useLastPlaceArrival } from "../model/use-last-place-arrival";
 
 /**
@@ -15,7 +16,7 @@ import { useLastPlaceArrival } from "../model/use-last-place-arrival";
  */
 export function RootEntryPage({ search }: { search: HomeSearch }) {
   const vault = useLocalVaultState("awaitingVaultChoice", "handle", "manifest", "partialTotal", "restoreAttempted", "status");
-  const { openExample } = useLocalVaultActions();
+  const openExample = useBackLeavesExample();
   const views = useRootWorkbenchViews();
   const clientReady = useSyncExternalStore(
     () => () => undefined,
