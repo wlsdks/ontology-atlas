@@ -135,9 +135,14 @@ test("arriving with another concept chosen fits the cloud for that concept, howe
     await goAway(page);
     await navigateInApp(page, `${address.pathname}${address.search}`);
   };
+  // The fit reads the canvas while the map still arrives, so it must not depend on how far that is.
+  // Among important rules the first layer wins, which puts this one before the reduced-motion rule.
+  const entrancesTake = (duration: string) => page.addStyleTag({ content: `@layer theme { * { animation-duration: ${duration} !important; } }` });
+  await entrancesTake("0s");
   await leaveTheFirst(false);
   const arrived = await drawnAtRest(page);
   expect(arrived.chosen).toBe(other);
+  await entrancesTake("600ms");
   await leaveTheFirst(true);
   expectAsLeft(await drawnAtRest(page), arrived, "the concept's own view");
 });
