@@ -48,7 +48,8 @@ export const LAYOUT_NAMESPACES = [
 ] as const;
 
 const MAP_NAMESPACES = [
-  'agentConnect', 'analysisWorkbench',
+  'agentConnect',
+  'analysisWorkbench',
   'atlasGit',
   'codeFolder',
   'codeReader',
