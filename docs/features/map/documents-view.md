@@ -56,6 +56,9 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Shows error message · "Open picker" button to reauth/re-pick
 - Stops the silent server-fallback that was confusing users
 
+#### When the open folder is gone
+On every screen (`src/app/providers/FolderGoneNotice.tsx`): once nothing stands at the open folder's path, moved or deleted while the app runs, a strip under the screen names the folder and offers **Look again** and **Open another folder**. The screen and the words typed in it stay as they were, and a save answers that the folder is not there. Atlas looks when the window comes back, once a minute, and after a write that failed; while the folder is gone it looks every five seconds and reads the folder again by itself once it is back.
+
 #### Sidebar (`DocsSidebarBody`, persistent 280px pane on lg+, docs-vault-final spec)
 - One row at the top points at `/library`, where Sources and Wiki went on 2026-09-06.
   It is permanent, and below `lg` — where the rail is replaced by five bottom tabs

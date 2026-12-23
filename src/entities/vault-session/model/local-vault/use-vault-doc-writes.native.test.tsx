@@ -13,7 +13,7 @@ import type { VaultSessionCore } from './vault-state';
 
 afterEach(() => resetTauriApiMock(tauriApiMock));
 
-function renderWrites() {
+function renderWrites({ folderIsGone = false } = {}) {
   const handle = { kind: 'directory', name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle;
   const fileHandles = new Map([['elements/a', {} as FileSystemFileHandle]]);
   const load = vi.fn(async () => undefined);
@@ -23,7 +23,7 @@ function renderWrites() {
     heldIdentity: () => ({ openId: 1, revision: 4 }),
     load,
   } as unknown as VaultSessionCore;
-  return { ...renderHook(() => useVaultDocWrites(core, handle)), load };
+  return { ...renderHook(() => useVaultDocWrites(core, handle, async () => folderIsGone)), load };
 }
 
 describe('useVaultDocWrites in the installed app', () => {
@@ -57,6 +57,16 @@ describe('useVaultDocWrites in the installed app', () => {
       );
     });
     expect([...result.current.consumeReportedConflicts(new Map([['elements/a', 9]]))]).toEqual(['elements/a']);
+  });
+
+  it('says the folder is gone where a write into it failed for a missing file', async () => {
+    installInvokeCalls(tauriApiMock, () => {
+      throw 'No such file or directory (os error 2)';
+    });
+    const { result } = renderWrites({ folderIsGone: true });
+    const gone = { code: 'vault-path-missing' };
+    await expect(result.current.saveDocBody('elements/a', 'New.\n', { expectedText: 'old' })).rejects.toMatchObject(gone);
+    await expect(result.current.createNodeDoc({ kind: 'element', title: 'B' } as never)).rejects.toMatchObject(gone);
   });
 
   it('says which file the operating system would not let it save', async () => {

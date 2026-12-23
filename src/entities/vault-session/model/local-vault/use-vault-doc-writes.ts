@@ -1,6 +1,7 @@
 import { filesForClient, type AgentClientId } from '../../lib/agent-clients';
 import type { StarterShape } from '@/shared/lib/vault-folder/folder-contents';
 import { useCallback, useRef, useState } from 'react';
+import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
@@ -64,9 +65,26 @@ function editOfSeen({ expectedMtime }: SeenNote): EditOf {
   return { seenAt: knownTime(expectedMtime) };
 }
 
+/** A write that failed because its folder is gone says so: the system only names a missing file. */
+function useWriteInFolder<Args extends unknown[], Reply>(
+  write: (...args: Args) => Promise<Reply>,
+  { handle, lookForFolder }: { handle: FileSystemDirectoryHandle | null; lookForFolder: (handle: FileSystemDirectoryHandle) => Promise<boolean> },
+) {
+  return useCallback(async (...args: Args): Promise<Reply> => {
+    try {
+      return await write(...args);
+    } catch (error) {
+      if (handle && (await lookForFolder(handle))) throw codedFailure('vault-path-missing');
+      throw error;
+    }
+  }, [handle, lookForFolder, write]);
+}
+
 export function useVaultDocWrites(
   { setState, stateRef, heldIdentity, load }: VaultSessionCore,
   openFolderHandle: FileSystemDirectoryHandle | null,
+  /** Whether nothing stands at the folder's path any more; asked once a write into it failed. */
+  lookForFolder: (handle: FileSystemDirectoryHandle) => Promise<boolean>,
 ) {
   /** Secures readwrite permission before any write; on refusal the state moves to 'permission-needed' and it still throws, so the caller's inline error shows. */
   const requireWritePermission = useCallback(
@@ -514,22 +532,23 @@ export function useVaultDocWrites(
     return result;
   }, [openState, reloadIfOpen, requireWritePermission]);
 
+  const folder = { handle: openFolderHandle, lookForFolder };
   return {
+    saveDoc: useWriteInFolder(saveDoc, folder),
+    saveDocBody: useWriteInFolder(saveDocBody, folder),
+    createDoc: useWriteInFolder(createDoc, folder),
+    createNodeDoc: useWriteInFolder(createNodeDoc, folder),
+    deleteDoc: useWriteInFolder(deleteDoc, folder),
+    renameDoc: useWriteInFolder(renameDoc, folder),
+    scaffoldOntology: useWriteInFolder(scaffoldOntology, folder),
+    ensureAgentConfigs: useWriteInFolder(ensureAgentConfigs, folder),
+    updateFrontmatter: useWriteInFolder(updateFrontmatter, folder),
+    reclassifyDoc: useWriteInFolder(reclassifyDoc, folder),
     selfEditTimestamps,
     markSelfWrite,
     unmarkSelfWrite,
     consumeSelfWrittenSlugs,
     consumeReportedConflicts,
-    saveDoc,
-    saveDocBody,
-    createDoc,
-    createNodeDoc,
-    deleteDoc,
-    renameDoc,
     previewKindChange,
-    scaffoldOntology,
-    ensureAgentConfigs,
-    updateFrontmatter,
-    reclassifyDoc,
   };
 }

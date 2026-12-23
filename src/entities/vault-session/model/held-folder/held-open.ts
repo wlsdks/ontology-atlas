@@ -175,6 +175,14 @@ export class HeldOpen {
     await this.pastRevision({ openId, revision: revision - 1 }, timeoutMs);
   }
 
+  /** Has Rust read the folder again after a failure, and resolves like `check`. */
+  async readAgain(timeoutMs: number): Promise<void> {
+    const before = this.latest?.identity;
+    if (!before) return;
+    await resyncOpenVault(before.openId);
+    await this.pastRevision(before, timeoutMs);
+  }
+
   close(): void {
     this.relay.to = null;
     this.made = null;
