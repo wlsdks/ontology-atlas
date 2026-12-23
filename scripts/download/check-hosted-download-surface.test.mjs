@@ -106,10 +106,10 @@ const alignedKoRoutes = {
 };
 
 /** Serves the aligned Korean pages with `routes` laid over them; an `undefined` route answers 404. */
-async function evaluateWith(routes = {}) {
+async function evaluateWith(routes = {}, options = {}) {
   const server = await startServer({ ...alignedKoRoutes, ...routes });
   try {
-    return { baseUrl: server.baseUrl, result: await evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000 }) };
+    return { baseUrl: server.baseUrl, result: await evaluateHostedSurface({ baseUrl: server.baseUrl, timeoutMs: 5000, ...options }) };
   } finally {
     await server.close();
   }
@@ -199,13 +199,14 @@ test("hosted download surface check rejects an overview page with no release-sta
  * haystack match. If this passes without rejecting, the detector is disarmed.
  */
 test("hosted download surface check rejects a renamed-away copy key instead of silently passing", async () => {
+  const overview = { "/ko/overview/": { body: alignedOverview.replace(`<p>${koDownloadCopy.trustLine}</p>`, "<p>undefined</p>") } };
   await assert.rejects(
-    // A page where the copy the check requires is gone and only the template's `undefined` remains:
-    // exactly what deploying after deleting the key produces.
-    evaluateWith({
-      "/ko/overview/": { body: alignedOverview.replace(`<p>${koDownloadCopy.trustLine}</p>`, "<p>undefined</p>") },
-    }),
-    /\/ko\/overview\/ is missing expected text/,
+    evaluateWith(overview, { copy: { ...koDownloadCopy, trustLine: undefined } }),
+    /\/ko\/overview\/ check is misconfigured: 1 expected string/,
+  );
+  await assert.rejects(
+    evaluateWith({}, { copy: { ...koDownloadCopy, githubCta: undefined } }),
+    /\/ko\/overview\/ check is misconfigured: a release-state CTA/,
   );
 });
 

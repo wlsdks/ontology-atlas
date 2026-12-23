@@ -225,7 +225,7 @@ function sitemapEntryFor(entries, urlPath) {
   return entry;
 }
 
-export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS, copy = koDownloadCopy }) {
   const rootPath = "/ko/";
   const overviewPath = "/ko/overview/";
   const downloadPath = "/ko/download/";
@@ -276,22 +276,22 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
     // Needles must survive `renderedText()`, which collapses whitespace runs to one space; a string
     // with `\n` (the headline) never matches, so the headline is not a needle. One needle per section,
     // so a section dropping out of a deployment is caught.
-    koDownloadCopy.steps?.title,
-    koDownloadCopy.leaves?.title,
+    copy.steps?.title,
+    copy.leaves?.title,
     // The honesty facts: the trust line carries the Apple malware check (notarisation), and the
     // table's first row is the one place that says there is no Atlas backend.
-    koDownloadCopy.trustLine,
-    koDownloadCopy.leaves?.rows?.map?.where,
+    copy.trustLine,
+    copy.leaves?.rows?.map?.where,
   ]);
   // A deploy can sit on either side of the release-facts commit: published offers the real file,
   // pending offers the source.
   assertIncludesOneOf(overviewText, overviewPath, [
-    koDownloadCopy.primaryCtaPublished,
-    koDownloadCopy.githubCta,
+    copy.primaryCtaPublished,
+    copy.githubCta,
   ]);
 
   // The title and the lead render in both release states, so an empty files page fails.
-  assertIncludes(downloadText, downloadPath, [koDownloadCopy.files?.title, koDownloadCopy.files?.lead]);
+  assertIncludes(downloadText, downloadPath, [copy.files?.title, copy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(
     [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),
