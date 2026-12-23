@@ -108,7 +108,7 @@ describe("an agent's ring", () => {
     m.run(TAG_KEPT_MS - 150);
     expect(m.ring()!.px).toBe(2);
     m.run(400);
-    expect(m.ring()).toMatchObject({ px: 1, alpha: 0.55 });
+    expect(m.ring()).toMatchObject({ px: 1, alpha: 0.7 });
     m.tell(marks(null, {}, "ended"));
     m.run(300);
     expect(m.ring()).toBeUndefined();
@@ -188,7 +188,7 @@ describe("what an agent leaves on the map", () => {
     const m = map();
     m.motion.rest(marks(ringOn("c3", "1", { state: "finished" }), { changed: new Map([["c1", "itself"]]) }));
     m.run(17);
-    expect(m.ring()).toMatchObject({ concept: "c3", px: 1, alpha: 0.55, trip: null, share: 1 });
+    expect(m.ring()).toMatchObject({ concept: "c3", px: 1, alpha: 0.7, trip: null, share: 1 });
     expect(m.ink("c1").rim).toBe(1);
     expect(m.motion.wantsFrame).toBe(false);
   });

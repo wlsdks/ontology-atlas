@@ -13,28 +13,27 @@ const NO_DASH: number[] = [];
 /** One disc the agents' work colours: its own size and fill, with its core and its rim each in their own ink. */
 export function paintTintedDisc(ctx: CanvasRenderingContext2D, d: Disc, tint: DiscTint, corePx: number, plain: boolean, tokens: FlatGraphTokens, ground: string): void {
   const kept = 1 - d.hollow;
-  const coreInk = sunk(tint.core, ground, d.ink * (tokens.paint.coreAlpha + (1 - tokens.paint.coreAlpha) * tint.full));
   ctx.beginPath();
   ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
   if (plain) {
     // A crowd shrank it to a dot, which has no rim to tell a change by: it takes the rim's ink whole.
-    ctx.fillStyle = sunk(tint.rim, ground, d.ink);
+    ctx.fillStyle = sunk(tint.rim, ground, tint.rimInk);
     ctx.fill();
     return;
   }
-  ctx.globalAlpha = Math.min(1, d.ink * 4) * kept;
+  ctx.globalAlpha = Math.min(1, tint.rimInk * 4) * kept;
   ctx.fillStyle = tokens.inks.discFill;
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.lineWidth = tint.rimPx;
-  ctx.strokeStyle = sunk(tint.rim, ground, d.ink);
+  ctx.strokeStyle = sunk(tint.rim, ground, tint.rimInk);
   ctx.setLineDash(d.state === "unknown" ? UNKNOWN_DASH : NO_DASH);
   ctx.stroke();
   ctx.setLineDash(NO_DASH);
   if (d.state === "unknown") return;
   ctx.beginPath();
   ctx.arc(d.x, d.y, corePx, 0, Math.PI * 2);
-  ctx.fillStyle = coreInk;
+  ctx.fillStyle = sunk(tint.core, ground, tint.coreInk);
   ctx.globalAlpha = kept;
   ctx.fill();
   ctx.globalAlpha = 1;

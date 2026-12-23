@@ -1,7 +1,7 @@
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { Point } from "../../dial/dial-shapes";
 import { sunk } from "../marks";
-import { discRadius, dotRadius, lensHidden, onScreen, screenOf } from "../frame/place";
+import { discRadius, dotRadius, inkOf, lensHidden, onScreen, ownerInkShare, screenOf } from "../frame/place";
 import { DOT_ALPHA, DRAWN_INK, framePlan, F as frameState, type Disc, type Dot, type Name } from "../frame/state";
 import { RING_DOT_PX, RING_GAP_PX, WAVE_PLACES, WIDENING_BY_PX, WIDENING_FROM_PX, type AgentMotion, type MarkInk } from "./agent-motion";
 
@@ -16,8 +16,8 @@ const RING_GAP_ON_SELECTED_PX = 8.5;
 const BURST_RING_PX = 1.25;
 const WIDENING_PX = 1.5;
 
-/** How the agents' work colours one disc: its core's and its rim's ink, its rim's width, how full its core is. */
-export interface DiscTint { core: string; rim: string; rimPx: number; full: number }
+/** How the agents' work colours one disc: its core's and its rim's colour, how much ink each holds, its rim's width. */
+export interface DiscTint { core: string; coreInk: number; rim: string; rimInk: number; rimPx: number }
 export interface AgentCircle { x: number; y: number; r: number; px: number; alpha: number; ink: string }
 /** A ring on its way between two concepts: a dot at its head, a line back to its tail. */
 export interface AgentTrip { x: number; y: number; tailX: number; tailY: number; alpha: number; ink: string }
@@ -36,6 +36,16 @@ export function clearAgentPlan(): void {
   agentPlan.dots.clear();
   agentPlan.circles.length = 0;
   agentPlan.trips.length = 0;
+}
+
+/** What the last Flat frame drew of the agents, by concept: for the browser probe. */
+export function lastAgentMarks(): { discs: Record<string, DiscTint>; dots: Record<string, string>; circles: AgentCircle[]; trips: AgentTrip[] } {
+  return {
+    discs: Object.fromEntries([...agentPlan.discs].map(([disc, tint]) => [disc.id, tint])),
+    dots: Object.fromEntries([...agentPlan.dots].map(([dot, { ink }]) => [dot.id, ink])),
+    circles: [...agentPlan.circles],
+    trips: [...agentPlan.trips],
+  };
 }
 
 const inks = new Map<string, MarkInk>();
@@ -94,8 +104,8 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
     for (const [concept, dot] of drawnDots) {
       const ink = inks.get(concept);
       if (!ink) continue;
-      if (ink.rim > DRAWN_INK) dot.ink = Math.max(dot.ink, CHANGED_INK_MIN * ink.rim);
       const changed = Math.max(ink.core, ink.rim);
+      dot.ink = markedInk(concept, dot.ink, Math.max(ink.read, changed), ink.rim);
       agentPlan.dots.set(dot, { ink: sunk(tokens.recentChange, sunk(readInk(ink, tokens), dot.hue, ink.read), changed), share: Math.max(ink.read, changed) });
     }
   }
@@ -106,6 +116,15 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
   planRings(motion, now, tokens, waitingInk);
 }
 
+/**
+ * A marked place is drawn at its name's ink: the map rests its marks below that, and white at rest
+ * would be one more grey. It sinks with the rest under a selection, a change only so far.
+ */
+function markedInk(concept: string, drawn: number, marked: number, changed: number): number {
+  const lifted = inkOf(concept) * ownerInkShare(concept);
+  return Math.max(drawn + (Math.max(drawn, lifted) - drawn) * marked, CHANGED_INK_MIN * changed);
+}
+
 const readInk = (ink: MarkInk, tokens: OntologyMapTokens): string => sunk(tokens.agentReadEarlier, tokens.agentRead, ink.earlier);
 
 function tintDiscs(marks: readonly Disc[], rimPx: number, tokens: OntologyMapTokens): void {
@@ -113,12 +132,14 @@ function tintDiscs(marks: readonly Disc[], rimPx: number, tokens: OntologyMapTok
     const ink = inks.get(disc.id);
     if (!ink || Math.max(ink.read, ink.rim) <= DRAWN_INK) continue;
     const read = sunk(readInk(ink, tokens), disc.hue, ink.read);
-    disc.ink = Math.max(disc.ink, CHANGED_INK_MIN * ink.rim);
+    const coreShare = Math.max(ink.read, ink.core);
+    const coreAlpha = disc.focus ? 1 : F.P.coreAlpha;
     agentPlan.discs.set(disc, {
       core: sunk(tokens.recentChange, read, ink.core),
       rim: sunk(tokens.recentChange, read, ink.rim),
       rimPx: rimPx + (Math.max(rimPx, CHANGED_RIM_PX) - rimPx) * ink.rim,
-      full: Math.max(ink.read, ink.core),
+      coreInk: markedInk(disc.id, disc.ink, coreShare, ink.core) * (coreAlpha + (1 - coreAlpha) * coreShare),
+      rimInk: markedInk(disc.id, disc.ink, Math.max(ink.read, ink.rim), ink.rim),
     });
   }
 }

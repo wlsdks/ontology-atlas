@@ -31,7 +31,8 @@ export const RING_GAP_PX = 3.5;
 const WAITING_GAP_PX = 4;
 const RING_OPEN_PX = 2;
 const RING_FINISHED_PX = 1;
-const RING_FINISHED_ALPHA = 0.55;
+/** Fainter than this it read as gone at the size a person sees it. */
+const RING_FINISHED_ALPHA = 0.7;
 const RING_WAITING_PX = 3;
 const BURST_ALPHA = 0.9;
 export const WIDENING_FROM_PX = 3;
@@ -435,8 +436,9 @@ export class AgentMotion {
     if (thinAt !== null && now < thinAt) this.wakeAt = Math.min(this.wakeAt, thinAt);
     const thin = thinAt !== null && now >= thinAt;
     send(ring.waiting, waiting ? 1 : 0, now, ms(MS.base));
-    send(ring.px, waiting ? RING_WAITING_PX : thin ? RING_FINISHED_PX : RING_OPEN_PX, thin ? thinAt : now, ms(thin ? MS.settle : MS.base), thin);
-    send(ring.alpha, thin ? RING_FINISHED_ALPHA : 1, thin ? thinAt : now, ms(thin ? MS.settle : MS.base), thin);
+    // It thins faster than it lands: with the trip before it, one read stays within its paint budget.
+    send(ring.px, waiting ? RING_WAITING_PX : thin ? RING_FINISHED_PX : RING_OPEN_PX, thin ? thinAt : now, ms(MS.base), thin);
+    send(ring.alpha, thin ? RING_FINISHED_ALPHA : 1, thin ? thinAt : now, ms(MS.base), thin);
   }
 
   /** Lets go of what has ended and notes every clock still to run. */

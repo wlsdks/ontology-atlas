@@ -9,6 +9,8 @@ const NAME_AIR_PX = 3;
 /** What a step down the order of places costs, in px² of covered name: a small overlap is not worth a stranger place. */
 const ORDER_COST = 30;
 const OUTSIDE_COST = 1e5;
+/** Beside a neighbour's name rather than away from its own mark: further up or down it would seem to speak for the next one. */
+const ASIDE_PX = 26;
 const FURTHER_PX = 22;
 const EDGE_INSET_PX = 8;
 const HIDDEN_ABOVE_KEY_PX = 16;
@@ -31,6 +33,10 @@ function spots(r: number, { w, h }: TagSize): Point[] {
     { x: 8, y: -gap - h + 4 },
     { x: -w - 8, y: gap - 4 },
     { x: 8, y: gap - 4 },
+    { x: ASIDE_PX, y: -gap - h + 4 },
+    { x: ASIDE_PX, y: gap - 4 },
+    { x: -w - ASIDE_PX, y: -gap - h + 4 },
+    { x: -w - ASIDE_PX, y: gap - 4 },
     { x: -w / 2, y: -gap - h - FURTHER_PX },
     { x: -w / 2, y: gap + FURTHER_PX },
   ];

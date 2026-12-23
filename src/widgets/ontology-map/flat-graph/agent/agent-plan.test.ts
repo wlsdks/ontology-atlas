@@ -69,10 +69,16 @@ describe("the agents' marks on a drawn frame", () => {
     expect(circle!.r - circle!.px / 2).toBeGreaterThan(framePlan.selection!.r + TOKENS.paint.selectedRingPx / 2);
   });
 
+  it("draws what was read at full ink on a map whose marks rest below it", () => {
+    drawn(marks({ read: new Map([[capability.id, "newest"]]) }));
+    expect(discOf(capability.id).ink).toBeLessThan(0.9);
+    expect(agentPlan.discs.get(discOf(capability.id))).toMatchObject({ coreInk: 1, rimInk: 1 });
+  });
+
   it("keeps a changed concept above half its ink whatever the person looks at", () => {
     const far = [...model.capabilityById.keys()].find((id) => model.domainOf.get(id) !== model.domainOf.get(capability.id))!;
     drawn(marks({ changed: new Map([[far, "itself"]]) }), { focusedNodeId: capability.id });
-    expect(discOf(far).ink).toBeGreaterThanOrEqual(0.5);
+    expect(agentPlan.discs.get(discOf(far))!.rimInk).toBeGreaterThanOrEqual(0.5);
   });
 
   it("draws nothing for a concept the map does not hold, and says its ring stands nowhere", () => {

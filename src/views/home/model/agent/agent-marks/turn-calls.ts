@@ -111,17 +111,20 @@ export function turnTools(events: readonly AcpEvent[]): ToolEvent[] {
   return events.slice(from + 1).filter((event): event is ToolEvent => event.kind === 'tool' && event.replayed !== true);
 }
 
-/** A request for approval can come before its call has a row of its own. */
+/** A request for approval can come before its call has a row of its own, or before the row says what it is about. */
 export function turnCalls(tools: readonly ToolEvent[], pending: PendingPermission | null, running: boolean): TurnCall[] {
   const calls = tools.map((event) => callOf(event, running));
   const request = pending?.request;
-  if (!request?.toolCallId || calls.some((call) => call.id === request.toolCallId)) return calls;
-  return [...calls, callOf({
+  if (!request?.toolCallId) return calls;
+  const row = calls.findIndex((call) => call.id === request.toolCallId);
+  if (row >= 0 && (calls[row]!.slugs.length > 0 || calls[row]!.paths.length > 0)) return calls;
+  const asked = callOf({
     id: request.toolCallId,
     title: request.toolName ?? request.title ?? '',
     toolKind: request.toolKind ?? 'other',
     status: 'pending',
     rawInput: request.rawInput,
     locations: request.statedPaths?.map((path) => ({ path, line: null })),
-  }, running)];
+  }, running);
+  return row >= 0 ? calls.with(row, asked) : [...calls, asked];
 }

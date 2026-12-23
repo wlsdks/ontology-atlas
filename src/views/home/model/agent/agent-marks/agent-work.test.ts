@@ -133,6 +133,14 @@ describe('a turn on the map', () => {
     expect(marks().rings[0]).toMatchObject({ concept: 'id:a', state: 'waiting', verb: 'editing' });
   });
 
+  it('waits where the approval is asked when the row says nothing of the place yet', () => {
+    const { work, report, marks } = setUp();
+    work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
+    const pending = { request: { toolCallId: 'w', toolName: 'mcp__atlas-vault__patch_concept', toolKind: 'other', title: null, filePath: null, rawInput: { slug: 'a' } } } as unknown as PendingPermission;
+    report([user('1'), atlas('w', 'patch_concept', {})], { pending });
+    expect(marks().rings).toMatchObject([{ concept: 'id:a', state: 'waiting', verb: 'editing' }]);
+  });
+
   it('the last place leaves after ninety silent seconds, and comes back with the next word', async () => {
     const { work, report, marks } = setUp();
     work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
