@@ -10,7 +10,7 @@ export interface Ticks {
   byHand: ReadonlyMap<string, boolean>;
   /**
    * The ticks as they stood when the person first changed one or typed a message: from then on Rust's
-   * proposals change nothing by themselves. `null` before that.
+   * proposals change nothing by themselves. `null` before that. A file without a tick has none to stand.
    */
   begun: ReadonlyMap<string, boolean> | null;
 }
@@ -40,7 +40,7 @@ export function isLate(ticks: Ticks, row: Row): boolean {
 /** The person touched a tick or the message: what stands now is their choice. */
 export function begin(ticks: Ticks, rows: readonly Row[]): Ticks {
   if (ticks.begun) return ticks;
-  return { ...ticks, begun: new Map(rows.map((row) => [row.path, isTicked(ticks, row)])) };
+  return { ...ticks, begun: new Map(rows.filter((row) => !row.noTick).map((row) => [row.path, isTicked(ticks, row)])) };
 }
 
 export function setTick(ticks: Ticks, rows: readonly Row[], path: string, on: boolean): Ticks {
