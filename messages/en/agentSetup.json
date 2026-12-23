@@ -120,7 +120,7 @@
     "failedFiles": "The sign-in was deleted and open chats have ended, but some files are still on this computer. Try again.",
     "failedChat": "One open chat did not stop, so Remove could not finish. Your other open chats may have ended. Try again.",
     "doneNode": "Node.js stayed, because another agent uses it.",
-    "doneNodeInUse": "Part of Node.js stayed, because a program still runs on it. Once that program ends, you can remove it here.",
+    "doneNodeInUse": "An older Node.js stayed, because a program still runs on it. When that program ends, open this page again to remove it.",
     "doneOwn": "Claude still answers here with the Claude Code you installed yourself.",
     "bodyPrograms": "Deletes Atlas's own Claude Code and Node.js. Open chats end.",
     "bodyProgram": "Deletes Atlas's own Claude Code. Open chats end.",

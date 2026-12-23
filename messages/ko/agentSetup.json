@@ -120,7 +120,7 @@
     "failedFiles": "로그인은 지웠고 열려 있던 대화도 끝났어요. 파일 일부는 지우지 못해 이 컴퓨터에 남아 있어요. 다시 눌러 주세요.",
     "failedChat": "열려 있는 대화 하나가 멈추지 않아 끝까지 지우지 못했어요. 다른 열린 대화는 끝났을 수 있어요. 다시 눌러 주세요.",
     "doneNode": "Node.js는 다른 에이전트가 쓰고 있어 남겼어요.",
-    "doneNodeInUse": "아직 Node.js로 돌고 있는 프로그램이 있어 Node.js 일부를 남겼어요. 그 프로그램이 끝나면 여기서 다시 지울 수 있어요.",
+    "doneNodeInUse": "예전 Node.js는 아직 쓰는 프로그램이 있어 남겼어요. 그 프로그램이 끝난 뒤 이 화면을 다시 열면 지울 수 있어요.",
     "doneOwn": "직접 설치한 Claude Code로 여기서 계속 대화할 수 있어요.",
     "bodyPrograms": "Atlas가 설치한 Claude Code와 Node.js를 지워요. 열려 있는 대화는 끝나요.",
     "bodyProgram": "Atlas가 설치한 Claude Code를 지워요. 열려 있는 대화는 끝나요.",

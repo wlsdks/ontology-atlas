@@ -839,6 +839,8 @@ describe('AgentSetupCard, stopped', () => {
     if (goes.program || goes.node) expect(names(body!.textContent!)).toEqual(goes);
     fireEvent.click(screen.getByTestId('agent-setup-remove-more'));
     expect(dialog.textContent!.includes('Node.js')).toBe(removes.node);
+    const onlyFiles = !goes.program && !goes.node && !goes.signIn;
+    expect(dialog.textContent!.includes(words.agentSetup.remove.moreSettings), 'said once').toBe(!onlyFiles);
     expect(screen.getByTestId('agent-setup-removal').querySelector('p')!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
   });
 

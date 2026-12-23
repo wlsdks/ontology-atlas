@@ -21,7 +21,7 @@
   "settingUp": "请先在右侧准备好 Claude，然后在这里创建地图。",
   "underWay": {
     "installing": "正在准备 Claude。完成后，就可以在这里创建地图。",
-    "signIn": "正在等待你在浏览器中登录 Claude。登录后，就可以在这里创建地图。",
+    "signIn": "请在浏览器中完成 Claude 登录。之后就可以在这里创建地图。",
     "action": "查看准备情况"
   },
   "noAgent": {

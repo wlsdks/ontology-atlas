@@ -120,7 +120,7 @@
     "failedFiles": "登录已删除，打开的对话也已结束，但部分文件仍在这台电脑上。请重试。",
     "failedChat": "有一个打开的对话没有停止，删除未能完成。其他打开的对话可能已结束。请重试。",
     "doneNode": "Node.js 仍被其他智能体使用，因此保留。",
-    "doneNodeInUse": "还有程序正在使用 Node.js，因此保留了其中一部分。该程序结束后，可以在这里再次删除。",
+    "doneNodeInUse": "旧版 Node.js 仍有程序在使用，因此保留。该程序结束后，重新打开此页面即可删除。",
     "doneOwn": "你仍可以用自己安装的 Claude Code 在这里对话。",
     "bodyPrograms": "删除 Atlas 安装的 Claude Code 和 Node.js。打开的对话会结束。",
     "bodyProgram": "删除 Atlas 安装的 Claude Code。打开的对话会结束。",

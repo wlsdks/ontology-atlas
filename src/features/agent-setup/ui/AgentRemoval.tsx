@@ -87,7 +87,12 @@ export function AgentRemoval({
 function RemoveDialog({ open, words, nodeGoes, onCancel, onConfirm }: { open: boolean; words: RemovalWords; nodeGoes: boolean; onCancel: () => void; onConfirm: () => void }) {
   const t = useTranslations('agentSetup.remove');
   const titleId = useId();
-  const more = nodeGoes ? (['moreSettings', 'moreNode', 'moreConnector'] as const) : (['moreSettings', 'moreConnector'] as const);
+  const more = [
+    // That body already says that these files go.
+    ...(words.body === 'bodyFiles' ? [] : ['moreSettings' as const]),
+    ...(nodeGoes ? ['moreNode' as const] : []),
+    'moreConnector' as const,
+  ];
   return (
     <Dialog open={open} onClose={onCancel} role="alertdialog" labelledBy={titleId} testId="agent-setup-remove-confirm" initialFocus="container">
       <div className="grid gap-4">

@@ -21,7 +21,7 @@
   "settingUp": "Finish setting up Claude on the right, then build the map here.",
   "underWay": {
     "installing": "Claude is being set up. When it is ready, build the map here.",
-    "signIn": "Claude is waiting for you to sign in in your browser. After that, build the map here.",
+    "signIn": "Finish signing in to Claude in your browser. After that, build the map here.",
     "action": "Show the setup"
   },
   "noAgent": {
