@@ -931,13 +931,13 @@ describe('focused check suggestions', () => {
     assert.equal(result.commands.filter((item) => item.importGraph).length, 1);
 
     // Code outside src joins the Vitest rows when a suite reaches it.
-    const script = suggestFocusedChecks(['scripts/lib/desktop-release/release-secret-env.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/desktop-release\/release-secret-env\.mjs /);
+    const script = suggestFocusedChecks(['scripts/lib/records/record-ledgers.mjs']).commands.filter((item) => item.importGraph);
+    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/records\/record-ledgers\.mjs /);
     assert.equal(script.length, 1);
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
-    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/desktop-release/release-secret-env.mjs'] }).commands;
-    const stale = 'src/views/download/lib/release/release-facts.test.ts';
+    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/records/record-ledgers.mjs'] }).commands;
+    const stale = 'src/views/gateway-doc/lib/vault-doc.test.ts';
     assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(stale)));
   });
 
