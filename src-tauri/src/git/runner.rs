@@ -1,13 +1,17 @@
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
 use hardened_git::{GitOutput, GitRunError};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
 use crate::acp::detection::search_path::path_without_relative_or_node_modules_bin;
+use crate::child_process::command_output::{self, CaptureError};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -212,14 +216,57 @@ pub(crate) fn git_command(cwd: &Path, args: &[&str]) -> Result<Command, String> 
     Ok(command)
 }
 
-/// The answer of a [`git_command`] whose words are passed on: one that a document stopped whose
-/// filter only the repository names is refused as it would have been before it started.
-pub(crate) fn checked_output(command: &Command, output: Output) -> Result<Output, String> {
-    hardened_git::checked_output(command, output).map_err(refused)
+/// What `git --version` says.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum GitVersion {
+    Said(String),
+    /// It ran and said nothing of use, so a `git` is there.
+    Unsaid,
+    /// None could be started.
+    NoGit,
+}
+
+/// What `git --version` may print; a line in every `git`.
+const VERSION_MAX_BYTES: u64 = 4096;
+
+/// `Err` when it did not answer within what a local read may take.
+pub(super) fn git_version() -> Result<GitVersion, String> {
+    let printed = command_output::run_up_to(
+        git_version_command(),
+        unless_stood_in(LOCAL_GIT_READ_DEADLINE),
+        VERSION_MAX_BYTES,
+    );
+    let printed = match printed {
+        Ok(printed) => printed,
+        Err(CaptureError::TimedOut) => {
+            return Err(coded(LocalRun::Read.timeout_code(), "git --version"));
+        }
+        Err(CaptureError::Unavailable | CaptureError::TooLarge) => return Ok(GitVersion::NoGit),
+    };
+    let said = String::from_utf8_lossy(&printed.bytes);
+    Ok(match said.trim() {
+        said if !said.is_empty() && printed.status.is_some_and(|status| status.success()) => {
+            GitVersion::Said(said.to_string())
+        }
+        _ => GitVersion::Unsaid,
+    })
+}
+
+/// The first two numbers of the version, 0 for each that `git` does not say.
+pub(super) fn git_version_numbers() -> Result<(u32, u32), String> {
+    let said = match git_version()? {
+        GitVersion::Said(said) => said,
+        GitVersion::Unsaid => String::new(),
+        GitVersion::NoGit => return Err(coded("git-not-runnable", "")),
+    };
+    // `git version 2.54.0`, and on some systems more after it.
+    let version = said.split_ascii_whitespace().nth(2).unwrap_or_default();
+    let mut numbers = version.split('.').map(|part| part.parse().unwrap_or(0));
+    Ok((numbers.next().unwrap_or(0), numbers.next().unwrap_or(0)))
 }
 
 /// `git --version`, the one run that reads no repository and so has no config to guard.
-pub(crate) fn git_version_command() -> Command {
+fn git_version_command() -> Command {
     let mut command = Command::new("git");
     crate::child_process::no_console::hide_console(&mut command);
     if let Some(environment) = app_environment() {
@@ -229,19 +276,102 @@ pub(crate) fn git_version_command() -> Command {
     command
 }
 
-/// `Err` only when spawn fails or the config cannot be read; stderr is piped so it stays off the
-/// user's terminal.
+/// `deadline`, or the one a test put in its place for the calling thread.
+fn unless_stood_in(deadline: Duration) -> Duration {
+    #[cfg(test)]
+    let deadline = stand_in::deadline().unwrap_or(deadline);
+    deadline
+}
+
+/// What a `git` that stays on this computer does, which says how long it may take.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LocalRun {
+    /// It answers a question and changes nothing.
+    Read,
+    /// It changes files, the index, a ref or a setting.
+    Write,
+}
+
+impl LocalRun {
+    /// A read has what `hardened-git` gives its own: enough for a large repository that no cache
+    /// holds yet. A write has what fetching an agent has: a worktree of a large repository takes
+    /// minutes on a slow disk, and one ended on the way could never be made.
+    const fn longest(self) -> Duration {
+        match self {
+            Self::Read => Duration::from_mins(2),
+            Self::Write => Duration::from_mins(20),
+        }
+    }
+
+    fn deadline(self) -> Duration {
+        unless_stood_in(self.longest())
+    }
+
+    /// The code of a run ended at its deadline: only a write may have changed something.
+    pub(crate) const fn timeout_code(self) -> &'static str {
+        match self {
+            Self::Read => "git-read-timeout",
+            Self::Write => "git-timeout",
+        }
+    }
+}
+
+/// One `git` that reaches no remote, with all it printed, ended past the time `kind` may take.
+/// `Err` only when it could not run, was refused or was ended.
+pub(crate) fn run_local(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+    run_local_with(cwd, kind, args, None, None)
+}
+
+/// [`run_local`] that reads `stdin`. Names go in and out as bytes.
+pub(crate) fn run_local_with_input(
+    cwd: &Path,
+    kind: LocalRun,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    run_local_with(cwd, kind, args, Some(stdin), None)
+}
+
+/// [`run_local`] with these variables in place of the ones Atlas was started with; `None` is one that
+/// is not set.
+pub(super) fn run_local_with_variables(
+    cwd: &Path,
+    kind: LocalRun,
+    args: &[&str],
+    variables: &[(&str, Option<OsString>)],
+) -> Result<GitOutput, String> {
+    let terms = RunTerms {
+        variables,
+        max_output: usize::MAX,
+        ..RunTerms::within(kind.deadline())
+    };
+    run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, kind.timeout_code()))
+}
+
+fn run_local_with(
+    cwd: &Path,
+    kind: LocalRun,
+    args: &[&str],
+    stdin: Option<&[u8]>,
+    index_file: Option<&Path>,
+) -> Result<GitOutput, String> {
+    let terms = RunTerms {
+        stdin,
+        index_file,
+        max_output: usize::MAX,
+        ..RunTerms::within(kind.deadline())
+    };
+    run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, kind.timeout_code()))
+}
+
+/// A local question, answered in text.
 pub(super) fn run_git(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
-    let mut command = git_command(cwd, args)?;
-    let output = command
-        .output()
-        .map_err(|err| coded("git-not-runnable", err))?;
-    let output = checked_output(&command, output)?;
-    Ok(GitRun {
-        success: output.status.success(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-    })
+    run_local(cwd, LocalRun::Read, args).map(GitRun::from)
+}
+
+/// A local change.
+pub(super) fn run_git_write(cwd: &Path, args: &[&str]) -> Result<GitRun, String> {
+    run_local(cwd, LocalRun::Write, args).map(GitRun::from)
 }
 
 /// Generous so a slow first pull finishes; it bounds a remote that accepts the
@@ -290,8 +420,7 @@ pub(super) fn run_merge_half_of_pull(cwd: &Path, args: &[&str]) -> Result<GitRun
 fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
     let terms = RunTerms {
         network: true,
-        deadline: Some(NETWORK_GIT_DEADLINE),
-        ..RunTerms::default()
+        ..RunTerms::within(NETWORK_GIT_DEADLINE)
     };
     run_in_own_group(cwd, args, terms)
         .map_err(|failed| failed.into_code(args, "git-network-timeout"))
@@ -304,29 +433,30 @@ pub(super) fn run_git_with_deadline(
     args: &[&str],
     deadline: Duration,
 ) -> Result<GitRun, String> {
-    let terms = RunTerms {
-        deadline: Some(deadline),
-        ..RunTerms::default()
-    };
-    match run_in_own_group(cwd, args, terms) {
+    match run_in_own_group(cwd, args, RunTerms::within(deadline)) {
         Ok(output) => Ok(output.into()),
-        Err(failed) => Err(failed.into_code(args, "git-timeout")),
+        Err(failed) => Err(failed.into_code(args, LocalRun::Write.timeout_code())),
     }
 }
 
-/// A local question that `git` reads from `stdin`, answered as it printed it. Names go in and out as
-/// bytes.
+/// A local question that `git` reads from `stdin`, answered as it printed it.
 pub(super) fn run_git_with_input(
     cwd: &Path,
     args: &[&str],
     stdin: &[u8],
 ) -> Result<GitOutput, String> {
-    let terms = RunTerms {
-        stdin: Some(stdin),
-        deadline: Some(NETWORK_GIT_DEADLINE),
-        ..RunTerms::default()
-    };
-    run_in_own_group(cwd, args, terms).map_err(|failed| failed.into_code(args, "git-timeout"))
+    run_local_with_input(cwd, LocalRun::Read, args, stdin)
+}
+
+/// A local question about the index in `index_file`, as `git` spells it from `cwd`, in place of the
+/// repository's own.
+pub(super) fn run_git_on_index(
+    cwd: &Path,
+    args: &[&str],
+    index_file: &Path,
+    stdin: &[u8],
+) -> Result<GitOutput, String> {
+    run_local_with(cwd, LocalRun::Read, args, Some(stdin), Some(index_file))
 }
 
 /// How a run the person may stop ended.
@@ -338,9 +468,10 @@ pub(super) enum StoppableRun {
     Stopped,
 }
 
-/// A local run that reads `stdin` and has no deadline, for hooks that may take as long as they
-/// need. Once `stop` answers true, asked every few milliseconds, its group is ended as an expired
-/// run's is. One that is stopped before it began starts nothing.
+/// The one run no clock ends: a commit, whose hooks and signing may take as long as they need while
+/// the page says that they run and offers Stop. Once `stop` answers true, its group is ended as an
+/// expired run's is and the caller has its answer within [`ENDING`], also when the system holds the
+/// start or the end of `git`. One that is stopped before it began starts nothing.
 pub(super) fn run_git_until_stopped(
     cwd: &Path,
     args: &[&str],
@@ -350,26 +481,44 @@ pub(super) fn run_git_until_stopped(
     let terms = RunTerms {
         stdin: Some(stdin),
         stop: Some(stop),
-        ..RunTerms::default()
+        ..RunTerms::within(Duration::MAX)
     };
     match run_in_own_group(cwd, args, terms) {
         Ok(output) => Ok(StoppableRun::Finished(output.into())),
         Err(FailedRun(GitRunError::Stopped, _)) => Ok(StoppableRun::Stopped),
-        Err(failed) => Err(failed.into_code(args, "git-timeout")),
+        Err(failed) => Err(failed.into_code(args, LocalRun::Write.timeout_code())),
     }
 }
 
-/// What a run gets beside its arguments, and what ends it early.
-#[derive(Clone, Copy, Default)]
+/// What a run gets beside its arguments, and when it is ended.
+#[derive(Clone, Copy)]
 struct RunTerms<'a> {
     network: bool,
     stdin: Option<&'a [u8]>,
-    deadline: Option<Duration>,
+    index_file: Option<&'a Path>,
+    variables: &'a [(&'a str, Option<OsString>)],
+    max_output: usize,
+    deadline: Duration,
+    /// Asked while the caller waits, for a run that a person ends.
     stop: Option<&'a dyn Fn() -> bool>,
 }
 
+impl RunTerms<'_> {
+    const fn within(deadline: Duration) -> Self {
+        Self {
+            network: false,
+            stdin: None,
+            index_file: None,
+            variables: &[],
+            max_output: DEADLINE_RUN_MAX_OUTPUT,
+            deadline,
+            stop: None,
+        }
+    }
+}
+
 /// Why a run gave no output, and the deadline it had.
-struct FailedRun(GitRunError, Option<Duration>);
+struct FailedRun(GitRunError, Duration);
 
 impl FailedRun {
     /// The failure as the coded string the page reads; `timeout_code` names an expired run.
@@ -379,7 +528,7 @@ impl FailedRun {
             GitRunError::Hardening(error) => refused(error),
             GitRunError::Spawn(error) => coded("git-not-runnable", error),
             GitRunError::TimedOut | GitRunError::Stopped => {
-                let deadline = self.1.unwrap_or_default().as_secs();
+                let deadline = self.1.as_secs();
                 coded(
                     timeout_code,
                     format!("git {label} did not finish within {deadline}s"),
@@ -404,65 +553,182 @@ fn end_group(git: &mut std::process::Child) {
     let _ = git;
 }
 
-/// One run through `hardened_git::run_git` in a process group of its own, ended with the group
-/// at the deadline or the stop; a process it leaves running cannot hold the answer. On Windows the
-/// group is a job `git` is placed in before its first instruction ([`TreeJob`]): a run that times
-/// out or is stopped ends the job and every program in it, and any other run leaves what it started
-/// running, as the Unix group is left. A job ends at once, so there a `git` that held a lock leaves
-/// it on disk.
-///
-/// [`TreeJob`]: crate::child_process::job::TreeJob
+/// What the caller waits past a deadline for the group to be ended: more than the group
+/// gets to end by itself.
+const ENDING: Duration = Duration::from_secs(6);
+#[cfg(unix)]
+const _: () = assert!(ENDING.as_secs() > crate::child_process::signal::GROUP_END_WAIT.as_secs());
+
+/// How often a run that a person may stop is asked whether they did.
+const STOP_ASKED: Duration = Duration::from_millis(20);
+
 fn run_in_own_group(
     cwd: &Path,
     args: &[&str],
     terms: RunTerms<'_>,
 ) -> Result<GitOutput, FailedRun> {
-    let owned: Vec<String> = args.iter().map(|arg| (*arg).to_string()).collect();
-    let mut invocation = hardened_git::GitInvocation::new(cwd, &owned);
-    invocation.network = terms.network;
-    invocation.max_output = DEADLINE_RUN_MAX_OUTPUT;
-    invocation.timeout = terms.deadline;
-    invocation.stop = terms.stop;
-    invocation.stdin = terms.stdin;
-    invocation.end_group = Some(&end_group);
-    let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
-    let (name, value) = untranslated(args);
-    environment.retain(|(present, _)| present != name);
-    environment.push((name.into(), value.into()));
-    invocation.environment = Some(environment);
-    #[cfg(windows)]
-    let answer = {
-        use crate::child_process::job::TreeJob;
-        let job = std::cell::OnceCell::new();
-        let hold = |git: &std::process::Child| {
-            let _ = job.set(TreeJob::hold(git)?);
-            Ok(())
-        };
-        invocation.on_spawn = Some(hardened_git::ResumeSuspended(&hold));
-        let answer = hardened_git::run_git(invocation);
-        if let Some(job) = job.into_inner() {
-            let ended = match &answer {
-                Err(GitRunError::TimedOut | GitRunError::Stopped) => job.end(),
-                _ => job.release(),
-            };
-            if let Err(error) = ended {
-                log::warn!("git's job could not be closed as asked: {error}");
-            }
-        }
-        answer
+    let given_up = Arc::new(AtomicBool::new(false));
+    let run = GroupRun::new(cwd, args, terms, Arc::clone(&given_up));
+    let longest = terms.deadline.saturating_add(ENDING);
+    let run = move || run.run();
+    let answer = match terms.stop {
+        None => answered_within(longest, &given_up, run),
+        Some(stop) => answered_until(stop, &given_up, run),
     };
-    #[cfg(not(windows))]
-    let answer = hardened_git::run_git(invocation);
     answer.map_err(|error| FailedRun(error, terms.deadline))
+}
+
+/// What `run` answers on a thread of its own, never waited for past `longest`: a start or an end
+/// the system holds cannot be cut short from here. Such a run is left behind and told through
+/// `given_up`, so a `git` that starts after all is ended.
+fn answered_within<T: Send + 'static>(
+    longest: Duration,
+    given_up: &AtomicBool,
+    run: impl FnOnce() -> Result<T, GitRunError> + Send + 'static,
+) -> Result<T, GitRunError> {
+    let answered = on_its_own_thread(run)?;
+    taken(answered.recv_timeout(longest)).unwrap_or_else(|| {
+        given_up.store(true, Ordering::Relaxed);
+        Err(GitRunError::TimedOut)
+    })
+}
+
+/// [`answered_within`] for a run that ends when `stop` answers true, asked here and not on the run's
+/// thread, which the system may hold.
+fn answered_until<T: Send + 'static>(
+    stop: &dyn Fn() -> bool,
+    given_up: &AtomicBool,
+    run: impl FnOnce() -> Result<T, GitRunError> + Send + 'static,
+) -> Result<T, GitRunError> {
+    if stop() {
+        return Err(GitRunError::Stopped);
+    }
+    let answered = on_its_own_thread(run)?;
+    loop {
+        if let Some(answer) = taken(answered.recv_timeout(STOP_ASKED)) {
+            return answer;
+        }
+        if stop() {
+            given_up.store(true, Ordering::Relaxed);
+            return taken(answered.recv_timeout(ENDING)).unwrap_or(Err(GitRunError::Stopped));
+        }
+    }
+}
+
+type Answered<T> = mpsc::Receiver<Result<T, GitRunError>>;
+
+fn on_its_own_thread<T: Send + 'static>(
+    run: impl FnOnce() -> Result<T, GitRunError> + Send + 'static,
+) -> Result<Answered<T>, GitRunError> {
+    let (answer, answered) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("git-run".into())
+        .spawn(move || {
+            let _ = answer.send(run());
+        })
+        .map_err(GitRunError::Spawn)?;
+    Ok(answered)
+}
+
+/// What the run answered, `None` when it has not yet.
+fn taken<T>(
+    answer: Result<Result<T, GitRunError>, RecvTimeoutError>,
+) -> Option<Result<T, GitRunError>> {
+    match answer {
+        Ok(answer) => Some(answer),
+        Err(RecvTimeoutError::Timeout) => None,
+        Err(RecvTimeoutError::Disconnected) => Some(Err(GitRunError::Spawn(
+            std::io::Error::other("the run ended without an answer"),
+        ))),
+    }
+}
+
+/// One run through `hardened_git::run_git` in a process group of its own, ended with the group
+/// at the deadline; a process it leaves running cannot hold the answer. It owns all it
+/// needs, so that the caller can leave it. On Windows the group is a job `git` is placed in before
+/// its first instruction ([`TreeJob`]): a run that times out or is stopped ends the job and every
+/// program in it, and any other run leaves what it started running, as the Unix group is left. A
+/// job ends at once, so there a `git` that held a lock leaves it on disk.
+///
+/// [`TreeJob`]: crate::child_process::job::TreeJob
+struct GroupRun {
+    cwd: PathBuf,
+    args: Vec<String>,
+    network: bool,
+    stdin: Option<Vec<u8>>,
+    index_file: Option<PathBuf>,
+    max_output: usize,
+    deadline: Duration,
+    environment: Vec<(OsString, OsString)>,
+    /// Nobody waits for it any more.
+    given_up: Arc<AtomicBool>,
+}
+
+impl GroupRun {
+    fn new(cwd: &Path, args: &[&str], terms: RunTerms<'_>, given_up: Arc<AtomicBool>) -> Self {
+        let mut environment = app_environment().unwrap_or_else(|| std::env::vars_os().collect());
+        let (name, value) = untranslated(args);
+        let own = [(name, Some(OsString::from(value)))];
+        for (name, value) in own.iter().chain(terms.variables) {
+            environment.retain(|(present, _)| present != name);
+            environment.extend(value.clone().map(|value| (OsString::from(name), value)));
+        }
+        Self {
+            cwd: cwd.to_path_buf(),
+            args: args.iter().map(|arg| (*arg).to_string()).collect(),
+            network: terms.network,
+            stdin: terms.stdin.map(<[u8]>::to_vec),
+            index_file: terms.index_file.map(Path::to_path_buf),
+            max_output: terms.max_output,
+            deadline: terms.deadline,
+            environment,
+            given_up,
+        }
+    }
+
+    fn run(self) -> Result<GitOutput, GitRunError> {
+        let given_up = || self.given_up.load(Ordering::Relaxed);
+        let mut invocation = hardened_git::GitInvocation::new(&self.cwd, &self.args);
+        invocation.network = self.network;
+        invocation.max_output = self.max_output;
+        invocation.timeout = self.deadline;
+        invocation.stop = Some(&given_up);
+        invocation.stdin = self.stdin.as_deref();
+        invocation.index_file = self.index_file.as_deref();
+        invocation.end_group = Some(&end_group);
+        invocation.environment = Some(self.environment);
+        #[cfg(windows)]
+        let answer = {
+            use crate::child_process::job::TreeJob;
+            let job = std::cell::OnceCell::new();
+            let hold = |git: &std::process::Child| {
+                let _ = job.set(TreeJob::hold(git)?);
+                Ok(())
+            };
+            invocation.on_spawn = Some(hardened_git::ResumeSuspended(&hold));
+            let answer = hardened_git::run_git(invocation);
+            if let Some(job) = job.into_inner() {
+                let ended = match &answer {
+                    Err(GitRunError::TimedOut | GitRunError::Stopped) => job.end(),
+                    _ => job.release(),
+                };
+                if let Err(error) = ended {
+                    log::warn!("git's job could not be closed as asked: {error}");
+                }
+            }
+            answer
+        };
+        #[cfg(not(windows))]
+        let answer = hardened_git::run_git(invocation);
+        answer
+    }
 }
 
 /// What a local read that names files printed. Their names are bytes, each ended by a NUL.
 pub(super) fn file_names(cwd: &Path, args: &[&str]) -> Result<Vec<Vec<u8>>, String> {
-    let output = git_command(cwd, args)?
-        .output()
-        .map_err(|err| coded("git-not-runnable", err))?;
-    if !output.status.success() {
-        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    let output = run_local(cwd, LocalRun::Read, args)?;
+    if !output.success() {
+        let said = output.stderr_text();
         return Err(coded(
             "git-command-failed",
             said.lines().next().unwrap_or_default(),
@@ -498,14 +764,7 @@ pub(crate) enum LocalReadFailure {
 /// program the repository names), ended at [`LOCAL_GIT_READ_DEADLINE`]. A config that cannot be
 /// read refuses the read.
 pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalReadFailure> {
-    #[cfg(test)]
-    let deadline = stand_in::deadline().unwrap_or(LOCAL_GIT_READ_DEADLINE);
-    #[cfg(not(test))]
-    let deadline = LOCAL_GIT_READ_DEADLINE;
-    let terms = RunTerms {
-        deadline: Some(deadline),
-        ..RunTerms::default()
-    };
+    let terms = RunTerms::within(unless_stood_in(LOCAL_GIT_READ_DEADLINE));
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
         Ok(_) | Err(GitRunError::Hardening(_)) => Err(LocalReadFailure::Refused),
@@ -522,11 +781,9 @@ pub(super) struct BoundedLines {
     pub(super) success: bool,
     /// The first lines, within `max_lines` and `max_bytes`.
     pub(super) kept: String,
-    /// Lines read; a lower bound when `complete` is false.
+    /// Lines read; a lower bound when the output passed `ceiling` bytes and Git was stopped.
     pub(super) lines: usize,
     pub(super) cut: bool,
-    /// False when the output passed `ceiling` bytes and Git was stopped.
-    pub(super) complete: bool,
 }
 
 /// A local read whose output is kept only up to `max_lines` and `max_bytes` and read at most
@@ -538,57 +795,54 @@ pub(super) fn run_git_read_lines_bounded(
     max_bytes: usize,
     ceiling: usize,
 ) -> Result<BoundedLines, String> {
-    use std::io::BufRead;
-    use std::process::Stdio;
-
-    let mut command = git_command(cwd, args)?;
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = command
-        .spawn()
-        .map_err(|err| coded("git-not-runnable", err))?;
+    let printed = command_output::run_up_to(
+        git_command(cwd, args)?,
+        LocalRun::Read.deadline(),
+        ceiling as u64,
+    )
+    .map_err(not_captured)?;
     let mut answer = BoundedLines {
-        success: false,
+        success: printed.status.is_none_or(|status| status.success()),
         kept: String::new(),
         lines: 0,
         cut: false,
-        complete: true,
     };
-    if let Some(stdout) = child.stdout.take() {
-        let mut reader = std::io::BufReader::new(stdout);
-        let mut buffer = Vec::new();
-        let mut read = 0usize;
-        loop {
-            buffer.clear();
-            match reader.read_until(b'\n', &mut buffer) {
-                Ok(0) | Err(_) => break,
-                Ok(count) => read += count,
-            }
-            let text = String::from_utf8_lossy(&buffer);
-            let line = text.strip_suffix('\n').unwrap_or(&text);
-            let line = line.strip_suffix('\r').unwrap_or(line);
-            if !answer.cut {
-                if answer.lines >= max_lines || answer.kept.len() + line.len() + 1 > max_bytes {
-                    answer.cut = true;
-                } else {
-                    answer.kept.push_str(line);
-                    answer.kept.push('\n');
-                }
-            }
-            answer.lines += 1;
-            if read > ceiling {
-                answer.complete = false;
+    for line in printed.bytes.split_inclusive(|byte| *byte == b'\n') {
+        let text = String::from_utf8_lossy(line);
+        let line = text.strip_suffix('\n').unwrap_or(&text);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if !answer.cut {
+            if answer.lines >= max_lines || answer.kept.len() + line.len() + 1 > max_bytes {
                 answer.cut = true;
-                let _ = child.kill();
-                break;
+            } else {
+                answer.kept.push_str(line);
+                answer.kept.push('\n');
             }
         }
+        answer.lines += 1;
     }
-    let status = child.wait().map_err(|err| coded("git-not-runnable", err))?;
-    answer.success = status.success() || !answer.complete;
+    answer.cut |= printed.status.is_none();
     Ok(answer)
+}
+
+/// A local read that gives `take` what Git prints as it comes, until `take` has enough: Git is ended
+/// there, and that is a success.
+pub(super) fn run_git_while(
+    cwd: &Path,
+    args: &[&str],
+    take: impl FnMut(&[u8]) -> bool,
+) -> Result<bool, String> {
+    let command = git_command(cwd, args)?;
+    let ended = command_output::run_while(command, LocalRun::Read.deadline(), take);
+    let status = ended.map_err(not_captured)?;
+    Ok(status.is_none_or(|status| status.success()))
+}
+
+fn not_captured(error: CaptureError) -> String {
+    match error {
+        CaptureError::TimedOut => coded(LocalRun::Read.timeout_code(), ""),
+        CaptureError::Unavailable | CaptureError::TooLarge => coded("git-not-runnable", ""),
+    }
 }
 
 /// A `git` the test puts first on the search path, and a shorter deadline, for the calling thread

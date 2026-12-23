@@ -2,11 +2,11 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::process::Output;
 
+use hardened_git::GitOutput;
 use serde::Serialize;
 
-use super::super::runner::{checked_output, git_command};
+use super::super::runner::{LocalRun, run_local_with_variables};
 use crate::coded_error::coded;
 
 /// The settings read, as `git config --get-regexp` matches them: section and last part in lower
@@ -55,16 +55,13 @@ impl Surroundings {
             .find_map(|(given, value)| (*given == name).then_some(value))
     }
 
-    pub(super) fn git(&self, repo_root: &Path, args: &[&str]) -> Result<Output, String> {
-        let mut command = git_command(repo_root, args)?;
-        for name in VARIABLES {
-            command.env_remove(name);
-        }
-        command.envs(self.0.iter().map(|(name, value)| (name, value)));
-        let output = command
-            .output()
-            .map_err(|error| coded("git-not-runnable", error))?;
-        checked_output(&command, output)
+    /// A run that changes no file of the person's: a new text of the settings is Atlas's own until it
+    /// takes their place.
+    pub(super) fn git(&self, repo_root: &Path, args: &[&str]) -> Result<GitOutput, String> {
+        let given = |(name, value): &(_, OsString)| (*name, Some(value.clone()));
+        let removed = VARIABLES.iter().map(|name| (*name, None));
+        let variables: Vec<_> = removed.chain(self.0.iter().map(given)).collect();
+        run_local_with_variables(repo_root, LocalRun::Read, args, &variables)
     }
 
     /// The entries that `git config` prints for `options`, in the order Git reads them.
@@ -75,13 +72,10 @@ impl Surroundings {
     ) -> Result<Vec<Vec<u8>>, String> {
         let asked = [&["config"], options, &["-z", "--get-regexp", READ]].concat();
         let output = self.git(repo_root, &asked)?;
-        match output.status.code() {
+        match output.code {
             Some(0) => Ok(fields_of(&output.stdout)),
             Some(NO_MATCH) => Ok(Vec::new()),
-            _ => Err(coded(
-                "git-command-failed",
-                String::from_utf8_lossy(&output.stderr),
-            )),
+            _ => Err(coded("git-command-failed", output.stderr_text())),
         }
     }
 }

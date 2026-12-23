@@ -13,7 +13,7 @@ const FOLDER = 'local:launch';
 const ROOT = '/Users/probe/launch';
 
 const begin = (door: TurnRunDoor, owner: string) => workRuns.beginTurn({
-  folder: FOLDER, folderName: 'launch', owner, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 1_000,
+  folder: FOLDER, folderName: 'launch', owner, runtimeId: 'claude-acp', agent: 'Claude Agent', door, request: '', startedAt: 1_000, stop: null,
 });
 const end = (id: number) => workRuns.finishTurn(id, { outcome: 'completed', events: [], vaultRoot: ROOT }, 2_000);
 const turnOf = (id: number) => {

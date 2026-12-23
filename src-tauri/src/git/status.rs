@@ -7,12 +7,12 @@ use std::path::Path;
 use hardened_git::OperationInProgress;
 use serde::Serialize;
 
-use super::changes::{find_staged_outside_vault, get_folder_changes, get_full_porcelain_status};
+use super::changes::{get_folder_changes, staged_outside_vault};
 use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_short_hash, get_remote_url,
-    get_upstream_ref, holds_git_data, is_head_detached, read_head, vault_pathspec,
+    get_upstream_ref, holds_git_data, is_head_detached, read_head, unfinished, vault_pathspec,
 };
-use super::runner::{hardened_repository, run_git, validate_vault_dir};
+use super::runner::{run_git, validate_vault_dir};
 
 #[cfg(test)]
 mod tests;
@@ -70,7 +70,8 @@ pub struct GitStatusResult {
     head_short_hash: Option<String>,
     /// The complete commit identity used to bind a push to the status the person saw.
     head_hash: Option<String>,
-    /// The act git is stopped in the middle of (`OperationInProgress::name`); the screen holds Pull
+    /// The act git is stopped in the middle of (`OperationInProgress::name`), as
+    /// `git_repository_changes` answers it too; the screen holds Pull
     /// and Push until it ends.
     pub(super) operation: Option<&'static str>,
 }
@@ -105,11 +106,10 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
         };
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
         let changes = get_folder_changes(&repo_root, &pathspec)?;
-        let full_rows = get_full_porcelain_status(&repo_root);
-        let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
-        let upstream = get_upstream_ref(&repo_root);
+        let staged_outside = staged_outside_vault(&repo_root, &pathspec)?;
+        let upstream = get_upstream_ref(&repo_root)?;
         let (ahead, behind) = match upstream.as_deref() {
-            Some(_) => divergence_counts(&repo_root),
+            Some(_) => divergence_counts(&repo_root)?,
             None => (None, None),
         };
         let only_here = read_only_here(&repo_root, &pathspec, ahead);
@@ -118,7 +118,7 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             initialized: true,
             holds_git_data: false,
             repo_root: Some(repo_root.to_string_lossy().into_owned()),
-            branch: get_current_branch(&repo_root),
+            branch: get_current_branch(&repo_root)?,
             upstream,
             changed_count: changes.rows.len(),
             uncompared: changes.uncompared,
@@ -129,21 +129,13 @@ pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
             ahead_ids_cut: only_here.cut,
             ahead_without_merges: only_here.without_merges,
             ahead_in_folder: only_here.in_folder,
-            has_origin: get_remote_url(&repo_root, "origin").is_some(),
-            detached: is_head_detached(&repo_root),
-            head_short_hash: get_head_short_hash(&repo_root),
+            has_origin: get_remote_url(&repo_root, "origin")?.is_some(),
+            detached: is_head_detached(&repo_root)?,
+            head_short_hash: get_head_short_hash(&repo_root)?,
             head_hash: read_head(&repo_root)?,
-            operation: held_by(&repo_root),
+            operation: unfinished(&repo_root)?.map(OperationInProgress::name),
         })
     })
-}
-
-/// The act git stopped in, by the name `git_repository_changes` answers too; the bar words each.
-fn held_by(repo_root: &Path) -> Option<&'static str> {
-    hardened_repository(repo_root)
-        .operation_in_progress()
-        .ok()?
-        .map(OperationInProgress::name)
 }
 
 /// How many commit ids `ahead_hashes` sends; the counts beside them stay exact.

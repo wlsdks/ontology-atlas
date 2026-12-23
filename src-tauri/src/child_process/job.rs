@@ -7,6 +7,7 @@ use std::io;
 use std::os::windows::io::AsHandle;
 use std::os::windows::process::{ChildExt, CommandExt};
 use std::process::{Child, Command};
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
 
@@ -28,6 +29,17 @@ impl TreeJob {
     /// Ends the child and every process it started.
     pub(crate) fn end(self) -> io::Result<()> {
         self.0.terminate()
+    }
+
+    /// [`Self::end`], and a wait of at most `limit` for the processes to be gone: Windows ends them
+    /// after the call returns, and deletes no program that still runs.
+    pub(crate) fn end_within(self, limit: Duration) -> io::Result<()> {
+        self.0.terminate()?;
+        let deadline = Instant::now() + limit;
+        while !self.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
     }
 
     /// Whether every process the job held has exited. A job that cannot be asked counts as busy.

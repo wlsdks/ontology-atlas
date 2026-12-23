@@ -291,7 +291,7 @@ impl Asked<'_> {
         all.extend(args.iter().map(|arg| (*arg).to_string()));
         let mut invocation = GitInvocation::new(folder, &all);
         invocation.max_output = ASK_OUTPUT;
-        invocation.timeout = Some(ASK_TIMEOUT);
+        invocation.timeout = ASK_TIMEOUT;
         invocation.stdin = stdin;
         invocation.environment = Some(self.environment.to_vec());
         run_git(invocation).map_err(|_| HardeningError::FilteredFilesUnread)

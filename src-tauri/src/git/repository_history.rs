@@ -5,16 +5,14 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
-use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::Stdio;
 
 use name_match::{NameQuery, normalize_for_match};
 use serde::Serialize;
 
 use super::briefing::valid_hash;
 use super::repo::{find_repo_root, read_head};
-use super::runner::{git_command, validate_vault_dir};
+use super::runner::{run_git_while, validate_vault_dir};
 use crate::coded_error::coded;
 
 pub(crate) mod opened;
@@ -202,25 +200,14 @@ fn read_records(
     fields: usize,
     mut read: impl FnMut(&[String]) -> bool,
 ) -> Result<(), String> {
-    let mut git = git_command(repo_root, args)?
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|error| coded("git-not-runnable", error))?;
-    let mut is_enough = false;
-    if let Some(stdout) = git.stdout.take() {
-        let mut stdout = BufReader::new(stdout);
-        let mut record: Vec<String> = Vec::with_capacity(fields);
-        let mut field = Vec::new();
-        while !is_enough {
-            field.clear();
-            match stdout.read_until(0, &mut field) {
-                Ok(length) if length > 0 && field.ends_with(b"\0") => {
-                    field.pop();
-                }
-                // The end, or the line feed after the last record.
-                _ => break,
+    let mut record: Vec<String> = Vec::with_capacity(fields);
+    let mut field = Vec::new();
+    let is_read = run_git_while(repo_root, args, |printed| {
+        for part in printed.split_inclusive(|byte| *byte == 0) {
+            field.extend_from_slice(part);
+            // The rest of the field comes with the next part, and after the last record a line feed.
+            if field.pop_if(|last| *last == 0).is_none() {
+                break;
             }
             let text = String::from_utf8_lossy(&field);
             // A line feed parts a record from the one before.
@@ -230,19 +217,18 @@ fn read_records(
                 &text
             };
             record.push(text.to_string());
+            field.clear();
             if record.len() == fields {
-                is_enough = !read(&record);
+                let wants_more = read(&record);
                 record.clear();
+                if !wants_more {
+                    return false;
+                }
             }
         }
-    }
-    if is_enough {
-        let _ = git.kill();
-    }
-    let ended = git
-        .wait()
-        .map_err(|error| coded("git-not-runnable", error))?;
-    if is_enough || ended.success() {
+        true
+    })?;
+    if is_read {
         Ok(())
     } else {
         Err(coded("git-command-failed", "git log"))

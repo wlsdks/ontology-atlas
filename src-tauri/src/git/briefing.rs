@@ -7,12 +7,12 @@ use std::fs;
 use std::io::Read;
 use std::iter;
 use std::path::{Component, Path, PathBuf};
-use std::process::Stdio;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use super::base_line;
 use super::document::withheld::GuardedChange;
+use crate::child_process::command_output::run_up_to;
 use crate::lower_hex::lower_hex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -134,36 +134,17 @@ pub(super) fn read_bounded_git(
     limit: usize,
 ) -> Result<BoundedOutput, String> {
     let mut command = git_command(root, args).map_err(|_| "unreadable")?;
-    command
-        .env("GIT_NO_REPLACE_OBJECTS", "1")
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    let mut child = command.spawn().map_err(|_| "unreadable")?;
-    let stdout = child.stdout.take().ok_or("unreadable")?;
-    let (send, receive) = std::sync::mpsc::sync_channel(1);
-    std::thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let result = stdout.take((limit + 1) as u64).read_to_end(&mut bytes);
-        let _ = send.send(result.map(|_| bytes));
-    });
-    let received = receive.recv_timeout(Duration::from_secs(30));
-    let Ok(Ok(mut bytes)) = received else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err("unreadable".into());
-    };
-    let truncated = bytes.len() > limit;
-    if truncated {
-        let _ = child.kill();
-    }
-    let status = child.wait().map_err(|_| "unreadable")?;
-    if !truncated && !status.success() {
+    command.env("GIT_NO_REPLACE_OBJECTS", "1");
+    let printed =
+        run_up_to(command, Duration::from_secs(30), limit as u64).map_err(|_| "unreadable")?;
+    let truncated = printed.status.is_none();
+    if printed.status.is_some_and(|status| !status.success()) {
         return Err("unreadable".into());
     }
-    bytes.truncate(limit);
-    Ok(BoundedOutput { bytes, truncated })
+    Ok(BoundedOutput {
+        bytes: printed.bytes,
+        truncated,
+    })
 }
 pub(super) fn text_git(root: &Path, args: &[&str]) -> Result<String, String> {
     let out = read_bounded_git(root, args, 4096)?;

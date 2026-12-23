@@ -5,16 +5,16 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::drawn::{GitLine, drawn};
-use super::operation;
 use super::patch::Patch;
 use super::rows::{FOLDED_OVER, Kind, binary_kind, is_withheld};
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
 use crate::git::document::{NamedCommit, validate_restore_source};
+use crate::git::repo::unfinished;
 use crate::git::repository_files::{
     AS_SPELLED, ChangedFile, Judged, Listing, Mode, NoTick, OnDisk, Seen, joined, judge, look_at,
     printed, side_by_side,
 };
-use crate::git::runner::{hardened_repository, run_git_read_lines_bounded, run_git_with_input};
+use crate::git::runner::{run_git, run_git_read_lines_bounded, run_git_with_input};
 
 /// Changed lines shown of an opened file.
 const MOST_SHOWN: usize = 3_000;
@@ -152,7 +152,7 @@ pub(super) fn uncommitted(
     let listing = Listing::read(repo_root)?;
     let is_asked = |file: &&ChangedFile| paths.contains(&file.path);
     let files: Vec<ChangedFile> = listing.files.iter().filter(is_asked).cloned().collect();
-    let operation = operation(repo_root)?;
+    let operation = unfinished(repo_root)?;
     let (guard, judged) = std::thread::scope(|scope| {
         let guard = scope.spawn(|| GuardedChange::uncommitted(repo_root, repo_root, "."));
         let judged = judge(repo_root, &listing, &files, operation);
@@ -297,10 +297,9 @@ pub(super) fn of_commit(
     open: &[String],
 ) -> Result<Vec<GitFileLines>, String> {
     let commit = NamedCommit::read(repo_root, &validate_restore_source(commit)?)?;
-    let is_parent_missing = commit.first_parent.is_none()
-        && hardened_repository(repo_root)
-            .facts()
-            .is_ok_and(|facts| facts.is_some_and(|facts| facts.shallow));
+    let is_shallow = ["rev-parse", "--is-shallow-repository"];
+    let is_parent_missing =
+        commit.first_parent.is_none() && run_git(repo_root, &is_shallow)?.stdout.trim() == "true";
     if is_parent_missing {
         // All the commit holds would read as added by it.
         let unread = |path: &String| GitFileLines::without(path, None, Why::Unreadable);

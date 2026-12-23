@@ -105,7 +105,7 @@ export function useTurnRunCopy(run: TurnRun, elapsed: string | null, waited: str
   const written = run.written.length;
   const tint = turnTint(run);
   const moru = turnMoru(run);
-  const doorName = run.door === 'typed'
+  const doorName = run.door === 'typed' || run.door === 'typed-unverified'
     ? requestLine(run.request)
     : run.door === 'compile'
       ? tLibrary('stage.compile.title')

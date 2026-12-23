@@ -213,7 +213,7 @@ fn carried(
     // Without this Git makes an email up from the computer's name.
     let args = ["-c", "user.useConfigOnly=true", "var", "GIT_AUTHOR_IDENT"];
     let output = surroundings.git(repo_root, &[settings, &args].concat())?;
-    if !output.status.success() {
+    if !output.success() {
         return Ok(None);
     }
     let printed = String::from_utf8_lossy(&output.stdout);

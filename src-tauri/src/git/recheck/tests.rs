@@ -286,7 +286,7 @@ fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
         MARKED.replace("Pay", "pay"),
     )
     .unwrap();
-    let recovered = recover_run(&opened).unwrap();
+    let recovered = recover_run(&opened).unwrap().unwrap();
     assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(
         (recovered.round_id.as_str(), recovered.pass_id.as_str()),
@@ -296,8 +296,40 @@ fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
         read(&scratch, "docs/capabilities/pay.md"),
         STALE.replace("Pay", "pay")
     );
-    assert!(recover_run(&opened).is_none());
+    assert!(recover_run(&opened).unwrap().is_none());
     assert_eq!(scratch.git(&["status", "--porcelain"]), status_before);
+}
+
+/// Atlas quit between the commit and the end of its journal, and Git does not say that the document
+/// is committed: taken for "no", the old text would be written over it.
+#[cfg(unix)]
+#[test]
+fn a_committed_run_is_left_alone_while_git_does_not_answer() {
+    let (scratch, vault) = vault_in_repository("recheck-recover-unanswered");
+    let opened = journaled(&scratch, &vault);
+    opened
+        .write_pending(&PendingRun {
+            round_id: "round-1".into(),
+            pass_id: "pass-4".into(),
+            documents: vec![document("capabilities/pay.md", "pay")],
+        })
+        .unwrap();
+    let committed = MARKED.replace("Pay", "pay");
+    fs::write(scratch.work.join("docs/capabilities/pay.md"), &committed).unwrap();
+    scratch.git(&["commit", "-qam", "the run"]);
+    {
+        let programs = scratch.work.join(".git/stand-ins");
+        fs::create_dir_all(&programs).unwrap();
+        crate::git::stand_in::git_that_never_finishes(&programs, "status");
+        let _installed = crate::git::stand_in::install(&programs, Duration::from_secs(2));
+        let error = recover_run(&opened).map(|_| ()).unwrap_err();
+        assert!(error.starts_with("git-read-timeout"), "{error}");
+    }
+    assert_eq!(read(&scratch, "docs/capabilities/pay.md"), committed);
+
+    let recovered = recover_run(&opened).unwrap().expect("the journal stayed");
+    assert!(recovered.restored.is_empty());
+    assert_eq!(read(&scratch, "docs/capabilities/pay.md"), committed);
 }
 
 #[test]
@@ -323,7 +355,7 @@ fn a_journal_planted_in_the_folder_is_never_read() {
     )
     .unwrap();
     fs::write(scratch.work.join("docs/capabilities/pay.md"), &on_disk).unwrap();
-    assert!(recover_run(&journaled(&scratch, &vault)).is_none());
+    assert!(recover_run(&journaled(&scratch, &vault)).unwrap().is_none());
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), on_disk);
 }
 
@@ -975,7 +1007,7 @@ fn coming_back_to_a_folder_while_its_run_commits_recovers_nothing() {
     let opened = journaled(&scratch, &vault);
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let result = commit_with(&opened, &head, "pay", || {
-        assert!(recover_run(&journaled(&scratch, &vault)).is_none());
+        assert!(recover_run(&journaled(&scratch, &vault)).unwrap().is_none());
     })
     .unwrap();
     assert_eq!(result.outcome, "committed");
@@ -1091,7 +1123,6 @@ fn a_huge_diff_is_read_only_up_to_the_ceiling() {
     .unwrap();
     assert!(read.success);
     assert!(read.cut);
-    assert!(!read.complete);
     assert!(read.lines < 5000);
     assert_eq!(read.kept.lines().count(), 10);
 }
@@ -1127,7 +1158,7 @@ fn a_newer_recheck_journal_is_kept_as_it_is() {
     let journal = opened.journal.clone().unwrap();
     fs::create_dir_all(journal.parent().unwrap()).unwrap();
     fs::write(&journal, NEWER_JOURNAL).unwrap();
-    assert!(recover_run(&opened).is_none());
+    assert!(recover_run(&opened).unwrap().is_none());
     assert_eq!(fs::read(&journal).unwrap(), NEWER_JOURNAL);
 
     let head = scratch.git(&["rev-parse", "HEAD"]).trim().to_string();
@@ -1156,7 +1187,7 @@ fn a_damaged_recheck_journal_is_set_aside_and_never_deleted() {
     let journal = opened.journal.clone().unwrap();
     fs::create_dir_all(journal.parent().unwrap()).unwrap();
     fs::write(&journal, b"{ cut short").unwrap();
-    assert!(recover_run(&opened).is_none());
+    assert!(recover_run(&opened).unwrap().is_none());
     assert!(!journal.exists());
     let aside: Vec<Vec<u8>> = fs::read_dir(journal.parent().unwrap())
         .unwrap()
@@ -1350,7 +1381,7 @@ fn an_unfinished_run_is_put_back_in_a_document_git_assumes_unchanged() {
             documents: vec![pay.clone()],
         })
         .unwrap();
-    let recovered = recover_run(&opened).unwrap();
+    let recovered = recover_run(&opened).unwrap().unwrap();
     assert_eq!(recovered.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(read(&scratch, "docs/capabilities/pay.md"), pay.before);
 }

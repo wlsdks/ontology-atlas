@@ -7,7 +7,9 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::runner::run_git_with_input;
+use hardened_git::GitOutput;
+
+use super::runner::{LocalRun, run_git_with_input, run_local_with_input};
 use crate::coded_error::coded;
 
 mod attributes;
@@ -38,7 +40,24 @@ pub(super) const AS_SPELLED: [&str; 2] = ["-c", "core.precomposeUnicode=false"];
 
 /// What Git printed for a local read; a run that failed is an error, never an empty answer.
 pub(super) fn printed(repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
-    let output = run_git_with_input(repo_root, args, stdin)?;
+    said(run_git_with_input(repo_root, args, stdin)?)
+}
+
+/// [`printed`] of a run that changes something.
+pub(super) fn printed_by_write(
+    repo_root: &Path,
+    args: &[&str],
+    stdin: &[u8],
+) -> Result<Vec<u8>, String> {
+    said(run_local_with_input(
+        repo_root,
+        LocalRun::Write,
+        args,
+        stdin,
+    )?)
+}
+
+fn said(output: GitOutput) -> Result<Vec<u8>, String> {
     if output.success() {
         return Ok(output.stdout);
     }

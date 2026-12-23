@@ -684,6 +684,27 @@ fn a_push_from_a_linked_worktree_does_not_go_into_the_repository_either() {
     assert_eq!(refused, "push-into-this-folder");
 }
 
+/// Where the repository is decides whether its hooks would run, so no answer sends nothing.
+#[cfg(unix)]
+#[test]
+fn a_push_whose_repository_git_does_not_name_is_not_sent() {
+    let scratch = Scratch::new("push-unnamed-repository");
+    let elsewhere = scratch.work.with_file_name("elsewhere.git");
+    let elsewhere = elsewhere.to_string_lossy();
+    scratch.git(&["init", "-q", "--bare", "-b", "main", &elsewhere]);
+    scratch.git(&["remote", "add", "origin", &elsewhere]);
+    let programs = scratch.work.join(".git/stand-ins");
+    std::fs::create_dir_all(&programs).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&programs, "--git-common-dir");
+    {
+        let _installed =
+            crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+        let error = push(&scratch, true).map(|_| ()).unwrap_err();
+        assert!(error.starts_with("git-read-timeout:"), "{error}");
+    }
+    assert!(push(&scratch, true).unwrap().pushed);
+}
+
 #[test]
 fn a_server_is_no_folder() {
     let scratch = Scratch::new("push-addresses");
@@ -694,7 +715,7 @@ fn a_server_is_no_folder() {
         "git@example.invalid:/work/shop.git",
     ] {
         assert!(
-            !receiving_folder::came_along(&scratch.work, address),
+            !receiving_folder::came_along(&scratch.work, address).unwrap(),
             "{address}"
         );
     }

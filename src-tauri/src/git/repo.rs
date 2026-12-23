@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use hardened_git::OperationInProgress;
 use source_scan::{FolderPlacementError, place_folder};
 
 use super::briefing::valid_hash;
@@ -83,42 +84,49 @@ pub(super) fn vault_pathspec(repo_root: &Path, vault_dir: &Path) -> String {
     }
 }
 
+/// What Git printed to a question about the repository. `Ok(None)` when it answered that there is no
+/// such thing; a Git that did not answer is an error, never "there is none".
+fn answer(repo_root: &Path, args: &[&str]) -> Result<Option<String>, String> {
+    let out = run_git(repo_root, args)?;
+    let said = out.stdout.trim();
+    Ok((out.success && !said.is_empty()).then(|| said.to_string()))
+}
+
 /// The checked-out branch, `HEAD` when a commit is, or `None` before the first commit. Read from the
 /// full ref: the short form of a branch that shares its name with a tag is `heads/<name>`, and no
 /// branch setting is stored under that.
-pub(super) fn get_current_branch(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"]).ok()?;
-    let full = out.stdout.trim();
-    let name = full.strip_prefix("refs/heads/").unwrap_or(full);
-    (out.success && !name.is_empty()).then(|| name.to_string())
+pub(super) fn get_current_branch(repo_root: &Path) -> Result<Option<String>, String> {
+    let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "HEAD"])?;
+    Ok(full.map(|full| {
+        full.strip_prefix("refs/heads/")
+            .unwrap_or(&full)
+            .to_string()
+    }))
 }
 
 /// The branch this one follows, as `<remote>/<name>`, or a bare name for a local one. Read from the
 /// full ref: a local branch named `origin/x` makes Git shorten the remote one to `remotes/origin/x`.
-pub(super) fn get_upstream_ref(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"]).ok()?;
-    let full = out.stdout.trim();
-    let name = full
-        .strip_prefix("refs/remotes/")
-        .or_else(|| full.strip_prefix("refs/heads/"))
-        .unwrap_or(full);
-    (out.success && !name.is_empty()).then(|| name.to_string())
+pub(super) fn get_upstream_ref(repo_root: &Path) -> Result<Option<String>, String> {
+    let full = answer(repo_root, &["rev-parse", "--symbolic-full-name", "@{u}"])?;
+    Ok(full.map(|full| {
+        full.strip_prefix("refs/remotes/")
+            .or_else(|| full.strip_prefix("refs/heads/"))
+            .unwrap_or(&full)
+            .to_string()
+    }))
 }
 
-/// As of the last fetch, so the screen needs a separate Fetch to refresh them.
-pub(super) fn divergence_counts(repo_root: &Path) -> (Option<usize>, Option<usize>) {
-    let out = match run_git(
-        repo_root,
-        &["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
-    ) {
-        Ok(o) if o.success => o,
-        // A vanished upstream or broken ref is unknown, not 0.
-        _ => return (None, None),
-    };
-    let mut parts = out.stdout.split_whitespace();
+/// As of the last fetch, so the screen needs a separate Fetch to refresh them. A vanished upstream
+/// or broken ref is unknown, not 0.
+pub(super) fn divergence_counts(
+    repo_root: &Path,
+) -> Result<(Option<usize>, Option<usize>), String> {
+    let counts = ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"];
+    let said = answer(repo_root, &counts)?.unwrap_or_default();
+    let mut parts = said.split_whitespace();
     let ahead = parts.next().and_then(|v| v.parse::<usize>().ok());
     let behind = parts.next().and_then(|v| v.parse::<usize>().ok());
-    (ahead, behind)
+    Ok((ahead, behind))
 }
 
 /// The commit `HEAD` names, `None` before the first one. Git ends alike when it only failed, and what
@@ -130,10 +138,8 @@ pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
         return Ok(Some(hash.to_string()));
     }
     // Before its first commit a branch is checked out that no list of branches holds.
-    let branch = run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?;
-    let branch = Some(branch.stdout.trim()).filter(|name| branch.success && !name.is_empty());
-    if let Some(branch) = branch {
-        let same = ["for-each-ref", "--format=%(refname)", branch];
+    if let Some(branch) = answer(repo_root, &["symbolic-ref", "-q", "HEAD"])? {
+        let same = ["for-each-ref", "--format=%(refname)", &branch];
         let same = run_git(repo_root, &same)?;
         if same.success && !same.stdout.lines().any(|name| name == branch) {
             return Ok(None);
@@ -146,38 +152,29 @@ pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
     ))
 }
 
-/// The same for whoever does nothing else when there is no commit than when nobody can say.
-pub(super) fn get_head_hash(repo_root: &Path) -> Option<String> {
-    read_head(repo_root).ok().flatten()
+pub(super) fn get_remote_url(
+    repo_root: &Path,
+    remote_name: &str,
+) -> Result<Option<String>, String> {
+    answer(repo_root, &["remote", "get-url", remote_name])
 }
 
-pub(super) fn get_remote_url(repo_root: &Path, remote_name: &str) -> Option<String> {
-    let out = run_git(repo_root, &["remote", "get-url", remote_name]).ok()?;
-    if !out.success {
-        return None;
+/// What Git was stopped in the middle of. One that did not answer is an error, never "nothing".
+pub(super) fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
+    let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
+    if !place.success {
+        let said = first_nonempty_line(&place.stderr);
+        return Err(coded("git-command-failed", said.unwrap_or_default()));
     }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+    let git_dir = place.stdout.trim_end_matches(['\r', '\n']);
+    Ok(OperationInProgress::in_git_dir(Path::new(git_dir)))
 }
 
-/// `git symbolic-ref -q HEAD` fails exactly then; if git cannot run, report not detached.
-pub(super) fn is_head_detached(repo_root: &Path) -> bool {
-    run_git(repo_root, &["symbolic-ref", "-q", "HEAD"]).is_ok_and(|out| !out.success)
+/// `git symbolic-ref -q HEAD` fails exactly then.
+pub(super) fn is_head_detached(repo_root: &Path) -> Result<bool, String> {
+    Ok(!run_git(repo_root, &["symbolic-ref", "-q", "HEAD"])?.success)
 }
 
-pub(super) fn get_head_short_hash(repo_root: &Path) -> Option<String> {
-    let out = run_git(repo_root, &["rev-parse", "--short", "HEAD"]).ok()?;
-    if !out.success {
-        return None;
-    }
-    let trimmed = out.stdout.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
+pub(super) fn get_head_short_hash(repo_root: &Path) -> Result<Option<String>, String> {
+    answer(repo_root, &["rev-parse", "--short", "HEAD"])
 }

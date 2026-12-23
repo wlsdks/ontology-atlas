@@ -19,10 +19,15 @@
   "connecting": "{agent} 연결 중…",
   "queued": "에이전트가 지금 하는 일이 끝나면 시작해요.",
   "settingUp": "오른쪽에서 Claude를 준비해 주세요. 끝나면 여기서 지도를 만들 수 있어요.",
+  "underWay": {
+    "installing": "Claude를 준비하는 중이에요. 끝나면 여기서 지도를 만들 수 있어요.",
+    "signIn": "브라우저에서 Claude 로그인을 마쳐 주세요. 그러면 여기서 지도를 만들 수 있어요.",
+    "action": "준비 상황 보기"
+  },
   "noAgent": {
     "bodyCode": "Claude를 준비하면 코드를 읽고, 어떤 기능이 있고 서로 어떻게 이어지는지 지도로 보여 줘요.",
     "bodyNotes": "Claude를 준비하면 문서를 읽고, 무엇을 다루고 서로 어떻게 이어지는지 지도로 보여 줘요.",
-    "account": "Claude 유료 플랜이나 Console 계정이 필요해요.",
+    "account": "Claude 유료 플랜이 필요해요.",
     "action": "Claude 준비하기",
     "copy": "에이전트용 프롬프트 복사",
     "copied": "복사했어요. 터미널의 에이전트에 붙여넣으세요. 처음이라면 MCP 연결이 먼저예요.",

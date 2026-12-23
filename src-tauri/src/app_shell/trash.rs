@@ -70,13 +70,7 @@ pub(crate) fn of_this_computer() -> Box<dyn Trash> {
 /// an error.
 #[cfg(target_os = "macos")]
 pub(crate) fn show(place: &Path) -> Result<(), String> {
-    let mut open = std::process::Command::new("/usr/bin/open");
-    let status = open.arg("-R").arg(place).status();
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(super::reveal_failure(format!("open exited with {status}"))),
-        Err(error) => Err(super::reveal_failure(error.to_string())),
-    }
+    super::select_in_finder(place).map_err(super::reveal_failure)
 }
 
 #[cfg(not(target_os = "macos"))]

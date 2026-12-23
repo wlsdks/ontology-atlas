@@ -31,11 +31,13 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 import {
   ORGANIZATION_TURN_SILENCE_MS,
   OrganizationAgentDock,
+  organizationKeepKey,
+  type OrganizationRequestKind,
+  type OrganizationTurnWrite,
+  stopConversationTurn,
   turnToolEvents,
   useChatWidth,
   useOrganizationAgent,
-  type OrganizationRequestKind,
-  type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
 import {
@@ -259,6 +261,7 @@ export function DeliverablesPage() {
           door: pending.kind,
           request: '',
           startedAt: Date.now(),
+          stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
     return async (completion: AcpTurnCompletion) => {

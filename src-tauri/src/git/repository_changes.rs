@@ -14,10 +14,9 @@ use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
 use super::document::withheld::is_reached_without_links;
-use super::repo::{find_repo_root, require_repo_root};
+use super::repo::{find_repo_root, require_repo_root, unfinished};
 use super::repository_files::{Listing, joined};
-use super::runner::{hardened_repository, validate_vault_dir};
-use crate::coded_error::coded;
+use super::runner::validate_vault_dir;
 
 mod drawn;
 mod hooks;
@@ -85,7 +84,7 @@ pub fn git_repository_changes(vault_path: String) -> Result<Option<GitRepository
 }
 
 fn read(repo_root: &Path, vault_dir: &Path) -> Result<GitRepositoryChanges, String> {
-    let operation = operation(repo_root)?;
+    let operation = unfinished(repo_root)?;
     let mut listing = Listing::read(repo_root)?;
     let total = listing.files.len();
     let rows = rows::read(repo_root, vault_dir, &mut listing, operation)?;
@@ -100,12 +99,6 @@ fn read(repo_root: &Path, vault_dir: &Path) -> Result<GitRepositoryChanges, Stri
         lock: None,
         took_ms: 0,
     })
-}
-
-fn operation(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
-    hardened_repository(repo_root)
-        .operation_in_progress()
-        .map_err(|error| coded("git-command-failed", error))
 }
 
 /// How many files `git_repository_changes` would list, or `None` when that is not known now:

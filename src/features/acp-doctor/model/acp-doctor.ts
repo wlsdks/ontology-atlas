@@ -25,6 +25,11 @@ export async function repairAgentCheck(runtimeId: string, checkId: string): Prom
   return invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId });
 }
 
+/** Ends the browser sign-in that waits, whoever started it; nothing happens when none does. */
+export async function stopSignIn(): Promise<void> {
+  await nativeInvoke()?.('acp_setup_stop_sign_in');
+}
+
 /** Not a logout: the app reuses the terminal login, so logging out would erase someone else's login or do nothing. */
 export async function resetAgentConnection(runtimeId: string): Promise<AcpCheck[]> {
   const invoke = nativeInvoke();

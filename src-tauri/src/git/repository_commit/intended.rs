@@ -5,7 +5,7 @@ use std::path::Path;
 
 use super::entries::{Entry, Index, index, put_in_the_index};
 use super::{is_locked_out, while_locked, with_names};
-use crate::git::runner::{GitRun, run_git_with_input};
+use crate::git::runner::{GitRun, LocalRun, run_local_with_input};
 
 pub(super) struct Intended<'a> {
     names: Vec<&'a str>,
@@ -38,7 +38,7 @@ impl<'a> Intended<'a> {
         }
         let (args, stdin) = with_names(repo_root, vec!["add", "-N"], &self.names)?;
         while_locked(
-            || run_git_with_input(repo_root, &args, &stdin).map(GitRun::from),
+            || run_local_with_input(repo_root, LocalRun::Write, &args, &stdin).map(GitRun::from),
             |run| run.as_ref().is_ok_and(is_locked_out),
         )
     }

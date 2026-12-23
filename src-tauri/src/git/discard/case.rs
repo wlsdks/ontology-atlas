@@ -5,15 +5,15 @@ use std::path::Path;
 use hardened_git::{Filtered, OperationInProgress};
 use serde::{Deserialize, Serialize};
 
-use crate::coded_error::coded;
 use crate::git::document::withheld::{GuardedChange, is_secret_name};
 use crate::git::held_files::HeldFiles;
 use crate::git::held_text::{MOST_HELD, has_room, is_free};
+use crate::git::repo::unfinished;
 use crate::git::repository_files::{
     AS_SPELLED, ChangedFile, Difference, How, Judged, Listing, Mode, NoTick, OnDisk, Staged, judge,
     look_at, printed,
 };
-use crate::git::runner::{filtered_files, hardened_repository};
+use crate::git::runner::filtered_files;
 
 /// The row the page shows.
 pub(super) struct Asked {
@@ -100,9 +100,7 @@ pub(super) enum Replaced {
 
 impl Case {
     pub(super) fn read(repo_root: &Path, asked: &Asked, has_trash: bool) -> Result<Self, String> {
-        let operation = hardened_repository(repo_root)
-            .operation_in_progress()
-            .map_err(|error| coded("git-command-failed", error))?;
+        let operation = unfinished(repo_root)?;
         // A bisect only checks out commits, and the row offers Discard during one.
         if !matches!(operation, None | Some(OperationInProgress::Bisect)) {
             return Ok(Self::Refused(Why(Reason::Discard(Refusal::Operation))));

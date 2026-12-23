@@ -5,12 +5,12 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
 use workaround_count::FixState;
 
 use super::failed;
 use super::names::{BRANCH_PREFIX, is_fix_branch, leaf};
+use crate::git::LocalRun;
 
 /// The settings that mark a branch as a fix Atlas started; `git branch -D` drops them with it.
 /// They live in the repository's config rather than a file in the app's data folder because they
@@ -103,30 +103,30 @@ pub(super) struct Run {
     pub(super) stdout: String,
 }
 
-/// Runs `git` in `cwd` through the app's hardened runner. Only a run that could not start fails. One
+/// Runs `git` in `cwd` through the app's hardened runner. Only a run that did not finish fails. One
 /// refused over the repository's own settings keeps its code, and the names of the files if any.
-pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Run, String> {
-    let output = crate::git::git_command(cwd, args)
-        .map_err(|error| {
-            if crate::git::is_refused_by_settings(&error) {
-                error
-            } else {
-                failed("git-refused")
-            }
-        })?
-        .env("LC_ALL", "C")
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|_| failed("git-not-runnable"))?;
+pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Run, String> {
+    let output = crate::git::run_local(cwd, kind, args).map_err(|error| {
+        if crate::git::is_refused_by_settings(&error) {
+            error
+        } else {
+            failed(error.split(':').next().unwrap_or("git-refused"))
+        }
+    })?;
     Ok(Run {
-        ok: output.status.success(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        ok: output.success(),
+        stdout: output.stdout_text(),
     })
 }
 
 /// Runs `git` and fails with `worktree-failed:<reason>` unless it succeeded.
-pub(super) fn git_ok(cwd: &Path, args: &[&str], reason: &str) -> Result<String, String> {
-    let run = git(cwd, args)?;
+pub(super) fn git_ok(
+    cwd: &Path,
+    kind: LocalRun,
+    args: &[&str],
+    reason: &str,
+) -> Result<String, String> {
+    let run = git(cwd, kind, args)?;
     if run.ok {
         Ok(run.stdout)
     } else {
@@ -138,6 +138,7 @@ pub(super) fn git_ok(cwd: &Path, args: &[&str], reason: &str) -> Result<String, 
 pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
     let out = git_ok(
         repo_root,
+        LocalRun::Read,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         "common-dir",
     )?;
@@ -148,6 +149,7 @@ pub(crate) fn common_dir(repo_root: &Path) -> Result<PathBuf, String> {
 pub(super) fn head_commit(repo_root: &Path) -> Result<String, String> {
     let head = git_ok(
         repo_root,
+        LocalRun::Read,
         &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
         "no-commit",
     )?;
@@ -158,6 +160,7 @@ pub(super) fn head_commit(repo_root: &Path) -> Result<String, String> {
 pub(super) fn atlas_branches(repo_root: &Path) -> Result<HashMap<String, String>, String> {
     let out = git_ok(
         repo_root,
+        LocalRun::Read,
         &[
             "for-each-ref",
             "--format=%(refname:strip=2)%00%(objectname)",
@@ -200,7 +203,12 @@ pub(super) fn read_fixes(repo_root: &Path, group: &Path) -> Result<Vec<Fix>, Str
             FixState::WorktreeGone
         } else if tip != base_commit
             && head.is_some()
-            && git(repo_root, &["merge-base", "--is-ancestor", tip, "HEAD"])?.ok
+            && git(
+                repo_root,
+                LocalRun::Read,
+                &["merge-base", "--is-ancestor", tip, "HEAD"],
+            )?
+            .ok
         {
             FixState::Merged
         } else {
@@ -240,6 +248,7 @@ fn fix_settings(repo_root: &Path) -> Result<HashMap<String, HashMap<String, Stri
     let pattern = format!("^branch\\.{BRANCH_PREFIX}");
     let run = git(
         repo_root,
+        LocalRun::Read,
         &["config", "--local", "-z", "--get-regexp", &pattern],
     )?;
     // `--get-regexp` exits 1 when nothing matches.
@@ -275,6 +284,7 @@ pub(super) struct Recorded {
 fn recorded_worktrees(repo_root: &Path) -> Result<Vec<Recorded>, String> {
     let out = git_ok(
         repo_root,
+        LocalRun::Read,
         &["worktree", "list", "--porcelain", "-z"],
         "worktree-list",
     )?;

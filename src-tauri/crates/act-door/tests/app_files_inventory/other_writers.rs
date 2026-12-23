@@ -33,7 +33,7 @@ pub const PASSES_ON: [&str; 69] = [
     "confined_files::write_plan::apply_all_or_nothing",
     "confined_files::write_plan::apply_with_rollback",
     "ontology_atlas::acp::install::node::download_with_progress",
-    "ontology_atlas::acp::install::setup::commands::AppEffects::download",
+    "ontology_atlas::acp::install::setup::effects::AppEffects::download",
     "ontology_atlas::acp::isolation::link_credentials",
     "ontology_atlas::agent_setup::stable_copy::fill_temp",
     "ontology_atlas::agent_setup::stable_copy::replace",
@@ -77,7 +77,11 @@ pub const PASSES_ON: [&str; 69] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 38] = [
+pub const NO_APP_FILE: [(&str, &str); 40] = [
+    (
+        "ontology_atlas::acp::install::node::older::a_program_runs_from",
+        "nothing: Windows refuses to open a running program for writing, and that is the question",
+    ),
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -97,6 +101,10 @@ pub const NO_APP_FILE: [(&str, &str); 38] = [
     (
         "mcp_server::write_checkpoint::Permit::apply",
         "notes, from an agent",
+    ),
+    (
+        "ontology_atlas::acp::isolation::current_login::ClaudeFolder::signed_in_everywhere",
+        "an empty folder, for one question and removed at once",
     ),
     (
         "ontology_atlas::agent_undo::PersonWriter::write",
@@ -227,12 +235,7 @@ pub const NO_APP_FILE: [(&str, &str); 38] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
-    (
-        "ontology_atlas::acp::isolation::credential_mirror::mirror_terminal_login",
-        ".credentials.json",
-        "reads the one in the person's home folder",
-    ),
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::git::held_text::aside::lock_folder",
         "in-use",

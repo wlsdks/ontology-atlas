@@ -443,3 +443,19 @@ fn the_git_screens_stubs_serve_the_history_rust_answers() {
     assert_recorded("git_repository_history", &pages);
     assert_recorded("git_repository_commit", &opened);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_history_git_never_finishes_is_an_error_and_not_a_short_one() {
+    let planted = Planted::new("history-unanswered");
+    planted.grow(3);
+    let programs = planted.work.with_file_name("hung");
+    fs::create_dir_all(&programs).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&programs, "log");
+    let _hung = crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+    for query in [None, Some("change".to_string())] {
+        let answer = git_repository_history(planted.vault(), None, 0, query);
+        let error = answer.map(|_| ()).unwrap_err();
+        assert!(error.starts_with("git-read-timeout"), "{error}");
+    }
+}

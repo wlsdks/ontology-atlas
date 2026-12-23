@@ -127,11 +127,10 @@ impl<'a> LockedConfig<'a> {
         let file = self.lock_for_git()?;
         let run = [&["config", "--file", file], args].concat();
         let output = self.surroundings.git(self.repo_root, &run)?;
-        if output.status.success() {
+        if output.success() {
             Ok(())
         } else {
-            let said = String::from_utf8_lossy(&output.stderr);
-            Err(coded("git-command-failed", said))
+            Err(coded("git-command-failed", output.stderr_text()))
         }
     }
 

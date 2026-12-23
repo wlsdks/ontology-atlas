@@ -58,7 +58,7 @@ fn a_logged_line_is_trimmed_and_capped() {
 use super::ending::PageGone;
 #[cfg(unix)]
 use super::permission_verdict::connected_code_folder;
-use super::registry::{Registered, WindowPage};
+use super::registry::{NewSession, Registered, WindowPage};
 use super::send::WRITE_TIMEOUT;
 use super::*;
 use std::io::Write;
@@ -343,12 +343,15 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
     let sessions = AcpSessions::default();
     for (id, pid) in [("fix-a", 71), ("fix-b", 72)] {
         sessions
-            .insert_with_fix(
+            .insert_session(
                 id.to_string(),
-                ProcessKey::fixture(pid),
-                sessions.page_of("main"),
-                fix.worktree.clone(),
-                Some(fix.session()),
+                NewSession {
+                    runtime_id: "claude-acp".to_string(),
+                    key: ProcessKey::fixture(pid),
+                    page: sessions.page_of("main"),
+                    vault_root: fix.worktree.clone(),
+                    fix: Some(fix.session()),
+                },
                 ControlledWriter::recording(),
             )
             .unwrap();
@@ -378,12 +381,15 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
     let sessions = AcpSessions::default();
     for &(id, pid, window) in rows {
         sessions
-            .insert_with_fix(
+            .insert_session(
                 id.to_string(),
-                ProcessKey::fixture(pid),
-                sessions.page_of(window),
-                PathBuf::from("/vault"),
-                None,
+                NewSession {
+                    runtime_id: "claude-acp".to_string(),
+                    key: ProcessKey::fixture(pid),
+                    page: sessions.page_of(window),
+                    vault_root: PathBuf::from("/vault"),
+                    fix: None,
+                },
                 ControlledWriter::recording(),
             )
             .unwrap();
@@ -597,12 +603,15 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
     assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));
     let register = |id: &str, pid: u32, page: WindowPage| {
         sessions
-            .insert_with_fix(
+            .insert_session(
                 id.to_string(),
-                ProcessKey::fixture(pid),
-                page,
-                PathBuf::from("/vault"),
-                None,
+                NewSession {
+                    runtime_id: "claude-acp".to_string(),
+                    key: ProcessKey::fixture(pid),
+                    page,
+                    vault_root: PathBuf::from("/vault"),
+                    fix: None,
+                },
                 ControlledWriter::recording(),
             )
             .unwrap()
@@ -762,12 +771,15 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
     let fix = FixFixture::new();
     let sessions = AcpSessions::default();
     sessions
-        .insert_with_fix(
+        .insert_session(
             "fix-session".to_string(),
-            ProcessKey::fixture(34),
-            sessions.page_of("main"),
-            fix.worktree.clone(),
-            Some(fix.session()),
+            NewSession {
+                runtime_id: "claude-acp".to_string(),
+                key: ProcessKey::fixture(34),
+                page: sessions.page_of("main"),
+                vault_root: fix.worktree.clone(),
+                fix: Some(fix.session()),
+            },
             ControlledWriter::recording(),
         )
         .unwrap();

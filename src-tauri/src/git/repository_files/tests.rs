@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 use super::differences::one_difference;
 use super::test_support::{Planted, numbered};
 use super::*;
-use crate::git::runner::hardened_repository;
+use crate::git::repo::unfinished;
 
 mod spellings;
 
@@ -26,9 +26,7 @@ impl Planted {
     /// The reason of every listed file, by name.
     fn reasons(&self) -> BTreeMap<String, Option<NoTick>> {
         let listing = Listing::read(&self.work).unwrap();
-        let operation = hardened_repository(&self.work)
-            .operation_in_progress()
-            .unwrap();
+        let operation = unfinished(&self.work).unwrap();
         let judged = judge(&self.work, &listing, &listing.files, operation).unwrap();
         let files = listing.files.iter();
         files

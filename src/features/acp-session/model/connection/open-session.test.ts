@@ -62,7 +62,6 @@ describe('a fix session, opened so its commands run in the agent\'s own sandbox'
       resumeFirstRef: ref<string | null>(options.first ?? null),
       freshRequestedRef: ref(false),
       disposedRef: ref(false),
-      idleStoppedSessionIdRef: ref(null),
       systemPromptAppendixRef: ref(null),
       sessionIdRef: ref(null),
       shownSessionIdRef: ref(null),

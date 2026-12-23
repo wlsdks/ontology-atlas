@@ -26,17 +26,12 @@ pub fn git_open_in_editor(vault_path: String, path: String) -> Result<(), String
 
 #[cfg(target_os = "macos")]
 fn open_as_text(file: &Path) -> Result<(), String> {
-    let status = text_editor(file).status().map_err(|err| err.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("open exited with status {status}"))
-    }
+    super::finished_opening(text_editor(file), super::OPEN_DEADLINE)
 }
 
 #[cfg(target_os = "macos")]
 fn text_editor(file: &Path) -> std::process::Command {
-    let mut command = std::process::Command::new("/usr/bin/open");
+    let mut command = super::open_command();
     command.arg("-t").arg(file);
     command
 }
@@ -53,7 +48,7 @@ mod tests {
     #[test]
     fn a_file_is_opened_as_text_and_never_run() {
         let command = text_editor(Path::new("/folder/-a run.sh"));
-        assert_eq!(command.get_program(), "/usr/bin/open");
+        assert_eq!(command.get_program(), "open");
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(args, ["-t", "/folder/-a run.sh"]);
     }

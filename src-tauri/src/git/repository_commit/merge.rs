@@ -14,8 +14,8 @@ use super::{
     Commit, Ended, FileNamed, GitCommitAnswer, Message, Press, answer, ended_by_nul, is_locked_out,
     stopped, while_locked,
 };
-use crate::git::repo::read_head;
-use crate::git::runner::{GitRun, run_git, run_git_with_input};
+use crate::git::repo::{read_head, unfinished};
+use crate::git::runner::{GitRun, LocalRun, run_git, run_local_with_input};
 
 /// Finishes the merge that stopped in the repository at `repo_root`: everything staged there, and
 /// `files` as they stand on disk. `message` is a subject and a description, and `None` the message
@@ -51,7 +51,7 @@ impl Press<'_> {
         changed: impl FnOnce() -> Result<Vec<String>, String>,
     ) -> Result<GitCommitAnswer, String> {
         let repo_root = self.repo_root;
-        match self.operation()? {
+        match unfinished(repo_root)? {
             Some(OperationInProgress::Merge) => {}
             // It was finished or aborted elsewhere, and this would commit something else.
             None => return Ok(GitCommitAnswer::Changed { paths: Vec::new() }),
@@ -106,12 +106,12 @@ impl Merge<'_> {
     }
 
     /// Whether the merge was finished or given up elsewhere.
-    fn is_over(&self) -> bool {
+    fn is_over(&self) -> Result<bool, String> {
         let now = run_git(
             self.repo_root,
             &["rev-parse", "--verify", "-q", "MERGE_HEAD"],
         );
-        now.is_ok_and(|now| now.stdout.trim() != self.merged)
+        Ok(now?.stdout.trim() != self.merged)
     }
 }
 
@@ -141,7 +141,7 @@ impl Commit for Merge<'_> {
     }
 
     fn overtaken(&self) -> Option<Vec<String>> {
-        self.is_over().then(Vec::new)
+        matches!(self.is_over(), Ok(true)).then(Vec::new)
     }
 
     fn undo(&self) -> Vec<String> {
@@ -210,8 +210,8 @@ impl<'a> Staged<'a> {
         let names = ended_by_nul(self.names.iter().copied());
         while_locked(
             || {
-                run_git_with_input(repo_root, &[&update[..], &["--stdin"]].concat(), &names)
-                    .map(GitRun::from)
+                let update = [&update[..], &["--stdin"]].concat();
+                run_local_with_input(repo_root, LocalRun::Write, &update, &names).map(GitRun::from)
             },
             |run| run.as_ref().is_ok_and(is_locked_out),
         )
@@ -219,13 +219,13 @@ impl<'a> Staged<'a> {
 
     /// Puts back what the index held, and names what it still holds because another Git has it. A
     /// file that somebody staged otherwise since is theirs. Once the merge `is_over` its conflicts are
-    /// too, and a file is as `HEAD` has it.
-    fn undo(&self, repo_root: &Path, is_over: bool) -> Vec<String> {
+    /// too, and a file is as `HEAD` has it; where nobody can say whether it is, nothing is put back.
+    fn undo(&self, repo_root: &Path, is_over: Result<bool, String>) -> Vec<String> {
         if self.names.is_empty() {
             return Vec::new();
         }
         let undone = entries::index(repo_root).and_then(|now| {
-            if is_over {
+            if is_over? {
                 let is_ours = |name: &str| {
                     self.names.contains(&name) && now.get(name) == self.after.get(name)
                 };

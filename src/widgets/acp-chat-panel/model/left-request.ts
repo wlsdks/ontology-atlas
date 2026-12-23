@@ -104,6 +104,11 @@ export function useIsUnsent(nonce: number | null): boolean {
   return useSyncExternalStore(keptPanels.subscribe, () => nonce !== null && keptPanels.isUnsent(nonce), () => false);
 }
 
+/** Whether a door's request is still to be sent, for a screen that keeps it past its send. */
+export function useIsToBeSent(nonce: number | null): boolean {
+  return useSyncExternalStore(keptPanels.subscribe, () => nonce !== null && !keptPanels.isSpent(nonce), () => false);
+}
+
 /**
  * Gives a door's request back when another takes its place, or when its screen drops it, before the
  * agent took it. `nameOf` is read as the request arrives: what it names may be the next one's later.

@@ -1,43 +1,44 @@
-//! A run with input and no deadline, which only its caller ends.
+//! The run of a commit, which its hooks may hold for as long as they need and a person ends.
 
 use super::*;
 use crate::git::test_support::Scratch;
 
-/// Finished runs only; a run nobody stops must never answer that it was stopped.
-fn finished(run: Result<StoppableRun, String>) -> GitRun {
-    match run.expect("git runs") {
-        StoppableRun::Finished(run) => run,
-        StoppableRun::Stopped => panic!("nothing stopped the run"),
-    }
+/// The hook sleeps past the clock that ends every other run of this thread.
+#[cfg(unix)]
+#[test]
+fn a_run_a_person_may_stop_is_ended_by_no_clock() {
+    let scratch = Scratch::new("until-stopped-slow");
+    scratch.hook("pre-commit", "sleep 2");
+    std::fs::write(scratch.work.join("one.md"), "changed").unwrap();
+    let programs = scratch.work.join(".git/stand-ins");
+    std::fs::create_dir_all(&programs).unwrap();
+    let _short = stand_in::install(&programs, Duration::from_millis(500));
+    let commit = ["commit", "-qm", "slow", "--", "one.md"];
+    let run = run_git_until_stopped(&scratch.work, &commit, b"", &|| false);
+    let Ok(StoppableRun::Finished(run)) = run else {
+        panic!("{run:?}");
+    };
+    assert!(run.success, "{}", run.stderr);
+    assert_eq!(scratch.git(&["log", "-1", "--format=%s"]), "slow");
 }
 
+/// A start the system holds reaches neither the run's own look at the stop nor its end.
 #[test]
-fn a_run_reads_its_input_whole_and_sees_it_end() {
-    let scratch = Scratch::new("until-stopped-input");
-    let body = "line\n".repeat(60_000);
-    std::fs::write(scratch.work.join("body"), &body).unwrap();
-    let expected = scratch.git(&["hash-object", "--no-filters", "body"]);
-
-    let args = ["hash-object", "--stdin"];
-    let run = finished(run_git_until_stopped(
-        &scratch.work,
-        &args,
-        body.as_bytes(),
-        &|| false,
-    ));
-    assert_eq!(run.stdout.trim(), expected);
-
-    let run = finished(run_git_until_stopped(&scratch.work, &args, b"", &|| false));
-    assert!(run.success, "an empty input ends at once: {}", run.stderr);
-}
-
-#[test]
-fn a_run_git_refuses_is_finished_and_not_stopped() {
-    let scratch = Scratch::new("until-stopped-refused");
-    let args = ["rev-parse", "--verify", "no-such-commit"];
-    let run = finished(run_git_until_stopped(&scratch.work, &args, b"", &|| false));
-    assert!(!run.success);
-    assert!(run.stderr.starts_with("fatal:"), "{}", run.stderr);
+fn a_stop_answers_though_the_run_never_starts() {
+    let given_up = Arc::new(AtomicBool::new(false));
+    let (release, held) = mpsc::channel::<()>();
+    let (seen, told) = mpsc::channel();
+    let flag = Arc::clone(&given_up);
+    let looks = std::cell::Cell::new(0);
+    let stop = || looks.replace(looks.get() + 1) >= 2;
+    let ended = answered_until(&stop, &given_up, move || {
+        let _ = held.recv();
+        let _ = seen.send(flag.load(Ordering::Relaxed));
+        Ok(())
+    });
+    assert!(matches!(ended, Err(GitRunError::Stopped)), "{ended:?}");
+    drop(release);
+    assert!(told.recv().unwrap(), "a git that starts now is ended");
 }
 
 #[test]
@@ -73,10 +74,10 @@ fn stops_in(hook: &str, records: bool) {
     // It is ended by now; the system may still have to collect it.
     while crate::child_process::signal::process_is_signallable(pid) {
         assert!(
-            ended.elapsed() < std::time::Duration::from_secs(10),
+            ended.elapsed() < Duration::from_secs(10),
             "the hook outlived the stop"
         );
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(scratch.locks(), Vec::<String>::new());
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]) != before, records);

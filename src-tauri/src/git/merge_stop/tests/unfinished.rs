@@ -197,3 +197,23 @@ fn a_settle_that_ends_after_the_side_was_written_holds_the_edit_as_a_side() {
     assert_eq!(put_back(&planted, &listed[0]), json!({"state": "back"}));
     assert_eq!(text(&planted, "a.png").as_deref(), Some("by hand"));
 }
+
+/// Whether Git had aborted decides whose text stands in the places, so without its answer nothing is
+/// taken up, and the next list does.
+#[test]
+fn files_aside_wait_while_git_does_not_say_whether_the_merge_stands() {
+    let planted = edited("ends-unanswered");
+    let before = Whole::of(&planted);
+    atlas_ends(&planted, "abort", "before", "--abort");
+    {
+        let programs = planted.work.with_file_name("hung");
+        fs::create_dir_all(&programs).unwrap();
+        crate::git::stand_in::git_that_never_finishes(&programs, "--absolute-git-dir");
+        let _hung = crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2));
+        let _ = git_held_texts(planted.vault());
+        assert_eq!(asides(&planted), 2);
+    }
+    assert_eq!(held(&planted), json!([]));
+    assert_eq!(asides(&planted), 0);
+    assert_eq!(Whole::of(&planted).texts(), before.texts());
+}

@@ -410,3 +410,31 @@ fn an_edited_permission_is_held_and_comes_back() {
     assert_eq!(text(&planted, "brought.txt").as_deref(), Some("new\n"));
     assert!(can_run(&brought));
 }
+
+/// Git is ended at its limit. What it came to is asked of the repository: an abort that is done is
+/// done, and before that everything goes back.
+#[cfg(unix)]
+#[test]
+fn an_abort_git_never_ends_is_done_or_undone() {
+    for is_done in [true, false] {
+        let planted = usual("abort-unending");
+        planted.write("brought.txt", "edited\n");
+        let question = asked(&planted);
+        let before = Whole::of(&planted);
+        let first = if is_done { "git \"$@\";" } else { "" };
+        let hangs = format!("case \" $* \" in *' --abort '*) {first} exec sleep 60;; esac");
+        let _git = with_git(&planted, "2.54.0", &hangs);
+        let folder = planted.work.with_file_name("programs");
+        let _short = crate::git::stand_in::install(&folder, std::time::Duration::from_secs(5));
+        let question = question["question"].as_str().unwrap().to_string();
+        let answer = git_merge_abort(planted.vault(), question);
+        if is_done {
+            assert_eq!(json!(answer.unwrap())["state"], "aborted");
+            assert_as_committed(&planted);
+        } else {
+            let error = answer.unwrap_err();
+            assert!(error.starts_with("git-timeout:"), "{error}");
+            assert_eq!(Whole::of(&planted), before);
+        }
+    }
+}

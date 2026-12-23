@@ -6,7 +6,7 @@ use std::path::Path;
 use super::{locked_file, while_locked};
 use crate::coded_error::coded;
 use crate::git::held_files::readable;
-use crate::git::repository_files::printed;
+use crate::git::repository_files::{printed, printed_by_write};
 
 /// What stands under a name, each part as Git spells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,7 +85,7 @@ pub(super) fn read(answer: &[u8]) -> Result<Index, String> {
 pub(super) fn put_in_the_index(repo_root: &Path, lines: &[u8]) -> Result<(), String> {
     let put = ["update-index", "-z", "--index-info"];
     while_locked(
-        || printed(repo_root, &put, lines).map(|_| ()),
+        || printed_by_write(repo_root, &put, lines).map(|_| ()),
         |put| put.as_ref().is_err_and(|said| locked_file(said).is_some()),
     )
 }

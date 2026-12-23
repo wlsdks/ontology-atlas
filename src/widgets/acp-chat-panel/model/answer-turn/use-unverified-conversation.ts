@@ -15,6 +15,11 @@ const writingTurn = () => false;
 /** So another dock of the folder waits for the turn instead of ending it. */
 const outlivesScreen = () => true;
 
+/** The folder's one Unverified conversation with a tool; its turns' runs are owned by the same name. */
+export function unverifiedKeepKey(rootPath: string, runtimeId: string): string {
+  return `unknowns:${rootPath}:${runtimeId}`;
+}
+
 export type UnverifiedDockProps = Omit<AcpChatPanelProps, keyof ConversationReports> & ConversationReports & { keepKey: string };
 
 /**
@@ -33,7 +38,7 @@ export function useUnverifiedDockProps({ rootPath, runtime, runtimes, onRuntimeC
 }): UnverifiedDockProps {
   const runtimeId = runtime?.id ?? '';
   const runtimeLabel = runtime?.label ?? '';
-  const keepKey = `unknowns:${rootPath ?? ''}:${runtimeId}`;
+  const keepKey = unverifiedKeepKey(rootPath ?? '', runtimeId);
   const readRequest = useCallback(() => {
     const request = conversationRequests.read(rootPath);
     return request && (request.keepKey === null || request.keepKey === keepKey) ? request : null;

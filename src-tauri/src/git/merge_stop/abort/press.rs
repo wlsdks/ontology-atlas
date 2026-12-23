@@ -9,7 +9,6 @@ use std::time::SystemTime;
 use hardened_git::OperationInProgress;
 
 use super::{Kept, Plan, undo::take_back};
-use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::discard::clear;
 use crate::git::document::withheld::GuardedChange;
@@ -20,7 +19,8 @@ use crate::git::merge_stop::settle::write_staged;
 use crate::git::merge_stop::stopped::{Merged, Stopped, edited};
 use crate::git::merge_stop::way_back::{IndexBefore, SetAside, clear_folders};
 use crate::git::merge_stop::words;
-use crate::git::runner::{git_command, hardened_repository, run_git};
+use crate::git::repo::unfinished;
+use crate::git::runner::{git_command, run_git_write};
 
 pub(in super::super) const ABORT: [&str; 2] = ["merge", "--abort"];
 
@@ -135,13 +135,11 @@ impl Press<'_> {
             return Ok(Ended::Changed);
         }
         self.brought = Some(Brought::look(self));
-        let run = run_git(self.repo_root, &ABORT)?;
-        let operation = hardened_repository(self.repo_root)
-            .operation_in_progress()
-            .map_err(|error| coded("git-command-failed", error))?;
-        // Asked of the repository: Git may end with an error over what it does after the abort.
-        if operation == Some(OperationInProgress::Merge) {
-            let said = first_nonempty_line(&run.stderr);
+        let run = run_git_write(self.repo_root, &ABORT);
+        // Asked of the repository: Git may end with an error, or not end, over what it does after the
+        // abort.
+        if unfinished(self.repo_root)? == Some(OperationInProgress::Merge) {
+            let said = first_nonempty_line(&run?.stderr);
             return Ok(Ended::Refused(said.unwrap_or_default()));
         }
         Ok(Ended::Aborted)

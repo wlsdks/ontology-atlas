@@ -9,7 +9,7 @@ use serde::Serialize;
 use super::changes::get_porcelain_status;
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{find_repo_root, get_current_branch, holds_git_data, vault_pathspec};
-use super::runner::{git_version_command, run_git, validate_vault_dir};
+use super::runner::{GitVersion, git_version, run_git_write, validate_vault_dir};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -43,7 +43,7 @@ pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
                 initialized: false,
                 reason: Some("already".into()),
                 repo_root: root.to_string_lossy().into_owned(),
-                branch: get_current_branch(&root),
+                branch: get_current_branch(&root)?,
                 changed_count: changed,
             });
         }
@@ -59,22 +59,27 @@ pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInit
     if holds_git_data(folder)? {
         return Err(coded("git-holds-its-data", ""));
     }
-    let out = run_git(folder, &["init"])?;
+    let out = run_git_write(folder, &["init"])?;
     if !out.success {
         let info = classify_git_error(&git_error_text(&out), "init");
         return Err(classified_error_string(&info));
     }
 
-    // Re-read for the canonical path (symlinks, /var).
-    let root = find_repo_root(vault_dir)?.ok_or_else(|| coded("git-init-repo-missing", ""))?;
+    // The history is started, so a read that gets no answer from here on is no failure of it; the
+    // page asks for the status again. Re-read for the canonical path (symlinks, /var).
+    let root = match find_repo_root(vault_dir) {
+        Ok(Some(root)) => root,
+        Ok(None) => return Err(coded("git-init-repo-missing", "")),
+        Err(_) => folder.to_path_buf(),
+    };
     let pathspec = vault_pathspec(&root, vault_dir);
-    let changed = get_porcelain_status(&root, &pathspec)?.len();
+    let changed = get_porcelain_status(&root, &pathspec).map_or(0, |rows| rows.len());
 
     Ok(GitInitResult {
         initialized: true,
         reason: None,
         repo_root: root.to_string_lossy().into_owned(),
-        branch: get_current_branch(&root),
+        branch: get_current_branch(&root).ok().flatten(),
         changed_count: changed,
     })
 }
@@ -100,35 +105,19 @@ fn host_platform() -> &'static str {
 }
 
 /// Read-only detection so the UI can pick platform install guidance; it installs
-/// nothing.
+/// nothing. A `git` that does not answer in time says neither, and is an error.
 #[tauri::command(async)]
-pub fn git_probe() -> GitProbe {
+pub fn git_probe() -> Result<GitProbe, String> {
     crate::blocking::in_place(|| {
-        let platform = host_platform().to_string();
-        match git_version_command().output() {
-            Ok(out) if out.status.success() => {
-                let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
-                GitProbe {
-                    installed: true,
-                    version: if version.is_empty() {
-                        None
-                    } else {
-                        Some(version)
-                    },
-                    platform,
-                }
-            }
-            // A non-zero exit still ran, so git is installed.
-            Ok(_) => GitProbe {
-                installed: true,
-                version: None,
-                platform,
-            },
-            Err(_) => GitProbe {
-                installed: false,
-                version: None,
-                platform,
-            },
-        }
+        let (installed, version) = match git_version()? {
+            GitVersion::Said(version) => (true, Some(version)),
+            GitVersion::Unsaid => (true, None),
+            GitVersion::NoGit => (false, None),
+        };
+        Ok(GitProbe {
+            installed,
+            version,
+            platform: host_platform().to_string(),
+        })
     })
 }

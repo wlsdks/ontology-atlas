@@ -4,9 +4,7 @@
 //! Git itself fills it, so a line end, a filter, a link or a mode counts as in the commit.
 
 use std::collections::BTreeSet;
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::ended_by_nul;
@@ -14,7 +12,7 @@ use super::entries::{self, Entry, Index, changes, index_against};
 use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::repository_files::printed;
-use crate::git::runner::{checked_output, git_command, run_git};
+use crate::git::runner::{run_git, run_git_on_index};
 
 /// A split index would leave a file of its own beside this one.
 const UPDATE: [&str; 4] = ["-c", "core.splitIndex=false", "update-index", "-z"];
@@ -106,27 +104,11 @@ impl Expected {
 
     /// What `git` prints when it takes this for the index and reads `stdin`.
     fn answer(&self, repo_root: &Path, args: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
-        let mut command = git_command(repo_root, args)?;
-        command
-            .env("GIT_INDEX_FILE", &self.for_git)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let not_runnable = |error| coded("git-not-runnable", error);
-        let mut git = command.spawn().map_err(not_runnable)?;
-        let to_git = git.stdin.take();
-        let output = std::thread::scope(|scope| {
-            scope.spawn(move || {
-                // One that ended before it read this says why.
-                to_git.map(|mut to_git| to_git.write_all(stdin))
-            });
-            git.wait_with_output()
-        });
-        let output = checked_output(&command, output.map_err(not_runnable)?)?;
-        if output.status.success() {
+        let output = run_git_on_index(repo_root, args, &self.for_git, stdin)?;
+        if output.success() {
             return Ok(output.stdout);
         }
-        let said = first_nonempty_line(&String::from_utf8_lossy(&output.stderr));
+        let said = first_nonempty_line(&output.stderr_text());
         Err(coded("git-command-failed", said.unwrap_or_default()))
     }
 }

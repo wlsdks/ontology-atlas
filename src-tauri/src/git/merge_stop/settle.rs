@@ -16,7 +16,7 @@ use crate::git::discard::left;
 use crate::git::document::withheld::is_reached_without_links;
 use crate::git::held_files::{bytes_of, readable};
 use crate::git::held_text::{Act, Left, Standing, Taking, is_free};
-use crate::git::repository_files::printed;
+use crate::git::repository_files::{printed, printed_by_write};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -308,14 +308,14 @@ pub(super) fn write_staged(repo_root: &Path, paths: &[&str]) -> Result<(), Strin
         "--pathspec-file-nul",
     ];
     let names = names(paths);
-    when_free(|| printed(repo_root, &restore, &names)).map(|_| ())
+    when_free(|| printed_by_write(repo_root, &restore, &names)).map(|_| ())
 }
 
 /// Stages the files of `paths` as they stand on disk, an ignored one too.
 pub(super) fn stage(repo_root: &Path, paths: &[&str]) -> Result<(), String> {
     let add = ["update-index", "--add", "--replace", "-z", "--stdin"];
     let names = names(paths);
-    when_free(|| printed(repo_root, &add, &names)).map(|_| ())
+    when_free(|| printed_by_write(repo_root, &add, &names)).map(|_| ())
 }
 
 fn names(paths: &[&str]) -> Vec<u8> {

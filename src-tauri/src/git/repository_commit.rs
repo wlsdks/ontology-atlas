@@ -15,11 +15,10 @@ use std::time::{Duration, Instant};
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::repo::find_repo_root;
+use super::repo::{find_repo_root, unfinished};
 use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
 use super::runner::{
-    GitRun, StoppableRun, hardened_repository, replaces_a_filter, run_git, run_git_until_stopped,
-    validate_vault_dir,
+    GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped, validate_vault_dir,
 };
 use crate::coded_error::coded;
 
@@ -254,19 +253,13 @@ impl<'a> Press<'a> {
         })
     }
 
-    fn operation(&self) -> Result<Option<OperationInProgress>, String> {
-        hardened_repository(self.repo_root)
-            .operation_in_progress()
-            .map_err(|error| coded("git-command-failed", error))
-    }
-
     fn commit(
         &self,
         branch: Option<&str>,
         files: &[FileChosen],
     ) -> Result<GitCommitAnswer, String> {
         let repo_root = self.repo_root;
-        if let Some(operation) = self.operation()?.map(OperationInProgress::name) {
+        if let Some(operation) = unfinished(repo_root)?.map(OperationInProgress::name) {
             return Ok(GitCommitAnswer::Operation { operation });
         }
         let listing = Listing::read(repo_root)?;

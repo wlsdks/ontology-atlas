@@ -10,10 +10,8 @@ use vault_document::Document;
 
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
-use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{
-    filtered_files, hardened_repository, refuse_filtered, run_git, validate_vault_dir,
-};
+use super::repo::{require_repo_root, unfinished, vault_pathspec};
+use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write, validate_vault_dir};
 use crate::coded_error::coded;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
@@ -202,7 +200,7 @@ pub fn git_document_diff(
             if let Some(previous) = previous_rel.as_deref() {
                 staged.push(previous);
             }
-            run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
+            run_git(&repo_root, &staged)?.stdout
         };
         // A pure rename has no content lines, so the document itself is returned under a
         // header that already says the name changed.
@@ -449,7 +447,7 @@ pub fn git_restore_file(
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
         // A bisect holds no side to lose: it only checks out commits.
-        if let Ok(Some(operation)) = hardened_repository(&repo_root).operation_in_progress()
+        if let Some(operation) = unfinished(&repo_root)?
             && operation != OperationInProgress::Bisect
         {
             return Err(coded("restore-during-operation", operation.name()));
@@ -520,7 +518,7 @@ pub fn git_restore_file(
             return Err(coded("restore-changed-since", ""));
         }
 
-        let run = run_git(
+        let run = run_git_write(
             &repo_root,
             &[
                 "restore",

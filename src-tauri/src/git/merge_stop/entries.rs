@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::coded_error::coded;
 use crate::git::held_files::readable;
-use crate::git::repository_files::printed;
+use crate::git::repository_files::{printed, printed_by_write};
 
 /// Another Git that holds the index is waited for this long.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
@@ -165,7 +165,7 @@ fn feed(repo_root: &Path, lines: &str) -> Result<(), String> {
         return Ok(());
     }
     let update = ["update-index", "-z", "--index-info"];
-    when_free(|| printed(repo_root, &update, lines.as_bytes())).map(|_| ())
+    when_free(|| printed_by_write(repo_root, &update, lines.as_bytes())).map(|_| ())
 }
 
 /// `step`, again for [`LOCK_WAIT`] while another Git holds the index. Its lock is never deleted.

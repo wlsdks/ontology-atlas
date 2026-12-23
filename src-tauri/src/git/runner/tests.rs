@@ -1,7 +1,10 @@
 use super::*;
 use crate::git::repo::find_repo_root;
 use std::collections::HashMap;
+#[cfg(unix)]
+use std::time::Instant;
 
+mod ended_runs;
 mod until_stopped;
 
 #[test]
@@ -732,4 +735,69 @@ fn on_windows_a_timed_out_git_leaves_no_program_behind() {
         !late.exists(),
         "a program the timed-out commit's hook started outlived the run"
     );
+}
+
+/// A `git` that hangs on `hung_on`, and a second for it to answer in.
+#[cfg(unix)]
+fn stuck_on(hung_on: &str) -> (crate::git::test_support::Scratch, stand_in::Guard) {
+    let scratch = crate::git::test_support::Scratch::new("stuck-git");
+    let programs = scratch.work.join(".git/stand-ins");
+    fs::create_dir_all(&programs).unwrap();
+    stand_in::git_that_never_finishes(&programs, hung_on);
+    let installed = stand_in::install(&programs, Duration::from_secs(1));
+    (scratch, installed)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
+    const HUNG: &str = "--atlas-hung";
+    let (scratch, _installed) = stuck_on(HUNG);
+    let work = &scratch.work;
+    let asked = Instant::now();
+    let read = run_git(work, &["status", HUNG]).unwrap_err();
+    assert!(read.starts_with("git-read-timeout:"), "{read}");
+    let names = file_names(work, &["ls-files", HUNG]).unwrap_err();
+    assert!(names.starts_with("git-read-timeout:"), "{names}");
+    let fed = run_git_with_input(work, &["check-ignore", HUNG], b"one").unwrap_err();
+    assert!(fed.starts_with("git-read-timeout:"), "{fed}");
+    let lines = run_git_read_lines_bounded(work, &["diff", HUNG], 10, 100, 100)
+        .err()
+        .unwrap();
+    assert!(lines.starts_with("git-read-timeout"), "{lines}");
+    let streamed = run_git_while(work, &["log", HUNG], |_| true).unwrap_err();
+    assert!(streamed.starts_with("git-read-timeout"), "{streamed}");
+    let on_index = run_git_on_index(work, &["ls-files", HUNG], Path::new("index"), b"");
+    let on_index = on_index.unwrap_err();
+    assert!(on_index.starts_with("git-read-timeout:"), "{on_index}");
+    let write = run_git_write(work, &["add", HUNG]).unwrap_err();
+    assert!(write.starts_with("git-timeout:"), "{write}");
+    assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_says_its_version_is_neither_there_nor_missing() {
+    let (_scratch, _installed) = stuck_on("--version");
+    let asked = Instant::now();
+    let error = git_version().unwrap_err();
+    assert!(error.starts_with("git-read-timeout"), "{error}");
+    assert!(asked.elapsed() < Duration::from_secs(10));
+}
+
+/// A start the system holds never reaches the run's own deadline.
+#[test]
+fn a_run_that_never_starts_is_left_and_told() {
+    let given_up = Arc::new(AtomicBool::new(false));
+    let (release, held) = mpsc::channel::<()>();
+    let (seen, told) = mpsc::channel();
+    let flag = Arc::clone(&given_up);
+    let ended = answered_within(Duration::from_millis(100), &given_up, move || {
+        let _ = held.recv();
+        let _ = seen.send(flag.load(Ordering::Relaxed));
+        Ok(())
+    });
+    assert!(matches!(ended, Err(GitRunError::TimedOut)), "{ended:?}");
+    drop(release);
+    assert!(told.recv().unwrap(), "a git that starts now is ended");
 }

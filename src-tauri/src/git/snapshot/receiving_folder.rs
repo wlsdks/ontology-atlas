@@ -10,27 +10,26 @@ use crate::git::runner::run_git;
 
 /// Whether `url`, as Git answers it for a push, is a folder inside the repository at `repo_root`, or
 /// one named from there: a repository that was received with another beside it can name it no other
-/// way.
-pub(super) fn came_along(repo_root: &Path, url: &str) -> bool {
+/// way. `Err` when Git does not say where the repository is: a push then starts nothing.
+pub(super) fn came_along(repo_root: &Path, url: &str) -> Result<bool, String> {
     let Some(folder) = folder_of(url) else {
-        return false;
+        return Ok(false);
     };
     // On Windows `/x` lies on the drive in use and is named in full as well.
     if !folder.has_root() {
-        return true;
+        return Ok(true);
     }
     let folder = real(&folder);
     let mut tops = vec![real(repo_root)];
     let common = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
-    if let Ok(common) = run_git(repo_root, &common)
-        && common.success
-    {
+    let common = run_git(repo_root, &common)?;
+    if common.success {
         // Of a linked worktree the repository itself is elsewhere.
         let common = PathBuf::from(common.stdout.trim_end_matches(['\r', '\n']));
         let top = common.parent().filter(|_| common.ends_with(".git"));
         tops.push(real(top.unwrap_or(&common)));
     }
-    tops.iter().any(|top| folder.starts_with(top))
+    Ok(tops.iter().any(|top| folder.starts_with(top)))
 }
 
 /// The folder that `url` names, by Git's own rule: an address has a colon before its first slash.

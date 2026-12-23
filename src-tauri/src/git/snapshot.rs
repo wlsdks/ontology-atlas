@@ -9,10 +9,10 @@ use std::path::Path;
 
 use super::classify::{classified_error_string, classify_git_error, git_error_text};
 use super::repo::{
-    get_current_branch, get_head_hash, get_remote_url, get_upstream_ref, is_head_detached,
+    get_current_branch, get_remote_url, get_upstream_ref, is_head_detached, read_head,
     require_repo_root,
 };
-use super::runner::{GitRun, run_git, run_network_git, validate_vault_dir};
+use super::runner::{GitRun, run_git, run_git_write, run_network_git, validate_vault_dir};
 use crate::coded_error::coded;
 
 mod receiving_folder;
@@ -41,10 +41,10 @@ pub fn git_push_only(
     crate::blocking::in_place(|| {
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
-        if is_head_detached(&repo_root)
-            || get_current_branch(&repo_root).as_deref() != Some(expected_branch.as_str())
-            || get_head_hash(&repo_root).as_deref() != Some(expected_head.as_str())
-            || get_upstream_ref(&repo_root) != expected_upstream
+        if is_head_detached(&repo_root)?
+            || get_current_branch(&repo_root)?.as_deref() != Some(expected_branch.as_str())
+            || read_head(&repo_root)?.as_deref() != Some(expected_head.as_str())
+            || get_upstream_ref(&repo_root)? != expected_upstream
         {
             return Err(coded("push-state-changed", ""));
         }
@@ -98,7 +98,7 @@ fn push_destination(
         }
         return Ok((remote, target));
     }
-    if !set_upstream || get_remote_url(repo_root, "origin").is_none() {
+    if !set_upstream || get_remote_url(repo_root, "origin")?.is_none() {
         return Err(coded("push-no-upstream", ""));
     }
     // Settings without a tracking ref: another destination that was not fetched is not replaced.
@@ -132,7 +132,7 @@ fn send_commit(repo_root: &Path, head: &str, remote: &str, target: &str) -> Resu
         return Err(coded("push-multiple-destinations", ""));
     }
     let url = urls.stdout.trim_end_matches(['\r', '\n']);
-    if receiving_folder::came_along(repo_root, url) {
+    if receiving_folder::came_along(repo_root, url)? {
         return Err(coded("push-into-this-folder", ""));
     }
     let mirror = format!("remote.{remote}.mirror=false");
@@ -166,7 +166,7 @@ fn track_destination(repo_root: &Path, branch: &str, remote: &str, target: &str)
         return true;
     }
     let tracking = format!("refs/remotes/{remote}/{}", &target["refs/heads/".len()..]);
-    run_git(
+    run_git_write(
         repo_root,
         &["branch", "--set-upstream-to", &tracking, branch],
     )

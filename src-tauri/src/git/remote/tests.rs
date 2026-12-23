@@ -215,6 +215,37 @@ fn a_pull_says_how_many_files_it_changed() {
     assert_eq!(changed(), Some(0), "nothing left to bring");
 }
 
+/// A question Git does not answer ends the pull and the fetch, and is never read as a branch that
+/// follows nothing.
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_answers_ends_a_pull_and_never_means_no_upstream() {
+    let scratch = Scratch::new("pull-unanswered");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    push_from_another_computer(&scratch, "new.md", "new");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let programs = scratch.work.join(".git/stand-ins");
+    std::fs::create_dir_all(&programs).unwrap();
+    let hung_on = |argument: &str| {
+        crate::git::stand_in::git_that_never_finishes(&programs, argument);
+        crate::git::stand_in::install(&programs, std::time::Duration::from_secs(2))
+    };
+    let started = std::time::Instant::now();
+    for argument in ["@{u}", "fmt-merge-msg"] {
+        let _installed = hung_on(argument);
+        let error = git_pull(scratch.vault()).map(|_| ()).unwrap_err();
+        assert!(error.starts_with("git-read-timeout:"), "{error}");
+    }
+    {
+        let _installed = hung_on("@{u}");
+        let error = git_fetch(scratch.vault()).map(|_| ()).unwrap_err();
+        assert!(error.starts_with("git-read-timeout:"), "{error}");
+    }
+    assert!(started.elapsed() < std::time::Duration::from_secs(40));
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
+}
+
 /// A folder received with its `.git` brings the config that names a merge driver and the attribute
 /// that binds it. This driver does nothing and answers "merged", so the other side's line would be
 /// lost; the pull merges as text instead.

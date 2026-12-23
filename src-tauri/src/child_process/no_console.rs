@@ -26,7 +26,7 @@ mod tests {
     /// Programs that never start on Windows (macOS or Linux only) or that are
     /// GUI programs with no console to hide.
     const NOT_A_WINDOWS_CONSOLE: &[&str] = &[
-        "\"security\"",
+        "\"/usr/bin/security\"",
         "\"defaults\"",
         "\"open\"",
         "\"/usr/bin/open\"",

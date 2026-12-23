@@ -7,7 +7,7 @@ use crate::coded_error::coded;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_text::{Act, Aside, Left};
 use crate::git::repository_files::{AS_SPELLED, printed};
-use crate::git::runner::run_git;
+use crate::git::runner::{run_git, run_git_write};
 
 /// Another Git's index lock that comes up in the middle of an act is waited for this long.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
@@ -39,12 +39,14 @@ pub(super) fn write(
         args.push("--staged");
     }
     args.extend(["--", path]);
-    let run = run_git(repo_root, &[&AS_SPELLED, &args[..]].concat())?;
-    if run.success {
-        return Ok(());
-    }
+    let error = match run_git_write(repo_root, &[&AS_SPELLED, &args[..]].concat()) {
+        Ok(run) if run.success => return Ok(()),
+        Ok(run) => failed(&run.stderr),
+        // Ended at its limit it may have written the file.
+        Err(error) => error,
+    };
     clear(repo_root, head, path);
-    Err(failed(&run.stderr))
+    Err(error)
 }
 
 /// Gives the index the last commit's entry of each of `paths`, or none where it has none. A lock
@@ -59,7 +61,7 @@ pub(super) fn unstage(repo_root: &Path, head: Option<&str>, paths: &[&str]) -> R
     let args = [&AS_SPELLED, &command[..], &["--"], paths].concat();
     let started = Instant::now();
     loop {
-        let run = run_git(repo_root, &args)?;
+        let run = run_git_write(repo_root, &args)?;
         if run.success {
             return Ok(());
         }

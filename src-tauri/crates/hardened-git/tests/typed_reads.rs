@@ -56,7 +56,7 @@ fn every_read_answers_what_git_says_about_a_repository() {
     let reader = repository(&repo);
 
     assert_eq!(reader.head().expect("head"), Some(second.clone()));
-    assert_eq!(reader.operation_in_progress().expect("operation"), None);
+    assert_eq!(under_way(&repo), None);
     let facts = reader.facts().expect("facts").expect("inside a repository");
     assert_eq!(
         std::fs::canonicalize(&facts.top_level).expect("the top exists"),
@@ -457,7 +457,6 @@ mod hostile_config {
         reader.top_level().expect("top");
         reader.facts().expect("facts");
         reader.head().expect("head");
-        reader.operation_in_progress().expect("operation");
         reader.working_tree(&[]).expect("status");
         reader.working_tree(&[path("docs")]).expect("status");
         reader.history(&path("."), 5).expect("log");
@@ -633,7 +632,8 @@ fn two_sides(base: &TempDir, name: &str) -> std::path::PathBuf {
 }
 
 fn under_way(repo: &Path) -> Option<OperationInProgress> {
-    repository(repo).operation_in_progress().expect("operation")
+    let git_dir = plain_git(repo, &["rev-parse", "--absolute-git-dir"]);
+    OperationInProgress::in_git_dir(Path::new(git_dir.trim_end()))
 }
 
 fn leaves(repo: &Path, name: &str) -> bool {

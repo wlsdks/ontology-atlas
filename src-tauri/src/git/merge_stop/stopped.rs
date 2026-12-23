@@ -14,9 +14,9 @@ use crate::coded_error::coded;
 use crate::git::briefing::valid_hash;
 use crate::git::classify::first_nonempty_line;
 use crate::git::held_files::{HeldFiles, readable};
-use crate::git::repo::read_head;
+use crate::git::repo::{read_head, unfinished};
 use crate::git::repository_files::{joined, printed};
-use crate::git::runner::{git_version_command, hardened_repository, run_git_with_input};
+use crate::git::runner::{git_version_numbers, run_git_with_input};
 use crate::git::unseen_edits::unseen_edits;
 
 /// The first Git that merges into a tree (`merge-tree --write-tree`).
@@ -83,10 +83,7 @@ impl Stopped {
 
     /// `None` when nothing is unfinished.
     pub(super) fn read(repo_root: &Path) -> Result<Option<Self>, String> {
-        let operation = hardened_repository(repo_root)
-            .operation_in_progress()
-            .map_err(|error| coded("git-command-failed", error))?;
-        let Some(operation) = operation else {
+        let Some(operation) = unfinished(repo_root)? else {
             return Ok(None);
         };
         let git_dir = printed(repo_root, &["rev-parse", "--absolute-git-dir"], b"")?;
@@ -244,7 +241,7 @@ impl Made {
         let [theirs] = heads else {
             return Ok(Self::Unknown);
         };
-        if version()? < MERGES_INTO_A_TREE {
+        if git_version_numbers()? < MERGES_INTO_A_TREE {
             return Ok(Self::GitTooOld);
         }
         let merge = [
@@ -291,16 +288,6 @@ fn own_name(path: String, theirs: &str, named: &BTreeSet<String>) -> String {
     let moved = format!("{name}~");
     let is_theirs = |it: &&String| it.starts_with(&moved) && **it != format!("{moved}HEAD");
     named.iter().find(is_theirs).cloned().unwrap_or(path)
-}
-
-fn version() -> Result<(u32, u32), String> {
-    let said = git_version_command().output();
-    let said = said.map_err(|error| coded("git-not-runnable", error))?;
-    // `git version 2.54.0`, and on some systems more after it.
-    let said = readable(&said.stdout);
-    let version = said.split_ascii_whitespace().nth(2).unwrap_or_default();
-    let mut numbers = version.split('.').map(|part| part.parse().unwrap_or(0));
-    Ok((numbers.next().unwrap_or(0), numbers.next().unwrap_or(0)))
 }
 
 fn being_merged(git_dir: &Path) -> Result<Vec<String>, String> {

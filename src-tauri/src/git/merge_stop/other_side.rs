@@ -62,7 +62,7 @@ impl GitStoppedSides {
         };
         Ok(Some(Self {
             here: AlreadyHere {
-                name: get_current_branch(repo_root),
+                name: get_current_branch(repo_root)?,
                 commit: named(repo_root, &stopped.head)?,
                 already: 0,
             },

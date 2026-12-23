@@ -3,8 +3,10 @@
 //! requires a `repair()` arm, which contract tests bind.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use crate::acp;
+use crate::acp::clearing::Why;
 
 /// A fact, not a sentence.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -168,30 +170,7 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     let Some(spec) = acp::isolation::isolation_for(ctx.runtime_id) else {
         return finish(out);
     };
-    let dir = ctx.app_data_dir.join("agent-config").join(spec.id);
-    out.push(if dir.join(spec.settings_file).is_file() {
-        AcpCheck::ok("config-dir", Some(dir.display().to_string()))
-    } else {
-        AcpCheck::problem("config-dir", true, Some(dir.display().to_string()))
-    });
-
-    // Claude Code on macOS reads the app's keychain item first, so once the app mirrors the
-    // terminal login there, the link is taken down on purpose (`prepare_isolated_config`).
-    let mirrored = spec.id == "claude-acp" && ctx.shadow_present == Some(true);
-    if let Some(home) = ctx.home {
-        let source = home.join(spec.user_config_dir).join(spec.credentials_file);
-        let link = dir.join(spec.credentials_file);
-        out.push(if mirrored {
-            AcpCheck::ok("credentials-link", Some("keychain".into()))
-        } else if !source.exists() {
-            // Never logged in from the terminal: nothing to link, not a broken link.
-            AcpCheck::unknown("credentials-link", None)
-        } else if std::fs::read_link(&link).ok().as_deref() == Some(source.as_path()) {
-            AcpCheck::ok("credentials-link", Some(link.display().to_string()))
-        } else {
-            AcpCheck::problem("credentials-link", true, Some(link.display().to_string()))
-        });
-    }
+    folder_checks(ctx, spec, &mut out);
 
     // Only Claude Code keeps a login in a keychain item named after the folder. The item is
     // the app's own mirror of the terminal login; it blocks only when it no longer signs in
@@ -216,12 +195,61 @@ pub(crate) fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
 
     let can_sign_in = SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id) && ctx.cli.is_some();
     out.push(match ctx.isolated_logged_out {
-        Some(true) => AcpCheck::problem("login", can_sign_in, None),
-        Some(false) => AcpCheck::ok("login", None),
+        Some(true) => {
+            // A Reconnect brings the terminal's sign-in back; a person without one must read that.
+            let nobody = ctx.terminal_logged_in == Some(false);
+            let detail = nobody.then(|| "terminal-none".to_string());
+            AcpCheck::problem("login", can_sign_in, detail)
+        }
+        Some(false) => {
+            let made_in_atlas = acp::isolation::isolation_for(ctx.runtime_id)
+                .is_some_and(|spec| acp::isolation::signed_in_here(&spec.dir(ctx.app_data_dir)));
+            AcpCheck::ok("login", made_in_atlas.then(|| "app".to_string()))
+        }
         None => AcpCheck::unknown("login", None),
     });
 
     finish(out)
+}
+
+/// The settings and the login link of the app's own folder.
+fn folder_checks(
+    ctx: &DoctorContext<'_>,
+    spec: &acp::isolation::IsolationSpec,
+    out: &mut Vec<AcpCheck>,
+) {
+    let dir = spec.dir(ctx.app_data_dir);
+    let link = dir.join(spec.credentials_file);
+    let has_settings = dir.join(spec.settings_file).is_file();
+    // Every conversation starts by preparing the folder, so one never prepared is not broken.
+    let unprepared = !has_settings && !link.exists() && !acp::isolation::signed_in_here(&dir);
+    out.push(if has_settings {
+        AcpCheck::ok("config-dir", Some(dir.display().to_string()))
+    } else if unprepared {
+        AcpCheck::ok("config-dir", Some("not-prepared".into()))
+    } else {
+        AcpCheck::problem("config-dir", true, Some(dir.display().to_string()))
+    });
+
+    let Some(home) = ctx.home else {
+        return;
+    };
+    // Claude Code on macOS reads the app's keychain item first, so once the app mirrors the
+    // terminal login there, the link is taken down on purpose (`prepare_isolated_config`).
+    let mirrored = spec.id == "claude-acp" && ctx.shadow_present == Some(true);
+    let source = home.join(spec.user_config_dir).join(spec.credentials_file);
+    out.push(if mirrored {
+        AcpCheck::ok("credentials-link", Some("keychain".into()))
+    } else if !source.exists() {
+        // Never logged in from the terminal: nothing to link, not a broken link.
+        AcpCheck::unknown("credentials-link", None)
+    } else if std::fs::read_link(&link).ok().as_deref() == Some(source.as_path()) {
+        AcpCheck::ok("credentials-link", Some(link.display().to_string()))
+    } else if unprepared {
+        AcpCheck::ok("credentials-link", Some("not-prepared".into()))
+    } else {
+        AcpCheck::problem("credentials-link", true, Some(link.display().to_string()))
+    });
 }
 
 /// An unlisted id would leave the screen with no wording, so output is bound to the list.
@@ -248,12 +276,6 @@ fn finish(mut out: Vec<AcpCheck>) -> Vec<AcpCheck> {
     out
 }
 
-/// Only executors with measured isolation have one.
-fn isolated_dir(ctx: &DoctorContext<'_>) -> Option<PathBuf> {
-    acp::isolation::config_env_for(ctx.runtime_id)?;
-    Some(ctx.app_data_dir.join("agent-config").join(ctx.runtime_id))
-}
-
 fn npx_package(ctx: &DoctorContext<'_>) -> Option<String> {
     match &acp::registry::registry_agent(ctx.runtime_id)?.launch {
         acp::registry::RegistryLaunch::Npx { package, .. } => Some(package.clone()),
@@ -267,7 +289,12 @@ fn npx_entry_path(ctx: &DoctorContext<'_>) -> Option<PathBuf> {
     Some(acp::launch::npx_cache::npx_cache_entry_dir(&root, &package))
 }
 
-pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), String> {
+/// `press` is the person's press of a sign-in, which every other repair is without.
+pub(crate) fn repair(
+    ctx: &DoctorContext<'_>,
+    check_id: &str,
+    press: Option<acp::isolation::SignInPress>,
+) -> Result<(), String> {
     if !REPAIRABLE_IDS.contains(&check_id) {
         return Err(format!("not-repairable:{check_id}"));
     }
@@ -275,10 +302,16 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
         // One preparation path fixes all three, so a separate fix cannot drift from it; a stale
         // mirror is removed first, or the preparation finds it already matching and keeps it.
         "config-dir" | "credentials-link" | "shadow-keychain" => {
+            let _login = acp::isolation::hold_login(ctx.runtime_id);
             if check_id == "shadow-keychain"
-                && let Some(dir) = isolated_dir(ctx)
+                && let Some(spec) = acp::isolation::isolation_for(ctx.runtime_id)
             {
-                acp::isolation::remove_shadow_credentials(&dir);
+                acp::isolation::remove_app_login(
+                    spec.id,
+                    &spec.dir(ctx.app_data_dir),
+                    acp::isolation::PASSWORD_DIALOG_TIME,
+                )
+                .map_err(|kept| format!("repair-failed:{kept}"))?;
             }
             acp::isolation::prepare_isolated_config(
                 ctx.runtime_id,
@@ -291,20 +324,20 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
             .map_err(|reason| format!("repair-failed:{reason}"))
         }
         "login" => {
-            let cli = ctx
+            let (cli, press) = ctx
                 .cli
                 .filter(|_| SIGNS_IN_FOR_A_FOLDER.contains(&ctx.runtime_id))
+                .zip(press)
                 .ok_or_else(|| "repair-failed:no-sign-in".to_string())?;
+            let login = acp::isolation::hold_login(ctx.runtime_id);
+            press.take_the_place()?;
             // The folder must exist and carry its gate before the login lands in it.
-            let dir = acp::isolation::prepare_isolated_config(
-                ctx.runtime_id,
-                ctx.app_data_dir,
-                ctx.home,
-                ctx.cli,
-                ctx.path_env,
-            )
-            .map_err(|reason| format!("repair-failed:{reason}"))?;
-            acp::isolation::sign_in_isolated(cli, &dir, ctx.path_env)
+            acp::isolation::prepare_for_sign_in(ctx.runtime_id, ctx.app_data_dir)
+                .map_err(|reason| format!("repair-failed:{reason}"))?;
+            let attempt = press.begin(cli, ctx.path_env)?;
+            // The browser may stay open for minutes; Remove must be able to end it meanwhile.
+            drop(login);
+            attempt.wait()
         }
         "npx-cache" => {
             let entry =
@@ -315,22 +348,18 @@ pub(crate) fn repair(ctx: &DoctorContext<'_>, check_id: &str) -> Result<(), Stri
     }
 }
 
-/// Deletes only what the app created (config folder, link, keychain item, a login made in the
-/// app included) and rebuilds, or the next session starts without a gate or fails.
-pub(crate) fn reset_connection(ctx: &DoctorContext<'_>) -> Result<(), String> {
-    let Some(dir) = isolated_dir(ctx) else {
+/// Deletes what the app keeps in the agent's folder (its sign-in, settings and links, a login made
+/// in the app included) but the past chats, and builds the settings again, or the next session
+/// starts without a gate. A sign-in that stays stops it before anything else is deleted.
+pub(crate) fn reset_connection(
+    ctx: &DoctorContext<'_>,
+    keychain_limit: Duration,
+) -> Result<(), Why> {
+    if acp::isolation::isolation_for(ctx.runtime_id).is_none() {
         // Nothing app-created to delete, so success.
         return Ok(());
-    };
-
-    acp::isolation::remove_shadow_credentials(&dir);
-
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => {}
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-        Err(err) => return Err(format!("reset-failed:{err}")),
     }
-
+    acp::isolation::clear_app_folder(ctx.runtime_id, ctx.app_data_dir, keychain_limit)?;
     acp::isolation::prepare_isolated_config(
         ctx.runtime_id,
         ctx.app_data_dir,
@@ -339,7 +368,7 @@ pub(crate) fn reset_connection(ctx: &DoctorContext<'_>) -> Result<(), String> {
         ctx.path_env,
     )
     .map(|_| ())
-    .map_err(|reason| format!("reset-failed:{reason}"))
+    .map_err(|detail| Why::Failed { detail })
 }
 
 #[cfg(test)]
@@ -401,6 +430,36 @@ mod tests {
         }
     }
 
+    /// A folder that was prepared once and lost its settings: the login's mark is still there.
+    fn folder_without_settings(app_data: &Path) {
+        let dir = app_data.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+    }
+
+    /// A conversation start prepares the folder, so before the first one, and after Remove left only
+    /// the past chats, nothing is broken.
+    #[test]
+    fn a_folder_no_conversation_prepared_yet_is_not_a_problem() {
+        let (_base, home, app) = fresh_dirs("unprepared");
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
+        for left in [None, Some("projects")] {
+            if let Some(left) = left {
+                let dir = app.join("agent-config").join("claude-acp");
+                std::fs::create_dir_all(dir.join(left)).unwrap();
+            }
+            let checks = diagnose(&ctx(&app, Some(&home)));
+            for id in ["config-dir", "credentials-link"] {
+                let check = state_of(&checks, id).unwrap();
+                assert_eq!(
+                    (check.state, check.detail.as_deref()),
+                    ("ok", Some("not-prepared"))
+                );
+            }
+        }
+    }
+
     #[test]
     fn downstream_repairs_survive_when_prerequisites_are_fine() {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
@@ -412,6 +471,7 @@ mod tests {
         std::fs::write(&tool, "").unwrap();
 
         let app_data = base.join("appdata");
+        folder_without_settings(&app_data);
         let mut c = ctx(&app_data, Some(&home));
         c.cli = Some(&tool);
         c.launcher = Some(&tool);
@@ -472,6 +532,9 @@ mod tests {
         assert!(!gate.fixable);
     }
 
+    /// A keychain that never answers must not hold a test for the time a person gets.
+    const BRIEFLY: Duration = Duration::from_secs(3);
+
     #[test]
     fn reset_wipes_what_the_app_made_and_builds_it_again() {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
@@ -486,13 +549,17 @@ mod tests {
 
         let dir = app_data.join("agent-config").join("claude-acp");
         std::fs::write(dir.join("junk.json"), "{}").unwrap();
+        let chat = dir.join("projects").join("chat.jsonl");
+        std::fs::create_dir_all(dir.join("projects")).unwrap();
+        std::fs::write(&chat, "what was said").unwrap();
 
-        reset_connection(&c).unwrap();
+        reset_connection(&c, BRIEFLY).unwrap();
 
         assert!(
             !dir.join("junk.json").exists(),
             "the old file survived relinking"
         );
+        assert_eq!(std::fs::read_to_string(&chat).unwrap(), "what was said");
         // Deleting alone leaves the next session without a gate.
         assert!(
             dir.join("settings.json").is_file(),
@@ -504,13 +571,46 @@ mod tests {
         );
     }
 
+    /// Reconnect and the old sign-in's fix fail when the keychain keeps the login, and the app's
+    /// own sign-in is still known as the person's: nothing copies the terminal's over it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_login_the_keychain_keeps_fails_the_press_and_stays_the_persons_own() {
+        let (_base, home, app) = fresh_dirs("kept");
+        let mut c = ctx(&app, Some(&home));
+        let dir = app.join("agent-config").join("claude-acp");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".atlas-signed-in-here"), b"").unwrap();
+        std::fs::write(dir.join("junk.json"), "{}").unwrap();
+        let _keychain = acp::isolation::test_keychain::KeychainStandIn::locked();
+
+        assert!(matches!(
+            reset_connection(&c, BRIEFLY).unwrap_err(),
+            Why::SignInKept {
+                by: acp::clearing::KeptBy::Keychain,
+                ..
+            }
+        ));
+        c.shadow_present = Some(true);
+        let repair = repair(&c, "shadow-keychain", None).unwrap_err();
+        assert!(
+            repair.starts_with("repair-failed:sign-in-kept:"),
+            "{repair}"
+        );
+        assert!(acp::isolation::signed_in_here(&dir) && dir.join("junk.json").exists());
+        assert!(
+            !dir.join("settings.json").exists(),
+            "the folder was prepared"
+        );
+    }
+
     #[test]
     fn reset_is_a_no_op_for_a_runtime_the_app_did_not_configure() {
         let base_temp = tempfile::tempdir().expect("a temporary folder");
         let base = base_temp.path().join("atlas-doctor-k");
         let mut c = ctx(&base, None);
         c.runtime_id = "codex-acp";
-        assert!(reset_connection(&c).is_ok());
+        assert!(reset_connection(&c, BRIEFLY).is_ok());
     }
 
     #[test]
@@ -529,16 +629,39 @@ mod tests {
         let base = base_temp.path().join("atlas-doctor-a");
         let c = ctx(&base, None);
         assert!(
-            repair(&c, "login")
+            repair(&c, "login", None)
                 .unwrap_err()
                 .starts_with("repair-failed:no-sign-in")
         );
-        assert!(repair(&c, "cli").unwrap_err().starts_with("not-repairable"));
         assert!(
-            repair(&c, "made-up")
+            repair(&c, "cli", None)
                 .unwrap_err()
                 .starts_with("not-repairable")
         );
+        assert!(
+            repair(&c, "made-up", None)
+                .unwrap_err()
+                .starts_with("not-repairable")
+        );
+    }
+
+    /// "Signed out" with a signed-in terminal has another way out than with none, and a terminal
+    /// that gave no answer is not called signed out.
+    #[test]
+    fn a_signed_out_check_says_whether_the_terminal_has_a_sign_in() {
+        let base = crate::test_folder::TestFolder::new("doctor-terminal");
+        for (terminal, detail) in [
+            (Some(false), Some("terminal-none")),
+            (Some(true), None),
+            (None, None),
+        ] {
+            let mut c = ctx(&base, None);
+            c.isolated_logged_out = Some(true);
+            c.terminal_logged_in = terminal;
+            let checks = diagnose(&c);
+            let login = state_of(&checks, "login").unwrap();
+            assert_eq!(login.detail.as_deref(), detail, "{terminal:?}");
+        }
     }
 
     #[test]
@@ -638,6 +761,7 @@ mod tests {
         let home = base.join("home");
         std::fs::create_dir_all(&home).unwrap();
 
+        folder_without_settings(&app_data);
         // Prerequisites stand so the downstream repair is not blocked.
         let tool = base.join("fake-cli");
         std::fs::write(&tool, "").unwrap();
@@ -649,11 +773,11 @@ mod tests {
         let cfg = before.iter().find(|c| c.id == "config-dir").unwrap();
         assert_eq!(
             cfg.state, "problem",
-            "a missing config folder is not reported as a problem"
+            "missing settings are not reported as a problem"
         );
         assert!(cfg.fixable);
 
-        repair(&c, "config-dir").unwrap();
+        repair(&c, "config-dir", None).unwrap();
 
         let after = diagnose(&c);
         assert_eq!(
@@ -687,10 +811,11 @@ mod tests {
         let base = base_temp.path().join("atlas-doctor-f");
         let home = base.join("home");
         std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
-
         let app_data = base.join("appdata");
         let c = ctx(&app_data, Some(&home));
+        prepare_for_test(&c);
+        // The person signed in in the terminal after the folder was prepared.
+        std::fs::write(home.join(".claude").join(".credentials.json"), "{}").unwrap();
         assert_eq!(
             diagnose(&c)
                 .iter()
@@ -699,7 +824,7 @@ mod tests {
                 .state,
             "problem"
         );
-        repair(&c, "credentials-link").unwrap();
+        repair(&c, "credentials-link", None).unwrap();
         assert_eq!(
             diagnose(&c)
                 .iter()
@@ -756,6 +881,62 @@ mod tests {
         std::fs::create_dir_all(&home).unwrap();
         std::fs::create_dir_all(&app).unwrap();
         (base, home, app)
+    }
+
+    /// The browser page was closed, or another window started the first one. Pressing Sign in again
+    /// opens a new page instead of refusing until the old attempt gives up.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_sign_in_takes_the_place_of_one_that_waits() {
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (base, home, app) = fresh_dirs("sign-in-again");
+        let (left_open, finishes) = (base.join("left-open"), base.join("finishes"));
+        crate::test_program::write_stand_in(&left_open, "exec /bin/sleep 30");
+        crate::test_program::write_stand_in(&finishes, "exit 0");
+        let folder = app.join("agent-config").join("claude-acp");
+        let press = |cli: &Path| {
+            let mut c = ctx(&app, Some(&home));
+            c.cli = Some(cli);
+            let pressed = acp::isolation::SignInPress::now(&folder);
+            repair(&c, "login", Some(pressed))
+        };
+        std::thread::scope(|scope| {
+            let first = scope.spawn(|| press(&left_open));
+            while !acp::isolation::sign_in_is_running(&folder) {
+                assert!(!first.is_finished(), "the first never waited");
+                std::thread::yield_now();
+            }
+            assert_eq!(press(&finishes), Ok(()));
+            assert!(first.join().unwrap().is_err());
+        });
+        let mut c = ctx(&app, Some(&home));
+        c.isolated_logged_out = Some(false);
+        let checks = diagnose(&c);
+        let login = checks.iter().find(|check| check.id == "login").unwrap();
+        assert_eq!(login.detail.as_deref(), Some("app"), "made in Atlas");
+    }
+
+    /// Cancel answers at once while the checks still run, so nothing the press would have done may
+    /// follow: no page, and no change to the folder a chat signs in with.
+    #[cfg(unix)]
+    #[test]
+    fn a_cancelled_press_changes_nothing() {
+        let _one = acp::isolation::TEST_ATTEMPTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (base, home, app) = fresh_dirs("sign-in-cancelled");
+        let (cli, opened) = (base.join("claude"), base.join("opened"));
+        crate::test_program::write_stand_in(&cli, &format!("/usr/bin/touch {}", opened.display()));
+        let folder = app.join("agent-config").join("claude-acp");
+        let mut c = ctx(&app, Some(&home));
+        c.cli = Some(&cli);
+        let pressed = acp::isolation::SignInPress::now(&folder);
+        assert_eq!(acp::isolation::stop_sign_in(), Ok(()));
+        let answer = repair(&c, "login", Some(pressed));
+        assert_eq!(answer, Err("repair-failed:sign-in".to_string()));
+        assert!(!opened.exists() && !folder.exists());
     }
 
     #[test]

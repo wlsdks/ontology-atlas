@@ -1,8 +1,16 @@
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use futures_util::future::{Either, select};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::process::ChildStdout;
 
-#[derive(Debug, PartialEq)]
+/// What a call waits past its limit for the program it ended to be gone.
+const ENDING: Duration = Duration::from_secs(1);
+/// The most of its output that is handed on at once.
+const CHUNK: usize = 64 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum CaptureError {
     Unavailable,
     TooLarge,
@@ -14,26 +22,122 @@ pub(crate) fn run(
     limit: Duration,
     max_bytes: u64,
 ) -> Result<(bool, String), CaptureError> {
+    run_to_exit(command, limit, max_bytes).map(|(status, stdout)| (status.success(), stdout))
+}
+
+/// As `run`, for a caller whose program says different things with different exit codes.
+pub(crate) fn run_to_exit(
+    command: Command,
+    limit: Duration,
+    max_bytes: u64,
+) -> Result<(ExitStatus, String), CaptureError> {
+    let printed = run_up_to(command, limit, max_bytes)?;
+    let status = printed.status.ok_or(CaptureError::TooLarge)?;
+    let text = String::from_utf8(printed.bytes).map_err(|_| CaptureError::Unavailable)?;
+    Ok((status, text))
+}
+
+/// The first bytes a program printed.
+#[derive(Debug)]
+pub(crate) struct Printed {
+    pub(crate) bytes: Vec<u8>,
+    /// `None` when there was more to print, and the program was ended there.
+    pub(crate) status: Option<ExitStatus>,
+}
+
+/// As `run`, for a caller to whom the first `max_bytes` are worth having without the rest.
+pub(crate) fn run_up_to(
+    command: Command,
+    limit: Duration,
+    max_bytes: u64,
+) -> Result<Printed, CaptureError> {
+    let captured = begun(command, limit, move |stdout| read_pipe(stdout, max_bytes))?;
+    let (bytes, status) = ended(&captured, limit.saturating_add(ENDING))?;
+    Ok(Printed { bytes, status })
+}
+
+/// Gives `take` what the program prints as it comes, until `take` answers that it has enough: then
+/// the program is ended, and there is no status.
+pub(crate) fn run_while(
+    command: Command,
+    limit: Duration,
+    mut take: impl FnMut(&[u8]) -> bool,
+) -> Result<Option<ExitStatus>, CaptureError> {
+    // Few, so that a caller slower than the program holds it back and not its output in memory.
+    let (sender, chunks) = mpsc::sync_channel::<Vec<u8>>(16);
+    let (wanted, mut enough) = tokio::sync::oneshot::channel::<()>();
+    let captured = begun(command, limit, async move |mut stdout| {
+        let mut chunk = vec![0; CHUNK];
+        loop {
+            let next = std::pin::pin!(stdout.read(&mut chunk));
+            let Either::Right((read, _)) = select(&mut enough, next).await else {
+                return Ok(((), false));
+            };
+            let count = read.map_err(|_| CaptureError::Unavailable)?;
+            let printed = chunk.get(..count).unwrap_or_default().to_vec();
+            if printed.is_empty() || sender.send(printed).is_err() {
+                return Ok(((), count == 0));
+            }
+        }
+    })?;
+    let until = Instant::now() + limit + ENDING;
+    let left = || until.saturating_duration_since(Instant::now());
+    loop {
+        match chunks.recv_timeout(left()) {
+            Ok(printed) if take(&printed) => {}
+            Ok(_) | Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => return Err(CaptureError::TimedOut),
+        }
+    }
+    drop((chunks, wanted));
+    ended(&captured, left()).map(|((), status)| status)
+}
+
+/// What a program printed, and how it ended: `None` when it was ended before it had printed all.
+type Captured<T> = Result<(T, Option<ExitStatus>), CaptureError>;
+
+/// Starts the program on a thread of its own, where `read` takes its output and says whether that
+/// was all of it.
+fn begun<T: Send + 'static>(
+    command: Command,
+    limit: Duration,
+    read: impl AsyncFnOnce(ChildStdout) -> Result<(T, bool), CaptureError> + Send + 'static,
+) -> Result<mpsc::Receiver<Captured<T>>, CaptureError> {
+    let (sender, captured) = mpsc::channel();
     // Synchronous callers also occupy Tauri's workers; this runtime drives its own I/O and timer.
     std::thread::Builder::new()
         .name("bounded-output".into())
         .spawn(move || {
-            tokio::runtime::Builder::new_current_thread()
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .map_err(|_| CaptureError::Unavailable)?
-                .block_on(capture(command, limit, max_bytes))
+            else {
+                return;
+            };
+            // Before the runtime is dropped: on Windows that waits for the read of a pipe a
+            // program left behind keeps open.
+            let _ = sender.send(runtime.block_on(capture(command, limit, read)));
         })
-        .map_err(|_| CaptureError::Unavailable)?
-        .join()
-        .map_err(|_| CaptureError::Unavailable)?
+        .map_err(|_| CaptureError::Unavailable)?;
+    Ok(captured)
 }
 
-async fn capture(
+/// The thread is not joined: neither a start nor an end the system holds can be cut short from here.
+/// Left alone, it still holds the program to the limit once it starts.
+fn ended<T>(captured: &mpsc::Receiver<Captured<T>>, longest: Duration) -> Captured<T> {
+    captured
+        .recv_timeout(longest)
+        .map_err(|error| match error {
+            RecvTimeoutError::Timeout => CaptureError::TimedOut,
+            RecvTimeoutError::Disconnected => CaptureError::Unavailable,
+        })?
+}
+
+async fn capture<T>(
     command: Command,
     limit: Duration,
-    max_bytes: u64,
-) -> Result<(bool, String), CaptureError> {
+    read: impl AsyncFnOnce(ChildStdout) -> Result<(T, bool), CaptureError>,
+) -> Captured<T> {
     #[cfg(unix)]
     let command = {
         use std::os::unix::process::CommandExt;
@@ -49,17 +153,20 @@ async fn capture(
         .spawn()
         .map_err(|_| CaptureError::Unavailable)?;
     let stdout = child.stdout.take().expect("piped stdout");
-    let result = tokio::time::timeout(limit, async {
-        let text = read_pipe(stdout, max_bytes).await?;
-        let status = child.wait().await.map_err(|_| CaptureError::Unavailable)?;
-        Ok((status.success(), text))
+    let answer = tokio::time::timeout(limit, async {
+        let (printed, whole) = read(stdout).await?;
+        let status = if whole {
+            Some(child.wait().await.map_err(|_| CaptureError::Unavailable)?)
+        } else {
+            None
+        };
+        Ok((printed, status))
     })
-    .await;
-    let error = match result {
-        Ok(Ok(output)) => return Ok(output),
-        Ok(Err(error)) => error,
-        Err(_) => CaptureError::TimedOut,
-    };
+    .await
+    .unwrap_or(Err(CaptureError::TimedOut));
+    if matches!(&answer, Ok((_, Some(_)))) {
+        return answer;
+    }
     #[cfg(unix)]
     if let Some(pid) = child.id() {
         // wait is polled only after EOF, so an inherited pipe cannot release this group's PID early.
@@ -70,21 +177,26 @@ async fn capture(
     }
     let _ = child.start_kill();
     let _ = child.wait().await;
-    Err(error)
+    answer
 }
 
+/// At most `max_bytes` of what `reader` gives, and whether that was all of it.
 // O(received bytes) work and O(max_bytes) retained output; probe only one overflow byte.
-async fn read_pipe(reader: impl AsyncRead + Unpin, max_bytes: u64) -> Result<String, CaptureError> {
+async fn read_pipe(
+    reader: impl AsyncRead + Unpin,
+    max_bytes: u64,
+) -> Result<(Vec<u8>, bool), CaptureError> {
     let mut bytes = Vec::new();
     reader
         .take(max_bytes.saturating_add(1))
         .read_to_end(&mut bytes)
         .await
         .map_err(|_| CaptureError::Unavailable)?;
-    if bytes.len() as u64 > max_bytes {
-        return Err(CaptureError::TooLarge);
+    let whole = bytes.len() as u64 <= max_bytes;
+    if !whole {
+        bytes.pop();
     }
-    String::from_utf8(bytes).map_err(|_| CaptureError::Unavailable)
+    Ok((bytes, whole))
 }
 
 #[cfg(test)]
@@ -115,14 +227,32 @@ mod tests {
         assert_eq!(stdout.len(), 256 * 1024);
     }
 
+    /// What the caller waits when it must not wait for `HELD`.
+    const SOON: Duration = Duration::from_secs(8);
+    const HELD: Duration = Duration::from_secs(20);
+
     #[test]
     fn an_inherited_stdout_pipe_does_not_escape_the_deadline() {
-        // Windows workers need detachment to survive parent exit; their finite lifetime detects hangs.
-        let command = node(
-            "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}); child.unref(); process.stdout.write('parent done');",
-        );
+        // Windows workers need detachment to survive parent exit; a finite life ends a broken run.
+        let command = node(&format!(
+            "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {{}}, {})'], {{detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}}); child.unref(); process.stdout.write('parent done');",
+            HELD.as_millis()
+        ));
+        let asked = Instant::now();
         let result = run(command, Duration::from_millis(300));
         assert_eq!(result, Err(CaptureError::TimedOut));
+        assert!(asked.elapsed() < SOON, "waited for the pipe to close");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_start_the_system_holds_does_not_escape_the_deadline() {
+        let mut command = Command::new("true");
+        crate::system_calls::unix::hold_start(&mut command, HELD);
+        let asked = Instant::now();
+        let result = run(command, Duration::from_millis(300));
+        assert_eq!(result, Err(CaptureError::TimedOut));
+        assert!(asked.elapsed() < SOON, "waited for the program to start");
     }
 
     #[test]
@@ -142,14 +272,73 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let bytes = vec![b'x'; usize::try_from(MAX_OUTPUT_BYTES).unwrap() * 3];
             let mut remaining = bytes.as_slice();
-            assert!(matches!(
-                read_pipe(&mut remaining, MAX_OUTPUT_BYTES).await,
-                Err(CaptureError::TooLarge)
-            ));
+            let (kept, whole) = read_pipe(&mut remaining, MAX_OUTPUT_BYTES).await.unwrap();
+            assert!(!whole);
+            assert_eq!(kept.len() as u64, MAX_OUTPUT_BYTES);
             assert!(
                 bytes.len() - remaining.len() <= usize::try_from(MAX_OUTPUT_BYTES).unwrap() + 1
             );
         });
+    }
+
+    #[test]
+    fn a_program_that_prints_without_end_is_ended_at_the_bytes_asked_for() {
+        let asked = Instant::now();
+        let endless =
+            node("const more = () => process.stdout.write('x'.repeat(4096), more); more();");
+        let printed = run_up_to(endless, Duration::from_mins(1), 10_000).unwrap();
+        assert_eq!(printed.bytes, vec![b'x'; 10_000]);
+        assert_eq!(printed.status, None);
+        assert!(
+            asked.elapsed() < Duration::from_secs(30),
+            "it was not ended"
+        );
+    }
+
+    #[test]
+    fn output_is_handed_on_until_there_is_enough() {
+        let asked = Instant::now();
+        let lines =
+            "const more = () => process.stdout.write('line\\n'.repeat(1000), more); more();";
+        let mut taken = 0;
+        let status = run_while(node(lines), Duration::from_mins(1), |printed| {
+            taken += printed.len();
+            taken < 200_000
+        });
+        assert_eq!(status, Ok(None));
+        assert!((200_000..200_000 + 2 * CHUNK).contains(&taken), "{taken}");
+
+        // One that prints and then is silent is ended at once too.
+        let silent = node("process.stdout.write('enough'); setTimeout(() => {}, 60000);");
+        assert_eq!(
+            run_while(silent, Duration::from_mins(1), |_| false),
+            Ok(None)
+        );
+        assert!(
+            asked.elapsed() < Duration::from_secs(30),
+            "it was not ended"
+        );
+    }
+
+    #[test]
+    fn output_handed_on_ends_with_the_program_or_at_the_limit() {
+        let mut printed = Vec::new();
+        let status = run_while(
+            node("process.stdout.write('x'.repeat(300000)); process.exitCode = 7;"),
+            Duration::from_secs(20),
+            |some| {
+                printed.extend_from_slice(some);
+                true
+            },
+        );
+        assert_eq!(status.unwrap().and_then(|status| status.code()), Some(7));
+        assert_eq!(printed.len(), 300_000);
+
+        let asked = Instant::now();
+        let hung = node("process.stdout.write('some'); setTimeout(() => {}, 60000);");
+        let status = run_while(hung, Duration::from_millis(500), |_| true);
+        assert_eq!(status, Err(CaptureError::TimedOut));
+        assert!(asked.elapsed() < SOON);
     }
 
     #[test]
