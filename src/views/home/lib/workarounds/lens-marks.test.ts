@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { FixRecord, PlaceId, WorkaroundPlace, WorkaroundReport, WorkaroundWeek } from '@/shared/lib/workarounds';
 
-import { chipOf, marksOfReport, marksOfWeek, placeOfRank, withSteps } from './lens-marks';
+import { chipOf, marksOfReport, marksOfWeek, marksOnMap, nodesByDocument, placeOfRank, withSteps } from './lens-marks';
 
 function place(id: PlaceId, count: number, rank: WorkaroundPlace['rank']): WorkaroundPlace {
   return {
@@ -124,5 +125,26 @@ describe('the chip', () => {
       verdict: fixed ? { kind: 'fixed', before: 14, after: 2, removed: [], check: 'x.test.ts' } : { kind: 'noCheck' },
     });
     expect(chipOf(report(), null, [fix('open', true), fix('merged', true), fix('open', false)])).toMatchObject({ fixesWaiting: 1 });
+  });
+});
+
+describe('nodesByDocument', () => {
+  const node = (over: Partial<KnowledgeGraphNode>) => ({ evidenceIds: [], ...over }) as unknown as KnowledgeGraphNode;
+  const nodes = nodesByDocument([
+    node({ id: 'capability:checkout', title: 'Checkout', display: '결제', agentSlug: 'capabilities/checkout' }),
+    node({ id: 'domain:orders', title: 'Orders', hasOwnDocument: false, evidenceIds: ['capabilities/checkout'] }),
+  ]);
+
+  it('finds a counted document under the id and the name the map shows', () => {
+    expect([...nodes]).toEqual([['capabilities/checkout', { id: 'capability:checkout', name: '결제' }]]);
+  });
+
+  it('puts each mark on the node the map draws, and leaves one the map does not hold', () => {
+    const marks = [
+      { conceptId: 'capabilities/checkout', count: 9, rank: 1 as const, stepFrom: 12 },
+      { conceptId: 'capabilities/gone', count: 2, rank: 2 as const },
+    ];
+    expect(marksOnMap(marks, nodes)).toEqual([{ ...marks[0], conceptId: 'capability:checkout' }, marks[1]]);
+    expect(marksOnMap(null, nodes)).toBeNull();
   });
 });

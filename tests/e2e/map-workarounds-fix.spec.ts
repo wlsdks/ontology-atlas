@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { FixRecord, FixVerdict, PlaceId, WorkaroundPlace, WorkaroundReport } from "../../src/shared/lib/workarounds";
 import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-starter/model/first-run-starter-dismiss";
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
-import { answerWorkarounds, fakeWorkarounds, listWorkaroundFixes, serveFakeWorkarounds, type FakeFix } from "./fake-workarounds-commands";
+import { answerWorkarounds, documentOfNode, type FakeFix, fakeWorkarounds, listWorkaroundFixes, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
 import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
 
@@ -82,7 +82,7 @@ function fixOf(verdict: FixVerdict, agentStart: FakeFix["agentStart"] = SANDBOXE
 
 /** The figure the canvas last drew for a place's concept. */
 const drawnFigure = (page: Page, placeId: PlaceId) =>
-  page.evaluate((id) => (window.__atlasMap as LensProbe | undefined)?.lens?.()?.counts.find((count) => count.id === id)?.text ?? null, placeId.slice("concept:".length));
+  page.evaluate((id) => (window.__atlasMap as LensProbe | undefined)?.lens?.()?.counts.find((count) => count.id === id)?.text ?? null, nodeOfDocument(placeId.slice("concept:".length)));
 
 const drawnCapabilities = (page: Page) =>
   page.evaluate(() => (window.__atlasMap?.nodes() ?? []).filter((node) => node.kind === "capability").map((node) => node.id).sort());
@@ -95,7 +95,7 @@ async function openOnPlace(page: Page, verdict: FixVerdict, agentStart?: FakeFix
   await openMapOnApp(page, "/en/topology/?guides=off&e2e=1");
   await expect.poll(async () => (await drawnCapabilities(page)).length, { timeout: 30_000 }).toBeGreaterThan(5);
   // The places are the sample's first five capabilities by id; the fix takes on the second.
-  const concepts = (await drawnCapabilities(page)).slice(0, 5);
+  const concepts = (await drawnCapabilities(page)).slice(0, 5).map(documentOfNode);
   const placeId: PlaceId = `concept:${concepts[1]!}`;
   await answerWorkarounds(page, report(concepts));
   await page.keyboard.press("w");
@@ -113,7 +113,7 @@ test("a held check shows before and after, keeps the count until merge, then ste
     kind: "fixed",
     before: 21,
     after: 9,
-    removed: [{ shape: "focusLater", file: "src/capability-account-closure/index.ts", line: 12, text: "requestAnimationFrame(() => input.focus());" }],
+    removed: [{ shape: "focusLater", file: "src/capabilities-account-closure/index.ts", line: 12, text: "requestAnimationFrame(() => input.focus());" }],
     check: `pnpm vitest run ${CHECK}`,
   };
   const { placeId, concepts } = await openOnPlace(page, fixed);
