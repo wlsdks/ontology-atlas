@@ -64,8 +64,8 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
   command, remote helper or credential helper.
 
 When the remote holds commits this computer does not, the push is refused and
-Pull can be pressed until the branch or its commits move. No refusal shows the
-remote's address, which can hold a password.
+Pull can be pressed until something is fetched or pushed, or the branch or its
+commits move. No refusal shows the remote's address, which can hold a password.
 
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.

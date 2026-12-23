@@ -7,7 +7,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
-import { asOwnAct, pushBranch } from "@/widgets/git-repository";
+import { asOwnAct, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -73,11 +73,13 @@ export function useSyncActs({
       if (!vaultPath || !state) return null;
       if (kind === "fetch") {
         const answer = await gitFetch(vaultPath);
+        forgetRefusedPush(vaultPath);
         return answer && said(t("remoteDoneFetch"));
       }
       if (kind === "pull") {
         const answer = await gitPull(vaultPath);
         if (!answer) return null;
+        forgetRefusedPush(vaultPath);
         if (answer.ok) return said(answer.changedFiles === null ? t("remoteDonePullUncounted") : t("remoteDonePull", { count: answer.changedFiles }));
         const files = answer.changed ?? answer.inWay;
         const named = files.slice(0, FILES_NAMED);

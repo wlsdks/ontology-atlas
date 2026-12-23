@@ -306,6 +306,38 @@ describe("a branch and its remote", () => {
     await shows({ headHash: "the merge on top" }, true);
   });
 
+  it.each(["fetch", "pull"] as const)("lets the branch be pushed again after a %s that brought nothing", async (kind) => {
+    answerWith({
+      git_status: { ...TRACKING, ahead: 1 },
+      git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
+      git_fetch: { ok: true, upstream: "origin/main", ahead: 1, behind: 0, summary: null },
+      git_pull: { ok: true, upstream: "origin/main", changedFiles: 0 },
+    });
+    await openPage();
+    await press("push");
+    await waitFor(() => expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true"));
+    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
+    await press(kind);
+    await waitFor(() => expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled"));
+    expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("asks for no pull once a terminal sent the refused commit", async () => {
+    let ahead = 1;
+    answerWith({
+      git_status: () => ({ ...TRACKING, ahead }),
+      git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
+    });
+    await openPage();
+    await press("push");
+    await waitFor(() => expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled"));
+    ahead = 0;
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(screen.getByTestId("git-pull")).toHaveAttribute("aria-disabled", "true"));
+    await press("push");
+    expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.nothingToPush);
+  });
+
   it("keeps the outcome of a push in sight when the read after it fails", async () => {
     let sent = false;
     answerWith({
