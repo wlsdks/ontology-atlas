@@ -169,7 +169,7 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
 
   await navigateInApp(page, '/en/changes/?guides=off');
   await page.getByTestId('recheck-row').filter({ hasText: 'Account Closure' }).click();
-  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Open the document of Account Closure' }).click();
+  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Decide Account Closure in its document' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
   await expect(page.getByTestId('docs-example-label')).toHaveAttribute('title', /The example is read only\./);
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');

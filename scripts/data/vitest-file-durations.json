@@ -1012,7 +1012,6 @@
     "unit-node:src/views/docs-vault/lib/doc-actions/kind-folder-move.test.ts": 0.053,
     "unit-node:src/views/docs-vault/lib/doc-actions/popout-template.test.ts": 0.766,
     "unit-node:src/views/docs-vault/lib/doc-actions/resolve-doc-edit-subject.test.ts": 0.057,
-    "unit-node:src/views/docs-vault/lib/doc-addresses/ontology-address-for-doc.test.ts": 0.124,
     "unit-node:src/views/docs-vault/lib/doc-addresses/topology-address-for-doc.test.ts": 0.419,
     "unit-node:src/views/docs-vault/lib/doc-frontmatter/quick-patch.test.ts": 0.043,
     "unit-node:src/views/docs-vault/lib/docs-vault-search.test.ts": 1.581,
