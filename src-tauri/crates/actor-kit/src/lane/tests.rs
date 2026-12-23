@@ -243,3 +243,16 @@ fn what_was_read_leaves_memory_once_nobody_asks_and_nothing_reads_after() {
         assert_eq!(source.reads(), 1);
     });
 }
+
+/// Two asks from two threads may be noted in the other order.
+#[test]
+fn an_older_ask_noted_last_takes_no_newer_one_away() {
+    on_a_paused_clock(async {
+        let lane = ScriptedSource::default().lane();
+        let older = Instant::now();
+        let newer = older + SECOND * 2;
+        lane.note(newer);
+        lane.note(older);
+        assert_eq!(*lane.asks.borrow(), newer);
+    });
+}

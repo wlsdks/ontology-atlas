@@ -72,7 +72,7 @@ impl<T: Send + Sync + 'static> Lane<T> {
     pub async fn ask(&self, limit: Duration) -> Known<Arc<T>> {
         let asked = Instant::now();
         let mut told = self.told.clone();
-        self.asks.send_replace(asked);
+        self.note(asked);
         let unheard = if self.asks.is_closed() {
             Some(Why::Stopped)
         } else {
@@ -85,6 +85,11 @@ impl<T: Send + Sync + 'static> Lane<T> {
         };
         let last = self.told.borrow();
         last.held.at(Instant::now(), self.pace.kept_for, unheard)
+    }
+
+    /// Wakes the lane even for an ask older than the last: it may rest with nothing held.
+    fn note(&self, asked: Instant) {
+        self.asks.send_modify(|last| *last = asked.max(*last));
     }
 }
 
