@@ -359,7 +359,7 @@ to the old handler list: part of the probe of assumption A2.
 | lc-2 | time for Atlas's helper programs to be gone at shutdown | 1 s (*proposed*) | budget |
 | lc-3 | wait between TERM and KILL for Atlas's own program with an effect | 2 s (*proposed*, equal to Q22) | budget |
 | lc-4 | Windows: a job object per started program in place of `taskkill /T /F` | not built | planned |
-| lc-5 | unbounded `.output()` and `wait_with_output()` in the app crate | 13 (lower bound) | ratchet, to 0 |
+| lc-5 | unbounded `.output()`, `.status()` and `wait_with_output()` in the app crate | 0 since 2026-12-23 (13 before, a lower bound) | lint: `src-tauri/clippy.toml` |
 | lc-6 | the hosted agent's end: code waits 1 s then kills; the core spec and Q22 say 2 s and no automatic KILL | the code changes to the spec | planned: S03 |
 
 ### 8.6 [detail/observability.md](detail/observability.md)

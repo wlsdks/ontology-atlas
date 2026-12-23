@@ -227,7 +227,7 @@ impl GuardedChange {
         vault_dir: &Path,
         vault_spec: &str,
     ) -> Result<Self, String> {
-        let Some(head) = get_head_hash(repo_root) else {
+        let Some(head) = get_head_hash(repo_root)? else {
             return Self::read(repo_root, &["diff"], &[]);
         };
         let mut change = Self::read(repo_root, &["diff"], &["HEAD"])?;

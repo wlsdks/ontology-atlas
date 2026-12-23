@@ -123,6 +123,7 @@
   "summaryNoUpstream": "还没有可推送的远程",
   "summaryInSync": "与远程一致",
   "summaryDiverged": "本地提交 {ahead} 个，远程提交 {behind} 个",
+  "summaryUncounted": "无法得知相差多少个提交",
   "historyMore": "显示更早的提交",
   "historyMoreBusy": "正在读取…",
   "historyEnd": "这是第一个提交",

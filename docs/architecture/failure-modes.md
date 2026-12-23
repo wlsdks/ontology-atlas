@@ -236,9 +236,9 @@ negative step.
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |
 
-Today this read has no deadline, and one stuck read leaves a flag set that makes every later
-activity read answer nothing for the life of the app (VERIFIED `work_status/git_read.rs:23-28`,
-`work_status/activity.rs:47,137,170`).
+Today every local Git run has a deadline (`LocalRun` and `local_git_read` in `git/runner.rs`), and
+the flag that lets one activity read run at a time is cleared when that read is dropped
+(`work_status/activity.rs`). The lanes and their back-off are not built.
 
 ### 5.2 A session file is 100 MB
 

@@ -474,7 +474,7 @@ fn a_run_past_its_timeout_is_killed() {
     let args = vec!["status".to_string()];
     let mut invocation = GitInvocation::new(&repo, &args);
     invocation.environment = Some(isolated_environment());
-    invocation.timeout = Some(Duration::ZERO);
+    invocation.timeout = Duration::ZERO;
     assert!(matches!(run_git(invocation), Err(GitRunError::TimedOut)));
 }
 
@@ -762,7 +762,7 @@ mod processes_git_leaves {
         let args = commit();
         let mut invocation = GitInvocation::new(&repo, &args);
         invocation.environment = Some(isolated_environment());
-        invocation.timeout = Some(Duration::from_secs(60));
+        invocation.timeout = Duration::from_secs(60);
 
         let started = Instant::now();
         let output = run_git(invocation);
@@ -784,7 +784,7 @@ mod processes_git_leaves {
         let args = commit();
         let mut invocation = GitInvocation::new(&repo, &args);
         invocation.environment = Some(isolated_environment());
-        invocation.timeout = Some(Duration::from_secs(5));
+        invocation.timeout = Duration::from_secs(5);
         let end_group = |git: &mut std::process::Child| {
             let _ = Command::new("kill")
                 .args(["-KILL", "--", &format!("-{}", git.id())])

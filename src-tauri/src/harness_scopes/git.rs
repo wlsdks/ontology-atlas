@@ -3,7 +3,10 @@
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+
+use hardened_git::GitOutput;
+
+use crate::git::LocalRun;
 
 const LOCAL_SETTINGS_PATHSPEC: &str = ".claude/settings.local.json";
 
@@ -21,16 +24,10 @@ pub(crate) struct LocalFileGit {
     pub ignored: bool,
 }
 
-fn git(cwd: &Path, args: &[&str]) -> Option<Output> {
-    git_command(cwd, args)?.output().ok()
-}
-
 /// The hardened runner drops an inherited `GIT_DIR`, `GIT_WORK_TREE` and `GIT_COMMON_DIR`, so the
 /// folder named is the one asked.
-fn git_command(cwd: &Path, args: &[&str]) -> Option<Command> {
-    let mut command = crate::git::git_command(cwd, args).ok()?;
-    command.env("LC_ALL", "C").stdin(Stdio::null());
-    Some(command)
+fn git(cwd: &Path, args: &[&str]) -> Option<GitOutput> {
+    crate::git::run_local(cwd, LocalRun::Read, args).ok()
 }
 
 /// `None` when the folder is not inside a Git work tree or Git cannot answer.
@@ -45,7 +42,7 @@ pub(super) fn worktree_layout(folder: &Path) -> Option<WorktreeLayout> {
             "--show-toplevel",
         ],
     )?;
-    if !output.status.success() {
+    if !output.success() {
         return None;
     }
     let text = String::from_utf8(output.stdout).ok()?;
@@ -76,12 +73,12 @@ pub(super) fn worktree_layout(folder: &Path) -> Option<WorktreeLayout> {
 /// Asked in the folder whose Local file Claude Code reads.
 pub(super) fn local_file_git(local_checkout: &Path) -> Option<LocalFileGit> {
     let listed = git(local_checkout, &["ls-files", "--", LOCAL_SETTINGS_PATHSPEC])?;
-    if !listed.status.success() {
+    if !listed.success() {
         return None;
     }
     // `check-ignore` refuses literal pathspecs, so the runner gives it none; the one path it gets is
     // a constant with no glob.
-    let ignore = git_command(
+    let ignore = git(
         local_checkout,
         &[
             "check-ignore",
@@ -90,10 +87,8 @@ pub(super) fn local_file_git(local_checkout: &Path) -> Option<LocalFileGit> {
             "--",
             LOCAL_SETTINGS_PATHSPEC,
         ],
-    )?
-    .output()
-    .ok()?;
-    let ignored = match ignore.status.code() {
+    )?;
+    let ignored = match ignore.code {
         Some(0) => true,
         Some(1) => false,
         _ => return None,

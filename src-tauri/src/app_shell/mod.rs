@@ -80,11 +80,53 @@ pub(crate) fn reveal_failure(error: String) -> String {
     }
 }
 
+/// What `open` may take. It answers once Finder has the request, or after minutes when Finder
+/// hangs; Finder may still show the folder then.
+#[cfg(target_os = "macos")]
+const OPEN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// The one place that names `open`, which the hidden test app replaces (`scripts/walk`).
 #[cfg(any(target_os = "macos", test))]
-pub(crate) fn reveal_in_finder_command(dir: &Path) -> Command {
-    let mut command = Command::new("open");
+fn open_command() -> Command {
+    Command::new("open")
+}
+
+/// `-a Finder`: a folder that is a bundle is shown, never launched.
+#[cfg(any(target_os = "macos", test))]
+fn open_folder_in_finder_command(dir: &Path) -> Command {
+    let mut command = open_command();
     command.arg("-a").arg("Finder").arg(dir);
     command
+}
+
+/// Opens `dir` in Finder.
+#[cfg(target_os = "macos")]
+pub(crate) fn open_folder_in_finder(dir: &Path) -> Result<(), String> {
+    finished_opening(open_folder_in_finder_command(dir), OPEN_DEADLINE)
+}
+
+/// Shows `path` selected in its folder.
+#[cfg(target_os = "macos")]
+pub(crate) fn select_in_finder(path: &Path) -> Result<(), String> {
+    let mut command = open_command();
+    command.arg("-R").arg(path);
+    finished_opening(command, OPEN_DEADLINE)
+}
+
+#[cfg(target_os = "macos")]
+fn finished_opening(command: Command, limit: std::time::Duration) -> Result<(), String> {
+    use crate::child_process::command_output::{CaptureError, run_to_exit};
+    const MAX_BYTES: u64 = 64 * 1024;
+    match run_to_exit(command, limit, MAX_BYTES) {
+        Ok((status, _)) if status.success() => Ok(()),
+        Ok((status, _)) => Err(format!("open exited with status {status}")),
+        Err(CaptureError::TimedOut) => {
+            Err(format!("open did not finish within {}s", limit.as_secs()))
+        }
+        Err(CaptureError::Unavailable | CaptureError::TooLarge) => {
+            Err("open did not run to its end".into())
+        }
+    }
 }
 
 /// Explorer or the desktop's file manager, with the item selected in its folder. Callers
@@ -243,9 +285,22 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_open_that_finder_never_answers_is_ended() {
+        let mut stuck = Command::new("sleep");
+        stuck.arg("60");
+        let asked = std::time::Instant::now();
+        let error = finished_opening(stuck, std::time::Duration::from_millis(200)).unwrap_err();
+        assert!(error.starts_with("open did not finish"), "{error}");
+        assert!(asked.elapsed() < std::time::Duration::from_secs(10));
+        assert!(finished_opening(Command::new("true"), OPEN_DEADLINE).is_ok());
+        assert!(finished_opening(Command::new("false"), OPEN_DEADLINE).is_err());
+    }
+
     #[test]
     fn reveal_app_log_dir_opens_only_the_given_folder_in_finder() {
-        let command = reveal_in_finder_command(Path::new("/tmp/atlas logs"));
+        let command = open_folder_in_finder_command(Path::new("/tmp/atlas logs"));
         assert_eq!(command.get_program(), "open");
         let args: Vec<_> = command.get_args().collect();
         assert_eq!(args, ["-a", "Finder", "/tmp/atlas logs"]);
