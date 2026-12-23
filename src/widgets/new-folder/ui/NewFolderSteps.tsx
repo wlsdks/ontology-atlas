@@ -24,7 +24,7 @@ export function NewFolderSteps({
   headingId,
   headerEnd,
   focusOnEnter = true,
-  onNameChange,
+  onRootNameChange,
   onHoldsChange,
   showPreview = true,
 }: {
@@ -44,8 +44,8 @@ export function NewFolderSteps({
    * mount, after this child's effect, and a focus already inside would hide the opener from it.
    */
   focusOnEnter?: boolean;
-  /** The new folder's name as typed in the creation step. */
-  onNameChange?: (name: string) => void;
+  /** What the creation step's preview calls the new folder. */
+  onRootNameChange?: (rootName: string) => void;
   /** What an empty folder will hold, as chosen in the creation step. */
   onHoldsChange?: (holds: NewFolderHolds) => void;
   /** List the folder Create writes in the step; a host that draws it beside the step passes `false`. */
@@ -149,7 +149,7 @@ export function NewFolderSteps({
           />
         </div>
       ) : (
-        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onNameChange={onNameChange} onHoldsChange={onHoldsChange} showPreview={showPreview} />
+        <NewFolderPlaceStep key={kind} kind={kind} flow={flow} onCommit={onCommit} onRootNameChange={onRootNameChange} onHoldsChange={onHoldsChange} showPreview={showPreview} />
       )}
     </div>
   );

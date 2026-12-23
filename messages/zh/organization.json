@@ -44,13 +44,14 @@
   "olderWord": "先前的说法",
   "copyAsk": "复制要问的事",
   "copied": "已复制",
-  "nobodySaid": "没有人说过",
+  "nobodySaidOf": "{says, select, in {还没有人说过它属于哪里} owned_by {还没有人说过由谁负责} done_by {还没有人说过由谁来做} decided_by {还没有人说过由谁决定} promised_by {还没有人说过是谁承诺的} promised_to {还没有人说过是对谁承诺的} due {还没有人说过期限是哪天} state {还没有人说过承诺进展如何} wanted_by {还没有人说过谁希望这样} other {{relation}：还没有人说过}}",
   "paperNamesGone": "文档指向 {title}，但它已不存在",
   "nobodyNamed": "未定要问谁",
   "daysLate": "逾期 {count} 天",
   "due": "期限 {date}",
   "hasReading": "你在这份文档里写了自己的笔记。",
   "quoteUnchecked": "未核对引文：此处无法读取这个文件",
+  "noteOf": "{date}的笔记 {n}",
   "setAside": "已另放 {count} 条记录",
   "setAsideReason": "已另放 {count} 条记录：{reason}",
   "setAsideReasonCount": "{reason}（{count}）",
@@ -181,7 +182,8 @@
     "nothingBody": "出现说法不一、与实际不符的文档或逾期的承诺时，这里会填上。",
     "back": "返回报告",
     "measure": {
-      "values": "从 {from} 的 {baseline} 到 {to} 的 {latest}",
+      "values": "从 {from} 的 {baseline} 变为 {to} 的 {latest}",
+      "valuesSame": "{from} 和 {to} 都是 {baseline}",
       "byBasis": "{baselineBasis}{baseline}（{from}），{latestBasis}{latest}（{to}）",
       "basis": {
         "written": "文档上是",
@@ -343,6 +345,8 @@
       "met": "达成",
       "notMet": "未达成",
       "notYet": "未判定",
+      "notYetOutside": "目前未达标",
+      "notYetInside": "目前达标",
       "notReadSince": "已过判定日",
       "cannotSay": "无法判断",
       "noTarget": "无目标值",
@@ -417,6 +421,7 @@
       "value": "目标",
       "valuePlaceholder": "只写数字，例如 10",
       "judged": "判定日",
+      "judgedPlaceholder": "选择日期",
       "judgedHelp": "可选：判定目标的日子",
       "sentencePlaceholder": "用一句话写下这个目标从哪里听到或看到",
       "sentencePlaceholderSeen": "用一句话写下在哪里看到这个目标",
@@ -739,13 +744,13 @@
     "reading": "正在读取文件夹",
     "field": {
       "label": "写下你刚听到的内容",
-      "kept": "已存为笔记。下次“{read}”时会读入记录（{file}）。",
+      "kept": "已存为笔记。编程代理读过后会进入记录。",
       "undo": "撤销",
       "undone": "已撤回笔记",
       "undoRefused": "笔记之后有改动，已保留",
       "failed": "未能保存笔记。你输入的内容仍在这里。",
       "undoFailed": "未能撤回笔记。",
-      "what": "按 Enter 存为笔记，在组织页点“{read}”后会读入记录。"
+      "what": "按 Enter 存为笔记，编程代理读过后会进入记录。"
     },
     "risks": {
       "title": "先要处理的事",

@@ -360,7 +360,7 @@
       "lede": "Start from one of these. Adding one writes it to automations/ as a file you can read and change.",
       "others": "Other starting points"
     },
-    "add": "Save as a plan (does not run yet)",
+    "add": "Save as a plan",
     "adding": "Saving…",
     "added": "Added as {path}",
     "addFailed": "It could not be added. Try again.",

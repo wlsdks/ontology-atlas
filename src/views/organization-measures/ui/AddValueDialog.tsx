@@ -176,7 +176,6 @@ export function AddValueDialog({
         <div className="flex flex-wrap items-start gap-4">
           <Input
             type="date"
-            size="sm"
             label={t('measures.addValue.when')}
             value={draft.when}
             max={today}
@@ -186,7 +185,6 @@ export function AddValueDialog({
             className="w-44"
           />
           <Input
-            size="sm"
             inputMode="numeric"
             autoComplete="off"
             label={t('measures.addValue.sample')}

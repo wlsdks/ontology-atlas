@@ -14,4 +14,4 @@ export { TypeGlyphSvg } from './ui/TypeGlyphSvg';
 export { BasisStrokeSample } from './ui/BasisStrokeSample';
 export { DiffersMark } from './ui/DiffersMark';
 export { MissingAnswerLine } from './ui/MissingAnswerLine';
-export { HAND_LEGEND, HAND_LIST_ROW, HAND_LIST_ROW_CHECKED, HowYouKnowFields, type HandRole } from './ui/HowYouKnowFields';
+export { HAND_LEGEND, HowYouKnowFields, type HandRole } from './ui/HowYouKnowFields';

@@ -44,13 +44,14 @@
   "olderWord": "Earlier word",
   "copyAsk": "Copy what to ask",
   "copied": "Copied",
-  "nobodySaid": "Nobody has said",
+  "nobodySaidOf": "{says, select, in {Nobody has said which team it is in} owned_by {Nobody has said who owns it} done_by {Nobody has said who does it} decided_by {Nobody has said who decides it} promised_by {Nobody has said who promised it} promised_to {Nobody has said who it was promised to} due {Nobody has said when it is due} state {Nobody has said how the promise stands} wanted_by {Nobody has said who wants it} other {{relation}: nobody has said}}",
   "paperNamesGone": "The paper names {title}, which no longer exists",
   "nobodyNamed": "Nobody named",
   "daysLate": "{count, plural, one {# day late} other {# days late}}",
   "due": "Due {date}",
   "hasReading": "You wrote your own reading in this document.",
   "quoteUnchecked": "Quote not checked: this file cannot be read here",
+  "noteOf": "Note {n}, {date}",
   "setAside": "{count} claims are set aside",
   "setAsideReason": "{count} claims are set aside: {reason}",
   "setAsideReasonCount": "{reason} ({count})",
@@ -182,6 +183,7 @@
     "back": "Back to the report",
     "measure": {
       "values": "From {baseline} on {from} to {latest} on {to}",
+      "valuesSame": "{baseline} on both {from} and {to}",
       "byBasis": "{baselineBasis}: {baseline} ({from}). {latestBasis}: {latest} ({to}).",
       "basis": {
         "written": "On paper",
@@ -343,6 +345,8 @@
       "met": "Met",
       "notMet": "Not met",
       "notYet": "Not yet",
+      "notYetOutside": "Outside so far",
+      "notYetInside": "Inside so far",
       "notReadSince": "Past its day",
       "cannotSay": "Cannot say",
       "noTarget": "No target",
@@ -417,6 +421,7 @@
       "value": "Target",
       "valuePlaceholder": "A number, such as 10",
       "judged": "Judged on",
+      "judgedPlaceholder": "Pick a day",
       "judgedHelp": "Optional: the day it is judged",
       "sentencePlaceholder": "Where the target comes from, in one sentence",
       "sentencePlaceholderSeen": "Where you saw this target, in one sentence",
@@ -739,13 +744,13 @@
     "reading": "Reading the folder",
     "field": {
       "label": "Write down what you just heard",
-      "kept": "Kept as a note. The next “{read}” takes it into the records ({file}).",
+      "kept": "Kept as a note. It joins the records once a coding agent reads it.",
       "undo": "Undo",
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
       "failed": "The note was not kept. What you typed is still here.",
       "undoFailed": "The note was not taken back.",
-      "what": "Enter keeps it as a note; “{read}” in Organization then takes it into the records."
+      "what": "Enter keeps it as a note. It joins the records once a coding agent reads it."
     },
     "risks": {
       "title": "To check first",

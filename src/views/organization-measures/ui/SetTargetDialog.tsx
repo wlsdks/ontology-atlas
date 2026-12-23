@@ -62,6 +62,7 @@ export function SetTargetDialog({
   const titleId = useId();
   const valueId = useId();
   const valueLabelId = useId();
+  const judgedHelpId = useId();
   const choices = basisChoices(roles.length);
   const [draft, setDraft] = useState<TargetDraft>(() => ({
     bound: 'at_most',
@@ -172,17 +173,21 @@ export function SetTargetDialog({
           {fieldAlert('bound')}
         </div>
 
-        <Input
-          type="date"
-          size="sm"
-          label={t('measures.setTarget.judged')}
-          hint={t('measures.setTarget.judgedHelp')}
-          value={draft.judged}
-          onChange={(event) => change({ judged: event.target.value }, 'judged')}
-          error={refusalAt('judged')}
-          data-testid="measure-set-target-judged"
-          className="w-44"
-        />
+        <div className="flex flex-col gap-1">
+          <Input
+            type="date"
+            label={t('measures.setTarget.judged')}
+            placeholder={t('measures.setTarget.judgedPlaceholder')}
+            aria-describedby={judgedHelpId}
+            value={draft.judged}
+            onChange={(event) => change({ judged: event.target.value }, 'judged')}
+            error={refusalAt('judged')}
+            data-testid="measure-set-target-judged"
+            className="w-44"
+          />
+          {/* Its own line, not the field's hint, so it does not wrap at the field's width. */}
+          <p id={judgedHelpId} className="text-label leading-label text-[color:var(--color-text-quaternary)]">{t('measures.setTarget.judgedHelp')}</p>
+        </div>
 
         <HowYouKnowFields
           roles={roles}
