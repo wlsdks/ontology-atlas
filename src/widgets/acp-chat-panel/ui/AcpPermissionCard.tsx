@@ -93,7 +93,7 @@ export function AcpPermissionCard({
   const rejectRef = useRef<HTMLButtonElement | null>(null);
   const titleRef = useRef<HTMLParagraphElement | null>(null);
   const { scrollRef, contentRef, edge, measure, mask } = useScrollEdgeFade();
-  const question = useScrollEdgeFade();
+  const { scrollRef: questionRef, contentRef: headerRef, measure: measureQuestion, mask: questionMask } = useScrollEdgeFade();
   const initiallyTaskBound = useRef(taskBound);
   useEffect(() => {
     if (initiallyTaskBound.current) titleRef.current?.focus({ preventScroll: true });
@@ -154,13 +154,13 @@ export function AcpPermissionCard({
       >
         {/* Scrolls only where the header leaves the question no room; the answers stay under it either way. */}
         <div
-          ref={question.scrollRef}
+          ref={questionRef}
           data-testid="acp-permission-question"
-          onScroll={question.measure}
-          style={question.mask ? { maskImage: question.mask, WebkitMaskImage: question.mask } : undefined}
+          onScroll={measureQuestion}
+          style={questionMask ? { maskImage: questionMask, WebkitMaskImage: questionMask } : undefined}
           className="atlas-scroll-quiet -m-1 flex min-h-0 shrink flex-col gap-3 overflow-y-auto p-1"
         >
-          <div ref={question.contentRef} className="shrink-0">
+          <div ref={headerRef} className="shrink-0">
             <PermissionHeader
               titleRef={titleRef}
               titleText={titleText}
