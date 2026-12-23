@@ -318,4 +318,24 @@ describe("measureNameObstacles", () => {
     expect(obstacles, "the panel, out to the canvas edge").toEqual([{ minX: 0, maxX: 324, minY: 24, maxY: 524 }]);
     expect(measureNameObstacles(canvas, { left: false, right: true }), "a folding side holds no name off").toEqual([]);
   });
+
+  it("lets no menu or popover hold names off, open or closed, while the inspector it may stand in still does", () => {
+    document.body.innerHTML = "";
+    const canvas = placed("canvas", { x: 64, y: 0, width: 1664, height: 1084 });
+    // The view menu: taller than the side-panel share, left of the centre, as at 1728x1084.
+    const menu = placed("div", { x: 760, y: 64, width: 308, height: 700 });
+    menu.dataset.transientSurface = "menu";
+    menu.append(placed("button", { x: 766, y: 80, width: 296, height: 44 }));
+    const list = placed("div", { x: 412, y: 64, width: 320, height: 700 });
+    list.dataset.transientSurface = "anchored";
+    const slot = placed("div", { x: 1340, y: 32, width: 352, height: 599 });
+    slot.dataset.topologyCameraObstacle = "side-panel";
+    const inspector = placed("aside", { x: 1340, y: 32, width: 352, height: 599 });
+    inspector.dataset.transientSurface = "anchored";
+    slot.append(inspector);
+    document.body.append(canvas, menu, list, slot);
+
+    expect(measureNameObstacles(canvas, { left: true, right: true })).toEqual([{ minX: 1276, maxX: 1664, minY: 32, maxY: 631 }]);
+    expect(measureCanvasInsets(canvas, { x: 64, y: 0, width: 1664, height: 1084 })).toEqual({ left: 0, right: 388 });
+  });
 });
