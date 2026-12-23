@@ -77,6 +77,7 @@ mod tests {
         let budget = Budget::of(AN_HOUR);
         let part = budget.share(2 * AN_HOUR).left().expect("time is left");
         assert!(part <= AN_HOUR * 3 / 4, "{part:?}");
+        assert!(part > AN_HOUR / 2, "{part:?}");
         let small = budget.share(AN_HOUR / 60).left().expect("time is left");
         assert!(small <= AN_HOUR / 60, "{small:?}");
         assert_eq!(

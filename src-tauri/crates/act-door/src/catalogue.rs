@@ -17,7 +17,8 @@ use crate::{Caller, Defect, Failure};
 mod tests;
 
 /// How many reads of one fetch run at once: two for each subject, so one that hangs costs the other
-/// subjects nothing, until four subjects hang. The second read of a subject helps only a reader
+/// subjects nothing, until four names hang. A subject is the text as asked, so one repository can
+/// have several. The second read of a subject helps only a reader
 /// with no lock of its own: while one of theirs hangs, activity, load and sessions answer `null`,
 /// and the field and the file pulse wait, for every repository.
 const FETCHES_AT_ONCE: AtOnce = AtOnce {

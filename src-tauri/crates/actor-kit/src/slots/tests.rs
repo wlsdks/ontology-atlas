@@ -109,6 +109,30 @@ fn a_subject_that_hangs_keeps_no_turn_from_another_until_all_threads_are_held() 
     assert_eq!(about("alive", LONG), Ok(5));
 }
 
+/// Eight waiting asks about one dead repository hold two threads, and none of the others' turns.
+#[test]
+fn asks_that_wait_for_a_dead_subject_hold_no_turn_of_another() {
+    let runtime = runtime();
+    let (slots, gate) = (two_each(8), Gate::default());
+    let asks: Vec<_> = (0..8)
+        .map(|_| {
+            let (slots, gate) = (slots.clone(), gate.clone());
+            let work = move || gate.pass();
+            runtime.spawn(async move { slots.run(Some("dead".into()), LONG, work).await })
+        })
+        .collect();
+    while gate.0.inside.load(SeqCst) < 2 {
+        std::thread::yield_now();
+    }
+    std::thread::sleep(SHORT);
+    let alive = runtime.block_on(slots.run(Some("alive".into()), LONG / 30, || 5));
+    gate.open();
+    assert_eq!(alive, Ok(5));
+    for ask in asks {
+        assert_eq!(runtime.block_on(ask).unwrap(), Ok(()));
+    }
+}
+
 #[test]
 fn a_subject_nothing_waits_for_is_forgotten() {
     let (runtime, slots) = (runtime(), two_each(8));
