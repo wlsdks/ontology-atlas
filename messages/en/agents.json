@@ -215,8 +215,8 @@
     "hereEmpty": "No agent found on this computer yet",
     "detecting": "Looking for agents on this computer…",
     "empty": {
-      "title": "No chat agent on this computer yet",
-      "body": "Install an agent you want to talk to beside the map, then look again."
+      "title": "No agent to chat with yet",
+      "body": "Atlas can install Claude and sign you in from here. If you already have an agent, look again."
     },
     "website": "Website",
     "stepsTitle": "Getting ready to chat",

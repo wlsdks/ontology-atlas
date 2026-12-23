@@ -168,6 +168,22 @@ describe('chat agents tab', () => {
     expect(detection.calls).toBe(calls + 1);
   });
 
+  it('with no agent found, leads to the Claude setup, whose sheet opens at one press', async () => {
+    detection.list = [];
+    native.invoke = async (command) =>
+      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }] } : null;
+    try {
+      await renderPage();
+      const stage = await screen.findByTestId('agents-chat-empty');
+      expect(within(stage).getAllByRole('button').map((button) => button.textContent)).toEqual([ko.agentSetup.card.setUp, ko.agents.board.findAgain]);
+      fireEvent.click(within(stage).getByTestId('agents-set-up-claude'));
+      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
+      expect(screen.getAllByTestId('agents-find-again')).toHaveLength(1);
+    } finally {
+      native.invoke = null;
+    }
+  });
+
   it('keeps Find agents again in the bar while any agent is listed', async () => {
     await renderPage();
     await screen.findByTestId('agents-chat-here');

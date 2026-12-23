@@ -62,7 +62,8 @@ never a link to a download page. Install, where the registry launch is its own n
 shows the pinned command first, then installs into the app's folder. The chat error card's
 Agents door lands here.
 
-**Claude from nothing.** When Claude Code, the Node.js it runs on or its sign-in is missing, the
+**Claude from nothing.** With no agent listed at all, the chat tab leads with "Set up Claude", which
+opens this setup in place, and offers looking again second. When Claude Code, the Node.js it runs on or its sign-in is missing, the
 setup card takes the next-step card's place (`src/features/agent-setup/`). It says what is on
 this computer and what is not, which Claude accounts include Claude Code, and offers Set up
 Claude. The sheet that opens lists the steps in order (Node.js with its size and hash check,
