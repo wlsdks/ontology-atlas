@@ -56,6 +56,7 @@ import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controll
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites } from "../model/route-state/use-last-place";
+import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
 import { useShownFixConversation } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -684,6 +685,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           lensMarks={workaroundsLens.lensMarks}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
+        {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
+        <div ref={letsSecondPressThrough} className={`contents ${SECOND_PRESS_CLASS}`}>
         {workaroundsLens.lensProps ? <WorkaroundsLens {...workaroundsLens.lensProps} /> : null}
         {/* The band over the ground moves the window, as every page's title bar does; the map pans
            from below it. Right after the ground, so the chrome stays above it. */}
@@ -714,6 +717,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyCreateIntent={topologyCreateIntent}
           codeReaderRoom={codeReaderRoom}
         />
+        </div>
         {/* Node and project selections go through `handleSelect`, since the palette's
            default would leave the map for `/ontology/?node=`. The hotkeys come from
            the `useTypingShortcuts` call above. */}
