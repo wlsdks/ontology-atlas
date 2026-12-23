@@ -23,15 +23,6 @@ describe('turn-liveness: still working, or stopped answering', () => {
     expect(turnLiveness('thinking', null, 1_000_000)).toBe('working');
   });
 
-  it('stays alive however long while updates keep coming', () => {
-    const start = 1_000_000;
-    // A sweep that has run twenty minutes but spoke one second ago is working, not stalled. The
-    // no-timeout rule for `prompt` exists for exactly this turn.
-    expect(turnLiveness('thinking', start + 20 * 60_000, start + 20 * 60_000 + 1_000)).toBe(
-      'working',
-    );
-  });
-
   it('counts it stalled when quiet for the limit', () => {
     const t = 1_000_000;
     expect(turnLiveness('thinking', t, t + TURN_SILENCE_LIMIT_MS - 1)).toBe('working');

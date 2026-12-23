@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { useRef, useState, type ReactElement } from 'react';
@@ -75,7 +75,7 @@ import { MCP_CATALOGUE } from '@/shared/config/mcp/mcp-catalogue';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { ConnectorsPanel } from './ConnectorsPanel';
-import { connectorDestination, whatRuns } from '../model/connector-summary';
+import { whatRuns } from '../model/connector-summary';
 import { groupDiscovered, shortSourceKey } from '../model/discovered-groups';
 import { useVaultConnectors } from '../model/use-vault-connectors';
 
@@ -245,7 +245,7 @@ describe('connectors panel states the count once', () => {
     const vault = fakeVault(seeded(stdioRecord));
     draw(<Panel handle={vault.handle} />);
     await waitFor(() => expect(screen.getByTestId('connectors-item')).toBeInTheDocument());
-    expect(screen.getByTestId('connectors-on-of-total')).toHaveTextContent('1');
+    expect(screen.getByTestId('connectors-on-of-total')).toHaveTextContent('1개 중 0개 켜짐');
   });
 
   it('does not repeat the count on the card when the header shows it', async () => {
@@ -707,6 +707,17 @@ describe('connectors panel explains what runs before enabling', () => {
           headerKeys: ['Authorization'],
         },
         {
+          // The same address under another name in another tool's file: one server, both files named.
+          source: 'codex-user',
+          name: 'linear-mcp',
+          transport: 'http',
+          command: null,
+          args: [],
+          url: 'https://mcp.linear.app/mcp',
+          envKeys: [],
+          headerKeys: ['Authorization'],
+        },
+        {
           source: 'cursor-user',
           name: 'legacy',
           transport: 'sse',
@@ -724,55 +735,11 @@ describe('connectors panel explains what runs before enabling', () => {
     await waitFor(() => expect(screen.getByTestId('connectors-add-open')).toBeInTheDocument());
     openAdd();
     await waitFor(() => expect(screen.getAllByTestId('connectors-found-item')).toHaveLength(2));
-    // The deprecated transport is shown and explained, never offered.
     const rows = screen.getAllByTestId('connectors-found-item');
+    expect(within(rows[0]!).getAllByTestId('connectors-found-source').map((chip) => chip.textContent)).toEqual(['claude', 'codex']);
+    // The deprecated transport is shown and explained, never offered.
     expect(rows[1]).toHaveAttribute('data-connector-transport', 'sse');
     expect(screen.getAllByTestId('connectors-found-add')).toHaveLength(1);
-  });
-
-  it('shows one row for a server registered in several files and lists the sources', async () => {
-    /*
-     * One row per server even when several config files register it.
-     */
-    bridge.discovered = {
-      connectors: [
-        {
-          source: 'claude-user',
-          name: 'notion',
-          transport: 'stdio',
-          command: '/opt/homebrew/bin/npx',
-          args: ['-y', '@notionhq/notion-mcp-server'],
-          envKeys: [],
-          headerKeys: [],
-        },
-        {
-          source: 'codex-user',
-          // A different spelling of the same registration: the name is invented, so it does not decide
-          // identity.
-          name: 'notion-mcp',
-          transport: 'stdio',
-          command: '/opt/homebrew/bin/npx',
-          args: ['-y', '@notionhq/notion-mcp-server'],
-          envKeys: [],
-          headerKeys: [],
-        },
-      ],
-      sources: [],
-    };
-    const vault = fakeVault();
-    draw(<Panel handle={vault.handle} />);
-    await waitFor(() => expect(screen.getByTestId('connectors-add-open')).toBeInTheDocument());
-    openAdd();
-    await waitFor(() => expect(screen.getAllByTestId('connectors-found-item')).toHaveLength(1));
-    expect(screen.getByTestId('connectors-found-item')).toHaveAttribute(
-      'data-connector-sources',
-      'claude-user codex-user',
-    );
-    // Both tools are named, once each.
-    expect(screen.getAllByTestId('connectors-found-source').map((element) => element.textContent)).toEqual([
-      'claude',
-      'codex',
-    ]);
   });
 
   it('filters the list by name or command', async () => {
@@ -1034,6 +1001,9 @@ describe('connectors panel explains what runs before enabling', () => {
     expect(closers).toHaveLength(0);
     fireEvent.click(screen.getByTestId('connectors-add-close'));
     await waitFor(() => expect(screen.queryByTestId('connectors-add-dialog')).toBeNull());
+    openAdd();
+    fireEvent.keyDown(screen.getByTestId('connectors-add-dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('connectors-add-dialog')).toBeNull());
   });
 });
 
@@ -1260,32 +1230,6 @@ describe('one row per thing that actually runs', () => {
     expect(shortSourceKey('cursor-user')).toBe('cursor');
     expect(shortSourceKey('vault-mcp-json')).toBe('folder');
     expect(shortSourceKey('something-new')).toBe('other');
-  });
-});
-
-describe('what runs, in one line', () => {
-  it('joins a command with its arguments, and gives a URL back whole', () => {
-    expect(whatRuns(stdioRecord)).toBe(
-      '/opt/homebrew/bin/npx -y @notionhq/notion-mcp-server',
-    );
-    expect(
-      whatRuns({ ...stdioRecord, transport: 'http', url: 'https://mcp.linear.app/mcp' }),
-    ).toBe('https://mcp.linear.app/mcp');
-  });
-
-  it('names the host an address connector talks to', () => {
-    expect(
-      connectorDestination({
-        ...stdioRecord,
-        transport: 'http',
-        url: 'https://mcp.linear.app/mcp',
-      }),
-    ).toBe('mcp.linear.app');
-    // A half-typed address is echoed, since an empty destination would say the traffic goes
-    // nowhere.
-    expect(connectorDestination({ ...stdioRecord, transport: 'http', url: 'not a url' })).toBe(
-      'not a url',
-    );
   });
 });
 

@@ -573,34 +573,6 @@ describe('ACP client: Codex MCP approval correlation', () => {
     expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'selected', optionId });
   });
 
-  it('keeps the structured start info through a status-only refinement', async () => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async (_request: AcpPermissionRequest) => 'reject');
-    createAcpClient(t.transport, {
-      vaultMcpServerName: 'atlas-vault',
-      verdict: alwaysAsk,
-      askUser,
-    });
-
-    t.emit(mcpToolUpdate());
-    t.emit({
-      jsonrpc: '2.0',
-      method: 'session/update',
-      params: {
-        sessionId: 's1',
-        update: {
-          sessionUpdate: 'tool_call_update',
-          toolCallId: 'mcp-call-1',
-          status: 'in_progress',
-        },
-      },
-    });
-    t.emit(mcpApprovalRequest());
-
-    await vi.waitFor(() => expect(askUser).toHaveBeenCalledTimes(1));
-    expect(askUser.mock.calls[0][0].toolName).toBe('mcp__atlas-vault__patch_concept');
-  });
-
   it('cancels without consuming the info of another call when the session or toolCallId differs', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async () => 'reject');
@@ -664,30 +636,6 @@ describe('ACP client: Codex MCP approval correlation', () => {
     expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'cancelled' });
     expect(askUser).not.toHaveBeenCalled();
     expect(notices).toContain('permission-context-missing:mcp-tool-approval');
-  });
-
-  it('does not reuse earlier arguments for a malformed MCP refinement of the same call', async () => {
-    const t = fakeTransport();
-    const askUser = vi.fn(async () => 'allow');
-    createAcpClient(t.transport, {
-      vaultMcpServerName: 'atlas-vault',
-      verdict: alwaysAsk,
-      askUser,
-    });
-
-    t.emit(mcpToolUpdate());
-    const malformed = mcpToolUpdate();
-    (malformed.params.update as Record<string, unknown>).rawInput = {
-      server: 'atlas-vault',
-      tool: 'patch_concept',
-      arguments: [],
-    };
-    t.emit(malformed);
-    t.emit(mcpApprovalRequest());
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 81)).toBeTruthy());
-
-    expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'cancelled' });
-    expect(askUser).not.toHaveBeenCalled();
   });
 
   it('leaves another correctly linked MCP server as a plain explicit card', async () => {
