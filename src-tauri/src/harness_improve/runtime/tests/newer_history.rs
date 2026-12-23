@@ -22,6 +22,8 @@ const NEWER_STATE: (&str, &[u8]) = (
     "state.json",
     include_bytes!("../../../../tests/fixtures/format-plus-one/harness-improve/state.json"),
 );
+const NEWER_SETTINGS: &[u8] =
+    include_bytes!("../../../../tests/fixtures/format-plus-one/harness-improve/settings.json");
 const NEWER_FILES: [(&str, &[u8]); 4] =
     [NEWER_LEDGER, NEWER_DISMISSED, NEWER_FINDINGS, NEWER_STATE];
 
@@ -60,7 +62,9 @@ fn assert_history_is_kept((name, newer): (&str, &[u8])) {
     assert!(actions::restore(&runtime, &world.repo, Kind::BigOutput).is_err());
     assert!(!actions::choose_memory_folder(&runtime, &world.repo, "m1"));
     let _ = actions::set_retention(&runtime, Retention::D30);
+    let said = || world.state().status.off_reason;
     let _ = actions::set_enabled(&runtime, false);
+    assert_eq!(said(), Some(OffReason::NewerHistory), "{name}: checks off");
     let _ = actions::set_enabled(&runtime, true);
 
     assert_eq!(files_of(&history), before, "{name}");
@@ -68,6 +72,22 @@ fn assert_history_is_kept((name, newer): (&str, &[u8])) {
     assert_eq!(state.status.kind, Status::Off);
     assert_eq!(state.status.off_reason, Some(OffReason::NewerHistory));
     assert!(state.proposals.is_empty() && state.kept.is_empty());
+}
+
+/// The newer Atlas that kept checking this repository also kept its own settings.
+#[test]
+fn a_newer_history_is_said_beside_newer_settings_too() {
+    let (world, _runtime) = checked_world("newer-both");
+    let history = world.store().repo_dir(&world.key());
+    std::fs::write(history.join(NEWER_LEDGER.0), NEWER_LEDGER.1).expect("a newer build's ledger");
+    std::fs::write(
+        world.data.join(FOLDER).join("settings.json"),
+        NEWER_SETTINGS,
+    )
+    .expect("a newer build's settings");
+    let status = world.state().status;
+    assert_eq!(status.kind, Status::Off);
+    assert_eq!(status.off_reason, Some(OffReason::NewerHistory));
 }
 
 #[test]

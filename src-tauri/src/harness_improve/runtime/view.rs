@@ -102,17 +102,17 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<I
             kind: Status::Unsupported,
             ..CheckStatus::default()
         }
+    } else if keeps_for_newer {
+        CheckStatus {
+            kind: Status::Off,
+            off_reason: Some(OffReason::NewerHistory),
+            ..CheckStatus::default()
+        }
     } else if !settings.shown_on() {
         CheckStatus {
             kind: Status::Off,
             checked_at_ms,
             off_reason: settings.off_reason(),
-            ..CheckStatus::default()
-        }
-    } else if keeps_for_newer {
-        CheckStatus {
-            kind: Status::Off,
-            off_reason: Some(OffReason::NewerHistory),
             ..CheckStatus::default()
         }
     } else if let Some(running) = progress(&key) {
