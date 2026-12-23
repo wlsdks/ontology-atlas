@@ -392,5 +392,20 @@ export function useTopologyFocusNavigation({
     if (target && !sameCameraTarget(target, current)) moveCamera(target, tokens, "spring");
   }, [selectionReframeToken, cameraTargetRef, cameraTokens, focusedSlugRef, moveCamera, overviewScaleRef, realmTransitionRef, view3dRef, viewportRef, worldRef]);
 
-  return { flyToNode };
+  /** Brings a concept to the middle of the free map at the zoom the map has, choosing nothing. */
+  const showNode = useCallback((slug: string) => {
+    const tokens = readOntologyMapTokensOrNull();
+    const node = worldRef.current?.nodeById.get(slug);
+    const { width, height } = viewportRef.current;
+    if (!tokens || !node || width <= 0 || height <= 0 || view3dRef.current) return;
+    const insets = cameraTokens(tokens);
+    const { tscale } = cameraTargetRef.current;
+    moveCamera({
+      tx: node.x - (insets.safeInsetLeft - insets.safeInsetRight) / 2 / tscale,
+      ty: node.y - (insets.safeInsetTop - insets.safeInsetBottom) / 2 / tscale,
+      tscale,
+    }, tokens);
+  }, [cameraTargetRef, cameraTokens, moveCamera, view3dRef, viewportRef, worldRef]);
+
+  return { flyToNode, showNode };
 }

@@ -16,8 +16,8 @@ const domain = [...model.domainById.keys()][0]!;
 const capability = [...model.capabilityById.values()].find((cap) => cap.elementIds.length > 1)!;
 const element = capability.elementIds[0]!;
 
-const ring = (concept: string, state: AgentRing["state"] = "finished") => ({ agentId: "a", agentName: null, concept, state, callId: "1", verb: "read", file: null, count: 1 }) as AgentRing;
-const marks = (more: Partial<AgentMarks>): AgentMarks => ({ ...NO_AGENT_MARKS, runs: [{ agentId: "a", agentName: null, turnId: "t", phase: "running", changed: [], mapped: 1 }], ...more });
+const ring = (concept: string, state: AgentRing["state"] = "finished") => ({ agentId: "a", agentName: null, concept, state, callId: "1", verb: "reading", file: null, count: 1 }) as AgentRing;
+const marks = (more: Partial<AgentMarks>): AgentMarks => ({ ...NO_AGENT_MARKS, runs: [{ agentId: "a", agentName: "A", turnId: "t", phase: "running", changed: [], mapped: 1 }], ...more });
 
 /** The frame a map at rest draws with `told` already on it. */
 function drawn(told: AgentMarks, over: Parameters<ReturnType<typeof cameraOn>>[1] = {}, zoom = 1) {

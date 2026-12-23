@@ -84,7 +84,7 @@ export function planAgentMarks(motion: AgentMotion, now: number, tokens: Ontolog
     const shown = Math.min(1, (drawnDots.get(concept)?.alpha ?? 0) / DOT_ALPHA);
     if (shown > 0) lend(concept, ink, 1, false);
     const owner = model.capabilityOf.get(concept) ?? model.domainOf.get(concept);
-    if (owner !== undefined && shown < 1) lend(owner, ink, 1 - shown, true);
+    if (owner && shown < 1) lend(owner, ink, 1 - shown, true);
   });
 
   if (inks.size > 0) {

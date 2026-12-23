@@ -2,7 +2,7 @@ import { STAGGER } from "@/shared/motion";
 import { pollAgain, type CancelDelay } from "@/shared/lib/scheduling/delays";
 
 import { NO_AGENT_MARKS, type AgentMarks, type AgentRing } from "../../model/ambient/agent-marks/agent-marks";
-import type { Point } from "../../dial/dial-shapes";
+import type { Box, Point } from "../../dial/dial-shapes";
 import { along, MS, send, still, valueOf, type Tween } from "./tween";
 
 /** A ring that jumped more often than this could not be read, so a call that comes sooner is passed over for the newest. */
@@ -87,6 +87,10 @@ export interface TagTurn { agentId: string; call: AgentRing; showAt: number; hid
 
 interface Scene {
   now: number;
+  free: Box;
+  chrome: readonly Box[];
+  /** Where a concept stands on screen, for telling what is out of view. */
+  screenOf(concept: string): Point | null;
   reducedMotion: boolean;
   /** Where the map lays the concept out, for "nearest first". */
   homeOf(concept: string): Point | undefined;
@@ -120,18 +124,30 @@ export class AgentMotion {
   private reduced = false;
   private pending: { marks: AgentMarks; at: number } | null = null;
   private homeOf: Scene["homeOf"] = () => undefined;
+  private screenOf: Scene["screenOf"] = () => null;
   /** How far an element a ring stands on is brought out of its closed group. */
   private readonly outs = new Map<string, Tween>();
   /** Where each ring stood in the last painted frame, for the tag beside it. */
   readonly spots = new Map<string, RingSpot>();
-  /** Told after every painted frame, so what stands beside a ring moves with it. */
-  onPainted: (() => void) | null = null;
+  /** The free map the last frame drew in, and the chrome standing over it. */
+  room: { free: Box | null; chrome: readonly Box[] } = { free: null, chrome: [] };
+  private onPainted: (() => void) | null = null;
 
-  constructor(private readonly requestFrame: () => void) {}
+  private readonly requestFrame: () => void;
+
+  constructor(requestFrame: () => void) {
+    this.requestFrame = requestFrame;
+  }
 
   /** Whether the map must be painted for the agents' sake: something was told, or a clock runs. */
   get wantsFrame(): boolean {
     return this.asked || this.moving;
+  }
+
+  /** Tells `listener` after every painted frame, so what stands beside a ring moves with it. */
+  watchPaint(listener: () => void): () => void {
+    this.onPainted = listener;
+    return () => { if (this.onPainted === listener) this.onPainted = null; };
   }
 
   /** Call after every painted frame, Flat's or not: a frame that drew no Flat map has nothing to keep it awake for. */
@@ -188,6 +204,8 @@ export class AgentMotion {
     const { now } = scene;
     this.reduced = scene.reducedMotion;
     this.homeOf = scene.homeOf;
+    this.screenOf = scene.screenOf;
+    this.room = { free: scene.free, chrome: scene.chrome };
     this.stepped = true;
     this.watchPace(now);
     this.asked = false;
@@ -519,6 +537,15 @@ export class AgentMotion {
   /** How far each concept a ring stands on or just left is brought out, 0 to 1: only an element needs it. */
   eachOut(now: number, visit: (concept: string, share: number) => void): void {
     for (const [concept, tween] of this.outs) visit(concept, valueOf(tween, now));
+  }
+
+  /** Whether every place a call names is out of view: only then does the edge speak for all of them. */
+  burstOutside(callId: string, free: Box): boolean {
+    const places = this.marks.bursts.find((burst) => burst.callId === callId)?.places ?? [];
+    return places.length > 0 && places.every((concept) => {
+      const at = this.screenOf(concept);
+      return at === null || at.x < free.minX || at.x > free.maxX || at.y < free.minY || at.y > free.maxY;
+    });
   }
 
   /** What each ring's tag says. The words wait for the ring to land and stay long enough to be read. */

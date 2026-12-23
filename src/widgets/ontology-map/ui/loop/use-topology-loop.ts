@@ -51,6 +51,7 @@ import type { TopologyPointerHandlers } from "../input/topology-pointer-types";
 import type { MapLayoutMark } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { readOntologyMapMarks } from "../../morph/map-marks";
 import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentation";
+import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
@@ -68,6 +69,8 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
   containerRef: RefObject<HTMLDivElement | null>;
   handleKeyDown: (event: ReactKeyboardEvent<HTMLCanvasElement>) => void;
   readLayoutMarks: () => MapLayoutMark[];
+  agentMotion: AgentMotion;
+  showNode: (slug: string) => void;
 };
 
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
@@ -529,7 +532,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
       selectionSourceRef.current = { slug, source, from: { ...cameraTargetRef.current } };
       onSelect?.(slug, source);
     }, [cameraTargetRef, onSelect, selectionSourceRef]);
-    const { flyToNode } = useTopologyFocusNavigation({
+    const { flyToNode, showNode } = useTopologyFocusNavigation({
     panelInsetsRef,
     pendingFocusRef,
         lastFocusedSlugRef,
@@ -994,5 +997,5 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   const readLayoutMarks = useCallback(
     () => readOntologyMapMarks({ worldRef, cameraRef, viewportRef, domeRuntimeRef }), [cameraRef, domeRuntimeRef, viewportRef, worldRef]);
 
-  return { canvasRef, containerRef, readLayoutMarks, ...handlers, ...wrappedHandlers };
+  return { canvasRef, containerRef, readLayoutMarks, agentMotion, showNode, ...handlers, ...wrappedHandlers };
 }

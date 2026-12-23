@@ -111,7 +111,10 @@ export class AgentWork {
   /** Counts everything heard, so "after" means heard later, whatever the clock says. */
   private order = 0;
 
-  constructor(private readonly ports: AgentWorkPorts) {
+  private readonly ports: AgentWorkPorts;
+
+  constructor(ports: AgentWorkPorts) {
+    this.ports = ports;
     ports.onUndoChanges((conversationId) => {
       for (const [path, folder] of this.folders) for (const turn of folder.turns.values()) {
         if (turn.report.sessionId === conversationId && turn.correction.groups) void this.recount(path, folder, turn);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { HoverAvoidRect } from "./input/topology-pointer-types";
 import type { FlatDialState, FlatPlacedStore } from "./loop/topology-loop-contract";
 import type { DialEvidence, DialLabels } from "../dial/dial-shapes";
@@ -34,6 +34,7 @@ import { askRustForFlatLayout } from "@/shared/lib/open-vault/flat-layout-client
 import { askRustForRadialLayout } from "../model/layout/layout";
 import { askRustForMapModel } from "../model/map-model";
 import type { ArrangeFailure } from "./world/lifecycle/use-topology-world-lifecycle";
+import { AgentTags, type AgentTagWords } from "../flat-graph/agent/AgentTags";
 import { ArrangeFailedNotice } from "./ArrangeFailedNotice";
 
 /**
@@ -368,6 +369,8 @@ export interface OntologyMapProps {
   selectionImpact?: NeuralImpact | null;
   /** The folder whose agents' marks Flat draws; null for a map no agent works in. */
   agentMarksFolder?: string | null;
+  /** What the tags beside those marks say; without them the marks stand alone. */
+  agentTagWords?: AgentTagWords | null;
   onFlatDialChange?: (state: FlatDialState) => void;
   flatPlacedStore?: FlatPlacedStore | null;
   loadProgress?: { read: number; total: number;
@@ -494,7 +497,7 @@ export function OntologyMap(props: OntologyMapProps) {
   useEffect(() => {
     if (arrangeFailure) reportArrangeFailed();
   }, [arrangeFailure]);
-  const { canvasRef, containerRef, readLayoutMarks, handlePointerDown, handlePointerMove, handlePointerUp, handlePointerCancel, handlePointerLeave, handleContextMenu, handleKeyDown } =
+  const { canvasRef, containerRef, readLayoutMarks, agentMotion, showNode, handlePointerDown, handlePointerMove, handlePointerUp, handlePointerCancel, handlePointerLeave, handleContextMenu, handleKeyDown } =
     useTopologyLoop({
       nodes,
       edges,
@@ -572,6 +575,9 @@ export function OntologyMap(props: OntologyMapProps) {
       footprint,
       expand,
     });
+
+  const labels = useMemo(() => new Map(nodes.map((node) => [node.id, node.label])), [nodes]);
+  const nameOf = useCallback((id: string) => labels.get(id) ?? id, [labels]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -672,6 +678,7 @@ export function OntologyMap(props: OntologyMapProps) {
       {view3d && props.domeLightLegend ? props.domeLightLegend : null}
       {/* The inspector docks against the same right edge the names favour, and the
                   reader is looking at one concept, so the names step aside while it is open. */}
+      {props.agentMarksFolder && props.agentTagWords && !view3d ? <AgentTags motion={agentMotion} words={props.agentTagWords} nameOf={nameOf} onShow={showNode} canvasRef={canvasRef}/> : null}
       {noticePresence.mounted && notice ? (<div key={notice.key} data-walk-notice="" {...transientSurface("notice")}
         /* Read by assistive technology, and non-existent to pointer and focus. */
         role="status" aria-live="polite" data-state={noticePresence.exiting ? "closed" : "open"} className={[

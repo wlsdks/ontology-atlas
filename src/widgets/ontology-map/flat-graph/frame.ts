@@ -96,7 +96,7 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const layout = input.dial.scene.graph!;
   motion.advance(attention, input.now, input.reducedMotion, (a) => wavesOf(a, layout));
   const mix = motion.settled ? 1 : Math.min(motion.progress, UNSETTLED_MIX);
-  input.agent?.step({ now: input.now, reducedMotion: input.reducedMotion, homeOf: (id) => input.nodeAt?.(id) ?? layout.positions.get(id) });
+  input.agent?.step({ now: input.now, reducedMotion: input.reducedMotion, free: input.freeRect, chrome: input.nameObstacles ?? [], screenOf: input.nodeScreen, homeOf: (id) => input.nodeAt?.(id) ?? layout.positions.get(id) });
   const built = buildPlan(input, tokens, motion);
   forgetSettledStars(input.focusedNodeId);
   const ground = input.mapTokens.canvasBgNear;

@@ -7,7 +7,7 @@ import { AgentMotion, TAG_AFTER_MS, TAG_KEPT_MS, WAVE_PLACES } from "./agent-mot
 const FRAME = 17;
 
 const ringOn = (concept: string, callId: string, more: Partial<AgentRing> = {}): AgentRing =>
-  ({ agentId: "a", agentName: null, concept, state: "open", callId, verb: "read", file: null, count: 1, ...more }) as AgentRing;
+  ({ agentId: "a", agentName: null, concept, state: "open", callId, verb: "reading", file: null, count: 1, ...more }) as AgentRing;
 
 let mapped = 0;
 function marks(ring: AgentRing | AgentRing[] | null, more: Partial<AgentMarks> = {}, phase: "running" | "ended" = "running"): AgentMarks {
@@ -15,7 +15,7 @@ function marks(ring: AgentRing | AgentRing[] | null, more: Partial<AgentMarks> =
   mapped += 1;
   return {
     ...NO_AGENT_MARKS, read: new Map(rings.map((r) => [r.concept, "newest" as const])), rings,
-    runs: [{ agentId: "a", agentName: null, turnId: "t", phase, changed: [], mapped }], ...more,
+    runs: [{ agentId: "a", agentName: "A", turnId: "t", phase, changed: [], mapped }], ...more,
   };
 }
 
@@ -27,7 +27,7 @@ function map({ reducedMotion = false, frameMs = FRAME } = {}) {
   const homes = new Map(Array.from({ length: 60 }, (_, i) => [`c${i}`, { x: i * 10, y: 0 }]));
   const paint = () => {
     frames.push(performance.now());
-    motion.step({ now: performance.now(), reducedMotion, homeOf: (id) => homes.get(id) });
+    motion.step({ now: performance.now(), reducedMotion, homeOf: (id) => homes.get(id), screenOf: () => null, free: { minX: 0, minY: 0, maxX: 800, maxY: 600 }, chrome: [] });
     motion.endFrame();
   };
   const run = (ms: number) => {
