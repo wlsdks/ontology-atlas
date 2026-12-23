@@ -119,7 +119,7 @@ export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
     "data-docs-viewer",
     "sourceContract.filesLabel",
     "sourceContract.graphLabel",
-    "sourceContract.agentLabel",
+    "sourceContract.graphLabel",
   ],
   "/ontology": ["/$locale/topology/", "index", "expanded"],
   "/topology": ["ontology-map-canvas", "topology-concept-search"],
