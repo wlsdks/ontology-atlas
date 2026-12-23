@@ -393,8 +393,12 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     // A check that fails leaves the revision as it was, which the compare below reads as unchanged.
     if (held?.handle === handle) {
       const subject = `folder-check:${getTauriVaultRootPath(handle) ?? handle.name}`;
-      const reading = held.lost ? held.open.readAgain(NEXT_REVISION_WAIT_MS) : held.open.check(NEXT_REVISION_WAIT_MS);
-      held.lost = false;
+      const reading = held.lost
+        ? held.open.readAgain(NEXT_REVISION_WAIT_MS).then(() => {
+            // No revision after the one before: the read failed again, or is not through yet.
+            held.lost = heldIdentity()?.revision === before?.revision;
+          })
+        : held.open.check(NEXT_REVISION_WAIT_MS);
       await reading.then(() => endLastingFailure(subject), (error: unknown) => reportLastingFailure(subject, error));
     }
     if (!isCurrent()) return false;
