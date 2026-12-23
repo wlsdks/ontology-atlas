@@ -38,9 +38,9 @@ Words: `glossary.md`. Failure shape: `errors.md`. Files: `persistence.md`. Budge
 | On Windows a tree is ended with `taskkill /T /F`, with no job object | `agent_process.rs:130-141` |
 
 Not held today (MEASURED at `7cfd84fb46`, lower bounds): `Command::new` at 30 sites in the app crate
-and 3 in other crates, against 5 `env_clear` and 9 process-group calls; 13 unbounded
-`.output()` or `wait_with_output()`; 4 scratch paths built by hand. No `sh -c` exists in
-production code.
+and 3 in other crates, against 5 `env_clear` and 9 process-group calls; 4 scratch paths built by
+hand. No `sh -c` exists in production code. The unbounded `.output()` and `wait_with_output()`
+counted then are gone, and `src-tauri/clippy.toml` refuses a new one (lc-5).
 
 ## 2. Start order
 
