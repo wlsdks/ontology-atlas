@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import type { DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply } from './evidence-protocol';
+import type { DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, FileConcept } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
@@ -41,6 +41,23 @@ export async function capabilitiesCitingInOpenVault(
 ): Promise<readonly (readonly number[])[]> {
   const reply = await askEvidence<Extract<EvidenceReply, { answer: 'cited-by' }>>(at, 0, { ask: 'cited-by', paths: [...paths], project });
   return reply.capabilities;
+}
+
+/**
+ * For each file a tool call named, the concept that holds it: `exact` is a fact (its own note, or its
+ * `path:`), `near` a likeness, which may be a domain, and `null` says none does or several do equally.
+ * Names decide; no file is opened. `paths` are as
+ * the agent wrote them, at most `FILES_PER_QUESTION_MAX`; relative ones are read from
+ * `workingFolder`, the folder the agent runs in, and for `null` from the code folder.
+ */
+export async function conceptsOfFilesInOpenVault(
+  at: OpenVaultIdentity,
+  look: number,
+  paths: readonly string[],
+  workingFolder: string | null,
+): Promise<readonly (FileConcept | null)[]> {
+  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'concepts-of' }>>(at, look, { ask: 'concepts-of', paths: [...paths], from: workingFolder });
+  return reply.concepts;
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

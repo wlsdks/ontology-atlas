@@ -1,3 +1,4 @@
+import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
 /** One row of the conversation, recorded only after it actually happened. */
@@ -16,6 +17,8 @@ export type AcpEvent =
       toolKind: string;
       status: string;
       rawInput?: unknown;
+      /** The files the call says it touches; absent when it names none. */
+      locations?: readonly ToolLocation[];
       /** The only record of how much came back (`tool-outcome.ts`); large ones are previews. */
       rawOutput?: unknown;
       /** A trimmed answer's analysis rows, held only until its turn is captured. */
