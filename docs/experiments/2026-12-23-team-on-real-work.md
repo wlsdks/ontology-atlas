@@ -122,7 +122,7 @@ The second read more code, so this is no before and after.
 **Three alone against the fourth**
 
 - *First review.* The fourth found one serious fault that all three had missed: the first build took a working
-  chat from people whose sign-in covers the whole computer. It called no finding wrong about the code.
+  chat from people whose sign-in covers the whole computer.
 - *Second review.* No reviewer reported a serious fault. Two rated a stuck sign-in button medium; the fourth
   followed it to chats that could stay blocked for ten minutes. The first list had that as medium.
 - *Each place counted.* Only one of the three reported 13 of the first 20: person 6, time 4, gainer 3. In
@@ -144,11 +144,15 @@ second list; no reviewer reported them.
 - Two accepted repairs had gaps: Cancel did nothing in the first moments, and the Remove dialog named Node.js®
   even when the person's own copy would stay.
 
+**After the reviews, GitHub's checks** went red three times, on five causes: two tests that expected a Mac's
+paths on Windows, a Linux lane setting, a rare older fault in the search index, and a list the lead had not
+updated. No reviewer had named any; none was a fault in the new setup code.
+
 **Against the rule.** The first mark is open. The reviewers found real faults, so the second does not apply.
 
 ## What we changed
 
-Pull request #4961, unmerged at the time of writing, holds the work; decision `2984c40f` keeps past chats.
+Pull request #4961, merged at 13:22 KST the same day, holds the work; decision `2984c40f` keeps past chats.
 After the last repairs the lead used the app again in four situations, instead of a third review; all passed.
 Three past chats from release 2.17.13 survived the update and Remove unchanged.
 
@@ -158,18 +162,17 @@ Three past chats from release 2.17.13 survived the update and Remove unchanged.
 - **That nothing serious is left.** No reviewer read the last repairs; the lead only used them.
 - **How it compares with the feature's first version,** as the rule planned: its 51 faults came from an answer
   key, ours from reviews.
-- **How often a builder's "done" was untrue.** The rule asked; nobody totalled it.
+- **How often a builder's "done" was untrue.** Nobody totalled it.
 - **An independent view.** Every agent is one model. Most findings were read in code, not run.
-- **Other systems.** No real sign-in was made, and nobody used Windows or Linux by hand.
+- **Other systems.** Nobody signed in for real, or used Windows or Linux by hand.
 
 ## Sources
 
-The rule, log, review reports and lead's notes; pull request #4961 at
-`ade04b75ed`. Reviewed: `808606d302`, then `adaf4e380f`; replaced repair: `6cf4080439`.
+The rule, log, review reports and lead's notes; pull request #4961, merged as
+`995d7bf026`, and its check runs. Reviewed: `808606d302`, then `adaf4e380f`; replaced repair: `6cf4080439`.
 
-The reports win over the log, which credits the fourth alone with a finding the builder had listed, and counts
-six repairs replaced in the second review (report: five) and three findings shared between reviewers in the
-first (labels: five).
+Where they differ, the reports win over the log, which counts six repairs replaced in the second review
+(report: five).
 
 Written with AI agents; edited by the maintainer.
 
