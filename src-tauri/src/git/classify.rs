@@ -4,8 +4,12 @@ use crate::coded_error::coded;
 #[cfg(test)]
 mod tests;
 
+/// A remote puts what it refuses first, and advice and links after it.
+const REMOTE_LINES: usize = 8;
+
 /// A code the screen localizes through `failures`, plus git's own first line
-/// as detail, because only git knows what went wrong (see `coded_error.rs`).
+/// as detail, because only git knows what went wrong (see `coded_error.rs`). The line never holds the
+/// remote's address, which may hold a password.
 pub(super) struct GitErrorInfo {
     /// Also the prefix of the `Err(String)` payload.
     code: &'static str,
@@ -23,12 +27,15 @@ pub(super) struct GitErrorInfo {
 /// (`runner::untranslated`).
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
-    let first_line = first_nonempty_line(raw);
+    let first_line = first_line_without_address(raw);
 
-    // A commit's text is mostly its hooks' output, where the words of a pull or a push mean
-    // nothing: the pre-commit framework prints "Check for merge conflicts....Passed" every run.
-    if operation == "commit" {
-        return classify_commit_error(&text, first_line);
+    // First, for the remote's own words may be about anything below.
+    if let Some(words) = remotes_refusal(raw) {
+        return GitErrorInfo {
+            code: "push-refused-by-remote",
+            note: Some(words),
+            guidance: None,
+        };
     }
 
     // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
@@ -48,7 +55,8 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     {
         return GitErrorInfo {
             code: "push-non-fast-forward",
-            note: first_line,
+            // The code says all of it, and Git's lines after it are advice for a terminal.
+            note: None,
             guidance: Some("git pull".into()),
         };
     }
@@ -137,14 +145,6 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
-    if text.contains("pre-commit") || text.contains("commit-msg") || text.contains("hook") {
-        return GitErrorInfo {
-            code: "pre-commit-hook",
-            note: first_line,
-            guidance: None,
-        };
-    }
-
     GitErrorInfo {
         code: "git-command-failed",
         // Which command failed rides with the note instead of eleven translated sentences.
@@ -156,24 +156,23 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     }
 }
 
-fn classify_commit_error(text: &str, first_line: Option<String>) -> GitErrorInfo {
-    let (code, guidance) = if text.contains("cannot do a partial commit") {
-        ("merge-in-progress", Some("git status"))
-    } else if text.contains("gpg failed to sign")
-        || text.contains("signing failed")
-        || (text.contains("gpg") && text.contains("sign"))
-    {
-        ("gpg-sign-failed", Some("git config commit.gpgsign false"))
-    } else if text.contains("pre-commit") || text.contains("commit-msg") || text.contains("hook") {
-        ("pre-commit-hook", None)
-    } else {
-        ("commit-rejected", None)
-    };
-    GitErrorInfo {
-        code,
-        note: first_line,
-        guidance: guidance.map(String::from),
+/// What the remote said when it refused a push by a hook or a rule of its own, or else the reason Git
+/// gives for it. `None` for every other failure, a remote that only has more commits among them.
+fn remotes_refusal(raw: &str) -> Option<String> {
+    let mut lines = raw.lines().map(str::trim);
+    let refused = lines.find(|line| line.starts_with("! [remote rejected]"))?;
+    let (_, why) = refused.split_once(" (")?;
+    let why = why.strip_suffix(')').unwrap_or(why);
+    if why == "non-fast-forward" {
+        return None;
     }
+    let said = raw.lines().filter_map(|line| line.strip_prefix("remote:"));
+    let said = said.map(str::trim).filter(|line| !line.is_empty());
+    let words: Vec<String> = said.take(REMOTE_LINES).map(without_addresses).collect();
+    if words.is_empty() || raw.split_whitespace().any(is_cut_short) {
+        return Some(without_addresses(why));
+    }
+    Some(words.join(" "))
 }
 
 /// `<code>: <git's words>`.
@@ -197,4 +196,68 @@ pub(super) fn first_nonempty_line(text: &str) -> Option<String> {
         .map(str::trim)
         .find(|l| !l.is_empty())
         .map(ToString::to_string)
+}
+
+/// The first line that says more than where Git was sending or reading, with `…` for each address.
+fn first_line_without_address(raw: &str) -> Option<String> {
+    let is_heading = |line: &&str| line.starts_with("To ") || line.starts_with("From ");
+    let mut lines = raw.lines().map(str::trim).filter(|line| !line.is_empty());
+    let line = lines.find(|line| !is_heading(line))?;
+    if !raw.split_whitespace().any(is_cut_short) {
+        return Some(without_addresses(line));
+    }
+    let address = line.find("://")?;
+    let start = line[..address].rfind(char::is_whitespace)?;
+    Some(format!("{} …", &line[..start]))
+}
+
+/// An unescaped `/` before the `@` of an address ends the host there, so Git repeats what precedes it
+/// as the name of a computer or a port. Nothing after such an address is safe to show.
+fn is_cut_short(word: &str) -> bool {
+    let address = word.split_once("://").map(|(_, rest)| rest);
+    let before_host = address.and_then(|address| address.rsplit_once('@'));
+    before_host.is_some_and(|(before, _)| before.contains(['/', '\\', '?', '#']))
+}
+
+/// Git writes an address in quotes, where a folder's name may hold spaces, and `ssh` writes
+/// `<user>@<host>:` bare.
+fn without_addresses(line: &str) -> String {
+    let mut told = String::new();
+    let mut rest = line;
+    while let Some((before, quoted, after)) = next_quoted(rest) {
+        told.push_str(before);
+        told.push_str(if is_address(quoted) || names_remote(before, after) {
+            "'…'"
+        } else {
+            &rest[before.len()..rest.len() - after.len()]
+        });
+        rest = after;
+    }
+    told.push_str(rest);
+    let words = told
+        .split(' ')
+        .map(|word| if is_address(word) { "…" } else { word });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// The next `'…'` of `text` with what stands before and after it. An apostrophe in a word opens none,
+/// and one in an address closes none.
+fn next_quoted(text: &str) -> Option<(&str, &str, &str)> {
+    let is_in_word = |next: Option<char>| next.is_some_and(char::is_alphanumeric);
+    let mut marks = text.match_indices('\'').map(|(at, _)| at);
+    let open = marks.find(|at| !is_in_word(text[..*at].chars().next_back()))?;
+    let close = marks.find(|at| !is_in_word(text[at + 1..].chars().next()))?;
+    Some((&text[..open], &text[open + 1..close], &text[close + 1..]))
+}
+
+fn is_address(word: &str) -> bool {
+    word.contains("://") || word.contains('@')
+}
+
+/// Where a remote may be a folder. Any other quoted path is a file of this computer, and the only clue
+/// to a lock that was left or a file that cannot be written.
+fn names_remote(before: &str, after: &str) -> bool {
+    before.ends_with("failed to push some refs to ")
+        || before.ends_with("repository ")
+        || after.starts_with(" does not appear to be a git repository")
 }

@@ -4,18 +4,18 @@
 const MAX_BODY_BYTES: usize = 16 * 1024;
 
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct MessageBody {
+pub(in crate::git) struct MessageBody {
     /// The body without its trailers, of at most [`MAX_BODY_BYTES`].
-    pub(super) text: String,
-    pub(super) cut: bool,
+    pub(in crate::git) text: String,
+    pub(in crate::git) cut: bool,
     /// Names alone, each once, without the author's own.
-    pub(super) co_authors: Vec<String>,
+    pub(in crate::git) co_authors: Vec<String>,
 }
 
 impl MessageBody {
     /// A `Co-authored-by` line counts wherever it stands: a squash merge leaves them between
     /// paragraphs, where Git reads no trailer.
-    pub(super) fn read(raw: &str, author: &str) -> Self {
+    pub(in crate::git) fn read(raw: &str, author: &str) -> Self {
         let mut co_authors: Vec<String> = Vec::new();
         let mut kept: Vec<&str> = Vec::new();
         for line in raw.lines() {

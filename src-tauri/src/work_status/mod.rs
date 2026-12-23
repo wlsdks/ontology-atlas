@@ -172,6 +172,41 @@ pub fn work_status_agent_sessions(
     })
 }
 
+/// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's
+/// state and that worktree's id, nothing else. The read, its pace and its switch are
+/// `work_status_agent_sessions`'s; `None` while one runs, while the switch is off and outside a
+/// repository the open folder's grant reaches.
+#[tauri::command(async)]
+pub fn git_agents_here(
+    app: AppHandle,
+    sessions: State<'_, AcpSessions>,
+    vault_path: String,
+    read_serial: Option<u64>,
+) -> Option<agent_sessions::AgentsHere> {
+    crate::blocking::in_place(|| {
+        let top = open_worktree(&vault_path)?;
+        let working_folder = app.path().app_data_dir().ok()?;
+        let acp_pids = acp_pids(&sessions);
+        agent_sessions::agents_here(
+            &top,
+            agent_processes::agent_processes(&acp_pids).rows(),
+            &working_folder,
+            read_serial,
+        )
+    })
+}
+
+/// The top of the worktree around the open folder, admitted as Git's own commands admit it. The
+/// page asks every 2 s, so this looks for `.git` on the way up and starts no Git.
+fn open_worktree(vault_path: &str) -> Option<PathBuf> {
+    let vault = crate::git::validate_vault_dir(vault_path).ok()?;
+    let top = vault
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())?
+        .to_path_buf();
+    crate::git::trusted_root(&vault, top)
+}
+
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the
 /// program, and the last list leaves memory.
 #[tauri::command(async)]

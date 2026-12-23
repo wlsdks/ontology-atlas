@@ -65,7 +65,7 @@ Atlas 有两种文件夹：你的代码地图 **代码**，和客户组织的地
 </tr>
 <tr>
 <td width="50%"><img src="public/gateway/changes.en.webp" alt="合并记录：一天内合并的变更数量、它们涉及的地图概念，以及没有任何概念记录的变更" /><br /><b>合并记录</b> — 一段时间内合并了什么、涉及地图上的哪些概念，再进入背后的提交和文件。</td>
-<td width="50%"><img src="public/gateway/git.en.webp" alt="Git：左侧是提交历史，右侧是某次提交更改的概念及其关系" /><br /><b>Git</b> — 每次提交改了哪些概念；编辑过的文档在提交前就会出现在这里。</td>
+<td width="50%"><img src="public/gateway/git.en.webp" alt="Git：左侧是提交框、四个中勾选了三个的未提交文件和提交历史，右侧是概念文档、代码和测试中更改的行" /><br /><b>Git</b> — 逐行阅读整个仓库的更改，选择文件并提交。旁边的标签页按概念查看同一份历史。</td>
 </tr>
 </table>
 

@@ -41,7 +41,8 @@ pub struct GitInvocation<'a> {
     /// Per stream: output past this many bytes ends the run with
     /// [`GitRunError::OutputTooLarge`].
     pub max_output: usize,
-    /// A run past this is killed and ends with [`GitRunError::TimedOut`].
+    /// A run past this is killed and ends with [`GitRunError::TimedOut`]. `Duration::MAX` is for a
+    /// run a person watches and ends through [`Self::stop`]: no clock ends it.
     pub timeout: Duration,
     /// Asked before `git` starts and while it runs: once it says yes, the run is killed and ends
     /// with [`GitRunError::Stopped`].
@@ -64,7 +65,8 @@ pub struct GitInvocation<'a> {
 }
 
 impl<'a> GitInvocation<'a> {
-    /// A read with the usual 4 MiB bound per stream, no timeout and no standard input.
+    /// A read with the usual 4 MiB bound per stream, the timeout of a read and no standard
+    /// input.
     pub fn new(cwd: &'a Path, args: &'a [String]) -> Self {
         Self {
             cwd,
@@ -305,7 +307,7 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         .take()
         .map(|pipe| StreamReader::start(pipe, limit));
 
-    let deadline = Instant::now() + invocation.timeout;
+    let deadline = Instant::now().checked_add(invocation.timeout);
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -315,7 +317,9 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         let ended = if stopped() {
             Some(GitRunError::Stopped)
         } else {
-            (Instant::now() >= deadline).then_some(GitRunError::TimedOut)
+            deadline
+                .is_some_and(|moment| Instant::now() >= moment)
+                .then_some(GitRunError::TimedOut)
         };
         if let Some(ended) = ended {
             // Off Unix git has no group of its own: what holds its tree there is the spawn hook's.

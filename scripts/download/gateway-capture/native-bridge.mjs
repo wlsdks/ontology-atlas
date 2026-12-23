@@ -10,6 +10,7 @@ import { answerProjectSource } from "../../design/look/project-source-program.mj
 import { askServeProgram, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
 import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
+import { branchFacts, changedFileCount, fileLines, repositoryChanges, repositoryCommit, repositoryHistory } from "./git-screen-answers.mjs";
 import {
   changeBriefing,
   commitDiff,
@@ -25,7 +26,8 @@ const BUNDLED_MCP_SERVER = "/Applications/Ontology Atlas.app/Contents/MacOS/onto
  * `repository` is the one the app is shown (this one by default), `folder` the root the first-run door
  * opens (that repository's ontology by default), `answers` the organization commands, by name, for an
  * organization folder, `sourcesAsOf` the moment the source files' history is read as of
- * (`lastChange`), and `runtimes` the coding agents found on this computer (none by default).
+ * (`lastChange`), and `runtimes` the coding agents found on this computer (none by default). Only a
+ * `repository` with `showsChanges` is asked for its uncommitted files; any other has none in a picture.
  */
 export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, folder = repository.vaultRoot, answers = {}, sourcesAsOf = null, runtimes = [] } = {}) {
   const realPath = (root, relativePath) => files.realPath(root, relativePath, repository);
@@ -144,7 +146,27 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
           ahead: 0,
           behind: 0,
           stagedOutsideVault: [],
+          ...(repository.showsChanges ? branchFacts(repository) : {}),
         };
+      case "git_changed_file_count":
+        return repository.showsChanges ? changedFileCount(repository) : 0;
+      case "git_repository_changes":
+        return repositoryChanges(repository);
+      case "git_file_lines":
+        return fileLines(repository, input);
+      case "git_repository_history":
+        return repositoryHistory(repository, input);
+      case "git_repository_commit":
+        return repositoryCommit(repository, input.commit);
+      case "git_incoming":
+        return { commits: [], inFolder: 0, lastCheck: repository.fetchedAt ?? null, shared: [], total: 0, upstream: "origin/main" };
+      case "git_identity":
+        // The commits here carry this name, so the page has no line to draw.
+        return { draw: false, email: "store@example.com", mayBeUnsigned: false, name: "Online Store", setTwice: false, settingsElsewhere: null, source: "person", sourceName: null };
+      case "git_held_texts":
+        return [];
+      case "git_agents_here":
+        return { readSerial: 1, sessions: [] };
       case "git_history":
         return gitHistory(input.limit, input.path, repository);
       case "summary_freshness":
@@ -179,7 +201,6 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
           files: [],
           diff: "",
           tooLarge: false,
-          summary: "ontology snapshot: no concept changes",
           counts: { added: 0, modified: 0, deleted: 0, renamed: 0, total: 0 },
         };
       case "git_commit_diff":

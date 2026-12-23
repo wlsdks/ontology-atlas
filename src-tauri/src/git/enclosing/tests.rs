@@ -267,6 +267,24 @@ fn a_press_starts_nothing_where_the_page_would_not_offer_it() {
     }
 }
 
+/// Its folders carry no `.git` entry, so only Git can say that they are a repository's own.
+#[test]
+fn a_bare_repository_around_the_folder_is_never_a_project_without_git() {
+    let project = Project::new("bare-project");
+    fs::remove_dir_all(project.root.join(".git")).unwrap();
+    let out = Command::new("git")
+        .args(["init", "-q", "--bare"])
+        .current_dir(&project.root)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git init --bare");
+    let before = entries(&project.root);
+
+    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+    assert!(git_init_project(vault_text(&project), "storefront".into()).is_err());
+    assert_eq!(entries(&project.root), before, "nothing written");
+}
+
 #[test]
 fn the_just_start_container_is_never_taken_for_a_project() {
     let project = Project::new("container");
