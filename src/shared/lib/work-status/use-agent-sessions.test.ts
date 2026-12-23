@@ -36,7 +36,7 @@ describe('useAgentSessions', () => {
 
     native.readAgentSessions.mockRejectedValueOnce(new Error('runtime gone'));
     await settle(SESSIONS_ASK_MS);
-    expect(result.current).toMatchObject({ status: 'failed', rows: WAITING.rows });
+    expect(result.current).toMatchObject({ status: 'atlasFailed', rows: WAITING.rows });
 
     await settle(SESSIONS_ASK_MS);
     expect(result.current.status).toBe('read');
@@ -47,7 +47,7 @@ describe('useAgentSessions', () => {
     native.setAgentSessionsRead.mockRejectedValueOnce(new Error('ipc closed'));
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
-    expect(result.current.status).toBe('failed');
+    expect(result.current.status).toBe('atlasFailed');
     expect(native.readAgentSessions).not.toHaveBeenCalled();
     await settle(SESSIONS_ASK_MS);
     expect(result.current.status).toBe('read');
@@ -65,7 +65,7 @@ describe('useAgentSessions', () => {
     await settle(SESSIONS_ASK_MS);
     expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [false]]);
     expect(native.readAgentSessions, 'Rust would read the names the page shows as off').not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ status: 'failed', rows: WAITING.rows });
+    expect(result.current).toMatchObject({ status: 'atlasFailed', rows: WAITING.rows });
 
     await settle(SESSIONS_ASK_MS);
     expect(native.setSessionNamesRead).toHaveBeenCalledTimes(3);

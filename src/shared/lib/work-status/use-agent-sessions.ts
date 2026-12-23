@@ -17,9 +17,10 @@ export const HIDDEN_KEEP_MS = 10_000;
 
 /**
  * `off`: the person stopped the read. `pending` also covers an ask not answered yet. `late`: the last
- * ask had no answer in time, which says nothing of the program that lists the sessions.
+ * ask had no answer in time, and `atlasFailed`: a switch or the ask did not get through Atlas itself.
+ * Neither says anything of the program that lists the sessions.
  */
-export type SessionListStatus = AgentSessionsReadStatus | 'off' | 'late';
+export type SessionListStatus = AgentSessionsReadStatus | 'off' | 'late' | 'atlasFailed';
 
 export interface SessionListRead {
   rows: readonly AgentSessionRow[];
@@ -133,7 +134,7 @@ export function useAgentSessions(
         if (reply === 'unsent' || reply.kind !== 'ok') {
           // The rows held stay, said to be from before; the next answer is read whole.
           heldSerial = null;
-          const status = reply !== 'unsent' && reply.kind === 'late' ? 'late' : 'failed';
+          const status = reply !== 'unsent' && reply.kind === 'late' ? 'late' : 'atlasFailed';
           setRead((held) => ({ ...(held.root === root ? held : NOT_ASKED), root, status }));
         } else if (answer?.status === 'refused') {
           // It says nothing of the rows held: they stay, and the next answer is read whole.

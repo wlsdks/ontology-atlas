@@ -28,7 +28,8 @@
       "late": "this folder did not answer in time.",
       "failed": "{tool} ended with an error.",
       "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it.",
-      "refused": "Atlas could not read which programs run."
+      "refused": "Atlas could not read which programs run.",
+      "atlasFailed": "something went wrong inside Atlas."
     }
   },
   "reads": {

@@ -194,6 +194,7 @@ export function sessionReadOf(status: SessionListStatus): 'none' | 'failed' | 'p
       return 'none';
     case 'timedOut':
     case 'late':
+    case 'atlasFailed':
     case 'failed':
     case 'unknownForm':
     case 'refused':
