@@ -11,14 +11,19 @@ import { OUTBOUND_DESTINATION_PLACEHOLDERS, OUTBOUND_PATHS } from '../../model/o
 import { PRIVACY_CATALOG } from '../../model/catalog/privacy';
 import { PrivacyLead, PrivacyPane } from './PrivacyPane';
 
+const toast = vi.hoisted(() => ({ show: vi.fn() }));
 const vault = vi.hoisted(() => ({
   recentVaults: [] as { id: string; name: string }[],
   forgetRecent: vi.fn(async () => {}),
 }));
 
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault,
- useLocalVaultState: () => vault,
- useLocalVaultActions: () => vault }));
+vi.mock('@/entities/vault-session', async () => ({
+  ...(await vi.importActual<typeof import('@/entities/vault-session/model/local-vault/folders-not-forgotten')>('@/entities/vault-session/model/local-vault/folders-not-forgotten')),
+  useLocalVault: () => vault,
+  useLocalVaultState: () => vault,
+  useLocalVaultActions: () => vault,
+}));
+vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => toast }));
 
 function withScope(messages: typeof enMessages, scope: string) {
   return {
@@ -136,7 +141,7 @@ describe('Privacy · data says what can leave and what this computer remembers',
       fireEvent.click(all);
     });
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults);
-    expect(screen.getByTestId('app-settings-recent-folders').textContent).toContain('Could not clear');
+    expect(toast.show).toHaveBeenCalledWith('Could not remove alpha and beta from the list. Try again.', 'warning');
   });
 
   it('draws in Korean', () => {

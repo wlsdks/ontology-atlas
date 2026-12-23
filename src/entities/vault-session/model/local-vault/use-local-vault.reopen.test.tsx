@@ -231,6 +231,19 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(heldOpens.read).not.toHaveBeenCalled();
   });
 
+  it('a folder chosen in a newer Atlas, whose list this one cannot read, says so', async () => {
+    tauri.tauriVaultPathExists.mockRejectedValue('vault-root-not-granted: granted-by-newer-atlas');
+    const hook = await mountHook();
+
+    await act(async () => {
+      await hook.result.current.openRecent(desktopRecord());
+    });
+
+    expect(hook.result.current.status).toBe('error');
+    expect(hook.result.current.errorCode).toBe('newer-grants');
+    expect(heldOpens.read).not.toHaveBeenCalled();
+  });
+
   it('keeps the cause as errorMessage when the folder exists but the build rejects with a string (Tauri Err(String))', async () => {
     tauri.tauriVaultPathExists.mockResolvedValue(true);
     heldOpens.read.mockRejectedValue(

@@ -190,6 +190,7 @@
     "title": "See where your agents work",
     "chooseBody": "Connect your code folder to see which agent works in each worktree and what it changes.",
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
+    "ungrantedNewerBody": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose {name} to read it until you quit Atlas.",
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {

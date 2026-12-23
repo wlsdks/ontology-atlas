@@ -39,6 +39,7 @@
   "connectFoundBody": "This ontology folder sits inside the {name} repository. Connect it and the files, hooks and checks an agent meets there fill in here.",
   "failed": "Could not read it",
   "grantBody": "Choose {name} once on this computer to sort its guides, rules, hooks and checks into the three stages.",
+  "grantBodyNewer": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose {name} to read it until you quit Atlas.",
   "grantAction": "Choose {name}",
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantConnectOther": "Connect {name} instead",

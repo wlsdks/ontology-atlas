@@ -8,6 +8,10 @@ import { call } from '../atlas-client/call';
 
 export type * from '@/shared/contract/work-status';
 
+/** The person has to choose the code folder before Running reads it. */
+export const isUngranted = (status: WorkStatusSnapshot['status'] | 'late' | undefined): boolean =>
+  status === 'ungranted' || status === 'ungranted-newer';
+
 /**
  * Switch commands run on Rust's pool, so two sent together may apply in either order. Each waits for
  * the one before it: the last switch the page sends is the one Rust holds.

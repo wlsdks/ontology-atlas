@@ -1,7 +1,7 @@
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import type { ReleaseReading } from './use-release-reading';
 
-export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'gitRefused' | 'notRepository' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUnavailable' | 'empty' | 'noTags';
+export type BriefingStatus = 'invalidRange' | 'readError' | 'loading' | 'stale' | 'gitRefused' | 'notRepository' | 'noCommits' | 'noSource' | 'sourceUngranted' | 'sourceUngrantedNewer' | 'sourceUnavailable' | 'empty' | 'noTags';
 
 /** What the Changes page states instead of commits, or null when it shows them; each answer names its own cause. */
 export function briefingStatus({ root, hasRange, error, loading, data }: { root: string | null; hasRange: boolean; error: boolean; loading: boolean; data: Pick<ChangeBriefing, 'status' | 'commits'> | null }): BriefingStatus | null {
@@ -16,6 +16,7 @@ export function briefingStatus({ root, hasRange, error, loading, data }: { root:
     case 'no-commits': return 'noCommits';
     case 'no-source': return 'noSource';
     case 'ungranted': return 'sourceUngranted';
+    case 'ungranted-newer': return 'sourceUngrantedNewer';
     case 'measured': return data.commits.length ? null : 'empty';
     case 'partial': return null;
     default: return 'sourceUnavailable';
@@ -35,9 +36,13 @@ export function releaseStatus(root: string | null, { list, listError, span, span
   return list.tags.length ? 'loading' : 'noTags';
 }
 
+/** The connected code folder is not granted: `Newer` when a newer Atlas wrote the grants, so choosing it holds until Atlas quits. */
+export const isUngranted = (status: BriefingStatus | null): boolean =>
+  status === 'sourceUngranted' || status === 'sourceUngrantedNewer';
+
 /** Statuses a person settles by choosing the code folder: none connected, its grant lost, unreadable, or no repository. */
 export const needsSourceChoice = (status: BriefingStatus | null): boolean =>
-  status === 'noSource' || status === 'sourceUngranted' || status === 'sourceUnavailable' || status === 'notRepository';
+  status === 'noSource' || isUngranted(status) || status === 'sourceUnavailable' || status === 'notRepository';
 
 /** Statuses where a read was attempted and failed: the digest shows them as one centred stage with its way forward. */
 const READ_FAILURES = ['readError', 'stale', 'gitRefused', 'notRepository', 'sourceUnavailable'] as const;

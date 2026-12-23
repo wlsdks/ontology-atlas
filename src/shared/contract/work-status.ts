@@ -550,7 +550,7 @@ files: Array<StepFile>, };
 /**
  * Why nothing was read of a repository.
  */
-export type Unread = "ungranted" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
+export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
 
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
 
