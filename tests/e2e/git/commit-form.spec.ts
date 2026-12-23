@@ -484,6 +484,23 @@ test("a commit whose push was refused still asks for a pull after a fetch brough
   await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
 });
 
+test("a push the remote refuses says so in the remote's words, under the commit and in the bar", async ({ page }) => {
+  const refused = { pushed: false, upstreamSet: false, message: "push-refused-by-remote: Ask Ann first.", guidance: null };
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
+    { git: { push: { answer: refused } } },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("the remote refused it. Your commits are still on this computer.");
+  await expect(said.getByTestId("git-words")).toHaveText("Ask Ann first.");
+  await barPush(page).click();
+  await expect(page.getByTestId("git-answer")).toContainText("the remote refused it. Your commits are still on this computer. (Ask Ann first.)");
+});
+
 test("a commit whose push failed is sent only from its own branch", async ({ page }) => {
   const after = changesWith([rows[2]!], { branch: "main", head: HASH });
   await openForm(

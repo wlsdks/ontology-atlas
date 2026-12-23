@@ -8,9 +8,37 @@ fn classify_git_error_detects_non_fast_forward() {
 }
 
 #[test]
-fn classify_git_error_detects_hook_rejection() {
-    let info = classify_git_error("remote: pre-receive hook declined", "push");
-    assert_eq!(info.code, "pre-commit-hook");
+fn a_push_that_the_remote_refuses_is_told_in_the_remotes_words() {
+    let told = |raw: &str| classified_error_string(&classify_git_error(raw, "push"));
+    let refused = |why: &str| {
+        format!(" ! [remote rejected] main -> main ({why})\nerror: failed to push some refs")
+    };
+    let cases = [
+        (
+            format!(
+                "remote: \nremote: error: The branch is protected.        \nremote: Signing failed, see https://ann:tok3n@host.example/rules\nTo host.example:shop.git\n{}",
+                refused("protected branch hook declined")
+            ),
+            "push-refused-by-remote: error: The branch is protected. Signing failed, see …",
+        ),
+        (
+            refused("pre-receive hook declined"),
+            "push-refused-by-remote: pre-receive hook declined",
+        ),
+        (
+            format!(
+                "remote: https://ann/tok3n@host.example said no\n{}",
+                refused("hook declined")
+            ),
+            "push-refused-by-remote: hook declined",
+        ),
+        (refused("non-fast-forward"), "push-non-fast-forward"),
+    ];
+    for (raw, wanted) in cases {
+        assert_eq!(told(&raw), wanted, "{raw}");
+    }
+    let long = "remote: line\n".repeat(20) + &refused("hook declined");
+    assert_eq!(told(&long).matches("line").count(), 8);
 }
 
 #[test]
@@ -112,7 +140,7 @@ fn no_word_of_git_names_the_address_of_the_remote() {
         (
             "To https://ann:tok3n@host.example/shop.git\n ! [remote rejected] main -> main (pre-receive hook declined)",
             "push",
-            "pre-commit-hook: ! [remote rejected] main -> main (pre-receive hook declined)",
+            "push-refused-by-remote: pre-receive hook declined",
         ),
         (
             "fatal: unable to access 'https://ann:tok3n@host.example/shop.git/': Could not resolve host: host.example",

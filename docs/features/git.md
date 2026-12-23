@@ -67,6 +67,8 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
 When the remote holds commits this computer does not, the push is refused and
 Pull can be pressed until something is fetched or pushed, or the branch or its
 commits move. No refusal shows the remote's address, which can hold a password.
+A push that a hook or a rule of the remote refuses says so, in the remote's own
+words, and that the commits are still on this computer.
 
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.

@@ -4,6 +4,9 @@ use crate::coded_error::coded;
 #[cfg(test)]
 mod tests;
 
+/// A remote puts what it refuses first, and advice and links after it.
+const REMOTE_LINES: usize = 8;
+
 /// A code the screen localizes through `failures`, plus git's own first line
 /// as detail, because only git knows what went wrong (see `coded_error.rs`). The line never holds the
 /// remote's address, which may hold a password.
@@ -25,6 +28,15 @@ pub(super) struct GitErrorInfo {
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
     let first_line = first_line_without_address(raw);
+
+    // First, for the remote's own words may be about anything below.
+    if let Some(words) = remotes_refusal(raw) {
+        return GitErrorInfo {
+            code: "push-refused-by-remote",
+            note: Some(words),
+            guidance: None,
+        };
+    }
 
     // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
     // remote. The remote was reached and refused the key. First, because an agent that does not use a
@@ -133,14 +145,6 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         };
     }
 
-    if text.contains("pre-commit") || text.contains("commit-msg") || text.contains("hook") {
-        return GitErrorInfo {
-            code: "pre-commit-hook",
-            note: first_line,
-            guidance: None,
-        };
-    }
-
     GitErrorInfo {
         code: "git-command-failed",
         // Which command failed rides with the note instead of eleven translated sentences.
@@ -150,6 +154,25 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
         }),
         guidance: None,
     }
+}
+
+/// What the remote said when it refused a push by a hook or a rule of its own, or else the reason Git
+/// gives for it. `None` for every other failure, a remote that only has more commits among them.
+fn remotes_refusal(raw: &str) -> Option<String> {
+    let mut lines = raw.lines().map(str::trim);
+    let refused = lines.find(|line| line.starts_with("! [remote rejected]"))?;
+    let (_, why) = refused.split_once(" (")?;
+    let why = why.strip_suffix(')').unwrap_or(why);
+    if why == "non-fast-forward" {
+        return None;
+    }
+    let said = raw.lines().filter_map(|line| line.strip_prefix("remote:"));
+    let said = said.map(str::trim).filter(|line| !line.is_empty());
+    let words: Vec<String> = said.take(REMOTE_LINES).map(without_addresses).collect();
+    if words.is_empty() || raw.split_whitespace().any(is_cut_short) {
+        return Some(without_addresses(why));
+    }
+    Some(words.join(" "))
 }
 
 /// `<code>: <git's words>`.

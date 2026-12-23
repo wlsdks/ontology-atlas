@@ -88,7 +88,7 @@ export function CommitMade({ made, push, endsMerge, isPushed, standing, needsPul
           <FormSentence ink="warning" press={needsPull ? <SentencePress onClick={onPull}>{t("track.pullLabel")}</SentencePress> : pushPress}>
             {failed.sentence}
           </FormSentence>
-          {failed.code === null && failed.detail ? <GitsWords lines={[failed.detail]} /> : null}
+          {(failed.code === null || failed.code === "push-refused-by-remote") && failed.detail ? <GitsWords lines={[failed.detail]} /> : null}
         </div>
       ) : null}
       <StillStaged paths={made.stillStaged} />
