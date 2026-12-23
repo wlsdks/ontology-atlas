@@ -97,11 +97,10 @@ describe('stepKey', () => {
     assert.notEqual(key(), built, 'changed output changes the key');
     const composite = generatedFingerprint(root);
     writeFileSync(join(root, 'messages/en.json'), '{}\n');
-    assert.notEqual(generatedFingerprint(root), composite, 'a message composite counts');
+    const counted = generatedFingerprint(root);
+    assert.notEqual(counted, composite, 'a message composite counts');
     writeFileSync(join(root, 'messages/en/other.json'), '{}\n');
-    assert.equal(generatedFingerprint(root), generatedFingerprint(root));
-    assert.equal(stepKey('pnpm knip', tree, { root, tree: 'a', generated: 'g' }),
-      stepKey('pnpm knip', tree, { root, tree: 'a', generated: 'g' }));
+    assert.equal(generatedFingerprint(root), counted, 'a message part is in the tree already');
   }));
 
   it('lists only allowlisted variables in the fingerprint', () => {

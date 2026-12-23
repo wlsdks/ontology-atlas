@@ -687,13 +687,13 @@ const overview = ({ nodes, unresolvedEdges = 0, issues = 0 }) => JSON.stringify(
 const hasPython = spawnSync('python3', ['--version']).status === 0;
 
 /** Runs both inject hooks in a checkout whose MCP server prints `answer` or refuses with `refusal`. */
-async function runInjectHooks(t, { answer, refusal }) {
+async function runInjectHooks(t, { answer, refusal, hasVault = true }) {
   const root = await mkdtemp(join(tmpdir(), 'ontology-atlas-hook-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const checkout = join(root, 'checkout');
   const vault = join(root, 'vault');
   await mkdir(join(checkout, 'mcp', 'scripts'), { recursive: true });
-  await mkdir(vault);
+  if (hasVault) await mkdir(vault);
   assert.equal(spawnSync('git', ['init', '-q', checkout]).status, 0, 'fixture requires git init');
   await writeFile(join(checkout, 'mcp', 'scripts', 'call-tool.mjs'), answer === undefined
     ? `process.stderr.write(${JSON.stringify(`${refusal}\n`)}); process.exit(1);\n`
@@ -702,7 +702,7 @@ async function runInjectHooks(t, { answer, refusal }) {
     hook,
     result: spawnSync('bash', [resolve(hook)], {
       cwd: checkout,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: vault },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: hasVault ? vault : '' },
       encoding: 'utf8',
     }),
   }));
@@ -768,10 +768,14 @@ describe('inject-ontology-summary health awareness', () => {
   // The silence convention itself must hold — adding no noise to a repository with
   // no vault is this hook's original contract. This measures that the check above
   // did not widen it.
-  it('stays silent, as before, when there is no vault at all', async (t) => {
-    for (const { hook, result } of await runInjectHooks(t, { answer: overview({ nodes: 0 }) })) {
+  it('stays silent in an empty vault, and without asking when there is no vault at all', async (t) => {
+    const runs = [
+      ...(await runInjectHooks(t, { answer: overview({ nodes: 0 }) })),
+      ...(await runInjectHooks(t, { answer: overview({ nodes: 3 }), hasVault: false })),
+    ];
+    for (const { hook, result } of runs) {
       assert.equal(result.status, 0, `${hook}: ${result.stderr}`);
-      assert.equal(result.stdout, '', `${hook}: says nothing in an empty folder`);
+      assert.equal(result.stdout, '', hook);
     }
   });
 });
@@ -1047,7 +1051,7 @@ describe('Codex secret read guard', () => {
 });
 
 // The fixture's stand-in for the markdown-language gate always fails, exercising the Markdown
-// branch without this repository's docs. The eslint branch runs against the real repository once.
+// branch without this repository's docs.
 async function sensorFixture() {
   const { mkdir } = await import('node:fs/promises');
   const directory = await mkdtemp(join(tmpdir(), 'fast-sensor-'));
@@ -1082,6 +1086,24 @@ describe('fast-sensor lane', () => {
       assert.match(result.stdout, /additionalContext/);
       assert.match(result.stdout, /planted language finding/);
       assert.match(result.stdout, /docs\/note\.md/);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('hands an ESLint warning back as additional context, and does not block', async () => {
+    const directory = await sensorFixture();
+    try {
+      // The real ESLint, with one rule at the level that alone would exit 0.
+      await symlink(join(process.cwd(), 'node_modules'), join(directory, 'node_modules'));
+      await writeFile(join(directory, 'package.json'), '{ "name": "sensor-fixture", "type": "module" }\n');
+      await writeFile(join(directory, 'eslint.config.mjs'), 'export default [{ rules: { "no-var": "warn" } }];\n');
+      const source = join(directory, 'scripts', 'example.mjs');
+      await writeFile(source, 'export var planted = 1;\n');
+      const result = fireHook(SENSOR, editPayload(source), directory);
+      assert.equal(result.status, 0, result.stderr);
+      const { additionalContext } = JSON.parse(result.stdout).hookSpecificOutput;
+      assert.match(additionalContext, /eslint on scripts\/example\.mjs:[\s\S]*no-var/);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

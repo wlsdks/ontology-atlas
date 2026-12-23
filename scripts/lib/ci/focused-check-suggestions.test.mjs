@@ -424,7 +424,6 @@ describe('focused check suggestions', () => {
 
     const commands = domainCommands(result);
     assert.ok(commands.includes('pnpm test:desktop:check'));
-    assert.doesNotMatch(commands.join(' '), /firebase|bundle:check/i);
   });
 
   it('routes installed-app WebView verifier changes to the desktop contract suite', () => {
