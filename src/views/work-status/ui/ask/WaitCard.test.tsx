@@ -141,9 +141,13 @@ describe('what a card may answer here', () => {
     expect(screen.queryByTestId('running-ask-open-there')).toBeNull();
   });
 
-  it.each([['the last words of a command', { down: 20 }], ['the end of a long word', { across: 120 }]])('sends a request to its conversation when it hides %s', (_, hidden) => {
+  it.each<[string, { down?: number; across?: number }, Partial<AtlasAsk>]>([
+    ['the last words of a command', { down: 20 }, {}],
+    ['the end of a long word in a command', { across: 120 }, {}],
+    ['the end of a path outside the folder', { across: 120 }, { line: null, question: { kind: 'outsideAccess' }, path: '/sample/far/away/notes.txt' }],
+  ])('sends a request to its conversation when it hides %s', (_, hidden, request) => {
     layOut(hidden);
-    render(card(askOf({ line: null, question: { kind: 'outsideAccess' }, path: '/sample/far/away/notes.txt' })));
+    render(card(askOf(request)));
     expect(screen.queryByTestId('running-ask-allow')).toBeNull();
     expect(screen.queryByTestId('running-ask-deny')).toBeNull();
     expect(screen.queryByTestId('running-ask-open-there')).not.toBeNull();
