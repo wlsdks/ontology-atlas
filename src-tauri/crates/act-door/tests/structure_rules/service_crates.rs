@@ -107,10 +107,9 @@ pub fn limit_offences(limits: &str) -> Vec<String> {
 
 fn cites(limits: &str, name: &str) -> bool {
     let declared = format!("const {name}:");
-    let from = limits.lines().skip_while(|line| !line.contains(&declared));
-    let comment = from
-        .take_while(|line| !line.is_empty())
-        .find_map(|line| line.split_once("; // "));
+    let mut from = limits.lines().skip_while(|line| !line.contains(&declared));
+    let last = from.find(|line| line.contains(';'));
+    let comment = last.and_then(|line| line.split_once("; // "));
     comment.is_some_and(|(_, said)| {
         said.strip_prefix('Q')
             .is_some_and(|number| number.parse::<u16>().is_ok())

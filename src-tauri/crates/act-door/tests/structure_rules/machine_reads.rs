@@ -18,8 +18,10 @@ use crate::words;
 const PORT: &str = "machine_calls";
 /// The real source in it: a module that names it lists processes.
 const SOURCE: &str = "KernelProcesses";
-/// The app's two functions that list for whoever calls them.
-const LISTING_FUNCTIONS: [&str; 2] = ["agent_processes", "listed_processes"];
+/// The two functions of the owner's crate that list for whoever calls them.
+const LISTING_FUNCTIONS: [&str; 2] = ["listed_processes", "with_folders"];
+/// What starts an owner of this computer's processes, and the one module that may.
+const OWNER_START: (&str, &str) = ("of_this_computer", "ontology_atlas::work_status::running");
 /// The crate that reads a kind of fact for every other one, once it has moved there.
 const FACT_OWNERS: [(&str, &str); 1] = [("process listing", "machine_facts")];
 const RAW_LISTINGS: [&str; 7] = [
@@ -50,7 +52,19 @@ const SESSION_FOLDERS: [&str; 2] = ["projects", "sessions"];
 /// Where a module calls the system itself.
 pub fn offences(modules: &[Module]) -> Vec<String> {
     let mut offences = BTreeSet::new();
+    let (start, starter) = OWNER_START;
     for module in modules.iter().filter(|module| !is_the_port(module)) {
+        let starts = words::of(module)
+            .paths
+            .iter()
+            .any(|path| path.ends_with(&[start.into()]));
+        if starts && module.path != starter && crate_of(module) != "machine_facts" {
+            offences.insert(format!(
+                "[I1] `{}` starts a second owner of this computer's processes: ask the one \
+                 `{starter}` holds",
+                module.path
+            ));
+        }
         let calls = Calls::of(module);
         let named: BTreeSet<String> = words::of(module)
             .paths

@@ -6,6 +6,7 @@
   { path = "std::sync::mpsc::channel", reason = "a queue without a bound grows until the app ends" },
   { path = "tokio::sync::mpsc::unbounded_channel", reason = "a queue without a bound grows until the app ends" },
   { path = "tokio::task::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
+  { path = "tokio::runtime::Handle::spawn_blocking", reason = "read through a Lane of actor-kit, which ends on time" },
   { path = "tokio::task::block_in_place", allow-invalid = true, reason = "read through a Lane of actor-kit, which ends on time" },
   { path = "tokio::runtime::Handle::block_on", reason = "answer with a future: its caller knows whether its thread may wait" },
   { path = "std::time::Instant::now", reason = "[R-TEST-6] actor-kit reads the clock, so a test can hold it still" },

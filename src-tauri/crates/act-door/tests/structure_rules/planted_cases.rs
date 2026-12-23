@@ -487,7 +487,7 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
     for (text, kind) in [
         ("fn f() { KernelProcesses.own() }", "process listing"),
         (
-            "use crate::board::agent_processes; fn f() { agent_processes::agent_processes(&[]) }",
+            "fn f(s: S) { machine_facts::with_folders(&s) }",
             "process listing",
         ),
         ("fn f(s: S) { listed_processes(&s) }", "process listing"),
@@ -568,6 +568,18 @@ fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_
             "static lock: ontology_atlas::shelf::ONE",
         ),
         (
+            "static BOOK: Book = Book::new(); struct Book { rows: std::sync::Mutex<u8> }",
+            "static lock: ontology_atlas::shelf::BOOK",
+        ),
+        (
+            "use std::thread::spawn; fn f() { spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
+            "use std::{thread::{self as threads}, fs}; fn f() { threads::spawn(|| ()); }",
+            "thread start: ontology_atlas::shelf #1",
+        ),
+        (
             "fn f() { std::thread::spawn(|| ()); }",
             "thread start: ontology_atlas::shelf #1",
         ),
@@ -602,7 +614,11 @@ fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_
             let (a, b) = oneshot::channel();
             let (c, d) = mpsc::channel(4);
             WebviewWindow::Builder::new(app);
-        }";
+            spawn(a);
+        }
+        use tokio::spawn;
+        static BOOK: Book = Book::new();
+        struct Book { rows: Vec<u8> }";
     assert_eq!(of(allowed), none);
 }
 
@@ -641,6 +657,7 @@ fn a_limit_without_its_budget_is_named() {
         "const SHARED: Duration = secs(1); // Quick",
         "const SHARED: Duration = secs(1); // not a budget: ",
         "const SHARED: Duration = secs(1);\n\nconst REST: u8 = 1; // Q3",
+        "const SHARED: Duration = secs(1);\nconst REST: u8 = 1; // Q3",
     ] {
         only(&of(bare), "[R-NAME-18] limit `SHARED` cites no budget");
     }
@@ -668,6 +685,22 @@ fn a_port_named_for_the_pattern_or_faked_twice_is_named() {
     let home = "crates/machine-calls/src/scripted.rs";
     assert_eq!(
         service_crates::fake_offences(home, fake),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_second_owner_of_this_computer_is_named() {
+    let of = |path: &str| {
+        let text = "fn f(on: &Handle) { MachineFacts::of_this_computer(on); }";
+        machine_reads::offences(&planted(path, text))
+    };
+    only(
+        &of("ontology_atlas::shelf"),
+        "[I1] `ontology_atlas::shelf` starts",
+    );
+    assert_eq!(
+        of("ontology_atlas::work_status::running"),
         Vec::<String>::new()
     );
 }

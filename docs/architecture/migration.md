@@ -663,3 +663,6 @@ pass the door (S10).
     R-ERR-10, R-OBS-2 and R-OBS-6 to S09, as this slice writes no log line; the rule-crate half of
     R-TEST-1 to S09, because no `Clock` exists to name.
   - R8 is a list of names, not four numbers: a number hides one new lock behind one that went.
+  - S05c, after review: a table may be older than the end of a conversation Atlas ran, and its agent
+    then read as one outside Atlas. The registry keeps each ended key as long as a table can be told
+    (Q57). The session list answers `refused` and not `read` when its processes are not from now.

@@ -811,7 +811,12 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
 
 /// What a service crate must not do, each in its own file with the words Clippy names it by. The
 /// last is a default lint of Clippy, which every crate has: a lock held across a wait.
-const PLANTED_IN_A_SERVICE: [(&str, &str, &str); 20] = [
+const PLANTED_IN_A_SERVICE: [(&str, &str, &str); 21] = [
+    (
+        "blocking_pool_of_a_handle",
+        "tokio::runtime::Handle::spawn_blocking",
+        "pub fn f(on: &tokio::runtime::Handle) { drop(on.spawn_blocking(|| ())); }\n",
+    ),
     (
         "spawn",
         "std::thread::spawn",
