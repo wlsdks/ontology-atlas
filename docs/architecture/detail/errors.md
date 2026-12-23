@@ -466,7 +466,7 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 ## 11. Migration
 
 - A read's value stays bare on the wire (section 3); what changes is what it rejects with: a code
-  today, the `failure` object from S05. `call` makes both a `Reply` from then on. An act's replies
+  today, the `failure` object from S28, with the wire rules. `call` makes both a `Reply` from then on. An act's replies
   begin with S10.
 - A family's errors become the failure object in the first slice after that which touches it. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.

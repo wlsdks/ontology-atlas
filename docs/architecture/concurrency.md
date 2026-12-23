@@ -53,11 +53,11 @@ The installed app held 72 threads in one reading (M3).
 
 | # | Rule | Why |
 |---|---|---|
-| **C1** | **State that lives long belongs to one actor.** One async task owns it; others send messages. No new static lock | one owner is invariant I1 in code; a lock shared by callers is how facts got keyed by nothing |
-| **C2** | **Every inbox is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
+| **C1** | **State that lives long has one owner.** An owner whose steps cannot wait is a value behind one short lock ([processes.md](processes.md), section 3); an owner that waits is an actor: one async task, and others send messages. No new static lock | one owner is invariant I1 in code; a lock shared by callers is how facts got keyed by nothing |
+| **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
 | **C3** | **An actor never waits for another actor's answer.** It sends and goes on; the answer comes back as a message | two actors waiting on each other is the only way this pattern can deadlock |
 | **C4** | **Anything that can block runs through one function**, `run_blocking(class, deadline, work)`, on the one blocking pool, with a bound per class | one place to bound, time and count; a runtime worker is never held |
-| **C5** | **Every wait on something outside has a deadline, made by the clock port, and expiry is a named outcome**, never silence. For a program, expiry ends its process group | invariant I10; today's Git read has none (`work_status/git_read.rs:23-28`) |
+| **C5** | **Every wait on something outside has a deadline, made by the clock port, and expiry is a named outcome**, never silence. For a program, expiry ends its process group | invariant I10. One ask has one deadline: every read under it is given what is left of the same budget, so five reads in a row cannot take five deadlines |
 | **C6** | **Cancellation runs down a tree, for reads, turns and attempts.** The app holds a root token; an actor, a turn and an attempt each hold a child. Ending the parent ends the children. **An act hangs from the root alone**, never from its caller | a closed window, a cancelled turn and a quit are then one mechanism; a half-done act is never cut because someone stopped looking |
 
 Two rules that belong to other invariants live in the same lint file: no lock held across a wait,
@@ -71,7 +71,8 @@ The kind of thing decides, never its author:
 |---|---|
 | an actor | an async task on the runtime Tauri already starts |
 | a query | the caller's async task; it reads an owner's present and returns |
-| a fetch; a lane's read | the blocking pool, through `run_blocking` |
+| a fetch | the blocking pool, in one of its operation's two slots (`Slots` in `actor-kit`) |
+| a lane's read | the blocking pool; the lane moves its source into the read, so it has one at a time |
 | an act, from its log step on | a task the door owns, a child of the root token only. The caller waits for the result and may go away ([acts.md](acts.md), section 4). A `perform` that touches the disk or a program still goes through `run_blocking` from there |
 | parsing one line or one tail larger than Q41 | the blocking pool, through `run_blocking`. An agent's line may be as large as N21, and parsing it on an async task would hold a runtime worker that long. Parsing a session-file tail belongs to the lane's read, not to the owner's fold |
 | a wait the kernel offers only as a blocking call (the exit notices of M4, a terminal's read in a keeper) | a dedicated thread, on a named list with its reason |
@@ -83,6 +84,7 @@ entry in the app process: the kernel's exit-notice queue.
 
 | Class | Bound at once | Deadline |
 |---|---|---|
+| a fetch: each operation is a class of its own | 2 | the operation's `DEADLINE`, counted from the ask, so waiting for a slot spends it |
 | Git | Q4 | Q5 |
 | a session-file or vault read | Q50 | per read, by size cap (N16) |
 | starting a program and waiting for it | per caller | each call names one; there is no default |
@@ -90,9 +92,9 @@ entry in the app process: the kernel's exit-notice queue.
 A bound per class means a burst of one kind cannot starve another: fifty dirty worktrees do not
 delay a vault read.
 
-**When a class is full.** Work past the bound waits in that class's own short queue. When the queue
-is full too, nothing is queued further: a fetch is refused with `busy`, and a lane's read is skipped,
-counted and shown as an age ([events.md](events.md), section 7; [failure-modes.md](failure-modes.md)
+**When a class is full.** Work past the bound waits in that class's own short queue. A fetch waits
+there no longer than its own deadline and is then told `deadline-passed`, so its queue is bounded by
+time and needs no `busy`. A lane's read is skipped, counted and shown as an age ([events.md](events.md), section 7; [failure-modes.md](failure-modes.md)
 5.3). An act is never queued behind a full class: it is refused with `busy` before its log line.
 
 **A slot is free when the work returns, not when its deadline passes.** A program can be ended at
@@ -100,8 +102,10 @@ its deadline, so its slot comes back. A file read cannot: a vault in a network o
 hold a thread as long as it likes, and opening without blocking (`session_files/tail.rs:41-51`) does
 not bound a read of a regular file. So the caller gets `deadline-passed` (class `not-now`) at the deadline, and the slot
 stays taken until the work returns. If slots were handed back at the deadline the bound would be
-untrue and threads would pile up. A class with every slot held answers `busy`, is counted, and
-Settings shows it. A dead mount then costs one class its reads and nothing else.
+untrue and threads would pile up. With both slots of a fetch held, each later ask of that operation
+is told at its deadline. A dead mount then costs one operation its answers and two threads, and
+nothing else: with 600 asks of a reader that never returns, two threads are held; without slots, all
+512 of the pool were.
 
 ## 3. Why
 

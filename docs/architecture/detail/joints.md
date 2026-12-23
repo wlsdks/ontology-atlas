@@ -161,14 +161,14 @@ written but not shown, or still to be built, and the slice that closes it.
 - **Against an older build.** The same build.
 - **Linux and Windows.** A `pidfd` per tracked process on Linux, closed with the lease (run). On
   Windows a process handle opened for waiting, released with the lease (documentation only, not
-  run); with no process source there nothing is tracked (S05).
+  run); with no process source there nothing is tracked (S05b).
 - **Seam tests.**
   - One shape: pass. A lease: holder, topics, freshness.
   - One word: pass. Lease, lane, exit notice.
   - One way: pass. The lease table in `actor-kit`; only a lane calls a source.
   - One failure form: pass. A gap with its reason.
   - One test style: gap. Counting is shown on macOS and Linux, and differs there: a descriptor count
-    on Linux, a count of registrations at the port on macOS. Windows has none until S05 gives it a
+    on Linux, a count of registrations at the port on macOS. Windows has none until S05b gives it a
     source. The lease's expiry (Q6) and renewal were not run (S06).
   - No visible joint: gap. One renewal per visible screen (R-PAGE-14) is a page test (S06).
 
@@ -409,7 +409,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One way: pass. The clock port; the lint refuses any other clock read (I17).
   - One failure form: pass. None.
   - One test style: gap. A test that owns all three readings is written as a rule and not yet as a
-    test (S05).
+    test (S09).
   - No visible joint: gap on Windows. An age after a sleep being the age it had before holds on macOS
     and Linux and is the thing A18 puts at risk.
 

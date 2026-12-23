@@ -229,8 +229,8 @@ switch (reply.kind) {
 | **C. Resolve with a tagged value** (chosen) | ++ a `switch` without the failed arm does not compile; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
 | **D. Two calls**: one for the value, one for "what went wrong last" | −− a race between the two | + | − | − | − |
 
-**Until S05** a rejection is only a code, so `call` passes on the value or the rejection as the wire
-gives it; the failure object arrives with S05 for reads and S10 for acts, and `call` returns a
+**Until S28** a rejection is only a code, so `call` passes on the value or the rejection as the wire
+gives it; the failure object arrives with S28 for reads and S10 for acts, and `call` returns a
 `Reply` from then on.
 
 **Switch condition.** None foreseen: B is strictly weaker under TypeScript's typing of `catch`.

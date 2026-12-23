@@ -310,8 +310,11 @@ handler (`src-tauri/src/transports/page.rs`) asks the catalogue of typed
 operations first (`Catalogue::dispatch` in `act-door`, over the traits of
 `atlas-contract`); a name the catalogue does not hold goes on, unread, to the
 list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
-stood before it. A query is answered on the calling thread, a fetch on the
-blocking pool, and a panic in either fails that one call. The page receives the
+stood before it. A query is answered on the calling thread. A fetch runs on the
+blocking pool in one of two slots its operation has to itself, and answers
+`deadline-passed` at the deadline it declares, which covers every read under it;
+a read that never returns therefore costs two threads and no other operation. A
+panic in either fails that one call. The page receives the
 value alone, or the failure's code as the rejection, as a command sends them.
 The handler builds the catalogue on the first call, the first moment it holds
 the app. The root (`register_operations` in `lib.rs`) names each family, so the
@@ -320,7 +323,9 @@ transport names none. The catalogue holds the twelve reads of Running
 operation); every other name is still answered by the list, and no name is on
 both: a command leaves the list in the commit that adds its operation. When a
 call fails, the transport writes one line to the app log with the operation's
-name and the failure's code, never what was sent (design:
+name and the failure's code, never what was sent, and stays quiet about that code
+until the operation answers again. A development build also logs how long each
+fetch took (design:
 `docs/architecture/acts.md`, section 2).
 
 The page asks the catalogue through one function,
@@ -328,7 +333,7 @@ The page asks the catalogue through one function,
 files written from the Rust operations into `src/shared/contract/` and
 committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
 from `atlas-contract`, whose `page_types` walks each operation's types in test
-builds only. A test fails while a file and its types differ, or while the page's
+builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
 list and the catalogue name different operations, so a renamed Rust field fails
 there and then in the page's typecheck. No line of either file is written by hand.
 
