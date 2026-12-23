@@ -89,6 +89,9 @@ last in its group with the day it was checked, and counts as settled; a review m
 deleted does not count. A concept whose code moved and whose document was checked since, without a commit,
 says it leaves the list once the document is committed.
 
+A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
+menu.
+
 When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
 kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
 never marks the concept that has just come into the first one's place. A group settled in part or whole

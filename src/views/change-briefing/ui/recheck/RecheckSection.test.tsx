@@ -88,6 +88,30 @@ describe('Recheck', () => {
     expect(within(screen.getByTestId('recheck-pane')).getByRole('heading')).toHaveTextContent('Concept 8');
   });
 
+  it('leaves every group as the person left it when they come back, the folded first one too', () => {
+    const recheck = buildRecheck({ locale: 'en', nodes: [...nodes as never[], ...Array.from({ length: 7 }, (_, at) => ({ id: `capability:c${at}`, title: `Concept ${at}`, kind: 'capability', projectIds: [], evidenceIds: [`capabilities/c${at}`] }))] as never, reviewRows: [],
+      stalePaths: new Map([
+        ['capability:refund', { path: 'src/refund.ts', gone: false, commit: 'a'.repeat(40), changedAt: '2026-12-16T05:02:00Z' }],
+        ...Array.from({ length: 7 }, (_, at) => [`capability:c${at}`, { path: `src/c${at}.ts`, gone: false, commit: 'b'.repeat(40), changedAt: '2026-12-15T05:02:00Z' }] as const),
+      ]) });
+    const causes = new Map(['a', 'b'].map((commit) => [commit.repeat(40), { subject: `feat: ${commit}`, committedAt: '2026-12-16T05:02:00Z' }]));
+    const page = view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', {}) }));
+    const headers = () => screen.getAllByTestId('recheck-group').map((group) => within(group).getAllByRole('button')[0]!);
+    const open = () => headers().map((header) => header.getAttribute('aria-expanded'));
+    const first = render(page);
+    expect(open()).toEqual(['true', 'false']);
+    fireEvent.click(headers()[1]!);
+    fireEvent.click(screen.getByRole('button', { name: /1 more/ }));
+    first.unmount();
+    const second = render(page);
+    expect(open()).toEqual(['true', 'true']);
+    expect(screen.queryByRole('button', { name: /1 more/ })).toBeNull();
+    fireEvent.click(headers()[0]!);
+    second.unmount();
+    render(page);
+    expect(open()).toEqual(['false', 'true']);
+  });
+
   it('says the commits behind the changes could not be read', () => {
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(sample, { causesUnread: true })));
     expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
