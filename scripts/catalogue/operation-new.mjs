@@ -366,6 +366,7 @@ export function nextSteps(made, ask) {
     `src/: ask with \`call('${ask.name}', …)\` of @/shared/lib/atlas-client/call where \`invoke('${ask.name}', …)\` stands, and take its types from ${CONTRACT}/. Delete those the page wrote by hand; those an older test generates into a \`*-protocol.ts\`, take off that test.`,
     `${MAIN_THREAD}: delete the row of \`${ask.name}\`, as an operation names no thread.`,
     'ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write takes the command off the lists that only shrink.',
+    'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
     `${operation.path}: the fields it takes, what it answers${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''} and its body.${ask.kind === 'fetch' ? ' `subject` names what may hang alone, as one repository can: without one, delete it with its field.' : ''} A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,

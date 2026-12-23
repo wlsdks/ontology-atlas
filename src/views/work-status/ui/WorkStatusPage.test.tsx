@@ -10,7 +10,8 @@ const env = vi.hoisted(() => ({
   gone: [] as Array<{ projectSlug: string; rootPath: string }>,
   /** The folder the page last asked to read. */
   root: undefined as string | null | undefined,
-  stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
+  status: 'git-missing',
+  stage: null as { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean } | null,
   /** The page's one read has not ended in time. */
   isLate: false,
   /** What reads the agents ended, with a board still held. */
@@ -52,11 +53,11 @@ vi.mock('../model/use-work-status', () => ({
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
     if (env.heldAtMs !== null) return { snapshot: { status: 'ready', root, repository: 'shop', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, whole: true, worktrees: [] }, failure: env.isStopped ? 'stopped' : 'late', readAtMs: env.heldAtMs };
     if (env.isLate) return { snapshot: null, failure: 'late', readAtMs: 0 };
-    return { snapshot: root === null ? null : { status: 'git-missing', root }, failure: null, readAtMs: null };
+    return { snapshot: root === null ? null : { status: env.status, root }, failure: null, readAtMs: null };
   },
 }));
 vi.mock('./WorkshopPreviewStage', () => ({
-  WorkshopPreviewStage: (props: { goneProject: string | null; ungrantedRoot?: string }) => {
+  WorkshopPreviewStage: (props: { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean }) => {
     env.stage = props;
     return <div data-testid="stage" />;
   },
@@ -69,7 +70,7 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null, isLate: false, isStopped: false, heldAtMs: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -114,6 +115,13 @@ describe('Monitor and the connected code folder', () => {
     Object.assign(env, { bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }], gone: [] });
     act(() => { lookAtGitAgain(); });
     await waitFor(() => expect(env.root).toBe('/work/shop'));
+  });
+
+  it.each([['ungranted', false], ['ungranted-newer', true]] as const)('asks for the folder when its read is %s', async (status, newerGrants) => {
+    Object.assign(env, { status, bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    expect(await screen.findByTestId('stage')).toBeInTheDocument();
+    expect(env.stage).toMatchObject({ ungrantedRoot: '/work/shop', newerGrants });
   });
 
   it("still reads the open folder's own repository where nothing was ever connected", async () => {

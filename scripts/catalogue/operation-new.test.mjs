@@ -187,6 +187,7 @@ describe('what the scaffold refuses', () => {
     assert.ok(at('generate_handler!') > 0);
     assert.ok(at('generate_handler!') < at("call('read_shelf_text', …)"));
     assert.ok(at("call('read_shelf_text', …)") < at('ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write'));
+    assert.ok(at('pnpm typecheck') > at('ATLAS_LOWER_LISTS=1'), 'a page file that still imports the old type is found');
     assert.equal(nextSteps(plan(ASK, root), ASK).includes('generate_handler'), false);
     assert.match(nextSteps(plan(ASK, root), ASK), /`subject` names/);
     const query = { ...ASK, kind: 'query' };

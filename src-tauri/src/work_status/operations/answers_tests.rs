@@ -535,6 +535,10 @@ fn the_field_fits_the_size_it_is_sent_and_its_dots_have_names_and_lights() {
     let ask = |name: &str, more: Value| reads.about(folder.path(), name, &more);
     let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
     let field = ask("work_status_field", size);
+    if cfg!(windows) {
+        assert_eq!(field, Value::Null);
+        return;
+    }
     assert_eq!(field["files"], 1, "{field}");
     let plate = &field["folders"][0];
     assert_eq!((&plate["w"], &plate["h"]), (&json!(636.0), &json!(196.0)));
@@ -568,9 +572,11 @@ fn no_read_answers_for_a_folder_nobody_granted() {
     let ask = |name: &str, more: &Value| reads.about(folder.path(), name, more);
     start_no_program();
     let size = json!({ "worktreeIds": ["main"], "width": 640, "height": 200 });
-    let generation = ask("work_status_field", &size)["generation"].clone();
+    let field = ask("work_status_field", &size);
+    let generation = field["generation"].as_u64().unwrap_or_default();
     let null = || Value::Null;
     let on_mac = |answers: bool| answers || cfg!(target_os = "macos");
+    let off_windows = cfg!(not(windows));
     for (name, more, refused, is_answered_here) in [
         ("work_status_read", json!({}), unread("ungranted"), true),
         ("work_status_fingerprint", json!({}), null(), true),
@@ -595,18 +601,18 @@ fn no_read_answers_for_a_folder_nobody_granted() {
             on_mac(false),
         ),
         ("work_status_load", json!({}), null(), true),
-        ("work_status_field", size, null(), true),
+        ("work_status_field", size, null(), off_windows),
         (
             "work_status_field_names",
             json!({ "generation": generation, "dot": 0 }),
             null(),
-            true,
+            off_windows,
         ),
         (
             "work_status_field_lights",
             json!({ "generation": generation }),
             null(),
-            true,
+            off_windows,
         ),
     ] {
         assert_eq!(

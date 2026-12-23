@@ -51,6 +51,7 @@
     "keptChanging": "복사하는 동안 파일이 계속 바뀌었어요",
     "copyDamaged": "보관한 사본이 없거나 손상되었어요",
     "notGranted": "이 폴더는 더 이상 Atlas에서 열려 있지 않아요",
+    "newerStore": "더 새 Atlas가 이 폴더의 되돌리기 저장소를 써서 이 Atlas는 그대로 두었어요",
     "fileNotWritten": "폴더의 파일을 쓸 수 없었어요",
     "storeUnavailable": "앱 데이터 폴더에 되돌리기 저장소를 쓸 수 없었어요"
   }

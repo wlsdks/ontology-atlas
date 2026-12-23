@@ -24,6 +24,7 @@ use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
 use super::unread::Unread;
+use crate::vault::grants::SourceRefusal;
 use kept_listing::Listing;
 use known_heads::{KnownHeads, Wanted};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
@@ -248,7 +249,7 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     };
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"], budget).map_err(refused)?;
     let root = crate::canonical_source_root(toplevel.trim())
-        .map_err(|_| Halt::Refused(Unread::Ungranted))?;
+        .map_err(|refusal| Halt::Refused(SourceRefusal::of(refusal).into()))?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],

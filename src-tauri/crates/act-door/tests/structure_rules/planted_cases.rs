@@ -420,6 +420,19 @@ fn a_type_with_the_name_of_an_inputs_part_is_left_as_it_is() {
 }
 
 #[test]
+fn a_modules_own_type_hides_one_a_star_brings() {
+    let closed = format!("{CLOSED} pub struct Row {{ at: u32 }}");
+    let open = "#[derive(Deserialize)] pub struct Row { at: u32 }";
+    let own = |row: &str, desks: &str| {
+        let input = asking(&format!("{CLOSED} struct A {{ rows: Vec<Row> }} {row}"));
+        let more = [("ontology_atlas::desk", desks)];
+        found(LISTED, &format!("use crate::desk::*;{input}"), &more)
+    };
+    only(&own(open, &closed), "[T6] `Row` of `");
+    assert_eq!(own(&closed, open), Vec::<String>::new());
+}
+
+#[test]
 fn an_input_has_no_field_that_says_who_calls() {
     for field in ["caller: u32", "#[serde(rename = \"caller\")] by: u32"] {
         let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));

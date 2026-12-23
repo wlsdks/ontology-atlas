@@ -206,7 +206,7 @@ make the common case cheap.
 | Needs | S04 (`app-files.toml` and its inventory test), S25 (T22), S28 (it changes `llm_audit.rs`, and its pattern moves the page's readers of the last group) |
 | Keeps | every file this build wrote reads as before, one with no format field as format 1; every grant, every undo |
 | Fails today | T22 over a committed file of format +1 of each line: (1) a newer `granted-vault-roots.json` reads as empty, and the next grant writes a list without the person's folders; (2) an `index.txt` line of a shape this build does not know is dropped, and the next sweep that drops a copy deletes every older pack, the copies those lines named with them (`agent-undo/src/content_store.rs:67-77,303-316`); (3) a newer `open-turn.json` reads as no mark and is overwritten (`cut_short_turn.rs:46-48`); (4) a map analysis line of `v: 2` is skipped with no count (`map-analysis-record/src/line.rs:81`). Each passes after |
-| Rollback | revert. A `format` field this slice adds is an unknown key to the older build, which must read past it: a file whose older reader refuses that (the two grant lists, bare arrays today) keeps its bytes and is told from a newer one by its shape |
+| Rollback | revert. A `format` field this slice adds is an unknown key to the older build, which must read past it: a file whose older reader refuses that (the two grant lists, bare arrays today) keeps its bytes and a newer one is told by its `format`, which only an object can state |
 | Deletes | the paths that overwrite, drop or delete what this build could not read, and the S29 list of `NO_CASE_YET` |
 | On Linux, Windows | the same on all three; the suite runs on each runner |
 | Size | M |
@@ -214,11 +214,11 @@ make the common case cheap.
 | In order | What an older build does with a newer file today | What must hold |
 |---|---|---|
 | `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`vault/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
-| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index with one line this build cannot read is not swept: no line and no pack goes |
-| `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived and lives under its format number |
+| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index whose first line is `format N` with a larger N, the rule for every later format of it, is not swept: no line and no pack goes; nor is one that could not be read. A line a crash cut short is passed over |
+| `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived, and a later format lives under its number |
 | `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
 | `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
-| `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: the pair lives under its format number |
+| `public-pr-copies/copies.json`, `lock` | reads as unavailable and is kept; Clear writes over it (`prs/cache/confined.rs:129-131,174-181`) | derived: a later format's pair lives under its number |
 | `models/bge-m3/manifest.json`, `download/open-run.json` | another manifest reads as a mismatch and the next prepare replaces the model (`llm/embed/builtin.rs:288-293`); a run marker that does not parse is deleted, and its transfer line is never closed (`builtin/download.rs:246-257`) | the model's folder is named by its format, so two builds keep two; an unread marker stays, and its transfer reads as not closed |
 | `bin/<program>`, `<program>.version` | a newer copy is kept; one whose version does not parse is replaced (`agent_setup/stable_copy.rs:28-39`) | a version this build cannot read is kept too |
 | `.atlas-signed-in-here`; the source briefing's `llm-audit.jsonl` | kept: only its presence is read; only appended to | the same, with a test; the log as S28 leaves the vault's |
@@ -651,6 +651,31 @@ pass the door (S10).
     `weakened-checks.mjs` about `#[expect(`: part 3b did. After its review: R2 counts 400 types, not
     348, found by what crosses to Rust and not by a file's name; the shell commands are named on a
     list; R11 counts no mutual pairs, because a new edge fails already.
+- 2026-12-24: S29 is built in two parts. Part 1 holds every row of its table down to `bin/` and
+  `.atlas-signed-in-here`; its "today" column is what an older build did before it. Part 2, after
+  S28, holds the source briefing's `llm-audit.jsonl` and the last two rows, which stay in
+  `NO_CASE_YET`. Three choices the table left open:
+  - Improve's four files name each other, so one of them written by a newer Atlas keeps the
+    repository's whole folder until the person deletes the history or takes the folder off the
+    list. Delete then removes that repository's folder whole, dismissals included.
+  - The undo scan, the pull request copies and the built-in model keep their places as format 1. A
+    build before this slice empties `models/bge-m3` of names it does not know, so a later model's
+    folder stands beside it, never inside it.
+  - The 30-day removal of Q53 for the undo scan, the pull request copies, the model and the last
+    places is `format_folders.rs` in `confined-files`. The derived index keeps its own, which
+    takes each index's writer lock (`vault-index/src/formats.rs`).
+- 2026-12-24: the review of S29 part 1 found that a read that failed was taken for an absent file
+  and written over. `read_stored` and `replace_stored` (`confined-files/src/stored_record.rs`) now
+  hold the rule for every whole-file record of app data the slice owns: a failed read gives nothing
+  to save with. The grant lists are saved as a change to the file, never from memory, and an
+  `index.txt` is a newer Atlas's only by a first line `format N`, not by any line that does not
+  parse, which stopped every sweep after one crash.
+- 2026-12-24: two faults older than S29 go to its part 2, as they need their own tests. A folder
+  chosen in this launch stays in `granted-vault-roots.json` when it is taken off the list, so the
+  next launch grants it again; the removal must reach the file while the grant of the running
+  launch stays (`vault/index.rs`, `forget_folder`). A folder taken off the list and chosen again
+  during one agent turn loses that turn's undo when the turn ends (`agent-undo`,
+  `forget_when_closed`).
 - 2026-12-24: S05c, as built.
   - A lane is also its owner: `Lane` keeps the last reading and says how it is known. The sketch's
     separate `Owner`, `Facts` and `Moment` had nothing to do for a table that each reading replaces

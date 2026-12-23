@@ -4,8 +4,8 @@
 //! grants, because the page's web storage may not reach the disk before Cmd+Q, which runs no page
 //! code. A build of another format keeps its own folder beside this one, so neither replaces the
 //! other's places; `<app data>/last-places.json`, where builds before format folders kept them, is
-//! read while this build has none and never written. A folder no build opened for 30 days goes
-//! (Q53). A write goes through the blocking pool and a temporary file plus rename, so the exit
+//! read while this build has none, never written and never removed. Another format's folder no build
+//! opened for 30 days goes (`confined_files::prune_other_formats`). A write goes through the blocking pool and a temporary file plus rename, so the exit
 //! drain finishes one in flight.
 //!
 //! A record holds only what the page sent back from its own address and cameras: map address
@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -28,8 +28,6 @@ use crate::vault::scope::canonical_root;
 const VERSION: u32 = 1;
 const FILE_NAME: &str = "last-places.json";
 const FORMATS_FOLDER: &str = "last-places";
-/// Another build's places go once no build opened them for this long (Q53).
-const OTHER_FORMAT_UNOPENED_AFTER: Duration = Duration::from_hours(720);
 /// A record above this many bytes drops its expanded parents (`open`) first, and is refused if it
 /// is still above it.
 const RECORD_MAX_BYTES: usize = 8_000;
@@ -177,9 +175,7 @@ static STORE: OnceLock<PathBuf> = OnceLock::new();
 /// build's own file is beside it. Set once at launch, which counts as opening this build's places
 /// and removes what other builds left unopened.
 pub(crate) fn initialize(path: PathBuf) {
-    let store = PlacesStore::at(path.clone());
-    store.mark_opened();
-    store.prune_other_formats(SystemTime::now());
+    PlacesStore::at(path.clone()).note_opened(SystemTime::now());
     let _ = STORE.set(path);
 }
 
@@ -217,46 +213,11 @@ impl PlacesStore {
         &self.path
     }
 
-    fn formats_folder(&self) -> Option<&Path> {
-        self.path.parent()?.parent()
-    }
-
-    fn mark_opened(&self) {
-        if let Ok(file) = std::fs::File::options().write(true).open(&self.path) {
-            let _ = file.set_modified(SystemTime::now());
-        }
-    }
-
-    /// Removes each other format's folder, and the file builds before format folders kept, that no
-    /// build opened for `OTHER_FORMAT_UNOPENED_AFTER`. A folder holding anything but its records
-    /// file is left as it is.
-    pub(crate) fn prune_other_formats(&self, now: SystemTime) {
-        let unopened = |file: &Path| {
-            std::fs::symlink_metadata(file)
-                .and_then(|meta| meta.modified())
-                .ok()
-                .and_then(|opened| now.duration_since(opened).ok())
-                .is_some_and(|age| age > OTHER_FORMAT_UNOPENED_AFTER)
-        };
-        if let Some(earlier) = &self.earlier
-            && unopened(earlier)
-        {
-            let _ = std::fs::remove_file(earlier);
-        }
-        let own = self.path.parent();
-        let Some(Ok(entries)) = self.formats_folder().map(std::fs::read_dir) else {
-            return;
-        };
-        for folder in entries.flatten().map(|entry| entry.path()) {
-            if Some(folder.as_path()) == own {
-                continue;
-            }
-            let holds_only_records = std::fs::read_dir(&folder)
-                .is_ok_and(|inside| inside.flatten().all(|entry| entry.file_name() == FILE_NAME));
-            if holds_only_records && unopened(&folder.join(FILE_NAME)) {
-                let _ = std::fs::remove_file(folder.join(FILE_NAME));
-                let _ = std::fs::remove_dir(&folder);
-            }
+    /// Dates this build's places as opened, and removes those another format's build left unopened.
+    fn note_opened(&self, now: SystemTime) {
+        ::confined_files::mark_opened(&self.path, now);
+        if let Some(formats) = self.path.parent().and_then(Path::parent) {
+            ::confined_files::prune_other_formats(formats, VERSION, &[FILE_NAME], now);
         }
     }
 

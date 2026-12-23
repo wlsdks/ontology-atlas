@@ -1,6 +1,7 @@
 //! The store's shape, retention (criterion 7) and rebuild (criterion 8).
 
 use super::*;
+use ::confined_files::fault_points::{Fault, FaultRun};
 
 #[cfg(unix)]
 #[test]
@@ -10,7 +11,7 @@ fn settings_are_private_and_each_repository_folder_is_0700() {
     world.session(&id(1), T0 - 2 * HOUR_MS);
     let runtime = world.runtime();
     actions::notice_shown(&runtime, &world.repo).expect("notice");
-    actions::check_now(&runtime, &world.repo);
+    actions::check_now(&runtime, &world.repo).expect("asked");
     runtime.run_pending();
     let mode = |path: &Path| std::fs::metadata(path).expect("meta").permissions().mode() & 0o777;
     let store = world.data.join(FOLDER);
@@ -43,7 +44,7 @@ fn rows_outlive_their_session_file_for_the_chosen_retention_only() {
     std::fs::remove_file(&deleted).expect("Claude Code deletes a session");
     world.clock.advance(31 * DAY);
     check(&world, &runtime);
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(ledger.sessions.len(), 2, "120 days by default keeps it");
     assert_eq!(ledger.sessions.iter().filter(|row| row.gone).count(), 1);
 
@@ -144,7 +145,7 @@ fn busy_session(id: &str, offset_s: u32) -> String {
 }
 
 fn figure_of(world: &World, n: u32, kind: Kind) -> Option<f64> {
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     ledger
         .sessions
         .iter()
@@ -214,7 +215,7 @@ fn a_row_from_before_the_two_kinds_is_read_once_more() {
     check(&world, &runtime);
     // The ledger as a check before this change left it: no waiting figure, no long commands.
     let store = world.store();
-    let mut ledger = store.ledger(&world.key());
+    let mut ledger = store.ledger(&world.key()).expect("read");
     for row in &mut ledger.sessions {
         row.figures
             .retain(|figure| !matches!(figure.kind, Kind::WaitTurns | Kind::Overlap));
@@ -222,7 +223,7 @@ fn a_row_from_before_the_two_kinds_is_read_once_more() {
         row.wait_rule = 0;
     }
     store
-        .save_ledger(&world.key(), &ledger)
+        .save_ledger(&world.key(), &mut ledger)
         .expect("old ledger");
 
     let opened = |world: &World, from: usize| {
@@ -238,7 +239,7 @@ fn a_row_from_before_the_two_kinds_is_read_once_more() {
     assert_eq!(opened(&world, before), 2, "the old row is read again");
     assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
     assert!(
-        world.store().ledger(&world.key()).sessions[0]
+        world.store().ledger(&world.key()).expect("read").sessions[0]
             .long_commands
             .is_some()
     );
@@ -265,7 +266,7 @@ fn a_row_counted_under_the_earlier_waiting_rule_is_counted_again_once() {
     check(&world, &runtime);
     // The row as the rule before `WAIT_RULE` left it: reruns only, and no rule recorded.
     let store = world.store();
-    let mut ledger = store.ledger(&world.key());
+    let mut ledger = store.ledger(&world.key()).expect("read");
     for row in &mut ledger.sessions {
         for figure in &mut row.figures {
             if figure.kind == Kind::WaitTurns {
@@ -276,14 +277,14 @@ fn a_row_counted_under_the_earlier_waiting_rule_is_counted_again_once() {
         row.wait_rule = 0;
     }
     store
-        .save_ledger(&world.key(), &ledger)
+        .save_ledger(&world.key(), &mut ledger)
         .expect("earlier ledger");
 
     world.clock.advance(MINUTE_MS);
     check(&world, &runtime);
     assert_eq!(figure_of(&world, 1, Kind::WaitTurns), Some(11.0));
     assert_eq!(
-        world.store().ledger(&world.key()).sessions[0].wait_rule,
+        world.store().ledger(&world.key()).expect("read").sessions[0].wait_rule,
         WAIT_RULE
     );
 }
@@ -364,13 +365,13 @@ fn not_now_returns_at_half_again_and_a_second_holds_it_to_four_percent() {
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     check(&world, &runtime);
     actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::NotNow).expect("not now");
-    let dismissed = world.store().dismissed(&world.key());
-    assert!((dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
+    let dismissed = world.store().dismissed(&world.key()).expect("read");
+    assert!((dismissed.dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
     assert_eq!(world.state().badge_count, 0);
     actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::NotNow).expect("again");
-    let dismissed = world.store().dismissed(&world.key());
-    assert_eq!(dismissed.len(), 1);
-    assert!((dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
+    let dismissed = world.store().dismissed(&world.key()).expect("read");
+    assert_eq!(dismissed.dismissed.len(), 1);
+    assert!((dismissed.dismissed[0].bar.expect("bar") - 0.075).abs() < 1e-9);
     actions::dismiss(&runtime, &world.repo, Kind::BigOutput, DismissMode::Never).expect("never");
     assert_eq!(world.state().read.dismissed[0].bar, None);
     actions::restore(&runtime, &world.repo, Kind::BigOutput).expect("restore");
@@ -380,8 +381,10 @@ fn not_now_returns_at_half_again_and_a_second_holds_it_to_four_percent() {
         world
             .store()
             .dismissed(&world.key())
-            .into_iter()
-            .find(|entry: &Dismissed| entry.kind == kind)
+            .expect("read")
+            .dismissed
+            .iter()
+            .find(|entry: &&Dismissed| entry.kind == kind)
             .and_then(|entry| entry.bar)
     };
     actions::dismiss(&runtime, &world.repo, Kind::LongCall, DismissMode::NotNow)
@@ -400,10 +403,15 @@ fn a_folder_leaving_the_list_forgets_its_repositories_only() {
     let other = world.base.join("other");
     std::fs::create_dir_all(&other).expect("other");
     actions::notice_shown(&runtime, &other).expect("other notice");
-    let forgotten = world.store().forget(&world.repo.join("docs").join("vault"));
-    assert_eq!(forgotten, vec![world.key()]);
-    assert!(world.store().state(&world.key()).is_none());
-    assert!(world.store().state(&repo_key(&other)).is_some());
+    super::super::forget_with(&runtime, &world.repo.join("docs").join("vault")).expect("forget");
+    assert!(world.store().state(&world.key()).expect("read").is_none());
+    assert!(
+        world
+            .store()
+            .state(&repo_key(&other))
+            .expect("read")
+            .is_some()
+    );
 }
 
 const NEWER_SETTINGS: &[u8] =
@@ -418,7 +426,7 @@ fn a_newer_settings_file_is_kept_as_it_is() {
     std::fs::write(&path, NEWER_SETTINGS).expect("newer settings");
     let runtime = world.runtime();
     actions::notice_shown(&runtime, &world.repo).expect("the notice is recorded");
-    assert!(!actions::check_now(&runtime, &world.repo));
+    assert!(!actions::check_now(&runtime, &world.repo).expect("asked"));
     world.clock.set(T0 + 5 * MINUTE_MS);
     assert!(runtime.look().is_empty());
     assert!(runtime.run_pending().is_empty());
@@ -546,7 +554,7 @@ fn a_notice_an_earlier_build_showed_is_the_consent() {
     assert!(actions::settings(&runtime).enabled);
     assert_ne!(world.state().status.kind, Status::Off);
     assert!(
-        actions::check_now(&runtime, &world.repo),
+        actions::check_now(&runtime, &world.repo).expect("asked"),
         "what shows on runs"
     );
     runtime.run_pending();
@@ -565,20 +573,22 @@ fn a_consent_that_could_not_be_written_shows_off_and_the_next_notice_writes_it()
     world.session(&id(1), T0 - 2 * HOUR_MS);
     let runtime = world.runtime();
     let path = world.data.join(FOLDER).join("settings.json");
-    std::fs::create_dir_all(&path).expect("a folder where the settings go");
-    let shown = || view::build(&runtime.store, &world.repo, true);
+    std::fs::create_dir_all(world.data.join(FOLDER)).expect("store");
+    let full = FaultRun::under(&world.data.join(FOLDER), 0, Fault::Fails);
+    let shown = || view::build(&runtime.store, &world.repo, true).expect("state read");
 
     assert!(actions::notice_shown(&runtime, &world.repo).is_err());
     assert_eq!(shown().status.kind, Status::Off);
     assert_eq!(shown().status.off_reason, Some(OffReason::ConsentNotSaved));
     assert!(!shown().notice_shown, "the notice shows again");
     assert!(!actions::settings(&runtime).enabled);
-    assert!(!actions::check_now(&runtime, &world.repo));
+    assert!(!actions::check_now(&runtime, &world.repo).expect("asked"));
 
-    std::fs::remove_dir(&path).expect("the settings can be written again");
+    drop(full);
+    assert!(!path.exists());
     actions::notice_shown(&runtime, &world.repo).expect("the next notice");
     assert_eq!(shown().status.off_reason, None);
-    assert!(actions::check_now(&runtime, &world.repo));
+    assert!(actions::check_now(&runtime, &world.repo).expect("asked"));
     runtime.run_pending();
     assert_eq!(world.rows(), 1);
 }
@@ -607,7 +617,7 @@ fn damaged_settings_never_read_as_the_notices_consent() {
     off(&world);
     actions::notice_shown(&runtime, &world.repo).expect("another notice");
     off(&world);
-    assert!(!actions::check_now(&runtime, &world.repo));
+    assert!(!actions::check_now(&runtime, &world.repo).expect("asked"));
     let written: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).expect("settings")).expect("json");
     assert_eq!(written["enabled"], false);

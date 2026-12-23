@@ -85,6 +85,7 @@ impl<'a> Source<'a> {
     /// The type `path` leads to from `module`, through the modules that pass it on.
     fn type_named(&self, module: &str, path: &[String]) -> Option<&Input<'a>> {
         let mut waiting = self.names.get(module)?.meanings(path);
+        waiting.reverse(); // the last is taken first, and a module's own type hides one a * brings
         let mut seen = BTreeSet::new();
         while let Some(full) = waiting.pop() {
             if let Some(input) = self.inputs.get(&full) {

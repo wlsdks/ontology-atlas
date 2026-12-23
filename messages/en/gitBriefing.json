@@ -189,6 +189,7 @@
   "startTitle": "See merged changes by concept",
   "startBody": "Connect your code folder to see what merged, when, and which concepts on the map it touched.",
   "startUngrantedBody": "Choose {name} once on this computer and it draws here every time after.",
+  "startUngrantedNewerBody": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose {name} to read it until you quit Atlas.",
   "chooseNamed": "Choose {name}",
   "untrackedTitle": "This project has no Git history yet",
   "untrackedBody": "Start Git in {name} and every merge gathers here: what changed and which concepts on the map it touched. On a public GitHub repository you can also load pull request descriptions when you ask.",
