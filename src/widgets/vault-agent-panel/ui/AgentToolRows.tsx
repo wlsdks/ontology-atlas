@@ -35,7 +35,8 @@ export function AgentToolRows({
           title={row.sentChars > 0 ? t('toolRow.sentTitle', { chars: row.sentChars }) : undefined}
           running={row.outcome === 'running'}
           working={row.outcome === 'running'}
-          broke={row.outcome === 'failed' || row.outcome === 'cancelled'}
+          broke={row.outcome === 'failed'}
+          stopped={row.outcome === 'cancelled'}
           outcomeTestId="agent-tool-outcome"
           label={row.labelKey ? tChat(`tool.${row.labelKey}`) : row.rawLabel}
           repeat={

@@ -53,7 +53,7 @@ export function useUnverifiedDockProps({ rootPath, runtime, runtimes, onRuntimeC
     sessionEnabled,
     resumeLatest: true,
     resumeFirst,
-    openingRequest: request ? { text: request.text, nonce: request.nonce } : null,
+    openingRequest: request ? { text: request.text, shown: request.shown, nonce: request.nonce } : null,
     turnReadOnly: writingTurn,
     turnOutlivesScreen: outlivesScreen,
     ...answerTurns.reportsOf(keepKey),
@@ -75,7 +75,7 @@ export function useUnverifiedConversation(rootPath: string | null) {
   const folder = useMemo(() => ({ id: folderId, name: folderName }), [folderId, folderName]);
 
   /** Sends a request of the docking screen itself; an answer goes through `answerTurns.send`. */
-  const ask = useCallback((text: string): number => (rootPath === null ? 0 : conversationRequests.ask(rootPath, text).nonce), [rootPath]);
+  const ask = useCallback((text: string, shown: string): number => (rootPath === null ? 0 : conversationRequests.ask(rootPath, text, shown).nonce), [rootPath]);
   /** Takes back a request that has not started, so it never sends. */
   const withdraw = useCallback((nonce: number) => {
     keptPanels.settleRequest(nonce);

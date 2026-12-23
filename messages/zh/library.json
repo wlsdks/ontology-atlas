@@ -462,7 +462,6 @@
     "newPageSameTitle": "已有同名页面：<open>{path}</open>",
     "newPageOpen": "打开页面",
     "newPageFailed": "无法创建页面。请确认文件夹可写入。",
-    "askNextDone": "从下一个页面起，每次写入前都会请求许可。可在设置 › 本体文件夹中改回。",
     "undo": "撤销",
     "undone": "已移除 {page}。",
     "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",

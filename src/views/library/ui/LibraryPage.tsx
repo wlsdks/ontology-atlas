@@ -21,7 +21,6 @@ import { useDocumentEditing } from "@/widgets/docs-vault";
 import { LibraryWorkActivityStrip } from "@/widgets/library-work-activity";
 import { LibraryImportDialog } from "@/widgets/library-import";
 import {
-  writeWikiWriteMode,
   type LibraryIndexSegment,
 } from "@/shared/lib/preferences/library-preferences";
 import type { LibrarySearch } from "@/shared/lib/navigation/screen-searches";
@@ -388,10 +387,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           fileAnswerNote={fileAnswerNote}
           noticeActions={{
             openPage: (path) => choose({ kind: "wiki", slug: path.replace(/\.md$/, "") }),
-            askNext: () => {
-              writeWikiWriteMode("ask");
-              toast.show(t("wiki.askNextDone"), "success");
-            },
           }}
           open={agent.open}
           runtime={agent.runtime}
