@@ -131,8 +131,40 @@ describe('signing in without a scan', () => {
   });
 });
 
+describe.each([
+  ['the program', 'cli', 'agent-doctor-install', () => installAgentCli, () => agentInstallPlan],
+  ['Node.js', 'launcher', 'agent-doctor-install-node', () => installManagedNode, () => nodeInstallPlan],
+] as const)('an install of %s that failed', (_, id, press, install, plan) => {
+  it('says so once, with the program\'s own words behind Details only', async () => {
+    const raw = 'install-failed:npm error code ENOTFOUND registry.npmjs.org';
+    diagnoseAgent.mockResolvedValue([{ ...ok(id), state: 'problem' }]);
+    plan().mockResolvedValue('npm install');
+    install().mockRejectedValue(raw);
+    const { container } = renderHarness('codex-acp');
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId(press));
+    act(() => emitProgress?.({ runtimeId: 'codex-acp', job: id === 'cli' ? 'cli' : 'node', stage: 'failed', received: null, total: null, note: null, at: Date.now() }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(ko.acpChat.doctor.installFailed);
+    expect(screen.queryByTestId('agent-doctor-progress')).toBeNull();
+    expect(container).not.toHaveTextContent('ENOTFOUND');
+    fireEvent.click(screen.getByRole('button', { name: ko.acpChat.trouble.details }));
+    expect(screen.getByText(raw)).toBeInTheDocument();
+  });
+});
+
 describe('a sign-in started from the check', () => {
   const signedOut: AcpCheck = { ...ok('login'), state: 'problem', fixable: true };
+
+  it.each([
+    ['terminal-none', 'signInHintNobody'],
+    [null, 'signInHint'],
+    ['some later reason', 'signInHint'],
+  ] as const)('talks of the terminal\'s sign-in only where there may be one (%s)', async (detail, key) => {
+    diagnoseAgent.mockResolvedValue([{ ...signedOut, detail }]);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    expect(await screen.findByTestId('agent-doctor-next-login-sign-in')).toHaveTextContent(ko.acpChat.doctor[key]);
+  });
 
   it('can be cancelled, says at once that it ends, and calls the cancel no failure', async () => {
     diagnoseAgent.mockResolvedValue([signedOut]);

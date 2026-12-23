@@ -34,6 +34,12 @@ const NEXT_STEP = new Set(['cli', 'launcher', 'login', 'gate']);
 /** How a browser sign-in ended. A cancel is the person's own answer, so nothing calls it a failure. */
 export type SignInEnd = 'signedIn' | 'cancelled' | 'notFinished';
 
+/** What an install pressed here rejected with, whole: the program's own words, for Details only. */
+interface InstallFailure {
+  code: 'install';
+  detail: string;
+}
+
 /** The button sits in the row and the results go full width beneath it. */
 export function useAgentDoctor(
   runtimeId: string,
@@ -47,7 +53,7 @@ export function useAgentDoctor(
   const tSignIn = useTranslations('agentSetup.signIn');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState<'check' | ClearingError | null>(null);
+  const [failed, setFailed] = useState<'check' | InstallFailure | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
 
@@ -107,7 +113,7 @@ export function useAgentDoctor(
   }, []);
 
   const applyChange = useCallback(
-    async (busyKey: string, change: () => Promise<AcpCheck[]>) => {
+    async (busyKey: string, change: () => Promise<AcpCheck[]>, failureOf: (raw: unknown) => 'check' | InstallFailure = () => 'check') => {
       setBusy(busyKey);
       setFailed(null);
       try {
@@ -115,8 +121,8 @@ export function useAgentDoctor(
         setChecks(after);
         onChanged?.();
         return after;
-      } catch {
-        if (!(busyKey === 'login' && cancelled.current)) setFailed('check');
+      } catch (raw) {
+        if (!(busyKey === 'login' && cancelled.current)) setFailed(failureOf(raw));
         // It may have changed something before it stopped.
         onChanged?.();
         return null;
@@ -199,11 +205,11 @@ export function useAgentDoctor(
   }, [launcherMissing]);
 
   const getNode = useCallback(
-    () => applyChange('node', () => installManagedNode(runtimeId)),
+    () => applyChange('node', () => installManagedNode(runtimeId), installFailureOf),
     [applyChange, runtimeId],
   );
   const install = useCallback(
-    () => applyChange('install', () => installAgentCli(runtimeId)),
+    () => applyChange('install', () => installAgentCli(runtimeId), installFailureOf),
     [applyChange, runtimeId],
   );
 
@@ -288,7 +294,9 @@ export function useAgentDoctor(
       ? formatDownloadProgress(progress.received, progress.total)
       : null;
   const doneNow = progress?.stage === 'done';
-  const progressRow = progress ? (
+  const installFailure = failed !== null && failed !== 'check' && failed.code === 'install' ? failed : null;
+  // The sentence below says the same end once, with its reason.
+  const progressRow = progress && !(installFailure && progress.stage === 'failed') ? (
     <div
       data-testid="agent-doctor-progress"
       data-job={progress.job}
@@ -374,6 +382,8 @@ export function useAgentDoctor(
           >
             {t('failed')}
           </p>
+        ) : failed?.code === 'install' ? (
+          <Failure sentence={t('installFailed')} detail={failed.detail} />
         ) : failed ? (
           <ResetFailure error={failed} agent={installedProgramName(runtimeId)} />
         ) : !checks ? null : blocked.length === 0 ? (
@@ -472,7 +482,7 @@ export function useAgentDoctor(
                     data-testid="agent-doctor-next-login-sign-in"
                     className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
                   >
-                    {t('signInHint')}
+                    {t(check.detail === 'terminal-none' ? 'signInHintNobody' : 'signInHint')}
                   </span>
                 ) : null}
                 {check.id === 'cli' && check.state === 'problem' && toolMissing && installPlan ? (
@@ -585,9 +595,12 @@ export function useAgentDoctor(
   };
 }
 
+function installFailureOf(raw: unknown): InstallFailure {
+  return { code: 'install', detail: raw instanceof Error ? raw.message : String(raw) };
+}
+
 function ResetFailure({ error, agent }: { error: ClearingError; agent: string }) {
   const t = useTranslations('acpChat.doctor');
-  const tFailure = useTranslations('acpChat.trouble');
   const sentence = () => {
     switch (error.code) {
       case 'busy':
@@ -604,17 +617,22 @@ function ResetFailure({ error, agent }: { error: ClearingError; agent: string })
         return t('resetFailed');
     }
   };
+  return <Failure sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
+}
+
+function Failure({ sentence, detail, code, refused = false }: { sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
+  const t = useTranslations('acpChat.trouble');
   return (
     <div className="grid min-w-0 gap-1">
       <p
         role="alert"
         data-testid="agent-doctor-failure"
-        data-reset-error={error.code}
-        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${isRefusal(error) ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
+        data-reset-error={code}
+        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${refused ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
       >
-        {sentence()}
+        {sentence}
       </p>
-      <FailureDetails label={tFailure('details')} raw={'detail' in error ? error.detail : null} />
+      <FailureDetails label={t('details')} raw={detail} />
     </div>
   );
 }

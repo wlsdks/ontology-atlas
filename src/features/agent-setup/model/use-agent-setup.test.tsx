@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -815,6 +816,49 @@ describe('AgentSetupCard, stopped', () => {
     expect(remove).toHaveTextContent(en.agentSetup.remove.confirm);
     expect([keep, remove]).not.toContain(document.activeElement);
     expect(screen.getByTestId('agent-setup-remove-confirm')).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  /** A person whose Node.js is their own read that Remove deletes it, and feared for it. */
+  it.each(
+    (['app', 'none'] as const).flatMap((signIn) => [[true, true], [true, false], [false, true], [false, false]].flatMap(([program, node]) =>
+      Object.entries({ en, ja, ko, zh }).map(([locale, words]) => [locale, { program: program!, node: node!, signIn }, words as typeof en] as const),
+    )),
+  )('in %s, names only what goes when Remove takes %j', async (locale, removes, words) => {
+    const { deps } = fakeComputer({ ...signInOnly, facts: { ...signInOnly.facts, removes } });
+    showCard(deps, [locale, words]);
+    await settle();
+    const names = (text: string) => ({
+      program: text.includes('Claude Code'),
+      node: text.includes('Node.js'),
+      signIn: /sign-in|로그인|サインイン|登录/.test(text),
+    });
+    const goes = { program: removes.program, node: removes.node, signIn: removes.signIn !== 'none' };
+    fireEvent.click(screen.getByTestId('agent-setup-remove'));
+    const dialog = screen.getByTestId('agent-setup-remove-confirm');
+    const [body] = dialog.querySelectorAll('p');
+    if (goes.program || goes.node) expect(names(body!.textContent!)).toEqual(goes);
+    fireEvent.click(screen.getByTestId('agent-setup-remove-more'));
+    expect(dialog.textContent!.includes('Node.js')).toBe(removes.node);
+    expect(screen.getByTestId('agent-setup-removal').querySelector('p')!.textContent!.includes('Claude Code'), 'the row').toBe(goes.program && goes.signIn);
+  });
+
+  it('says that a Claude of their own still answers only once the plan was read again', async () => {
+    const own: SetupPlan = { ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app' } };
+    const { deps } = fakeComputer(own);
+    let read!: (plan: SetupPlan) => void;
+    const Page = () => {
+      const [removed, setRemoved] = useState<RemovedSetup | null>(null);
+      return <AgentSetupCard runtimeId="claude-acp" removeOnly removed={removed} onRemoved={setRemoved} deps={deps} />;
+    };
+    render(<IntlProvider locale="en" messages={en}><Page /></IntlProvider>);
+    await settle();
+    vi.mocked(deps.plan).mockReturnValue(new Promise((resolve) => { read = resolve; }));
+    pressRemove();
+    await settle();
+    expect(screen.getByTestId('agent-setup-removed')).not.toHaveTextContent(en.agentSetup.remove.doneOwn);
+    read(own);
+    await settle();
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent(en.agentSetup.remove.doneOwn);
   });
 
   /** Two silent minutes would look like a hang while a password dialog stands behind the window. */
