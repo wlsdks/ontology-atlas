@@ -102,6 +102,7 @@ test("the conversation opens again from its button on each of the four screens, 
       await expect(door(page), `${screen}, before the ${press} press`).toHaveAttribute("aria-expanded", "false");
       await door(page).click();
       await expect(chat(page).getByText("Line 30 of what the sources say."), `${screen}, ${press} press`).toBeInViewport();
+      await expect(chat(page).locator('[data-user-request="app-written"]'), "a request Atlas wrote is one short line, told again or not").toHaveText("Read 1 new source");
       await door(page).click();
       await expect(page.getByTestId("organization-agent-dock-frame")).toHaveAttribute("data-dock-state", "put-away");
     }
