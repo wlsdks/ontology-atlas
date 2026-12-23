@@ -2,9 +2,8 @@ import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import type { NeuralLabels } from "@/widgets/ontology-map";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import type { MapEvidence, MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useToReviewCounts, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
 import { ArcSwatch, KindDot } from "./map-legend-swatches";
-import { useToReviewCounts } from "./use-to-review-counts";
 
 /**
  * Neural's key: capability, element and to-review cells, and with a focus the two arc inks. What is
