@@ -198,6 +198,28 @@ fn a_verdict_git_cannot_give_counts_nothing() {
     assert_eq!(counts(&mut pulse), []);
 }
 
+/// A batch put back for want of time is asked about before one whose change came later.
+#[test]
+fn the_worktree_that_waited_longest_is_judged_first() {
+    let (mut pulse, _) = forty_worktrees();
+    pulse.notice(Path::new("/repo/.worktrees/w5/a.rs"), NOW_MS);
+    pulse.notice(Path::new("/repo/.worktrees/w1/a.rs"), NOW_MS + 1);
+    let start = Instant::now();
+    let order = |batches: &[VerdictBatch]| -> Vec<String> {
+        batches
+            .iter()
+            .map(|batch| batch.worktree_id.clone())
+            .collect()
+    };
+    let batches = pulse.take_due_batches(start);
+    assert_eq!(order(&batches), ["w5", "w1"]);
+    for batch in batches {
+        pulse.wait_again(batch);
+    }
+    let again = pulse.take_due_batches(start + GIT_CALL_GAP);
+    assert_eq!(order(&again), ["w5", "w1"]);
+}
+
 #[test]
 fn dropped_notices_count_one_change_and_rescan_nothing() {
     let (mut pulse, _) = forty_worktrees();
@@ -413,8 +435,8 @@ mod with_the_watcher {
 
     use super::super::ignore_check::TIME_LIMIT;
     use super::super::{
-        PulseRead, git_check, pulse_read, set_ask_lapse, set_watching, state, stop_watching,
-        take_notice, waiting_paths, watcher_is_alive,
+        PulseRead, git_check, git_checks, pulse_read, set_ask_lapse, set_watching, state,
+        stop_watching, take_notice, waiting_paths, watcher_is_alive,
     };
     use super::PLANTED;
     use crate::app_shell::open_file_limit::soft_open_file_limit;
@@ -614,6 +636,37 @@ mod with_the_watcher {
         set_watching(false);
         assert_eq!(read.map(|read| total(&read, "late")), Some(0));
         assert_eq!(waiting, 1, "the change was dropped");
+    }
+
+    /// Worktrees whose `.gitignore` never opens spend the checks' share, not the answer's: what is
+    /// held goes in time, and a change no Git was asked about waits.
+    #[test]
+    fn checks_that_hang_leave_time_for_the_counts_held() {
+        let _turn = super::ONE_WATCHER_AT_A_TIME
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = crate::verbatim::canonicalize(base_temp.path()).expect("canonical");
+        let ids = ["a", "b", "c"].map(str::to_string);
+        let listed: Vec<_> = ids.iter().map(|id| (base.join(id), id.clone())).collect();
+        for (folder, _) in &listed {
+            std::fs::create_dir_all(folder).expect("repo folder");
+            git(folder, &["init", "-q", "-b", "main"]);
+            crate::directory_handles::make_fifo(&folder.join(".gitignore"));
+        }
+        set_watching(true);
+        assert!(pulse_read(listed.clone(), &ids, 0, |_| Ok(None)).is_some());
+        for (folder, _) in &listed {
+            super::super::notice(&folder.join("a.rs"));
+        }
+        let budget = Budget::of(Duration::from_secs(2));
+        let read = pulse_read(listed, &ids, 0, git_checks(&budget));
+        let in_time = budget.left();
+        let waiting = waiting_paths();
+        set_watching(false);
+        assert_eq!(read.map(|read| read.worktrees.len()), Some(3));
+        assert!(in_time.is_ok(), "the counts went after the caller was told");
+        assert_eq!(waiting, 3);
     }
 
     /// A page that stops asking without a pause leaves no watcher once the lapse has passed.

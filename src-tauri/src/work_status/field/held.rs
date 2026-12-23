@@ -19,6 +19,8 @@ use crate::work_status::step_trail::{OpenedFile, opened_files};
 use crate::work_status::tracked_files::{self, Lists, TrackedFiles};
 
 const HELD_AFTER_LAST_ASK: Duration = Duration::from_secs(10);
+/// The share of an ask's deadline Git has to list names; the rest draws and answers.
+const LISTS_SHARE: Duration = Duration::from_secs(12);
 
 /// One ask at a time brings the names up to date. Lock order: `ASKING`, then `FIELD`.
 pub(super) static ASKING: Mutex<()> = Mutex::new(());
@@ -120,7 +122,8 @@ fn of_another_generation(generation: u64) -> FieldLightsRead {
     }
 }
 
-/// Late leaves the field as it was and the lists as far as Git got.
+/// Late only when no worktree's names are known in time, which leaves the field as it was. The lists
+/// are kept as far as Git got.
 fn brought_up_to_date<T>(
     root: &Path,
     shape: Shape,
@@ -129,13 +132,17 @@ fn brought_up_to_date<T>(
 ) -> Result<Option<T>, Late> {
     budget.left()?;
     LEASE.renew();
-    let Some(lists) = tracked_files::held(root).refreshed(&shape.worktree_ids, budget) else {
+    let Some(lists) =
+        tracked_files::held(root).refreshed(&shape.worktree_ids, &budget.share(LISTS_SHARE))
+    else {
         return Ok(None);
     };
     let uncommitted = uncommitted::current(root);
     LEASE.renew();
     tracked_files::hold(lists.clone());
-    budget.left()?;
+    if lists.is_late() {
+        return Err(Late);
+    }
     let mut held = held_field();
     let field = held
         .take()

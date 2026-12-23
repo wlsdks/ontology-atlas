@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 pub struct Late;
 
 /// Until when an answer is wanted. One budget covers everything a reader does for one call.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub struct Budget {
     until: Instant,
 }
@@ -20,6 +20,22 @@ impl Budget {
     pub fn left(&self) -> Result<Duration, Late> {
         let left = self.until.saturating_duration_since(Instant::now());
         if left.is_zero() { Err(Late) } else { Ok(left) }
+    }
+
+    /// The budget of a part the answer can do without: `most`, and never the last quarter of what is
+    /// left, so an answer that leaves the part out still goes in time.
+    #[must_use]
+    pub fn share(&self, most: Duration) -> Self {
+        let left = self.until.saturating_duration_since(Instant::now());
+        Self::of(most.min(left * 3 / 4))
+    }
+
+    /// The budget of one step among several alike: `most`, and no longer than this one.
+    #[must_use]
+    pub fn up_to(&self, most: Duration) -> Self {
+        Self {
+            until: self.until.min(Instant::now() + most),
+        }
     }
 
     /// The time limit of one step that may take `most` and no longer than what is left.
@@ -54,6 +70,20 @@ mod tests {
         assert_eq!(budget.at_most(AN_HOUR / 2), Ok(AN_HOUR / 2));
         let left = budget.at_most(2 * AN_HOUR).expect("time is left");
         assert!(left <= AN_HOUR, "{left:?}");
+    }
+
+    #[test]
+    fn a_part_is_over_before_the_whole_and_never_takes_more_than_its_share() {
+        let budget = Budget::of(AN_HOUR);
+        let part = budget.share(2 * AN_HOUR).left().expect("time is left");
+        assert!(part <= AN_HOUR * 3 / 4, "{part:?}");
+        let small = budget.share(AN_HOUR / 60).left().expect("time is left");
+        assert!(small <= AN_HOUR / 60, "{small:?}");
+        assert_eq!(
+            Budget::of(Duration::ZERO).share(AN_HOUR).left(),
+            Err(Late),
+            "a spent budget has no share to give"
+        );
     }
 
     #[test]

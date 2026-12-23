@@ -857,6 +857,25 @@ mod planted {
         assert_eq!(lit.generation, field.generation);
     }
 
+    /// `csv`'s index never opens, so Git lists the main checkout alone.
+    #[test]
+    fn a_worktree_git_cannot_list_in_time_is_left_out_of_a_field_that_still_answers() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let (main, _) = plant(folder.path());
+        let index = main.join(".git/worktrees/csv/index");
+        fs::remove_file(&index).expect("removed");
+        crate::directory_handles::make_fifo(&index);
+        let budget = Budget::of(Duration::from_secs(3));
+        let field = held::read(&main, &["csv".to_string()], 932, 754, &budget);
+        let in_time = budget.left();
+        let field = field
+            .expect("the field of the main checkout")
+            .expect("a repository");
+        assert!(in_time.is_ok(), "the field went after the caller was told");
+        assert_eq!(field.left_out, ["csv"]);
+        assert!(!field.positions.is_empty());
+    }
+
     #[test]
     fn while_git_runs_for_one_ask_lights_answers_busy_and_no_name_is_forgotten() {
         let folder = tempfile::tempdir().expect("a temporary folder");

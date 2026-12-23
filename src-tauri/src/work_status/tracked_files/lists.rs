@@ -35,6 +35,8 @@ pub(in crate::work_status) enum Unlisted {
     TooMany,
     /// It came back within `LIST_AGAIN_AFTER` of its last list.
     TooSoon,
+    /// Cut short by the time of the ask it ran in.
+    Late,
 }
 
 /// One worktree to list: its folder, its id and the stamp of its Git files.
@@ -55,7 +57,7 @@ impl Listed {
             && match self.unlisted {
                 None | Some(Unlisted::TooMany) => self.stamp != stamp,
                 Some(Unlisted::Failed) => self.stamp != stamp || since >= FAILED_AGAIN_AFTER,
-                Some(Unlisted::TooSoon) => true,
+                Some(Unlisted::TooSoon | Unlisted::Late) => true,
             }
     }
 }
@@ -65,8 +67,8 @@ impl Listed {
 pub(in crate::work_status) struct Lists {
     root: PathBuf,
     worktrees: Vec<Listed>,
-    /// Asked worktrees past `WORKTREES_LISTED`.
-    past_most: Vec<String>,
+    /// Asked worktrees past `WORKTREES_LISTED`, and those the ask had no time for.
+    not_listed: Vec<String>,
     /// When Git last listed each worktree no longer asked for, while that forbids a new list.
     departed: Vec<(String, Instant)>,
     files: Arc<TrackedFiles>,
@@ -122,7 +124,7 @@ pub(super) fn asked_worktrees(root: &Path, worktree_ids: &[String]) -> Option<Ve
 impl Lists {
     /// These lists brought up to date for the main checkout and `worktree_ids`: one `git ls-files`
     /// for each worktree that is due, one at a time, until `budget` is spent. What Git listed by then
-    /// is in them, so the next ask starts where this one ended.
+    /// is in them, the rest is left out, and the next ask starts where this one ended.
     pub(in crate::work_status) fn refreshed(
         self,
         worktree_ids: &[String],
@@ -135,14 +137,15 @@ impl Lists {
     }
 
     /// The first `WORKTREES_LISTED` of `asked` after the rules of when to list again; `list` is one
-    /// Git read. One it was late for stays due, with the names held of it.
+    /// Git read, late when there was no time for it. That worktree stays due; one whose list was cut
+    /// short waits its turn again, so it cannot take every ask. The names held of either stay.
     pub(in crate::work_status) fn listing(
         self,
         mut asked: Vec<Asked>,
         now: Instant,
         mut list: impl FnMut(&Path) -> Result<Listing, Late>,
     ) -> Self {
-        let past_most: Vec<String> = asked
+        let mut not_listed: Vec<String> = asked
             .split_off(asked.len().min(WORKTREES_LISTED))
             .into_iter()
             .map(|(_, id, _)| id)
@@ -166,9 +169,22 @@ impl Lists {
                 if let Some(held) = held {
                     worktrees.push(held.clone());
                     names.push((folder, id, Names::Kept));
+                } else {
+                    not_listed.push(id);
                 }
                 continue;
             };
+            if listing == Err(Unlisted::Late)
+                && let Some(held) = held.filter(|held| held.unlisted.is_none())
+            {
+                changed = true;
+                worktrees.push(Listed {
+                    read_at: now,
+                    ..held.clone()
+                });
+                names.push((folder, id, Names::Kept));
+                continue;
+            }
             changed = true;
             worktrees.push(Listed {
                 id: id.clone(),
@@ -179,7 +195,7 @@ impl Lists {
             names.push((folder, id, Names::Read(listing.unwrap_or_default())));
         }
         if !changed && worktrees.len() == self.worktrees.len() {
-            return Self { past_most, ..self };
+            return Self { not_listed, ..self };
         }
         let departed = self
             .worktrees
@@ -195,7 +211,7 @@ impl Lists {
             files: Arc::new(self.files.followed_by(names)),
             root: self.root,
             worktrees,
-            past_most,
+            not_listed,
             departed,
         }
     }
@@ -208,15 +224,26 @@ impl Lists {
         self.worktrees.iter().map(|listed| listed.id.as_str())
     }
 
-    /// Asked worktrees whose names are not held: not read, too many, or past `WORKTREES_LISTED`.
+    /// Asked worktrees whose names are not held: not read, not yet, too many, or past
+    /// `WORKTREES_LISTED`.
     pub(in crate::work_status) fn left_out(&self) -> Vec<String> {
         self.worktrees
             .iter()
             .filter(|listed| listed.unlisted.is_some())
             .map(|listed| &listed.id)
-            .chain(&self.past_most)
+            .chain(&self.not_listed)
             .cloned()
             .collect()
+    }
+
+    /// No names at all, for want of time alone.
+    pub(in crate::work_status) fn is_late(&self) -> bool {
+        !self.any_read()
+            && (self.worktrees.is_empty()
+                || self
+                    .worktrees
+                    .iter()
+                    .any(|listed| listed.unlisted == Some(Unlisted::Late)))
     }
 
     /// Whether Git listed the names of at least one worktree.
@@ -227,13 +254,14 @@ impl Lists {
     }
 }
 
+/// Late when Git was not asked at all.
 fn names_git_tracks(folder: &Path, budget: &Budget) -> Result<Listing, Late> {
     let limit = budget.at_most(LIST_DEADLINE)?;
     let listing = crate::git::git_command(folder, &["ls-files", "-z"])
         .map_err(|_| Unlisted::Failed)
         .and_then(|command| names_printed(command, NAMES_READ, limit));
-    if listing == Err(Unlisted::Failed) {
-        budget.left()?;
+    if listing == Err(Unlisted::Failed) && budget.left().is_err() {
+        return Ok(Err(Unlisted::Late));
     }
     Ok(listing)
 }
