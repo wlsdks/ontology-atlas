@@ -3,7 +3,6 @@ import { openLibrary, press, type LibraryOptions, type LibraryPage } from '@/tes
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { FIRST_RUN_SEEN_ENTRIES, MEANING_GUIDE_SEEN_KEY } from '@/shared/lib/preferences/first-run-seen';
 import type { VectorStatus } from '@/shared/lib/vault-folder/vault-vectors/tauri-vault-vectors';
 import { VECTOR_SCRIPT } from '@/tests/helpers/library-bridge';
 
@@ -64,10 +63,8 @@ const PROJECT = '---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\n
 const OFFER_FILES = { 'project.md': PROJECT, 'wiki/architecture.md': '---\ntitle: Architecture\nstatus: draft\n---\n\n## Summary\n\nHow the launch is built.\n' };
 const prepares = (page: LibraryPage) => page.bridge.named('vault_vectors_prepare').map((call) => call.args);
 
-/** A returning person in every other way: only the search-by-meaning offer has not been answered. */
 async function openFirstDesk(options: LibraryOptions = {}) {
-  const storage = Object.fromEntries(FIRST_RUN_SEEN_ENTRIES.filter(([key]) => key !== MEANING_GUIDE_SEEN_KEY));
-  const page = await openLibrary({ files: OFFER_FILES, address: '/en/library/?tab=wiki', firstVisit: true, storage, ...options });
+  const page = await openLibrary({ files: OFFER_FILES, address: '/en/library/?tab=wiki', ...options });
   await waitFor(() => expect(line()).toHaveAttribute('data-state', 'words'));
   return page;
 }

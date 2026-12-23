@@ -518,3 +518,4 @@ New keys under `wikiReader` in `messages/<locale>/library.json` (English source)
   - The popover does not read a source listed above 5 MB, and offers the source instead.
   - Each shown line stops at 400 characters.
 - 2026-12-19: status set to historical. P1, W1, W2, H1 built per its revisions; cited by docs/features/library/workspace.md.
+- 2026-12-23: the home lists pages by what they say and the sources without a page; saved questions stay behind the Questions door (decision `wiki-home-pages-first-and-source-text`). The row above an open page is gone: its facts stand under the title, its doors in the title bar.

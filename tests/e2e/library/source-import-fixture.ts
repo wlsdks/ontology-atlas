@@ -60,7 +60,7 @@ export async function openEmptyLibrary(page: Page, failure = false) {
   await expect(page.getByTestId('library-start-add-files')).toBeVisible();
   await waitForBoxStill(page.getByTestId('library-start-add-files'));
 }
-export const visibleAdd = (page: Page) => page.locator('[data-testid="library-start-add-files"]:visible, [data-testid="library-add-files"]:visible');
+export const visibleAdd = (page: Page) => page.locator('[data-testid="library-start-add-files"]:visible, [data-testid="library-add-sources"]:visible');
 export const run = (page: Page, field: '__finishPicker' | '__finishWrite' | '__cancelPicker') => page.evaluate((field) => {
   const action = (window as unknown as Record<string, () => void>)[field];
   action();

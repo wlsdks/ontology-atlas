@@ -221,7 +221,6 @@ test.describe("source progress on the Sources home", () => {
         expect(geometry.overflow, `overflow at ${width}`).toEqual([]);
         // No work lane above the pane and no doors row inside it: the doors are in the page header.
         await expect(page.getByTestId("library-work-lane")).toHaveCount(0);
-        await expect(page.getByTestId("library-home-strip")).toHaveCount(0);
         await expect(page.getByTestId("library-doors")).toBeVisible();
         await expect(page.getByTestId("library-questions-open")).toHaveCount(1);
         // The header's pills cast no shadow across its border into the band.

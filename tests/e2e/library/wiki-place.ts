@@ -13,3 +13,9 @@ export async function openWikiPlace(page: Page): Promise<void> {
   else if (await headerWiki.isVisible() && (await headerWiki.getAttribute("aria-checked")) !== "true") await headerWiki.click();
   await expect(wikiIndex.or(headerWiki.and(page.locator('[aria-checked="true"]'))).first()).toBeVisible();
 }
+
+/** Presses one of the ways to add in the menu of Sources' Add sources row. */
+export async function addSourcesBy(page: Page, way: "library-add-files" | "library-find-documents" | "library-import-open"): Promise<void> {
+  await page.getByTestId("library-add-sources").click();
+  await page.getByTestId(way).click();
+}
