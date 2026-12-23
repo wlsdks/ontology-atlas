@@ -20,6 +20,8 @@
     "legendChanged": "{count, plural, one {# capability} other {# capabilities}} to review",
     "legendChangedPart": "{count, plural, one {# capability} other {# capabilities}} of {total} to review",
     "legendUnchecked": "{count} not compared",
+    "unplaced": "{count, plural, one {# concept belongs} other {# concepts belong}} to no domain, so this view has no tile for {count, plural, one {it} other {them}}.",
+    "unplacedSelected": "“{name}” belongs to no domain, so this view has no tile for it.",
     "checkFirst": "Check first: {name}",
     "allMatch": "Every code feature matches its code.",
     "allComparedMatch": "Every compared code feature matches its code.",

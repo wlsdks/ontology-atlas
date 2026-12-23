@@ -20,6 +20,8 @@
     "legendChanged": "レビューするケイパビリティ{count}件",
     "legendChangedPart": "レビューするもの{total}件中、ケイパビリティ{count}件",
     "legendUnchecked": "未比較{count}",
+    "unplaced": "どのドメインにも属さない概念{count}件は、この表示にタイルがありません。",
+    "unplacedSelected": "「{name}」はどのドメインにも属さないため、この表示にタイルがありません。",
     "checkFirst": "先に確認：{name}",
     "allMatch": "すべてのコード機能がコードと合っています。",
     "allComparedMatch": "比較したコード機能はすべてコードと合っています。",

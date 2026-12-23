@@ -56,6 +56,8 @@ export interface HexBoardLayout {
   dependencies: { from: string; to: string }[];
   /** Opposite directions merged. */
   canals: HexCanal[];
+  /** Concepts no domain holds: they have no tile, and no tile counts them. */
+  unplacedIds: ReadonlySet<string>;
   /** Cell outlines included. */
   bounds: { minX: number; maxX: number; minY: number; maxY: number };
   reg: number;

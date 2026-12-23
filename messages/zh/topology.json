@@ -20,6 +20,8 @@
     "legendChanged": "待审阅的能力 {count} 项",
     "legendChangedPart": "待审阅 {total} 项中有 {count} 项能力",
     "legendUnchecked": "未比较 {count}",
+    "unplaced": "{count} 个概念不属于任何领域，因此此视图中没有它们的格子。",
+    "unplacedSelected": "“{name}”不属于任何领域，因此此视图中没有它的格子。",
     "checkFirst": "先检查：{name}",
     "allMatch": "每个代码功能都与代码一致。",
     "allComparedMatch": "已比较的代码功能都与代码一致。",

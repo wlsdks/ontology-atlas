@@ -20,6 +20,8 @@
     "legendChanged": "리뷰할 기능 {count}",
     "legendChangedPart": "리뷰할 것 {total}개 중 기능 {count}개",
     "legendUnchecked": "비교 못 함 {count}",
+    "unplaced": "도메인에 속하지 않은 개념 {count}개는 이 보기에 칸이 없어요.",
+    "unplacedSelected": "“{name}” 개념은 도메인에 속하지 않아서 이 보기에 칸이 없어요.",
     "checkFirst": "먼저 확인: {name}",
     "allMatch": "모든 코드 기능이 코드와 맞아요.",
     "allComparedMatch": "비교한 코드 기능은 모두 코드와 맞아요.",

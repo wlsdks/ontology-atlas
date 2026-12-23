@@ -124,4 +124,16 @@ describe("the board while its layout is asked elsewhere", () => {
     expect(screen.queryByTestId("map-arrange-failed")).toBeNull();
     expect(listed(container)).toHaveLength(grown.length);
   });
+
+  it("tells the legend which concepts have no tile because no domain holds them", async () => {
+    const loose = [...nodes, { id: "capability:loose", label: "Loose", kind: "capability" }] as unknown as OntologyMapNode[];
+    const legend = vi.fn(() => null);
+    const { rerender } = render(board({ nodes: loose, legend }));
+    await settleLayouts();
+    expect(legend).toHaveBeenLastCalledWith(expect.objectContaining({ unplaced: 1, selectedUnplaced: null }));
+    rerender(board({ nodes: loose, legend, selectedId: "capability:loose" }));
+    expect(legend).toHaveBeenLastCalledWith(expect.objectContaining({ unplaced: 1, selectedUnplaced: "Loose" }));
+    rerender(board({ nodes: loose, legend, selectedId: "capability:c0" }));
+    expect(legend).toHaveBeenLastCalledWith(expect.objectContaining({ selectedUnplaced: null }));
+  });
 });
