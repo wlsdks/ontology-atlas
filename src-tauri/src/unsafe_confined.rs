@@ -242,14 +242,14 @@ fn machine_calls_writes_unsafe_code_only_in_its_two_system_modules() {
     };
     let (_, root) = sources.iter().find(|(file, _)| file == "lib.rs").unwrap();
     let root = without_spaces(root);
-    assert!(root.contains("#![deny(unsafe_code)]"), "[R-LINT-6]");
+    assert!(root.contains("#![deny(unsafe_code)]"), "[R-DOC-4]");
     assert!(root.contains("#[allow(unsafe_code)]pubmodmacos;"));
     assert!(root.contains("#[allow(unsafe_code)]modwindows;"));
     let file_of = |site: &String| site.split(':').next().unwrap().to_string();
     let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
     assert_eq!(
         levels, ["lib.rs"; 3],
-        "[R-LINT-6] a module reopens the lint"
+        "[R-DOC-4] a module reopens the lint"
     );
     let written: Vec<String> = sites(&sources, "unsafe").iter().map(file_of).collect();
     assert!(
@@ -259,7 +259,7 @@ fn machine_calls_writes_unsafe_code_only_in_its_two_system_modules() {
     let outside: Vec<&String> = written.iter().filter(|file| !is_confined(file)).collect();
     assert!(
         outside.is_empty(),
-        "[R-LINT-6] unsafe code outside machine-calls' system modules: {outside:?}"
+        "[R-DOC-4] unsafe code outside machine-calls' system modules: {outside:?}"
     );
 }
 

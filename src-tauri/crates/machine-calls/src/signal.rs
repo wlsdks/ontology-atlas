@@ -235,7 +235,7 @@ mod tests {
             ),
             ("end_group", |leader| end_group(leader, Duration::ZERO)),
             ("outwait_group", |leader| {
-                outwait_group(leader, Duration::ZERO)
+                outwait_group(leader, Duration::ZERO);
             }),
         ] {
             end(&mut leader);
