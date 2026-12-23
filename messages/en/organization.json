@@ -182,8 +182,8 @@
     "nothingBody": "It fills as accounts differ, paper stops matching practice and promises pass their date.",
     "back": "Back to the report",
     "measure": {
-      "values": "From {baseline} on {from} to {latest} on {to}",
-      "valuesSame": "{baseline} on both {from} and {to}",
+      "values": "It went from {baseline} on {from} to {latest} on {to}",
+      "valuesSame": "It was {baseline} on both {from} and {to}",
       "byBasis": "{baselineBasis}: {baseline} ({from}). {latestBasis}: {latest} ({to}).",
       "basis": {
         "written": "On paper",

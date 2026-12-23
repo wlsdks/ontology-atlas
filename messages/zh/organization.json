@@ -51,7 +51,7 @@
   "due": "期限 {date}",
   "hasReading": "你在这份文档里写了自己的笔记。",
   "quoteUnchecked": "未核对引文：此处无法读取这个文件",
-  "noteOf": "{date}的笔记 {n}",
+  "noteOf": "{date} 的笔记 {n}",
   "setAside": "已另放 {count} 条记录",
   "setAsideReason": "已另放 {count} 条记录：{reason}",
   "setAsideReasonCount": "{reason}（{count}）",

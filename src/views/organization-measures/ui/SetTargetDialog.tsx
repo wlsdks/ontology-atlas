@@ -147,7 +147,7 @@ export function SetTargetDialog({
                 onKeyDown={saveOnEnter}
                 error={refusalAt('value')}
                 data-testid="measure-set-target-number"
-                className="w-36 tabular-nums"
+                className="w-44 tabular-nums"
               />
               {unit ? (
                 <span data-testid="measure-set-target-unit" className="flex h-[var(--control-h-md)] items-center text-body leading-body text-[color:var(--color-text-secondary)]">

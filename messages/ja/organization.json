@@ -51,7 +51,7 @@
   "due": "期限：{date}",
   "hasReading": "この文書には自分で書いたメモがあります。",
   "quoteUnchecked": "引用は未確認：このファイルはここでは読めません",
-  "noteOf": "{date}のメモ {n}",
+  "noteOf": "{date}のメモ{n}",
   "setAside": "記録{count}件を別にしました",
   "setAsideReason": "記録{count}件を別にしました：{reason}",
   "setAsideReasonCount": "{reason}（{count}）",
