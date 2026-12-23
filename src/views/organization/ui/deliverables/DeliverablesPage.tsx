@@ -57,6 +57,8 @@ import { useDeliverables } from '../../model/deliverables/use-deliverables';
 import { factName, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
 import { useOrganizationReport } from '../../model/use-organization-report';
 import { todayStamp, useOrganizationOverview } from '../../model/use-organization-overview';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useOrganizationFolderOpen } from '../../model/use-organization-folder-open';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 import { OrganizationReport } from '../OrganizationReport';
@@ -77,6 +79,8 @@ interface StartingRequest {
   /** The kind the turn writes; none for a shape fix of a file that names no kind. */
   deliverableKind: DeliverableKind | null;
 }
+
+const REPORT: DeliverableSelection = { kind: 'report' };
 
 /** The deliverables' mark, large, on its stages. */
 function DeliverablesArtwork() {
@@ -124,18 +128,18 @@ export function DeliverablesPage() {
   const items = useMemo(() => deliverables.read?.items ?? [], [deliverables.read]);
   const documents = deliverables.read?.documents ?? new Map<string, Deliverable>();
 
-  const [chosen, setChosen] = useState<{ rootPath: string | null; selection: DeliverableSelection } | null>(null);
-  const selection: DeliverableSelection = chosen && chosen.rootPath === rootPath
-    && (chosen.selection.kind === 'report' || items.some((item) => chosen.selection.kind === 'deliverable' && item.path === chosen.selection.path))
-    ? chosen.selection
-    : { kind: 'report' };
+  // The document and its pressed line wait for the person's return, by Back or by the menu.
+  const [chosen, setChosen] = useArrivalMemory<DeliverableSelection>(rootPath && `${rootPath}:deliverables-document`, REPORT);
+  // Until the list is read nothing says the chosen file is gone, so it is waited for.
+  const standing = chosen.kind === 'report' || (deliverables.read === null && !deliverables.failed) || items.some((item) => item.path === chosen.path);
+  const selection = standing ? chosen : REPORT;
   const selected = selection.kind === 'deliverable' ? documents.get(selection.path) ?? null : null;
-  const [pressed, setPressed] = useState<{ path: string; address: LineAddress } | null>(null);
+  const [pressed, setPressed] = useArrivalMemory<{ path: string; address: LineAddress } | null>(rootPath && `${rootPath}:deliverables-line`, null);
   const pressedLine = selected && pressed && pressed.path === selected.path
     ? selected.sections[pressed.address.section]?.lines[pressed.address.line] ?? null
     : null;
   const select = (next: DeliverableSelection) => {
-    setChosen({ rootPath, selection: next });
+    setChosen(next);
     setPressed(null);
   };
 
@@ -145,6 +149,7 @@ export function DeliverablesPage() {
     organizationFolder && selection.kind === 'report' && !failed,
     running,
   );
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:deliverables:${selection.kind === 'report' ? 'report' : selection.path}`);
   const relationLabel = useCallback((says: string) => labelOfRelation(says, t.raw('relations') as RelationWords), [t]);
   const answerLabel = useCallback(
     (says: string, answer: string) => (says === 'state' && t.has(`states.${answer}`) ? t(`states.${answer}`) : answer),
@@ -273,14 +278,14 @@ export function DeliverablesPage() {
         const after = await readDeliverablesNow();
         // The document the turn wrote is selected, as it now reads.
         if (pending && after?.items.some((item) => item.path === pending.path)) {
-          setChosen({ rootPath: startedIn, selection: { kind: 'deliverable', path: pending.path } });
+          setChosen({ kind: 'deliverable', path: pending.path });
           setPressed(null);
         }
       } finally {
         setWriting((current) => (current?.rootPath === startedIn ? null : current));
       }
     };
-  }, [agent.runtime?.label, folder, owner, readDeliverablesNow, readNow, vault.handle?.name]);
+  }, [agent.runtime?.label, folder, owner, readDeliverablesNow, readNow, setChosen, setPressed, vault.handle?.name]);
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
@@ -423,7 +428,7 @@ export function DeliverablesPage() {
   const writingHere = writing && writing.rootPath === rootPath ? { path: writing.path, kind: writing.kind } : null;
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
@@ -6,6 +6,7 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -22,6 +23,7 @@ import type { FindFlowArrival } from '../model/find-flow-arrival';
 import { arrivalWay, processBases, settleFlow, spreadFlow, walkSteps, type FlowWords, type StepPlace } from '../model/flow-geometry';
 import { useFindFlow } from '../model/use-find-flow';
 import { useFlowRead } from '../model/use-flow-read';
+import { useKeptPane } from '../model/use-kept-pane';
 import { useTextMeasure } from '../model/use-text-measure';
 import { FindFlowAction } from './FindFlowAction';
 import { FlowArtwork } from './FlowArtwork';
@@ -65,7 +67,8 @@ export function FlowPage() {
   const reduced = usePrefersReducedMotion();
 
   const flow: OrganizationFlow | null = read.value;
-  const [chosen, setChosen] = useState<string | null>(null);
+  // The process, its pressed step, the held basis and the drawing's place wait for the person's return.
+  const [chosen, setChosen] = useArrivalMemory<string | null>(rootPath && `${rootPath}:flow-process`, null);
   const process: ProcessFlow | null = flow ? flow.processes.find((entry) => entry.slug === chosen) ?? flow.processes[0] ?? null : null;
   const [asked, setAsked] = useState<string | null>(null);
   const pressFind = (work: string) => {
@@ -74,11 +77,9 @@ export function FlowPage() {
   };
   // A find that wrote the steps of a work shows that work's flow.
   const arrival = find.arrival && !find.finding ? find.arrival : null;
-  const [shownArrival, setShownArrival] = useState<FindFlowArrival | null>(null);
-  if (arrival && arrival !== shownArrival) {
-    setShownArrival(arrival);
-    if (arrival.steps > 0) setChosen(arrival.process);
-  }
+  useLayoutEffect(() => {
+    if (arrival && arrival.steps > 0) setChosen(arrival.process);
+  }, [arrival, setChosen]);
 
   const state: FlowState = vaultLoading
     ? 'loading'
@@ -273,7 +274,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
 
   // The key: what is hovered or focused shows for as long as it is; what is pressed holds.
   const [hoveredBasis, setHoveredBasis] = useState<Basis | null>(null);
-  const [held, setHeld] = useState<Basis | null>(null);
+  const [held, setHeld] = useArrivalMemory<Basis | null>(rootPath && `${rootPath}:flow-basis:${flow.slug}`, null);
   const emphasis = hoveredBasis ?? held;
   const keyContents: FlowKeyContents = useMemo(() => ({
     bases: processBases(flow),
@@ -283,21 +284,25 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
   }), [flow]);
 
   const [hoveredStep, setHoveredStep] = useState<number | null>(null);
-  const [pressed, setPressed] = useState<{ slug: string; via: 'pointer' | 'keyboard' } | null>(null);
-  const pressedStep = pressed ? geometry.steps.find((step) => step.slug === pressed.slug) ?? null : null;
-  if (pressed && !pressedStep) setPressed(null);
+  const [pressedSlug, setPressedSlug] = useArrivalMemory<string | null>(rootPath && `${rootPath}:flow-step:${flow.slug}`, null);
+  // Pressed by keyboard here, so the panel takes the focus; never on a return.
+  const [viaKeyboard, setViaKeyboard] = useState(false);
+  // A step that a re-read removed is not pressed.
+  const pressedStep = geometry.steps.find((step) => step.slug === pressedSlug) ?? null;
   const paneRef = useRef<HTMLDivElement | null>(null);
+  const paneScroll = useKeptPane(rootPath && `${rootPath}:flow:${flow.slug}`, paneRef);
   const stepsRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const focusStep = (index: number) => stepsRef.current?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)?.focus();
   const press = (index: number, via: 'pointer' | 'keyboard') => {
     const step = geometry.steps[index];
     if (!step) return;
-    setPressed((current) => (current?.slug === step.slug && via === 'pointer' ? null : { slug: step.slug, via }));
+    setPressedSlug(pressedStep?.slug === step.slug && via === 'pointer' ? null : step.slug);
+    setViaKeyboard(via === 'keyboard');
   };
   const closePanel = (returnFocus: boolean) => {
     const index = pressedStep?.index ?? null;
-    setPressed(null);
+    setPressedSlug(null);
     if (returnFocus && index !== null) focusStep(index);
   };
   // A pressed step and its gate's list stay clear of the panel: the pane scrolls sideways only when the panel would cover them.
@@ -338,7 +343,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
     if (pressedStep) {
       event.stopPropagation();
       const within = event.target instanceof Node && Boolean(panelRef.current?.contains(event.target) || stepsRef.current?.contains(event.target));
-      closePanel(within || pressed?.via === 'keyboard');
+      closePanel(within || viaKeyboard);
       return;
     }
     if (held) {
@@ -407,7 +412,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
       <div ref={bodyRef} className="relative flex min-h-0 flex-1">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div
-        ref={paneRef}
+        ref={paneScroll}
         data-testid="flow-pane"
         className="atlas-scroll-quiet relative min-h-0 min-w-0 flex-1 overflow-auto"
       >
@@ -459,7 +464,7 @@ function ProcessView({ flow, rootPath, manifestDocs, reduced, staleAfterFailure,
           flow={flow}
           step={pressedStep.step}
           panelRef={panelRef}
-          takeFocus={pressed?.via === 'keyboard'}
+          takeFocus={viaKeyboard}
           onClose={() => closePanel(true)}
         />
       ) : null}

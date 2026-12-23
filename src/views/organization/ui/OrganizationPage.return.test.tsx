@@ -1,0 +1,95 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { expect, it, vi } from 'vitest';
+
+import en from '../../../../messages/en.json';
+import { ToastProvider } from '@/shared/ui';
+
+const FIXTURES = join(__dirname, '../../../../src-tauri/crates/organization-documents/tests/fixtures');
+const fixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, name), 'utf8'));
+const overview = JSON.parse(readFileSync(join(__dirname, '../../../../tests/e2e/organization/fixture-overview.json'), 'utf8'));
+const chart = fixture('organization-chart.json');
+
+const agent = { runtime: null, runtimes: [], route: 'unavailable', open: false, openingRequest: null, setOpen: () => undefined, start: () => undefined, withdraw: () => undefined };
+
+vi.mock('@/entities/vault-session', async (original) => ({
+  ...(await original<typeof import('@/entities/vault-session')>()),
+  useDataSourceMode: () => 'local',
+  useVaultSessionIdentityScope: () => 'customer',
+  useVaultIdentityScope: () => 'customer',
+  useLocalVaultState: () => ({ handle: { name: 'customer' }, status: 'loaded', manifest: { docs: [] } }),
+  useLocalVaultActions: () => ({ markSelfWrite: () => undefined, unmarkSelfWrite: () => undefined }),
+}));
+vi.mock('@/shared/lib/vault-folder/folder-contents', async (original) => ({
+  ...(await original<typeof import('@/shared/lib/vault-folder/folder-contents')>()),
+  isOrganizationFolder: () => true,
+}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({
+  ...(await original<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
+  getTauriVaultRootPath: () => '/work/customer',
+}));
+vi.mock('@/features/agent-attention', async (original) => ({ ...(await original<typeof import('@/features/agent-attention')>()), useOpenWhereWaiting: () => undefined }));
+const replaceSearch = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => replaceSearch }));
+vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: unknown }) => children }));
+vi.mock('@/widgets/acp-chat-panel', async (original) => ({ ...(await original<typeof import('@/widgets/acp-chat-panel')>()), useOrganizationAgent: () => agent }));
+vi.mock('@/widgets/organization-claim', async (original) => ({
+  ...(await original<typeof import('@/widgets/organization-claim')>()),
+  AddByHandLink: () => null,
+  WaitingSourceRows: () => null,
+  useAddSources: () => ({ sources: { over: false, scope: 'customer', droppedNoteVault: null }, openAdding: () => undefined, openSource: () => undefined, openSourcesFolder: null, dialogs: null }),
+}));
+vi.mock('../model/use-organization-overview', () => ({ todayStamp: () => '2026-11-25', useOrganizationOverview: () => ({ overview, failed: false, readNow: async () => overview }) }));
+vi.mock('../model/use-organization-chart', () => ({ useOrganizationChart: () => ({ chart, failed: false, readNow: () => undefined }) }));
+vi.mock('../model/use-answer-certainty', () => ({ useAnswerCertainty: () => null }));
+vi.mock('./OrganizationMeeting', () => ({ OrganizationMeeting: ({ room }: { room: string[] }) => <p data-testid="room">{room.join(',')}</p> }));
+vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document }: { document: { slug: string } }) => <p data-testid="detail">{document.slug}</p> }));
+
+import { OrganizationPage } from './OrganizationPage';
+
+const visit = (search = {}) => render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationPage search={search} /></ToastProvider></IntlProvider>);
+const page = () => screen.getByTestId('organization').dataset;
+
+it('comes back by the plain menu address to the view, the figure and the row that were chosen', () => {
+  const first = visit({ view: 'list' });
+  fireEvent.click(screen.getByTestId('organization-everything'));
+  const rows = screen.getAllByRole('option');
+  fireEvent.click(rows[rows.length - 1]);
+  const detail = screen.getByTestId('detail').textContent;
+  first.unmount();
+  visit();
+  expect(page().organizationView).toBe('list');
+  expect(page().organizationSelection).toBe('everything');
+  expect(screen.getByTestId('detail').textContent).toBe(detail);
+});
+
+it('comes back to a meeting with its room, and writes the room into the address for the next tick', () => {
+  visit({ view: 'meeting', room: 'organization/roles/a,organization/roles/b' }).unmount();
+  replaceSearch.mockClear();
+  visit();
+  expect(screen.getByTestId('room').textContent).toBe('organization/roles/a,organization/roles/b');
+  const update = replaceSearch.mock.calls.at(-1)![0] as (previous: object) => object;
+  expect(update({})).toEqual({ view: 'meeting', room: 'organization/roles/a,organization/roles/b' });
+});
+
+it('comes back to the seat pressed on the org chart', () => {
+  const first = visit({ view: 'chart' });
+  fireEvent.click(document.querySelector<HTMLElement>('[data-testid="organization-chart-seat-press"]')!);
+  const pressed = screen.getByTestId('organization-chart').dataset.chartPressed;
+  expect(pressed).toBeDefined();
+  first.unmount();
+  visit();
+  expect(screen.getByTestId('organization-chart').dataset.chartPressed).toBe(pressed);
+});
+
+it('opens the document an address names over the row left', () => {
+  const first = visit({ view: 'list' });
+  first.unmount();
+  const slug = overview.documents.at(-1).slug;
+  visit({ view: 'list', document: slug });
+  expect(screen.getByTestId('detail').textContent).toBe(slug);
+  expect(page().organizationSelection).toBe('everything');
+});

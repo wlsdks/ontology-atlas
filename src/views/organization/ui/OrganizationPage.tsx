@@ -20,7 +20,9 @@ import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import type { OrganizationSearch } from '@/shared/lib/navigation/screen-searches';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import {
   nativeOrganizationLogRead,
@@ -210,22 +212,31 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const counts = useMemo(() => (overview ? organizationCounts(overview) : null), [overview]);
 
   // The selection follows the arrival rule until the person picks one, per folder.
-  const [picked, setPicked] = useState<{ rootPath: string | null; selection: Selection } | null>(null);
-  const selection: Selection = picked && picked.rootPath === rootPath ? picked.selection : counts ? arrivalSelection(counts) : 'everything';
+  // What the person picked, the view and the page's place wait for their return, by Back or by the menu.
+  const [picked, setPicked] = useArrivalMemory<Selection | null>(rootPath && `${rootPath}:organization-selection`, null);
+  // Another screen (the map's Open in Organization, a Deliverables citation) opens one document in
+  // the list, with one relation marked when it names one: read once, then dropped from the address,
+  // so a reload does not hold the list still.
+  const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
+  const arrivingRelation = search.says ?? '';
+  const selection: Selection = arrivingDocument ? 'everything' : picked ?? (counts ? arrivalSelection(counts) : 'everything');
   const groups = useMemo(() => (overview ? selectionGroups(overview, selection) : []), [overview, selection]);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:organization-row`, null);
   const rowsByKey = useMemo(() => {
     const byKey = new Map<string, ListRow>();
     for (const group of groups) for (const row of group.rows) byKey.set(row.key, row);
     return byKey;
   }, [groups]);
   // After a ruling its document stays in the detail, even once the place it was listed for is gone.
-  const [heldDetail, setHeldDetail] = useState<{ rootPath: string | null; slug: string; relation: string } | null>(null);
-  const held = heldDetail && heldDetail.rootPath === rootPath ? heldDetail : null;
+  const [heldDetail, setHeldDetail] = useArrivalMemory<{ slug: string; relation: string } | null>(rootPath && `${rootPath}:organization-held`, null);
+  const held = useMemo(
+    () => (arrivingDocument ? { slug: arrivingDocument, relation: arrivingRelation } : heldDetail && documents.has(heldDetail.slug) ? heldDetail : null),
+    [arrivingDocument, arrivingRelation, documents, heldDetail],
+  );
   const firstRow = groups[0]?.rows[0] ?? null;
   const selectedRow = held ? null : (selectedKey !== null ? rowsByKey.get(selectedKey) : undefined) ?? firstRow;
   const selectedDocument = held ? documents.get(held.slug) ?? null : selectedRow?.slug ? documents.get(selectedRow.slug) ?? null : null;
-  const [openedFromView, setOpenedFromView] = useState<OpenedFromView | null>(null);
+  const [openedFromView, setOpenedFromView] = useArrivalMemory<OpenedFromView | null>(rootPath && `${rootPath}:organization-from-brief`, null);
   const fromView = openedFromView && openedFromView.rootPath === rootPath && !held && selectedDocument?.slug === openedFromView.slug ? openedFromView : null;
   const detailMarks = held
     ? { relation: held.relation, questions: false }
@@ -240,7 +251,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
 
   const select = (next: Selection) => {
     setHeldDetail(null);
-    setPicked({ rootPath, selection: next });
+    setPicked(next);
   };
   const selectRow = (key: string) => {
     setHeldDetail(null);
@@ -254,11 +265,22 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   // The address keeps the view the person switched to and, with Before a meeting, its room;
   // leaving that view keeps the room here to reopen with.
   const replaceSearch = useReplaceSearch<OrganizationSearch>();
-  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false);
+  // The menu opens Organization by its plain address: it lands on the view this folder was left on.
+  const [leftOn, setLeftOn] = useArrivalMemory<OrganizationView | null>(rootPath && `${rootPath}:organization-view`, null);
+  const view: OrganizationView = viewOfAddress(search, overview ? hasPlacesToDraw(overview.documents) : false, leftOn);
+  useEffect(() => {
+    if (search.view !== undefined) setLeftOn(search.view);
+  }, [search.view, setLeftOn]);
   const { chart, failed: chartFailed, readNow: readChartNow } = useOrganizationChart(rootPath, overview, view === 'chart' && !failed);
-  const room = useMemo(() => roomOfAddress(search.room), [search.room]);
-  const [closedRoom, setClosedRoom] = useState<{ rootPath: string | null; room: string[] } | null>(null);
-  const keptRoom = closedRoom && closedRoom.rootPath === rootPath ? closedRoom.room : [];
+  const [keptRoomText, setKeptRoomText] = useArrivalMemory<string>(rootPath && `${rootPath}:organization-room`, '');
+  const keptRoom = useMemo(() => roomOfAddress(keptRoomText), [keptRoomText]);
+  const room = useMemo(() => roomOfAddress(search.room ?? (view === 'meeting' ? keptRoomText : '')), [keptRoomText, search.room, view]);
+  const roomUnwritten = view === 'meeting' && search.room === undefined && keptRoomText !== '';
+  useEffect(() => {
+    if (search.room !== undefined) setKeptRoomText(search.room);
+    // Ticks are read from the address, so a kept room goes back into it.
+    else if (roomUnwritten) replaceSearch((previous) => addressOfView(previous, 'meeting', keptRoomText));
+  }, [keptRoomText, replaceSearch, roomUnwritten, search.room, setKeptRoomText]);
   const writeRoom = useCallback((next: readonly string[]) => {
     replaceSearch((previous) => ({ ...previous, view: 'meeting', room: addressOfRoom(next) }));
   }, [replaceSearch]);
@@ -268,7 +290,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
   const switchView = (next: OrganizationView) => {
     if (next === view) return;
-    if (view === 'meeting') setClosedRoom({ rootPath, room });
     replaceSearch((previous) => addressOfView(previous, next, addressOfRoom(view === 'meeting' ? room : keptRoom)));
   };
   const addToMeeting = (slug: string) => {
@@ -277,7 +298,6 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   };
   const openBriefLine = (target: BriefLineTarget) => {
     if (!rootPath) return;
-    setClosedRoom({ rootPath, room });
     replaceSearch((previous) => addressOfView(previous, 'list', ''));
     showDocument(target.slug);
     setOpenedFromView({ ...target, rootPath, back: { view: 'meeting', room } });
@@ -288,21 +308,16 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     writeRoom(fromView.back.room);
   };
 
-  // Another screen (the map's Open in Organization, a Deliverables citation) opens one document in
-  // the list, with one relation marked when it names one: read once, then dropped from the address,
-  // so a reload does not hold the list still.
-  const arrivingDocument = search.document && overview && documents.has(search.document) ? search.document : null;
-  const arrival = arrivingDocument ? `${rootPath ?? ''}\u0000${arrivingDocument}#${search.says ?? ''}` : null;
-  const [arrived, setArrived] = useState<string | null>(null);
-  if (arrival && arrivingDocument && arrived !== arrival) {
-    setArrived(arrival);
-    setPicked({ rootPath, selection: 'everything' });
-    setHeldDetail({ rootPath, slug: arrivingDocument, relation: search.says ?? '' });
-  }
   useEffect(() => {
-    if (!arrival) return;
+    if (!arrivingDocument) return;
+    setPicked('everything');
+    setHeldDetail({ slug: arrivingDocument, relation: arrivingRelation });
     replaceSearch((previous) => ({ ...previous, view: 'list', room: undefined, document: undefined, says: undefined }));
-  }, [arrival, replaceSearch]);
+  }, [arrivingDocument, arrivingRelation, replaceSearch, setHeldDetail, setPicked]);
+  // An address that names a document lands on it, not where the page was left.
+  const [namedOnArrival] = useState(search.document !== undefined);
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:organization:${view}`, undefined, useCallback(() => namedOnArrival, [namedOnArrival]));
+  const detailScroll = useKeptScroll(rootPath && selectedDocument && `${rootPath}:organization:detail:${selectedDocument.slug}`);
 
   const agent = useOrganizationAgent(rootPath);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.organization, () => agent.setOpen(true));
@@ -525,8 +540,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     const says = relation.says;
     if (fromList) {
       // The list holds still under the person's hand: the arrival rule no longer moves it.
-      setPicked({ rootPath, selection });
-      setHeldDetail({ rootPath, slug, relation: says });
+      setPicked(selection);
+      setHeldDetail({ slug, relation: says });
     }
     const otherAnswers = relation.answers.filter((other) => other.standing && other !== answer).length;
     setRuling(true);
@@ -634,7 +649,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const firstProblem = overview?.problems[0];
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
@@ -884,7 +899,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
                     renderRow={(row) => <OrganizationRow row={row} documents={documents} titleOf={titleOf} relationLabel={relationLabel} />}
                   />
                 </div>
-                <div className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
+                <div ref={detailScroll} className="min-w-0 @[44rem]/organization:sticky @[44rem]/organization:top-19 @[44rem]/organization:max-h-[calc(100dvh-6rem)] @[44rem]/organization:self-start @[44rem]/organization:overflow-y-auto">
                   {selectedDocument ? (
                     <OrganizationDetail
                       document={selectedDocument}

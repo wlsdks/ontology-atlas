@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { cn } from '@/shared/lib/cn';
 import type {
@@ -67,11 +68,13 @@ export function OrganizationChartView({
   const t = useTranslations('organization');
   const floor = useMemo(() => chartFloor(chart), [chart]);
   const folded = isFolded(chart.seats.length);
-  const [press, setPress] = useState<ChartPress | null>(null);
-  const [allGoals, setAllGoals] = useState(false);
-  const [panelDocument, setPanelDocument] = useState<PanelDocument | null>(null);
-  const [openRoom, setOpenRoom] = useState<string | null>(() => firstOpenRoom(floor.rooms));
+  // What is pressed waits for the person's return, by Back, by the menu or from another view.
+  const [press, setPress] = useArrivalMemory<ChartPress | null>(`${rootPath}:organization-chart-press`, null);
+  const [allGoals, setAllGoals] = useArrivalMemory(`${rootPath}:organization-chart-goals`, false);
+  const [panelDocument, setPanelDocument] = useArrivalMemory<PanelDocument | null>(`${rootPath}:organization-chart-document`, null);
+  const [chosenRoom, setOpenRoom] = useArrivalMemory<string | null>(`${rootPath}:organization-chart-room`, null);
   const light = useMemo(() => chartLight(chart, floor, press), [chart, floor, press]);
+  const openRoom = chosenRoom !== null && chart.units.some((unit) => unit.slug === chosenRoom) ? chosenRoom : firstOpenRoom(floor.rooms);
   const folding: RoomFolding = { folded, openRoom };
 
   const unitsBySlug = useMemo(() => new Map(chart.units.map((unit) => [unit.slug, unit])), [chart]);
@@ -102,7 +105,7 @@ export function OrganizationChartView({
       setPress(null);
       return;
     }
-    setPress((current) => nextPress(current, pressed));
+    setPress(nextPress(press, pressed));
   };
   const showDocument = (slug: string) => {
     if (seatsBySlug.has(slug)) pressOn({ kind: 'seat', slug });
@@ -188,7 +191,7 @@ export function OrganizationChartView({
             <GoalStrip goals={chart.goals} allGoalsOpen={allGoals} onAllGoals={() => {
               setPress(null);
               setPanelDocument(null);
-              setAllGoals((open) => !open);
+              setAllGoals(!allGoals);
             }} />
             <div
               role="group"

@@ -80,6 +80,17 @@ a new document in the middle, on the kind that screen lacks: a goal from
 Measures, work from Flow, a commitment from Today, else a unit. Escape leaves
 the person on the Map and Back returns to the screen they came from.
 
+## Coming back
+
+Back and the menu both return to an organization screen as it was left, while
+the app runs. Organization keeps its view, the figure and the row picked, the
+seats of the meeting, and what was pressed on the org chart; Deliverables the
+document and its pressed line; Measures the measure and its pressed reading;
+Flow the process, its pressed step and the basis held; Today the risk that was
+open. Each keeps where it was scrolled, Flow sideways too. An address that names
+a document or a measure opens that one instead. Each folder keeps its own, in
+memory only: closing the app forgets it.
+
 ## Today
 
 `/today` is the first screen of an organization folder each morning: what to
@@ -586,7 +597,8 @@ out.
   them all, the button's count says it and no line does. The address keeps the view the person chose
   (`view`); an address that names none opens the org chart when the folder
   holds a unit or a seat, and the list (the drawing, the list and the detail)
-  when it holds neither. An older address with only `room` opens Before a
+  when it holds neither, unless the person has already been here: then it
+  returns to what they left ([coming back](#coming-back)). An older address with only `room` opens Before a
   meeting. `document`, an organization document's slug, opens that
   document in the list on arrival, with the relation `says` names marked; the
   page reads both once and drops them, and a slug the folder does not hold is

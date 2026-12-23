@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useCallback, useMemo, useRef, type KeyboardEvent, type Ref } from 'react';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale } from 'use-intl';
 
@@ -6,6 +6,8 @@ import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session'
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { folderRoles } from '@/shared/lib/organization/folder-roles';
 import { useOrganizationSeat, writeOrganizationSeat } from '@/shared/lib/preferences/organization-seat-preference';
 import type { OrganizationRisk, OrganizationToday } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -72,9 +74,12 @@ export function TodayPage() {
   const keepNote = useKeepNote({ rootPath, removeFile, onChanged: read.reread });
 
   const today = read.value;
-  const [openKey, setOpenKey] = useState<string | null>(null);
+  // The open risk waits for the person's return, by Back or by the menu.
+  const [openKey, setOpenKey] = useArrivalMemory<string | null>(rootPath && `${rootPath}:today-risk`, null);
   const openIndex = today && openKey !== null ? today.risks.findIndex((risk) => riskKey(risk) === openKey) : -1;
   const openRisk = openIndex >= 0 && today ? today.risks[openIndex] ?? null : null;
+  // The day and an open risk keep their own places, so closing a risk returns to where the day stood.
+  const pageScroll = useKeptScroll(rootPath && `${rootPath}:today${openRisk ? `:${riskKey(openRisk)}` : ''}`);
   const leadOpenRef = useRef<HTMLButtonElement | null>(null);
   const rowsRef = useRef<HTMLElement | null>(null);
   const focusIntent = useFocusIntent();
@@ -83,7 +88,7 @@ export function TodayPage() {
   const open = useCallback((index: number) => {
     const risk = today?.risks[index];
     if (risk) setOpenKey(riskKey(risk));
-  }, [today]);
+  }, [setOpenKey, today]);
   /** Closes the open risk and hands the focus back to its row in the day's own list, once it is drawn again. */
   const close = useCallback(() => {
     const index = openIndex;
@@ -92,7 +97,7 @@ export function TodayPage() {
     focusIntent.focus(() =>
       (index === 0 ? null : rowsRef.current?.querySelector<HTMLElement>(`[data-testid="today-risk-row"][data-index="${index}"]`)) ?? leadOpenRef.current,
     );
-  }, [focusIntent, openIndex]);
+  }, [focusIntent, openIndex, setOpenKey]);
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape' || !openRisk || event.defaultPrevented) return;
     event.stopPropagation();
@@ -117,7 +122,7 @@ export function TodayPage() {
   const shown = state === 'day' || state === 'calm';
 
   return (
-    <div className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
+    <div ref={pageScroll} className="atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]">
       <main
         id="main"
         tabIndex={-1}
