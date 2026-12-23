@@ -90,7 +90,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
 
 - **The map shows where an agent works** (2026-12-23) → during a turn of the map's
   chat, Flat rings the concept of the newest call and says beside the ring what
-  the call does: reading, editing with the file's name, adding a relation. The ring
+  the call does: reading, editing with the file's name, adding a relation; a read of
+  many says only how many. The words take the first free side of the ring, below first,
+  keep it while the ring stays, and cover a domain only when no other place is left. The ring
   glides from place to place, at most once in 700 ms. Every concept a call names
   turns white, a list of them in a wave; a white of an earlier call is dimmer, and
   all of them fade when the turn ends. A concept the turn changed stays teal, with a

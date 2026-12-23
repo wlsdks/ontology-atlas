@@ -81,6 +81,13 @@ describe("the words beside an agent's ring", () => {
     expect(document.activeElement).toBe(s.canvas);
   });
 
+  it("give only the count for a read of many, since the ring does not stand for one of them", () => {
+    const s = stage({ x: 400, y: 300, drawn: true });
+    s.tell(ringOn("c", "1", { count: 30 }));
+    s.wait(300);
+    expect(tag()!.textContent).toBe("reading 30");
+  });
+
   it("say so where the map draws no mark for the concept", () => {
     const s = stage({ x: 0, y: 0, drawn: false });
     s.tell(ringOn("c", "1"));

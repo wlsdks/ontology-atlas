@@ -6,8 +6,9 @@ import { cn } from "@/shared/lib/cn";
 import type { AgentRing, AgentVerb } from "../../model/ambient/agent-marks/agent-marks";
 import type { Box, Point } from "../../dial/dial-shapes";
 import { lastDrawnNames } from "../frame";
-import type { AgentMotion, RingSpot, TagTurn } from "./agent-motion";
-import { edgePlace, hiddenPlace, tagFits, tagOffset } from "./tag-place";
+import { DRAWN_INK, framePlan } from "../frame/state";
+import { RING_GAP_PX, type AgentMotion, type RingSpot, type TagTurn } from "./agent-motion";
+import { edgePlace, hiddenPlace, sideOffset, tagSide, type TagObstacle, type TagSide } from "./tag-place";
 
 /** What the tags say, in the reader's language. */
 export interface AgentTagWords {
@@ -22,8 +23,6 @@ type Stand = "beside" | "edge" | "hidden";
 
 interface TagSaid {
   key: string;
-  /** The place and the words, for which one spot is chosen and held. */
-  held: string;
   concept: string;
   conceptName: string;
   who: string | null;
@@ -36,17 +35,31 @@ interface TagSaid {
 }
 
 /** The names the frame drew, as boxes on screen, and the concepts they name. */
-function drawnNames(): { boxes: Box[]; named: Set<string> } {
-  const boxes: Box[] = [];
+function drawnNames(): { boxes: TagObstacle[]; named: Set<string> } {
+  const boxes: TagObstacle[] = [];
   const named = new Set<string>();
   for (const { name, x, y, fading } of lastDrawnNames()) {
     if (fading) continue;
     const ox = x - name.dx;
     const oy = y - name.dy;
-    boxes.push({ minX: ox + name.box.minX, maxX: ox + name.box.maxX, minY: oy + name.box.minY, maxY: oy + name.box.maxY });
+    boxes.push({
+      kind: name.role === "domain" || name.role === "project" ? "domain" : "name",
+      box: { minX: ox + name.box.minX, maxX: ox + name.box.maxX, minY: oy + name.box.minY, maxY: oy + name.box.maxY },
+    });
     if (name.role !== "units") named.add(name.id);
   }
   return { boxes, named };
+}
+
+/** Every mark and name the frame drew, for a tag to stand clear of. A mark counts with the ring it may carry. */
+function drawnObstacles(): TagObstacle[] {
+  const obstacles = drawnNames().boxes;
+  const add = (kind: TagObstacle["kind"], { x, y }: Point, r: number) => obstacles.push({ kind, box: { minX: x - r, maxX: x + r, minY: y - r, maxY: y + r } });
+  for (const disc of framePlan.domains) add("domain", disc, disc.r + RING_GAP_PX);
+  for (const disc of framePlan.project) add("domain", disc, disc.r + RING_GAP_PX);
+  for (const disc of framePlan.discs) add("mark", disc, disc.r + RING_GAP_PX);
+  for (const dot of framePlan.dots) if (dot.alpha > DRAWN_INK) add("dot", dot, dot.r);
+  return obstacles;
 }
 
 function standOf(spot: RingSpot, free: Box): Stand {
@@ -69,14 +82,14 @@ export function AgentTags({ motion, words, nameOf, onShow, canvasRef }: {
   const [said, setSaid] = useState<readonly TagSaid[]>([]);
   const saidRef = useRef(said);
   const elements = useRef(new Map<string, HTMLElement>());
-  const places = useRef(new Map<string, { held: string; offset: Point }>());
+  const places = useRef(new Map<string, { concept: string; side: TagSide }>());
   const shownTurns = useRef(new Map<string, AgentRing>());
 
   const place = useRef(() => {});
   useLayoutEffect(() => {
     place.current = () => {
       const { free, chrome } = motion.room;
-      let names: readonly Box[] | null = null;
+      let drawn: readonly TagObstacle[] | null = null;
       for (const tag of saidRef.current) {
         const element = elements.current.get(tag.key);
         const spot = motion.spots.get(tag.key);
@@ -90,11 +103,11 @@ export function AgentTags({ motion, words, nameOf, onShow, canvasRef }: {
           element.style.setProperty("--agent-tag-toward", `${edge.angle}rad`);
           at = edge;
         } else {
+          drawn ??= drawnObstacles();
           const known = places.current.get(tag.key);
-          const kept = known?.held === tag.held && tagFits({ x: spot.x + known.offset.x, y: spot.y + known.offset.y }, size, free, chrome) ? known.offset : null;
-          names ??= drawnNames().boxes;
-          const offset = kept ?? tagOffset(spot, size, free, names, chrome);
-          places.current.set(tag.key, { held: tag.held, offset });
+          const side = tagSide(spot, size, free, drawn, chrome, known?.concept === tag.concept ? known.side : null);
+          places.current.set(tag.key, { concept: tag.concept, side });
+          const offset = sideOffset(side, spot.r, size);
           at = { x: spot.x + offset.x, y: spot.y + offset.y };
         }
         element.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
@@ -142,13 +155,12 @@ export function AgentTags({ motion, words, nameOf, onShow, canvasRef }: {
         const verb = waiting ? words.waiting : words.verb(call.verb, elsewhere ? 1 : call.count);
         next.push({
           key: turn.agentId, concept: call.concept, conceptName: nameOf(call.concept), who: call.agentName, verb, waiting, stand,
-          name: stand === "beside" && named.has(call.concept) ? null : nameOf(call.concept),
+          // A call that reads many stands for all of them, not for the one its ring is on.
+          name: stand === "beside" && (named.has(call.concept) || (call.verb === "reading" && call.count > 1 && !waiting)) ? null : nameOf(call.concept),
           file: stand === "beside" ? call.file : null,
           note: stand === "hidden" ? words.notShown : null,
-          held: "",
         });
       }
-      for (const tag of next) tag.held = [tag.concept, tag.who, tag.name, tag.verb, tag.file].join("\n");
       if (JSON.stringify(next) !== JSON.stringify(saidRef.current)) {
         saidRef.current = next;
         setSaid(next);

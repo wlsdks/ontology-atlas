@@ -8,6 +8,8 @@ import { openFolderFromFirstRun } from '../open-folder';
 interface TurnWindow extends Window {
   __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
   __turnWrites?: string[];
+  __turnUndone?: boolean;
+  __atlasLibraryWorkHarness?: { writeFiles(files: Record<string, string>): void };
 }
 
 export const mcp = (tool: string) => `mcp__atlas-vault__${tool}`;
@@ -47,18 +49,22 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
     files, listsConversations: true, writesNow: true, runtimeId: 'claude-acp', askBeforeEveryWrite: Boolean(ask),
     ...(ask ? { permissionKind: 'ontology-patch' as const, permissionInput: { slug: ask.slug, body: ask.body } } : {}),
   });
-  await page.addInitScript(({ byPath, refused }) => {
+  await page.addInitScript(({ byPath, refused, original }) => {
     const host = window as unknown as TurnWindow;
     const { invoke } = host.__TAURI_INTERNALS__;
     host.__turnWrites = [];
     host.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
       if (refused && command === 'agent_undo_begin_turn') return Promise.reject('turn-open-elsewhere');
-      if (command === 'agent_undo_changes') {
-        const written = [...new Set(host.__turnWrites)];
-        return Promise.resolve({
-          conversationId: args.conversationId, unrecorded: false, cutShort: null,
-          groups: written.length ? [{ id: 'turn', turn: 1, undone: false, undoUnfinished: false, files: written.map((path) => ({ path, change: 'modified', heldBack: null })) }] : [],
-        });
+      const written = [...new Set(host.__turnWrites)];
+      const changes = () => ({
+        conversationId: args.conversationId, unrecorded: false, cutShort: null,
+        groups: written.length ? [{ id: 'turn', turn: 1, undone: Boolean(host.__turnUndone), undoUnfinished: false, files: written.map((path) => ({ path, change: 'modified', heldBack: null })) }] : [],
+      });
+      if (command === 'agent_undo_changes') return Promise.resolve(changes());
+      if (command === 'agent_undo_undo') {
+        host.__turnUndone = true;
+        host.__atlasLibraryWorkHarness!.writeFiles(Object.fromEntries(written.map((path) => [path, original[path]!])));
+        return Promise.resolve({ restored: written, refused: [], changes: changes() });
       }
       // The undo store keeps the folder's own notes, never the code beside it.
       if (command === 'agent_undo_tracks') return Promise.resolve((args.paths as string[]).map((path) => path.endsWith('.md')));
@@ -72,7 +78,7 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       }
       return invoke(command, args);
     };
-  }, { byPath: conceptByPath(files), refused: undoRefused });
+  }, { byPath: conceptByPath(files), refused: undoRefused, original: files });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
   await page.getByTestId('topology-vault-agent-toggle').click();

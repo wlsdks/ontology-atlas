@@ -2,16 +2,27 @@ import type { Box, Point } from "../../dial/dial-shapes";
 
 export interface TagSize { w: number; h: number }
 
+/** What a frame drew that a tag may cover: `domain` a domain's or the project's mark or name, `dot` an element's. */
+export interface TagObstacle { box: Box; kind: "domain" | "name" | "mark" | "dot" }
+
+/** Which side of its mark a tag stands on, and how many steps further out than the nearest place. */
+export interface TagSide { x: -1 | 0 | 1; y: -1 | 0 | 1; out: number }
+
 /** From a mark's rim to its tag: past the ring, with air. */
 const TAG_GAP_PX = 13;
-/** Air kept round a name, px. */
-const NAME_AIR_PX = 3;
-/** What a step down the order of places costs, in px² of covered name: a small overlap is not worth a stranger place. */
+/** Air kept round what is drawn, px. */
+const AIR_PX = 3;
+const OUT_STEP_PX = 22;
+/** How far past its mark's middle a corner tag starts, so a corner is not a side over again. */
+const CORNER_PX = 8;
+/** Below and above first, where a name is rarely set; the corners last. */
+const SIDES: readonly (readonly [TagSide["x"], TagSide["y"]])[] = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const CHOICES: readonly TagSide[] = [0, 1, 2].flatMap((out) => SIDES.map(([x, y]) => ({ x, y, out })));
+/** What a place later in the order costs. A free place two steps out still costs less than most covered ones. */
 const ORDER_COST = 30;
-const OUTSIDE_COST = 1e5;
-/** Beside a neighbour's name rather than away from its own mark: further up or down it would seem to speak for the next one. */
-const ASIDE_PX = 26;
-const FURTHER_PX = 22;
+/** What touching each kind costs, beside its covered px²; a domain is covered only where nothing else is left. */
+const TOUCH_COST: Record<TagObstacle["kind"], number> = { domain: 1e6, name: 500, mark: 500, dot: 60 };
+const OUTSIDE_COST = 1e8;
 const EDGE_INSET_PX = 8;
 const HIDDEN_ABOVE_KEY_PX = 16;
 
@@ -23,49 +34,47 @@ const covered = (a: Box, b: Box, air: number): number =>
 const within = (box: Box, room: Box): boolean => box.minX >= room.minX && box.maxX <= room.maxX && box.minY >= room.minY && box.maxY <= room.maxY;
 const meets = (box: Box, others: readonly Box[], air = 0): boolean => others.some((other) => covered(box, other, air) > 0);
 
-/** The offsets from a mark's centre its tag may stand at, the ones read most easily first. */
-function spots(r: number, { w, h }: TagSize): Point[] {
-  const gap = r + TAG_GAP_PX;
-  return [
-    { x: -w / 2, y: -gap - h },
-    { x: -w / 2, y: gap },
-    { x: -w - 8, y: -gap - h + 4 },
-    { x: 8, y: -gap - h + 4 },
-    { x: -w - 8, y: gap - 4 },
-    { x: 8, y: gap - 4 },
-    { x: ASIDE_PX, y: -gap - h + 4 },
-    { x: ASIDE_PX, y: gap - 4 },
-    { x: -w - ASIDE_PX, y: -gap - h + 4 },
-    { x: -w - ASIDE_PX, y: gap - 4 },
-    { x: -w / 2, y: -gap - h - FURTHER_PX },
-    { x: -w / 2, y: gap + FURTHER_PX },
-  ];
+/** Where the tag's corner stands on `side`, as an offset from the mark's centre. */
+export function sideOffset({ x, y, out }: TagSide, r: number, { w, h }: TagSize): Point {
+  const gap = r + TAG_GAP_PX + out * OUT_STEP_PX;
+  const along = y === 0 ? gap : CORNER_PX;
+  return {
+    x: x === 0 ? -w / 2 : x > 0 ? along : -along - w,
+    y: y === 0 ? -h / 2 : y > 0 ? gap : -gap - h,
+  };
+}
+
+function costOf(box: Box, room: Box, drawn: readonly TagObstacle[], chrome: readonly Box[]): number {
+  let cost = !within(box, room) || meets(box, chrome) ? OUTSIDE_COST : 0;
+  for (const { box: other, kind } of drawn) {
+    const area = covered(box, other, AIR_PX);
+    if (area > 0) cost += TOUCH_COST[kind] + area;
+  }
+  return cost;
 }
 
 /**
- * Where a tag stands beside its mark, as an offset from the mark's centre: the place that covers the
- * least of the names drawn round it, inside the free map and off the chrome over it. O(names).
+ * The side of its mark a tag stands on: the first free one, else the one that covers the least, a
+ * domain least of all. The side it `held` stays while the person reads, whatever comes to lie under
+ * it, unless the room ran out there or it came over a domain that another side clears. O(drawn).
  */
-export function tagOffset(mark: { x: number; y: number; r: number }, size: TagSize, room: Box, names: readonly Box[], chrome: readonly Box[]): Point {
-  let best: Point | null = null;
+export function tagSide(mark: { x: number; y: number; r: number }, size: TagSize, room: Box, drawn: readonly TagObstacle[], chrome: readonly Box[], held: TagSide | null = null): TagSide {
+  const costAt = (side: TagSide): number => {
+    const offset = sideOffset(side, mark.r, size);
+    return costOf(boxAt({ x: mark.x + offset.x, y: mark.y + offset.y }, size), room, drawn, chrome);
+  };
+  const heldCost = held ? costAt(held) : Infinity;
+  if (held && heldCost < TOUCH_COST.domain) return held;
+  let best = CHOICES[0]!;
   let least = Infinity;
-  spots(mark.r, size).forEach((offset, order) => {
-    const box = boxAt({ x: mark.x + offset.x, y: mark.y + offset.y }, size);
-    let cost = order * ORDER_COST;
-    if (!within(box, room) || meets(box, chrome)) cost += OUTSIDE_COST;
-    for (const name of names) cost += covered(box, name, NAME_AIR_PX);
+  CHOICES.forEach((side, order) => {
+    const cost = costAt(side) + order * ORDER_COST;
     if (cost < least) {
       least = cost;
-      best = offset;
+      best = side;
     }
   });
-  return best!;
-}
-
-/** Whether a tag still stands where a person can read it. */
-export function tagFits(at: Point, size: TagSize, room: Box, chrome: readonly Box[]): boolean {
-  const box = boxAt(at, size);
-  return within(box, room) && !meets(box, chrome);
+  return held && heldCost < OUTSIDE_COST && least >= TOUCH_COST.domain ? held : best;
 }
 
 /**

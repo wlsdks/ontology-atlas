@@ -28,6 +28,23 @@ const paints = (page: Page, ms: number) => page.evaluate(({ span, rest }) => new
   look();
 }), { span: ms, rest: AT_REST_MS });
 
+/** Zooms in on the far side of the map until `id` has left it, and says where it then lies. */
+async function zoomPast(page: Page, id: string) {
+  const box = (await page.locator('[data-testid="ontology-map-canvas"]').boundingBox())!;
+  const place = () => page.evaluate((wanted) => window.__atlasMap!.nodes().find((node) => node.id === wanted)!, id);
+  const inside = (at: { x: number; y: number }) => at.x > 0 && at.y > 0 && at.x < box.width && at.y < box.height;
+  const from = await place();
+  await page.mouse.move(box.x + box.width * (from.x < box.width / 2 ? 0.75 : 0.25), box.y + box.height * (from.y < box.height / 2 ? 0.75 : 0.25));
+  for (let turn = 0; turn < 20 && inside(await place()); turn += 1) {
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up('Control');
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(1200);
+  return { box, gone: !inside(await place()) };
+}
+
 const TEAL = '#3fbfae';
 const WHITE = '#ececf0';
 
@@ -97,6 +114,43 @@ test('what the person chose stays chosen while an agent works elsewhere, and its
 
   await turn.send('Now something else.');
   await expect.poll(async () => Object.keys((await marks(page)).discs)).toEqual([]);
+});
+
+test('an Undo takes the mark of a change back, and says nothing of an outside edit', async ({ page }) => {
+  test.setTimeout(120_000);
+  const files = agentTurnFolder();
+  const turn = await openAgentTurnMap(page, { files, locale: 'en', width: 1512, height: 982 });
+  await turn.send('Fix a billing step.');
+  await turn.call('w', mcp('patch_concept'), { slug: 'capabilities/billing-2' }, 'in_progress', 'edit');
+  await turn.write({ 'capabilities/billing-2.md': `${files['capabilities/billing-2.md']}\nCharges once.\n` });
+  await turn.call('w', mcp('patch_concept'), { slug: 'capabilities/billing-2' }, 'completed', 'edit');
+  await turn.harness.answer(page, 'Done.');
+  await expect.poll(async () => (await marks(page)).discs['capability:billing-2']?.rim).toBe(TEAL);
+  await expect(legend(page, 'agentChanged')).toBeVisible();
+
+  await page.getByTestId('agent-undo-group-button').click();
+  await expect.poll(async () => (await marks(page)).discs['capability:billing-2']).toBeUndefined();
+  await expect(legend(page, 'agentChanged')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(await page.getByText(/changed outside/).count()).toBe(0);
+});
+
+test('a concept the person moved out of view is told at the edge toward it, and the map stays put', async ({ page }) => {
+  test.setTimeout(120_000);
+  const turn = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1512, height: 982 });
+  await turn.send('Read a step.');
+  const { box, gone } = await zoomPast(page, 'capability:orders-1');
+  expect(gone).toBe(true);
+  const before = await standing(page);
+  await turn.call('r', mcp('get_concept'), { slug: 'capabilities/orders-1' });
+  const edge = page.locator('[data-agent-tag="edge"][data-state="open"]');
+  await expect(edge).toContainText('orders step 1');
+  const told = (await edge.boundingBox())!;
+  expect(told.x).toBeGreaterThanOrEqual(box.x);
+  expect(told.x + told.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(told.y).toBeGreaterThanOrEqual(box.y);
+  expect(told.y + told.height).toBeLessThanOrEqual(box.y + box.height);
+  expect(await standing(page)).toEqual(before);
 });
 
 for (const undoRefused of [false, true]) {
