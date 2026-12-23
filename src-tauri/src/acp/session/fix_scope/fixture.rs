@@ -31,8 +31,6 @@ fn git(cwd: &Path, args: &[&str]) -> String {
     let output = command
         .args(args)
         .current_dir(cwd)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .output()
         .expect("git runs");
     assert!(

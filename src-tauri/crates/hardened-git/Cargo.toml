@@ -30,6 +30,7 @@ test-hooks = []
 hardened-git = { path = ".", features = ["test-hooks"] }
 # Test folders the operating system names and removes when a test ends; already in the graph.
 tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
 
 [lints]
 workspace = true

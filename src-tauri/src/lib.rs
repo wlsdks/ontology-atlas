@@ -15,6 +15,8 @@
 
 use std::io::Write;
 use tauri::{Manager, RunEvent};
+#[cfg(test)]
+use test_git_settings as _;
 
 mod acp;
 mod agent_attention;

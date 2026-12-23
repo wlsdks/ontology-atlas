@@ -85,6 +85,7 @@ differential-inputs = []
 [dev-dependencies]
 mcp-server = { path = ".", features = ["test-hooks"] }
 tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
 
 [lints]
 workspace = true
