@@ -90,7 +90,7 @@ describe('the scaffold', () => {
     const operation = 'src-tauri/src/shelf_facts/operations/shelf_notes.rs';
     once(operation, 'use crate::shelf_facts::reads::Reads;');
     once(operation, 'const SUMMARY: &\'static str = "What \\"it\\" is: a \\\\ path.";');
-    assert.equal(read(operation).match(/fn subject\(/g).length, 1);
+    once(operation, '#[wire(input)]\npub(crate) struct ShelfNotesInput {');
     assert.doesNotMatch(read(operation), /TheDomain|NewFetch|new_fetch/);
     assert.throws(() => make({}), /shelf_notes\.rs is there already$/);
   });
@@ -124,7 +124,7 @@ describe('the scaffold', () => {
     make({ domain: 'desk-care', name: 'desk_rows' });
     const manifest = 'src-tauri/crates/desk-care/Cargo.toml';
     once(manifest, '[dependencies]\n');
-    for (const line of ['\nact-door = {', '\nserde = {', '\n[dev-dependencies]\n', '\nts-rs = ', '\n\n[lints]\n']) once(manifest, line);
+    for (const line of ['\nact-door = {', '\nserde = {', '\n[dev-dependencies]\n', '\n\n[lints]\n']) once(manifest, line);
     const root = 'src-tauri/crates/desk-care/src/lib.rs';
     for (const line of ['\nmod owner;', '\nmod operations;', '\npub use operations::register;', '\npub use reads::Reads;']) once(root, line);
     once('src-tauri/crates/confined-files/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
@@ -189,7 +189,7 @@ describe('what the scaffold refuses', () => {
     assert.ok(at("call('read_shelf_text', …)") < at('ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write'));
     assert.ok(at('pnpm typecheck') > at('ATLAS_LOWER_LISTS=1'), 'a page file that still imports the old type is found');
     assert.equal(nextSteps(plan(ASK, root), ASK).includes('generate_handler'), false);
-    assert.match(nextSteps(plan(ASK, root), ASK), /`subject` names/);
+    assert.match(nextSteps(plan(ASK, root), ASK), /names it in `subject`/);
     const query = { ...ASK, kind: 'query' };
     assert.match(nextSteps(plan(query, root), query), /name `\w+` under QUERIES/);
     assert.doesNotMatch(nextSteps(plan(query, root), query), /subject|deadline/);
