@@ -21,7 +21,9 @@ use super::{
 #[cfg(unix)]
 use super::{RepositoryRead, known_heads::WORKERS};
 use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, remember, table_of};
-use machine_facts::{AgentTool, Known, MachineFacts, ProcessFacts};
+use machine_facts::{AgentTool, ProcessFacts};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use machine_facts::{Known, MachineFacts};
 
 /// Git cannot take a Windows verbatim path (`\\?\C:\...`) as an argument, and the canonical
 /// fixture root is one there.
