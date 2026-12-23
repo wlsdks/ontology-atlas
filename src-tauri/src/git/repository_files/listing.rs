@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use hardened_git::GitOutput;
+
 use super::super::classify::first_nonempty_line;
 use super::super::held_files::{HeldFiles, alike, readable};
 use super::super::runner::run_git_with_input;
@@ -162,19 +164,37 @@ impl Listing {
             let status = run_git_with_input(repo_root, &STATUS, b"");
             (status, joined(index))
         });
-        let status = status?;
+        let mut listing = Self::listed(&status?)?;
+        let (names, unseen) = index??;
+        listing.complete(repo_root, &names, &unseen);
+        Ok(listing)
+    }
+
+    /// [`Self::read`] where the [`marked_names`] and the unseen edits among them are read already.
+    pub(in super::super) fn read_beside(
+        repo_root: &Path,
+        names: &[Vec<u8>],
+        unseen: &[Vec<u8>],
+    ) -> Result<Self, String> {
+        let mut listing = Self::listed(&run_git_with_input(repo_root, &STATUS, b"")?)?;
+        listing.complete(repo_root, names, unseen);
+        Ok(listing)
+    }
+
+    fn listed(status: &GitOutput) -> Result<Self, String> {
         if !status.success() {
             let said = first_nonempty_line(&String::from_utf8_lossy(&status.stderr));
             return Err(coded("git-status-failed", said.unwrap_or_default()));
         }
-        let mut listing = parsed(&status.stdout)
-            .ok_or_else(|| coded("git-status-failed", "an answer nobody can read"))?;
-        let (names, unseen) = index??;
-        listing.one_row_for_a_file(repo_root, &names);
+        parsed(&status.stdout)
+            .ok_or_else(|| coded("git-status-failed", "an answer nobody can read"))
+    }
+
+    fn complete(&mut self, repo_root: &Path, names: &[Vec<u8>], unseen: &[Vec<u8>]) {
+        self.one_row_for_a_file(repo_root, names);
         for name in unseen {
-            listing.add_unseen(repo_root, readable(&name));
+            self.add_unseen(repo_root, readable(name));
         }
-        Ok(listing)
     }
 
     /// Drops the line of a new file that is none: one taken out of Git and kept on disk, whose

@@ -84,7 +84,8 @@ pub(super) fn conflicts(repo_root: &Path, stopped: &Stopped) -> Result<Vec<GitCo
     let (guard, applied, listing, lengths, blobs) = std::thread::scope(|scope| {
         let guard = scope.spawn(|| GuardedChange::uncommitted(repo_root, repo_root, "."));
         let applied = scope.spawn(|| Applied::read(repo_root, stopped));
-        let listing = scope.spawn(|| Listing::read(repo_root));
+        let (marked, unseen) = &stopped.marked;
+        let listing = scope.spawn(move || Listing::read_beside(repo_root, marked, unseen));
         let lengths = scope.spawn(|| Lengths::read(repo_root, &stopped.sides(repo_root)?, &names));
         let blobs = Blobs::read(repo_root, stopped.conflicts.values());
         (

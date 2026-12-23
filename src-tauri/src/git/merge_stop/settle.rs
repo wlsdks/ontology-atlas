@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::conflicts::{GitConflict, Shape, conflicts};
 use super::entries::{Entry, put, when_free};
 use super::marks::Sign;
-use super::stopped::{Conflict, Stopped};
+use super::stopped::{Conflict, Stopped, reads_modes};
 use super::way_back::{IndexBefore, SetAside, clear_folders};
 use super::{GitSettleAnswer, words};
 use crate::git::discard::left;
@@ -171,7 +171,8 @@ impl Press<'_> {
             return Ok(true);
         };
         // A file with other permissions than Git gave it was edited, where Git reads them here.
-        let has_mode_of = |entry: &Entry| entry.mode == here.mode || !self.stopped.reads_modes;
+        let reads_modes = reads_modes(repo_root)?;
+        let has_mode_of = |entry: &Entry| entry.mode == here.mode || !reads_modes;
         let Conflict { sides, left, .. } = self.conflict;
         let mut known = sides.ours.iter().chain(&sides.theirs).chain(left);
         if known.any(|entry| entry.id == here.id && has_mode_of(entry)) {

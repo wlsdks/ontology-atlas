@@ -1,7 +1,8 @@
 //! The entries of the index and of a tree, as Git prints them and reads them back.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::coded_error::coded;
@@ -84,10 +85,20 @@ impl Index {
     }
 
     pub(super) fn read(repo_root: &Path) -> Result<Self, String> {
-        let list = ["ls-files", "--stage", "-z", "--full-name"];
+        Self::read_with_marks(repo_root).map(|(index, _)| index)
+    }
+
+    /// With the names as [`crate::git::unseen_edits::marked_names`] has them.
+    pub(super) fn read_with_marks(repo_root: &Path) -> Result<(Self, Vec<Vec<u8>>), String> {
+        let list = ["ls-files", "--stage", "-v", "-z", "--full-name"];
+        let printed = printed(repo_root, &list, b"")?;
         let mut index = Self::default();
-        for (facts, path) in rows(&printed(repo_root, &list, b"")?)? {
-            let [mode, id, stage] = facts;
+        let mut marked = Vec::new();
+        for row in printed.split(|byte| *byte == 0).filter(|it| !it.is_empty()) {
+            let mark = row.get(..2).unwrap_or_default();
+            let name = row.splitn(2, |byte| *byte == b'\t').nth(1);
+            marked.push([mark, name.unwrap_or_default()].concat());
+            let ([mode, id, stage], path) = read_row(row.get(2..).unwrap_or_default())?;
             let entry = Entry { mode, id };
             if stage == "0" {
                 index.entries.insert(path, entry);
@@ -95,18 +106,42 @@ impl Index {
                 index.unmerged.entry(path).or_default().add(&stage, entry);
             }
         }
-        Ok(index)
+        Ok((index, marked))
     }
 }
 
+/// What Git printed of the last trees asked for, by their ids: an id names the same entries for ever,
+/// and every look at one stopped merge asks for the same three or four.
+static LISTED: Mutex<VecDeque<(String, Arc<[u8]>)>> = Mutex::new(VecDeque::new());
+const TREES_KEPT: usize = 8;
+/// The names of about ten thousand files. A longer list is asked for each time.
+const LONGEST_KEPT: usize = 1024 * 1024;
+
 /// All that `tree`, or a commit, holds.
 pub(super) fn tree(repo_root: &Path, tree: &str) -> Result<Entries, String> {
-    let list = ["ls-tree", "-r", "-z", "--full-tree", tree];
-    let rows = rows(&printed(repo_root, &list, b"")?)?;
-    let entries = rows
+    let kept = || LISTED.lock().unwrap_or_else(PoisonError::into_inner);
+    let known = kept().iter().find(|(id, _)| id == tree).cloned();
+    let listed = if let Some((_, listed)) = known {
+        listed
+    } else {
+        let list = ["ls-tree", "-r", "-z", "--full-tree", tree];
+        let listed: Arc<[u8]> = printed(repo_root, &list, b"")?.into();
+        if is_whole_id(tree) && listed.len() <= LONGEST_KEPT {
+            let mut kept = kept();
+            kept.push_front((tree.to_string(), Arc::clone(&listed)));
+            kept.truncate(TREES_KEPT);
+        }
+        listed
+    };
+    let entries = rows(&listed)?
         .into_iter()
         .map(|([mode, _, id], path)| (path, Entry { mode, id }));
     Ok(entries.collect())
+}
+
+/// A name, or an id cut short, can mean another object later.
+fn is_whole_id(name: &str) -> bool {
+    matches!(name.len(), 40 | 64) && name.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// The rows `<fact> <fact> <fact>\t<name>` of an answer, each ended by a NUL.
@@ -114,13 +149,15 @@ pub(super) fn rows(answer: &[u8]) -> Result<Vec<([String; 3], String)>, String> 
     let rows = answer
         .split(|byte| *byte == 0)
         .filter(|row| !row.is_empty());
-    let read = rows.map(|row| {
-        let row = readable(row);
-        let (facts, path) = row.split_once('\t')?;
+    rows.map(read_row).collect()
+}
+
+fn read_row(row: &[u8]) -> Result<([String; 3], String), String> {
+    let row = readable(row);
+    let read = row.split_once('\t').and_then(|(facts, path)| {
         let facts: Vec<String> = facts.split(' ').map(str::to_string).collect();
         Some((facts.try_into().ok()?, path.to_string()))
     });
-    let read: Option<Vec<_>> = read.collect();
     read.ok_or_else(|| coded("git-command-failed", "an answer nobody can read"))
 }
 
