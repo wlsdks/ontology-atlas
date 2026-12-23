@@ -3,7 +3,8 @@
 //!
 //! 1. Dependencies: every non-dev dependency of a family crate is on that crate's list below. A
 //!    crate that wraps the disk (`walkdir`, `ignore`, `tokio`, `memmap2`, `rustix`, `libc`) is
-//!    not on any list, so adding one is a review of this table.
+//!    not on any list, so adding one is a review of this table. `actor-kit` alone lists `tokio`:
+//!    the one place that hands work to the blocking pool.
 //! 2. The standard library: each family crate's `clippy.toml` is `family_clippy.toml`, which
 //!    disallows the entry points of `std::fs` and `std::process`. Clippy resolves the item, so
 //!    an alias, a macro expansion, a `#[path]` module or a raw string cannot hide a use. A
@@ -44,11 +45,18 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 34] = [
-    ("atlas-contract", &["serde"]),
+const FAMILY: [(&str, &[&str]); 35] = [
+    ("atlas-contract", &["serde", "ts-rs"]),
+    ("actor-kit", &["tokio"]),
     (
         "act-door",
-        &["atlas-contract", "serde", "serde_json", "thiserror"],
+        &[
+            "actor-kit",
+            "atlas-contract",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
     ),
     ("analysis-archive-format", &[]),
     (

@@ -3,8 +3,8 @@
 //! committed, and which of them changed last. Read for one worktree at a time,
 //! only when the page asks after that worktree's `HEAD`, `index` or reflog moved or on its beat.
 //! With them, what Running's push question and worktree list need (`236a2b21`): commits behind
-//! the base, commits on no remote, and the files changed beyond the base; three `git` reads run
-//! only when the worktree's commits or the refs they are measured against moved.
+//! the base, commits on no remote, and the files changed beyond the base; these and the subjects
+//! are read from Git only when the worktree's commits or the refs they are measured against moved.
 
 #[cfg(test)]
 mod tests;
@@ -15,13 +15,17 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
+use atlas_contract::{Budget, Halt, Late};
 use serde::Serialize;
+
+use crate::git::LocalReadFailure;
+use crate::git::base_line::base_reference;
 
 use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
-use super::git_read::{base_reference, git_read, read_admin_file};
+use super::git_read::{git_read, read_admin_file, unless_late};
 use super::worktrees::{is_plain_ref_name, points_back};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
@@ -40,6 +44,10 @@ const COMMITTED_LISTED: usize = 60;
 const REMOTES_STATTED: usize = 16;
 /// Worktrees whose commit facts are kept; past this the memory starts again.
 const COMMIT_FACTS_KEPT: usize = 256;
+/// The most one read gives `git status`, then all its questions about the commits together, which have
+/// less when the files took long.
+const FILES_SHARE: Duration = Duration::from_secs(10);
+const COMMITS_SHARE: Duration = Duration::from_secs(10);
 pub(super) const MAIN_ID: &str = "main";
 /// The files that move when a worktree commits, switches branch or stages a change.
 const STAMP_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];
@@ -49,16 +57,19 @@ const FIELD: char = '\u{1f}';
 static READING: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CommitLine {
     pub(crate) hash: String,
-    /// Plain text: control and direction-override characters removed, at most 200 characters.
+    /// Untrusted text, shown as plain text only: control and direction-override characters removed,
+    /// at most 200 characters.
     pub(crate) subject: String,
     /// Seconds since the epoch.
     pub(crate) at: Option<i64>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ChangedFile {
     /// Relative to the worktree, in Git's `/` spelling.
@@ -81,11 +92,12 @@ impl std::fmt::Debug for ChangedFile {
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeActivity {
     /// The stamp of `HEAD`, `index` and the reflog this read followed.
     pub(crate) stamp: String,
-    /// Newest first; `None` when the base branch is unknown or the log could not be read.
+    /// Newest first, at most twenty; none when the base branch is unknown or the log could not be read.
     pub(crate) commits: Option<Vec<CommitLine>>,
     /// Whether the worktree stands on the base branch, so `commits` are that branch's own newest
     /// rather than the commits beyond it.
@@ -94,20 +106,23 @@ pub(crate) struct WorktreeActivity {
     pub(crate) uncommitted: Option<u32>,
     /// The uncommitted path, relative to the worktree in Git's `/` spelling, that changed last.
     pub(crate) latest_file: Option<String>,
-    /// The uncommitted files, last changed first, at most `FILES_LISTED`.
+    /// The uncommitted files, last changed first, at most 500.
     pub(crate) files: Vec<ChangedFile>,
-    /// The tracked files that are gone, at most `FILES_LISTED`; `files` never names them.
+    /// The tracked files that are gone, at most 500; `files` never names them.
     pub(crate) removed_files: Vec<String>,
     /// When Git was asked for them.
     pub(crate) read_at_ms: i64,
-    /// Commits on the base branch not in `HEAD`; `None` when the base is unknown or unread.
+    /// Commits on the base branch not in `HEAD`; none when the base is unknown or unread.
     pub(crate) behind: Option<u32>,
-    /// Commits of `HEAD` on no remote-tracking branch; `None` when unread.
+    /// Commits of `HEAD` on no remote-tracking branch; none when unread.
     pub(crate) unpushed: Option<u32>,
-    /// Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most `COMMITTED_LISTED`.
+    /// Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most 60.
     pub(crate) committed_files: Vec<String>,
     /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
     pub(crate) committed_count: Option<u32>,
+    /// `false` when Git was late for a part, which stands here as none and is read at the next ask.
+    /// What Git refused is none as well, and no ask changes that.
+    pub(crate) whole: bool,
 }
 
 /// Leaves out the names and subjects, so no log line, error or panic message can carry them.
@@ -122,14 +137,69 @@ impl std::fmt::Debug for WorktreeActivity {
     }
 }
 
+/// What Git said to one question about a worktree's commits.
+#[derive(Clone, Default)]
+enum Answer<T> {
+    /// Not asked, or late: asked at the next read.
+    #[default]
+    NotYet,
+    Known(T),
+    Refused,
+}
+
+impl<T> Answer<T> {
+    fn known(self) -> Option<T> {
+        match self {
+            Self::Known(answer) => Some(answer),
+            Self::NotYet | Self::Refused => None,
+        }
+    }
+
+    fn fill(
+        &mut self,
+        turn: &mut impl FnMut() -> Budget,
+        read: impl FnOnce(&Budget) -> Result<T, Halt<LocalReadFailure>>,
+    ) {
+        if matches!(self, Self::NotYet) {
+            *self = match read(&turn()) {
+                Ok(answer) => Self::Known(answer),
+                Err(Halt::Refused(_)) => Self::Refused,
+                Err(Halt::Late) => Self::NotYet,
+            };
+        }
+    }
+}
+
 /// What the commits say beyond the base and the remotes, kept per worktree with the stamp they
 /// were read at.
 #[derive(Clone, Default)]
 struct CommitFacts {
-    behind: Option<u32>,
-    unpushed: Option<u32>,
-    committed_files: Vec<String>,
-    committed_count: Option<u32>,
+    unpushed: Answer<u32>,
+    commits: Answer<Vec<CommitLine>>,
+    behind: Answer<u32>,
+    /// Every path changed beyond the base, sorted.
+    committed: Answer<Vec<String>>,
+}
+
+impl CommitFacts {
+    fn has_answer(&self) -> bool {
+        matches!(self.unpushed, Answer::Known(_))
+            || matches!(self.commits, Answer::Known(_))
+            || matches!(self.behind, Answer::Known(_))
+            || matches!(self.committed, Answer::Known(_))
+    }
+
+    fn unanswered(&self) -> u32 {
+        [
+            matches!(self.unpushed, Answer::NotYet),
+            matches!(self.commits, Answer::NotYet),
+            matches!(self.behind, Answer::NotYet),
+            matches!(self.committed, Answer::NotYet),
+        ]
+        .into_iter()
+        .map(u32::from)
+        .sum()
+    }
 }
 
 /// By administrative folder: the commit stamp and the facts read at it.
@@ -160,14 +230,16 @@ pub(super) fn activity_stamps(root: &Path) -> Option<BTreeMap<String, String>> {
 }
 
 /// Reads one worktree, named by its administrative id, never by a path the page sends. Returns
-/// `None` while another read runs, or when the id names no worktree of this repository.
+/// `None` while another read runs, or when the id names no worktree of this repository. Late only
+/// when Git answered nothing in time.
 pub(super) fn read_activity(
     root: &Path,
     id: &str,
     base_branch: Option<&str>,
-) -> Option<WorktreeActivity> {
+    budget: &Budget,
+) -> Result<Option<WorktreeActivity>, Late> {
     uncommitted::keep();
-    exclusively(|| read_worktree(root, id, base_branch))?
+    exclusively(|| read_worktree(root, id, base_branch, budget)).unwrap_or(Ok(None))
 }
 
 /// Runs `read` unless another read runs, and frees the place however `read` ends.
@@ -193,37 +265,48 @@ impl Drop for Reading {
     }
 }
 
-fn read_worktree(root: &Path, id: &str, base_branch: Option<&str>) -> Option<WorktreeActivity> {
+/// The files come first and have most of the time; the questions about the commits have what is left,
+/// also when the files were late. Late as a whole only when Git answered nothing.
+fn read_worktree(
+    root: &Path,
+    id: &str,
+    base_branch: Option<&str>,
+    budget: &Budget,
+) -> Result<Option<WorktreeActivity>, Late> {
     let base_branch =
         base_branch.filter(|branch| is_plain_ref_name(branch) && !branch.starts_with('-'));
-    resolve(root, id).map(|(admin, folder)| {
-        let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
-        // One base reference serves the log and the commit facts.
-        let base = std::cell::OnceCell::new();
-        let base_ref = || {
-            base.get_or_init(|| base_branch.and_then(|branch| base_reference(&folder, branch)))
-                .as_deref()
-        };
-        let commits = base_branch.and_then(|_| {
-            let range = if on_base {
-                "HEAD".to_string()
-            } else {
-                format!("{}..HEAD", base_ref()?)
-            };
-            newest_commits(&folder, &range)
-        });
-        let facts = commit_facts(&admin, &folder, base_branch, base_ref);
-        WorktreeActivity {
-            stamp: stamp_of(&admin),
-            commits,
-            on_base,
-            behind: facts.behind,
-            unpushed: facts.unpushed,
-            committed_files: facts.committed_files,
-            committed_count: facts.committed_count,
-            ..uncommitted(root, id, &folder)
-        }
-    })
+    let Some((admin, folder)) = resolve(root, id) else {
+        return Ok(None);
+    };
+    let stamp = stamp_of(&admin);
+    let files = uncommitted(root, id, &folder, &budget.share(FILES_SHARE));
+    let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
+    let facts = commit_facts(
+        &admin,
+        &folder,
+        base_branch,
+        on_base,
+        &budget.share(COMMITS_SHARE),
+    );
+    if files.is_err() && !facts.has_answer() {
+        return Err(Late);
+    }
+    let whole = files.is_ok() && facts.unanswered() == 0;
+    let committed = facts.committed.known();
+    Ok(Some(WorktreeActivity {
+        stamp,
+        on_base,
+        committed_count: committed
+            .as_ref()
+            .map(|paths| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
+        committed_files: committed
+            .map_or_default(|paths| paths.into_iter().take(COMMITTED_LISTED).collect()),
+        commits: facts.commits.known(),
+        behind: facts.behind.known(),
+        unpushed: facts.unpushed.known(),
+        whole,
+        ..files.unwrap_or_else(|Late| nothing_known())
+    }))
 }
 
 /// Whether the worktree's `HEAD` is attached to this branch.
@@ -279,50 +362,74 @@ fn stamp_of(admin: &Path) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-/// The commit facts at the worktree's commit stamp: from memory while it holds, else three Git
-/// reads, which also resolve the base reference when nothing else did.
-fn commit_facts<'a>(
+/// The commit facts at the worktree's commit stamp, from memory while it holds. Git is asked only
+/// what it has not answered at this stamp, each question with an even part of the time left, so a
+/// slow one gets more at each read.
+fn commit_facts(
     admin: &Path,
     folder: &Path,
     base_branch: Option<&str>,
-    base_ref: impl Fn() -> Option<&'a str>,
+    on_base: bool,
+    budget: &Budget,
 ) -> CommitFacts {
     let stamp = commit_stamp(admin, base_branch);
-    if let Ok(guard) = COMMIT_FACTS.lock()
-        && let Some((kept, facts)) = guard.as_ref().and_then(|held| held.get(admin))
-        && *kept == stamp
-    {
-        return facts.clone();
+    let mut facts = held_facts(admin, stamp);
+    let mut waiting = facts.unanswered();
+    if waiting == 0 {
+        return facts;
     }
     #[cfg(test)]
     COMMIT_READS.fetch_add(1, Ordering::SeqCst);
-    let base = base_branch.and_then(|_| base_ref());
-    let (behind, committed) = match base {
-        Some(base) => (behind_of(folder, base), committed_beyond(folder, base)),
-        None => (None, None),
+    let mut turn = || {
+        let left = budget.left().unwrap_or(Duration::ZERO);
+        let even = left / waiting.max(1);
+        waiting = waiting.saturating_sub(1);
+        budget.up_to(even)
     };
-    let facts = CommitFacts {
-        behind,
-        unpushed: git_read(
-            folder,
-            &["rev-list", "--count", "HEAD", "--not", "--remotes"],
-        )
-        .ok()
-        .and_then(|count| count.trim().parse().ok()),
-        committed_count: committed
-            .as_ref()
-            .map(|paths| u32::try_from(paths.len()).unwrap_or(u32::MAX)),
-        committed_files: committed
-            .map_or_default(|paths| paths.into_iter().take(COMMITTED_LISTED).collect()),
-    };
-    if let Ok(mut guard) = COMMIT_FACTS.lock() {
-        let held = guard.get_or_insert_with(HashMap::new);
-        if held.len() >= COMMIT_FACTS_KEPT {
-            held.clear();
-        }
-        held.insert(admin.to_path_buf(), (stamp, facts.clone()));
-    }
     facts
+        .unpushed
+        .fill(&mut turn, |budget| unpushed_of(folder, budget));
+    let base = unless_late(folder, budget, |read| {
+        base_branch.and_then(|branch| base_reference(&read, branch))
+    });
+    if let Ok(base) = base {
+        let base = base.as_deref().ok_or(LocalReadFailure::Refused);
+        facts.commits.fill(&mut turn, |budget| {
+            let range = if on_base {
+                "HEAD".to_string()
+            } else {
+                format!("{}..HEAD", base.map_err(Halt::Refused)?)
+            };
+            newest_commits(folder, &range, budget)
+        });
+        facts.behind.fill(&mut turn, |budget| {
+            behind_of(folder, base.map_err(Halt::Refused)?, budget)
+        });
+        facts.committed.fill(&mut turn, |budget| {
+            committed_beyond(folder, base.map_err(Halt::Refused)?, budget)
+        });
+    }
+    keep_facts(admin, stamp, facts.clone());
+    facts
+}
+
+fn held_facts(admin: &Path, stamp: u64) -> CommitFacts {
+    let held = COMMIT_FACTS.lock().ok();
+    held.as_ref()
+        .and_then(|held| held.as_ref()?.get(admin))
+        .filter(|(kept, _)| *kept == stamp)
+        .map_or_default(|(_, facts)| facts.clone())
+}
+
+fn keep_facts(admin: &Path, stamp: u64, facts: CommitFacts) {
+    let Ok(mut guard) = COMMIT_FACTS.lock() else {
+        return;
+    };
+    let held = guard.get_or_insert_with(HashMap::new);
+    if held.len() >= COMMIT_FACTS_KEPT {
+        held.clear();
+    }
+    held.insert(admin.to_path_buf(), (stamp, facts));
 }
 
 /// What moves when the worktree commits or switches branch, the base moves, a fetch lands or
@@ -399,18 +506,36 @@ fn common_dir_of(admin: &Path) -> PathBuf {
 }
 
 /// Commits the base has that `HEAD` lacks: `git rev-list --left-right --count base...HEAD`.
-fn behind_of(folder: &Path, base: &str) -> Option<u32> {
+fn behind_of(folder: &Path, base: &str, budget: &Budget) -> Result<u32, Halt<LocalReadFailure>> {
     let range = format!("{base}...HEAD");
     let counts = git_read(
         folder,
         &["rev-list", "--left-right", "--count", &range, "--"],
-    )
-    .ok()?;
-    counts.split_whitespace().next()?.parse().ok()
+        budget,
+    )?;
+    count_in(&counts)
+}
+
+/// Commits of `HEAD` on no remote-tracking branch.
+fn unpushed_of(folder: &Path, budget: &Budget) -> Result<u32, Halt<LocalReadFailure>> {
+    let args = ["rev-list", "--count", "HEAD", "--not", "--remotes"];
+    count_in(&git_read(folder, &args, budget)?)
+}
+
+/// The number Git printed first.
+fn count_in(printed: &str) -> Result<u32, Halt<LocalReadFailure>> {
+    let count = printed.split_whitespace().next();
+    count
+        .and_then(|count| count.parse().ok())
+        .ok_or(Halt::Refused(LocalReadFailure::Refused))
 }
 
 /// Every path `base...HEAD` changed, sorted by path: one `git diff --name-only`.
-fn committed_beyond(folder: &Path, base: &str) -> Option<Vec<String>> {
+fn committed_beyond(
+    folder: &Path,
+    base: &str,
+    budget: &Budget,
+) -> Result<Vec<String>, Halt<LocalReadFailure>> {
     let range = format!("{base}...HEAD");
     let names = git_read(
         folder,
@@ -424,18 +549,22 @@ fn committed_beyond(folder: &Path, base: &str) -> Option<Vec<String>> {
             &range,
             "--",
         ],
-    )
-    .ok()?;
+        budget,
+    )?;
     let mut paths: Vec<String> = names
         .split('\0')
         .filter(|path| !path.is_empty())
         .map(str::to_string)
         .collect();
     paths.sort();
-    Some(paths)
+    Ok(paths)
 }
 
-fn newest_commits(folder: &Path, range: &str) -> Option<Vec<CommitLine>> {
+fn newest_commits(
+    folder: &Path,
+    range: &str,
+    budget: &Budget,
+) -> Result<Vec<CommitLine>, Halt<LocalReadFailure>> {
     let count = format!("-{COMMITS_READ}");
     let text = git_read(
         folder,
@@ -449,9 +578,9 @@ fn newest_commits(folder: &Path, range: &str) -> Option<Vec<CommitLine>> {
             range,
             "--",
         ],
-    )
-    .ok()?;
-    Some(parse_log(&text))
+        budget,
+    )?;
+    Ok(parse_log(&text))
 }
 
 /// Parses `git log -z --format=%h%x1f%ct%x1f%s`: NUL-ended records whose subject comes last, so a
@@ -499,9 +628,15 @@ fn is_hidden_format(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
-fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
+/// Late leaves the files held as they were: Git did not say they changed.
+fn uncommitted(
+    root: &Path,
+    id: &str,
+    folder: &Path,
+    budget: &Budget,
+) -> Result<WorktreeActivity, Late> {
     let read_at_ms = now_ms();
-    let status = git_read(
+    let status = match git_read(
         folder,
         &[
             "status",
@@ -511,8 +646,12 @@ fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
             "--ignore-submodules=all",
             "--untracked-files=normal",
         ],
-    )
-    .ok();
+        budget,
+    ) {
+        Ok(status) => Some(status),
+        Err(Halt::Refused(_)) => None,
+        Err(Halt::Late) => return Err(Late),
+    };
     let paths = status.as_deref().map(parse_status);
     let changed = paths
         .as_deref()
@@ -543,19 +682,31 @@ fn uncommitted(root: &Path, id: &str, folder: &Path) -> WorktreeActivity {
             .zip(counted)
             .map(|(files, counted)| Uncommitted::of(files, counted)),
     );
-    WorktreeActivity {
-        stamp: String::new(),
-        commits: None,
-        on_base: false,
+    Ok(WorktreeActivity {
         uncommitted: counted.map(|count| u32::try_from(count).unwrap_or(u32::MAX)),
         latest_file: files.first().map(|file| file.path.clone()),
         files,
         removed_files,
         read_at_ms,
+        ..nothing_known()
+    })
+}
+
+fn nothing_known() -> WorktreeActivity {
+    WorktreeActivity {
+        stamp: String::new(),
+        commits: None,
+        on_base: false,
+        uncommitted: None,
+        latest_file: None,
+        files: vec![],
+        removed_files: vec![],
+        read_at_ms: now_ms(),
         behind: None,
         unpushed: None,
         committed_files: vec![],
         committed_count: None,
+        whole: false,
     }
 }
 

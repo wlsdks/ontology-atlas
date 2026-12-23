@@ -1,74 +1,153 @@
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Instant;
 
 use act_door::{
     AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
 };
+use atlas_contract::FailureClass;
 use serde_json::Value;
-use tauri::Runtime;
-use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
+use tauri::ipc::{Invoke, InvokeBody, Response};
+use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
-/// The app's invoke handler: the catalogue answers the names it holds, and `command_list` answers
-/// every other name as if nothing stood before it.
+/// The log target of this module. A development build logs how long each fetch took under it.
+pub(crate) const LOG_TARGET: &str = module_path!();
+
+/// Adds every operation the app answers, each bound to what it reads of the app.
+pub(crate) type Register<R> = fn(&AppHandle<R>, &mut CatalogueBuilder);
+
+/// The app's invoke handler: the catalogue of what `register` adds answers the names it holds, and
+/// `command_list` answers every other name as if nothing stood before it.
 pub(crate) fn handler<R: Runtime>(
+    register: Register<R>,
     command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    Arc::new(PageTransport {
-        mint: PageMint::take().expect("the app installs one invoke handler"),
-        catalogue: app_catalogue().expect("every operation has a name of its own"),
-    })
-    .before(command_list)
+    let mint = PageMint::take().expect("the app installs one invoke handler");
+    PageTransport::new(Arc::new(mint), register).before(command_list)
 }
 
-/// Every operation the app answers. A name used twice fails here, in a test before any launch.
-fn app_catalogue() -> Result<Catalogue, DuplicateOperation> {
-    CatalogueBuilder::default().build()
+fn catalogue_of<R: Runtime>(
+    app: &AppHandle<R>,
+    register: Register<R>,
+) -> Result<Catalogue, DuplicateOperation> {
+    let mut catalogue = CatalogueBuilder::default();
+    register(app, &mut catalogue);
+    catalogue.build()
 }
 
-struct PageTransport {
-    mint: PageMint,
-    catalogue: Catalogue,
+/// The handler is installed before the app and its state exist, so the first call builds the
+/// catalogue: a call carries the app.
+struct PageTransport<R: Runtime> {
+    mint: Arc<PageMint>,
+    register: Register<R>,
+    catalogue: OnceLock<Catalogue>,
+    failures_logged: Arc<FailuresLogged>,
 }
 
-impl PageTransport {
-    fn before<R: Runtime>(
-        self: Arc<Self>,
+impl<R: Runtime> PageTransport<R> {
+    fn new(mint: Arc<PageMint>, register: Register<R>) -> Self {
+        Self {
+            mint,
+            register,
+            catalogue: OnceLock::new(),
+            failures_logged: Arc::default(),
+        }
+    }
+
+    fn before(
+        self,
         command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
     ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
         move |invoke| match self.dispatch(&invoke) {
             Err(Failure::UnknownOperation) => command_list(invoke),
             Ok(Dispatched::Pending(fetch)) => {
-                tauri::async_runtime::spawn_blocking(move || reply(invoke.resolver, fetch.run()));
+                let failures_logged = Arc::clone(&self.failures_logged);
+                tauri::async_runtime::spawn(async move {
+                    let asked_at = Instant::now();
+                    let answer = fetch.run().await;
+                    let took_ms = asked_at.elapsed().as_millis();
+                    log::debug!("operation {} took {took_ms} ms", invoke.message.command());
+                    failures_logged.reply(invoke, answer);
+                });
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
-                reply(invoke.resolver, Ok(answer));
+                self.failures_logged.reply(invoke, Ok(answer));
                 true
             }
             Err(failure) => {
-                reply(invoke.resolver, Err(failure));
+                self.failures_logged.reply(invoke, Err(failure));
                 true
             }
         }
     }
 
-    fn dispatch<R: Runtime>(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
-        let input = match invoke.message.payload() {
+    fn dispatch(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
+        let message = &invoke.message;
+        let input = match message.payload() {
             InvokeBody::Json(input) => input,
             InvokeBody::Raw(_) => &Value::Null,
         };
-        self.catalogue
-            .dispatch(&self.mint.caller(), invoke.message.command(), input)
+        self.catalogue(message.webview_ref().app_handle()).dispatch(
+            &self.mint.caller(),
+            message.command(),
+            input,
+        )
+    }
+
+    /// A name used twice fails here, in a test before any launch.
+    fn catalogue(&self, app: &AppHandle<R>) -> &Catalogue {
+        self.catalogue.get_or_init(|| {
+            catalogue_of(app, self.register).expect("every operation has a name of its own")
+        })
     }
 }
 
-/// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of the
-/// failure as the rejection.
-fn reply<R: Runtime>(resolver: InvokeResolver<R>, answer: Result<AnswerJson, Failure>) {
-    match answer {
-        Ok(answer) => resolver.resolve(Response::new(answer.into_string())),
-        Err(failure) => resolver.reject(failure.code()),
+/// The failures in the app log, by operation and code, of each operation since it last answered. A
+/// read that fails at every poll is one line, not one a second.
+#[derive(Default)]
+struct FailuresLogged(Mutex<HashSet<(String, &'static str)>>);
+
+impl FailuresLogged {
+    /// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of
+    /// the failure as the rejection. The app log names the operation and the code; an error under
+    /// the failure is not written, since it can quote what the page sent.
+    fn reply<R: Runtime>(&self, invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
+        let operation = invoke.message.command();
+        match answer {
+            Ok(answer) => {
+                self.forget(operation);
+                invoke.resolver.resolve(Response::new(answer.into_string()));
+            }
+            Err(failure) => {
+                let code = failure.code();
+                if self.is_new(operation, code) {
+                    let level = match failure.class() {
+                        FailureClass::Defect => log::Level::Error,
+                        FailureClass::Invalid
+                        | FailureClass::NotAllowed
+                        | FailureClass::Changed
+                        | FailureClass::Superseded
+                        | FailureClass::NotNow
+                        | FailureClass::Outside => log::Level::Warn,
+                    };
+                    log::log!(level, "operation {operation} failed: {code}");
+                }
+                invoke.resolver.reject(code);
+            }
+        }
+    }
+
+    fn is_new(&self, operation: &str, code: &'static str) -> bool {
+        let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        logged.insert((operation.to_string(), code))
+    }
+
+    fn forget(&self, operation: &str) {
+        let mut logged = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        logged.retain(|(failed, _)| failed != operation);
     }
 }

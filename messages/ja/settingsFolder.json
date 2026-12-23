@@ -10,6 +10,7 @@
   "folderErrorFallback": "フォルダを読み込めませんでした。もう一度選んでください",
   "folderErrorPathMissing": "そのフォルダが見つかりません。移動または削除された可能性があります。もう一度選んでください。",
   "folderErrorGrantNeeded": "このアップデートのあと、アクセスを確認するためにオントロジーのフォルダを一度選んでください。文書はそのまま残っています。",
+  "folderErrorNewerGrants": "選んだフォルダーの一覧は新しいAtlasが保存したため、このAtlasでは読めず、そのまま残しています。フォルダーが元の場所にあれば、もう一度選ぶとアプリを終了するまで開けます。新しいAtlasで選んだフォルダーは、そのAtlasで開けます。",
   "folderErrorPermissionDenied": "macOSがそのフォルダの読み取りを許可していません。システム設定で許可するか、別のフォルダを選んでください。",
   "folderErrorRootRejected": "その場所はオントロジーフォルダとして使えません。文書が入っているフォルダを選んでください。",
   "recentOpenAria": "最近のフォルダ「{name}」を開く",
@@ -23,7 +24,6 @@
   "documentsCtaStatic": "始める",
   "recentForget": "一覧から削除",
   "recentForgetArmed": "もう一度押して削除",
-  "recentForgetFailed": "{name}を一覧から削除できませんでした。もう一度お試しください。",
   "keywords": {
     "folder": "フォルダ 開く 変更 切り替え 場所　folder open change switch location",
     "path": "パス 場所　Finder　コピー　path location finder copy",

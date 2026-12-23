@@ -7,17 +7,16 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use serde::Deserialize;
 use serde::de::IgnoredAny;
-use serde::{Deserialize, Serialize};
 
 use super::super::parse::is_id;
 use super::super::plain_text::PlainText;
+use super::super::session_facts::SubagentRun;
 use super::Reading;
 use super::file_read::{FileRead, first_time};
 use super::records::Record;
-use super::steps::ToolUseStep;
 use super::tail::read_small;
-use super::trail::AgentSteps;
 use super::worktree_of;
 
 const META_MAX_BYTES: u64 = 64 * 1024;
@@ -116,45 +115,7 @@ pub(crate) struct Subagent {
     pub(crate) left_at_ms: Option<i64>,
 }
 
-#[expect(
-    clippy::option_option,
-    reason = "the outer None is not asked or not read, the inner None is asked and empty"
-)]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SubagentRun {
-    #[serde(rename = "type")]
-    kind: PlainText,
-    model: Option<PlainText>,
-    /// A listed worktree's id; `None`: no worktree of its own.
-    worktree_id: Option<String>,
-    /// Milliseconds since the epoch: its first record, else when its meta file was made.
-    started_at_ms: Option<i64>,
-    /// Milliseconds since the epoch: its last record, else when its file was last written.
-    last_record_at_ms: Option<i64>,
-    tool_uses: Vec<ToolUseStep>,
-    /// Its start order among all of the session's subagents, from 1: "sub N".
-    number: u32,
-    /// Its `description`; absent while the steps read is off.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    task: Option<Option<PlainText>>,
-    /// Absent while the steps read is off; `question` always `None`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    steps: Option<AgentSteps>,
-}
-
 /// The ids of `agent-<id>.meta.json` files in `folder`, at most `cap`; empty when it is missing.
-impl SubagentRun {
-    /// The run as a stepless ask gets it: no task, no steps.
-    pub(crate) fn without_steps(&self) -> Self {
-        Self {
-            task: None,
-            steps: None,
-            ..self.clone()
-        }
-    }
-}
-
 pub(crate) fn listed_ids(folder: &Path, cap: usize) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return vec![];

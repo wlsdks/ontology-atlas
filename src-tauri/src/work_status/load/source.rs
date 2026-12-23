@@ -24,6 +24,7 @@ pub(crate) struct Usage {
 
 /// macOS's own reading of memory pressure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MemoryPressure"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Pressure {
     Normal,

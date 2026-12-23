@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { lateAfter } from '@/tests/helpers/late-read';
 import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
@@ -222,5 +223,15 @@ describe('useAgentSessions', () => {
     await settle(HIDDEN_KEEP_MS + 1000);
     await act(async () => answer({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', steps: { question: 'PLANTED' } }] }));
     expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working' }]);
+  });
+
+  it('says an ask was late, not that the program failed, and keeps the rows', async () => {
+    const { result } = renderHook(() => useAgentSessions('/repo', true));
+    await settle(0);
+    native.readAgentSessions.mockImplementationOnce(lateAfter(15_000));
+    await settle(SESSIONS_ASK_MS + 15_000);
+    expect(result.current).toMatchObject({ status: 'late', rows: WAITING.rows });
+    await settle(SESSIONS_ASK_MS);
+    expect(result.current.status).toBe('read');
   });
 });

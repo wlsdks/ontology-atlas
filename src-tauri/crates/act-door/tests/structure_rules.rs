@@ -1,0 +1,76 @@
+//! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
+//! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
+//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, and the ratchets R1 and R11,
+//! whose lists are `src-tauri/shrinking-lists.toml`.
+//!
+//! It does not see:
+//! - an operation's name in a test: a wrong one fails that test;
+//! - an edge that only a test makes, or one through a `*` the root passes on;
+//! - an edge spelled by a macro another module defines.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "this test reads the shipped source, which is no vault; a helper outside a test may fail it"
+)]
+
+#[path = "structure_rules/app_crate.rs"]
+mod app_crate;
+#[path = "structure_rules/inputs.rs"]
+mod inputs;
+#[path = "app_files_inventory/names_in_use.rs"]
+mod names_in_use;
+#[path = "structure_rules/operations.rs"]
+mod operations;
+#[path = "structure_rules/planted_cases.rs"]
+mod planted_cases;
+#[path = "app_files_inventory/shipped_source.rs"]
+mod shipped_source;
+#[path = "structure_rules/words.rs"]
+mod words;
+
+use std::path::{Path, PathBuf};
+
+use app_crate::Lists;
+
+fn workspace() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+#[test]
+fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
+    let source = shipped_source::read(&workspace());
+    assert!(source.files > 1_000, "only {} files read", source.files);
+    let file = workspace().join("shrinking-lists.toml");
+    let text = std::fs::read_to_string(&file)
+        .expect("the lists")
+        .replace("\r\n", "\n");
+    let mut committed = Lists::read(&text);
+    let files = operations::files(&workspace());
+    let (names, mut offences) =
+        operations::offences(&files, &source.modules, &committed.kept_names);
+    assert!(!names.is_empty() && !files.is_empty(), "no operation read");
+
+    let crates = source.crates.keys().cloned().collect();
+    let mut app = app_crate::read(&source.modules, &crates);
+    assert!(!app.now.shell_commands.is_empty(), "no handler list read");
+    app.now.kept_names = names
+        .union(&app.now.commands)
+        .filter(|name| operations::naming_fault(name).is_some())
+        .cloned()
+        .collect();
+    offences.extend(inputs::offences(&source.modules));
+    offences.extend(app.misplaced);
+    if std::env::var_os("ATLAS_LOWER_LISTS").is_some() {
+        committed = committed.shared_with(&app.now);
+        let head: String = text
+            .lines()
+            .take_while(|line| line.starts_with('#'))
+            .fold(String::new(), |head, line| head + line + "\n");
+        std::fs::write(&file, committed.text(&head)).expect("the lists are written");
+    }
+    offences.extend(app_crate::list_offences(&committed, &app.now));
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+    println!("{} operations; {}", names.len(), committed.counts());
+}

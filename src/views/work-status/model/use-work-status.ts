@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats Git's worktree records right after a change; a change shows within one interval plus one read. */
 export const WATCH_INTERVAL_MS = 1000;
@@ -15,7 +16,8 @@ const UNREAD_DIGEST = 'unread';
 
 export interface WorkStatusRead {
   snapshot: WorkStatusSnapshot | null;
-  failed: boolean;
+  /** The last read was late and is asked for again, with the board read before it still here, or it failed otherwise. */
+  failure: 'late' | 'failed' | null;
   /** When the shown snapshot was read, for relative times on the rows. */
   readAtMs: number;
 }
@@ -23,12 +25,14 @@ export interface WorkStatusRead {
 /**
  * Reads the repository once, then watches `.git/worktrees` while the screen is visible: a cheap
  * stat digest each interval, and a full read only when it changed. The interval doubles while
- * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A hidden
- * screen asks nothing.
+ * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A read that
+ * was late, or came with a part missing, is asked for again in a minute, and so is one whose digest
+ * could not be taken, since that hides every change; a digest that can be taken again reads at once.
+ * A hidden screen asks nothing. A new `attempt` reads again at once, as after a grant of the same
+ * folder, and until it ends a reason why nothing was shown is gone.
  */
-/** A new `attempt` reads again at once, as after a grant of the same folder. */
 export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkStatusRead {
-  const [read, setRead] = useState<WorkStatusRead & { path: string | null }>({ path: null, snapshot: null, failed: false, readAtMs: 0 });
+  const [read, setRead] = useState<WorkStatusRead & { path: string | null; attempt: number }>({ path: null, attempt, snapshot: null, failure: null, readAtMs: 0 });
 
   useEffect(() => {
     if (!repositoryPath) return;
@@ -38,6 +42,10 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     let busy = false;
     let timer: CancelDelay | undefined;
     let wait = WATCH_INTERVAL_MS;
+    /** When to read again though the digest stands still. */
+    let dueAtMs: number | null = null;
+    /** Whether the last read was late: until `dueAtMs` not even a moved digest starts another. */
+    let isResting = false;
 
     const fingerprintOf = (root: string) => readWorkStatusFingerprint(root).catch(() => UNREAD_DIGEST);
 
@@ -45,16 +53,24 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     const load = async () => {
       let digest = await fingerprintOf(watchRoot);
       try {
-        const snapshot = await readWorkStatus(repositoryPath);
+        const snapshot = await inTime(readWorkStatus(repositoryPath));
         if (cancelled) return;
+        dueAtMs = Date.now() + LATE_AGAIN_MS;
+        isResting = snapshot === LATE;
+        if (snapshot === LATE) {
+          fingerprint = digest;
+          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot: null, failure: 'late', readAtMs: Date.now() }));
+          return;
+        }
         if (snapshot?.root && snapshot.root !== watchRoot) {
           watchRoot = snapshot.root;
           digest = await fingerprintOf(watchRoot);
         }
         fingerprint = digest;
-        setRead({ path: repositoryPath, snapshot, failed: false, readAtMs: Date.now() });
+        if (snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
+        setRead({ path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() });
       } catch {
-        if (!cancelled) setRead({ path: repositoryPath, snapshot: null, failed: true, readAtMs: Date.now() });
+        if (!cancelled) setRead({ path: repositoryPath, attempt, snapshot: null, failure: 'failed', readAtMs: Date.now() });
       }
     };
 
@@ -68,7 +84,9 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
       busy = true;
       try {
         const next = await fingerprintOf(watchRoot);
-        const changed = !cancelled && next !== fingerprint;
+        const isDue = dueAtMs !== null && Date.now() >= dueAtMs;
+        const isBack = fingerprint === UNREAD_DIGEST && next !== UNREAD_DIGEST;
+        const changed = !cancelled && (isDue || ((!isResting || isBack) && next !== fingerprint));
         if (changed) await load();
         wait = changed ? WATCH_INTERVAL_MS : Math.min(WATCH_SLOWEST_MS, wait * 2);
       } finally {
@@ -109,5 +127,6 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
     };
   }, [repositoryPath, attempt]);
 
-  return read.path === repositoryPath ? read : { snapshot: null, failed: false, readAtMs: 0 };
+  const outlivesAttempt = read.snapshot?.status === 'ready' || read.snapshot?.status === 'ungranted';
+  return read.path === repositoryPath && (read.attempt === attempt || outlivesAttempt) ? read : { snapshot: null, failure: null, readAtMs: 0 };
 }

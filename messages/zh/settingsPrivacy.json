@@ -63,7 +63,6 @@
     "label": "最近的文件夹",
     "count": "{count, plural, =0 {没有已保存的文件夹} other {# 个文件夹}}",
     "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身。",
-    "failed": "无法清除该列表，请重试。",
     "forgetAll": "全部清除",
     "forgetAllArmed": "再按一次以全部清除"
   },

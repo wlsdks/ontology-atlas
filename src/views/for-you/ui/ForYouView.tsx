@@ -255,7 +255,10 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, respond, a
   const groups = useMemo(() => groupsOfReads(reads, setAside, answered), [reads, setAside, answered]);
   const answeredRow = (row: ForYouRow) => row.kind === 'question' && questionStandingOf(row, answers.turnOf(row)) !== 'asked';
   const head = forYouHead(groups, nowMs, answeredRow);
-  const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
+  const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => {
+    const read = reads[source];
+    return read.status === 'failed' || (read.status === 'ready' && read.isLate);
+  });
   const calm = head.count === 0;
   const empty = FOR_YOU_GROUP_ORDER.every((id) => groups[id].length === 0);
 

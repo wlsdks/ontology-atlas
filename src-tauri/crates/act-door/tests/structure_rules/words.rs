@@ -1,0 +1,107 @@
+//! The paths and texts a module spells, macros and attributes included.
+
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use quote::ToTokens;
+
+use crate::shipped_source::Module;
+
+/// What one module spells. A path is its parts as written, a group of a `use` line spread out.
+#[derive(Debug, Default)]
+pub struct Words {
+    pub paths: Vec<Vec<String>>,
+    pub texts: Vec<String>,
+    /// What stands in the brackets of each `name!`.
+    pub macros: Vec<(String, TokenStream)>,
+}
+
+pub fn of(module: &Module) -> Words {
+    let mut words = Words::default();
+    for item in &module.items {
+        words.read(item.to_token_stream());
+    }
+    words
+}
+
+/// Each part of `tokens` between commas, as the path it starts with.
+pub fn listed_paths(tokens: TokenStream) -> Vec<Vec<String>> {
+    let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    trees
+        .split(|tree| is_punct(tree, ','))
+        .filter_map(|part| {
+            let mut words = Words::default();
+            let start = part
+                .iter()
+                .position(|tree| matches!(tree, TokenTree::Ident(_)))?;
+            words.path_from(part, start, &[]);
+            words.paths.into_iter().next()
+        })
+        .collect()
+}
+
+impl Words {
+    fn read(&mut self, tokens: TokenStream) {
+        let trees: Vec<TokenTree> = tokens.into_iter().collect();
+        let mut at = 0;
+        while let Some(tree) = trees.get(at) {
+            at = match tree {
+                TokenTree::Ident(_) => {
+                    let after = self.path_from(&trees, at, &[]);
+                    if let [TokenTree::Ident(name), mark, TokenTree::Group(group), ..] =
+                        trees.get(after - 1..).unwrap_or_default()
+                        && is_punct(mark, '!')
+                    {
+                        self.macros.push((name.to_string(), group.stream()));
+                    }
+                    after
+                }
+                TokenTree::Group(group) => {
+                    self.read(group.stream());
+                    at + 1
+                }
+                TokenTree::Literal(literal) => {
+                    if let Ok(text) = syn::parse_str::<syn::LitStr>(&literal.to_string()) {
+                        self.texts.push(text.value());
+                    }
+                    at + 1
+                }
+                TokenTree::Punct(_) => at + 1,
+            };
+        }
+    }
+
+    /// Keeps the path that starts at `at`, after `before`, and says where the reading goes on.
+    fn path_from(&mut self, trees: &[TokenTree], mut at: usize, before: &[String]) -> usize {
+        let mut parts = before.to_vec();
+        while let Some(TokenTree::Ident(name)) = trees.get(at) {
+            parts.push(name.to_string());
+            at += 1;
+            let [colon, second, next, ..] = trees.get(at..).unwrap_or_default() else {
+                break;
+            };
+            if !is_punct(colon, ':') || !is_punct(second, ':') {
+                break;
+            }
+            if let TokenTree::Group(group) = next
+                && group.delimiter() == Delimiter::Brace
+            {
+                let inner: Vec<TokenTree> = group.stream().into_iter().collect();
+                for part in inner.split(|tree| is_punct(tree, ',')) {
+                    self.path_from(part, 0, &parts);
+                }
+                return at + 3;
+            }
+            if !matches!(next, TokenTree::Ident(_)) {
+                break;
+            }
+            at += 2;
+        }
+        if parts.len() > before.len() {
+            self.paths.push(parts);
+        }
+        at
+    }
+}
+
+fn is_punct(tree: &TokenTree, wanted: char) -> bool {
+    matches!(tree, TokenTree::Punct(mark) if mark.as_char() == wanted)
+}

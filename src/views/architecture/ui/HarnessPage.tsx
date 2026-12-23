@@ -50,6 +50,7 @@ import {
   type WhereSettingsRequest,
 } from '@/widgets/harness-scopes';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { useHarnessFixDraft } from '../model/use-harness-fix-draft';
 import { HarnessAnotherFolder, type HarnessConnection } from './HarnessAnotherFolder';
 import { HarnessConnectSource } from './HarnessConnectSource';
@@ -401,6 +402,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         sourceRoot={reportState.sourceRoot}
         connection={connection}
         lastPick={grantPick}
+        newerGrants={reportState.message === NEWER_GRANTS}
         onPicked={(path) => {
           setGrantPick(path);
           rereadHarness();

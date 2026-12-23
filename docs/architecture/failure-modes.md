@@ -231,14 +231,16 @@ negative step.
 
 | | |
 |---|---|
-| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane sends `TimedOut`; that worktree's Git facts become unknown; the lane backs off (Q40). Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
+| **The system** | The read passes Q5; its process group is ended (kept: `git/runner.rs:195-248`, Unix only); the lane counts a miss and rests longer (Q40); that worktree's Git facts are "known as of" within their bound, then unknown with the reason `TimedOut`. Git processes at once are bounded (Q4), so a hung one holds one place for at most Q5 and the other worktrees are read meanwhile. Reads take no Git lock (kept: `GIT_OPTIONAL_LOCKS=0`, VERIFIED `crates/hardened-git/src/environment.rs:38`) |
 | **The person** | That row: "Git did not answer in 10 s. Atlas will ask again", with "Ask now". Every other row is live |
 | **Held by** | I10, I4 |
 | **Proved by** | *Git that never returns*: one scripted repository never answers; the other 49 worktrees' facts arrive within their pace; the stuck read is ended at Q5 on the test clock; no later read is blocked |
 
 Today every local Git run has a deadline (`LocalRun` and `local_git_read` in `git/runner.rs`), and
 the flag that lets one activity read run at a time is cleared when that read is dropped
-(`work_status/activity.rs`). The lanes and their back-off are not built.
+(`work_status/activity.rs`). A part of a fetch that is late is unknown in that row and read again at the
+next ask, and the other rows are answered ([concurrency.md](concurrency.md), 2.3). The lanes and their
+back-off are not built.
 
 ### 5.2 A session file is 100 MB
 
@@ -348,7 +350,7 @@ no app connected holds for a test hour, sends nothing and writes nothing but its
 
 | | |
 |---|---|
-| **The system** | The restart guard (in `actor-kit`) starts the actor again; it sends `Restarted` and reads its sources. Past the restart bound (Q11) it is failed for good: its topics stay unknown. A conversation's actor is not restarted: the conversation ends as failed and its agent is ended by process key. A panic inside one act is caught at the edge of the door's own task, recorded as `Unsettled`, and releases its claim; a caller that is restarted in the middle of an act does not stop it. No lock is shared between actors, so nothing is poisoned |
+| **The system** | The restart guard (in `actor-kit`) starts the actor again; its facts are `Unknown(Restarted)` until its sources are read. A fact owner is a value and has no guard: a panic while folding leaves it empty, and a panic in a lane's read is one miss. Past the restart bound (Q11) it is failed for good: its topics stay unknown. A conversation's actor is not restarted: the conversation ends as failed and its agent is ended by process key. A panic inside one act is caught at the edge of the door's own task, recorded as `Unsettled`, and releases its claim; a caller that is restarted in the middle of an act does not stop it. No lock is shared between actors, so nothing is poisoned |
 | **The person** | Briefly "reading again". For an actor failed for good, Settings names it with its last error code and a "Start again" press. For a conversation: "Atlas's conversation code failed. The agent was ended" |
 | **Held by** | I10, I11 |
 | **Proved by** | *planted panic*: each actor in turn panics in the middle of a script; its topics pass through unknown and return to the same status; the panic past Q11's bound leaves it failed; queries answer throughout |

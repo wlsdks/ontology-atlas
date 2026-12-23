@@ -97,6 +97,28 @@ describe('useField', () => {
     expect(result.current.field?.status).toBe('read');
   });
 
+  it('asks again for the field after a read that failed', async () => {
+    native.readField.mockRejectedValueOnce('atlas-defect');
+    const { result } = renderHook(() => useField(ASK));
+    await settle(0);
+    expect(result.current.field).toBeNull();
+    await settle(5_000);
+    expect(result.current.field?.status).toBe('read');
+    expect(native.readField).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a worktree Git lists too slowly for the lights to the field, which has more time', async () => {
+    const { result } = renderHook(() => useField(ASK));
+    await settle(0);
+    const held = result.current;
+    native.readFieldLights.mockRejectedValueOnce('deadline-passed');
+    await settle(5_000);
+    expect(result.current).toBe(held);
+    expect(native.readField).toHaveBeenCalledTimes(1);
+    await settle(5_000);
+    expect(native.readField).toHaveBeenCalledTimes(2);
+  });
+
   it('lays a pane being resized out once, when it is still', async () => {
     const { rerender } = renderHook(({ width }) => useField({ ...ASK, width }), { initialProps: { width: 900 } });
     await settle(0);

@@ -19,7 +19,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 | Fault | Evidence |
 |---|---|
-| The page drives every read with its own timers | five timers (N6); 102 calls an idle minute (N17) |
+| The page drives every read with its own timers | five timers (N6); 114 calls an idle minute, 126 with Sessions open (N17) |
 | One source is read several times for one screen | the process listing runs inside three commands with no shared result: VERIFIED `work_status/mod.rs:84,114,143`, `agent_processes.rs:281-282` |
 | Caches are one per process, not one per repository | VERIFIED `agent_sessions.rs:134` (`READER`), `load.rs:332` (`SAMPLER`), `file_pulse.rs:72` (`WATCHER`), `agent_processes.rs:271` (`RECENT`). The load sampler answers a second repository with the first one's sample inside its gap (`load.rs:362`) |
 | Every read command takes one repository path | VERIFIED at `abd83933b4` `work_status/mod.rs:72-290`: fourteen commands, seven of them (the reads) take `repository_path: String`, the other seven are switches or `work_status_command_line` |
@@ -61,7 +61,7 @@ identity (`tail.rs:13-21`), "an ask that finds a read in flight answers at once"
 
 | Owner (service crate) | Topics | Lanes that feed it | Pushed or sampled |
 |---|---|---|---|
-| `machine-facts` | `Machine` (load, memory, verdict), `Jobs` (long programs, ports) | the process lane | sampled; exits pushed by the kernel for tracked process keys (M4) |
+| `machine-facts` | `Machine` (load, memory, verdict), `Jobs` (long programs, ports) | the process lane; the load lane, which reads the process table from the owner | sampled; exits pushed by the kernel for tracked process keys (M4) |
 | `repository-state` | `Worktrees { repository }` (list, branch, status, ahead, merged, conflicts, lock) | one Git lane per repository; file notices | pushed by notices, then a bounded read; one full pass when a lease opens |
 | `agent-facts` | `Agents { repository }`, `AgentsElsewhere` (agents in folders not granted) | the process lane, the session-file lane, the session-list lane | sampled; conversations and terminal sessions push their own observations |
 
@@ -85,14 +85,18 @@ where the wall clock decides (record `0e82da66`); ages stay on the awake clock. 
 both clocks and so is the one part that can see a jump between them: a jump says "the computer
 slept" (invariant I17; [state-and-recovery.md](state-and-recovery.md) owns what follows from it).
 
+**Until S06 a lane reads when it is asked** and shares a reading younger than its source's shared age
+(1 s for the process table, 4 s for load), because nothing yet says who is looking. S06 gives it the
+leases and S08 the pace described above.
+
 **A lane** is one worker for one source. It runs one read at a time, on the blocking pool, with its
 own deadline. A due time that finds the lane busy is skipped and counted (Q26): reads never queue
-behind a slow one. When a read ends, the lane hands the result to every owner that uses it. A read that passes its deadline hands the gap `TimedOut` (invariant I16), and the owner says unknown with that reason for what the source would have told. A read that fails hands nothing: the lane backs off, what the source fed is "known as of" with the basis `Behind`, and past the source's bound it is `Unknown(Silent)`.
+behind a slow one. When a read ends, the lane hands the result to every owner that uses it. A read that passes its deadline, fails or panics is one *miss*: it hands no facts, and the lane rests longer after each (Q40) and never gives up. The owner judges by age when it is asked: within the source's bound the last value is "known as of" with the basis `Behind`; past it the answer is unknown, with the miss as the reason, or `Silent` when the lane has said nothing at all. A sampled source needs no gap for a miss, because its next full read replaces the last one.
 
 **R-FACT-2. A lane runs one read at a time; a due read that finds it busy is skipped and counted,
 never queued.** *Held by.* The lane's type and a suite with a slow scripted source (Q26).
-**R-FACT-3. A read past its deadline hands the gap `TimedOut`; a read that fails hands nothing,
-and the lane backs off.** *Held by.* A suite with a scripted source that hangs, then fails.
+**R-FACT-3. A read that is late, fails or panics is one miss: it hands no facts, the lane rests
+longer after each, and the age of the last value decides what is said.** *Held by.* A suite with a scripted source that hangs, then fails.
 
 Why lanes and not "one reader reads each source in turn": the deadlines differ a thousandfold. A listing takes
 2.4 ms (M1); the session list may take 10 s (`agent_sessions.rs:139`); Git may take its whole
@@ -226,7 +230,7 @@ one renewal timer.
 
 | Today | Becomes | Slice |
 |---|---|---|
-| `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` | `machine-calls` (foundation: the only crate that lists or signals a process), the process lane and `machine-facts` | S05 |
+| `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
 | the page's timers as the thing that keeps a watcher alive | leases | S06 |
 | `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07 |
 | fourteen `work_status_*` commands (and four cleanup commands) | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |
