@@ -268,7 +268,8 @@ mod on_this_mac {
     use crate::work_status::load::ports::PortRow;
     use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, LoadRead, sample};
-    use machine_calls::macos::program_arguments::program_arguments;
+    use machine_calls::processes::KernelProcesses;
+    use machine_calls::resources::Resources as _;
 
     /// Sleeps, after writing `TITLE` over its arguments as Node.js does when a program names itself.
     const STAND_IN: &str = r#"
@@ -437,12 +438,14 @@ mod on_this_mac {
                 ToolGroup::Python
             };
             let pid = stand_in.process.id();
-            let name = name_in(&mut buffer, kind, |block| program_arguments(pid, block));
+            let name = name_in(&mut buffer, kind, |block| {
+                KernelProcesses.arguments(pid, block)
+            });
             assert_eq!(name.as_ref().map(PlainText::text), *script);
             assert!(buffer.iter().all(|byte| *byte == 0), "the block stayed");
             // The kernel writes the end of a block that is too long, where the environment is.
             let mut short = [0xAA; 64];
-            assert_eq!(program_arguments(pid, &mut short), None);
+            assert_eq!(KernelProcesses.arguments(pid, &mut short), None);
         }
     }
 }

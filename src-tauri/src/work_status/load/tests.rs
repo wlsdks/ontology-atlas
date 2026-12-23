@@ -624,7 +624,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
 }
 
 /// macOS hands over a process's arguments and environment in one block. One function asks for it and
-/// one place calls that function, for the file that takes a script's name.
+/// one place asks the port for it, for the file that takes a script's name.
 #[test]
 fn one_place_asks_for_a_programs_arguments() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -647,7 +647,9 @@ fn one_place_asks_for_a_programs_arguments() {
         if text.to_lowercase().contains(&["proc", "args"].concat()) {
             asking.push(name.clone());
         }
-        if text.contains(&["program_", "arguments("].concat()) && !name.ends_with("tests.rs") {
+        if text.contains(&["KernelProcesses", ".arguments("].concat())
+            && !name.ends_with("tests.rs")
+        {
             calling.push(name);
         }
     }
@@ -655,7 +657,7 @@ fn one_place_asks_for_a_programs_arguments() {
     let asks = "crates/machine-calls/src/macos/program_arguments.rs";
     assert_eq!(asking, [asks]);
     calling.sort_unstable();
-    assert_eq!(calling, [asks, "src/work_status/load/source.rs"]);
+    assert_eq!(calling, ["src/work_status/load/source.rs"]);
 }
 
 /// The real kernel reads on this Mac.

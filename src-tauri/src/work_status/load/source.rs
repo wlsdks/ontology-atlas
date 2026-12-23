@@ -98,45 +98,15 @@ pub(crate) use mac::MacSource;
 #[cfg(target_os = "macos")]
 mod mac {
     use std::path::PathBuf;
-    use std::sync::OnceLock;
 
     use super::super::script_name::script_name;
     use super::{CpuTicks, LoadSource, MacMemory, PlainText, Pressure, ToolGroup, Usage};
     use machine_facts::{Listing, listed_processes};
 
-    use machine_calls::macos::host::{
-        cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,
-    };
-    use machine_calls::macos::processes::{listening_tcp_ports, resource_usage_v2};
-    use machine_calls::macos::program_arguments::program_arguments;
     use machine_calls::processes::{KernelProcesses, Processes as _, Unlisted};
-
-    /// `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
-    const PRESSURE_NORMAL: i32 = 1;
-    const PRESSURE_WARNING: i32 = 2;
-    const PRESSURE_CRITICAL: i32 = 4;
+    use machine_calls::resources::{self, Resources as _};
 
     pub(crate) struct MacSource;
-
-    /// Constant while the app runs, so read once.
-    fn memory_total_bytes() -> Option<u64> {
-        static TOTAL: OnceLock<Option<u64>> = OnceLock::new();
-        *TOTAL.get_or_init(|| sysctl_number::<u64>(c"hw.memsize"))
-    }
-
-    fn core_count() -> u32 {
-        static CORES: OnceLock<u32> = OnceLock::new();
-        *CORES.get_or_init(|| {
-            sysctl_number::<i32>(c"hw.logicalcpu")
-                .and_then(|count| u32::try_from(count).ok())
-                .unwrap_or(1)
-        })
-    }
-
-    fn page_size() -> u64 {
-        static PAGE: OnceLock<u64> = OnceLock::new();
-        *PAGE.get_or_init(|| u64::try_from(rustix::param::page_size()).unwrap_or(16_384))
-    }
 
     impl LoadSource for MacSource {
         fn processes(&mut self) -> Result<Listing, Unlisted> {
@@ -144,17 +114,11 @@ mod mac {
         }
 
         fn usage(&mut self, pid: u32) -> Option<Usage> {
-            let info = resource_usage_v2(pid)?;
-            let (numer, denom) = timebase();
-            let nanoseconds = |user: u64, system: u64| {
-                let units = user.saturating_add(system);
-                let nanoseconds = u128::from(units) * u128::from(numer) / u128::from(denom);
-                u64::try_from(nanoseconds).unwrap_or(u64::MAX)
-            };
+            let used = KernelProcesses.usage(pid)?;
             Some(Usage {
-                memory_bytes: info.ri_phys_footprint,
-                cpu_ns: nanoseconds(info.ri_user_time, info.ri_system_time),
-                children_cpu_ns: nanoseconds(info.ri_child_user_time, info.ri_child_system_time),
+                memory_bytes: used.memory_bytes,
+                cpu_ns: used.cpu_ns,
+                children_cpu_ns: used.children_cpu_ns,
             })
         }
 
@@ -163,7 +127,7 @@ mod mac {
         }
 
         fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
-            listening_tcp_ports(pid)
+            KernelProcesses.listening_ports(pid)
         }
 
         fn executable(&mut self, pid: u32) -> Option<PathBuf> {
@@ -171,7 +135,7 @@ mod mac {
         }
 
         fn script_name(&mut self, pid: u32, kind: ToolGroup) -> Option<PlainText> {
-            script_name(kind, |block| program_arguments(pid, block))
+            script_name(kind, |block| KernelProcesses.arguments(pid, block))
         }
 
         fn home_folder(&self) -> Option<PathBuf> {
@@ -179,55 +143,37 @@ mod mac {
         }
 
         fn atlas_pid(&self) -> u32 {
-            std::process::id()
+            KernelProcesses.atlas()
         }
 
         fn memory(&mut self) -> Option<MacMemory> {
-            let stats = vm_statistics()?;
-            // Activity Monitor's Memory Used: app memory, wired and compressed.
-            let app = u64::from(stats.internal_page_count)
-                .saturating_sub(u64::from(stats.purgeable_count));
-            let pages = app + u64::from(stats.wire_count) + u64::from(stats.compressor_page_count);
-            let pressure = match sysctl_number::<i32>(c"kern.memorystatus_vm_pressure_level") {
-                Some(PRESSURE_NORMAL) => Some(Pressure::Normal),
-                Some(PRESSURE_WARNING) => Some(Pressure::Warning),
-                Some(PRESSURE_CRITICAL) => Some(Pressure::Critical),
-                _ => None,
-            };
+            let memory = KernelProcesses.computer().ok()?.memory;
             Some(MacMemory {
-                used_bytes: pages * page_size(),
-                total_bytes: memory_total_bytes()?,
-                pressure,
+                used_bytes: memory.used_bytes,
+                total_bytes: memory.total_bytes,
+                pressure: memory.pressure.map(|level| match level {
+                    resources::Pressure::Normal => Pressure::Normal,
+                    resources::Pressure::Warning => Pressure::Warning,
+                    resources::Pressure::Critical => Pressure::Critical,
+                }),
             })
         }
 
         fn cpu(&mut self) -> Option<CpuTicks> {
-            let ticks = cpu_load_ticks()?;
-            let tick = |state: libc::c_int| {
-                usize::try_from(state)
-                    .ok()
-                    .and_then(|index| ticks.get(index))
-                    .copied()
-                    .unwrap_or(0)
-            };
+            let cpu = KernelProcesses.computer().ok()?.cpu;
             Some(CpuTicks {
-                busy: [
-                    tick(libc::CPU_STATE_USER),
-                    tick(libc::CPU_STATE_SYSTEM),
-                    tick(libc::CPU_STATE_NICE),
-                ],
-                idle: tick(libc::CPU_STATE_IDLE),
-                core_count: core_count(),
+                busy: cpu.busy,
+                idle: cpu.idle,
+                core_count: cpu.core_count,
             })
         }
 
         fn gpu_percent(&mut self) -> Option<u8> {
-            machine_calls::macos::accelerator::device_utilization_percent()
+            KernelProcesses.computer().ok()?.gpu_percent
         }
 
         fn load_average(&mut self) -> Option<f64> {
-            let [one_minute, _] = load_averages()?;
-            Some(one_minute)
+            KernelProcesses.computer().ok()?.load_average
         }
     }
 }
