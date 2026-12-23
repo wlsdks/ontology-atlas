@@ -11,7 +11,7 @@ pub(crate) use keychain::test_support as test_keychain;
 pub(crate) use login_lock::{hold_login, hold_questions};
 pub(crate) use removal::{
     KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, clear_app_folder, gone, kept_for,
-    remove_app_login,
+    remove_app_login, remove_tree,
 };
 pub(crate) use sign_in::{
     SIGN_IN_FOLDER_ENV, SignInPress, StillRunning, is_under_way as sign_in_is_under_way,

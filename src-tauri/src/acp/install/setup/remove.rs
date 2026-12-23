@@ -137,7 +137,7 @@ fn remove_file(file: &Path) -> Result<(), Why> {
 }
 
 fn remove_folder(folder: &Path) -> Result<(), Why> {
-    match std::fs::remove_dir_all(folder) {
+    match crate::acp::isolation::remove_tree(folder) {
         Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(left(folder, &err)),
         _ => Ok(()),
     }

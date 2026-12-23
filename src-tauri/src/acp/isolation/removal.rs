@@ -214,11 +214,26 @@ fn remove_all_but_chats(spec: &IsolationSpec, config_dir: &Path) -> io::Result<(
     }
 }
 
+/// A folder with everything in it. Windows may hold a file of a program that has just ended for a
+/// moment longer, so there a refusal is tried once more.
+pub(crate) fn remove_tree(folder: &Path) -> io::Result<()> {
+    let removed = std::fs::remove_dir_all(folder);
+    #[cfg(windows)]
+    if removed
+        .as_ref()
+        .is_err_and(|err| err.kind() != io::ErrorKind::NotFound)
+    {
+        std::thread::sleep(Duration::from_millis(500));
+        return std::fs::remove_dir_all(folder);
+    }
+    removed
+}
+
 /// A link goes without what it points at.
 fn remove_entry(path: &Path) -> io::Result<()> {
     gone(std::fs::symlink_metadata(path).and_then(|meta| {
         if meta.is_dir() {
-            std::fs::remove_dir_all(path)
+            remove_tree(path)
         } else if meta.is_symlink() {
             // Windows removes a link to a folder as a folder.
             std::fs::remove_file(path).or_else(|err| std::fs::remove_dir(path).map_err(|_| err))

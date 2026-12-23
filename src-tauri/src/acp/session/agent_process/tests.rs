@@ -252,3 +252,30 @@ fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
         "the grandchild of an exited agent outlived its End"
     );
 }
+
+/// A removal ends the chats and deletes the programs they ran on in the same press. Windows deletes
+/// no program that runs, so an End that returns too early leaves the folder behind.
+#[cfg(windows)]
+#[test]
+fn on_windows_the_program_of_an_ended_agent_can_be_deleted_at_once() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let system = std::env::var_os("SystemRoot").expect("the Windows folder");
+    let program = folder.path().join("agent.exe");
+    std::fs::copy(
+        std::path::Path::new(&system)
+            .join("System32")
+            .join("ping.exe"),
+        &program,
+    )
+    .expect("a program that runs for a while");
+    let mut command = std::process::Command::new(&program);
+    command
+        .args(["-n", "60", "127.0.0.1"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null());
+    let (mut child, key) = start(&mut command).expect("the agent starts");
+    assert!(child.try_wait().expect("its state").is_none(), "it ended");
+    terminate_tree(key).expect("the agent's End succeeds");
+    crate::acp::isolation::remove_tree(folder.path()).expect("the program's folder goes");
+    let _ = child.wait();
+}
