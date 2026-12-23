@@ -52,7 +52,7 @@ const APP: &str = "ontology-atlas";
 /// the disk or a process is absent on purpose.
 const FAMILY: [(&str, &[&str]); 35] = [
     ("atlas-contract", &["serde", "ts-rs"]),
-    ("actor-kit", &["tokio"]),
+    ("actor-kit", &["atlas-contract", "tokio"]),
     (
         "act-door",
         &[

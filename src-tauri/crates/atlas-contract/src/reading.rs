@@ -8,6 +8,12 @@ pub enum Why {
     NoSource,
     /// The system was asked and did not answer this time; a later read may.
     Refused,
+    /// The read did not end in time; a later one may.
+    Late,
+    /// Atlas's own read broke off; a later one may not.
+    Failed,
+    /// What reads it has ended, and nothing reads it until Atlas starts again.
+    Stopped,
 }
 
 /// Whether a fact could be read, or why Atlas cannot tell it.
