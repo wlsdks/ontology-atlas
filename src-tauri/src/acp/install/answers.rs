@@ -303,7 +303,7 @@ mod tests {
             assert!(programs.starts(&folder.program(name, &body)));
             PathBuf::from(std::fs::read_to_string(said).unwrap().trim_end())
         };
-        let real = |dir: &Path| std::fs::canonicalize(dir).unwrap();
+        let real = |dir: &Path| confined_files::real_path(dir).unwrap();
         assert_eq!(asked_in("node"), real(&home));
         assert_eq!(asked_in("claude"), real(&std::env::temp_dir()));
         std::fs::create_dir_all(&app_data).unwrap();
