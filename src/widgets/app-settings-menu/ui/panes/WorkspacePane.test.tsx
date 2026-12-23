@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enMessages from '../../../../../messages/en.json';
 import koMessages from '../../../../../messages/ko.json';
 import type { ProblemCounts } from '@/shared/lib/open-vault/validation-protocol';
+import type { FolderContents } from '@/shared/lib/open-vault/open-vault-protocol';
 import { WorkspacePane } from './WorkspacePane';
 
 const env = vi.hoisted(() => ({
@@ -23,7 +24,7 @@ const env = vi.hoisted(() => ({
 const vault = vi.hoisted(() => ({
   status: 'loaded' as string,
   handle: { name: 'atlas-vault' } as { name: string } | null,
-  manifest: { docs: [] as unknown[] },
+  manifest: { docs: [] } as { docs: unknown[]; contents?: FolderContents },
   recentVaults: [] as { id: string; name: string; desktopRootPath?: string }[],
   errorCode: null as string | null,
   open: vi.fn(),
@@ -129,5 +130,25 @@ describe('the Ontology folder pane', () => {
     expect(await screen.findByTestId('app-settings-recent-vault-forget-failed')).toHaveTextContent(
       'Could not remove older from the list. Try again.',
     );
+  });
+
+  it('counts an organization folder in its documents and sources, as the start screen does', async () => {
+    vault.manifest = {
+      docs: [],
+      contents: {
+        docCount: 65,
+        conceptCount: 0,
+        organizationDocumentCount: 58,
+        sourceCount: 5,
+        folderKind: 'fde',
+        shape: { map: false, wiki: false, organization: true, organizationDocuments: true },
+      },
+    };
+    env.connectors.connectors = [];
+    mount();
+    expect(screen.getByTestId('app-settings-workspace-folder')).toHaveTextContent('58 organization documents · 5 sources');
+    expect(screen.getByTestId('app-settings-workspace-folder')).not.toHaveTextContent('65');
+    // The row counts what was added for chats, never the folder's own server in `.mcp.json`.
+    expect(screen.getByTestId('app-settings-folder-door-connectors')).toHaveTextContent(/added for chats in this app.*None added/);
   });
 });
