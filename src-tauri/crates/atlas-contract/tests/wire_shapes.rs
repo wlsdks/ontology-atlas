@@ -43,6 +43,22 @@ struct SentLogInput {
 enum AskedRows {
     EveryRow {},
     OneRow { row_number: u32 },
+    SomeRows { wants_all: Option<bool> },
+}
+
+/// A code of ours, which no text of a person can become.
+#[wire(output)]
+struct Refusal {
+    code: &'static str,
+    detail: Option<&'static str>,
+}
+
+#[wire(output)]
+#[derive(Debug, Default, PartialEq)]
+enum Pace {
+    #[default]
+    Calm,
+    Quick,
 }
 
 fn moment(text: &str) -> Moment {
@@ -96,6 +112,15 @@ fn an_input_may_leave_out_what_is_optional_and_nothing_else() {
         serde_json::from_value::<AskedRows>(one).unwrap(),
         AskedRows::OneRow { row_number: 3 }
     );
+    for left_out in [
+        json!({ "kind": "some-rows" }),
+        json!({ "kind": "some-rows", "wantsAll": null }),
+    ] {
+        assert_eq!(
+            serde_json::from_value::<AskedRows>(left_out).unwrap(),
+            AskedRows::SomeRows { wants_all: None }
+        );
+    }
     let every = json!({ "kind": "every-row" });
     assert_eq!(
         serde_json::from_value::<AskedRows>(every).unwrap(),
@@ -136,11 +161,32 @@ fn the_page_reads_the_spelling_the_json_has() {
         ),
         (
             AskedRows::decl(&config),
-            "type AskedRows = { \"kind\": \"every-row\", } | { \"kind\": \"one-row\", rowNumber: number, };",
+            "type AskedRows = { \"kind\": \"every-row\", } | { \"kind\": \"one-row\", rowNumber: number, } | { \"kind\": \"some-rows\", wantsAll?: boolean | null, };",
         ),
+        (
+            Refusal::decl(&config),
+            "type Refusal = { code: string, detail: string | null, };",
+        ),
+        (Pace::decl(&config), "type Pace = \"calm\" | \"quick\";"),
     ] {
         assert_eq!(declared(type_), wanted);
     }
+}
+
+#[test]
+fn a_code_of_ours_and_a_default_cross() {
+    let refusal = Refusal {
+        code: "starting",
+        detail: None,
+    };
+    assert_eq!(
+        json!(refusal),
+        json!({ "code": "starting", "detail": null })
+    );
+    assert_eq!(
+        json!([Pace::default(), Pace::Quick]),
+        json!(["calm", "quick"])
+    );
 }
 
 #[test]
@@ -166,7 +212,26 @@ fn a_moment_is_a_date_a_time_and_an_offset() {
         "2026-02-30T00:00:00Z",
         "0000-01-01T00:00:00+01:00",
         "9999-12-31T23:59:59-01:00",
+        "2026-12-24T07:13:54+99:99",
     ] {
         assert_eq!(Moment::parse(no_moment), None, "{no_moment}");
+    }
+}
+
+#[test]
+fn a_moment_moves_by_a_duration_as_far_as_one_can_be_written() {
+    let last = moment("9999-12-31T23:59:59.999Z");
+    let five_minutes = Millis::of(300_000);
+    assert_eq!(
+        moment("2026-12-24T23:58:00Z").after(five_minutes),
+        Some(moment("2026-12-25T00:03:00Z"))
+    );
+    assert_eq!(last.after(Millis::of(0)), Some(last));
+    assert_eq!(
+        moment("9999-12-31T23:59:59.998Z").after(Millis::of(1)),
+        Some(last)
+    );
+    for too_far in [Millis::of(1), Millis::of(u64::MAX)] {
+        assert_eq!(last.after(too_far), None);
     }
 }

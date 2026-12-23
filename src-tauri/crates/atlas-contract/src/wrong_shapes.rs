@@ -225,3 +225,45 @@ struct DeriveBesideTheAttribute;
 /// #[wire(input)] enum Asked { All, One { row: u32 } }
 /// ```
 struct VariantOpenBesideItsTag;
+
+/// ```
+/// # use atlas_contract::wire;
+/// # #[wire(output)] enum Asked { Whole { row: u32 }, Cut {} }
+/// # #[wire(output)] enum Unsure { Whole { row: u32 }, Unknown }
+/// # #[wire(output)] enum Missing { Here, Absent }
+/// #[wire(output)] struct Log { asked: Option<Asked> }
+/// ```
+/// ```compile_fail,E0277
+/// # use atlas_contract::wire;
+/// # #[wire(output)] enum Asked { Whole { row: u32 }, Cut {} }
+/// # #[wire(output)] enum Unsure { Whole { row: u32 }, Unknown }
+/// # #[wire(output)] enum Missing { Here, Absent }
+/// #[wire(output)] struct Log { asked: Option<Unsure> }
+/// ```
+struct NothingBesideUnknown;
+
+/// ```
+/// # use atlas_contract::wire;
+/// # #[wire(output)] enum Asked { Whole { row: u32 }, Cut {} }
+/// # #[wire(output)] enum Unsure { Whole { row: u32 }, Unknown }
+/// # #[wire(output)] enum Missing { Here, Absent }
+/// #[wire(output)] struct Log { asked: Option<Asked> }
+/// ```
+/// ```compile_fail,E0277
+/// # use atlas_contract::wire;
+/// # #[wire(output)] enum Asked { Whole { row: u32 }, Cut {} }
+/// # #[wire(output)] enum Unsure { Whole { row: u32 }, Unknown }
+/// # #[wire(output)] enum Missing { Here, Absent }
+/// #[wire(output)] struct Log { asked: Option<Missing> }
+/// ```
+struct NothingBesideAbsent;
+
+/// ```
+/// # use atlas_contract::wire;
+/// #[wire(output)] struct Log { size: u32 }
+/// ```
+/// ```compile_fail
+/// # use atlas_contract::wire;
+/// #[wire(output)] struct Log { #[ts(type = "string")] size: u32 }
+/// ```
+struct PageTypeWrittenByHand;

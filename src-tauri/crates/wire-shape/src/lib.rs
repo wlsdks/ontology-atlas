@@ -12,9 +12,12 @@ use quote::{quote, quote_spanned};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
-    Attribute, Error, Field, Fields, GenericArgument, Generics, Ident, Item, Meta, PathArguments,
-    Token, Type, parse_macro_input,
+    Attribute, Error, Expr, ExprLit, Field, Fields, GenericArgument, Generics, Ident, Item, Lit,
+    Meta, PathArguments, Token, Type, TypePath, parse_macro_input,
 };
+
+#[cfg(test)]
+mod tests;
 
 mod way {
     syn::custom_keyword!(input);
@@ -62,6 +65,8 @@ struct Shape<'a> {
     attributes: &'a [Attribute],
     generics: &'a Generics,
     form: Form<'a>,
+    /// A variant is a word for nothing, so an `Option` around it would say nothing twice.
+    says_nothing: bool,
 }
 
 enum Form<'a> {
@@ -94,7 +99,7 @@ fn spelled(way: &Way, item: &Item) -> syn::Result<Tokens> {
             may_stand(attribute, &called)?;
         }
         if field.ident.is_some() {
-            named_well(field, &called)?;
+            named_well(way, field, &called)?;
         }
         bounds.push(quote_spanned!(ty.span()=> crosses::<#ty>();));
     }
@@ -109,9 +114,14 @@ fn spelled(way: &Way, item: &Item) -> syn::Result<Tokens> {
     };
     let spelling = shape.form.spelling();
     let closed = matches!(way, Way::Input).then(|| quote!(, deny_unknown_fields));
+    let definite =
+        (!shape.says_nothing).then(|| quote!(impl ::atlas_contract::Definite for #name {}));
     // What a caller may leave out, it may also send as `null`.
-    let left_out = matches!((way, &shape.form), (Way::Input, Form::Record(_)))
-        .then(|| quote!(, optional_fields = nullable));
+    let left_out = matches!(
+        (way, &shape.form),
+        (Way::Input, Form::Record(_) | Form::Tagged(_))
+    )
+    .then(|| quote!(, optional_fields = nullable));
     Ok(quote! {
         #[derive(::atlas_contract::for_the_macro::#derived, ::atlas_contract::PageType)]
         #[serde(crate = "::atlas_contract::for_the_macro::serde" #closed #spelling)]
@@ -119,7 +129,7 @@ fn spelled(way: &Way, item: &Item) -> syn::Result<Tokens> {
         #item
 
         impl ::atlas_contract::#held for #name {}
-        impl ::atlas_contract::Definite for #name {}
+        #definite
         const _: () = {
             const fn crosses<T: ::atlas_contract::#held>() {}
             const fn is_definite<T: ::atlas_contract::Definite>() {}
@@ -142,6 +152,7 @@ impl<'a> Shape<'a> {
                     }
                     _ => return Err(unnamed(&one.fields, &one.ident)),
                 },
+                says_nothing: false,
             }),
             Item::Enum(one) => {
                 let mut fields = Vec::new();
@@ -177,6 +188,10 @@ impl<'a> Shape<'a> {
                     } else {
                         Form::Word
                     },
+                    says_nothing: one
+                        .variants
+                        .iter()
+                        .any(|variant| variant.ident == "Unknown" || variant.ident == "Absent"),
                 })
             }
             other => Err(Error::new(
@@ -214,15 +229,21 @@ impl Form<'_> {
 }
 
 fn unnamed(fields: &Fields, name: &impl std::fmt::Display) -> Error {
-    let message =
-        format!("[R-SER-3] `{name}` has values without names: write `{name} {{ field: … }}`");
+    let message = if fields.is_empty() {
+        format!("[R-SER-3] `{name}` has no fields: write `{name} {{}}`")
+    } else {
+        format!("[R-SER-3] `{name}` has values without names: write `{name} {{ field: … }}`")
+    };
     Error::new(fields.span(), message)
 }
 
 /// Whether an attribute the author wrote on `name` leaves the spelling alone.
 fn may_stand(attribute: &Attribute, name: &str) -> syn::Result<()> {
     let path = attribute.path();
-    if path.is_ident("doc") || path.is_ident("expect") {
+    if path.is_ident("doc") {
+        return closes_no_comment(attribute, name);
+    }
+    if path.is_ident("expect") || path.is_ident("default") {
         return Ok(());
     }
     let words = attribute
@@ -272,8 +293,36 @@ fn may_stand(attribute: &Attribute, name: &str) -> syn::Result<()> {
     Err(Error::new(attribute.span(), message))
 }
 
+/// The page's type carries the doc comment as it is written.
+fn closes_no_comment(attribute: &Attribute, name: &str) -> syn::Result<()> {
+    if let Meta::NameValue(doc) = &attribute.meta
+        && let Expr::Lit(ExprLit {
+            lit: Lit::Str(text),
+            ..
+        }) = &doc.value
+        && text.value().contains("*/")
+    {
+        let message = format!(
+            "[R-SER-10] the doc comment of `{name}` holds `*/`, which ends the comment the page reads: write it otherwise"
+        );
+        return Err(Error::new(attribute.span(), message));
+    }
+    Ok(())
+}
+
+/// Units a field's name may promise that the wire does not have, with the type that has one.
+const OTHER_UNITS: [(&str, &str); 7] = [
+    ("seconds", "Millis"),
+    ("secs", "Millis"),
+    ("minutes", "Millis"),
+    ("hours", "Millis"),
+    ("kb", "ByteSize"),
+    ("mb", "ByteSize"),
+    ("gb", "ByteSize"),
+];
+
 /// What a field's name promises, its type is: a unit, a moment, an id.
-fn named_well(field: &Field, name: &str) -> syn::Result<()> {
+fn named_well(way: &Way, field: &Field, name: &str) -> syn::Result<()> {
     let held = held_type(&field.ty);
     let ends =
         |end: &str| name == end || name.strip_suffix(end).is_some_and(|of| of.ends_with('_'));
@@ -290,6 +339,13 @@ fn named_well(field: &Field, name: &str) -> syn::Result<()> {
             ));
         }
     }
+    if ["u8", "u16", "u32", "i32", "Count"].contains(&held.as_str())
+        && let Some((unit, kind)) = OTHER_UNITS.iter().find(|(unit, _)| ends(unit))
+    {
+        return wrong(format!(
+            "[R-NAME-12] `{name}: {held}` is in {unit}, which the wire does not have: use `{kind}`"
+        ));
+    }
     if held == "Moment" && !ends("at") {
         return wrong(format!(
             "[R-SER-7] `{name}: Moment` does not say it is a moment: name it `{name}_at`"
@@ -300,9 +356,13 @@ fn named_well(field: &Field, name: &str) -> syn::Result<()> {
             "[R-SER-7] `{name}: {held}` is named for a moment: use `Moment`, or name it otherwise"
         ));
     }
-    if held == "String" && (ends("id") || ends("ids")) {
+    if held == "String" && !is_map(&field.ty) && (ends("id") || ends("ids")) {
+        let instead = match way {
+            Way::Input => "add a type to `atlas-contract` that states its limit",
+            Way::Output => "use a type of its own, as `#[wire(output)] struct RoundId(String);`",
+        };
         return wrong(format!(
-            "[R-NAME-9] `{name}: String` is an id as text: use a type of its own, as `#[wire(output)] struct RoundId(String);`"
+            "[R-NAME-9] `{name}: String` is an id as text: {instead}"
         ));
     }
     Ok(())
@@ -310,18 +370,38 @@ fn named_well(field: &Field, name: &str) -> syn::Result<()> {
 
 /// The name of the type a field holds, behind `Option`, a list or a map.
 fn held_type(ty: &Type) -> String {
-    let Type::Path(path) = ty else {
-        return String::new();
-    };
-    let Some(last) = path.path.segments.last() else {
-        return String::new();
-    };
-    let name = last.ident.to_string();
-    if ["Option", "Vec", "BTreeMap"].contains(&name.as_str())
-        && let PathArguments::AngleBracketed(held) = &last.arguments
-        && let Some(GenericArgument::Type(held)) = held.args.last()
-    {
-        return held_type(held);
+    match ty {
+        Type::Path(path) => match inside(path) {
+            Some((_, held)) => held_type(held),
+            None => last_name(path),
+        },
+        Type::Reference(to) => held_type(&to.elem),
+        _ => String::new(),
     }
-    name
+}
+
+/// Whether the field holds a map, whose name tells its keys and not its values.
+fn is_map(ty: &Type) -> bool {
+    let Type::Path(path) = ty else { return false };
+    inside(path).is_some_and(|(around, held)| around == "BTreeMap" || is_map(held))
+}
+
+/// What an `Option`, a list or a map holds, with the name of what holds it.
+fn inside(path: &TypePath) -> Option<(String, &Type)> {
+    let around = last_name(path);
+    if !["Option", "Vec", "BTreeMap"].contains(&around.as_str()) {
+        return None;
+    }
+    let PathArguments::AngleBracketed(held) = &path.path.segments.last()?.arguments else {
+        return None;
+    };
+    match held.args.last() {
+        Some(GenericArgument::Type(held)) => Some((around, held)),
+        _ => None,
+    }
+}
+
+fn last_name(path: &TypePath) -> String {
+    let last = path.path.segments.last();
+    last.map_or_default(|last| last.ident.to_string())
 }

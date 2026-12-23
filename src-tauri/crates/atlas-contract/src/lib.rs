@@ -1,3 +1,6 @@
+// What `#[wire(…)]` writes names this crate, so a type of this crate can be of the wire too.
+extern crate self as atlas_contract;
+
 mod budget;
 mod failure;
 mod operation;

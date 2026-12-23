@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use atlas_contract::{PageType, Subject, WireInput};
+use atlas_contract::{Definite, PageType, Subject, WireInput};
 use serde::Deserialize;
 
 use super::unread::Unread;
@@ -13,6 +13,7 @@ use super::unread::Unread;
 pub(crate) struct AskedRepository(String);
 
 impl WireInput for AskedRepository {}
+impl Definite for AskedRepository {}
 
 impl AskedRepository {
     /// Tells one ask from another before its grant is asked; it opens nothing.
@@ -37,3 +38,9 @@ impl From<String> for AskedRepository {
         Self(path)
     }
 }
+
+#[cfg(test)]
+const _: () = {
+    const fn is_read<T: WireInput>() {}
+    is_read::<Option<AskedRepository>>();
+};

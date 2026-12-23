@@ -6,14 +6,14 @@ use std::collections::BTreeMap;
 use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 
-use answer_format::iso_time::{parse_iso, to_iso_string};
+use iso_time::{parse_iso, to_iso_string};
 
 /// What the page is answered with.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` does not cross to the page",
     label = "no value of the wire",
     note = "[R-SER-6] a 64-bit number is a `Count`, a `ByteSize` or a `Millis`",
-    note = "[R-SER-8] a map is a `BTreeMap<String, T>`; a float has a type that is always finite",
+    note = "[R-SER-8] a map is a `BTreeMap<String, T>`; no number with a fraction crosses yet",
     note = "a struct or an enum of ours has `#[wire(output)]`; a path leaves as text made for a person"
 )]
 pub trait WireOutput: Serialize {}
@@ -21,16 +21,18 @@ pub trait WireOutput: Serialize {}
 /// What a caller asks with. Its type refuses, as it is read, whatever is over its limit.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not read from a caller",
-    label = "states no limit, or takes a field it does not know",
-    note = "[R-VAL-2] a text, a list or a large number has a type that states its limit and refuses what is over it",
+    label = "no value a caller sends",
+    note = "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it",
+    note = "a number is a `u8`, a `u16` or a `u32`: none below zero and none with a fraction is read yet",
     note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedRepository`"
 )]
 pub trait WireInput: DeserializeOwned {}
 
 /// Has no way of its own to say nothing, so in an `Option` `null` means one thing: known, and none.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` in an `Option` has two ways to say nothing",
-    note = "[R-SER-5] `null` is known and none: what Atlas cannot tell is a variant with its reason, as `Reading::Unknown`, and is never optional"
+    message = "`{Self}` can say nothing by itself, so an `Option` or a type around it would say it twice",
+    note = "[R-SER-5] `null` is known and none: what Atlas cannot tell is a variant with its reason, as `Reading::Unknown`",
+    note = "a variant named `Unknown` or `Absent`, or an `Option`, already is the word for nothing: take the outer `Option` away, or give the type around it a named field"
 )]
 pub trait Definite {}
 
@@ -42,6 +44,10 @@ crosses! {
     WireInput: bool, u8, u16, u32;
     Definite: bool, u8, u16, u32, i32, String;
 }
+
+/// A text of the program itself, such as a failure's code: what a person wrote cannot be one.
+impl WireOutput for &'static str {}
+impl Definite for &'static str {}
 
 impl<T: WireOutput + Definite> WireOutput for Option<T> {}
 impl<T: WireOutput> WireOutput for Vec<T> {}
@@ -95,13 +101,22 @@ impl Moment {
     /// The years RFC 3339 can write, 0000 to 9999, in milliseconds from 1970.
     const YEARS: std::ops::RangeInclusive<i64> = -62_167_219_200_000..=253_402_300_799_999;
 
-    /// Nothing for a text that is no RFC 3339 date and time: a date alone, or a time without its
-    /// offset, names no moment.
+    /// Reads `2026-12-24T07:13:54Z`, with a fraction of up to nine digits or an offset where it has
+    /// one. Nothing for any other text: a date alone, or a time without its offset, names no
+    /// moment, and a leap second or a lower-case `t` is not read.
     pub fn parse(text: &str) -> Option<Self> {
         let (_, clock) = text.split_once('T')?;
         let says_its_offset = clock.contains(['Z', '+', '-']);
         parse_iso(text)
             .filter(|at| says_its_offset && Self::YEARS.contains(at))
+            .map(Self)
+    }
+
+    /// The moment `later` than this one, or nothing past the last that can be written.
+    pub fn after(self, later: Millis) -> Option<Self> {
+        self.0
+            .checked_add_unsigned(later.0)
+            .filter(|at| Self::YEARS.contains(at))
             .map(Self)
     }
 }

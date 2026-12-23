@@ -55,6 +55,7 @@ members = [
   "crates/act-door",
   "crates/actor-kit",
   "crates/wire-shape",
+  "crates/iso-time",
   "crates/test-git-settings",
 ]
 

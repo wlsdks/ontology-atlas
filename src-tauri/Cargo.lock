@@ -169,6 +169,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_provider",
+ "iso-time",
  "ryu-js",
  "serde",
  "serde_json",
@@ -363,8 +364,8 @@ name = "atlas-contract"
 version = "0.1.0"
 dependencies = [
  "act-door",
- "answer-format",
  "atlas-contract",
+ "iso-time",
  "serde",
  "serde_json",
  "ts-rs",
@@ -2982,6 +2983,10 @@ dependencies = [
  "is-docker",
  "once_cell",
 ]
+
+[[package]]
+name = "iso-time"
+version = "0.1.0"
 
 [[package]]
 name = "itertools"
