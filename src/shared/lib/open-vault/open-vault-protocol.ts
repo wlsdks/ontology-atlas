@@ -508,7 +508,8 @@ export type FolderContents = {
  */
 docCount: number,
 /**
- * The notes the map draws: a project, domain, capability or element outside `wiki/`.
+ * The concepts the map draws, as its own count says: every project, domain, capability and
+ * element, a name no note defines among them.
  */
 conceptCount: number,
 /**

@@ -40,18 +40,20 @@ pub(crate) fn count<T>(items: impl Iterator<Item = T>) -> u32 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CensusRow {
     pub concept: u32,
+    pub domains: u32,
     pub capabilities: u32,
     pub elements: u32,
 }
 
 impl CensusRow {
     pub fn total(&self) -> u32 {
-        self.capabilities + self.elements
+        self.domains + self.capabilities + self.elements
     }
 }
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Holding {
+    domains: u32,
     capabilities: u32,
     elements: u32,
 }
@@ -59,12 +61,14 @@ struct Holding {
 impl Holding {
     fn of(kind: ConceptKind) -> Self {
         Self {
+            domains: u32::from(kind == ConceptKind::Domain),
             capabilities: u32::from(kind == ConceptKind::Capability),
             elements: u32::from(kind == ConceptKind::Element),
         }
     }
 
     fn add(&mut self, other: Self) {
+        self.domains += other.domains;
         self.capabilities += other.capabilities;
         self.elements += other.elements;
     }
@@ -91,6 +95,7 @@ pub fn domain_census(
                     Some(project) => {
                         let held = project_metrics(graph, project);
                         Holding {
+                            domains: held.domains,
                             capabilities: held.capabilities,
                             elements: held.elements,
                         }
@@ -99,6 +104,7 @@ pub fn domain_census(
                 };
                 let row = CensusRow {
                     concept,
+                    domains: holding.domains - own.domains,
                     capabilities: holding.capabilities - own.capabilities,
                     elements: holding.elements - own.elements,
                 };

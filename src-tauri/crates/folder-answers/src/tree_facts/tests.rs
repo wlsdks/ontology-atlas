@@ -4,8 +4,8 @@ use confined_files::{MemoryFileIn, MemoryFolder};
 use open_folder::{Cancellation, FolderEvent, FolderMessage, OpenFolder};
 
 use super::{
-    DocumentsGroup, DocumentsSort, ReaderLanguage, RealmFacts, TreeFactsQuestion, TreeFactsReply,
-    documents_tree, tree_facts,
+    ConceptHolding, DocumentsGroup, DocumentsSort, ReaderLanguage, RealmFacts, TreeFactsQuestion,
+    TreeFactsReply, documents_tree, tree_facts,
 };
 use crate::FolderRows;
 
@@ -75,9 +75,11 @@ fn the_index_lists_concepts_under_their_container_in_the_reader_s_alphabet() {
     );
     assert_eq!(index.depths, [0, 1, 2, 3, 3, 2, 1]);
     assert_eq!(index.map.concepts, 7);
-    let fullest = index.holdings[0];
-    assert_eq!(titles(&folder, &[fullest.concept]), ["Pay"]);
-    assert_eq!((fullest.capabilities, fullest.elements), (1, 3));
+    let held = |row: &ConceptHolding| (row.domains, row.capabilities, row.elements);
+    let fullest: Vec<_> = index.holdings.iter().map(held).collect();
+    let named: Vec<_> = index.holdings.iter().map(|row| row.concept).collect();
+    assert_eq!(titles(&folder, &named), ["Shop", "Pay", "Sell"]);
+    assert_eq!(fullest, [(2, 1, 3), (0, 1, 3), (0, 0, 0)]);
 }
 
 #[test]
@@ -196,6 +198,32 @@ fn a_project_s_capabilities_and_elements_come_most_connected_first() {
     assert_eq!(titles(&folder, &take.direct), ["Bank", "Card"]);
     assert_eq!((take.elements, take.own_elements), (2, 2));
     assert!(project("gone").composition.is_empty());
+}
+
+/// A note whose kind the ontology does not know is not on the map, so neither is a relation to it.
+#[test]
+fn a_project_counts_no_relation_the_map_leaves_out() {
+    let feature = "---\nkind: feature\ntitle: Coupon\ndomain: domains/sell\n---\n";
+    let sell = "---\nkind: domain\ntitle: Sell\ncontains: [features/coupon]\n---\n";
+    let mut files = SHOP.to_vec();
+    files[2].1 = sell;
+    files.push(("features/coupon.md", feature));
+    let (folder, _) = held(&files);
+    let rows = FolderRows::of(&folder);
+    let language = ReaderLanguage::En;
+    let slug = "shop".to_string();
+    let (TreeFactsReply::Project { project }, TreeFactsReply::ConceptIndex { index }) = (
+        tree_facts(&rows, TreeFactsQuestion::Project { language, slug }),
+        tree_facts(&rows, TreeFactsQuestion::ConceptIndex { language }),
+    ) else {
+        panic!("another list was answered");
+    };
+    let coupon = folder.concepts().iter().find(|row| &*row.title == "Coupon");
+    assert!(
+        !coupon.unwrap().project_ids.is_empty(),
+        "it is in the project"
+    );
+    assert_eq!(project.relations, index.map.relations);
 }
 
 /// A concept in no domain is in no project: its page leaves it out of the counts and says so, and
