@@ -648,7 +648,7 @@
       "unreadableUnknown": "このファイルを読み取れませんでした。フォルダからなくなった可能性があります。",
       "label": {
         "line": "{number}行目",
-        "record": "レコード{number}",
+        "record": "{number}行目",
         "heading": "見出し：{title}",
         "sheetRow": "シート{sheet} · {row}行目",
         "page": "{number}ページ",
@@ -1160,6 +1160,15 @@
     "failedTitle": "Wikiの検査が途中で終わりました",
     "failedBody": "{agent}は報告する前に終了しました。変更されたファイルはありません。「Wikiを検査」を押すと、もう一度実行します。",
     "stopped": "この検査を中止しました。報告されたものも、変更されたファイルもありません。"
+  },
+  "citation": {
+    "own": "原本",
+    "ownAt": "原本 {place}",
+    "at": "{name}、{place}",
+    "open": "元の資料{path}を開く",
+    "openAt": "元の資料{path}を開く · {place}",
+    "missing": "元の資料がこのフォルダにありません：{path}",
+    "unavailable": "資料へ移動できません：{path}"
   },
   "wikiReader": {
     "citedSources": "引用した資料",

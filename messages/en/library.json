@@ -648,7 +648,7 @@
       "unreadableUnknown": "This file could not be read. It may have left the folder.",
       "label": {
         "line": "line {number}",
-        "record": "record {number}",
+        "record": "row {number}",
         "heading": "heading: {title}",
         "sheetRow": "sheet {sheet} · row {row}",
         "page": "page {number}",
@@ -1160,6 +1160,15 @@
     "failedTitle": "The wiki check ended early",
     "failedBody": "{agent} ended before it reported. No file was changed. Press Check wiki to run it again.",
     "stopped": "You stopped this check. Nothing was reported, and no file was changed."
+  },
+  "citation": {
+    "own": "original",
+    "ownAt": "original, {place}",
+    "at": "{name}, {place}",
+    "open": "Open original source {path}",
+    "openAt": "Open original source {path} · {place}",
+    "missing": "Original source not in this folder: {path}",
+    "unavailable": "Source navigation is unavailable: {path}"
   },
   "wikiReader": {
     "citedSources": "Sources cited",

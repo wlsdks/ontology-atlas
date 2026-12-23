@@ -648,7 +648,7 @@
       "unreadableUnknown": "이 파일을 읽지 못했어요. 폴더에서 사라졌을 수 있어요.",
       "label": {
         "line": "{number}행",
-        "record": "레코드 {number}",
+        "record": "{number}행",
         "heading": "제목: {title}",
         "sheetRow": "시트 {sheet} · {row}행",
         "page": "{number}쪽",
@@ -1160,6 +1160,15 @@
     "failedTitle": "위키 검사가 일찍 끝났어요",
     "failedBody": "{agent}가 보고하기 전에 끝났어요. 바뀐 파일은 없어요. 「위키 검사」를 누르면 다시 실행해요.",
     "stopped": "이 검사를 중지했어요. 보고된 것도, 바뀐 파일도 없어요."
+  },
+  "citation": {
+    "own": "원본",
+    "ownAt": "원본 {place}",
+    "at": "{name}, {place}",
+    "open": "자료 열기 {path}",
+    "openAt": "자료 열기 {path} · {place}",
+    "missing": "폴더에 자료 없음: {path}",
+    "unavailable": "자료 탐색을 사용할 수 없음: {path}"
   },
   "wikiReader": {
     "citedSources": "인용한 자료",

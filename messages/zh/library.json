@@ -648,7 +648,7 @@
       "unreadableUnknown": "无法读取此文件。它可能已不在文件夹中。",
       "label": {
         "line": "第 {number} 行",
-        "record": "第 {number} 条记录",
+        "record": "第 {number} 行",
         "heading": "标题：{title}",
         "sheetRow": "工作表 {sheet} · 第 {row} 行",
         "page": "第 {number} 页",
@@ -1160,6 +1160,15 @@
     "failedTitle": "Wiki 检查提前结束了",
     "failedBody": "{agent} 在报告之前就结束了。没有文件被更改。按“检查 Wiki”可再次运行。",
     "stopped": "你已停止此检查。没有报告任何内容，也没有文件被更改。"
+  },
+  "citation": {
+    "own": "原文",
+    "ownAt": "原文{place}",
+    "at": "{name}，{place}",
+    "open": "打开原始来源 {path}",
+    "openAt": "打开原始来源 {path} · {place}",
+    "missing": "此文件夹里没有原始来源：{path}",
+    "unavailable": "无法跳转到来源：{path}"
   },
   "wikiReader": {
     "citedSources": "引用的原文",
