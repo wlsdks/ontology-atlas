@@ -69,6 +69,11 @@ export interface OpeningRequest {
   nonce: number;
   scopeKey?: string;
   investigation?: InvestigationSendGuard;
+  /**
+   * The tool the person switches to sends it again when the switch cuts its turn off. Left out by a
+   * screen that says itself that the turn ended.
+   */
+  followsTool?: boolean;
 }
 
 interface DraftSnapshot {
@@ -231,7 +236,7 @@ export interface AcpChatPanelProps {
    * `readOnly` and `outlives` are the running turn's own flags, so they hold whichever screen seats
    * the panel; `stop` is its enforced Stop; `waiting` says a permission card stands open.
    */
-  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean) => void;
+  onBusyChange?: (busy: boolean, readOnly: boolean, outlives: boolean, stop: (() => void) | null, waiting: boolean, stopping: boolean) => void;
   /**
    * The workarounds fix this conversation works on: `vaultRoot` is then the fix's worktree or its
    * base, and the session starts with `fixId` (`useAcpSession`).

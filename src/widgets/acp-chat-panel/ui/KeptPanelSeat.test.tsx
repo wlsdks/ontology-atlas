@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 
@@ -43,5 +43,25 @@ describe('KeptPanelSeat', () => {
     expect(keys()).toEqual(['map:a']);
     expect(keptPanels.read()[0]!.node).toBe(node);
     expect(keptPanels.read()[0]!.seated).toBe(true);
+  });
+
+  it.each([
+    ['closes', false, 190],
+    ['is stopped', true, null],
+  ] as const)('sends the request of a turn left on its card with the next tool only if the card %s', (_how, stopping, sent) => {
+    const screen: AcpChatPanelProps = { ...props, parksTurns: 'chosen', openingRequest: { text: 'why', nonce: sent ?? 191, followsTool: true } };
+    const view = render(<App><KeptPanelSeat key="claude" keepKey="library:/a:claude" props={screen} /></App>);
+    act(() => {
+      keptPanels.sentReporter('library:/a:claude')(screen.openingRequest!.nonce);
+      keptPanels.busyReporter('library:/a:claude')(true, false, false, () => {}, true);
+    });
+    view.rerender(<App><KeptPanelSeat key="codex" keepKey="library:/a:codex" props={{ ...screen, runtimeId: 'codex' }} /></App>);
+    const codex = () => keptPanels.read().find((panel) => panel.key === 'library:/a:codex')!.props;
+    expect(keys()).toEqual(['library:/a:claude', 'library:/a:codex']);
+    expect(codex().openingRequest).toBeNull();
+    act(() => keptPanels.busyReporter('library:/a:claude')(true, false, false, () => {}, false, stopping));
+    expect(keys()).toEqual(['library:/a:codex']);
+    expect(codex().sessionEnabled).not.toBe(false);
+    expect(codex().openingRequest?.nonce ?? null).toBe(sent);
   });
 });

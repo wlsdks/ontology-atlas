@@ -44,6 +44,8 @@ export interface KeptPanel {
   waiting: boolean;
   /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
   waited: boolean;
+  /** The request that `followsTool` whose turn runs here; null once the person stops that turn. */
+  answering: number | null;
   held: boolean;
   /**
    * Takes back a request held for an agent that is still connecting; null once its turn runs. Until
@@ -63,7 +65,7 @@ export interface KeptPanel {
 }
 
 export type BusyReporter = (
-  busy: boolean, readOnly?: boolean, outlives?: boolean, stop?: (() => void) | null, waiting?: boolean,
+  busy: boolean, readOnly?: boolean, outlives?: boolean, stop?: (() => void) | null, waiting?: boolean, stopping?: boolean,
 ) => void;
 
 const NONE: readonly KeptPanel[] = [];
@@ -207,14 +209,26 @@ function readsOnly(panel: KeptPanel): boolean {
   return panel.busy && panel.readOnly;
 }
 
+/** Whether the panel ends as the conversation `key` starts its session. */
+function isRival(panel: KeptPanel, key: string, props: AcpChatPanelProps): boolean {
+  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel)
+    && (!panel.busy || panel.props.vaultRoot === props.vaultRoot);
+}
+
 function withoutRivals(key: string, props: AcpChatPanelProps): readonly KeptPanel[] {
-  if (props.sessionEnabled === false) return panels;
-  return panels.filter((panel) => {
-    const rival = panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel)
-      && (!panel.busy || panel.props.vaultRoot === props.vaultRoot);
-    if (rival) panel.node.remove();
-    return !rival;
-  });
+  const rest = panels.filter((panel) => !isRival(panel, key, props));
+  if (rest.length === panels.length) return panels;
+  for (const panel of panels) if (!rest.includes(panel)) panel.node.remove();
+  return rest;
+}
+
+/** A request whose turn ends elsewhere as this conversation starts is this one's to send. */
+function reopenCutOff(key: string, props: AcpChatPanelProps) {
+  const nonce = props.openingRequest?.nonce;
+  if (nonce === undefined) return;
+  const cutOff = panels.some((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering === nonce
+    && (!keptAway(panel) || isRival(panel, key, props)));
+  if (cutOff) openingLedger.reopen(nonce);
 }
 
 /** A screen's new request rebuilds a panel that threw: nothing else would send it. A held one keeps the failure. */
@@ -289,7 +303,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, seated, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
@@ -334,6 +348,7 @@ export const keptPanels = {
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
   seat(key: string, screenProps: AcpChatPanelProps): HTMLDivElement {
+    reopenCutOff(key, screenProps);
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
@@ -448,6 +463,7 @@ export const keptPanels = {
     publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, screenProps: AcpChatPanelProps) {
+    reopenCutOff(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const rest = withoutRivals(key, props);
@@ -473,7 +489,7 @@ export const keptPanels = {
   busyReporter(key: string) {
     let reporter = busyReporters.get(key);
     if (!reporter) {
-      reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false) => {
+      reporter = (busy, readOnly = false, outlives = false, stop = null, waiting = false, stopping = false) => {
         const before = panels.find((panel) => panel.key === key);
         patch(key, {
           broke: null,
@@ -485,6 +501,7 @@ export const keptPanels = {
           left: busy && before?.withdraw ? null : before?.left ?? null,
           waiting: busy && waiting,
           waited: busy && (waiting || before?.waited === true),
+          answering: busy && !stopping ? before?.answering ?? null : null,
         });
         // The held request went out: a panel rebuilt after an error must not send it again.
         if (busy && before?.withdraw && !before.seated) patch(key, { props: { ...before.props, openingRequest: null } });
@@ -492,6 +509,7 @@ export const keptPanels = {
         // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
         if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {
           after.node.remove();
+          if (after.answering !== null) openingLedger.reopen(after.answering);
           publish(panels.filter((panel) => panel !== after));
         }
       };
@@ -505,6 +523,8 @@ export const keptPanels = {
       reporter = (nonce) => {
         openingLedger.send(nonce);
         const panel = panels.find((candidate) => candidate.key === key);
+        const request = panel?.props.openingRequest;
+        patch(key, { answering: request?.nonce === nonce && request.followsTool ? nonce : null });
         panel?.props.onOpeningRequestSent?.(nonce);
         if (!panel?.left || panel.withdraw) return;
         patch(key, { left: null });
@@ -621,7 +641,7 @@ export const keptPanels = {
     } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
-    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, held: false, withdraw: null, left: null,
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
       handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();

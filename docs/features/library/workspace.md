@@ -172,6 +172,9 @@ Ask brief suppresses the folder's ordinary automatic-write policy.
 Exact Ask retries retain that authority and their original report context across
 runtime changes. A changed question, vault, or report version cannot turn a stale
 report reply into an ordinary fileable answer.
+Picking another agent while a report is being written ends that turn, and the
+agent picked sends the request once. An answered or stopped request is not sent
+again; a refresh of a saved answer says that it did not finish instead.
 
 **Report and document (2026-09-27).** One explicit ACP action turns the current
 question into a report request: answer, cited originals, disagreements or
