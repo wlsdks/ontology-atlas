@@ -146,6 +146,12 @@ test("before the first commit only the files that go in are counted", async ({ p
   await tickOf(page, "src/a.ts").click();
   await tickOf(page, "src/b.ts").click();
   await expect(says).toHaveText("No commits in this repository yet.");
+  // There is nothing to search, and once no file is left it says what will stand here.
+  await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
+  await nowAnswers(page, { ...changesWith([], { head: null }), total: 0 });
+  await comeToFront(page);
+  await expect(says).toHaveText("No commits in this repository yet. Changed files will appear here.");
+  await expect(page.getByTestId("git-commit-search")).toHaveCount(0);
 });
 
 test("the list is one stop of the keyboard: arrows move, Space ticks", async ({ page }) => {
