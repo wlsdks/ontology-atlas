@@ -62,6 +62,13 @@ pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 #[cfg(unix)]
 const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis(1_000);
 
+/// How long what an exited program left running has to end by itself. Twice the wait of
+/// [`terminate_tree`], so where that is what ended the program, its `KILL` comes first and finds
+/// something to end: with only exited processes left macOS answers `EPERM`, which it reports as a
+/// failed Stop.
+#[cfg(unix)]
+const LEFT_RUNNING_WAIT: std::time::Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
+
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
 fn process_group_is_running(pgid: u32) -> Result<bool, String> {
@@ -233,6 +240,30 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
         let _ = target;
         Err("terminate_tree is unsupported on this platform".into())
     }
+}
+
+/// Waits until the process [`start`] gave has exited, a crash or a kill from outside included, ends
+/// every program it left running, and answers its exit code. On Unix it is collected last: until
+/// then its number, which is its group's, passes to no other process, so the signals reach only what
+/// it started. On Windows its job is ended, which names no process by number.
+pub(crate) fn wait_then_end_tree(mut child: std::process::Child, key: ProcessKey) -> Option<i32> {
+    #[cfg(unix)]
+    match crate::child_process::signal::wait_uncollected(&child) {
+        Ok(()) => crate::child_process::signal::end_group(&mut child, LEFT_RUNNING_WAIT),
+        Err(err) => log::warn!(
+            "what process {} left running was not ended: {err}",
+            key.pid()
+        ),
+    }
+    let code = child.wait().ok().and_then(|status| status.code());
+    #[cfg(not(unix))]
+    if let Err(err) = terminate_tree(key) {
+        log::warn!(
+            "what process {} left running was not ended: {err}",
+            key.pid()
+        );
+    }
+    code
 }
 
 #[cfg(test)]

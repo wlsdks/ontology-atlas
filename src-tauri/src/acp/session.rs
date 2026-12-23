@@ -240,13 +240,14 @@ pub(crate) fn acp_start(
             LineWatch::<tauri::Wry>::EarlyLines(early_stderr.clone()),
         );
 
-        // The exit thread announces termination and unregisters, or sends go to a dead session.
+        // The exit thread ends what the agent left running, unregisters the session, or sends go to
+        // a dead one, and announces the exit. Until all is ended a Stop or a quit still finds it.
         {
             let app = app.clone();
             let session_id = session_id.clone();
             let on_event = on_event.clone();
             std::thread::spawn(move || {
-                let code = child.wait().ok().and_then(|status| status.code());
+                let code = acp::session::agent_process::wait_then_end_tree(child, key);
                 log::info!("acp session {session_id} exited with code {code:?}");
                 let said = early_stderr.lock().map_or_default(|held| held.clone());
                 for (index, line) in said.iter().enumerate() {

@@ -5,9 +5,7 @@
 //! `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
-use rustix::process::Pid;
-#[cfg(target_os = "macos")]
-use rustix::process::{WaitId, WaitIdOptions};
+use rustix::process::{Pid, WaitId, WaitIdOptions};
 use std::io;
 use std::process::Child;
 use std::time::{Duration, Instant};
@@ -42,6 +40,19 @@ pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
         WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
     )?;
     Ok(status.map(|status| status.exit_status().map_or(Exit::Signalled, Exit::Code)))
+}
+
+/// Waits until `child` has exited, without collecting it, so its number and its group's stay its own
+/// until `Child::wait`, as [`exit_uncollected`] reads it.
+pub(crate) fn wait_uncollected(child: &Child) -> io::Result<()> {
+    let child = pid(child.id())?;
+    rustix::io::retry_on_intr(|| {
+        rustix::process::waitid(
+            WaitId::Pid(child),
+            WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+        )
+    })?;
+    Ok(())
 }
 
 /// Sends `signal` to every process in the group `group`.
