@@ -443,10 +443,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       showConceptRouteState(current, conceptId, resolvedRealmSlug, resolveContainsParents(ontologyMapGraph.edges))),
     [ontologyMapGraph, resolvedRealmSlug, setRouteState],
   );
-  const blockingSurface = {
-    createNodeOpen: topologyAuthoring.createNodeOpen,
-    agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
-  };
   const workaroundsLens = useWorkaroundsLens({
     routeLens: routeState.lens,
     pathShown: analysisMode === "path",
@@ -462,7 +458,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     },
     openDock: openCodingAgent,
     onFailed: (error) => toast.show(failureSentence(error, t('widgetError.body')).sentence, "error"),
-    keysBlocked: blockingSurface,
+    keysBlocked: {
+      createNodeOpen: topologyAuthoring.createNodeOpen,
+      agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+    },
   });
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
@@ -697,7 +696,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           lensMarks={workaroundsLens.lensMarks}
           lensOpen={workaroundsLens.open}
           census={conceptIndex?.census ?? null}
-          keysBlocked={shouldSuppressGlobalShortcuts(blockingSurface)}
+          keysBlocked={shouldSuppressGlobalShortcuts({
+            createNodeOpen: topologyAuthoring.createNodeOpen,
+            agentAwaitingDecision: topologyAuthoring.acpTurnActivityFrame?.activity.state === "blocked",
+          })}
           lensSelectedId={workaroundsLens.lensSelectedId}
         />
         {/* Every panel a press on the map can open: the second press of a double click passes through them. */}
