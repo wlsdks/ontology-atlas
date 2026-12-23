@@ -18,7 +18,7 @@ type ReliefProbe = Window & {
   };
 };
 
-const LEGEND = "▲ 높이와 숫자 = 이것에 의존한다고 적은 개념 수 (직접)";
+const LEGEND = "높이와 숫자 · 이것에 의존하는 개념 수";
 
 /** The View menu no longer offers Hex, so `hex` opens the board from a stored choice, seeded once per tab. */
 async function openBoard(page: Page, { reduced, relief, pick }: { reduced: boolean; relief: boolean; pick: "hex" | "flat" }) {
