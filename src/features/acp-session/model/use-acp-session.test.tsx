@@ -1876,7 +1876,7 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     const { result } = await startSession();
     await startTurn(result);
 
-    await act(async () => { bridge.listener?.(fileEdit(403, '/vault/docs/gitconfig')); });
+    await act(async () => { bridge.listener?.(fileEdit(403, '/vault/capabilities/refund.md')); });
     await waitFor(() => expect(result.current.pending?.request.requestId).toBe(403));
     expect(answerOf(403)).toBeUndefined();
     await act(async () => { result.current.pending?.resolve('reject'); });

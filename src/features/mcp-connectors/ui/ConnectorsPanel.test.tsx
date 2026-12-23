@@ -133,6 +133,8 @@ function openCustomTab() {
 /** A folder handle backed by a map, enough for the store to read and write. */
 function fakeVault(seed?: string, rootPath?: string) {
   const files = new Map<string, string>();
+  /** Every text the connectors file was given, in order. */
+  const writes: string[] = [];
   if (seed !== undefined) files.set('.ontology-atlas/connectors.json', seed);
   const directories = new Set<string>(seed === undefined ? [] : ['.ontology-atlas']);
   const handle = {
@@ -158,6 +160,7 @@ function fakeVault(seed?: string, rootPath?: string) {
                 },
                 close: async () => {
                   files.set(path, text);
+                  if (path === '.ontology-atlas/connectors.json') writes.push(text);
                 },
               };
             },
@@ -166,7 +169,7 @@ function fakeVault(seed?: string, rootPath?: string) {
       };
     },
   };
-  return { handle: handle as unknown as FileSystemDirectoryHandle, files };
+  return { handle: handle as unknown as FileSystemDirectoryHandle, files, writes };
 }
 
 function draw(node: ReactElement) {
@@ -314,20 +317,6 @@ describe('connectors panel explains what runs before enabling', () => {
     );
   });
 
-  it('writes to the folder only when enabled', async () => {
-    const vault = fakeVault(seeded(stdioRecord));
-    draw(<Panel handle={vault.handle} />);
-    await waitFor(() => expect(screen.getByTestId('connectors-item-toggle')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('connectors-item-toggle'));
-    await waitFor(() =>
-      expect(screen.getByTestId('connectors-item')).toHaveAttribute(
-        'data-connector-enabled',
-        'true',
-      ),
-    );
-    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('"enabled": true');
-  });
-
   it('states that a name is already registered before enabling', async () => {
     // codex-acp drops a same-named ACP server silently, which looks like Atlas failing to attach.
     bridge.discovered = {
@@ -395,7 +384,6 @@ describe('connectors panel explains what runs before enabling', () => {
     // The reason stays in the row; a disabled control whose reason is a press away has none.
     expect(screen.getByTestId('connectors-item-problem')).toBeInTheDocument();
 
-    bridge.stored.set('connector:c1:NOTION_TOKEN', 'alue');
     openDetail();
     fireEvent.change(screen.getByTestId('connectors-item-secret-input'), {
       target: { value: 'ntn_live_value' },
@@ -1162,14 +1150,19 @@ describe('a press that writes shows the whole line first', () => {
     expect(shown).toContain(writtenLines(vault.files)[0]);
   });
 
-  it('the switch turns on only a line its row showed whole', async () => {
+  it('the switch writes nothing until it is pressed, and then only the line its row showed whole', async () => {
+    // With its token stored: without one the switch works only until the keychain has answered.
+    bridge.stored.set('connector:c1:NOTION_TOKEN', 'abcd');
     const vault = fakeVault(seeded(stdioRecord));
     draw(<Panel handle={vault.handle} />);
     const row = await screen.findByTestId('connectors-item');
-    const shown = wholeLines(row);
+    expect(wholeLines(row)).toContain(whatRuns(stdioRecord));
+    expect(row).toHaveAttribute('data-connector-enabled', 'false');
     fireEvent.click(screen.getByTestId('connectors-item-toggle'));
     await waitFor(() => expect(row).toHaveAttribute('data-connector-enabled', 'true'));
-    expect(shown).toContain(whatRuns(stdioRecord));
+    // One write in all, the press's own: a write on opening would stand before it.
+    expect(vault.writes).toEqual([expect.stringContaining('"enabled": true')]);
+    expect(writtenLines(vault.files)).toEqual([whatRuns(stdioRecord)]);
   });
 });
 

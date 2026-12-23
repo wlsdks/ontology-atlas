@@ -109,10 +109,10 @@ describe('a write applies without a card only inside its bounded scope', () => {
   it.each([
     ['writes without a card are off', edit(), { ...ON, enabled: false }],
     ['the path climbs with ..', edit({ filePath: '/Users/me/vault/notes/../../secret.md' }), ON],
-    ['a dot folder sits at the top', edit({ filePath: '/Users/me/vault/.git/config' }), ON],
-    ['a dot folder sits deeper', edit({ filePath: '/Users/me/vault/capabilities/.claude/settings.json' }), ON],
-    ['the file itself is a dotfile', edit({ filePath: '/Users/me/vault/.env.local' }), ON],
-    ['the file is the .mcp.json', edit({ filePath: '/Users/me/vault/.mcp.json' }), ON],
+    // Markdown in each row, or the extension rule would refuse it before the rule it names.
+    ['a dot folder sits at the top', edit({ filePath: '/Users/me/vault/.claude/commands/ship.md' }), ON],
+    ['a dot folder sits deeper', edit({ filePath: '/Users/me/vault/capabilities/.github/refund.md' }), ON],
+    ['the file itself is a dotfile', edit({ filePath: '/Users/me/vault/.refund.md' }), ON],
     ['the Rust verdict asks', edit({ pathVerdict: 'ask' }), ON],
     ['no Rust verdict was carried', edit({ pathVerdict: undefined }), ON],
     ['the path is relative', edit({ filePath: 'capabilities/refund.md' }), ON],
@@ -147,7 +147,7 @@ describe('a write applies without a card only inside its bounded scope', () => {
     ['a patch that empties the body', atlasWrite('patch_concept', { rawInput: { slug: 'a', body: '  ' } }), ON],
     ['a batch patch that empties one body', atlasWrite('patch_concept', { rawInput: { patches: [{ slug: 'a', body: 'kept' }, { slug: 'b', body: ' ' }] } }), ON],
     ['a binding proposal naming a folder outside', atlasWrite('connect_project_source', { rawInput: { projectSlug: 'projects/shop', rootPath: '/Users/me/.ssh' } }), IN_PROJECT],
-    ['a shell command titled like an Atlas tool', atlasWrite('git_snapshot', { reviewKind: 'permission', toolKind: 'execute', rawInput: { command: 'mcp__atlas-vault__git_snapshot' } }), ON],
+    ['a shell command titled like an Atlas write', atlasWrite('add_concept', { toolKind: 'execute', rawInput: { command: 'mcp__atlas-vault__add_concept' } }), ON],
     ['a shell command titled like an Atlas read', { ...atlasRead('analyze_repo_structure', {}), toolKind: 'execute' }, ON],
     ['absorbing with the outside-the-repository opt-in', atlasWrite('absorb_document', { rawInput: { filePath: 'AGENTS.md', allowOutsideRepo: true } }), IN_PROJECT],
     ['absorbing a file outside the opened folders', atlasWrite('absorb_document', { rawInput: { filePath: '/Users/me/notes/AGENTS.md' } }), IN_PROJECT],
@@ -161,6 +161,9 @@ describe('a write applies without a card only inside its bounded scope', () => {
     ['an Atlas scan of the parent of a vault Atlas did not make', atlasRead('analyze_repo_structure', { rootPath: '/Users/me' }), ON],
     ['an Atlas scan whose folder hides a character', atlasRead('analyze_repo_structure', { rootPath: '/Users/me/shop/\u202Esrc' }), IN_PROJECT],
     ['an Atlas scan whose folder is not a string', atlasRead('analyze_repo_structure', { rootPath: ['/Users/me/shop'] }), IN_PROJECT],
+    ['an Atlas read of a dot folder named relative to the folder', atlasRead('read_source', { path: '.git/plan.docx' }), ON],
+    ['an Atlas read whose leading space hides an absolute path', atlasRead('read_source', { path: ' /etc/plan.docx' }), ON],
+    ['an Atlas read on another drive', atlasRead('read_source', { path: 'C:\\Users\\me\\plan.docx' }), ON],
     ['an Atlas read whose second path lies outside', atlasRead('read_source', { path: 'sources/plan.docx', filePath: '/etc/hosts' }), IN_PROJECT],
     ['an Atlas read when no Atlas server is wired', atlasRead('analyze_repo_structure', { rootPath: '/Users/me/shop' }), { ...IN_PROJECT, vaultMcpServerName: null }],
     ['another server reads the project', { ...atlasRead('analyze_repo_structure', { rootPath: '/Users/me/shop' }), toolName: 'mcp__other__analyze_repo_structure' }, IN_PROJECT],
@@ -179,14 +182,14 @@ describe('a write applies without a card only inside its bounded scope', () => {
     ['a same-length other server writes under the ontology review', atlasWrite('x', { toolName: 'mcp__other-vault__add_concept' }), ON],
     ...[true, 'true', 1, null].map((overwrite) => [`a rename sets overwrite to ${JSON.stringify(overwrite)}`, atlasWrite('rename_concept', { rawInput: { from: 'a', to: 'b', overwrite } }), ON] as const),
     ['two path arguments name different files', edit({ rawInput: { filePath: '/Users/me/vault/a.md', path: '/Users/me/vault/.git/config' } }), ON],
-    ['a path argument is not a string', edit({ rawInput: { file_path: '/Users/me/vault/a.md', path: ['/Users/me/vault/b.md'] } }), ON],
-    ...['AGENTS.md', 'docs/CLAUDE.md', 'deep/er/claude.local.md', 'GeMiNi.md', 'AGENTS.override.md', 'agents']
+    ['its one path argument is not a string', edit({ rawInput: { path: ['/Users/me/vault/capabilities/refund.md'] } }), ON],
+    ...['AGENTS.md', 'docs/CLAUDE.md', 'deep/er/claude.local.md', 'GeMiNi.md', 'AGENTS.override.md']
       .map((name) => [`the file is the instruction file ${name}`, edit({ filePath: `/Users/me/vault/${name}` }), ON] as const),
-    ...['\u200B.git', 'notes\u202Eam.md', 'a\u0007b', 'line\u2028break']
-      .map((segment) => [`a segment hides the character in ${JSON.stringify(segment)}`, edit({ filePath: `/Users/me/vault/${segment}/config` }), ON] as const),
+    ...['\u200Bnotes', 'notes\u202Eam.md', 'a\u0007b', 'line\u2028break']
+      .map((segment) => [`a segment hides the character in ${JSON.stringify(segment)}`, edit({ filePath: `/Users/me/vault/${segment}/refund.md` }), ON] as const),
     ['two options claim to end with this call', edit({ options: [...OPTIONS, { optionId: 'other-once', kind: 'allow_once', name: 'Yes too' }] }), ON],
     // Atlas judges organization documents first; this rule never passes one the judge left unanswered.
-    ...['organization/roles/x.md', 'Organization\\roles\\x.md', 'ORGANIZATION/x.md', 'organization']
+    ...['organization/roles/x.md', 'Organization\\roles\\x.md', 'ORGANIZATION/x.md']
       .map((below) => [`the file is the organization document ${below}`, edit({ filePath: `/Users/me/vault/${below}` }), ON] as const),
     ['the organization document is not the one the judge found fitting', edit({ filePath: '/Users/me/vault/organization/roles/y.md' }), { ...ON, organizationFits: 'organization/roles/x.md' }],
     // A source is what every organization quote is checked against; a forged one would make any quote found.

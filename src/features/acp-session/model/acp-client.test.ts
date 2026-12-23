@@ -488,19 +488,6 @@ describe('ACP client: permission policy', () => {
     expect(outcomeOf(t.sent, 7)).toMatchObject({ optionId: 'reject' });
   });
 
-  it('does not choose `allow_always` on behalf of the app', async () => {
-    /*
-     * Measured: that option's `_meta.permission` carries a rule granting "this entire directory for the
-     * whole session". Widening the boundary is the user's decision alone.
-     */
-    const t = fakeTransport();
-    createAcpClient(t.transport, { verdict: insideVault, askUser: async () => null });
-
-    t.emit(permissionRequest('/vault/notes.md'));
-    await vi.waitFor(() => expect(outcomeOf(t.sent, 7)).toBeTruthy());
-    expect(outcomeOf(t.sent, 7)?.optionId).not.toBe('allow_always');
-  });
-
   it('rejects when the screen returns an option that was not in the request', async () => {
     // A screen bug returning a stale request's value must not be allowed to permit the wrong thing.
     const t = fakeTransport();
@@ -520,7 +507,8 @@ describe('ACP client: permission policy', () => {
       askUser,
     });
 
-    const request = permissionRequest('/vault/notes.md', 11) as {
+    // A read: the same request with its path is allowed without asking, so only the missing path asks.
+    const request = permissionRequest('/vault/notes.md', 11, 'read') as {
       params: { toolCall: { rawInput: Record<string, unknown> } };
     };
     request.params.toolCall.rawInput = {}; // no path

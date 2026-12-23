@@ -273,7 +273,7 @@ describe('useVaultAgent: Stop', () => {
   });
 
   it('publishes no card for a write a stopped turn left waiting, and refuses its gate', async () => {
-    undo.ready = false;
+    // Undo is ready and the policy passes this patch: only the stop refuses it.
     const [sent, call, held, row] = writeTurn('patch_concept', PATCH_ARGS, 'held');
     let finish!: () => void;
     runner.play = async (played) => {
