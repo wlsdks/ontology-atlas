@@ -53,12 +53,14 @@ function enclosed(text, from) {
  * unquoted, else one of the two marks above. The commands inside `$(...)`, backticks and `<(...)`
  * follow as commands of their own; `substitutions` counts them on the command that holds them.
  * `document` reads the text as the body of a here-document the shell still expands: only the commands
- * inside its substitutions run.
+ * inside its substitutions run. `shell` is the same object for commands of one shell, so a `cd` counts
+ * for the next: `parent` is the shell a `(...)` stands in, `within` the command a substitution is part of.
  */
-export function simpleCommands(text, { document = false } = {}) {
+export function simpleCommands(text, { document = false, within = null } = {}) {
   const commands = [];
   const inner = [];
-  const fresh = (before) => ({ words: [], live: [], redirects: [], input: '', expandsInput: false, substitutions: 0, before, after: '' });
+  let shell = { parent: null, within };
+  const fresh = (before) => ({ words: [], live: [], redirects: [], input: '', expandsInput: false, substitutions: 0, before, after: '', shell });
   let command = fresh('');
   let word = null;
   let live = '';
@@ -101,7 +103,7 @@ export function simpleCommands(text, { document = false } = {}) {
   };
   const substitute = (body) => {
     command.substitutions += 1;
-    inner.push(...simpleCommands(body));
+    inner.push(...simpleCommands(body, { within: command }));
   };
   let i = 0;
   const expansion = () => {
@@ -174,6 +176,8 @@ export function simpleCommands(text, { document = false } = {}) {
       i += 1;
     } else if ((char === '(' || char === ')') && redirect === null) {
       endCommand(char);
+      shell = char === '(' ? { parent: shell, within: null } : (shell.parent ?? shell);
+      command.shell = shell;
       i += 1;
     } else if (OPERATOR.test(text.slice(i, i + 3))) {
       const operator = OPERATOR.exec(text.slice(i, i + 3))[0];
@@ -196,7 +200,7 @@ export function simpleCommands(text, { document = false } = {}) {
           if ((dash ? line.replace(/^\t+/, '') : line) === end) break;
           owner.input += `${line}\n`;
         }
-        if (expands) inner.push(...simpleCommands(owner.input.slice(from), { document: true }));
+        if (expands) inner.push(...simpleCommands(owner.input.slice(from), { document: true, within: owner }));
       }
     } else {
       add(char);

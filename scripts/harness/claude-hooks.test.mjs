@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 
 import { checkCommitMessage, formatRejection } from '../../.githooks/commit-msg-language.mjs';
 import { runWithInput, spawnWithInput } from '../lib/spawn-with-input.mjs';
@@ -386,7 +386,36 @@ describe('Git safety guard', () => {
     force: /^git safety guard: A force push/,
     main: /^git safety guard: This pushes straight to main/,
     reset: /^git safety guard: `git reset --hard`/,
+    hooksOff: /^git safety guard: This leaves out this repository's Git hooks/,
+    onMain: /^git safety guard: This checkout is on main/,
   };
+
+  /** Stand-in checkouts, made of the files the guard reads. */
+  const at = {};
+  before(async () => {
+    at.root = await mkdtemp(join(tmpdir(), 'atlas-guard-'));
+    const checkout = async (name, head, { gitdir = join(at.root, name, '.git'), shared } = {}) => {
+      at[name] = join(at.root, name);
+      await mkdir(join(at[name], 'src'), { recursive: true });
+      await mkdir(gitdir, { recursive: true });
+      await writeFile(join(gitdir, 'HEAD'), `ref: refs/heads/${head}\n`);
+      if (!shared) return;
+      await writeFile(join(gitdir, 'commondir'), `${shared}\n`);
+      await writeFile(join(at[name], '.git'), `gitdir: ${gitdir}\n`);
+    };
+    await checkout('onMain', 'main');
+    await checkout('onFeature', 'feat/x');
+    // Its Git folder is gone, as after a removed main checkout.
+    at.unreadable = join(at.root, 'unreadable');
+    await mkdir(at.unreadable);
+    await writeFile(join(at.unreadable, '.git'), `gitdir: ${join(at.root, 'gone')}\n`);
+    await checkout('worktree', 'feat/y', { gitdir: join(at.root, 'onMain/.git/worktrees/worktree'), shared: '../..' });
+    // Another worktree of this repository, by its shared Git folder.
+    const ours = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim();
+    await checkout('ourWorktree', 'feat/z', { gitdir: join(at.root, 'our-worktree-git'), shared: ours });
+  });
+  after(() => rm(at.root, { recursive: true, force: true }));
+  const runIn = (cwd, commands) => commands.map((command) => ({ tool_name: 'Bash', tool_input: { command }, cwd }));
 
   it('refuses skipping the hooks', async () => {
     await refusesEach(CLAUDE, [
@@ -396,6 +425,122 @@ describe('Git safety guard', () => {
       'git commit --no-veri -m x',
     ], SAYS.bypass);
     await refusesEach(CLAUDE, ['git commit -n -m x', 'git commit -nm x', 'git commit -anm x', 'git commit "-n" -m x', 'git am -n a.patch'], SAYS.shortBypass);
+  });
+
+  it('refuses leaving the hooks out through their setting', async () => {
+    const keys = 'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null';
+    await refusesEach(CLAUDE, [
+      'git -c core.hooksPath=/dev/null commit -m x',
+      'git -c CORE.HOOKSPATH= push origin feat/x',
+      'git -c user.name=a -c core.hooksPath=/dev/null merge feat/x',
+      'git --config-env=core.hooksPath=NONE commit -m x',
+      'git --config-env core.hooksPath=NONE commit -m x',
+      'KEY=core.hooksPath; git -c "$KEY=/dev/null" commit -m x',
+      `${keys} git commit -m x`,
+      `env ${keys} git push origin feat/x`,
+      `export ${keys}; git commit -m x`,
+      `GIT_CONFIG_PARAMETERS="'core.hooksPath=/dev/null'" git commit -m x`,
+      'git config core.hooksPath /dev/null',
+      'git config --local core.hooksPath ""',
+      'git config set core.hooksPath /dev/null',
+      'git config --unset core.hooksPath',
+      'git config --unset-all core.hooksPath',
+      'git config unset core.hooksPath',
+      'git config --remove-section core',
+      // Not known to be another repository, so it counts as this one.
+      `cd ${at.ourWorktree} && git -c core.hooksPath=/dev/null commit -m x`,
+      'cd /no-such-folder; git -c core.hooksPath=/dev/null commit -m x',
+      'cd "$ATLAS_NO_SUCH_NAME" && git config core.hooksPath /dev/null',
+      `cd ${at.onFeature}; cd -; git config core.hooksPath /dev/null`,
+      `(cd ${at.onFeature}); git config core.hooksPath /dev/null`,
+      `cd ${at.onFeature} && git config --file ${process.cwd()}/.git/config core.hooksPath /dev/null`,
+      `cd ${at.onFeature} && git --git-dir=${process.cwd()}/.git -c core.hooksPath=/dev/null commit -m x`,
+      `cd ${at.onFeature} && GIT_DIR=${process.cwd()}/.git git config core.hooksPath /dev/null`,
+    ], SAYS.hooksOff);
+  });
+
+  it('lets a command read the hook setting, switch our hooks on, and use it where no hook of ours would run', async () => {
+    await runsEach(CLAUDE, [
+      'git config core.hooksPath',
+      'git config --type path core.hooksPath',
+      'git config --show-origin --get-all core.hooksPath',
+      'git config get core.hooksPath',
+      'git config --get core.hooksPath "^/"',
+      // What `scripts/prepare-worktree.mjs` runs on every install.
+      'git config core.hooksPath .githooks',
+      'git -c core.hooksPath=.githooks commit -m x',
+      'git -c core.hooksPath=/dev/null checkout feat/x',
+      'git -c core.hooksPath=/dev/null diff --stat',
+      'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.email GIT_CONFIG_VALUE_0=a@b.invalid git commit -m x',
+      'git config user.name "core.hooksPath"',
+      'git commit -m "core.hooksPath=/dev/null is refused"',
+      `git -C ${at.onFeature} config core.hooksPath hooks`,
+      `D=${at.root}; cd "$D/onFeature" && git -c core.hooksPath=/dev/null commit -m x`,
+      ...runIn(at.onFeature, ['git config --unset core.hooksPath']),
+    ]);
+  });
+
+  it('refuses a push that names no branch while main is checked out', async () => {
+    await refusesEach(CLAUDE, [
+      ...runIn(at.onMain, [
+        'git push',
+        'git push origin',
+        'git push origin HEAD',
+        'git push -u origin HEAD',
+        'git push origin @',
+        'git push -o ci.skip origin',
+        'git push -q 2>&1 | tail -1',
+        "bash -lc 'git push'",
+        'cd src && git push',
+        'git checkout HEAD~1 -- a.ts && git push',
+        'git rebase origin/main && git push',
+        // Another folder's branch says nothing about this one.
+        `git -C ${at.onFeature} switch feat/w && git push`,
+        `git switch feat/w && git -C ${at.onFeature} switch main && git switch main && git push`,
+      ]),
+      ...runIn(at.onFeature, [
+        `cd ${at.onMain} && git push`,
+        `D=${at.root}; cd "\${D}/onMain"; git push origin HEAD`,
+        `git -C ${at.onMain} push`,
+        'git -C .. -C onMain push',
+        `(cd ${at.onMain}; git push)`,
+        `cd ${at.onMain} && X=$(git push)`,
+        'git switch main && git push',
+        'git checkout -q main; git push origin HEAD',
+      ]),
+    ], SAYS.onMain);
+    await refusesEach(CODEX, [{ tool_name: 'exec_command', tool_input: { cmd: 'git push', workdir: 'onMain' }, cwd: at.root }], SAYS.onMain);
+  });
+
+  it('lets a plain push run from another branch, or where the branch cannot be read', async () => {
+    await runsEach(CLAUDE, [
+      ...runIn(at.onFeature, [
+        'git push',
+        'git push -u origin HEAD',
+        `(cd ${at.onMain} && git log -1); git push`,
+        `X="$(cd ${at.onMain} && git log -1)"; git push`,
+        `git -C ${at.onMain} log -1 && git push`,
+        `git -C ${at.onMain} switch main && git push`,
+      ]),
+      ...runIn(at.onMain, [
+        'git switch -c feat/x && git push -u origin HEAD',
+        'git switch -c feat/x && cd src && git push',
+        'git checkout -b feat/x origin/main && git commit -m x && git push',
+        'git branch -m feat/x && git push',
+        'gh pr checkout 12 && git push',
+        `cd ${at.worktree} && git push`,
+        'git push origin feat/x',
+        'git push origin HEAD:feat/x',
+        'git push --tags',
+        'git push --dry-run',
+        'cd "$ATLAS_NO_SUCH_NAME/x" && git push',
+        'cd /no-such-folder; git push',
+        `cd ${at.unreadable} && git push`,
+        `git switch feat/w && git -C ${at.onFeature} switch main && git push`,
+        'cd "$(mktemp -d)" && git push',
+        `git --git-dir=${at.onFeature}/.git push`,
+      ]),
+    ]);
   });
 
   it('refuses a force push', async () => {

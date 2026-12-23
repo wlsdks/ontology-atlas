@@ -1,9 +1,11 @@
-// Judges a shell command for `.claude/hooks/block-unsafe-git.sh`: skipping the hooks, a force push, a
-// push to main or master, and `git reset --hard`, by the words Git would get.
+// Judges a shell command for `.claude/hooks/block-unsafe-git.sh`: skipping or switching off the hooks,
+// a force push, a push to main or master, and `git reset --hard`, by the words Git would get.
 
-import { isLong, setsShort, startsOf } from './started-programs.mjs';
+import { branchAt, isElsewhere, noteSwitch } from './repositories.mjs';
+import { folderFrom, isLong, setsShort, startsOf } from './started-programs.mjs';
 import { gitTextRule } from './text-rules.mjs';
 
+/** Options before the verb that take the next word as their value. */
 const BEFORE_VERB = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--attr-source', '--super-prefix']);
 /** Where `-n` skips the hooks, and the options whose value may itself look like one. */
 const SHORT_BYPASS = {
@@ -15,12 +17,19 @@ const SHORT_BYPASS = {
   am: {},
 };
 const PROTECTED = ['main', 'master'].flatMap((name) => [name, `heads/${name}`, `refs/heads/${name}`]);
+const PUSH_VALUES = ['-o', '--push-option', '--repo', '--receive-pack', '--exec', '--recurse-submodules'];
+/** The verbs that make a commit or send one, so a hook would have checked it. A checkout without hooks stays allowed. */
+const CHECKED_VERBS = new Set(['commit', 'merge', 'pull', 'push', 'am', 'cherry-pick', 'revert', 'rebase']);
+/** Where `scripts/prepare-worktree.mjs` points Git, so setting it again switches the hooks on. */
+const OUR_HOOKS = '.githooks';
 
 const REASONS = {
   bypass: '`--no-verify` bypasses git hooks. A gate you can bypass is not a gate — if a hook blocks you, fix what it blocks.',
   'short-bypass': '`-n` is shorthand for `--no-verify` in `git commit`. For a push that only shows what it would do, write `--dry-run`.',
+  'hooks-off': "This leaves out this repository's Git hooks, as `--no-verify` does. If a hook blocks you, fix what it blocks; `git config core.hooksPath .githooks` switches them on. In a scratch repository, create it in one call and name its full path in the next.",
   force: "A force push deletes other people's commits. Run it only when the user explicitly asked, and never on main.",
   main: 'This pushes straight to main/master. This repository always goes through a pull request — create a branch and open a PR.',
+  'on-main': 'This checkout is on main/master, so this pushes straight to it. This repository always goes through a pull request — `git switch -c <branch>`, push that and open a PR.',
   reset: '`git reset --hard` irreversibly discards uncommitted work. Run it only when the user explicitly asked.',
 };
 
@@ -33,14 +42,66 @@ function reachesMain(refspec) {
   return PROTECTED.some((name) => glob.test(name));
 }
 
-function broken({ args }) {
+/** A Git start taken apart: its verb and what follows, the settings and the folder given before it. */
+function taken({ args, folder: from, values }) {
+  const settings = [];
+  let folder = values.has('GIT_DIR') || values.has('GIT_WORK_TREE') ? null : from;
   let at = 0;
-  while (args[at]?.startsWith('-')) at += BEFORE_VERB.has(args[at]) ? 2 : 1;
+  while (args[at]?.startsWith('-')) {
+    const [option, attached] = args[at].split(/=(.*)/s);
+    const value = BEFORE_VERB.has(args[at]) ? args[at + 1] ?? '' : attached;
+    if (option === '-C') folder = folderFrom(folder, /[$`]/.test(value) ? null : value);
+    else if (option === '-c' || option === '--config-env') settings.push(value ?? '');
+    else if (option === '--git-dir' || option === '--work-tree') folder = null;
+    at += BEFORE_VERB.has(args[at]) ? 2 : 1;
+  }
   const [verb, ...rest] = args.slice(at);
   const end = rest.indexOf('--');
-  const options = end === -1 ? rest : rest.slice(0, end);
+  return { verb, rest, options: end === -1 ? rest : rest.slice(0, end), settings, folder, values };
+}
+
+/** Whether a Git start leaves out the hooks through their setting: for itself, or for every later command. */
+function leavesOutHooks({ verb, rest, options, settings, values }) {
+  if (CHECKED_VERBS.has(verb)) {
+    return settings.some((setting) => /^core\.hookspath(?:=|$)/i.test(setting) && setting.split(/=(.*)/s)[1] !== OUR_HOOKS)
+      || [...values].some(([name, value]) => (/^GIT_CONFIG_KEY_\d+$/.test(name) && /^core\.hookspath$/i.test(value ?? ''))
+        || (name === 'GIT_CONFIG_PARAMETERS' && /core\.hookspath/i.test(value ?? '')));
+  }
+  if (verb !== 'config') return false;
+  const named = rest.filter((word) => !word.startsWith('-'));
+  if (options.some((option) => /^--(?:remove|rename)-section$/.test(option)) || /^(?:remove|rename)-section$/.test(named[0] ?? '')) return named.includes('core');
+  const key = named.findIndex((word) => /^core\.hookspath$/i.test(word));
+  if (key === -1 || options.some((option) => option.startsWith('--get'))) return false;
+  const removes = named[0] === 'unset' || options.some((option) => isLong(option, '--unset-all', '--un'.length));
+  return removes || (named.length > key + 1 && named[key + 1] !== OUR_HOOKS);
+}
+
+/** Whether a push names no branch of its own, so it sends the one checked out. */
+function sendsCurrent({ rest, options }) {
+  if (options.some((option) => isLong(option, '--dry-run', '--dr'.length))) return false;
+  const [, ...refspecs] = rest.filter((word, at) => !word.startsWith('-') && !PUSH_VALUES.includes(rest[at - 1]));
+  return refspecs.length === 0 ? !options.includes('--tags') : refspecs.some((refspec) => refspec === 'HEAD' || refspec === '@');
+}
+
+/** The branch a command leaves checked out, `{ folder, branch }`, or null when it switches none. An unknown branch is null. */
+function switchedBy({ name, ...start }) {
+  if (name === 'gh') return start.args.includes('checkout') ? { folder: start.folder, branch: null } : null;
+  const { verb, rest, options, folder } = taken(start);
+  const named = options.filter((word) => !word.startsWith('-'));
+  if (verb === 'branch') return options.some((option) => /^(?:-[mM]|--move)$/.test(option)) ? { folder, branch: named.at(-1) ?? null } : null;
+  if (verb === 'rebase') return named.length > 1 ? { folder, branch: named.at(-1) } : null;
+  if (verb !== 'switch' && (verb !== 'checkout' || rest.includes('--'))) return null;
+  const creates = options.findIndex((option) => /^(?:-[bBcC]|--create|--force-create|--orphan)$/.test(option));
+  if (creates !== -1) return { folder, branch: options[creates + 1] ?? null };
+  return named.length === 1 || verb === 'switch' ? { folder, branch: named[0] ?? null } : null;
+}
+
+function broken(start, switched) {
+  const { verb, rest, options, folder } = start;
   if (options.some((option) => isLong(option, '--no-verify', '--no-ver'.length))) return 'bypass';
   if (verb in SHORT_BYPASS && setsShort(options, 'n', SHORT_BYPASS[verb])) return 'short-bypass';
+  const namesFile = verb === 'config' && options.some((option) => /^(?:-f|--file)/.test(option));
+  if (leavesOutHooks(start) && (namesFile || !isElsewhere(folder))) return 'hooks-off';
   if (verb === 'reset' && options.some((option) => isLong(option, '--hard', '--h'.length))) return 'reset';
   if (verb !== 'push') return null;
   const refspecs = rest.filter((word) => !word.startsWith('-'));
@@ -49,12 +110,19 @@ function broken({ args }) {
     || refspecs.some((refspec) => refspec.startsWith('+'));
   if (forced) return 'force';
   const everyBranch = options.some((option) => isLong(option, '--all', '--al'.length) || isLong(option, '--branches', '--b'.length));
-  return everyBranch || refspecs.some(reachesMain) ? 'main' : null;
+  if (everyBranch || refspecs.some(reachesMain)) return 'main';
+  return sendsCurrent(start) && PROTECTED.includes(branchAt(folder, switched)) ? 'on-main' : null;
 }
 
-/** Why this command may not run, or null. */
-export function refusal(command) {
-  const rule = gitTextRule(command) ?? startsOf(command, new Set(['git'])).map(broken).find(Boolean);
+/** Why this command, run in `folder`, may not run, or null. */
+export function refusal(command, { folder = null } = {}) {
+  let rule = gitTextRule(command);
+  const switched = new Map();
+  for (const start of rule ? [] : startsOf(command, new Set(['git', 'gh']), { folder })) {
+    if (start.name === 'git') rule ??= broken(taken(start), switched);
+    const change = switchedBy(start);
+    if (change) noteSwitch(switched, change.folder, change.branch);
+  }
   return rule ? REASONS[rule] : null;
 }
 

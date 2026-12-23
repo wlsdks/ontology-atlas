@@ -24,11 +24,14 @@ quotes, wrappers, `bash -c`, pipes into a shell and here-documents. All three gu
 for web pages use it. The old patterns stay beneath it, so nothing they refused can pass. The code is
 in `scripts/lib/guards/`.
 
+The Git guard also follows `cd` and reads the folder's repository and branch. So it refuses switching
+our hooks off through Git's settings, and a plain `git push` while `main` is checked out.
+
 ## What it saved
 
-All 20 spellings are refused. We compared the old and new answers on 57,411 commands recorded in this
-repository's agent sessions. None that was refused before passes now. 15 more are refused, each a real reset,
-push to `main` or package build. One guard starts in 35 to 45 ms instead of 111 to 154 (the middle of
+All 20 spellings are refused. On more than 57,000 commands recorded in this repository's agent sessions, none
+that was refused before passes now. 24 more are refused: 15 resets, pushes to `main` and package
+builds, and 9 that switch hooks off in a scratch repository. One guard starts in 35 to 45 ms instead of 111 to 154 (the middle of
 40 starts, twice, on a busy Mac with 18 cores), because it starts one program and not five or more.
 
 ## What we compared it with
@@ -38,8 +41,8 @@ better reader in JavaScript was already in use.
 
 ## What it can miss, and when to go back
 
-A program that starts Git itself, a command typed into another terminal, a name in a variable, and a
-plain `git push` while `main` is checked out. Look again if it refuses a command that only mentions one.
+A program that starts Git itself, a command typed into another terminal, and a folder or a name only the
+shell knows. Look again if it refuses a command that only mentions one.
 
 ## Where the idea came from
 

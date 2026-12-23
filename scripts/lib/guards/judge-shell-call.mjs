@@ -2,6 +2,7 @@
 // stdin and prints a refusal, or nothing when the call may run. The argument names the guard.
 
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 /** Claude's shell tools send `command`, Codex's `cmd`. */
 const SHELL_TOOLS = new Set(['Bash', 'Monitor', 'exec_command', 'functions.exec_command']);
@@ -10,8 +11,9 @@ const VERDICTS = { git: './git-verdict.mjs', landing: './landing-verdict.mjs', p
 const { guard, refusal } = await import(VERDICTS[process.argv[2]]);
 let reason = null;
 try {
-  const { tool_name: tool, tool_input: input } = JSON.parse(readFileSync(0, 'utf8'));
-  if (SHELL_TOOLS.has(tool)) reason = refusal(String(input?.command ?? input?.cmd ?? ''));
+  const { tool_name: tool, tool_input: input, cwd = process.cwd() } = JSON.parse(readFileSync(0, 'utf8'));
+  // Codex names the folder of one call in `workdir`.
+  if (SHELL_TOOLS.has(tool)) reason = refusal(String(input?.command ?? input?.cmd ?? ''), { folder: path.resolve(cwd, input?.workdir ?? '') });
 } catch (error) {
   // A guard that cannot read its input refuses instead of letting the call through.
   reason = `The call could not be read: ${error.message}.`;
