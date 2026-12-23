@@ -7,12 +7,12 @@ import type { AutomationLane } from './automation-chain';
 
 /**
  * The lane an address without one opens: the tab last chosen for this folder, or the lane the folder
- * has something for. A wiki with no concept has nothing for the Ontology lane to run on.
+ * has something for. A wiki, or sources for one, with no concept has nothing for the Ontology lane to run on.
  */
 export function useAutomationLane(asked: AutomationLane | undefined): [AutomationLane, (lane: AutomationLane) => void] {
   const { handle, manifest } = useLocalVaultState('handle', 'manifest');
   const root = handle ? getTauriVaultRootPath(handle) ?? null : null;
   const [chosen, choose] = useArrivalMemory<AutomationLane | null>(root && `${root}:automations-lane`, null);
   const { shape } = contentsOfFolder(manifest);
-  return [asked ?? chosen ?? (shape.wiki && !shape.map ? 'documents' : 'ontology'), choose];
+  return [asked ?? chosen ?? ((shape.wiki || shape.sources) && !shape.map ? 'documents' : 'ontology'), choose];
 }

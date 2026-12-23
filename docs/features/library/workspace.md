@@ -408,7 +408,7 @@ changed after it was dropped". A copy never replaces a file in the sources folde
 taken in any letter case, even one taken a moment ago, moves to the next `(2)`. The one
 exception is an Obsidian vault brought again into `sources/obsidian/<vault>/` (below). A folder that
 is, or holds, the open folder is refused whole. A single dropped file is copied whatever its
-format unless its name reads like a password or key file. The walk stops at 20,000 files or
+format unless its name reads like a password or key file, in English, Korean, Japanese or Chinese. The walk stops at 20,000 files or
 200,000 entries and names the first 1,000 files it skipped. One copy runs per open folder: a
 drop during a copy says so, and **Add files** and the find dialog's **Add** wait. At 500 files
 or 500 MB the count and size are asked about first. Progress streams to one line with **Stop
@@ -656,7 +656,8 @@ part that was not read, rather than that the file changed.
   and `wiki/_template.md` is written into every new vault by the app's starter.
   Files under `wiki/` that start with `_` are the wiki's furniture, never pages: the
   template, and `wiki/_log.md`, which the app appends to after each Compile (the sources
-  handed over, the pages the folder shows new or revised) and each Check-the-wiki run
+  handed over, the pages the folder shows new or revised), each automation that wrote pages
+  (the changed sources, or the service it read, then the pages) and each Check-the-wiki run
   (the counts the report ended with). A person who does not commit their folder still
   has the wiki's own memory; a person who does has a commit body ready. The *Check
   results* page reads the last check back at its head, with its time.
@@ -665,7 +666,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
 
 - **Add files** — app: a native panel, and Rust copies the bytes into `<vault>/sources/`
   so the WebView never holds a document. A second copy of the same bytes is refused by sha256 and the refusal names
-  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file that
+  the file that already holds them; only an Obsidian vault's copy matches by path instead. A file whose name reads
+  like a password or key file is refused, as when it is dropped. A file that
   could not be copied is named in the toast with its reason, up to five and a count of the rest. Under the button: the folder is the interface — drop
   files into `<vault>/sources/` in Finder and the list updates by itself.
 - **Find documents** — proposes candidates from the open folder and from each bound
@@ -804,7 +806,8 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   count per category and those names — and the Library opens the *Check results* page in
   the pane, whose **Names without a page** section lists them five at a time, the map kinds
   first, the rest behind a count a person can open; the counts go to `wiki/_log.md` in one
-  shape in every language. The
+  shape in every language. Only a check that stated every count as zero reads as
+  *nothing to fix*, then and after the app is reopened. The
   report sorts each name: something the code builds (a domain, capability or element),
   a person, an organisation, or other. Only the first sort gets a **Propose as node**
   chip, and only in a folder that already holds an ontology — a folder of documents

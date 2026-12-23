@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { afterEach, expect, it, vi } from "vitest";
 import { readWorkStatus, type WorkStatusSnapshot } from "@/shared/lib/work-status/tauri-work-status";
@@ -14,7 +14,10 @@ function Door() {
 const read = (...standings: string[]) =>
   vi.mocked(readWorkStatus).mockResolvedValue({ worktrees: standings.map((standing, index) => ({ standing, mainCheckout: index === 0, missing: false })) } as unknown as WorkStatusSnapshot);
 const draw = () => render(<IntlProvider locale="en" messages={en}><Door /></IntlProvider>);
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.mocked(readWorkStatus).mockReset();
+});
 
 it("opens Monitor's Worktrees with how many merged worktrees are left", async () => {
   read("merged", "merged", "ahead", "merged");
@@ -24,13 +27,14 @@ it("opens Monitor's Worktrees with how many merged worktrees are left", async ()
   expect(door).toHaveAttribute("href", expect.stringContaining("/work-status/?view=worktrees"));
 });
 
-it("draws nothing when none is merged or the read failed", async () => {
-  read("base", "ahead");
+it.each([
+  ["none is merged", () => read("base", "ahead")],
+  ["the read failed", () => vi.mocked(readWorkStatus).mockRejectedValue(new Error("no runtime"))],
+])("draws nothing when %s", async (_why, answer) => {
+  answer();
   draw();
-  await waitFor(() => expect(readWorkStatus).toHaveBeenCalled());
-  vi.mocked(readWorkStatus).mockRejectedValue(new Error("no runtime"));
-  cleanup();
-  draw();
-  await Promise.resolve();
+  // The read's answer is drawn inside this act.
+  await act(async () => {});
+  expect(readWorkStatus).toHaveBeenCalled();
   expect(screen.queryByTestId("atlas-git-merged-worktrees")).toBeNull();
 });

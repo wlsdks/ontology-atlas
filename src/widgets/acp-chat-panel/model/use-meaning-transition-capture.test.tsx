@@ -138,8 +138,9 @@ describe('useMeaningTransitionCapture', () => {
   it('does not invent a decision from an ACP receipt when no meaning action was recorded', async () => {
     const capture = context();
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
-    act(() => hook.result.current.recordReceipt(receipt()));
-    await Promise.resolve();
+    // Every save the receipt starts settles inside this act, so one with no decision to end would show as failed.
+    await act(async () => { hook.result.current.recordReceipt(receipt()); });
+    expect(hook.result.current.terminalSaveFailed).toBe(false);
     expect(native.append).not.toHaveBeenCalled();
   });
 

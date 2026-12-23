@@ -131,6 +131,9 @@ fn holds_keys_by_name(name: &str) -> bool {
     if !DATA_EXTENSIONS.contains(&extension) {
         return false;
     }
+    if name_match::names_a_secret_elsewhere(name) {
+        return true;
+    }
     let words = stem_words(name.rsplit_once('.').map_or(name, |(stem, _)| stem));
     let key_file = KEY_FILE_EXTENSIONS.contains(&extension)
         && words

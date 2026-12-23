@@ -13,6 +13,9 @@ fn discovery_refuses_the_files_local_first_forbids_reading() {
         "api_key.txt",
         "secrets.xlsx",
         ".hidden.pdf",
+        "비밀번호.txt",
+        "パスワード.xlsx",
+        "密码.csv",
     ] {
         assert!(
             !discovery_accepts_file(name),

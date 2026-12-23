@@ -161,10 +161,10 @@ describe('islandScene', () => {
     expect(tiny.dots).toBe(tiny.pitch / 22 < 0.7);
   });
 
-  it('folds domains past the 24th into the hub disc', async () => {
+  it('keeps 24 domains as islands and folds the rest into the hub disc', async () => {
     const sizes = Array.from({ length: 30 }, (_, index) => 2 + (index % 5));
     const layout = islandScene(readVaultMapSummary(await mapSummaryOf(syntheticDocs(sizes)))!, 1816, 1208, HUB_HALF_PX);
-    expect(layout.islands.length).toBeLessThanOrEqual(24);
+    expect(layout.islands).toHaveLength(24);
     expect(layout.hubDisc.members.length).toBeGreaterThan(0);
   });
 
