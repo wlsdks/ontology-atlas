@@ -196,8 +196,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
-  // A board from an earlier read is judged at that read's time: minutes that nobody read make no agent quiet.
-  const boardAtMs = heldSinceMs ?? nowMs;
+  // While no session is read, a board is judged at the time of its read: minutes that nobody read make no agent quiet.
+  const boardAtMs = sessionList.status === 'refused' && heldSinceMs !== null ? heldSinceMs : nowMs;
   const input = useMemo<RunningBoardInput>(
     () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
     [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
