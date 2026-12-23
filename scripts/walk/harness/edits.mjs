@@ -8,12 +8,22 @@ const COPY_STAYS_IN_THE_PAGE = `Object.defineProperty(navigator, 'clipboard', {
 `;
 
 /**
+ * WebKit reads `buttons` from the real mouse, so a walk's own press looked like no press at all and
+ * every drag ended as a click on its first move. The page counts the press it was sent instead.
+ */
+const DRAGS_HOLD_THEIR_BUTTON = `let walkHeldButtons = 0;
+window.addEventListener('pointerdown', (event) => { walkHeldButtons = event.button === 2 ? 2 : 1; }, true);
+for (const ending of ['pointerup', 'pointercancel'] as const) window.addEventListener(ending, () => { walkHeldButtons = 0; }, true);
+Object.defineProperty(MouseEvent.prototype, 'buttons', { get: () => walkHeldButtons });
+`;
+
+/**
  * What a hidden walk build changes in a copy of the source, and nowhere else. The product never
  * holds any of it. Every `from` must occur exactly once, so a moved line stops the build with its
  * name instead of leaving a window, a file panel or Finder to open over the person's work.
  */
 export const HARNESS_EDITS = [
-  edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}const page = readEmbeddedPage();\n`),
+  edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
   edit("src-tauri/src/lib.rs", "mod webview_verify;\n", "mod webview_verify;\npub(crate) mod hidden_walk;\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.

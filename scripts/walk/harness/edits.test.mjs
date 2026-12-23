@@ -41,6 +41,22 @@ test("what a walk copies never reaches the clipboard the person uses", () => {
   assert.deepEqual(native, [], "native code that reaches the clipboard needs an edit of its own");
 });
 
+test("a walk's drag holds its button until the release", () => {
+  const entry = editedText("src/app/main.tsx", read("src/app/main.tsx"));
+  const shim = entry.slice(entry.indexOf("let walkHeldButtons"), entry.indexOf("const page = readEmbeddedPage();")).replace(" as const", "");
+  assert.ok(shim.length > 0);
+  const heard = {};
+  class MouseEvent {}
+  new Function("window", "MouseEvent", shim)({ addEventListener: (type, listener) => { heard[type] = listener; } }, MouseEvent);
+  const { buttons: before } = new MouseEvent();
+  heard.pointerdown({ button: 0 });
+  const { buttons: pressed } = new MouseEvent();
+  heard.pointerdown({ button: 2 });
+  const { buttons: rightPressed } = new MouseEvent();
+  heard.pointerup();
+  assert.deepEqual([before, pressed, rightPressed, new MouseEvent().buttons], [0, 1, 2, 0]);
+});
+
 test("a page built without the guard on copying stops the build", () => {
   const root = mkdtempSync(path.join(tmpdir(), "walk-page-"));
   try {
