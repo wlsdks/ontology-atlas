@@ -98,10 +98,16 @@ fn base_branches(common: &Path) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn modified(path: &Path) -> Option<SystemTime> {
+pub(crate) fn modified(path: &Path) -> Option<SystemTime> {
     std::fs::symlink_metadata(path)
         .and_then(|meta| meta.modified())
         .ok()
+}
+
+/// The folder of Git's records of the linked worktrees of the repository at `root`, one each. Its
+/// modified time moves when one is added or removed; a repository that never had one has no folder.
+pub(crate) fn worktree_records(root: &Path) -> Option<PathBuf> {
+    Some(common_dir(root)?.join("worktrees"))
 }
 
 /// `.git` is the common directory in the main checkout; in a linked worktree it is a file naming

@@ -371,3 +371,73 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
         Err(GitUnknown::NotCompared)
     );
 }
+
+/// `id fit` for each path as the app answers it, or an empty text.
+fn holders(held: &HeldFileConcepts, paths: &[&Path]) -> Vec<String> {
+    let paths: Vec<String> = paths
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let EvidenceReply::ConceptsOf { concepts } = held.answer(&paths, None) else {
+        panic!("concepts");
+    };
+    let told = |found: Option<folder_answers::evidence::FileConcept>| {
+        found.map_or_else(String::new, |found| {
+            format!("{} {:?}", found.concept, found.fit)
+        })
+    };
+    concepts.into_iter().map(told).collect()
+}
+
+fn held_file_concepts(vault: &Path) -> HeldFileConcepts {
+    let folders = Arc::new(HeldCodeFolders::of(vault));
+    HeldFileConcepts {
+        concepts: FileConcepts::of(&rows(vault), folders.choice()),
+        folders,
+    }
+}
+
+#[test]
+fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktree_is_gone() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts");
+    let repo = root.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, 0, &["init", "-q", "-b", "main"]);
+    commit(
+        &repo,
+        1,
+        &[("map/capabilities/pay.md", PAY), ("src/pay.ts", "pay(1)\n")],
+    );
+    let held = held_file_concepts(&repo.join("map"));
+    let (inside, beside) = (repo.join(".trees/one"), root.join("two"));
+    let asked = [
+        &*repo.join("src/pay.ts"),
+        &*inside.join("src/pay.ts"),
+        &*beside.join("src/pay.ts"),
+        &*root.join("other/src/pay.ts"),
+    ];
+    let pay = "capability:pay Exact";
+    assert_eq!(holders(&held, &asked), [pay, "", "", ""]);
+
+    for (branch, folder) in [("one", &inside), ("two", &beside)] {
+        let folder = folder.to_str().unwrap();
+        git(&repo, 2, &["worktree", "add", "-q", "-b", branch, folder]);
+    }
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, ""]);
+
+    let folder = beside.to_str().unwrap();
+    git(&repo, 3, &["worktree", "remove", "--force", folder]);
+    assert_eq!(holders(&held, &asked), [pay, pay, pay, ""]);
+}
+
+#[test]
+fn a_folder_in_no_repository_is_its_own_code_folder() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-plain");
+    std::fs::create_dir_all(root.join("capabilities")).unwrap();
+    std::fs::write(root.join("capabilities/pay.md"), PAY).unwrap();
+    let held = held_file_concepts(&root);
+    assert_eq!(
+        holders(&held, &[&root.join("src/pay.ts"), Path::new("src/pay.ts")]),
+        ["capability:pay Exact", "capability:pay Exact"]
+    );
+}

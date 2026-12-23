@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use vault_validation::PathChange;
 
 use super::{
-    AROUND, CitingNotes, CodeFacts, CodeSource, DocDatesQuestion, DocDatesReply, EvidenceReply,
-    EvidenceRows, GitFacts, SourceChoice, cited_by, doc_dates,
+    AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, DocDatesQuestion, DocDatesReply,
+    EvidenceReply, EvidenceRows, FILES_PER_QUESTION_MAX, FileConcept, FileConcepts, GitFacts,
+    SourceChoice, cited_by, doc_dates,
 };
 use crate::tree_facts::tests::held;
 
@@ -536,4 +537,244 @@ fn a_note_is_dated_by_its_last_commit_unless_it_changed_since_or_git_is_not_ther
     assert!(dates(None).is_empty());
     facts.uncommitted = None;
     assert!(dates(Some(&facts)).is_empty());
+}
+
+const SHOP: [(&str, &str); 6] = [
+    (
+        "capabilities/refund.md",
+        "---\nkind: capability\ntitle: Refund\npath: src/features/refund/refund.ts\n---\n",
+    ),
+    (
+        "capabilities/wiki.md",
+        "---\nkind: capability\ntitle: Wiki\npath: ./src/views/wiki/\n---\n",
+    ),
+    (
+        "elements/wiki-page.md",
+        "---\nkind: element\ntitle: Page\npath: src/views/wiki/ui/Page.tsx\n---\n",
+    ),
+    (
+        "elements/sku.md",
+        "---\nkind: element\ntitle: Sku\npath: src/entities/sku.ts\n---\n",
+    ),
+    (
+        "elements/stock.md",
+        "---\nkind: element\ntitle: Stock\npath: src/entities/stock.ts\n---\n",
+    ),
+    (
+        "elements/card.md",
+        "---\nkind: element\ntitle: Card\npath: src/pay/kit/\u{ce74}\u{b4dc}.ts\n---\n",
+    ),
+];
+
+/// `id fit` for each path, or an empty text; the code is in `/work/shop` and its worktree `/trees/a`.
+fn holders(files: &[(&str, &str)], paths: &[&str], from: Option<&str>) -> Vec<String> {
+    let mut folders = CodeFolders::default();
+    folders.add("/work/shop", AROUND);
+    folders.add("/trees/a", AROUND);
+    answered(
+        &FileConcepts::of(&rows(files), &around()),
+        &folders,
+        paths,
+        from,
+    )
+}
+
+fn answered(
+    concepts: &FileConcepts,
+    folders: &CodeFolders,
+    paths: &[&str],
+    from: Option<&str>,
+) -> Vec<String> {
+    let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
+    let EvidenceReply::ConceptsOf { concepts } = concepts.answer(folders, &paths, from) else {
+        panic!("concepts");
+    };
+    let told = |found: Option<FileConcept>| {
+        found.map_or_else(String::new, |found| {
+            format!("{} {:?}", found.concept, found.fit)
+        })
+    };
+    concepts.into_iter().map(told).collect()
+}
+
+#[test]
+fn a_file_is_held_by_the_concept_whose_path_is_it_or_the_deepest_folder_over_it() {
+    let paths = [
+        "src/features/refund/refund.ts",
+        "src/views/wiki/model/links.ts",
+        "src/views/wiki/ui/Page.tsx",
+        "src/views/wiki",
+        "src/views/wikipedia/a.ts",
+    ];
+    assert_eq!(
+        holders(&SHOP, &paths, None),
+        [
+            "capability:refund Exact",
+            "capability:wiki Exact",
+            "element:wiki-page Exact",
+            "capability:wiki Exact",
+            "",
+        ]
+    );
+}
+
+#[test]
+fn a_file_beside_a_concept_s_file_is_a_likeness_and_two_of_them_are_no_answer() {
+    let paths = [
+        "src/features/refund/refund.test.ts",
+        "src/features/refund/ui/Form.tsx",
+        "src/features/refund/ui/form/Row.tsx",
+        "src/features/other/a.ts",
+        "src/features/a.ts",
+        "src/entities/order.ts",
+        "README.md",
+    ];
+    assert_eq!(
+        holders(&SHOP, &paths, None),
+        [
+            "capability:refund Near",
+            "capability:refund Near",
+            "",
+            "",
+            "",
+            "",
+            "",
+        ]
+    );
+}
+
+#[test]
+fn two_concepts_with_one_path_leave_it_without_an_answer() {
+    let note = |title: &str| {
+        format!("---\nkind: capability\ntitle: {title}\npath: src/pay/kit/a.ts\n---\n")
+    };
+    let (one, two) = (note("One"), note("Two"));
+    let files = [
+        ("capabilities/one.md", &*one),
+        ("capabilities/two.md", &*two),
+    ];
+    let found = holders(&files, &["src/pay/kit/a.ts", "src/pay/kit/b.ts"], None);
+    assert_eq!(found, ["", ""]);
+}
+
+#[test]
+fn a_map_of_one_concept_does_not_take_every_file() {
+    for (path, near) in [
+        ("main.ts", ""),
+        ("src/main.ts", ""),
+        ("src/app/main.ts", "capability:only Near"),
+    ] {
+        let note = format!("---\nkind: capability\ntitle: Only\npath: {path}\n---\n");
+        let folder = path.strip_suffix("main.ts").unwrap();
+        let beside = format!("{folder}other.ts");
+        let below = format!("{folder}cart/other.ts");
+        let asked = [&*beside, &*below, "tests/a.ts", "package.json"];
+        let found = holders(&[("capabilities/only.md", &*note)], &asked, None);
+        assert_eq!(found, [near, "", "", ""], "{path}");
+    }
+    // A folder a concept names says nothing of the folders beside it.
+    let folder = "---\nkind: capability\ntitle: Only\npath: src/features/refund\n---\n";
+    let files = [("capabilities/only.md", folder)];
+    assert_eq!(holders(&files, &["src/features/cart/a.ts"], None), [""]);
+}
+
+#[test]
+fn a_path_is_found_however_the_agent_spells_it() {
+    let refund = "capability:refund Exact";
+    for (path, from) in [
+        ("/work/shop/src/features/refund/refund.ts", None),
+        ("/work/shop//src/./features/cart/../refund/refund.ts", None),
+        ("/trees/a/src/features/refund/refund.ts", None),
+        ("/Work/Shop/SRC/Features/refund/Refund.ts", None),
+        ("./src/features/refund/refund.ts", None),
+        ("src\\features\\refund\\refund.ts", None),
+        ("src/features/refund/refund.ts", Some("/trees/a")),
+        (
+            "../../src/features/refund/refund.ts",
+            Some("/work/shop/docs/map"),
+        ),
+        ("refund.ts", Some("/trees/a/src/features/refund/")),
+    ] {
+        assert_eq!(holders(&SHOP, &[path], from), [refund], "{path}");
+    }
+    let (composed, decomposed) = (
+        "src/pay/kit/\u{ce74}\u{b4dc}.ts",
+        "src/pay/kit/\u{110f}\u{1161}\u{1103}\u{1173}.ts",
+    );
+    assert_eq!(
+        holders(&SHOP, &[composed, decomposed], None),
+        ["element:card Exact", "element:card Exact"]
+    );
+}
+
+#[test]
+fn a_path_outside_every_code_folder_has_no_answer() {
+    let long = "a/".repeat(4096);
+    let paths = [
+        "/elsewhere/src/features/refund/refund.ts",
+        "/work/shopping/src/features/refund/refund.ts",
+        "/work/shop/../src/features/refund/refund.ts",
+        "/work/shop",
+        "/",
+        "../src/features/refund/refund.ts",
+        "..",
+        "",
+        "src/features/refund/refund.ts\0",
+        &long,
+    ];
+    assert_eq!(holders(&SHOP, &paths, None), [""; 10]);
+    let away = ["../../src/features/refund/refund.ts", "refund.ts"];
+    assert_eq!(holders(&SHOP, &away, Some("/elsewhere")), ["", ""]);
+}
+
+#[test]
+fn a_file_differing_from_another_only_in_letter_case_is_the_one_spelled_so() {
+    let note = |path: &str| format!("---\nkind: element\ntitle: T\npath: {path}\n---\n");
+    let (low, high) = (note("src/a/kit/box.ts"), note("src/a/kit/Box.ts"));
+    let files = [("elements/low.md", &*low), ("elements/high.md", &*high)];
+    let asked = ["src/a/kit/box.ts", "src/a/kit/Box.ts", "src/a/kit/BOX.ts"];
+    assert_eq!(
+        holders(&files, &asked, None),
+        ["element:low Exact", "element:high Exact", ""]
+    );
+}
+
+#[test]
+fn a_connected_code_folder_answers_for_the_concepts_of_its_project_alone() {
+    let note = |project: &str| {
+        format!(
+            "---\nkind: project\ntitle: {project}\ncapabilities: [capabilities/{project}]\n---\n"
+        )
+    };
+    let (one, two) = (note("one"), note("two"));
+    let pay = "---\nkind: capability\ntitle: Pay\npath: src/pay/a/pay.ts\n---\n";
+    let files = [
+        ("projects/one.md", &*one),
+        ("projects/two.md", &*two),
+        ("capabilities/one.md", pay),
+        ("capabilities/two.md", pay),
+    ];
+    let choice = SourceChoice::new(HashMap::from([("two".to_string(), 1)]), AROUND);
+    let concepts = FileConcepts::of(&rows(&files), &choice);
+    let mut folders = CodeFolders::default();
+    folders.add("/map", AROUND);
+    folders.add("/map/vendor/two", 1);
+    let paths = [
+        "/map/src/pay/a/pay.ts",
+        "/map/vendor/two/src/pay/a/pay.ts",
+        "src/pay/a/pay.ts",
+    ];
+    assert_eq!(
+        answered(&concepts, &folders, &paths, None),
+        ["capability:one Exact", "capability:two Exact", ""]
+    );
+}
+
+#[test]
+fn files_past_the_most_a_question_may_name_are_left_without_an_answer() {
+    let paths = vec!["src/features/refund/refund.ts"; FILES_PER_QUESTION_MAX + 1];
+    let found = holders(&SHOP, &paths, None);
+    assert_eq!(found.len(), FILES_PER_QUESTION_MAX + 1);
+    assert_eq!(found.iter().filter(|held| held.is_empty()).count(), 1);
+    assert_eq!(found.last().map(String::as_str), Some(""));
 }

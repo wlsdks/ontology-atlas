@@ -1,5 +1,6 @@
 //! What Git and the working tree say of the held folder: how each concept stands on the code it
-//! cites, when each note last changed, and which capabilities a changed file belongs to.
+//! cites, when each note last changed, which capabilities a changed file belongs to, and which
+//! concept holds a file an agent names.
 //!
 //! Nothing here runs Git or looks at the disk. [`EvidenceRows`] takes the rows out of the folder,
 //! the caller asks Git about the paths they name after letting the folder go, and hands what it
@@ -9,6 +10,7 @@
 mod cited_by;
 mod code_sources;
 mod concept_states;
+mod file_concepts;
 mod note_dates;
 #[cfg(test)]
 mod tests;
@@ -26,6 +28,7 @@ use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 pub use cited_by::cited_by;
 pub use code_sources::{AROUND, SourceChoice};
 pub use concept_states::{CitingNotes, UnchangedPairs};
+pub use file_concepts::{CodeFolders, FILES_PER_QUESTION_MAX, FileConcept, FileConcepts, FileFit};
 pub use note_dates::doc_dates;
 
 /// What a screen asks about evidence.
@@ -48,6 +51,15 @@ pub enum EvidenceQuestion {
         paths: Vec<String>,
         /// Only capabilities this project's note names, by its slug.
         project: Option<String>,
+    },
+    /// The concept that holds each of these files, by its name alone. At most
+    /// [`FILES_PER_QUESTION_MAX`] are answered.
+    ConceptsOf {
+        /// As an agent named them: absolute, in any worktree of a code folder, or relative.
+        paths: Vec<String>,
+        /// The folder the agent works in, which relative paths are read from; `null` reads them from
+        /// the code folder.
+        from: Option<String>,
     },
 }
 
@@ -79,6 +91,11 @@ pub enum EvidenceReply {
     /// For each path asked, the positions of the capabilities' notes.
     CitedBy {
         capabilities: Vec<Vec<u32>>,
+    },
+    /// For each file asked, the concept that holds it; `null` when none does or when several do
+    /// equally.
+    ConceptsOf {
+        concepts: Vec<Option<FileConcept>>,
     },
 }
 

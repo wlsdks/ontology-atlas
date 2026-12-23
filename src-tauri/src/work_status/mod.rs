@@ -37,6 +37,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
+pub(crate) use agent_sessions::worktree_folders;
+pub(crate) use fingerprint::{modified, worktree_records};
 use known::Reading;
 use worktrees::WorktreeRow;
 

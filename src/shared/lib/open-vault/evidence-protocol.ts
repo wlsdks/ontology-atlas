@@ -8,13 +8,36 @@ export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | 
 /**
  * Only capabilities this project's note names, by its slug.
  */
-project: string | null, };
+project: string | null, } | { "ask": "concepts-of",
+/**
+ * As an agent named them: absolute, in any worktree of a code folder, or relative.
+ */
+paths: Array<string>,
+/**
+ * The folder the agent works in, which relative paths are read from; `null` reads them from
+ * the code folder.
+ */
+from: string | null, };
 
 export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
-sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, };
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, } | { "answer": "concepts-of", concepts: Array<FileConcept | null>, };
+
+/**
+ * The concept that holds a file.
+ */
+export type FileConcept = {
+/**
+ * Its id in the graph.
+ */
+concept: string, fit: FileFit, };
+
+export type FileFit = "exact" | "near";
+
+/** The most files one `concepts-of` question may name. */
+export const FILES_PER_QUESTION_MAX = 200;
 
 /**
  * A repository the code a concept cites is looked for in: the folder connected for its project, or
