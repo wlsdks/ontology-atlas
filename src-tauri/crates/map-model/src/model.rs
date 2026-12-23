@@ -375,7 +375,7 @@ impl MapGraph {
     }
 
     /// The domains' order: each project's together, then those in none; with one project or none,
-    /// the order the graph keeps while the folder is open. O(domains).
+    /// the order the graph keeps while the folder is open. O(domains + flows).
     fn order_of(&self, grounds: &[ProjectGround]) -> Vec<&str> {
         if grounds.len() < 2 {
             return self.ids(self.domain_order());

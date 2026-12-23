@@ -697,7 +697,7 @@ impl MapGraph {
 
     /// Each project with the domains it holds through any number of steps and the concepts in them,
     /// the fullest project first, then by id. A domain no project holds is in none.
-    /// O(domains · steps + projects log projects).
+    /// O(domains · steps + flows + projects log projects) beside `order_domains` of each.
     pub(crate) fn project_grounds(&self) -> Vec<ProjectGround> {
         let mut grounds: Vec<ProjectGround> = (self.projects.iter())
             .map(|&project| ProjectGround {
@@ -723,8 +723,10 @@ impl MapGraph {
         }
         // Stable, and the projects are in id order.
         grounds.sort_by_key(|ground| std::cmp::Reverse(ground.concepts));
-        for ground in &mut grounds {
-            ground.domains = self.order_among(&ground.domains);
+        let groups: Vec<&[Slot]> = grounds.iter().map(|g| g.domains.as_slice()).collect();
+        let ordered = self.orders_among(&groups);
+        for (ground, ordered) in grounds.iter_mut().zip(ordered) {
+            ground.domains = ordered;
         }
         grounds
     }
@@ -762,19 +764,34 @@ impl MapGraph {
 
     /// The order `domains` stand in round their own circle, read off the flows among them.
     pub(crate) fn order_among(&self, domains: &[Slot]) -> Vec<Slot> {
-        let place: HashMap<Slot, usize> = domains.iter().copied().zip(0..).collect();
-        let names: Vec<&str> = domains.iter().map(|&d| &*self.concepts[d].name).collect();
-        let joined: Vec<Joined> = (self.flows.iter())
-            .filter_map(|flow| {
-                Some(Joined {
-                    a: *place.get(&flow.a)?,
-                    b: *place.get(&flow.b)?,
-                    total: flow.total(),
-                })
+        self.orders_among(&[domains]).pop().unwrap_or_default()
+    }
+
+    /// `order_among` for each of `groups`, no domain in two of them. O(domains + flows) beside
+    /// `order_domains` of each group.
+    fn orders_among(&self, groups: &[&[Slot]]) -> Vec<Vec<Slot>> {
+        let place: HashMap<Slot, (usize, usize)> = (groups.iter().enumerate())
+            .flat_map(|(group, domains)| {
+                (domains.iter().enumerate()).map(move |(at, &domain)| (domain, (group, at)))
             })
             .collect();
-        let order = order_domains(&names, &joined, None);
-        order.into_iter().map(|at| domains[at]).collect()
+        let mut joined: Vec<Vec<Joined>> = groups.iter().map(|_| Vec::new()).collect();
+        for flow in &self.flows {
+            read_a_flow();
+            if let (Some(&(group, a)), Some(&(other, b))) = (place.get(&flow.a), place.get(&flow.b))
+                && group == other
+            {
+                let total = flow.total();
+                joined[group].push(Joined { a, b, total });
+            }
+        }
+        (groups.iter().zip(&joined))
+            .map(|(domains, joined)| {
+                let names: Vec<&str> = domains.iter().map(|&d| &*self.concepts[d].name).collect();
+                let order = order_domains(&names, joined, None);
+                order.into_iter().map(|at| domains[at]).collect()
+            })
+            .collect()
     }
 
     pub(crate) fn domains(&self) -> &[Slot] {
@@ -791,5 +808,69 @@ impl MapGraph {
 
     pub(crate) fn domain_order(&self) -> &[Slot] {
         &self.domain_order
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many flows this thread has read to order domains.
+    static FLOWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn read_a_flow() {
+    #[cfg(test)]
+    FLOWS_READ.with(|count| count.set(count.get() + 1));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `projects` projects of three domains with a capability each, every one needing the next, so
+    /// each domain has a flow to the next one, of the next project too.
+    fn folder(projects: usize) -> MapGraph {
+        let (mut concepts, mut relations) = (Vec::new(), Vec::new());
+        let mut list = |id: &str, kind| {
+            concepts.push(Concept {
+                id: id.into(),
+                name: id.into(),
+                kind,
+            });
+        };
+        let relate = |from: &str, to: &str, relation_type| Relation {
+            from: from.into(),
+            to: to.into(),
+            relation_type,
+        };
+        let domains = projects * 3;
+        for project in 0..projects {
+            list(&format!("p{project:04}"), ConceptKind::Project);
+        }
+        for k in 0..domains {
+            let (domain, capability) = (format!("d{k:04}"), format!("c{k:04}"));
+            list(&domain, ConceptKind::Domain);
+            list(&capability, ConceptKind::Capability);
+            let project = format!("p{:04}", k / 3);
+            relations.push(relate(&project, &domain, RelationType::Contains));
+            relations.push(relate(&domain, &capability, RelationType::Contains));
+            let next = format!("c{:04}", (k + 1) % domains);
+            relations.push(relate(&capability, &next, RelationType::DependsOn));
+        }
+        MapGraph::new(concepts, relations)
+    }
+
+    #[test]
+    fn many_projects_read_every_flow_once_and_keep_the_order_each_has_alone() {
+        let graph = folder(60);
+        assert_eq!(graph.flows().len(), 180);
+        FLOWS_READ.with(|count| count.set(0));
+        let grounds = graph.project_grounds();
+        assert_eq!(FLOWS_READ.with(std::cell::Cell::get), graph.flows().len());
+        assert_eq!(grounds.len(), 60);
+        for ground in grounds {
+            let mut by_id = ground.domains.clone();
+            by_id.sort_by(|&one, &other| graph.by_id_order(one, other));
+            assert_eq!(ground.domains, graph.order_among(&by_id));
+        }
     }
 }
