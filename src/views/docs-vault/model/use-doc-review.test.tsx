@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
-import { heldVaultThroughRust, type HeldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
+import { heldVaultThroughRust } from '@/tests/helpers/held-vault-through-rust';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import { useDocReview } from './use-doc-review';

@@ -7,7 +7,6 @@ import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-sessi
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
-import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for-doc';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -137,7 +136,7 @@ function DocsVaultContent({
     legacyDocumentMode,
     scopedDocs,
     selectedDoc,
-    ontologyDerivation,
+    mapCensus,
     docsBySlug,
     vaultSlugs,
     refSlugResolver,
@@ -336,11 +335,9 @@ function DocsVaultContent({
         tSkillParity={tSkillParity}
         open={contractOpen}
         manifest={manifest}
-        nodeCount={ontologyDerivation.nodes.length}
-        edgeCount={ontologyDerivation.edges.length}
-        graphAddress={
-          (selectedDoc ? ontologyAddressForDoc(selectedDoc) : null) ?? { to: '/$locale/ontology/' }
-        }
+        conceptCount={mapCensus.concepts}
+        relationCount={mapCensus.relations}
+        offMapCount={mapCensus.offMap}
         problems={problemCounts}
         documentAddress={getDocAddress}
         onClose={closeContract}

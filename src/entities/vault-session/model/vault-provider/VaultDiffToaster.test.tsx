@@ -32,7 +32,7 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => navigate }));
 
 const toastMocks = vi.hoisted(() => ({
-  show: vi.fn((message: string) => `id of ${message}`),
+  show: vi.fn((...told: [message: string, tone?: string, action?: { label: string; onClick: () => void }, options?: { offer?: string; description?: string }]) => `id of ${told[0]}`),
   dismiss: vi.fn(),
 }));
 
@@ -117,7 +117,7 @@ function lastMessage(): string {
 }
 
 /** What the last notice counts, under its sentence. */
-const lastBreakdown = () => String((toastMocks.show.mock.calls.at(-1) as unknown[] | undefined)?.[3] && ((toastMocks.show.mock.calls.at(-1) as unknown[])[3] as { description?: string }).description);
+const lastBreakdown = () => toastMocks.show.mock.calls.at(-1)?.[3]?.description;
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -252,7 +252,7 @@ describe('VaultDiffToaster', () => {
     rerender(<VaultDiffToaster />);
 
     expect(toastMocks.show).toHaveBeenCalledWith('밖에서 바뀜: a', 'info', OPENS);
-    toastMocks.show.mock.calls[0]?.[2].onClick();
+    toastMocks.show.mock.calls[0]?.[2]?.onClick();
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/$locale/docs/', search: { slug: 'a' } }));
   });
 

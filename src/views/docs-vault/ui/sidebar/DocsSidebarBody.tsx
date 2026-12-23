@@ -21,7 +21,7 @@ import {
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useLocale, useTranslations } from "use-intl";
 import type { VaultDoc, VaultManifest } from "@/entities/docs-vault";
-import type { DocumentCollection, ReviewQueueRow } from "@/shared/lib/open-vault/validation-protocol";
+import type { DocumentCollection } from "@/shared/lib/open-vault/validation-protocol";
 import { ReviewQueueSection } from "./ReviewQueueSection";
 import { AGENT_TOOL_LABELS, type AgentFilesUiModel } from "@/entities/agent-files";
 import { useAdvancedMenu } from "../../lib/use-advanced-menu";
