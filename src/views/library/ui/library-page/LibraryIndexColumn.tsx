@@ -62,7 +62,7 @@ export function LibraryIndexColumn({
   const { opened } = reader;
   const { sourceImportFeedback, handleAddFiles, handleFindDocuments } = sources;
   const { homeVisible } = home;
-  const { handleNewPage, reportDoorCount, findings } = turns;
+  const { handleNewPage, reportDoorCount, openFindings } = turns;
   useOpenedGone({
     opened,
     title: reader.selectedWikiDoc?.title ?? reader.selectedSource?.name ?? null,
@@ -132,7 +132,7 @@ export function LibraryIndexColumn({
             onFindDocuments={handleFindDocuments}
             onImportFromService={openImport}
             onNewPage={handle ? handleNewPage : null}
-            findings={findings}
+            findings={openFindings}
             readingCount={localVault.partialTotal > 0 ? model.wikiPages.length : null}
             report={{
               count: reportDoorCount ?? 0,

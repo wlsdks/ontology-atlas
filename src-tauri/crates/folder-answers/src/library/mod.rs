@@ -5,6 +5,7 @@
 //! apart from it, so no save waits for a page to be read. Hashes are measured elsewhere and told
 //! here with each question; a source whose hash decides something and is not told is `checking`.
 
+mod answers;
 mod changes;
 mod page_checks;
 mod pages;
@@ -29,6 +30,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
+pub use answers::{AnswerHistoryProblem, AnswerStanding};
 pub use page_checks::{CitedPlace, CitingPage, PageVerdict};
 pub use pages::LibraryPage;
 pub use progress::{SourceProgress, SourceProgressPoint, SourceProgressUnit, SourcesByState};
@@ -520,7 +522,7 @@ impl Library {
         let pages = parts
             .pages
             .iter()
-            .filter(|page| needs_pages && !page.is_furniture);
+            .filter(|page| needs_pages && page.is_listed());
         LibraryReply::Round {
             sources: sources.cloned().collect(),
             pages: pages.cloned().collect(),

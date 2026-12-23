@@ -428,7 +428,7 @@
     "candidatesTooltip": "前回の検査で3ページ以上に出てきたのに、専用のページがない名前です。マップの概念として提案できるのは、コードが作るもの（ドメイン、ケイパビリティ、コンポーネント）だけで、人物と組織はWikiに残ります。",
     "fileAnswer": "Wikiに保存",
     "fileAnswerTooltip": "直前の回答を「wiki/answers/」の下にWikiページとして書き込みます。引用した資料がそのページの出典になり、ほかのページと同じ形式の検査を受けます。",
-    "fileAnswerDone": "{page}として保存しました。",
+    "fileAnswerDone": "「{page}」の回答をウィキに保存しました。",
     "fileAnswerRejected": "保存しませんでした。{reason}",
     "fileAnswerFailed": "保存できませんでした。このフォルダに書き込めるか確かめてから、もう一度保存してください。",
     "findingKind": {
@@ -465,7 +465,7 @@
     "newPageFailed": "ページを作成できませんでした。フォルダに書き込めるか確認してください。",
     "askNextDone": "次のページから、書き込む前に許可を求めます。設定 › オントロジーフォルダで元に戻せます。",
     "undo": "元に戻す",
-    "undone": "{page}を削除しました。",
+    "undone": "「{page}」を削除しました。",
     "undoChanged": "元に戻していません。作成後に内容が変わったため、ページを残しました。",
     "undoFailed": "元に戻せませんでした。ファイルがすでにないか、フォルダに書き込めません。",
     "fixWithAgent": "エージェントで直す",
@@ -607,7 +607,13 @@
     },
     "newPagePathWaits": "タイトルがファイル名になります。",
     "compileAgain": "このページを書き直す",
-    "compileSourceAgain": "Wikiページを書き直す"
+    "compileSourceAgain": "Wikiページを書き直す",
+    "linkAll": "リンク{count, number}件をまとめて追加",
+    "answerPage": {
+      "seeAlso": "関連文書: {links}",
+      "askedWhileReading": "{link} を読みながらの質問です。",
+      "previous": "以前の回答: {link}"
+    }
   },
   "home": {
     "guide": "使い方",
@@ -863,21 +869,10 @@
     },
     "alternatives": "別の改訂{count, number}件",
     "historyProblem": "改訂履歴の確認が必要です",
-    "evidence": "回答の根拠と改訂",
-    "older": "以前の回答を表示しています。後の版は質問一覧で確認できます。",
+    "evidence": "回答の根拠と以前の回答",
     "refresh": "エージェントに答えを書き直してもらう",
-    "previous": "前のバージョンを読む",
     "back": "質問に戻る",
     "refreshUnavailable": "更新には、デスクトップアプリで接続されたコーディングエージェントが必要です。回答、資料、以前のバージョンは、ここでも読めます。",
-    "history": {
-      "none": "",
-      "invalid": "前のバージョンのアドレスが無効です。",
-      "missing": "前のバージョンが見つかりません。",
-      "unmeasured": "前のテキストは、比較用に記録されていません。",
-      "checking": "前のバージョンを確認中…",
-      "matches": "前のバージョンは、この改訂に使われたテキストと一致しています。",
-      "changed": "前のバージョンは、この改訂の準備後に編集されました。"
-    },
     "phase": {
       "preparing": "根拠を確認中…",
       "running": "新しい回答を準備中…",
@@ -897,15 +892,20 @@
     "saved": "新しい回答の下書きを保存しました。前のバージョンは残っています。",
     "savedNeedsReview": "下書きを保存しましたが、比較に使った入力の再確認が必要です。どちらのバージョンも残っています。",
     "refreshHint": "接続したコーディングエージェントとそのプロバイダに下書きを依頼します。エージェントは既存のフォルダ権限で動作します。Atlasでは、比較して「新しい下書きとして保存」を押すと新しい回答を保存します。",
+    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
+    "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。",
+    "replaced": "以前の回答です。新しい回答に置き換えられました。",
+    "currentSays": "今の回答: {answer}",
+    "openCurrent": "今の回答を見る",
+    "earlier": "以前の回答 {count, number}件",
+    "historyMissing": "この回答が置き換えた以前の回答がフォルダにありません。この回答はそのまま使えます。",
+    "historyBroken": "以前の回答へのリンクが正しくありません。ファイル先頭の frontmatter の answer_previous を確認してください。",
     "paths": {
       "changed": "変更された資料",
       "missing": "見つからない資料",
       "added": "確認する新しい資料",
       "rewritten": "書き直しの元"
-    },
-    "evidenceMore": "観察された内容を表示",
-    "refreshBlockedHistory": "改訂履歴の確認が必要です。以前のバージョンへのリンクが無効なため、更新を依頼できません。ファイル先頭のfrontmatterにあるanswer_threadを直してから、この回答を開き直してください。",
-    "refreshFailed": "更新の下書きを依頼できませんでした。しばらくしてからもう一度試してください。"
+    }
   },
   "workspace": {
     "aria": "Wikiの表示",
@@ -1209,8 +1209,7 @@
       "disagreement": "ほかのページと食い違っています",
       "superseded": "新しい資料の内容と違います",
       "stale": "書いた後に資料が変わりました",
-      "unhashed": "資料が変わったか確認できません",
-      "missingLink": "関連ページへのリンクがありません"
+      "unhashed": "資料が変わったか確認できません"
     },
     "day": {
       "now": "たった今",

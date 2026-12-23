@@ -1,7 +1,7 @@
 import type { useTranslations } from 'use-intl';
 import { useId } from 'react';
 import { Check } from 'lucide-react';
-import { answerObservation, type RetainedAnswerHead } from '@/features/library';
+import { answerObservation, type RetainedAnswer } from '@/features/library';
 import { cn } from '@/shared/lib/cn';
 import { Chip } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -15,7 +15,7 @@ import { AgentDoor } from '../agent/AgentDoor';
  * wiki row anatomy (`LibraryShelf`); hover moves border and ink.
  */
 export function LibraryQuestions({ answers, knownSources, hashes, onOpen, onAsk, askBlockedReason, askBlockedReasonId, agentDoor = false, headingHidden = false, t }: {
-  answers: readonly RetainedAnswerHead[];
+  answers: readonly RetainedAnswer[];
   knownSources: ReadonlySet<string>;
   hashes: ReadonlyMap<string, string>;
   onOpen: (slug: string) => void;

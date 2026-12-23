@@ -428,7 +428,7 @@
     "candidatesTooltip": "Names the last check saw on three or more pages with no page of their own. Only what the code builds, a domain, a capability or a component, can be proposed as a concept on the map; people and organisations stay names in the wiki.",
     "fileAnswer": "Save to wiki",
     "fileAnswerTooltip": "Write the last answer as a wiki page under wiki/answers/, with the files it cited as its sources. It is checked against the same page format as every page.",
-    "fileAnswerDone": "Saved as {page}.",
+    "fileAnswerDone": "Saved the answer to “{page}” in the wiki.",
     "fileAnswerRejected": "Not saved. {reason}",
     "fileAnswerFailed": "Not saved. Check that Atlas may write to this folder, then save again.",
     "findingKind": {
@@ -465,7 +465,7 @@
     "newPageFailed": "Could not make the page. Check the folder can be written.",
     "askNextDone": "From the next page on, each write asks for permission. Change it back in Settings › Ontology folder.",
     "undo": "Undo",
-    "undone": "Removed {page}.",
+    "undone": "Removed “{page}”.",
     "undoChanged": "Not undone: the page was changed after it was made, so it stays.",
     "undoFailed": "Could not undo: the file is already gone or the folder is not writable.",
     "fixWithAgent": "Fix with agent",
@@ -607,7 +607,13 @@
     },
     "newPagePathWaits": "The file is named after the title.",
     "compileAgain": "Rewrite this page",
-    "compileSourceAgain": "Rewrite its wiki pages"
+    "compileSourceAgain": "Rewrite its wiki pages",
+    "linkAll": "Add all {count, number} links",
+    "answerPage": {
+      "seeAlso": "See also: {links}",
+      "askedWhileReading": "Asked while reading {link}.",
+      "previous": "Previous answer: {link}"
+    }
   },
   "home": {
     "guide": "How to use",
@@ -863,21 +869,10 @@
     },
     "alternatives": "{count, plural, one {# alternative revision} other {# alternative revisions}}",
     "historyProblem": "Revision history needs review",
-    "evidence": "Answer evidence and revisions",
-    "older": "This is an earlier saved answer. Return to questions to see later revisions.",
+    "evidence": "Answer evidence and earlier answers",
     "refresh": "Ask the agent to rewrite this answer",
-    "previous": "Read previous version",
     "back": "Back to questions",
     "refreshUnavailable": "Refresh needs a connected coding agent in the desktop app. You can still read the answer, sources and previous versions here.",
-    "history": {
-      "none": "",
-      "invalid": "The previous-version address is invalid.",
-      "missing": "The previous version is missing.",
-      "unmeasured": "The previous text was not recorded for comparison.",
-      "checking": "Checking the previous version…",
-      "matches": "Previous version matches the text used for this revision.",
-      "changed": "The previous version was edited after this revision was prepared."
-    },
     "phase": {
       "preparing": "Checking evidence…",
       "running": "Preparing a new answer…",
@@ -897,15 +892,20 @@
     "saved": "New answer draft saved. The previous version is preserved.",
     "savedNeedsReview": "Draft saved, but its comparison inputs need another check. Both versions are preserved.",
     "refreshHint": "Sends a draft request to your connected coding agent and its provider. The agent keeps its existing folder permissions. Atlas saves the new draft when you compare and choose Save as new draft.",
+    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
+    "refreshFailed": "The refresh draft could not be requested. Try again in a moment.",
+    "replaced": "This is an earlier answer. A newer one has replaced it.",
+    "currentSays": "The answer now: {answer}",
+    "openCurrent": "Open the current answer",
+    "earlier": "{count, plural, one {# earlier answer} other {# earlier answers}}",
+    "historyMissing": "The earlier answer this one replaced is not in the folder. This answer still stands.",
+    "historyBroken": "The link to the earlier answer is wrong. Check answer_previous in the frontmatter at the top of the file.",
     "paths": {
       "changed": "Changed sources",
       "missing": "Missing sources",
       "added": "New sources to review",
       "rewritten": "Rewritten from"
-    },
-    "evidenceMore": "Show what was observed",
-    "refreshBlockedHistory": "Revision history needs review. The link to earlier versions is not valid, so a refresh cannot be asked for. Fix answer_thread in the frontmatter at the top of the file, then reopen this answer.",
-    "refreshFailed": "The refresh draft could not be requested. Try again in a moment."
+    }
   },
   "workspace": {
     "aria": "Wiki view",
@@ -1209,8 +1209,7 @@
       "disagreement": "Disagrees with another page",
       "superseded": "A newer source says otherwise",
       "stale": "The source changed after this was written",
-      "unhashed": "Can't tell whether the source changed",
-      "missingLink": "Should link to a related page"
+      "unhashed": "Can't tell whether the source changed"
     },
     "day": {
       "now": "Just now",

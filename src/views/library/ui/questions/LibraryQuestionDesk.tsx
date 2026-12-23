@@ -77,6 +77,7 @@ const RESULTS = { slot: 'results' } as const;
 
 export function LibraryQuestionDesk({
   docs,
+  markdownFiles,
   pageFacts,
   sources,
   hashes,
@@ -97,7 +98,10 @@ export function LibraryQuestionDesk({
   onShowSources,
   workActivity = null,
 }: {
+  /** The notes a question may find: a replaced answer is not among them. */
   docs: readonly VaultDoc[];
+  /** Every Markdown file of the folder, which search by meaning reads. */
+  markdownFiles: number;
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   sources: readonly LibrarySourceRow[];
   hashes: ReadonlyMap<string, string>;
@@ -132,7 +136,7 @@ export function LibraryQuestionDesk({
   // Goes on from the kept search, so its report still names the rows it answered.
   const searchId = useRef(result?.searchId ?? 0);
   const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
-  const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
+  const meaningSearch = useVectorSearch(vaultRoot, markdownFiles, visible);
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const revisionNow = useLatestRef(revisionState);
   const revisionArrived = useRef<(() => void) | null>(null);
@@ -392,7 +396,7 @@ export function LibraryQuestionDesk({
             {/* Pressing keeps focus in the field, so asking again goes on from the keyboard. */}
             <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" disabled={!question.trim() || reading || jev.sending} data-testid="question-desk-search">{reading ? t('reading', { read: readCount }) : t('search')}</Button>
           </div>
-          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={docs.length} offers={!isNoMatch} />
+          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={markdownFiles} offers={!isNoMatch} />
           {failed ? <p role="alert" data-testid="question-desk-failed" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}
         </form>
         {workActivity ? <div className="mt-3">{workActivity}</div> : null}

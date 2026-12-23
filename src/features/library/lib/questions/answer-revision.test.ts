@@ -6,7 +6,6 @@ import {
   answerRefreshBrief,
   buildAnswerRevision,
   answerHistoryUnreadable,
-  retainedAnswerHeads,
   isRetainedAnswerPath,
   automaticWikiWriteAllowed,
 } from './answer-revision';
@@ -38,6 +37,7 @@ const input = () => ({
   previousHash: oldHash, response: body, writer: 'agent:test',
   now: new Date('2026-09-10T10:00:00Z'), observedAt: '2026-09-10T09:59:00Z',
   observations: new Map([[source, oldHash]]), knownSources: [source],
+  previousAnswerLine: (link: string) => `이전 답: ${link}`,
   filingId: 'ddc9eef2-049d-4178-9e5d-69024a5c9f43',
 });
 
@@ -88,31 +88,17 @@ describe('retained answer evidence', () => {
     expect(await problemsOf(await buildAnswerRevision(input()), [source])).toEqual([]);
   });
 
-  it('rebinds a copied navigation footer to the actual previous revision', async () => {
+  it.each([
+    `Previous retained answer: [[${previous}]].`, `이전 답: [[${previous}]]`,
+  ])('ends in one line that links the answer before it, whichever copy the draft holds: %s', async (copied) => {
     const latest = 'wiki/answers/latest';
     const result = await buildAnswerRevision({ ...input(), previousSlug: latest,
-      response: `${body}\nPrevious retained answer: [[${previous}]].\n` });
+      response: `${body}\n${copied}\n` });
     expect(result.problems).toEqual([]);
-    expect(result.text.match(/Previous retained answer:/g)).toHaveLength(1);
-    expect(result.text).toContain(`Previous retained answer: [[${latest}]].`);
+    expect(result.text).not.toContain(`[[${previous}]]`);
+    expect(result.text.trimEnd().endsWith(`\n\n이전 답: [[${latest}]]`)).toBe(true);
+    expect((await noteTextThroughRust(result.text)).frontmatter).toMatchObject({ answer_previous: latest, summary: 'The date remains disputed.' });
     expect((await noteTextThroughRust(result.text)).body).toContain(body.trim());
-  });
-
-  it('retains sibling revisions as alternatives rather than picking a timestamp winner', () => {
-    const row = (slug: string, parent?: string) => ({ slug, title: 'When?', frontmatter: { answer_thread: previous, ...(parent ? { answer_previous: parent } : {}) } });
-    const heads = retainedAnswerHeads([row(previous), row('wiki/answers/one', previous), row('wiki/answers/two', previous)]);
-    expect(heads.map((entry) => entry.slug).sort()).toEqual(['wiki/answers/one', 'wiki/answers/two']);
-    expect(heads.every((entry) => entry.alternatives === 2)).toBe(true);
-  });
-
-  it('keeps broken or cyclic history visible', () => {
-    const heads = retainedAnswerHeads([
-      { slug: 'wiki/answers/one', title: 'One', frontmatter: { answer_thread: previous, answer_previous: 'wiki/answers/two' } },
-      { slug: 'wiki/answers/two', title: 'Two', frontmatter: { answer_thread: previous, answer_previous: 'wiki/answers/one' } },
-      { slug: 'wiki/answers/missing', title: 'Missing', frontmatter: { answer_previous: previous } },
-    ]);
-    expect(heads).toHaveLength(3);
-    expect(heads.every((entry) => entry.historyProblem !== null)).toBe(true);
   });
 
   it('recognizes retained paths without accepting path escapes', () => {
@@ -125,17 +111,13 @@ describe('retained answer evidence', () => {
       expect(automaticWikiWriteAllowed(path)).toBe(false);
     }
   });
-  /** The card and the refresh button read one predicate, so they never disagree. */
-  it('names a malformed thread edge to the card and to the refusal alike', () => {
+  it('refuses a refresh on a malformed thread edge', () => {
     // The same object `prepareAnswerRefresh` reads back from the file.
     const malformed = { title: 'When?', answer_thread: 'dispute-records' };
-    const heads = retainedAnswerHeads([{ slug: previous, title: 'When?', frontmatter: malformed }]);
-    expect(heads[0]!.historyProblem, 'the index card would not have marked this').toBe('invalid');
     expect(answerHistoryUnreadable(previous, malformed), 'the press would still be offered').toBe(true);
 
     // A thread edge that reads cleanly is offered, so this is not a gate that always refuses.
     const clean = { title: 'When?', answer_thread: previous };
-    expect(retainedAnswerHeads([{ slug: previous, title: 'When?', frontmatter: clean }])[0]!.historyProblem).toBeNull();
     expect(answerHistoryUnreadable(previous, clean)).toBe(false);
 
     // The other two facts `prepareAnswerRefresh` refuses on, named before the press as well.

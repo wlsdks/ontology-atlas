@@ -47,7 +47,6 @@ pub enum WikiReason {
     Unhashed,
     /// The code of a check, without the part that names the place.
     Rule(&'static str),
-    MissingLink,
 }
 
 /// A page with what is known of it.
@@ -284,9 +283,6 @@ fn reasons<Text: AsRef<str>>(page: &WikiPage<'_, Text>) -> Vec<WikiReason> {
                 .filter(|rule| is_found(rule))
                 .map(WikiReason::Rule),
         );
-    }
-    if page.agent.missing_link {
-        reasons.push(WikiReason::MissingLink);
     }
     reasons
 }

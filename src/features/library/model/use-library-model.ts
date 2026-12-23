@@ -9,9 +9,8 @@ import {
   type VaultSourceFile,
 } from "@/entities/docs-vault";
 import { heldFolderOf } from "@/entities/vault-session";
-import type { LibraryPage, SourceProgress } from "@/shared/lib/open-vault/library-protocol";
+import type { AnswerStanding, LibraryPage, SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 import { aggregateWikiFindings, type WikiReport } from "@/shared/lib/library/wiki-report";
-import { isRetainedAnswerPath, retainedAnswerHeads, type RetainedAnswerHead } from "../lib/questions/answer-revision";
 import { parseWikiLog, type WikiLogEntry } from "../lib/wiki/wiki-log";
 import { libraryFeedOf, type LibraryAnswered } from "./library-feed";
 import type { WikiVerdictLike } from "./wiki-verdict";
@@ -24,6 +23,7 @@ import type { WikiVerdictLike } from "./wiki-verdict";
  */
 export interface LibraryUiModel {
   sources: readonly LibrarySourceRow[];
+  /** The pages the folder shows: no furniture, and of a question's answers only the current ones. */
   wikiPages: readonly LibraryWikiPage[];
   /** Every page under `wiki/` by slug, its furniture included; empty before the first answer. */
   pagesBySlug: ReadonlyMap<string, LibraryPage>;
@@ -40,19 +40,19 @@ export interface LibraryUiModel {
   newestWrittenUp: string | null;
   /** The answer these rows are of, which the other questions are asked beside; null before the first. */
   asked: Pick<LibraryAnswered, "at" | "language" | "version"> | null;
-  retainedAnswers?: readonly RetainedAnswerHead[];
-  answerVersions?: ReadonlyMap<string, 'head' | 'older' | 'alternative' | 'unresolved'>;
+  /** The current answer of each saved question, in the folder's order. */
+  retainedAnswers: readonly RetainedAnswer[];
   /** Verdicts by wiki slug. A slug absent from the map has not been read yet. */
   verdicts: ReadonlyMap<string, WikiVerdictLike>;
   /** Wiki pages that do not fit the contract, and have been measured. */
   offTemplateCount: number;
-  /** The version each read wiki page was read in, by slug, with a saved answer's hash. */
+  /** The version each read wiki page was read in, by slug. */
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   /** Last Compile and Check runs from `wiki/_log.md`; null when the log has no such line. */
   log: { lastCompile: WikiLogEntry | null; lastLint: WikiLogEntry | null };
   /**
-   * The verdicts grouped by finding kind, as `validate_wiki` groups them, so the Library, an agent
-   * and a terminal count one folder one way. The `unmeasured` field names pages not yet read.
+   * The verdicts of the pages shown, grouped by finding kind. `validate_wiki` reads every file, so it
+   * also counts replaced answers. The `unmeasured` field names pages not yet read.
    */
   structural: WikiReport;
   /** Measured sha256 by source path; a path absent here was not measured. */
@@ -60,7 +60,15 @@ export interface LibraryUiModel {
 }
 
 /** What a screen keeps of one version of a page: two of one `mtime` are the same text. */
-export type LibraryPageFacts = Pick<LibraryPage, "mtime" | "answerHash">;
+export type LibraryPageFacts = Pick<LibraryPage, "mtime">;
+
+/** A current answer: its note, and where Rust says it stands among the answers to its question. */
+export type RetainedAnswer = Pick<VaultDoc, "slug" | "title" | "frontmatter"> & Pick<AnswerStanding, "alternatives" | "historyProblem">;
+
+/** Another answer took this one's place: the folder's lists and searches leave it out. */
+export function isReplacedAnswer(page: Pick<LibraryPage, "answer"> | undefined): boolean {
+  return page?.answer?.replacedBy !== undefined;
+}
 
 const NO_FILES: readonly VaultSourceFile[] = [];
 const NO_DOCS: readonly VaultDoc[] = [];
@@ -157,10 +165,11 @@ export function useLibraryModel({
   );
   const pages = answered?.pages ?? NO_PAGES;
   const { wikiPages, pagesBySlug, verdicts, pageFacts } = useMemo(() => {
-    const wikiPages = pages.filter((page) => !page.isFurniture);
+    const readPages = pages.filter((page) => !page.isFurniture);
+    const wikiPages = readPages.filter((page) => !isReplacedAnswer(page));
     const verdicts = new Map<string, WikiVerdictLike>();
     const pageFacts = new Map<string, LibraryPageFacts>();
-    for (const page of wikiPages) {
+    for (const page of readPages) {
       const verdict = verdictOf(page);
       if (!verdict) continue;
       verdicts.set(page.slug, verdict);
@@ -171,22 +180,24 @@ export function useLibraryModel({
   const shownPages = unanswered?.wikiPages ?? wikiPages;
   const structural = useMemo(
     () => aggregateWikiFindings({
-      pages: [...verdicts].map(([slug, verdict]) => ({ path: `${slug}.md`, problems: verdict.problems })),
+      pages: shownPages.flatMap(({ slug }) => {
+        const problems = verdicts.get(slug)?.problems;
+        return problems ? [{ path: `${slug}.md`, problems }] : [];
+      }),
       unmeasured: shownPages.filter(({ slug }) => !verdicts.has(slug)).map(({ slug }) => `${slug}.md`),
     }),
     [shownPages, verdicts],
   );
 
   const log = useWikiLog({ docs, fileHandles, enabled });
-  const retainedAnswers = useMemo(() => retainedAnswerHeads(docs), [docs]);
-  const answerVersions = useMemo(() => {
-    const heads = new Map(retainedAnswers.map((answer) => [answer.slug, answer]));
-    return new Map(docs.filter((doc) => isRetainedAnswerPath(doc.slug)).map((doc) => {
-      const head = heads.get(doc.slug);
-      const version = head?.historyProblem ? 'unresolved' : !head ? 'older' : head.alternatives > 1 ? 'alternative' : 'head';
-      return [doc.slug, version] as const;
-    }));
-  }, [docs, retainedAnswers]);
+  const retainedAnswers = useMemo(
+    () => docs.flatMap(({ slug, title, frontmatter }): RetainedAnswer[] => {
+      const standing = pagesBySlug.get(slug)?.answer;
+      if (!standing || standing.replacedBy !== undefined) return [];
+      return [{ slug, title, frontmatter, alternatives: standing.alternatives, historyProblem: standing.historyProblem }];
+    }),
+    [docs, pagesBySlug],
+  );
 
   return useMemo(() => {
     const progress = answered?.progress ?? unanswered!.progress;
@@ -209,10 +220,9 @@ export function useLibraryModel({
       structural,
       pageFacts,
       retainedAnswers,
-      answerVersions,
       log,
     };
-  }, [answerVersions, answered, log, pageFacts, pagesBySlug, retainedAnswers, shownPages, structural, unanswered, verdicts]);
+  }, [answered, log, pageFacts, pagesBySlug, retainedAnswers, shownPages, structural, unanswered, verdicts]);
 }
 
 /** The last Compile and Check the wiki's own log names; read again only when the log changed. */

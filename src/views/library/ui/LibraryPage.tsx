@@ -9,6 +9,7 @@ import {
   COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
+  isReplacedAnswer,
   questionDeskListingVersion,
   requestFromNoteVault,
   showLibraryWorkStrip,
@@ -174,10 +175,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     locale,
     enabled: hasFolder,
   });
-  const currentDeskListingVersion = questionDeskListingVersion(docs, model.sources);
+  // A replaced answer says what was true once: the desk finds the one that took its place.
+  const deskDocs = useMemo(() => docs.filter((doc) => !isReplacedAnswer(model.pagesBySlug.get(doc.slug))), [docs, model.pagesBySlug]);
+  const currentDeskListingVersion = questionDeskListingVersion(deskDocs, model.sources);
   const latestDeskListingVersionRef = useRef(currentDeskListingVersion);
   useEffect(() => { latestDeskListingVersionRef.current = currentDeskListingVersion; }, [currentDeskListingVersion]);
-  const retainedAnswers = model.retainedAnswers ?? EMPTY_DOCS;
+  const { retainedAnswers } = model;
   const knownOriginalPaths = useMemo(() => new Set(model.sources.map((source) => source.path)), [model.sources]);
   const retainedAnswerSlugs = useMemo(
     () => new Set(retainedAnswers.map((answer) => answer.slug)),
@@ -185,7 +188,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
   );
 
   const reader = useLibraryReader({
-    reducedMotion, localVault, manifest, selected, docs, model, locale,
+    reducedMotion, localVault, manifest, selected, model, locale,
   });
   // Where the next page body lands once painted: a desk row's claim, or the place a return goes back to.
   const landingRef = useReaderLanding(nativeVaultRootPath, selected);
@@ -535,7 +538,8 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', (!homeVisible || indexSegment !== 'wiki') && 'hidden')}>
             <LibraryQuestionDesk
               key={workVaultScope}
-              docs={docs}
+              docs={deskDocs}
+              markdownFiles={docs.length}
               pageFacts={model.pageFacts}
               sources={model.sources}
               hashes={model.hashes}
@@ -646,7 +650,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               t={t} locale={locale} nativeVaultRootPath={nativeVaultRootPath} selected={selected}
               setHomeSurface={setHomeSurface}
               skipReaderFocusRef={skipReaderFocusRef} turnRunning={turnRunning} lintRunning={lintRunning}
-              choose={choose} busy={busy} model={model} retainedAnswers={retainedAnswers}
+              choose={choose} busy={busy} model={model}
               knownOriginalPaths={knownOriginalPaths} agent={agent} answerRefresh={answerRefresh}
               compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}

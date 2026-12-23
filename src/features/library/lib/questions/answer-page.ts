@@ -23,8 +23,13 @@ export interface AnswerPageInput {
   now: Date;
   /** A fresh filing identity; callers may supply one for a deterministic retry/test. */
   filingId?: string;
-  /** Pages that already write up a source, so a "See also" line avoids `shared-source-unlinked`. */
+  /** The pages about a source, for the line that names them; none leaves the line out. */
   pagesForSource?: (sourcePath: string) => readonly string[];
+  /** The app's own words in the page, in the reader's language. */
+  words: {
+    askedWhileReading: (link: string) => string;
+    seeAlso: (links: string) => string;
+  };
   knownSources: readonly string[];
   /** An observation at filing, never a receipt proving which bytes the answer read. */
   observations?: ReadonlyMap<string, string>;
@@ -137,7 +142,30 @@ export function answerSlug(question: string, now: Date): string {
     .slice(0, 6)
     .join("-")).slice(0, 32).join('');
   const stamp = localIsoDay(now);
-  return `${WIKI_DIR}/answers/${stamp}-${words || "answer"}`;
+  return `${WIKI_ANSWERS_DIR}/${stamp}-${words || "answer"}`;
+}
+
+/** Saved answers: a new answer joins them, and none is edited. */
+export const WIKI_ANSWERS_DIR = `${WIKI_DIR}/answers`;
+
+const SENTENCE = /^.*?(?:[.?!](?=\s|$)|[。？！])/u;
+
+/** The sentence an answer opens with, without its citations; null when it opens with none. */
+export function answerSummary(answer: string): string | null {
+  for (const raw of answer.split("\n")) {
+    const line = raw.trim();
+    if (!line || /^(?:#{1,6}\s|```|~~~)/.test(line)) continue;
+    const words = normalizeCitations(line)
+      .replace(/^(?:[-*>]|\d+\.)\s+/, "")
+      .replace(CITATION, "")
+      .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_link, slug: string, label?: string) => label ?? slug.slice(slug.lastIndexOf("/") + 1))
+      .replace(/\*\*|__|`/g, "")
+      .replace(/\s+([.?!,。？！])/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (/[\p{L}\p{N}]/u.test(words)) return SENTENCE.exec(words)?.[0] ?? words;
+  }
+  return null;
 }
 
 export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
@@ -192,14 +220,15 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
   const related = [
     ...new Set(sourceList.flatMap((path) => input.pagesForSource?.(path) ?? [])),
   ].filter((page) => page !== input.askedOn && page !== slug);
-  const summaryContext = `${input.askedOn ? ` Asked while reading [[${input.askedOn}]].` : ""}${
-    related.length > 0 ? ` See also ${related.map((page) => `[[${page}]]`).join(", ")}.` : ""
-  }`;
+  const context = [
+    ...(input.askedOn ? [input.words.askedWhileReading(`[[${input.askedOn}]]`)] : []),
+    ...(related.length > 0 ? [input.words.seeAlso(related.map((page) => `[[${page}]]`).join(", "))] : []),
+  ];
   const summary = parsed && parsed.sections.Summary.length > 0
     ? [...parsed.sections.Summary]
     : [input.question.trim()];
   if (parsed) summary.push(...summaryExtras);
-  summary[summary.length - 1] = `${summary.at(-1)!}${summaryContext}`;
+  if (context.length > 0) summary.push("", ...context);
   const facts = parsed ? parsed.sections.Facts : cited;
   const decisions = parsed ? parsed.sections.Decisions : [];
   const openQuestions = parsed ? parsed.sections["Open questions"] : [];
@@ -215,7 +244,7 @@ export function buildAnswerPage(input: AnswerPageInput): AnswerPageResult {
     "source_hash:",
     ...sourceList.map((path) => `  ${path}: unmeasured`),
     "status: draft",
-    `summary: ${yaml(`An answer filed from the conversation${input.askedOn ? ` while reading ${input.askedOn}` : ""}.`)}`,
+    `summary: ${yaml(answerSummary(input.answer) ?? input.question.trim())}`,
     `answer_question: ${yaml(input.question.trim())}`,
     `answer_thread: ${yaml(slug)}`,
     `answer_observed_at: ${yaml(input.observedAt ?? input.now.toISOString())}`,

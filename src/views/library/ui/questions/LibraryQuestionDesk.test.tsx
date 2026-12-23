@@ -143,7 +143,7 @@ function Desk({ hash = currentHash, scope = folder, listedMtime = 10, includeWik
     rust.sourcePaths = sources.map((listed) => listed.path);
   });
   return <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en}>
-    <LibraryQuestionDesk docs={docs}
+    <LibraryQuestionDesk docs={docs} markdownFiles={docs.length}
       pageFacts={new Map([...(includeWiki ? [[doc.slug, factsOf(raw)] as const] : []), ...extraPages.map((page) => [page.doc.slug, factsOf(page.raw)] as const)])}
       sources={sources} hashes={new Map([[path, currentHash]])}
       vaultRoot="/fixture" vaultScope={scope} agentReady={agentReady} dockOpen={dockOpen}

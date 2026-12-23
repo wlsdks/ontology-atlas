@@ -342,7 +342,6 @@ fn wiki_reason_text(reason: WikiReason) -> &'static str {
         WikiReason::Stale => "stale",
         WikiReason::Unhashed => "unhashed",
         WikiReason::Rule(code) => code,
-        WikiReason::MissingLink => "missingLink",
     }
 }
 
@@ -350,13 +349,23 @@ fn wiki_reason_text(reason: WikiReason) -> &'static str {
 fn the_wiki_index_is_the_recorded_one() {
     for name in FOLDERS {
         let Folder { input, wiki, .. } = recorded(name);
-        let agent = agent_findings(input.wiki_findings.iter().map(|(code, pages)| {
+        // The recording also marks a page for a missing link, which is advice now and marks none.
+        let recorded_reasons: Vec<(Option<i64>, Vec<String>)> =
+            serde_json::from_value(wiki["reasons"].clone()).expect("the reasons of each page");
+        let recorded_reasons: Vec<_> = recorded_reasons
+            .into_iter()
+            .map(|(written_at_ms, mut reasons)| {
+                reasons.retain(|reason| reason != "missingLink");
+                (written_at_ms, reasons)
+            })
+            .collect();
+        let agent = agent_findings(input.wiki_findings.iter().filter_map(|(code, pages)| {
             let finding = match code.as_str() {
                 "disagreement" => AgentFinding::Disagreement,
                 "superseded" => AgentFinding::Superseded,
-                _ => AgentFinding::MissingLink,
+                _ => return None,
             };
-            (finding, pages.as_slice())
+            Some((finding, pages.as_slice()))
         }));
         let doubts = source_doubts(input.wiki_links.iter().map(
             |(slug, is_behind, is_unhashed)| WriteUpLink {
@@ -396,9 +405,10 @@ fn the_wiki_index_is_the_recorded_one() {
             let needs_look: HashSet<usize> = attention.iter().copied().collect();
             let mut placed = 0;
             for group in wiki["groups"][language].as_array().expect("groups") {
-                let pages: Vec<usize> =
+                let mut pages: Vec<usize> =
                     serde_json::from_value(group[3].clone()).expect("places of pages");
                 if group[0] == "attention" {
+                    pages.retain(|&page| !recorded_reasons[page].1.is_empty());
                     assert_eq!(attention, pages, "{name}, attention in {language}");
                     continue;
                 }
@@ -424,7 +434,7 @@ fn the_wiki_index_is_the_recorded_one() {
             assert_recorded(
                 &format!("{name}, reasons"),
                 &json!(reasons),
-                &wiki["reasons"],
+                &json!(recorded_reasons),
             );
         }
     }

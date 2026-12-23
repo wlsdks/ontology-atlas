@@ -609,7 +609,6 @@ impl JudgedPage {
         self.agent = AgentFindings {
             disagreement: draws.one_in(8),
             superseded: draws.one_in(8),
-            missing_link: draws.one_in(8),
         };
         self.doubt = *draws.pick(&[
             None,

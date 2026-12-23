@@ -224,6 +224,7 @@ export type LibraryPage = { slug: string, title: string,
 sourcePaths: Array<string>, createdBy: string | null, compiledAt: string | null,
 /**
  * Its description, or its first paragraph.
+ * Its description; a saved answer's is the line it opens with, once the page is read.
  */
 summary: string, tags: Array<string>,
 /**
@@ -239,13 +240,32 @@ describes: Array<string>,
  */
 verdict: PageVerdict | null,
 /**
- * The SHA-256 of a saved answer's text, which its next version records.
+ * Where a saved answer stands among the answers to its question.
  */
-answerHash?: string,
+answer?: AnswerStanding,
 /**
  * Of the version it was read from, whole milliseconds since 1970.
  */
 mtime: number, };
+
+export type AnswerStanding = {
+/**
+ * The current answer in its place; of several, the newest.
+ */
+replacedBy?: string,
+/**
+ * Of a current answer, the ones it replaced, newest first.
+ */
+earlier?: Array<string>,
+/**
+ * The current answers to its question, more than one when two revisions replaced one answer.
+ */
+alternatives: number, historyProblem?: AnswerHistoryProblem, };
+
+/**
+ * Why an answer's history cannot be followed to its first answer.
+ */
+export type AnswerHistoryProblem = "invalid" | "missing" | "cycle";
 
 /**
  * What judging a page found.
@@ -357,7 +377,7 @@ reasons: Array<WikiRowReason>, };
 /**
  * Why a page needs a look.
  */
-export type WikiRowReason = { "kind": "disagreement" } | { "kind": "superseded" } | { "kind": "stale" } | { "kind": "unhashed" } | { "kind": "rule", code: string, } | { "kind": "missingLink" };
+export type WikiRowReason = { "kind": "disagreement" } | { "kind": "superseded" } | { "kind": "stale" } | { "kind": "unhashed" } | { "kind": "rule", code: string, };
 
 /**
  * One address of a source and the pages whose text cites it.

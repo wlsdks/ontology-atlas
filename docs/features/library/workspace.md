@@ -189,7 +189,7 @@ one motion, appended rows rise in order, and an interrupted motion continues fro
 the value last drawn; reduced-motion settings show the end state.
 
 **Retained questions and explicit revisions.** The Library landing lists saved
-questions and the tips of their answer histories. It distinguishes source-byte
+questions, each with its current answer. It distinguishes source-byte
 changes, missing or new originals and unmeasured evidence; observations never
 become source-read proof. A deliberate agent request produces a structured draft
 for comparison. Saving creates a new file, checks concurrent edits, preserves
@@ -530,7 +530,13 @@ write setting moved to Settings; filing an answer moved beside the answer. **Adv
 that misses the wiki template is listed under *Needs a look*, because the fix is in that
 page's own bytes; an advisory folder finding — `orphan-page`, `shared-source-unlinked` — is
 about where the page sits, is true of nearly every row on a young wiki, and is counted on
-the *Check results* page rather than marked on the row.
+the *Check results* page rather than marked on the row. The agent's **missing link** is advice
+in the same way: it marks no page, is asked for only between pages about one subject, and one press
+adds them all in one turn. A claim a newer page replaced marks the older page alone, and a finding a
+Fix turn settled leaves the marks and the count at once.
+**One question has one current answer.** Rust reads each answer's history
+(`folder-answers/src/library/answers.rs`); a replaced one leaves the index, the local search, the
+desk and the check, and is opened from the answer that replaced it.
 **Names without a page** keeps its list and its **Propose as node** chips on the *Check
 results* page in the pane, five at a time with the map kinds first.
 

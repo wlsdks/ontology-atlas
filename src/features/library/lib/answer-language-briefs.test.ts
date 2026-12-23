@@ -27,9 +27,9 @@ const builders: Record<string, (locale: string) => string> = {
   compile: (locale) => buildCompileBrief({ sources: [], locale, writerId: "agent:test", vaultRoot }),
   lint: (locale) => buildLintBrief({ pages: [], locale, vaultRoot }),
   ask: (locale) => buildAskBrief({ selection: "x", pageSlug: "wiki/a", question: "explain", locale, vaultRoot }),
-  fix: (locale) => buildFixBrief({ finding: { code: "disagreement", pages: ["wiki/a"], summary: "s" }, locale, vaultRoot }),
+  fix: (locale) => buildFixBrief({ findings: [{ code: "disagreement", pages: ["wiki/a"], summary: "s" }], locale, vaultRoot, hasTemplate: true }),
   propose: (locale) => buildProposeNodeBrief({ candidate: { name: "n", kind: "domain", pages: [], why: "" }, locale, vaultRoot }),
-  wikiFix: (locale) => buildWikiShapeFixBrief({ page: "wiki/a", findings: [], locale, vaultRoot }),
+  wikiFix: (locale) => buildWikiShapeFixBrief({ page: "wiki/a", findings: [], locale, vaultRoot, hasTemplate: true }),
   desk: (locale) => buildQuestionDeskBrief({ question: "q", vaultRoot, locale, claims: [], sourceHits: [], coverage: "c" }),
   deskReport: (locale) => buildQuestionDeskReportBrief({ question: "q", vaultRoot, locale, claims: [], sourceHits: [], coverage: "c" }),
 };

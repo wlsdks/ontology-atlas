@@ -43,11 +43,11 @@ afterEach(() => {
   toast.dismiss();
 });
 
-/** The Undo of the toast naming the page at `path`. */
-async function undoOf(path: string) {
-  const name = path.replace(/^wiki\//, '').replace(/\.md$/, '');
-  const toast = (await screen.findAllByText(new RegExp(name.replace(/[/.]/g, '\\$&')))).map((node) => node.closest('[data-sonner-toast]') ?? node.closest('li')).find(Boolean) as HTMLElement;
-  return within(toast).getByRole('button', { name: 'Undo' });
+/** The Undo of the newest notice that names the question; a notice never prints a file's path. */
+async function undoOf(question: string) {
+  const notices = (await screen.findAllByText(`Saved the answer to “${question}” in the wiki.`)).map((node) => node.closest<HTMLElement>('li')!);
+  expect(notices.every((notice) => !notice.textContent.includes('wiki/'))).toBe(true);
+  return within(notices[0]!).getByRole('button', { name: 'Undo' });
 }
 
 describe('Library conversation answers', () => {
@@ -100,7 +100,7 @@ describe('Library conversation answers', () => {
     await flow.file(2);
     const secondPath = flow.answers().find((path) => path !== firstPath)!;
     expect(flow.page.bridge.text(secondPath)).toContain('Second answer');
-    press(await undoOf(secondPath));
+    press(await undoOf('What is the current capacity?'));
     await waitFor(() => expect(flow.answers()).toEqual([firstPath]));
     expect(flow.page.bridge.text(firstPath)).toBe(firstText);
   });
@@ -110,10 +110,9 @@ describe('Library conversation answers', () => {
     await ask(flow.page.bridge, 'Question A');
     await flow.answer('Answer A');
     await flow.file(1);
-    const [firstPath] = flow.answers();
     await ask(flow.page.bridge, 'Question B');
     if (answeredFirst) await flow.answer('Answer B');
-    press(await undoOf(firstPath));
+    press(await undoOf('Question A'));
     await waitFor(() => expect(flow.answers()).toEqual([]));
     if (!answeredFirst) {
       expect(fileButton()).toBeNull();

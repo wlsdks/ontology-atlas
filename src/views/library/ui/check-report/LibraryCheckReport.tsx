@@ -31,6 +31,7 @@ export function LibraryCheckReport({
   lintBlockedReason,
   agentMissing = false,
   onFix,
+  onRewriteAnswer,
   onPropose,
   onOpenPage,
   onOpenSource,
@@ -61,7 +62,9 @@ export function LibraryCheckReport({
   lintBlockedReason?: string | null;
   /** The installed app found no coding agent: the chip gives way to `AgentMissingNotice` and its door to the agents page. */
   agentMissing?: boolean;
-  onFix: ((finding: LintFinding) => void) | null;
+  onFix: ((findings: readonly LintFinding[]) => void) | null;
+  /** Opens a saved answer and asks for it to be written again: a finding on one is never fixed in place. */
+  onRewriteAnswer: ((slug: string) => void) | null;
   onPropose: ((candidate: LintNodeCandidate) => void) | null;
   onOpenPage: (slug: string) => void;
   /** Opens an original a finding names. Absent leaves that file name as plain words. */
@@ -208,6 +211,7 @@ export function LibraryCheckReport({
         candidatesOpen={candidatesOpen}
         onToggleCandidates={() => setCandidatesOpen((open) => !open)}
         onFix={onFix}
+        onRewriteAnswer={onRewriteAnswer}
         onPropose={onPropose}
         onOpenPage={onOpenPage}
         onStopCheck={onStopCheck}

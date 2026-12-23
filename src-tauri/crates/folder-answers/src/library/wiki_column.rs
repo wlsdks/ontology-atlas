@@ -34,12 +34,17 @@ pub enum CheckFindingCode {
     MissingLink,
 }
 
-impl From<CheckFindingCode> for AgentFinding {
-    fn from(code: CheckFindingCode) -> Self {
-        match code {
-            CheckFindingCode::Disagreement => Self::Disagreement,
-            CheckFindingCode::Superseded => Self::Superseded,
-            CheckFindingCode::MissingLink => Self::MissingLink,
+impl CheckFinding {
+    /// The pages it asks a person to look at. A missing link is advice, which marks none; a
+    /// replaced claim stands on the first page named, and the others say what is true now.
+    fn doubted(&self) -> Option<(AgentFinding, &[String])> {
+        match self.code {
+            CheckFindingCode::Disagreement => Some((AgentFinding::Disagreement, &self.pages)),
+            CheckFindingCode::Superseded => {
+                let older = self.pages.get(..1).unwrap_or_default();
+                Some((AgentFinding::Superseded, older))
+            }
+            CheckFindingCode::MissingLink => None,
         }
     }
 }
@@ -59,7 +64,6 @@ pub enum WikiRowReason {
     Rule {
         code: &'static str,
     },
-    MissingLink,
 }
 
 impl From<WikiReason> for WikiRowReason {
@@ -70,7 +74,6 @@ impl From<WikiReason> for WikiRowReason {
             WikiReason::Stale => Self::Stale,
             WikiReason::Unhashed => Self::Unhashed,
             WikiReason::Rule(code) => Self::Rule { code },
-            WikiReason::MissingLink => Self::MissingLink,
         }
     }
 }
@@ -175,16 +178,11 @@ impl HeldColumn {
         pages: &[Arc<LibraryPage>],
         doubts: &Doubts<'_>,
     ) {
-        let found = agent_findings(
-            doubts
-                .findings
-                .iter()
-                .map(|finding| (finding.code.into(), finding.pages.as_slice())),
-        );
+        let found = agent_findings(doubts.findings.iter().filter_map(CheckFinding::doubted));
         let doubted = source_doubts(doubts.claims.iter().copied());
         let pages: Vec<(&LibraryPage, Vec<&str>)> = pages
             .iter()
-            .filter(|page| !page.is_furniture)
+            .filter(|page| page.is_listed())
             .map(|page| {
                 let problems = page.verdict.iter().flat_map(|verdict| &verdict.problems);
                 (&**page, problems.map(|problem| &*problem.code).collect())

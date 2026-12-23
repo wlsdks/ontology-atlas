@@ -60,7 +60,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'wiki page fix',
-    build: (locale) => buildWikiShapeFixBrief({ page: 'wiki/plan', findings: [{ code: 'uncited-fact', message: PLANTED, line: 3 }], locale, vaultRoot: ROOT }),
+    build: (locale) => buildWikiShapeFixBrief({ page: 'wiki/plan', findings: [{ code: 'uncited-fact', message: PLANTED, line: 3 }], locale, vaultRoot: ROOT, hasTemplate: true }),
     first: BOTH('What the check found', '점검이 찾은 것'),
   },
   {
@@ -151,7 +151,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'fix a check finding',
-    build: (locale) => buildFixBrief({ finding: { code: 'disagreement', pages: ['wiki/plan'], summary: PLANTED }, locale, vaultRoot: ROOT }),
+    build: (locale) => buildFixBrief({ findings: [{ code: 'disagreement', pages: ['wiki/plan'], summary: PLANTED }], locale, vaultRoot: ROOT, hasTemplate: true }),
     first: BOTH('Do:', '할 일:'),
   },
   {
