@@ -582,6 +582,7 @@
       "undone": "Undone",
       "showIt": "Show it",
       "codeLabel": "Code: {code}",
+      "mayHaveChanged": "The file may have changed since it was read.",
       "remove": {
         "action": "Remove",
         "title": "Remove “{title}”?",
@@ -590,7 +591,7 @@
         "notNamed": "No other document names it.",
         "more": "and {count} more",
         "done": "{title} removed",
-        "failed": "It was not removed. The file may have changed since it was read."
+        "failed": "It was not removed."
       },
       "refusal": {
         "type": "Choose one of the seven types.",
@@ -649,7 +650,7 @@
         "label": "Description",
         "placeholder": "Say what this is in a sentence or two",
         "saved": "Description saved",
-        "failed": "The description was not saved. The file may have changed since it was read."
+        "failed": "The description was not saved."
       }
     },
     "find": {
@@ -707,7 +708,8 @@
       "undo": "Undo",
       "undone": "The note is taken back",
       "undoRefused": "The note changed since, so it stays",
-      "failed": "The note was not kept: {reason}",
+      "failed": "The note was not kept. What you typed is still here.",
+      "undoFailed": "The note was not taken back.",
       "what": "Enter keeps it as a note; “{read}” in Organization then takes it into the records."
     },
     "risks": {

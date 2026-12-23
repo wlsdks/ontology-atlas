@@ -53,7 +53,7 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     await refusedWith('measure-set-target');
   });
 
-  it('says a failed Undo in one sentence and sends its text to the app log', async () => {
+  it('says a failed Undo and why in plain words, and sends its text to the app log', async () => {
     const thrown = 'Permission denied (os error 13)';
     mocks.undo.mockRejectedValue(thrown);
     function Undo() {
@@ -63,7 +63,7 @@ describe.each([['en', en], ['ko', ko]] as const)('a refused write on Measures (%
     intl(<Undo />);
     fireEvent.click(screen.getByText('undo'));
     await waitFor(() => expect(mocks.toast.show).toHaveBeenCalled());
-    expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.undoGeneral, 'error']]);
+    expect(mocks.toast.show.mock.calls).toEqual([[words.organization.map.hand.refusal.undoGeneral, 'error', undefined, { description: words.failures['permission-denied'] }]]);
     expect(mocks.log).toHaveBeenCalledWith('error', thrown);
   });
 });

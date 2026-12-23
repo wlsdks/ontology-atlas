@@ -13,6 +13,7 @@ import {
   type HandBasis,
   type HandReceipt,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { useToast } from '@/shared/ui';
 import type { OrganizationMapDocumentType } from '@/widgets/organization-map';
 
@@ -64,6 +65,7 @@ const outsideTheApp = (): HandRefusal => ({ sentence: 'general', field: 'general
 export function useHandWrites({ rootPath, reread }: { rootPath: string | null; reread: () => Promise<void> }) {
   const t = useTranslations('organization');
   const toast = useToast();
+  const knownFailure = useKnownFailure();
   const { handle } = useLocalVaultState('handle');
   const { createDoc, deleteDoc, markSelfWrite, refresh, unmarkSelfWrite, updateFrontmatter } = useLocalVaultActions();
   const lastKey = rootPath && `${rootPath}:organization-map-last-write`;
@@ -89,13 +91,13 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
       forget();
       const refusal = readHandRefusal(error, { undo: true });
       const words = t(`map.hand.refusal.${refusal.sentence}`);
-      toast.show(words, 'error', undefined, refusal.code ? { description: t('map.hand.codeLabel', { code: refusal.code }) } : undefined);
+      toast.show(words, 'error', undefined, refusal.code ? { description: knownFailure(error) ?? t('map.hand.codeLabel', { code: refusal.code }) } : undefined);
       return;
     }
     forget();
     await reread();
     toast.show(t('map.hand.undone'), 'success');
-  }, [createDoc, handle, lastKey, markSelfWrite, reread, rootPath, setLast, t, toast, unmarkSelfWrite]);
+  }, [createDoc, handle, knownFailure, lastKey, markSelfWrite, reread, rootPath, setLast, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
   const offeredRef = useRef<string | null>(null);
@@ -176,10 +178,10 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
       await reread();
       offerUndo(t('map.hand.description.saved'), { touched: new Set([slug]), receipt: { slug, before: before.text, after: after.text } });
     } catch (error) {
-      toast.show(t('map.hand.description.failed'), 'error');
+      toast.show(t('map.hand.description.failed'), 'error', undefined, { description: knownFailure(error) ?? t('map.hand.mayHaveChanged') });
       throw error;
     }
-  }, [handle, offerUndo, refresh, reread, rootPath, t, toast, updateFrontmatter]);
+  }, [handle, knownFailure, offerUndo, refresh, reread, rootPath, t, toast, updateFrontmatter]);
 
   /** Removes the document's file, only while it still is what is read here. Throws after saying why. */
   const remove = useCallback(async (slug: string, title: string): Promise<void> => {
@@ -192,10 +194,10 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
       await reread();
       offerUndo(t('map.hand.remove.done', { title }), { touched: new Set(), receipt: { removed: slug, text: seen.text, place } });
     } catch (error) {
-      toast.show(t('map.hand.remove.failed'), 'error');
+      toast.show(t('map.hand.remove.failed'), 'error', undefined, { description: knownFailure(error) ?? t('map.hand.mayHaveChanged') });
       throw error;
     }
-  }, [deleteDoc, handle, offerUndo, reread, rootPath, t, toast]);
+  }, [deleteDoc, handle, knownFailure, offerUndo, reread, rootPath, t, toast]);
 
   return { addDocument, addRelation, describe, remove, undo, last };
 }

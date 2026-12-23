@@ -582,6 +582,7 @@
       "undone": "已撤销",
       "showIt": "查看该文档",
       "codeLabel": "代码：{code}",
+      "mayHaveChanged": "文件可能在读取之后发生了变化。",
       "remove": {
         "action": "删除",
         "title": "删除“{title}”？",
@@ -590,7 +591,7 @@
         "notNamed": "没有其他文档提到此文档。",
         "more": "还有 {count} 个",
         "done": "已删除 {title}",
-        "failed": "未能删除。文件可能在读取之后发生了变化。"
+        "failed": "未能删除。"
       },
       "refusal": {
         "type": "请从七种类型中选择一种。",
@@ -649,7 +650,7 @@
         "label": "说明",
         "placeholder": "用一两句话写下这是什么",
         "saved": "已保存说明",
-        "failed": "未能保存说明。文件可能在此期间已更改。"
+        "failed": "未能保存说明。"
       }
     },
     "find": {
@@ -707,7 +708,8 @@
       "undo": "撤销",
       "undone": "已撤回笔记",
       "undoRefused": "笔记之后有改动，已保留",
-      "failed": "未能保存笔记：{reason}",
+      "failed": "未能保存笔记。你输入的内容仍在这里。",
+      "undoFailed": "未能撤回笔记。",
       "what": "按 Enter 存为笔记，在组织页点“{read}”后会读入记录。"
     },
     "risks": {

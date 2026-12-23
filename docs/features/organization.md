@@ -968,6 +968,10 @@ never silently: an absent file is written and nothing is said; a file with
 another text is replaced and one quiet toast says Atlas brought
 organization/_template.md up to date; a file that is already the app's text is
 not touched and nothing is said. The folder's change toasts leave the file out. A failed write sends nothing and says Atlas could not write the file.
+
+Every write and read of these screens that a file or the folder stopped (locked,
+gone) says which of those it was in the app's shared failure sentences, under the
+screen's own sentence; the system's words are only under Details or in the app log.
 Opening or reading a folder writes nothing.
 
 ### What is judged when

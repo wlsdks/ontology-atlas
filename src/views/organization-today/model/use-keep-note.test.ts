@@ -1,19 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Shown = { message: string; tone: string; action?: { label: string; onClick: () => void } };
+type Shown = { message: string; tone: string; action?: { label: string; onClick: () => void }; description?: string };
 
 const world = vi.hoisted(() => ({
   files: new Map<string, string>(),
   shown: [] as Shown[],
   removed: [] as string[],
+  refuse: null as string | null,
 }));
 
-vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('use-intl', () => ({
+  useTranslations: () => Object.assign((key: string) => key, { has: (key: string) => key === 'permission-denied', raw: (key: string) => key }),
+}));
 vi.mock('@/shared/ui', () => ({
   useToast: () => ({
-    show: (message: string, tone: string, action?: Shown['action']) => {
-      world.shown.push({ message, tone, action });
+    show: (message: string, tone: string, action?: Shown['action'], options?: { description?: string }) => {
+      world.shown.push({ message, tone, action, description: options?.description });
       return `toast-${world.shown.length}`;
     },
     dismiss: vi.fn(),
@@ -23,6 +26,7 @@ vi.mock('@/entities/vault-session', () => ({ useLocalVaultActions: () => ({ mark
 vi.mock('@/shared/lib/organization/today-stamp', () => ({ todayStamp: () => '2026-12-05' }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({
   createTauriVaultTextFile: async (_root: string, path: string, content: string) => {
+    if (world.refuse) throw world.refuse;
     if (world.files.has(path)) return false;
     world.files.set(path, content);
     return true;
@@ -55,6 +59,7 @@ describe('keeping a typed sentence as a note', () => {
     world.files.clear();
     world.shown = [];
     world.removed = [];
+    world.refuse = null;
   });
 
   it('takes the note back with Undo while it still holds exactly what was typed', async () => {
@@ -80,5 +85,15 @@ describe('keeping a typed sentence as a note', () => {
     await act(async () => undo());
     await vi.waitFor(() => expect(world.shown.at(-1)).toMatchObject({ message: 'undoRefused', tone: 'warning' }));
     expect(world.removed).toEqual([]);
+  });
+
+  it('says why a note was not kept in the reader\'s words, never the system\'s', async () => {
+    world.refuse = 'could not create target directory "notes": Permission denied (os error 13)';
+    const { result } = renderHook(() => useKeepNote({ rootPath: '/acme', removeFile: null, onChanged: vi.fn() }));
+    await act(async () => expect(await result.current('Refunds wait on finance')).toBe(false));
+    expect(world.shown.at(-1)).toMatchObject({ message: 'failed', tone: 'error', description: 'permission-denied' });
+    world.refuse = 'disk answered E_WEIRD';
+    await act(async () => expect(await result.current('Refunds wait on finance')).toBe(false));
+    expect(world.shown.at(-1)).toMatchObject({ message: 'failed', description: undefined });
   });
 });

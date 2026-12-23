@@ -2,8 +2,10 @@ import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions } from '@/entities/vault-session';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { saveNoteSource } from '@/shared/lib/organization/note-source';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { createTauriVaultTextFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useToast } from '@/shared/ui';
@@ -28,6 +30,13 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
   const organization = useTranslations('organization');
   const toast = useToast();
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
+  const knownFailure = useKnownFailure();
+  // A toast has no Details: the system's own words are kept in the app log.
+  const sayFailed = useCallback((words: string, error: unknown) => {
+    const reason = knownFailure(error);
+    reportWebviewError('error', error);
+    toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);
+  }, [knownFailure, toast]);
   const lastToastRef = useRef<string | null>(null);
 
   const undo = useCallback(async (path: string, text: string) => {
@@ -41,12 +50,12 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
         toast.show(t('undoRefused'), 'warning');
         return;
       }
-      toast.show(t('failed', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+      sayFailed(t('undoFailed'), error);
       return;
     }
     toast.show(t('undone'), 'success');
     onChanged();
-  }, [markSelfWrite, onChanged, removeFile, rootPath, t, toast, unmarkSelfWrite]);
+  }, [markSelfWrite, onChanged, removeFile, rootPath, sayFailed, t, toast, unmarkSelfWrite]);
 
   return useCallback(async (text: string): Promise<boolean> => {
     if (!rootPath) return false;
@@ -65,8 +74,8 @@ export function useKeepNote({ rootPath, removeFile, onChanged }: {
       return true;
     } catch (error) {
       for (const slug of tried) unmarkSelfWrite(slug);
-      toast.show(t('failed', { reason: error instanceof Error ? error.message : String(error) }), 'error');
+      sayFailed(t('failed'), error);
       return false;
     }
-  }, [markSelfWrite, onChanged, organization, rootPath, t, toast, undo, unmarkSelfWrite]);
+  }, [markSelfWrite, onChanged, organization, rootPath, sayFailed, t, toast, undo, unmarkSelfWrite]);
 }

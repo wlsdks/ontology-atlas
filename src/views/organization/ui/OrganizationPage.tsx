@@ -80,6 +80,7 @@ import { addressOfView, hasPlacesToDraw, viewOfAddress, type OrganizationView } 
 import { useOrganizationChart } from '../model/use-organization-chart';
 import { afterTurnParts, readDifference, type ReadDifference } from '../model/read-difference';
 import { factNames, relationLabel as labelOfRelation, type RelationWords } from '@/shared/lib/organization/relation-label';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { readingStep, readsFewerThanWait } from '../model/reading-progress';
 import { sourcesReadInTurn } from '../model/sources-read';
 import { todayStamp, useOrganizationOverview } from '../model/use-organization-overview';
@@ -160,6 +161,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
   const toast = useToast();
+  const knownFailure = useKnownFailure();
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
   const { markSelfWrite } = useLocalVaultActions();
@@ -532,7 +534,8 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       : code === 'organization-not-utf8'
         ? t('errors.notUtf8')
         : code === null ? t('errors.failed') : t('errors.refused');
-    toast.show(words, 'error');
+    const reason = code === null ? knownFailure(error) : undefined;
+    toast.show(words, 'error', undefined, reason ? { description: reason } : undefined);
   };
   const rulingBlockedReason = running || ruling ? t('turnRunning') : null;
   /** Rules on `slug`'s relation; from the list, the list then holds still with the document in its detail. */

@@ -5,6 +5,7 @@ import { useLocalVaultActions } from '@/entities/vault-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import {
   nativeOrganizationAddReading,
   nativeOrganizationSetTarget,
@@ -65,6 +66,7 @@ export function useAddValue({
 }) {
   const t = useTranslations('organization');
   const toast = useToast();
+  const knownFailure = useKnownFailure();
   const { markSelfWrite, unmarkSelfWrite } = useLocalVaultActions();
   const [last, setLast] = useState<LastValueWrite | null>(null);
 
@@ -80,15 +82,16 @@ export function useAddValue({
       for (const slug of marked) unmarkSelfWrite(slug);
       forget();
       const refusal = readValueRefusal(error, { undo: true });
-      // A toast has no Details: a refusal without a sentence of its own is kept in the app log.
+      // A toast has no Details: the system's own words are kept in the app log.
+      const reason = refusal.code ? knownFailure(error) : undefined;
       if (refusal.code) reportWebviewError('error', error);
-      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error');
+      toast.show(t(refusal.key as 'map.hand.refusal.general'), 'error', undefined, reason ? { description: reason } : undefined);
       return;
     }
     forget();
     await reread();
     toast.show(t('map.hand.undone'), 'success');
-  }, [markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
+  }, [knownFailure, markSelfWrite, reread, rootPath, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
   const offeredRef = useRef<string | null>(null);

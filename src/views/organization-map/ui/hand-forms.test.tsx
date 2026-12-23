@@ -200,4 +200,17 @@ describe('the node form', () => {
     render(form());
     expect(unit().getAttribute('aria-checked')).toBe('false');
   });
+
+  it('says a locked file in the reader\'s words, with the system\'s own only under Details', async () => {
+    const raw = 'could not write "organization/roles/x.md": Permission denied (os error 13)';
+    const onSubmit = vi.fn().mockResolvedValue({ sentence: 'general', field: 'general', code: raw, taken: null });
+    render(intl(<AddNodePopover folder={null} at={null} defaultType="role" onSubmit={onSubmit} onClose={() => {}} onShowTaken={() => {}} documentOf={documentOf} />));
+    fireEvent.change(screen.getByTestId('organization-map-add-node-title'), { target: { value: 'Billing' } });
+    fireEvent.click(screen.getByTestId('organization-map-add-node-save'));
+    const said = await screen.findByTestId('organization-map-hand-refusal');
+    expect(said.textContent).toContain('Access to this file or folder was refused.');
+    expect(said.textContent).not.toContain('os error');
+    fireEvent.click(screen.getByText('Details'));
+    expect(screen.getByTestId('failure-details').textContent).toContain(raw);
+  });
 });

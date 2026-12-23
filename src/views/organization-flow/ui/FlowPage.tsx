@@ -6,6 +6,7 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import type { Basis, OrganizationFlow, ProcessFlow } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -49,6 +50,7 @@ const TRANSFER_ID = 'flow-find-transfer';
  */
 export function FlowPage() {
   const t = useTranslations('organization');
+  const knownFailure = useKnownFailure();
   const tRail = useTranslations('navRail');
   const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
   const mode = useDataSourceMode();
@@ -131,7 +133,8 @@ export function FlowPage() {
           <div className="flex flex-1 items-center justify-center">
             <WaitStage
               title={t('readFailed')}
-              detail={read.failedReason ?? undefined}
+              detail={knownFailure(read.failedReason)}
+              data-failure-detail={read.failedReason ?? undefined}
               data-testid="flow-failed"
               action={(
                 <Button type="button" variant="outline" className="mt-5" onClick={read.retry} data-testid="flow-read-again">

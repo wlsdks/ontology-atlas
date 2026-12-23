@@ -5,6 +5,7 @@ import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { basisChoices, SENTENCE_COUNTER_FROM, SENTENCE_MAX_CHARS, sentenceLength } from '@/shared/lib/organization/hand-statement';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import type { HandBasis } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { Button, Dialog, DialogFooter, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
@@ -55,6 +56,7 @@ export function SetTargetDialog({
   onClose: () => void;
 }) {
   const t = useTranslations('organization');
+  const knownFailure = useKnownFailure();
   const tFailure = useTranslations('acpChat.trouble');
   const titleId = useId();
   const valueId = useId();
@@ -102,6 +104,7 @@ export function SetTargetDialog({
       setSaving(false);
     }
   };
+  const generalReason = knownFailure(refusal?.code);
   const saveOnEnter = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || isImeComposing(event)) return;
     event.preventDefault();
@@ -218,6 +221,7 @@ export function SetTargetDialog({
         {refusal?.field === 'general' ? (
           <div className="flex min-w-0 flex-col gap-1">
             {fieldAlert('general')}
+            {generalReason ? <p className="text-label leading-label text-[color:var(--color-danger-text)]">{generalReason}</p> : null}
             <FailureDetails label={tFailure('details')} raw={refusal.code} />
           </div>
         ) : null}

@@ -7,6 +7,7 @@ import { OpenVaultCta } from '@/features/docs-vault-local';
 import { useOpenWhereWaiting } from '@/features/agent-attention';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import type { MeasuresSearch } from '@/shared/lib/navigation/screen-searches';
@@ -52,6 +53,7 @@ const HEADER_TRANSFER_ID = 'measures-find-transfer';
  */
 export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const t = useTranslations('organization');
+  const knownFailure = useKnownFailure();
   const tMeasures = useTranslations('organization.measures') as unknown as MeasuresTranslate;
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status', 'manifest');
@@ -184,7 +186,8 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
           ) : state === 'failed' ? (
             <WaitStage
               title={t('readFailed')}
-              detail={read.failedReason ?? undefined}
+              detail={knownFailure(read.failedReason)}
+              data-failure-detail={read.failedReason ?? undefined}
               data-testid="measures-failed"
               className={PAGE_WAIT_LIFT}
               action={(
