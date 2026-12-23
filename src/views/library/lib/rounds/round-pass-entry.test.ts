@@ -96,12 +96,13 @@ describe("buildFailedPassEntry", () => {
 });
 
 describe("buildRevisedPagesLogLine", () => {
-  it("names the stale sources for a consistency pass and each revised page without its folder or extension", () => {
-    const entry = finished({ check: { checked: 4, stalePages: ["wiki/a"], staleSources: [] } as never });
+  it("names the changed sources a consistency pass wrote from, and each revised page without its folder or extension", () => {
+    const changedSources = changedSourcesOf(["sources/a.md", "sources/b.pdf"], [{ path: "sources/a.md", reviewPages: ["wiki/a"] }]);
+    const entry = finished({ check: { checked: 4, stalePages: ["wiki/a"], staleSources: ["sources/a.md", "sources/b.pdf"] } as never, changedSources });
     expect(buildRevisedPagesLogLine(round, entry)).toEqual({
       at: endedAt.toISOString(),
       kind: "compile",
-      summary: "a → a (revised)",
+      summary: "sources/a.md, sources/b.pdf → a (revised)",
       writer: "round:Nightly",
     });
   });

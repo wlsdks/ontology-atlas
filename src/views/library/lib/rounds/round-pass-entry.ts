@@ -98,7 +98,9 @@ export function buildRevisedPagesLogLine(
 ): { at: string; kind: "compile"; summary: string; writer: string } | null {
   const pages = entry.written.filter((path) => path.startsWith("wiki/")).map((path) => path.replace(/^wiki\//, "").replace(/\.md$/, ""));
   if (pages.length === 0) return null;
-  const sources = round.kind === "consistency" ? entry.stale.map((slug) => slug.replace(/^wiki\//, "")).join(", ") : (round.connectorName ?? round.name);
+  const sources = round.kind === "consistency"
+    ? (entry.changedSources ?? []).map(({ path }) => path).join(", ")
+    : (round.connectorName ?? round.name);
   return {
     at: entry.endedAt,
     kind: "compile",
