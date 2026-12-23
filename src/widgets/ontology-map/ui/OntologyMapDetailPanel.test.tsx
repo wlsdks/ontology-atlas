@@ -1168,6 +1168,23 @@ describe("OntologyMapDetailPanel — changing the concept in place", () => {
     await waitFor(() => expect(screen.queryByTestId("map-detail-panel-rename")).not.toBeInTheDocument());
   });
 
+  it("keeps Save lit and says it is saving while the name is written", async () => {
+    let finish = () => {};
+    const onRename = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderPanel(undefined, { onRename });
+    openEditMenuItem("map-detail-panel-action-rename");
+    fireEvent.change(screen.getByTestId("map-detail-panel-rename"), { target: { value: "Screens" } });
+    const save = screen.getByTestId("map-detail-panel-rename-save");
+    fireEvent.click(save);
+    expect(save).toHaveAttribute("aria-busy", "true");
+    expect(save).not.toBeDisabled();
+    await waitFor(() => expect(save).toHaveTextContent(edit.saving));
+    fireEvent.click(save);
+    expect(onRename).toHaveBeenCalledTimes(1);
+    finish();
+    await waitFor(() => expect(screen.queryByTestId("map-detail-panel-rename")).not.toBeInTheDocument());
+  });
+
   it("edits the description in one step and leaves it untouched on Escape", async () => {
     const onSaveDescription = vi.fn().mockResolvedValue(undefined);
     renderPanel(undefined, { onEditRelations: vi.fn(), onSaveDescription });

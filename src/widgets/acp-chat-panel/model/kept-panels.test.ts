@@ -225,7 +225,7 @@ describe('kept agent panels', () => {
     const onMapIntent = vi.fn();
     const onWorkReceipt = vi.fn();
     const onTurnActivityChange = vi.fn();
-    const away = awayProps(props('/a', { onMapIntent, onWorkReceipt, onTurnActivityChange, noticeActions: { openPage: vi.fn(), askNext: vi.fn() } }));
+    const away = awayProps(props('/a', { onMapIntent, onWorkReceipt, onTurnActivityChange, noticeActions: { openPage: vi.fn() } }));
     expect(away.putAway).toBe(true);
     expect(away.onMapIntent).toBeUndefined();
     expect(away.noticeActions).toBeUndefined();

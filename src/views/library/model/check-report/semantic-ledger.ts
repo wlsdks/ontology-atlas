@@ -1,4 +1,4 @@
-import { isMapKind, type LintFinding, type LintNodeCandidate } from "@/features/library";
+import { isMapKind, isRetainedAnswerPath, type LintFinding, type LintNodeCandidate } from "@/features/library";
 
 import { FINDING_ORDER } from "./check-report-outline";
 
@@ -11,6 +11,15 @@ export function groupFindings(findings: readonly LintFinding[]): Array<{ code: L
     code,
     rows: findings.filter((finding) => finding.code === code),
   })).filter((group) => group.rows.length > 0);
+}
+
+/**
+ * The saved answer a finding can be settled by writing again, or null when an ordinary page is what
+ * wants the fix. A superseded finding names the page that holds the old value first.
+ */
+export function answerToRewrite(finding: LintFinding): string | null {
+  const blamed = finding.code === "superseded" ? finding.pages.slice(0, 1) : finding.pages;
+  return blamed.find((slug) => isRetainedAnswerPath(slug)) ?? null;
 }
 
 /** Candidate names with the map kinds first, each side keeping the agent's order. */

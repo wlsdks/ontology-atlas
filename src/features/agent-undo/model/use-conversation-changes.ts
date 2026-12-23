@@ -11,15 +11,19 @@ import {
 } from '@/shared/lib/agent-undo';
 import { failureCodeOf, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
+import { undoGroups, type GroupsUndone } from './undo-groups';
 import { undoFailure, type UndoFailure } from './undo-reason';
 
 export interface ConversationChangesState {
   changes: UndoConversationChanges | null;
-  /** The group being undone, `all` for the whole conversation. */
+  /** The request being undone, by its first group's id; `all` for the whole conversation. */
   undoing: string | null;
   refused: UndoOutcome['refused'];
   failure: UndoFailure | null;
-  undo: (groupId: string | null) => Promise<void>;
+  /** Undoes one request's groups, listed oldest first; null undoes every request that can go back. */
+  undo: (groups: readonly string[] | null) => Promise<void>;
+  /** Takes away the words the last undo left. */
+  dismiss: () => void;
 }
 
 interface ShownChanges {
@@ -67,19 +71,31 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
 
   const current = shown.key === key ? shown : NOTHING_SHOWN;
   const listed = current.changes;
-  const undo = useCallback(async (groupId: string | null) => {
+  const undo = useCallback(async (groups: readonly string[] | null) => {
     if (!rootPath || !conversationId || !key) return;
-    change(key, { undoing: groupId ?? 'all', failure: null });
-    try {
-      const outcome = await undoAgentChanges(rootPath, conversationId, groupId, documentsWithUnsavedText(rootPath));
-      change(key, { changes: outcome.changes, refused: outcome.refused, undoing: null });
-      announceUndoChanges(conversationId);
-    } catch (error) {
-      change(key, { failure: undoFailure(failureCodeOf(error), failureDetailOf(error)), undoing: null });
-      // It may have stopped after some writes were back, so the list is read again.
-      announceUndoChanges(conversationId);
-    }
+    change(key, { undoing: groups?.[0] ?? 'all', refused: [], failure: null });
+    const outcome = groups === null ? await undoAll(rootPath, conversationId) : await undoGroups(rootPath, conversationId, groups);
+    change(key, {
+      ...(outcome.changes ? { changes: outcome.changes } : {}),
+      refused: outcome.refused,
+      failure: outcome.error ? undoFailure(failureCodeOf(outcome.error.thrown), failureDetailOf(outcome.error.thrown)) : null,
+      undoing: null,
+    });
+    // An undo that stopped may still have put some writes back, so every list reads again.
+    announceUndoChanges(conversationId);
   }, [change, conversationId, key, rootPath]);
+  const dismiss = useCallback(() => {
+    if (key) change(key, { refused: [], failure: null });
+  }, [change, key]);
 
-  return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo };
+  return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo, dismiss };
+}
+
+async function undoAll(rootPath: string, conversationId: string): Promise<GroupsUndone> {
+  try {
+    const outcome = await undoAgentChanges(rootPath, conversationId, null, documentsWithUnsavedText(rootPath));
+    return { changes: outcome.changes, refused: outcome.refused, error: null };
+  } catch (thrown) {
+    return { changes: null, refused: [], error: { thrown } };
+  }
 }

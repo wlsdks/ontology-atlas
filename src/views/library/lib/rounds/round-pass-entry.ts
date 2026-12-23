@@ -1,4 +1,5 @@
-import type { RoundPassEntry, RoundRecord, RoundUndone } from "@/entities/library-round";
+import type { LibrarySourceRow } from "@/entities/docs-vault";
+import type { ChangedSource, RoundPassEntry, RoundRecord, RoundUndone } from "@/entities/library-round";
 import { pageIdentity, passLedgerFacts } from "@/features/library-rounds";
 
 export type PassEntryStart = Pick<
@@ -11,6 +12,7 @@ interface FinishedPassFacts {
   start: PassEntryStart;
   endedAt: Date;
   check: Parameters<typeof passLedgerFacts>[0]["check"];
+  changedSources?: ChangedSource[];
   refreshed: number;
   failed: boolean;
   written: readonly string[];
@@ -22,6 +24,15 @@ interface FinishedPassFacts {
   leftAsIs: string[];
   stoppedByPerson: boolean;
   note: RoundPassEntry["note"];
+}
+
+/** The sources the check found changed, each with the pages resting on it. */
+export function changedSourcesOf(
+  staleSources: readonly string[],
+  rows: readonly Pick<LibrarySourceRow, "path" | "reviewPages">[],
+): ChangedSource[] {
+  const pagesOf = new Map(rows.map((row) => [row.path, row.reviewPages ?? []] as const));
+  return staleSources.map((path) => ({ path, pages: [...(pagesOf.get(path) ?? [])] }));
 }
 
 /** A page the pass restored or removed is not one it wrote, so it is left out of `written`. */
@@ -50,6 +61,7 @@ export function buildFinishedPassEntry(facts: FinishedPassFacts): RoundPassEntry
     agentTurns: facts.agentTurns,
     summary: facts.round.kind === "ontology" && !facts.failed ? facts.answer ?? "" : "",
   };
+  if (facts.changedSources?.length) entry.changedSources = facts.changedSources;
   if (facts.undone.length > 0) entry.undone = facts.undone;
   if (facts.leftAsIs.length > 0) entry.leftAsIs = facts.leftAsIs;
   if (facts.stoppedByPerson) entry.note = "stopped";

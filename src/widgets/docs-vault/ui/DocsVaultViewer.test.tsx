@@ -132,7 +132,7 @@ describe("DocsVaultViewer", () => {
     const citation = await screen.findByRole("button", {
       name: "Open original source sources/storage.md · line 1",
     });
-    expect(citation).toHaveTextContent("storage.md · line 1");
+    expect(citation).toHaveTextContent(/^storage, line 1$/);
     expect(citation).toHaveAttribute("data-source-path", "sources/storage.md");
     expect(citation).toHaveAttribute("data-source-anchor", "l1");
 
@@ -147,8 +147,8 @@ describe("DocsVaultViewer", () => {
       onSourceNavigate,
     });
 
-    const citation = await screen.findByText("missing.md · line 1");
-    expect(citation.tagName).toBe("SPAN");
+    const citation = (await screen.findByText("missing, line 1")).closest("[data-citation-address]");
+    expect(citation?.tagName).toBe("SPAN");
     expect(citation).toHaveAttribute(
       "title",
       "Original source not in this folder: sources/missing.md",
@@ -162,8 +162,8 @@ describe("DocsVaultViewer", () => {
       onSourceNavigate: vi.fn(),
     });
 
-    const citation = await screen.findByText("storage.md · line 1");
-    expect(citation.tagName).toBe("SPAN");
+    const citation = (await screen.findByText("storage, line 1")).closest("[data-citation-address]");
+    expect(citation?.tagName).toBe("SPAN");
     expect(citation).toHaveAttribute(
       "title",
       "Source navigation is unavailable: sources/storage.md",
@@ -176,8 +176,8 @@ describe("DocsVaultViewer", () => {
       knownOriginalPaths: new Set(["sources/storage.md"]),
     });
 
-    const citation = await screen.findByText("storage.md · line 1");
-    expect(citation.tagName).toBe("SPAN");
+    const citation = (await screen.findByText("storage, line 1")).closest("[data-citation-address]");
+    expect(citation?.tagName).toBe("SPAN");
     expect(citation).toHaveAttribute(
       "title",
       "Source navigation is unavailable: sources/storage.md",
@@ -192,8 +192,8 @@ describe("DocsVaultViewer", () => {
       onSourceNavigate,
     });
 
-    const citation = await screen.findByText("private.md · line 1");
-    expect(citation.tagName).toBe("SPAN");
+    const citation = (await screen.findByText("private, line 1")).closest("[data-citation-address]");
+    expect(citation?.tagName).toBe("SPAN");
     expect(screen.queryByRole("button")).toBeNull();
     expect(onSourceNavigate).not.toHaveBeenCalled();
   });
@@ -214,35 +214,34 @@ describe("DocsVaultViewer", () => {
     expect(onSourceNavigate).toHaveBeenCalledWith("sources/설계.md", "l2");
   });
 
-  /*
-   * A compiled page's unlabelled citations read as places ("line 5"),
-   * not `src:sources/budget.md#l5` addresses.
-   */
-  it("says where an unlabelled citation points, in words, and names the file only when the header does not", async () => {
+  it("says where an unlabelled citation points, in words, and calls the page's own source the original", async () => {
     const onSourceNavigate = vi.fn();
     renderViewer(
       [
-        "- The budget is 120,000 USD [[src:sources/budget.md#l5]]",
+        "- The budget is 120,000 USD [[src:sources/budget.md#l5]] [[src:sources/budget.md#l6]]",
         "- Hosting was quoted separately [[src:sources/vendor-call-notes.txt#l3]]",
         "- The plan names the freeze [[src:sources/plan.md]]",
       ].join("\n"),
       {
+        doc: { ...doc, slug: "wiki/budget", frontmatter: { ...doc.frontmatter, sources: ["sources/plan.md", "sources/budget.md"] } },
         knownOriginalPaths: new Set(["sources/budget.md", "sources/vendor-call-notes.txt", "sources/plan.md"]),
         onSourceNavigate,
-        namedSourcePath: "sources/budget.md",
       },
     );
 
-    const named = await screen.findByRole("button", { name: "Open original source sources/budget.md · line 5" });
-    expect(named).toHaveTextContent(/^line 5$/);
+    const own = await screen.findByRole("button", { name: "Open original source sources/budget.md · line 5" });
+    expect(own).toHaveTextContent(/^original, line 5$/);
+    expect(own).toHaveAttribute("title", "sources/budget.md · line 5");
+    expect(own).toHaveAttribute("data-citation-address", "sources/budget.md#l5");
+    expect(screen.getByRole("button", { name: "Open original source sources/budget.md · line 6" })).toHaveTextContent(/^line 6$/);
     const other = screen.getByRole("button", { name: "Open original source sources/vendor-call-notes.txt · line 3" });
-    expect(other).toHaveTextContent(/^vendor-call-notes\.txt · line 3$/);
+    expect(other).toHaveTextContent(/^vendor call notes, line 3$/);
     // No anchor: the whole file is the place.
     const whole = screen.getByRole("button", { name: "Open original source sources/plan.md" });
-    expect(whole).toHaveTextContent(/^plan\.md$/);
+    expect(whole).toHaveTextContent(/^plan$/);
     expect(screen.queryByText(/src:/)).toBeNull();
 
-    fireEvent.click(named);
+    fireEvent.click(own);
     expect(onSourceNavigate).toHaveBeenCalledWith("sources/budget.md", "l5");
   });
 
@@ -473,7 +472,7 @@ describe("DocsVaultViewer in the Library reader", () => {
       doc: page, vaultSlugs: slugs, linkTargets: targets, knownOriginalPaths: new Set(["sources/a.md"]),
       onCitationPress: () => {}, onBodyPainted,
     });
-    await screen.findByText("A fact.", { exact: false });
+    await screen.findByText("fact.", { exact: false });
     expect(onBodyPainted.mock.lastCall?.[1]).toEqual(new Map([["sources/a.md", 1], ["sources/한.md", 1]]));
   });
 
@@ -542,30 +541,8 @@ describe("DocsVaultViewer in the Library reader", () => {
       { doc: page, vaultSlugs: titledSlugs, knownOriginalPaths: sources, onSourceNavigate: () => {} },
     );
     await screen.findByText(/Related/u);
-    expect(container.querySelector("[data-link-separator], [data-citation-run]")).toBeNull();
+    expect(container.querySelector("[data-link-separator]")).toBeNull();
     expect(container.querySelector("p")!.textContent).toBe("Related: wiki/settlement wiki/p1.");
-  });
-
-  it("lowers a citation, or a run of them, that ends a fact and names its file", async () => {
-    renderViewer(
-      "- One cited fact. [[src:sources/a.md#l2]]\n- Two cited. [[src:sources/a.md#l3]] [[src:sources/b.md#l1]]\n" +
-        "- Cited [[src:sources/b.md#l2]] in the middle.\n",
-      readerProps(),
-    );
-    const items = (await screen.findAllByRole("listitem"));
-    const runs = items.map((item) => item.querySelector("[data-citation-run]"));
-    expect(runs[0]!.querySelectorAll("button")).toHaveLength(1);
-    expect(runs[1]!.querySelectorAll("button")).toHaveLength(2);
-    expect(runs[2]).toBeNull();
-    expect(runs[0]!.className).toContain("block");
-    expect(items[0]!.textContent).toMatch(/^One cited fact\./u);
-  });
-
-  it("keeps a one-source page's short citations inline", async () => {
-    renderViewer("- One cited fact. [[src:sources/a.md#l2]]\n", readerProps({ namedSourcePath: "sources/a.md" }));
-    const item = await screen.findByRole("listitem");
-    expect(item.querySelector("[data-citation-run]")).toBeNull();
-    expect(item.querySelector("button")).not.toBeNull();
   });
 
   it("keeps the body's nodes when its parent renders again with the same inputs", async () => {

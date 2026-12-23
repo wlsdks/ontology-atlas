@@ -245,8 +245,8 @@ test.describe("the Library on its first day, with no agent", () => {
     await expect(page.getByTestId("library-source-sources/settlement-policy.md")).toHaveCount(0);
 
     const hit = page.getByTestId("library-source-hit-sources/fee-schedule.csv");
-    // Record 2, the first row that says it; the number comes from the reader.
-    await expect(hit).toContainText("record 2");
+    // Row 2, the first row that says it; the number comes from the reader.
+    await expect(hit).toContainText("row 2");
     await expect(hit).toContainText("card_domestic,KR,2.20,0,T+2");
     // The address it opens is on the control itself, not only in its handler.
     await expect(hit).toHaveAttribute("data-anchor", "r2");

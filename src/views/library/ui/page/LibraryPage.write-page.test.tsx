@@ -110,7 +110,7 @@ describe('writing a wiki page', () => {
     press(screen.getByRole('button', { name: 'Save as a new document' }));
     await waitFor(() => expect(bridge.text('wiki/old-refunds.md')).toBe(`${OLD}Mine.\n`));
     await waitFor(() => expect(screen.queryByTestId('editor-gone')).toBeNull());
-    expect(screen.getByTestId('docs-save-state')).toHaveTextContent('Saved');
+    expect(await screen.findByTestId('docs-save-state')).toHaveTextContent('Saved');
   });
 
   it('keeps the page a save made anew on screen until the folder lists it', async () => {

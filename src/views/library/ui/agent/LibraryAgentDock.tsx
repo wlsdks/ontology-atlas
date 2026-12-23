@@ -11,7 +11,7 @@ import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
-import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
 import type { LibraryRequestHost } from "../../lib/agent/use-leave-library-request";
@@ -25,6 +25,9 @@ type AcpChatPanelProps = ComponentProps<typeof AcpChatPanel>;
 
 /** Where focus goes back to when the opener itself is gone: the Library's own conversation door. */
 const LIBRARY_CONVERSATION_DOOR = '[data-testid="library-open-conversation"]';
+
+/** From `xl` the dock is a column beside the reader; narrower, it covers it. */
+const isDockColumn = () => typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 1280px)").matches;
 
 export interface LibraryAgentRuntime {
   id: string;
@@ -265,6 +268,17 @@ export function LibraryAgentDock({
     return () => document.removeEventListener("focusout", onFocusOut, true);
   }, [open]);
 
+  /* Below `xl` a source or page opened from the conversation would open behind it, so the dock steps aside. */
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!open || !frame) return;
+    const stepAside = () => {
+      if (!isDockColumn()) onClose();
+    };
+    frame.addEventListener(CHAT_OPENED_WIKI, stepAside);
+    return () => frame.removeEventListener(CHAT_OPENED_WIKI, stepAside);
+  }, [onClose, open]);
+
   /*
    * Below `xl` the dock covers the reader, so Escape anywhere puts it away. At `xl` it is a column:
    * Escape inside it puts it away, and elsewhere the key is the reader's. A composer holding a
@@ -273,8 +287,7 @@ export function LibraryAgentDock({
   useEscapeLayer({
     open,
     onEscape: (event) => {
-      const column = typeof window.matchMedia !== "function" || window.matchMedia("(min-width: 1280px)").matches;
-      if (column && !(event.target instanceof Node && frameRef.current?.contains(event.target))) return false;
+      if (isDockColumn() && !(event.target instanceof Node && frameRef.current?.contains(event.target))) return false;
       onClose();
       return true;
     },

@@ -16,7 +16,8 @@ Settings › Folder › Automations and from a run's doors, and no rail tile is 
 running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
-The installed app keeps Ontology and Documents in separate tabs. A lane with schedules is one
+The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki and no concept
+opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
 table panel, a run history under it and the three facts after that. Every schedule row has one
 height and never unfolds: the name with its state (Scheduled, Paused, Off on this Mac, Running),
 the cadence with the next run under it, the latest result with its one-sentence summary (cut to
@@ -44,14 +45,18 @@ keyboard focus on the row that opened it in an empty lane, else on the header ac
 **New automation** and Edit open one builder in place of the list, in the same column: three
 blocks joined left to right, **When → Do → Then**. When is On a schedule; Do is Check sources
 against the wiki, Import from a connected service, Recheck concepts whose code changed,
-Propose one ontology improvement or Check the map by fixed rules; Then is Leave it for review, Write wiki drafts or Mark concepts
-still accurate. Pressing a block shows, at the column's right inset, its settings (cadence,
+Propose one ontology improvement or Check the map by fixed rules; Then is List it in Run history
+(List it in Review after the map check, whose findings go there), Write wiki drafts or Mark
+concepts still accurate. A new automation takes its Do block's name, an import the service's.
+Folders carry the Wiki's words (Wiki pages, Sources), a path only beside a folder inside them.
+Saved answers are not offered, since the Wiki reviews them on their own and a run judges none; a
+stored automation that names them keeps them ticked and the builder says it has no page to check. Pressing a block shows, at the column's right inset, its settings (cadence,
 folders, service with scope and query and the folders an import writes into, concepts per run,
 focus) with **Change block**, or the slot's blocks to pick from; a Then block shows its slot's
 blocks at once. An import saved with several services names each one and lists the extra ones
 read-only, keeping them as saved. The tab picks only the
-default chain: Ontology starts on Propose one ontology improvement → Leave it for review, every
-six hours; Documents on Check sources → Leave it for review, every hour. Under the chain one
+default chain: Ontology starts on Propose one ontology improvement → List it in Run history, every
+six hours; Documents on Check sources → List it in Run history, every hour. Under the chain one
 sentence, **What will happen**, says the cadence, what a run reads and writes and what it never
 writes, with the agent-run cost under it; for a new source check it adds that saving starts a
 run at once, or at its next due time while another run holds the turn. Only six chains save,
@@ -83,7 +88,8 @@ commits. A link that names a schedule (`?round=<id>`) selects that schedule's ro
 
 A document schedule is a rule the Library keeps on its own while Atlas is open on this Mac:
 what to check, how often, and what it may write. **Pages still match their sources** hashes
-every cited source and runs the page check with no agent turn; when a page went stale it either
+every cited source and runs the page check with no agent turn. Limited to folders, it counts a
+page when the page, or a source it cites, is inside one. When a page went stale it either
 marks it or spends one agent turn redrafting only the stale sources, and the new page waits as
 a draft. **Documents from a service** is one agent turn per pass through one attached connector:
 re-read what the service sent, bring in what is new (capped), and redraft the pages that
@@ -101,7 +107,12 @@ a **Tool activity** button that opens the record in a centred dialog; a long his
 runs at a time with a button for the next ten. The Documents lane draws the ledger of passes on
 a time axis, newest first,
 with columns for time, schedule and result. A held pass is one quiet line; a pass that found a
-stale page, wrote, refused or failed is a card naming its pages, each a press into Wiki; a pass
+stale page, wrote, refused or failed is a card. A stale one leads with the cause: the changed
+source by name, then the pages resting on it, grouped by source when several changed. A page
+opens in the Wiki, a source in the Wiki's Sources. The newest run of a schedule also offers
+**Write again in Wiki**, which opens the Sources overview, where the agent request is. A run
+that found no page to judge says so instead of "No changes", and the run a save starts reads
+"first run after saving", not "run manually". A pass
 in flight stands at the top while it runs. Sleep gaps stay out until the person ticks the
 checkbox that counts them, which appears only when a gap was recorded. Before any document
 pass has run, or with only sleep gaps recorded, nothing is drawn: the schedule list already
@@ -204,7 +215,7 @@ exception above: a folder cannot hand this Mac a schedule that commits. Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
 
-The nightly map check is the chain Check the map by fixed rules → Leave it for review
+The nightly map check is the chain Check the map by fixed rules → List it in Review
 (`src/views/automations/ui/map-check/`). The tool that decides it is Rust's `run_map_check`: fixed
 rules over the concepts, their files and Git, with no agent, no AI and no document write. Picking the
 block on a new automation sets every day at 03:00 unless the cadence was already changed, and

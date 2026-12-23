@@ -1,5 +1,5 @@
 import { askForSummary, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { digest, wiki } from '@/tests/e2e/library/answers/library-question-desk-harness';
@@ -31,6 +31,14 @@ describe('Library question desk across a move inside the app', () => {
     await page.goTo('/en/library/?tab=wiki');
     expect(await screen.findByTestId('question-desk-input')).toHaveValue(QUESTION);
     expect(screen.queryByTestId('question-desk-file-report')).toBeNull();
+  });
+
+  it('searches inside the documents for a question typed where names are found', async () => {
+    await open();
+    fireEvent.change(await screen.findByTestId('library-search'), { target: { value: QUESTION } });
+    press(await screen.findByTestId('library-search-inside'));
+    expect(await screen.findByTestId('question-desk-results')).toBeInTheDocument();
+    expect(screen.getByTestId('question-desk-input')).toHaveValue(QUESTION);
   });
 
   it('returns to the page that was open', async () => {

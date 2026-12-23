@@ -16,6 +16,7 @@ use wiki_pages::{
     recorded_path,
 };
 
+use super::answers::{AnswerStanding, standings};
 use super::changes::Named;
 use super::page_checks::PageVerdict;
 use super::reader::LibraryReader;
@@ -34,6 +35,7 @@ pub struct LibraryPage {
     pub created_by: Option<Box<str>>,
     pub compiled_at: Option<Box<str>>,
     /// Its description, or its first paragraph.
+    /// Its description; a saved answer's is the line it opens with, once the page is read.
     pub summary: Arc<str>,
     pub tags: Vec<Arc<str>>,
     /// `_template.md`, `_log.md`: part of the folder, listed and judged nowhere.
@@ -42,13 +44,27 @@ pub struct LibraryPage {
     pub describes: Vec<Arc<str>>,
     /// What judging its text found; `null` while it is not read.
     pub verdict: Option<PageVerdict>,
-    /// The SHA-256 of a saved answer's text, which its next version records.
+    /// Where a saved answer stands among the answers to its question.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript", ts(optional))]
-    pub answer_hash: Option<Box<str>>,
+    pub answer: Option<Box<AnswerStanding>>,
     /// Of the version it was read from, whole milliseconds since 1970.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub mtime: i64,
+}
+
+impl LibraryPage {
+    /// Whether the folder's lists show it and its text is held to the contract as they stand:
+    /// neither furniture nor an answer another one replaced.
+    pub(super) fn is_listed(&self) -> bool {
+        !self.is_furniture && !self.is_replaced()
+    }
+
+    fn is_replaced(&self) -> bool {
+        self.answer
+            .as_ref()
+            .is_some_and(|answer| answer.replaced_by.is_some())
+    }
 }
 
 impl Named for LibraryPage {
@@ -62,7 +78,12 @@ impl Named for LibraryPage {
 pub(super) struct Citation {
     pub slug: Arc<str>,
     pub title: Arc<str>,
-    /// The hash it recorded of the source, in lower case.
+    /// The page is about this source: its `sources:` begins with it.
+    pub is_subject: bool,
+    /// A saved answer, which its own review revises.
+    pub is_answer: bool,
+    /// The hash it recorded of the source, in lower case; `unmeasured`, as a saved answer starts,
+    /// is none.
     pub hash: Option<Box<str>>,
     /// It read only part of the source.
     pub is_truncated: bool,
@@ -75,10 +96,16 @@ pub(super) struct Citation {
 pub(super) struct WikiNotes {
     /// Every page, in the folder's order; none is judged yet.
     pub pages: Vec<LibraryPage>,
-    /// Per source path.
+    /// Per source path, of every page but the answers another one replaced.
     pub citations: HashMap<Arc<str>, Vec<Citation>>,
     /// Sources a saved answer observed, which its comparison needs the hash of.
     pub observed: HashSet<Box<str>>,
+}
+
+/// Saved answers are revised through their own review, never by writing pages again.
+pub(super) fn is_answer(slug: &str) -> bool {
+    slug.strip_prefix(WIKI_DIR)
+        .is_some_and(|rest| rest.starts_with("/answers/"))
 }
 
 pub(super) fn is_wiki_page(note: &DocumentRow) -> bool {
@@ -102,6 +129,7 @@ impl WikiNotes {
         // Pages written in one run share one `compiled_at`.
         let mut days: HashMap<Box<str>, Option<i32>> = HashMap::new();
         let mut concepts = None;
+        let mut answers = Vec::new();
         for note in notes {
             observe(&note.frontmatter, &mut wiki.observed);
             if !is_wiki_page(note) {
@@ -125,10 +153,13 @@ impl WikiNotes {
                     .entry(recorded.clone())
                     .or_insert_with(|| reader.recorded_day(recorded))
             });
-            for path in &page.source_paths {
+            let is_answer = is_answer(&note.slug);
+            for (at, path) in page.source_paths.iter().enumerate() {
                 let citation = Citation {
                     slug: Arc::clone(&note.slug),
                     title: Arc::clone(&note.title),
+                    is_subject: at == 0,
+                    is_answer,
                     hash: hashes.get(&**path).cloned(),
                     is_truncated: truncated.contains(path),
                     compiled_day,
@@ -138,9 +169,36 @@ impl WikiNotes {
                     .or_default()
                     .push(citation);
             }
+            if is_answer {
+                answers.push((wiki.pages.len(), &**note));
+            }
             wiki.pages.push(page);
         }
+        wiki.place(&answers);
         wiki
+    }
+
+    /// Tells the current answers from those they replaced, each given as its place and its note.
+    fn place(&mut self, answers: &[(usize, &DocumentRow)]) {
+        let of_pages = answers
+            .iter()
+            .filter_map(|&(at, note)| Some((note, self.pages.get(at)?)));
+        let mut standings = standings(of_pages);
+        let mut replaced = HashSet::new();
+        for &(at, _) in answers {
+            let Some(page) = self.pages.get_mut(at) else {
+                continue;
+            };
+            page.answer = standings.remove(&page.slug).map(Box::new);
+            if page.is_replaced() {
+                replaced.insert(Arc::clone(&page.slug));
+            }
+        }
+        if !replaced.is_empty() {
+            for cited in self.citations.values_mut() {
+                cited.retain(|citation| !replaced.contains(&citation.slug));
+            }
+        }
     }
 }
 
@@ -171,7 +229,7 @@ fn page_of(note: &DocumentRow) -> LibraryPage {
         is_furniture: is_wiki_furniture_slug(&note.slug),
         describes: Vec::new(),
         verdict: None,
-        answer_hash: None,
+        answer: None,
         mtime: note.mtime,
     }
 }
@@ -197,6 +255,10 @@ fn paths_under(frontmatter: &Frontmatter, key: &str) -> Vec<Arc<str>> {
     }
 }
 
+fn is_sha256(hash: &str) -> bool {
+    hash.len() == SHA256_HEX_LENGTH && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
     let Some(Value::Map(hashes)) = frontmatter.get("source_hash") else {
         return HashMap::new();
@@ -206,7 +268,7 @@ fn recorded_hashes(frontmatter: &Frontmatter) -> HashMap<String, Box<str>> {
             return None;
         };
         let hash = trim(hash);
-        (!hash.is_empty()).then(|| (recorded_path(path), hash.to_lowercase().into()))
+        is_sha256(hash).then(|| (recorded_path(path), hash.to_lowercase().into()))
     });
     recorded.collect()
 }
@@ -217,8 +279,7 @@ fn observe(frontmatter: &Frontmatter, observed: &mut HashSet<Box<str>>) {
     };
     for (path, hash) in observations.iter() {
         if let Scalar::Text(hash) = hash
-            && hash.len() == SHA256_HEX_LENGTH
-            && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+            && is_sha256(hash)
         {
             observed.insert(path.as_str().into());
         }

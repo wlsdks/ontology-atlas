@@ -5,12 +5,14 @@
 //! apart from it, so no save waits for a page to be read. Hashes are measured elsewhere and told
 //! here with each question; a source whose hash decides something and is not told is `checking`.
 
+mod answers;
 mod changes;
 mod page_checks;
 mod pages;
 mod progress;
 mod reader;
 mod round_check;
+mod runs;
 mod sources;
 mod sources_table;
 mod wiki_column;
@@ -28,6 +30,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
+pub use answers::{AnswerHistoryProblem, AnswerStanding};
 pub use page_checks::{CitedPlace, CitingPage, PageVerdict};
 pub use pages::LibraryPage;
 pub use progress::{SourceProgress, SourceProgressPoint, SourceProgressUnit, SourcesByState};
@@ -45,11 +48,11 @@ pub use wiki_column::{
 };
 
 use page_checks::PageChecks;
-use pages::WikiNotes;
+use pages::{WikiNotes, is_answer};
+use runs::FinishedRuns;
 use sources::{Measurements, SourceRows, claims, source_rows};
 use wiki_column::{Doubts, HeldColumn};
 
-const ANSWERS: &str = "wiki/answers/";
 /// How many open folders keep their Library; the least lately asked is worked out again.
 const FOLDERS_KEPT: usize = 4;
 /// Paths to measure named in one answer; the rest are named once these are told.
@@ -235,6 +238,7 @@ struct Library {
     read_in: Option<(Vec<ZoneOffset>, String)>,
     measured: Measurements,
     checks: PageChecks,
+    runs: FinishedRuns,
     wiki: Option<WikiNotes>,
     sources: Option<SourceRows>,
     /// The pages with their verdicts.
@@ -250,6 +254,7 @@ struct Parts<'a> {
     held: &'a HeldNotes,
     wiki: &'a WikiNotes,
     measured: &'a Measurements,
+    runs: &'a FinishedRuns,
     sources: &'a SourceRows,
     pages: &'a [Arc<LibraryPage>],
 }
@@ -369,14 +374,16 @@ impl Library {
     fn parts(&mut self, reader: &LibraryReader) -> Option<Parts<'_>> {
         let held = self.held.as_ref()?;
         let checks = &mut self.checks;
+        let runs = &mut self.runs;
         let wiki = self.wiki.get_or_insert_with(|| {
+            runs.follow(&held.root, &held.notes);
             let wiki = WikiNotes::of(&held.notes, reader);
             checks.keep_only(&wiki.pages);
             wiki
         });
-        let sources = self
-            .sources
-            .get_or_insert_with(|| source_rows(&held.files, wiki, &self.measured, reader.names()));
+        let sources = self.sources.get_or_insert_with(|| {
+            source_rows(&held.files, wiki, &self.measured, runs, reader.names())
+        });
         let pages = self.pages.get_or_insert_with(|| {
             let mut pages = wiki.pages.clone();
             checks.judge(&mut pages, &held.notes, &held.files);
@@ -386,6 +393,7 @@ impl Library {
             held,
             wiki,
             measured: &self.measured,
+            runs,
             sources,
             pages,
         })
@@ -440,7 +448,7 @@ impl Library {
             .sources
             .as_ref()
             .map_or(&[][..], |rows| &rows.unmeasured);
-        let written_up = pages.iter().filter(|page| !page.slug.starts_with(ANSWERS));
+        let written_up = pages.iter().filter(|page| !is_answer(&page.slug));
         let names = reader.names();
         self.answers = self.answers.wrapping_add(1);
         let reply = LibraryRows {
@@ -498,7 +506,7 @@ impl Library {
             };
         };
         let files = &parts.held.files;
-        let rows = source_rows(files, parts.wiki, &fresh, reader.names()).rows;
+        let rows = source_rows(files, parts.wiki, &fresh, parts.runs, reader.names()).rows;
         let check = scope.map(|scope| round_check::round_check(&rows, &parts.wiki.pages, scope));
         let mut wanted: HashSet<&str> = wanted.iter().map(String::as_str).collect();
         wanted.extend(
@@ -514,7 +522,7 @@ impl Library {
         let pages = parts
             .pages
             .iter()
-            .filter(|page| needs_pages && !page.is_furniture);
+            .filter(|page| needs_pages && page.is_listed());
         LibraryReply::Round {
             sources: sources.cloned().collect(),
             pages: pages.cloned().collect(),

@@ -726,8 +726,8 @@ export function AcpChatPanelBody({
   const jumpShown = transcriptFollow.jumpVisible && !presentationVisible;
   const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
-  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
-    useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
+  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds } =
+    useTranscriptModel({ events, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
   const tail = turnTailOf({
     busy,
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
@@ -838,9 +838,11 @@ export function AcpChatPanelBody({
           silent={turnSilent}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}
+          stoppedToolIds={stoppedToolIds}
           thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
+          keepPlace={transcriptFollow.keepPlace}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
@@ -932,7 +934,7 @@ export function AcpChatPanelBody({
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
-      <div className="shrink-0 empty:hidden">
+      <div className="flex max-h-2/5 shrink-0 flex-col empty:hidden">
         <ChangedThisConversation rootPath={vaultRoot} conversationId={sessionId} turnRunning={busy} />
       </div>
 

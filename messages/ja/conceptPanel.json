@@ -6,6 +6,7 @@
     "describe": "説明を編集",
     "describeLabel": "一段落の説明",
     "save": "保存",
+    "saving": "保存中…",
     "cancel": "キャンセル",
     "delete": "削除",
     "deleteTitle": "「{title}」を削除しますか？",

@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DRAWN_CHARS, DRAWN_LINES } from "@/shared/lib/library/drawn-part";
 import type { SourcePassage, SourceUnit } from "@/shared/lib/library/source-text-client";
+import { CitationPopover, type CitationPopoverHandle } from "@/shared/ui/citation/citation-popover";
 import type { CitedPlace } from "@/shared/lib/open-vault/library-protocol";
 
 import en from "../../../../../messages/en.json";
 import { lineCount, sourceLines } from "../../model/sources/source-lines";
-import { WikiCitationPopover, type WikiCitationPopoverHandle } from "../wiki/WikiCitationPopover";
 import { SourceText } from "./SourceText";
 
 const client = vi.hoisted(() => ({ readSourcePassage: vi.fn() }));
@@ -79,8 +79,8 @@ it("keeps a citation's popover short when the lines beside the cited one have no
     sha256: "x", format: "text", stopped: false, state: "resolved", candidates: [],
     before: [unit("l1", ENDLESS)], cited: [unit("l2", "The cited line.")], after: [unit("l3", ENDLESS)],
   } as unknown as SourcePassage);
-  const popover = createRef<WikiCitationPopoverHandle>();
-  show(<WikiCitationPopover ref={popover} rootPath="/vault" recordedHash={() => null} listedBytes={new Map()} canReveal={false} onOpenSource={() => {}} onReveal={() => {}} t={((key: string) => key) as never} />);
+  const popover = createRef<CitationPopoverHandle>();
+  show(<CitationPopover ref={popover} rootPath="/vault" listedBytes={new Map()} onOpenSource={() => {}} t={((key: string) => key) as never} />);
   const button = document.body.appendChild(document.createElement("button"));
   await act(async () => popover.current!.open({ path: "sources/log.txt", rawPath: "sources/log.txt", anchor: "l2" }, button));
   const panel = await screen.findByTestId("wiki-citation-popover");

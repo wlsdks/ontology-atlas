@@ -275,19 +275,15 @@ export async function settle() {
 }
 
 /**
- * Asks the question desk and has the agent summarise what it found. A question asked before every page
- * was read is outdated once they are: the desk says to search again, and a person does.
+ * Asks the question desk and has the agent summarise what it found. Summarize takes a press once the
+ * answer it stands under is of the folder as it is now; the desk searches again by itself until then.
  */
 export async function askForSummary(question: string) {
   fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: question } });
-  const search = () => screen.getByTestId<HTMLButtonElement>('question-desk-search');
-  press(search());
-  press(await waitFor(() => {
-    const summarize = screen.getByTestId<HTMLButtonElement>('question-desk-summarize');
-    if (!summarize.disabled) return summarize;
-    if (screen.queryByText(enMessages.library.questionDesk.outdated) && !search().disabled) press(search());
-    throw new Error('the desk has no current answer to summarise yet');
-  }));
+  press(screen.getByTestId('question-desk-search'));
+  const summarize = await screen.findByTestId('question-desk-summarize');
+  await waitFor(() => expect(summarize).toBeEnabled());
+  press(summarize);
 }
 
 /** Waits until `command` was sent `count` times. */

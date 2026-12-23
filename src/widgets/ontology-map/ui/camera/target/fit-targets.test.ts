@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { LABEL_OFFSET } from "../../../render/labels";
 import { worldToScreen } from "../topology-camera-math";
-import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, domeFitFreeHalfSize, fitWorldTarget } from "./fit-targets";
+import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, domeFitFreeHalfSize, fitWorldTarget, pathCameraTarget } from "./fit-targets";
 
 const OVERVIEW_LABEL_BOTTOM_ALLOWANCE = Math.max(...Object.values(LABEL_OFFSET)) + 4;
 
@@ -222,4 +222,23 @@ describe("overview fit options (Flat dial)", () => {
         expect(computeOverviewFitScale(huge, 1000, 1000, tokens, undefined, { scaleFloor: 0.002 })).toBeCloseTo(1000 / 80000, 9);
         expect(computeOverviewCameraTarget(huge, 1000, 1000, tokens, undefined, { scaleFloor: 0.002 }).tscale).toBeCloseTo((1000 / 80000) * 0.95, 9);
     });
+});
+
+describe("pathCameraTarget", () => {
+  const tokens = { cameraScaleMax: 2.6, cameraScaleMin: 0.24, cameraSmallGraphScaleMax: 1.3, safeInsetLeft: 376, safeInsetRight: 112, safeInsetTop: 148, safeInsetBottom: 96 };
+  const [width, height] = [1448, 900];
+
+  it("stands a long path whole in the free map, with room for a name past each end", () => {
+    const bounds = { minX: -700, maxX: 900, minY: -100, maxY: 300 };
+    const target = pathCameraTarget(bounds, width, height, tokens, 0.4, 1.8);
+    const at = (x: number, y: number) => worldToScreen({ x: { value: target.tx, velocity: 0 }, y: { value: target.ty, velocity: 0 }, scale: { value: target.tscale, velocity: 0 } }, width, height, x, y);
+    const [start, end] = [at(bounds.minX, bounds.minY), at(bounds.maxX, bounds.maxY)];
+    expect(start.x).toBeGreaterThanOrEqual(tokens.safeInsetLeft + 60);
+    expect(end.x).toBeLessThanOrEqual(width - tokens.safeInsetRight - 60);
+    expect(target.tscale).toBeGreaterThan(0.4);
+  });
+
+  it("goes no nearer two neighbours than a selection does", () => {
+    expect(pathCameraTarget({ minX: 0, maxX: 20, minY: 0, maxY: 20 }, width, height, tokens, 0.4, 1.8).tscale).toBeCloseTo(0.72);
+  });
 });

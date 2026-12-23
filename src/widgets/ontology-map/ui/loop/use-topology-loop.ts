@@ -35,7 +35,7 @@ import { useTopologyWorldLifecycle } from "../world/lifecycle/use-topology-world
 import {
   useCallback,
   useEffect,
-  useRef,
+  useMemo, useRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject
 } from "react";
@@ -57,6 +57,7 @@ import { useLensMarks } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
+import { useBorrowedCamera } from "../camera/use-borrowed-camera";
 import {
   useTopologyViewportLifecycle
 } from "../camera/use-topology-viewport-lifecycle";
@@ -76,7 +77,7 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
     nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
-    fitViewToken, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
+    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
@@ -173,14 +174,12 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChange,
   });
   const {
-    cameraRef, cameraTargetRef, constellationCameraRef,
-    previousConstellationFocusIdRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
+    cameraRef, cameraTargetRef, userDrivenCameraRef, cameraGestureRevisionRef, cameraTweenRef, zoomEaseRef,
     dampingRef, cameraAngularFreqRef, overviewScaleRef, hasInitializedRef, fittedDataSourceKeyRef,
     drawnFarTRef, drawnPanBoundsRef, initialFitTokensRef, lastProcessedSpotlightFitTokenRef, pendingSpotlightFitRef,
     runSpotlightFitRef, reframeViewportRef, viewportCameraTrackedRef, initialRelayoutTokenRef, panelInsetsRef,
     overviewFitRef, selectionCameraRef,
   } = useTopologyCameraState({
-    constellationFocusId,
     relayoutToken,
     fitViewToken,
     overviewFit,
@@ -195,7 +194,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onHoverEdge,
     selectedEdge,
   });
+  const onSideInsetsChangeRef = useRef<(() => void) | null>(null);
   const { cameraTokens, domeFitTarget, beginCameraTween } = useTopologyCameraPolicy({
+    onSideInsetsChangeRef,
     canvasRef,
     panelInsetsRef,
     reducedMotionRef,
@@ -318,6 +319,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     cameraAngularFreqRef,
     beginCameraTween,
     domeRuntimeRef,
+    mapLensKindRef,
   });
   useTopologyTrailInputs({
     panelEmphasisNodeIdRef,
@@ -465,10 +467,43 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onGrowthReplayingChangeRef,
     canvasRef,
   });
+  const pathKey = useMemo(() => (mapLensKind === "path" && spotlightIds?.size ? [...spotlightIds].join("\n") : null), [mapLensKind, spotlightIds]);
+  const { letGo: letBorrowedPlaceGo } = useBorrowedCamera({
+    mapLensKind,
+    constellationFocusId,
+    lensOpen,
+    focusedSlug,
+    inspecting: `${detailPanelVisible} ${selectedEdge ? `${selectedEdge.sourceId} ${selectedEdge.targetId}` : ""}`,
+    onSideInsetsChangeRef,
+    dataSourceKey,
+    relayoutToken,
+    fitViewToken,
+    roomFitToken,
+    indexExpanded,
+    initialFitTokensRef,
+    runOverviewFit,
+    runSpotlightFitRef,
+    beginCameraTween,
+    cameraTokens,
+    cameraTargetRef,
+    userDrivenCameraRef,
+    cameraGestureRevisionRef,
+    dampingRef,
+    cameraAngularFreqRef,
+    lastActiveMsRef,
+    focusLeashPxRef,
+    selectionCameraRef,
+    domeRuntimeRef,
+    realmTransitionRef,
+    worldRef,
+    viewportRef,
+    overviewFitRef,
+    expandedParentsRef,
+    clusteredIdsRef,
+  });
   useLensMarks({ lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     lensFitIdsRef,
-    runOverviewFit,
     worldRef,
     viewportRef,
     canvasRef,
@@ -490,20 +525,14 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
         clusteredIdsRef,
     cameraTokens,
     overviewScaleRef,
-    initialFitTokensRef,
-    relayoutToken,
-    fitViewToken,
     mapLensKindRef,
-    mapLensKind,
+    pathKey,
     constellationFocusId,
-    constellationCameraRef,
-    dataSourceKey,
     cameraTweenRef,
     cameraRef,
     spotlightFitToken,
     lastProcessedSpotlightFitTokenRef,
     pendingSpotlightFitRef,
-    previousConstellationFocusIdRef,
     focusedSlugRef,
     selectedEdgeRef,
     domeFocusPendingRef,
@@ -946,6 +975,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     lastActiveMsRef,
     onWalkDeadEnd,
     runOverviewFit,
+    letBorrowedPlaceGo,
     beginCameraTween,
     flyToNode,
   });

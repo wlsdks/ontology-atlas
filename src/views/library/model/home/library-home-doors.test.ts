@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { RetainedAnswerHead } from "@/features/library";
+import type { RetainedAnswer } from "@/features/library";
 
 import { libraryHomeDoors } from "./library-home-doors";
 
@@ -9,9 +9,9 @@ type Strip = Parameters<typeof libraryHomeDoors>[0];
 const t = ((key: string, values?: Record<string, unknown>) =>
   values ? `${key}(${JSON.stringify(values)})` : key) as unknown as Strip["t"];
 
-const answer = (slug: string, title: string) => ({ slug, title }) as RetainedAnswerHead;
+const answer = (slug: string, title: string) => ({ slug, title }) as RetainedAnswer;
 
-function questionsDoor(retainedAnswers: readonly RetainedAnswerHead[]) {
+function questionsDoor(retainedAnswers: readonly RetainedAnswer[]) {
   const choose = vi.fn();
   const doors = libraryHomeDoors({ t, homeSurface: null, setHomeSurface: vi.fn(), choose, retainedAnswers });
   return { door: doors.find((door) => door.id === "questions")!, choose };

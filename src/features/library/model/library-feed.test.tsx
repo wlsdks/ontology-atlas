@@ -7,12 +7,13 @@ import { LibraryFeed, SOURCE_HASH_CHUNK, SOURCE_HASH_TELL_MS, type LibraryLook }
 const pathOf = (at: number) => `sources/s${at}.md`;
 const textOf = (at: number) => `Source ${at}.\n`;
 
-/** `count` sources, every one cited with its hash by one page, so each has to be measured. */
+/** `count` sources, every one cited with its hash by one page a finished run wrote, so each has to be measured. */
 function citedSources(count: number): Record<string, string> {
   const all = Array.from({ length: count }, (_, at) => at);
   return {
     ...Object.fromEntries(all.map((at) => [pathOf(at), textOf(at)])),
     'wiki/all.md': ['---', 'title: All', 'sources:', ...all.map((at) => `  - ${pathOf(at)}`), 'source_hash:', ...all.map((at) => `  ${pathOf(at)}: ${sha256Of(textOf(at))}`), '---', ''].join('\n'),
+    'wiki/_log.md': `# Wiki log\n\n## [2026-11-19T01:00:00Z] compile | ${all.map(pathOf).join(', ')} → all (new) | agent:claude\n`,
   };
 }
 

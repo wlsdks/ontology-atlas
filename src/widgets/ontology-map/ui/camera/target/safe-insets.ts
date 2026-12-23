@@ -22,6 +22,22 @@ export type SafeInsetTokens = Partial<
 export const MAX_FIT_CHROME_SHARE = 0.5;
 
 /**
+ * The share of the width beside the panels that side air may take. The air is fixed pixels made for a
+ * wide window: beside the chat at 1040 it took 40 % of the free map and left the overview a stamp
+ * with its names over each other. Every canvas from 928 px, the chat's at 1512, stays under it.
+ */
+export const MAX_SIDE_AIR_SHARE = 0.23;
+
+/** The side insets with their air inside `MAX_SIDE_AIR_SHARE` of the free width, cut equally so the drawing stays centred. */
+function clampSideAir(lo: number, hi: number, extent: number, floorLo: number, floorHi: number): { lo: number; hi: number } {
+  const free = extent - floorLo - floorHi;
+  const over = lo + hi - floorLo - floorHi - free * MAX_SIDE_AIR_SHARE;
+  if (free <= 0 || over <= 0) return { lo, hi };
+  const cutLo = Math.min(Math.max(0, lo - floorLo), Math.max(over / 2, over - Math.max(0, hi - floorHi)));
+  return { lo: lo - cutLo, hi: hi - Math.min(over - cutLo, Math.max(0, hi - floorHi)) };
+}
+
+/**
  * How the two insets of one axis give way past the ceiling. `equal`: side lanes cut by the same
  * pixels, keeping the drawing centred.
  * `proportional`: top and bottom bands, which have no shared air to centre.
@@ -120,10 +136,15 @@ export function readSafeInsets(
   };
   // The chrome may not eat the map (`MAX_FIT_CHROME_SHARE`). Callers without a
   // viewport — the pan leash — keep the raw numbers.
+  // Only a measured canvas tells the panels from the air beside them.
+  const measured = tokens.obstacleInsetLeft !== undefined && tokens.obstacleInsetRight !== undefined;
+  const aired = measured && viewportWidth !== undefined
+    ? clampSideAir(raw.left, raw.right, viewportWidth, tokens.obstacleInsetLeft!, tokens.obstacleInsetRight!)
+    : { lo: raw.left, hi: raw.right };
   const x =
     viewportWidth === undefined
-      ? { lo: raw.left, hi: raw.right }
-      : clampFitInsets(raw.left, raw.right, viewportWidth, tokens.obstacleInsetLeft ?? 0, tokens.obstacleInsetRight ?? 0, "equal");
+      ? aired
+      : clampFitInsets(aired.lo, aired.hi, viewportWidth, tokens.obstacleInsetLeft ?? 0, tokens.obstacleInsetRight ?? 0, "equal");
   const y =
     viewportHeight === undefined ? { lo: raw.top, hi: raw.bottom } : clampFitInsets(raw.top, raw.bottom, viewportHeight);
   return { left: x.lo, right: x.hi, top: y.lo, bottom: y.hi };

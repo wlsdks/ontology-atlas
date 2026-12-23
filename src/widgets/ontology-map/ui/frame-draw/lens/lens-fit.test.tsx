@@ -120,7 +120,6 @@ function navigation(canvasRef: { current: HTMLCanvasElement | null }) {
     ];
     const bounds = { minX: -4_000, minY: 0, maxX: 300, maxY: 40 };
     return {
-      runOverviewFit: vi.fn(),
       worldRef: ref({ nodes, nodeById: new Map(nodes.map((n) => [n.id, n])), bounds, spineBounds: bounds } as unknown as TopologyWorld),
       viewportRef: ref({ width: 1200, height: 800, dpr: 1 }),
       hasInitializedRef: ref(true),
@@ -142,19 +141,14 @@ function navigation(canvasRef: { current: HTMLCanvasElement | null }) {
       clusteredIdsRef: ref(new Set()),
       cameraTokens: <T,>(value: T) => value,
       overviewScaleRef: ref(1),
-      initialFitTokensRef: ref({ relayout: 0, fitView: 0 }),
-      relayoutToken: 0,
-      fitViewToken: 0,
       mapLensKindRef: ref("recent"),
+      pathKey: null,
       constellationFocusId: null,
-      constellationCameraRef: ref(null),
-      dataSourceKey: null,
       cameraTweenRef: ref(null),
       cameraRef: ref(null),
       spotlightFitToken: 0,
       lastProcessedSpotlightFitTokenRef: ref(0),
       pendingSpotlightFitRef: ref(false),
-      previousConstellationFocusIdRef: ref(null),
       focusedSlugRef: ref(null),
       selectedEdgeRef: ref(null),
       domeFocusPendingRef: ref(null),

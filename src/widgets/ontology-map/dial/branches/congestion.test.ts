@@ -94,7 +94,7 @@ function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOption
     attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: options.zoom ?? 1, viewportWidth: options.width, viewportHeight: height, freeRect: free,
     nodeScreen, toScreen, appearOf: () => 1, measureText: measure, elementLabel: (id) => labelOf.get(id) ?? null,
-    focusedNodeId: focusId, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null,
+    focusedNodeId: focusId, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null,
     hubLines: options.pose ? ["Evidence not measured"] : undefined, reducedMotion: true,
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: options.width, viewportHeight: height, toScreen }, free, attention, TOKENS),
   }, marks);

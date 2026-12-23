@@ -591,7 +591,7 @@ test.describe('a question answered where it is read', () => {
       await expect(turnLine(page)).toBeVisible();
     };
     await send(page, opened, LONG);
-    await seeIt("Record a person's answer");
+    await seeIt(LONG.typed);
     await finish(page, opened, LONG);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
     await seeIt(`Edit a concept · ${LONG.slug}`);

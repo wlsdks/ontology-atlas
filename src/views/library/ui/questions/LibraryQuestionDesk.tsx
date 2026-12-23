@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Search } from 'lucide-react';
 
 import { MeaningDeskLine, MeaningOffer, useVectorSearch } from '@/features/vault-vectors';
-import type { VaultDoc, LibrarySourceRow } from '@/entities/docs-vault';
+import { isWikiPage, type VaultDoc, type LibrarySourceRow } from '@/entities/docs-vault';
 import {
   buildQuestionDeskReportBrief,
   countDeskReadablePages,
@@ -77,6 +77,7 @@ const RESULTS = { slot: 'results' } as const;
 
 export function LibraryQuestionDesk({
   docs,
+  markdownFiles,
   pageFacts,
   sources,
   hashes,
@@ -97,7 +98,10 @@ export function LibraryQuestionDesk({
   onShowSources,
   workActivity = null,
 }: {
+  /** The notes a question may find: a replaced answer is not among them. */
   docs: readonly VaultDoc[];
+  /** Every Markdown file of the folder, which search by meaning reads. */
+  markdownFiles: number;
   pageFacts: ReadonlyMap<string, LibraryPageFacts>;
   sources: readonly LibrarySourceRow[];
   hashes: ReadonlyMap<string, string>;
@@ -132,7 +136,7 @@ export function LibraryQuestionDesk({
   // Goes on from the kept search, so its report still names the rows it answered.
   const searchId = useRef(result?.searchId ?? 0);
   const jev = useDeskJev({ pageFacts, sources, hashes, vaultRoot, vaultScope });
-  const meaningSearch = useVectorSearch(vaultRoot, docs.length, visible);
+  const meaningSearch = useVectorSearch(vaultRoot, markdownFiles, visible);
   const revisionState = useOpenVaultRevisionState(useOntologyInsight().insight);
   const revisionNow = useLatestRef(revisionState);
   const revisionArrived = useRef<(() => void) | null>(null);
@@ -143,12 +147,15 @@ export function LibraryQuestionDesk({
   useEffect(() => () => { searchId.current += 1; }, []);
 
   // Both read every page and source: worked out when the listing changes, not on each render.
+  const pageTitles = useMemo(() => new Map(docs.filter(isWikiPage).map((doc) => [doc.slug.normalize('NFC'), doc.title])), [docs]);
   const listingVersion = useMemo(() => questionDeskListingVersion(docs, sources), [docs, sources]);
   const readablePages = useMemo(() => countDeskReadablePages(docs, pageFacts), [docs, pageFacts]);
   const listedSources = useMemo(() => new Set(sources.map((source) => source.path)), [sources]);
   const fresh = result !== null && result.listingVersion === listingVersion
     && result.readPages === readablePages;
   const outdated = result !== null && !fresh;
+  /* The search that is on its way replaces these rows, so nothing asks for a press meanwhile. */
+  const needsPress = outdated && (question.trim() !== result.question || failed);
   const slot = useDeskSwap(result ? RESULTS : ENTRY, reducedMotion);
 
   /*
@@ -270,6 +277,21 @@ export function LibraryQuestionDesk({
     void afterMeaningJob().then(() => askAgainWithMeaning.current(wordsOnlySearchId));
   }, [afterMeaningJob, askAgainWithMeaning, meaningSearchable, wordsOnlySearchId]);
 
+  /*
+   * A folder that moved under the list is asked the same question once more, the rows staying until
+   * the new ones are here. An edited field is left for the person, and a report keeps the rows it
+   * was written from; each has its own line above.
+   */
+  const askedAgainFor = useRef('');
+  useEffect(() => {
+    if (!visible || !outdated || question.trim() !== result.question) return;
+    if (reading || turnRunning || jev.sending || report?.searchId === result.searchId) return;
+    const folderNow = `${listingVersion}\n${readablePages}`;
+    if (askedAgainFor.current === folderNow) return;
+    askedAgainFor.current = folderNow;
+    void search(true);
+  });
+
   const citationState = (claim: DeskClaim, citation: DeskCitation): CitationState => {
     if (!listedSources.has(citation.path)) return 'missing';
     const recorded = claim.recordedHashes[citation.path];
@@ -314,6 +336,16 @@ export function LibraryQuestionDesk({
     && report.question === result.question && report.listingVersion === result.listingVersion
     && report.vaultScope === vaultScope
     ? report : null;
+  /* A question typed in the index's name field stands in this one already; it is searched as if pressed here. */
+  const [askedOutside, setAskedOutside] = useKeptDeskState<string | null>(vaultScope, 'askedOutside', null);
+  const searchAskedOutside = useLatestRef((asked: string) => {
+    setAskedOutside(null);
+    if (question === asked) void search();
+  });
+  const canSearchNow = visible && !reading && !jev.sending;
+  useEffect(() => {
+    if (askedOutside !== null && canSearchNow) searchAskedOutside.current(askedOutside);
+  }, [askedOutside, canSearchNow, searchAskedOutside]);
   const hasLocalMatches = Boolean(result && result.leads.length > 0);
   const reportAction = result && vaultRoot !== null && agentReady ? <Button size="sm" variant="primary"
     disabled={turnRunning || reading || outdated} onClick={() => {
@@ -348,11 +380,11 @@ export function LibraryQuestionDesk({
   </p> : null;
 
   const results = result && visible ? <>
-    {outdated || (report && !activeReport) ? <p role="status" className="mb-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{report ? t('report.outdated') : t('outdated')}</p> : null}
+    {needsPress || (report && !activeReport) ? <p role="status" className="mb-3 text-label leading-label text-[color:var(--color-text-tertiary)]">{report ? t('report.outdated') : t('outdated')}</p> : null}
     {activeReport ? <div className="mb-10">
       <DeskReport report={activeReport} coverageCompact={coverageCompact}
         coverageInfo={<DeskCoverageInfo lines={[coverage, partialMeaning ?? '', limitFacts(true), limitsMethod].filter(Boolean)} testId="question-desk-report-coverage-info" />}
-        sources={sources} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
+        vaultRoot={vaultRoot} sources={sources} pageTitles={pageTitles} onOpenPage={onOpenWiki} dockOpen={dockOpen} reducedMotion={reducedMotion} onOpenSource={onOpenSource}
         onFileReport={onFileReport} filingReport={filingReport} fileReportNote={fileReportNote} />
     </div> : null}
     <div data-testid="question-desk-results">
@@ -392,7 +424,7 @@ export function LibraryQuestionDesk({
             {/* Pressing keeps focus in the field, so asking again goes on from the keyboard. */}
             <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" busy={reading} busyLabel={t('reading', { read: readCount })} disabled={!question.trim() || jev.sending} data-testid="question-desk-search">{t('search')}</Button>
           </div>
-          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={docs.length} offers={!isNoMatch} />
+          <MeaningDeskLine rootPath={vaultRoot} markdownFiles={markdownFiles} offers={!isNoMatch} />
           {failed ? <p role="alert" data-testid="question-desk-failed" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}
         </form>
         {workActivity ? <div className="mt-3">{workActivity}</div> : null}

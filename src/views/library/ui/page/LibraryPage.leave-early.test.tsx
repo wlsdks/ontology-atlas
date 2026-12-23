@@ -526,7 +526,7 @@ describe('typed words that were not sent', () => {
 });
 
 describe('the sources a press named', () => {
-  const beingWritten = () => screen.queryByText(en.library.sourcesHome.panel.leadRunning);
+  const beingWritten = () => screen.queryByTestId('library-progress-writing');
   const waitAgain = async () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
     await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));

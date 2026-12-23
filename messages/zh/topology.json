@@ -340,7 +340,6 @@
     "heading": "访问记录",
     "hint": "按顺序列出你在地图上打开过的概念，按下即可返回。",
     "currentLabel": "当前位置",
-    "justNowLabel": "刚刚",
     "stepsAgoLabel": "{count} 个之前",
     "rowAriaLabel": "前往 {title}",
     "stepUnrelated": "无直接关联",

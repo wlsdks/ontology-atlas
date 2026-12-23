@@ -8,12 +8,13 @@ const UNCITED: WikiShapeFinding = {
   line: 19,
 };
 
-const build = (locale: "ko" | "en", findings: readonly WikiShapeFinding[] = [UNCITED]) =>
+const build = (locale: "ko" | "en", findings: readonly WikiShapeFinding[] = [UNCITED], hasTemplate = true) =>
   buildWikiShapeFixBrief({
     page: "wiki/merchant-onboarding",
     findings,
     locale,
     vaultRoot: "/Users/probe/Ontology Atlas/payments",
+    hasTemplate,
   });
 
 describe("buildWikiShapeFixBrief — a citation is found, never minted", () => {
@@ -78,5 +79,11 @@ describe("buildWikiShapeFixBrief — page bytes in the findings block are data",
 describe("buildWikiShapeFixBrief — the template is restored, not re-invented", () => {
   it.each(["ko", "en"] as const)("%s points at the folder's own template file", (locale) => {
     expect(build(locale)).toContain("wiki/_template.md");
+  });
+
+  it.each(["ko", "en"] as const)("%s names the sections, not a file, where the folder has no template", (locale) => {
+    const brief = build(locale, [UNCITED], false);
+    expect(brief).not.toContain("_template");
+    expect(brief).toContain("`## Summary`, `## Facts`, `## Decisions`, `## Open questions`, `## Not in sources`");
   });
 });

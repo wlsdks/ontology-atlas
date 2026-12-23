@@ -162,7 +162,7 @@ test('an Undo takes the mark of a change back, and says nothing of an outside ed
   await expect.poll(async () => (await marks(page)).discs['capability:billing-2']?.rim).toBe(TEAL);
   await expect(legend(page, 'agentChanged')).toBeVisible();
 
-  await page.getByTestId('agent-undo-group-button').click();
+  await page.getByTestId('agent-undo-request-button').click();
   await expect.poll(async () => (await marks(page)).discs['capability:billing-2']).toBeUndefined();
   await expect(legend(page, 'agentChanged')).toHaveCount(0);
   await turn.harness.writeFiles(page, { 'capabilities/orders-9.md': `${files['capabilities/orders-9.md']}\nBy hand.\n` });
@@ -202,7 +202,7 @@ for (const undoRefused of [false, true]) {
     await turn.harness.answer(page, 'Done.');
     await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
     // The changes are listed once the turn's record closed; a turn without undo closes as it gets ready.
-    if (!undoRefused) await expect(page.getByTestId('agent-undo-group-button')).toBeVisible();
+    if (!undoRefused) await expect(page.getByTestId('agent-undo-request-button')).toBeVisible();
     await turn.harness.writeFiles(page, { 'capabilities/orders-9.md': `${files['capabilities/orders-9.md']}\nBy hand.\n` });
     await expect.poll(async () => (await told()).join()).toContain('orders step 9');
     expect((await told()).join()).not.toContain('billing');

@@ -24,13 +24,23 @@ describe("the Wiki reader's facts", () => {
   ];
 
   it("names every document from the listing, a concept as the map names it in the locale", () => {
-    const targets = readerLinkTargets(docs, "ko");
+    const targets = readerLinkTargets(docs, "ko", () => false, String);
     expect(targets.get("wiki/settlement")).toEqual({ title: "Settlement check", kind: null });
     expect(targets.get("capabilities/refunds")).toEqual({ title: "환불", kind: "capability" });
   });
 
+  it("says of an answer that another has replaced that it is the earlier one", () => {
+    const thread = "wiki/answers/2026-12-01-refund";
+    const answers = [
+      doc(thread, "May we refund first?", { frontmatter: { answer_thread: thread } }),
+      doc("wiki/answers/2026-12-02-refund", "May we refund first?", { frontmatter: { answer_thread: thread, answer_previous: thread } }),
+    ];
+    const targets = readerLinkTargets(answers, "en", (slug) => slug === thread, (title) => `${title} (earlier answer)`);
+    expect([...targets.values()].map((target) => target.title)).toEqual(["May we refund first? (earlier answer)", "May we refund first?"]);
+  });
+
   it("finds the pages linking here and the concepts named, never the page itself or a concept linking in", () => {
-    const { linkedFrom, concepts } = pageNeighbours("wiki/returns", docs, readerLinkTargets(docs, "en"), ["domains/payments"], "en");
+    const { linkedFrom, concepts } = pageNeighbours("wiki/returns", docs, readerLinkTargets(docs, "en", () => false, String), ["domains/payments"], "en");
     expect(linkedFrom.map((link) => link.slug)).toEqual(["wiki/settlement"]);
     expect(concepts.map((link) => [link.slug, link.kind])).toEqual([
       ["domains/payments", "domain"],

@@ -17,11 +17,12 @@ export function PageDoors({
   suffixes?: readonly string[];
   onOpenPage: (slug: string) => void;
 }) {
+  // A dot ends the item before it, so a line that wraps never opens on a lone one.
+  const last = pages.length + (suffixes?.length ?? 0) - 1;
   return (
     <p className="-ml-1.5 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1 text-label leading-label text-[color:var(--color-text-quaternary)]">
       {pages.map((slug, pageIndex) => (
         <span key={slug} className="inline-flex items-center gap-x-1">
-          {pageIndex > 0 ? <span aria-hidden>·</span> : null}
           <button
             type="button"
             data-testid="library-finding-page"
@@ -37,12 +38,13 @@ export function PageDoors({
           >
             {pageTitle?.(slug) ?? slug.replace(/^wiki\//, "")}
           </button>
+          {pageIndex < last ? <span aria-hidden>·</span> : null}
         </span>
       ))}
       {(suffixes ?? []).map((suffix, suffixIndex) => (
         <span key={`${suffixIndex}-${suffix}`} className="inline-flex items-center gap-x-1">
-          <span aria-hidden>·</span>
           <span>{suffix}</span>
+          {pages.length + suffixIndex < last ? <span aria-hidden>·</span> : null}
         </span>
       ))}
     </p>

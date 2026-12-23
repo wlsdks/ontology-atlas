@@ -223,17 +223,23 @@ const CODEBASE_DESTINATIONS: ReadonlyArray<DestinationId> = DESTINATION_IDS.filt
 export const EXAMPLE_DESTINATIONS: ReadonlySet<DestinationId> = new Set(['map', 'changes', 'projects']);
 
 /** `organizationDocuments`: the organization folder holds a document beyond its template and log. */
-type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean };
+type DestinationShape = { map: boolean; wiki: boolean; organization: boolean; organizationDocuments?: boolean; sources?: boolean };
+
+/** A folder of documents: a wiki, or the files under `sources/` one is made from, and no map or organization. */
+export function isWikiShape(shape: DestinationShape): boolean {
+  return !shape.map && !shape.organization && (shape.wiki || shape.sources === true);
+}
 
 /**
  * The shape comes from the files (`describeVaultShape`), never a setting, so a teammate sees the
- * same rail. Without code, Map, Architecture, Docs and Projects would be empty doors. An
+ * same rail. Without code, Map, Architecture, Docs and Projects would be empty doors, so a folder of
+ * documents has the wiki rail before its first page is written. An
  * empty folder, or a folder with any code concept, earns the codebase rail.
  */
 export function destinationsForVaultShape(shape: DestinationShape | null | undefined): ReadonlySet<DestinationId> {
   if (!shape || shape.map) return new Set(CODEBASE_DESTINATIONS);
   if (shape.organization) return new Set(ORGANIZATION_DESTINATIONS);
-  if (shape.wiki) return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
+  if (isWikiShape(shape)) return new Set<DestinationId>(['library', 'automations', 'agents', 'git']);
   return new Set(CODEBASE_DESTINATIONS);
 }
 
@@ -248,16 +254,16 @@ export function railDestinationsForVaultShape(
   busy: ReadonlySet<DestinationId> = new Set(),
 ): ReadonlySet<DestinationId> {
   const destinations = destinationsForVaultShape(shape);
-  if (shape && !shape.map && (shape.organization || shape.wiki)) return destinations;
+  if (shape && !shape.map && (shape.organization || isWikiShape(shape))) return destinations;
   return new Set([...destinations].filter((id) => !OFF_CODEBASE_RAIL.has(id) || (BUSY_RETURNS.has(id) && busy.has(id))));
 }
 
 /**
  * Where the installed app's `/` sends a folder with no map: an organization folder with documents to
- * Today, an empty one to Organization where sources are read, a wiki to the Wiki; `null` keeps the map.
+ * Today, an empty one to Organization where sources are read, a wiki or its sources to the Wiki; `null` keeps the map.
  */
 export function landingForVaultShape(shape: DestinationShape | null | undefined): 'today' | 'organization' | 'library' | null {
   if (!shape || shape.map) return null;
   if (shape.organization) return shape.organizationDocuments ? 'today' : 'organization';
-  return shape.wiki ? 'library' : null;
+  return isWikiShape(shape) ? 'library' : null;
 }

@@ -7,7 +7,7 @@ import { badgeClass } from "@/shared/ui/badge-class";
 import { controlClass } from "@/shared/ui/control-class";
 import { Sheet } from "@/shared/ui/marks/sheet";
 
-import { isWrittenBeforeChange, SOURCE_STATE_INK, type SourceState } from "../model/source-states";
+import { SOURCE_STATE_INK, type SourceState } from "../model/source-states";
 
 /** The panel lists at most this many files: the write button's batch, or a picked row's first ones. */
 export const PANEL_LIST_ROWS = 10;
@@ -137,7 +137,7 @@ export function NextPanel({
                   ) : null}
                 </span>
                 {writing ? <span className="sr-only">{t("sourcesHome.writing")}</span> : null}
-                {isWrittenBeforeChange(row) ? (
+                {row.state === "stale" ? (
                   <span data-testid="sources-panel-changed" className="flex-none text-label leading-label text-[color:var(--color-status-warning)]">{t("sourcesHome.panel.changed")}</span>
                 ) : row.state === PANEL_DEFAULT_STATE ? null : <SourceStateWord state={row.state} t={t} />}
               </button>

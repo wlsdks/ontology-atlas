@@ -21,7 +21,6 @@ import { holdFor } from "@/shared/lib/scheduling/delays";
 export interface TopologyTrailChipLabels {
   heading: string;
   currentLabel: string;
-  justNowLabel: string;
   stepsAgoLabel: (count: number) => string;
   rowAriaLabel: (title: string) => string;
   stepUnrelatedLabel: string;
@@ -108,6 +107,7 @@ export function TopologyTrailChip({
     [entries, stepCaptions],
   );
 
+  const newestIsCurrent = recentFirstEntries[0]?.entry.id === currentId;
   const anyReason = recentFirstEntries.some(({ caption, oldest }) => !oldest && trailStepCaptionText(caption, labels.stepUnrelatedLabel) !== "");
 
   const anchorOf = useCallback(() => {
@@ -223,13 +223,9 @@ export function TopologyTrailChip({
           <ol className="flex max-h-[280px] flex-col overflow-y-auto px-3 py-2.5">
             {recentFirstEntries.map(({ entry, caption, oldest }, stepsBack) => {
               const isCurrent = entry.id === currentId;
-              // "you are here" with focus, else "just now" without an indigo dot.
+              // Counted in steps on every row: no visit keeps its time. Standing on none of them, the newest is one step back.
               const stepLabel =
-                stepsBack === 0
-                  ? isCurrent
-                    ? labels.currentLabel
-                    : labels.justNowLabel
-                  : labels.stepsAgoLabel(stepsBack);
+                stepsBack === 0 && isCurrent ? labels.currentLabel : labels.stepsAgoLabel(newestIsCurrent ? stepsBack : stepsBack + 1);
               return (
                 <li
                   key={entry.id}

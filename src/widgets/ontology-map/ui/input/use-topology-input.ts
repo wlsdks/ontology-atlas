@@ -111,6 +111,8 @@ interface Dependencies {
   lastActiveMsRef: RefObject<number>;
   onWalkDeadEnd: ((point: { x: number; y: number; } | null) => void) | null;
   runOverviewFit: () => void;
+  /** Showing the whole map is the person's own move: no path, set or lens takes them back from it. */
+  letBorrowedPlaceGo: () => void;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number, ease?: CameraTweenEase) => void;
   flyToNode: (slug: string) => void;
   /** A reopened camera, let go by the person's first move of its view. */
@@ -183,6 +185,7 @@ export function useTopologyInput({
   lastActiveMsRef,
   onWalkDeadEnd,
   runOverviewFit,
+  letBorrowedPlaceGo,
   beginCameraTween,
   heldCamera,
   onFreeCameraMoveRef,
@@ -422,6 +425,7 @@ export function useTopologyInput({
       if (zoomIntent.kind === "fit") {
         // The usual framing again: a reopened camera goes, and the view keeps no camera of its own.
         heldCamera.letGo();
+        letBorrowedPlaceGo();
         runOverviewFit();
         onFreeCameraMoveRef.current?.(domeRuntimeRef.current?.active ? "neural" : "flat", null, true);
         return;
@@ -582,7 +586,7 @@ export function useTopologyInput({
         beginCameraTween(cameraTarget);
       }
     }
-  }, [worldRef, cameraRef, clusteredIdsRef, focusedSlugRef, onSelect, viewportRef, canvasRef, cameraTargetRef, cameraTweenRef, zoomEaseRef, overviewScaleRef, domeRuntimeRef, lastActiveMsRef, userDrivenCameraRef, cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, beginCameraTween, runOverviewFit, announceDeadEnd, flyToNode, heldCamera, onFreeCameraMoveRef]);
+  }, [worldRef, cameraRef, clusteredIdsRef, focusedSlugRef, onSelect, viewportRef, canvasRef, cameraTargetRef, cameraTweenRef, zoomEaseRef, overviewScaleRef, domeRuntimeRef, lastActiveMsRef, userDrivenCameraRef, cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, beginCameraTween, runOverviewFit, letBorrowedPlaceGo, announceDeadEnd, flyToNode, heldCamera, onFreeCameraMoveRef]);
 
   const wrappedHandlers = useMemo(
     () => ({
