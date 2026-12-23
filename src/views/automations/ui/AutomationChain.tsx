@@ -12,7 +12,7 @@ import styles from './automation-builder.module.css';
 
 type Joint = 'joined' | 'broken';
 
-/** One trip of the run light along both connectors, in `--motion-settle` beats, as the work trail paces it. */
+/** One trip of the run light along both connectors, in `--motion-settle` beats. */
 const TRIP_BEATS = 9;
 const runLightDelay = (index: number): CSSProperties => ({
   animationDelay: `calc(var(--motion-settle) * ${((index / 2 - 1) * TRIP_BEATS).toFixed(3)})`,

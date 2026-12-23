@@ -9,7 +9,6 @@ import {
   lastUserEventIndexOf,
   stoppedTurnOf,
   turnClockPhaseOf,
-  turnWorkPhaseOf,
 } from './turn-state';
 
 const row = (id: string, kind: string) => ({ id, kind }) as never;
@@ -67,34 +66,6 @@ describe('isTurnStillWanted', () => {
     expect(isTurnStillWanted('u1', 'u1', null)).toBe(false);
     expect(isTurnStillWanted('u1', null, 'boom')).toBe(false);
     expect(isTurnStillWanted(null, null, null)).toBe(false);
-  });
-});
-
-describe('turnWorkPhaseOf', () => {
-  const base = {
-    turnStillWanted: true,
-    busy: true,
-    hasPendingPermission: false,
-    turnSilent: false,
-    status: 'thinking' as const,
-    watchedTurnId: 'u1',
-    lastUserEventId: 'u1',
-    hasCompletedAgentAnswer: false,
-  };
-
-  it('works while the agent runs, but not behind a waiting card or a silence notice', () => {
-    expect(turnWorkPhaseOf(base)).toBe('working');
-    expect(turnWorkPhaseOf({ ...base, hasPendingPermission: true })).toBeNull();
-    expect(turnWorkPhaseOf({ ...base, turnSilent: true })).toBeNull();
-    expect(turnWorkPhaseOf({ ...base, turnStillWanted: false })).toBeNull();
-  });
-
-  it('is done only for a turn this panel watched, once its answer is in', () => {
-    const finished = { ...base, busy: false, status: 'ready' as const, hasCompletedAgentAnswer: true };
-    expect(turnWorkPhaseOf(finished)).toBe('done');
-    expect(turnWorkPhaseOf({ ...finished, watchedTurnId: 'u0' })).toBeNull();
-    expect(turnWorkPhaseOf({ ...finished, hasCompletedAgentAnswer: false })).toBeNull();
-    expect(turnWorkPhaseOf({ ...finished, status: 'starting' })).toBeNull();
   });
 });
 

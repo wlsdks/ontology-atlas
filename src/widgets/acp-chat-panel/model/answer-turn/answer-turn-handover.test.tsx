@@ -41,7 +41,6 @@ vi.mock('@/entities/vault-session', async (original) => ({
   useVaultSessionIdentityScope: () => 'folder-a',
   useLocalVaultState: () => ({ handle: { name: 'vault' } }),
   useGrantedVaultFiles: () => null,
-  useOrganizationFolder: () => false,
 }));
 
 import { chatWaits } from '@/features/agent-attention';

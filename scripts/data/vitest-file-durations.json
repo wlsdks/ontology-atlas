@@ -1209,8 +1209,6 @@
     "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/permission/task-review/proposal-guards.test.ts": 0.641,
     "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/transcript-pane/transcript-thoughts.test.ts": 0.055,
     "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/trouble-hint-key.test.ts": 0.033,
-    "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/turn/moru-stage/moru-floor.test.ts": 0.048,
-    "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/turn/moru-stage/moru-playlist.test.ts": 0.55,
     "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/turn/person-turns.test.ts": 0.036,
     "unit-node:src/widgets/acp-chat-panel/ui/chat-panel/turn/turn-state.test.ts": 1.022,
     "unit-node:src/widgets/acp-chat-panel/ui/request-parts.test.ts": 1.115,

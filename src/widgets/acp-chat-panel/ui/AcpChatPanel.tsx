@@ -7,7 +7,7 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
-import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
+import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -38,7 +38,7 @@ import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
 import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
-import { ReportedPlanNote, SeatedDetailDisclosure, TurnSilentNotice } from './chat-panel/composer/composer-notices';
+import { SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
@@ -50,7 +50,9 @@ import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/c
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { TranscriptRows } from './chat-panel/transcript-pane/TranscriptRows';
-import { TurnWorkStage, type TurnWork } from './chat-panel/turn/TurnWorkStage';
+import { turnTailOf } from './chat-panel/turn/turn-tail';
+import { TurnTail } from './transcript/TurnTail';
+import { TurnThoughts } from './transcript/TurnThoughts';
 import { ConnectStoppedState, EmptyState, FolderBusyState, StartingState } from './chat-panel/transcript-pane/transcript-states';
 import { MappingRunRow } from './chat-panel/mapping-run/MappingRunRow';
 import { MappingRunRequests, numberedRequests, useRequestLine } from './chat-panel/mapping-run/MappingRunRequests';
@@ -82,7 +84,6 @@ import {
   isTurnStillWanted,
   stoppedTurnOf,
   turnClockPhaseOf,
-  turnWorkPhaseOf,
 } from './chat-panel/turn/turn-state';
 import { troubleHintKeyOf } from './chat-panel/trouble-hint-key';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
@@ -529,7 +530,10 @@ export function AcpChatPanelBody({
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
-  const { turnElapsedLabel, turnNowMs } = useTurnClock({ clockPhase, t });
+  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
+  const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
+    clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
+  });
 
   const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting';
   const canSend = status === 'ready';
@@ -537,30 +541,12 @@ export function AcpChatPanelBody({
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
-  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
-  // A finished turn dances only when this panel watched it run, never over a reopened conversation.
+  // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
   const [watchedTurnId, setWatchedTurnId] = useState<string | null>(null);
   if (busy && lastUserEventId !== null && watchedTurnId !== lastUserEventId) setWatchedTurnId(lastUserEventId);
-  const turnStillWanted = isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error);
-  const turnWorkPhase = turnWorkPhaseOf({
-    turnStillWanted,
-    busy,
-    hasPendingPermission: pending !== null,
-    turnSilent,
-    status,
-    watchedTurnId,
-    lastUserEventId,
-    hasCompletedAgentAnswer,
-  });
   const textArriving = isTextArriving(lastTurnUpdateAt, turnNowMs);
-  const turnWork: TurnWork | null = turnWorkPhase && lastUserEventId !== null
-    ? {
-        turnId: lastUserEventId,
-        phase: turnWorkPhase,
-        activity: turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving),
-        plan: reportedPlan,
-      }
-    : null;
+  const activityNow = () => lastUserEventIndex < 0 ? null : turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving);
+  const runningActivity = busy ? activityNow() : null;
   const stopRequestTurn = () => {
     setCancelledWaitTurnId(events[lastUserEventIndex]?.id ?? null);
     dropPending();
@@ -569,9 +555,7 @@ export function AcpChatPanelBody({
   const liveSession = useLatestRef({ draft, error, diagnostics, stopRequestTurn });
   const mappingRequest = pending ? { ...turnRequestOf(pending.request, vaultRoot), waitKey: askSummary ? chatWaitKeyOf(pending.request, sessionId) : null } : null;
   const mappingWork = useMappingWork(
-    busy && lastUserEventIndex >= 0
-      ? turnWork?.activity ?? turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving)
-      : null,
+    runningActivity,
     awaitingAnswer,
     mappingRequest,
     vaultRoot,
@@ -582,7 +566,6 @@ export function AcpChatPanelBody({
     project: (project) => figuresRef.current.project(project),
   }), []);
   const grantedFiles = useGrantedVaultFiles();
-  const organizationFolder = useOrganizationFolder();
   const mapping = useMappingRun({
     folder: mapsTheRest ? vaultRoot : null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : '',
@@ -660,8 +643,7 @@ export function AcpChatPanelBody({
     waiting: pending !== null,
     stopping: turnStopping,
     request: mappingRequest,
-    activity: () => lastUserEventIndex < 0 ? null
-      : turnWork?.activity ?? turnActivity(events, lastUserEventIndex, VAULT_MCP_SERVER_NAME, textArriving),
+    activity: () => runningActivity ?? activityNow(),
     asking: awaitingAnswer,
     // Any Stop ends the whole run, the composer's included.
     stop: () => (mapping.driving ? mapping.stop() : stopRequestTurn()),
@@ -707,6 +689,18 @@ export function AcpChatPanelBody({
 
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds } =
     useTranscriptModel({ events, error, status, lastUserEventIndex, knownSlugs, onHoverSlug, answerFold });
+  const tail = turnTailOf({
+    busy,
+    stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
+    awaitingAnswer,
+    silent: turnSilent,
+    callOpen: [...liveToolIds].some((id) => !declinedToolIds.has(id)),
+    answering: runningActivity?.kind === 'answering',
+    last: events.at(-1),
+    stopped: stoppedTurn,
+    took: turnTookLabel,
+  });
+  const tailMounted = (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
   const emptyStage = events.length === 0 && status !== 'starting' && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
@@ -773,20 +767,6 @@ export function AcpChatPanelBody({
           />
         ) : null}
         {folderBusy ? <FolderBusyState t={t} waiting={folderBusy.waiting} onStop={folderBusy.stop} /> : null}
-        {connecting && !folderBusy ? (
-          <StartingState
-            t={t}
-            download={download}
-            suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
-            seatedRequestWaiting={seatedRequestWaiting}
-            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
-            heldLead={heldRequest?.lead ?? null}
-            onTakeBack={() => {
-              returnHeld();
-              requestComposerFocus();
-            }}
-          />
-        ) : null}
         {connectStopped ? (
           <ConnectStoppedState
             t={t}
@@ -816,15 +796,47 @@ export function AcpChatPanelBody({
           markdownComponents={markdownComponents}
           noticeActions={noticeActions}
           liveToolIds={liveToolIds}
+          silent={turnSilent}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}
           thoughts={thoughts}
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
         />
+        {tailMounted ? (
+          <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
+            {tail.kind === 'stopped' ? (
+              <p data-testid="acp-turn-stopped" role="status" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
+                {t(tail.how === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
+              </p>
+            ) : null}
+            {tail.kind === 'took' ? (
+              <span data-testid="acp-turn-took" className="mr-1.5 shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+                {t('work.took', { elapsed: tail.elapsed })}
+              </span>
+            ) : null}
+            {thoughts.lastTurn.length > 0 ? (
+              <TurnThoughts events={thoughts.lastTurn} knownSlugs={knownSlugs} onHoverSlug={onHoverSlug} markdownComponents={markdownComponents} />
+            ) : null}
+          </TurnTail>
+        ) : null}
+        {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
+        {connecting && !folderBusy ? (
+          <StartingState
+            t={t}
+            download={download}
+            suggestions={mapping.driving ? NO_SUGGESTIONS : offeredSuggestions}
+            seatedRequestWaiting={seatedRequestWaiting}
+            openingLead={openingWaiting && openingRequest ? (openingRequest.shown ?? splitAppRequest(openingRequest.text).lead) : null}
+            heldLead={heldRequest?.lead ?? null}
+            onTakeBack={() => {
+              returnHeld();
+              requestComposerFocus();
+            }}
+          />
+        ) : null}
         <TranscriptOffers
           t={t}
-          stoppedTurn={stoppedTurn}
           presentation={presentation}
           presentationOfferRef={presentationOfferRef}
           showPostTurnSuggestions={showPostTurnSuggestions}
@@ -835,8 +847,6 @@ export function AcpChatPanelBody({
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
       </ChatTranscriptPane>
-
-      <TurnWorkStage t={t} work={turnWork} folder={organizationFolder ? 'organization' : 'codebase'} />
 
       {error ? (
         <ErrorCard
@@ -944,7 +954,7 @@ export function AcpChatPanelBody({
         />
 
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
-        {reportedPlan ? <ReportedPlanNote tGray={tGray} plan={reportedPlan} /> : null}
+        <TurnProgressLine t={t} tGray={tGray} activity={runningActivity} plan={reportedPlan} />
         <ComposerFooter
           t={t}
           runtimeId={runtimeId}
@@ -966,7 +976,6 @@ export function AcpChatPanelBody({
           footerStatus={footerStatus}
           downloading={download !== null}
           displayStatus={displayStatus}
-          turnSilent={turnSilent}
           turnElapsedLabel={turnElapsedLabel}
           hasHistory={sessions.length > 0 || sessionsUnreadable}
           historyOpen={historyOpen}

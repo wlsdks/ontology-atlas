@@ -56,36 +56,6 @@ export function isTurnStillWanted(
   return lastUserEventId !== null && lastUserEventId !== cancelledWaitTurnId && error === null;
 }
 
-/**
- * Whether the work stage shows: `working` while the agent runs with no card waiting and no silence
- * notice, `done` once a finished turn this panel watched has its answer.
- */
-export function turnWorkPhaseOf({
-  turnStillWanted,
-  busy,
-  hasPendingPermission,
-  turnSilent,
-  status,
-  watchedTurnId,
-  lastUserEventId,
-  hasCompletedAgentAnswer,
-}: {
-  turnStillWanted: boolean;
-  busy: boolean;
-  hasPendingPermission: boolean;
-  turnSilent: boolean;
-  status: Status;
-  watchedTurnId: string | null;
-  lastUserEventId: string | null;
-  hasCompletedAgentAnswer: boolean;
-}): 'working' | 'done' | null {
-  return !turnStillWanted
-    ? null
-    : busy
-      ? !hasPendingPermission && !turnSilent ? 'working' : null
-      : status === 'ready' && watchedTurnId === lastUserEventId && hasCompletedAgentAnswer ? 'done' : null;
-}
-
 /** Text arrived within the last moments, or no clock is running to say otherwise. */
 export function isTextArriving(lastTurnUpdateAt: number | null, turnNowMs: number | null): boolean {
   return lastTurnUpdateAt !== null && (turnNowMs === null || turnNowMs - lastTurnUpdateAt < TEXT_ARRIVING_MS);

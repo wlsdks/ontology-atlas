@@ -11,7 +11,6 @@ import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-car
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
-import { composerStatusLive, workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
 
@@ -119,7 +118,6 @@ interface ComposerFooterProps {
   footerStatus: FooterStatus;
   downloading: boolean;
   displayStatus: FooterStatus;
-  turnSilent: boolean;
   turnElapsedLabel: string | null;
   hasHistory: boolean;
   historyOpen: boolean;
@@ -148,7 +146,6 @@ export function ComposerFooter({
   footerStatus,
   downloading,
   displayStatus,
-  turnSilent,
   turnElapsedLabel,
   hasHistory,
   historyOpen,
@@ -218,14 +215,16 @@ export function ComposerFooter({
       >
         <span
           data-acp-status-badge={footerStatus}
-          aria-live="polite"
-          className="flex min-w-0 items-center gap-1 text-label leading-label text-[color:var(--color-text-quaternary)]"
+          className={cn(
+            'flex min-w-0 items-center gap-1 text-label leading-label',
+            busy ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]',
+          )}
         >
-          <span
-            data-testid="acp-status-words"
-            className={cn('min-w-0 truncate', workingShimmer(composerStatusLive(footerStatus, turnSilent)))}
-          >
-            {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+          <span data-testid="acp-status-words" className="min-w-0 truncate">
+            {/* Only the state is announced; the time beside it ticks every second. */}
+            <span aria-live="polite">
+              {t(downloading && footerStatus === 'starting' ? 'status.downloading' : `status.${footerStatus}`)}
+            </span>
             {turnElapsedLabel ? <> <span data-testid="acp-turn-elapsed" className="tabular-nums">· {turnElapsedLabel}</span></> : null}
           </span>
         </span>

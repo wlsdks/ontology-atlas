@@ -13,6 +13,11 @@ export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivEleme
   );
 }
 
+/** The hollow ring that marks the one line still at work; the words beside it say what works. */
+export function RunningRing() {
+  return <span aria-hidden data-tool-running className="size-1.5 shrink-0 rounded-full border border-[color:var(--color-indigo-accent)]" />;
+}
+
 /**
  * One tool call in the product's words: what it did, what it named, and how it ended at the right.
  * `working` sweeps the words while the call runs; `broke` marks a failed or stopped call.
@@ -42,19 +47,14 @@ export function ChatToolRow({
     <p
       {...props}
       className={cn(
-        'flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]',
+        'flex items-center gap-1.5 text-label leading-label',
+        running && !broke ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
         // 9px = the run's border-l plus pl-2 in `ChatToolRun`; change them together.
         broke && '-ml-[9px] border-l border-[color:var(--color-danger-a50)] pl-2',
         className,
       )}
     >
-      {running ? (
-        <span
-          aria-hidden
-          data-tool-running
-          className="size-1.5 shrink-0 rounded-full border border-[color:var(--color-indigo-accent)]"
-        />
-      ) : null}
+      {running ? <RunningRing /> : null}
       <span data-tool-label-text className={cn('min-w-0 max-w-[45%] shrink truncate', workingShimmer(working))}>
         {label}
       </span>

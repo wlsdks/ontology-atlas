@@ -80,3 +80,21 @@ test('the value being written is in clear view at the smallest window, without o
   expect(box.bottom, 'the written value sits under the scroller edge fade').toBeLessThanOrEqual(box.clearBottom);
 });
 
+
+test('a long name with no spaces wraps inside the narrowest card instead of running past its edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('atlas.acp-chat.width', '344'));
+  const slug = `capabilities/${'averyverylongcapabilityname'.repeat(3)}`;
+  const harness = await openLibraryWorkScenario(page, { permissionKind: 'ontology-patch', permissionInput: { slug, body: 'New body' } });
+  await harness.read(page);
+  await harness.wait(page);
+  const card = page.getByTestId('acp-permission-card');
+  await expect(card.getByTestId('task-review-scope')).toContainText(slug);
+  await settle(card);
+  const past = await card.evaluate((box) => {
+    const edge = box.getBoundingClientRect().right;
+    return [...box.querySelectorAll('*')].filter((part) => part.getBoundingClientRect().right > edge || (part.matches('p, dd') && !part.matches('.sr-only') && part.scrollWidth > part.clientWidth + 1))
+      .map((part) => part.textContent?.slice(0, 80));
+  });
+  expect(past, 'cut at the right edge').toEqual([]);
+});

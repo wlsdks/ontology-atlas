@@ -7,7 +7,6 @@ import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
 import type { groupEvents } from '../../group-events';
 import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
 import { TranscriptEntry } from '../../transcript/TranscriptEntry';
-import { LiveThought } from '../../transcript/LiveThought';
 import { TurnThoughts } from '../../transcript/TurnThoughts';
 import type { AnswerFold, NoticeActions } from '../chat-panel-props';
 import type { TranscriptThoughts } from './transcript-thoughts';
@@ -20,6 +19,8 @@ interface TranscriptRowsProps {
   markdownComponents: Components;
   noticeActions: NoticeActions | null;
   liveToolIds: ReadonlySet<string>;
+  /** The turn has gone silent: its open rows keep their words and hold still. */
+  silent: boolean;
   awaitingToolId: string | null;
   declinedToolIds: ReadonlySet<string>;
   thoughts: TranscriptThoughts;
@@ -35,6 +36,7 @@ export function TranscriptRows({
   markdownComponents,
   noticeActions,
   liveToolIds,
+  silent,
   awaitingToolId,
   declinedToolIds,
   thoughts,
@@ -48,7 +50,9 @@ export function TranscriptRows({
     return (
       <div key={`${item.kind === 'event' ? item.event.id : item.id}-thoughts`} className="flex flex-col gap-1.5">
         {row}
-        <TurnThoughts events={turnThoughts} knownSlugs={knownSlugs} onHoverSlug={onHoverSlug} markdownComponents={markdownComponents} />
+        <div className="flex">
+          <TurnThoughts events={turnThoughts} knownSlugs={knownSlugs} onHoverSlug={onHoverSlug} markdownComponents={markdownComponents} />
+        </div>
       </div>
     );
   });
@@ -72,14 +76,14 @@ export function TranscriptRows({
               markdownComponents={markdownComponents}
               noticeActions={noticeActions}
               live={liveToolIds.has(row.event.id)}
+              still={silent && liveToolIds.has(row.event.id)}
               awaiting={row.event.id === awaitingToolId}
               declined={declinedToolIds.has(row.event.id)}
             />
           ))}
         </ChatToolRun>
       );
-    if (item.kind === 'workGroup')
-      return item.id === thoughts.liveGroupId ? <LiveThought key={item.id} events={item.events} /> : null;
+    if (item.kind === 'workGroup') return null;
     if (item.kind === 'appliedRun') return <AppliedRunNotice key={item.id} count={item.events.length} />;
 
     const turnStart = item.event.kind === 'user' && index > 0;

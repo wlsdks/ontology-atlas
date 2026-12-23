@@ -25,7 +25,6 @@ export { useArrivingManifest } from './model/vault-opening/vault-arrival';
 export { useAskOpenFolder } from './model/held-folder/use-ask-open-folder';
 export { useRevisionPast, type RevisionPast } from './model/held-folder/use-revision-past';
 export { useGrantedVaultFiles, type GrantedVaultFiles } from './model/vault-provider/use-granted-vault-files';
-export { useOrganizationFolder } from './model/vault-provider/use-organization-folder';
 export { useOpenFolderManifest } from './model/vault-provider/use-open-folder-manifest';
 export {
   useArrivingVaultIdentityScope,

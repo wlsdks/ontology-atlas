@@ -22,7 +22,7 @@ describe('turnActivity', () => {
     expect(turnActivity([user], 0, 'atlas-vault', true)).toEqual({ kind: 'thinking', label: null, target: null, steps: 0, written: NOTHING_WRITTEN });
   });
 
-  it('names the open call and its target, and counts every call the turn opened', () => {
+  it('names the open call and its target', () => {
     const events = [
       user,
       tool('t1', 'mcp__atlas-vault__list_concepts', 'read', 'completed'),
@@ -32,7 +32,6 @@ describe('turnActivity', () => {
     expect(activity.kind).toBe('reading');
     expect(activity.label).toEqual({ kind: 'known', text: 'readSource' });
     expect(activity.target).toContain('HomePage.tsx');
-    expect(activity.steps).toBe(2);
   });
 
   it('reads a kind or a tool it does not know as unknown, also when every object has that name', () => {

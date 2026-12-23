@@ -6,23 +6,26 @@ import { isPressableSuggestion, type ChatSuggestion } from '@/features/acp-sessi
 import { cn } from '@/shared/lib/cn';
 import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { Chip } from '@/shared/ui';
-import { BrandWaitingMark } from '@/shared/ui/marks/moru/brand-waiting-mark';
+import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { TurnTail } from '../../transcript/TurnTail';
 import { RETRY_CHIP_CLASS } from '../chat-panel-class-names';
 import { StartingSuggestionPreview, SuggestionRows } from './SuggestionRows';
 import type { ChatT, SessionState } from '../chat-panel-props';
 
-type StartStepState = 'done' | 'current' | 'ahead';
+/** Not sent yet, so a step quieter than what was. */
+const WAITING_INK_CLASS = 'text-[color:var(--color-text-secondary)]';
+
+type StartStepState = 'current' | 'ahead';
 
 const STEP_DOT_CLASS: Record<StartStepState, string> = {
-  done: 'border-[color:var(--color-indigo-accent)] bg-[color:var(--color-indigo-accent)]',
   current: 'border-[color:var(--color-indigo-accent)]',
   ahead: 'border-[color:var(--color-border-strong)]',
 };
 
 const STEP_INK_CLASS: Record<StartStepState, string> = {
-  done: 'text-[color:var(--color-text-secondary)]',
   current: 'text-[color:var(--color-text-primary)]',
   ahead: 'text-[color:var(--color-text-tertiary)]',
 };
@@ -72,9 +75,9 @@ function WaitingRequest({ t, lead, testId, onTakeBack }: {
 }
 
 /**
- * The agent on its way: a first-run download is its own stage with a bar and the megabytes on
- * disk, never a percentage, since the total is unknown. Under it, the order of what happens, and
- * any request that waits for the session, so a press is never lost from sight.
+ * The agent on its way. A request that waits for the session stands where it will stand once sent,
+ * and the line under it says so. A first-run download is its own stage with a bar and the megabytes
+ * on disk, never a percentage, since the total is unknown, then what happens after it.
  */
 export function StartingState({ t, download, suggestions, seatedRequestWaiting, openingLead, heldLead, onTakeBack }: {
   t: ChatT;
@@ -87,14 +90,33 @@ export function StartingState({ t, download, suggestions, seatedRequestWaiting, 
 }) {
   const downloading = download !== null;
   const requestWaiting = openingLead !== null || heldLead !== null;
+  if (requestWaiting && !downloading)
+    return (
+      <div data-testid="acp-starting" data-starting-stage="connect" className="flex flex-col gap-3">
+        {openingLead !== null ? <ChatUserBubble data-testid="acp-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
+        {heldLead !== null ? <ChatUserBubble data-testid="acp-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
+        <TurnTail live={t('starting.step.sendWaiting')} state="waiting">
+          {heldLead !== null ? (
+            <button
+              type="button"
+              data-testid="acp-starting-take-back"
+              aria-label={t('starting.takeBackLabel')}
+              onClick={onTakeBack}
+              className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'ml-auto shrink-0' })}
+            >
+              {t('starting.takeBack')}
+            </button>
+          ) : null}
+        </TurnTail>
+      </div>
+    );
   return (
     <div
       data-testid="acp-starting"
       data-starting-stage={downloading ? 'download' : 'connect'}
       className="agent-panel-stage-swap m-auto grid w-full max-w-[22rem] justify-items-center text-center"
     >
-      <BrandWaitingMark active motion="connect" />
-      <div className="mt-2 grid w-full justify-items-center gap-1">
+      <div className="grid w-full justify-items-center gap-1">
         <p role="status" aria-live="polite" className="break-keep text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg text-[color:var(--color-text-primary)]">
           {t(downloading ? 'firstRun.title' : 'starting.title')}
         </p>
@@ -115,16 +137,16 @@ export function StartingState({ t, download, suggestions, seatedRequestWaiting, 
         </p>
       </div>
 
-      <ol aria-label={t('starting.stepsLabel')} className="mt-6 grid w-full gap-3 text-left">
-        {downloading ? <StartStep testId="acp-starting-step-download" state="current" label={t('starting.step.download')} /> : null}
-        <StartStep testId="acp-starting-step-connect" state={downloading ? 'ahead' : 'current'} label={t('starting.step.connect')} />
+      {downloading ? <ol aria-label={t('starting.stepsLabel')} className="mt-6 grid w-full gap-3 text-left">
+        <StartStep testId="acp-starting-step-download" state="current" label={t('starting.step.download')} />
+        <StartStep testId="acp-starting-step-connect" state="ahead" label={t('starting.step.connect')} />
         <StartStep testId="acp-starting-step-send" state="ahead" last label={t(requestWaiting ? 'starting.step.sendWaiting' : 'starting.step.send')}>
           {openingLead !== null ? <WaitingRequest t={t} lead={openingLead} testId="acp-starting-opening" /> : null}
           {heldLead !== null ? <WaitingRequest t={t} lead={heldLead} testId="acp-starting-held" onTakeBack={onTakeBack} /> : null}
         </StartStep>
-      </ol>
+      </ol> : null}
 
-      {suggestions.some(isPressableSuggestion) && !downloading && !seatedRequestWaiting && !requestWaiting ? (
+      {suggestions.some(isPressableSuggestion) && !downloading && !seatedRequestWaiting ? (
         <div className="agent-panel-stage-swap mt-5 w-full justify-self-stretch">
           <StartingSuggestionPreview
             heading={t('startingSuggestions')}

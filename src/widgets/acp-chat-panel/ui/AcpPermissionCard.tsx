@@ -10,7 +10,6 @@ import {
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
-import type { AskMotion } from '@/shared/ui/marks/moru/moru-rows';
 import type { WikiTemplateProblem } from '@/features/library';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
@@ -58,7 +57,7 @@ export function AcpPermissionCard({
   const reviewStateKey = `${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
   const review = useTaskReviewState(reviewStateKey);
   const answer = usePermissionAnswer(reviewStateKey);
-  const { answered, failed, settled, answerInReach } = answer;
+  const { answered, failed, settled } = answer;
   const legendId = useId();
   const taskOrigin = pending.origin?.turn && pending.origin.task
     ? { ...pending.origin.turn, ...pending.origin.task, sessionGeneration: pending.origin.sessionGeneration }
@@ -77,13 +76,6 @@ export function AcpPermissionCard({
   const { intent, serverConsent, targetPaths, statedOnly, locality, command } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
   const scope = permissionScope(request.options);
-  const askMotion: AskMotion = answerInReach === 'allow'
-    ? 'tail-wag'
-    : answerInReach === 'reject'
-      ? 'stop'
-      : locality === 'elsewhere'
-        ? 'uncertain'
-        : 'await-permission';
 
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
   const rejectOnce = request.options.find((o) => o.kind === 'reject_once');
@@ -166,7 +158,6 @@ export function AcpPermissionCard({
           taskBound={taskBound}
           ontologyWrite={ontologyWrite}
           locality={locality}
-          askMotion={askMotion}
           changeSet={changeSet}
           activeReviewItem={activeReviewItem}
           activeItemIndex={activeItemIndex}
@@ -206,7 +197,7 @@ export function AcpPermissionCard({
           ) : askedSentence ? (
             <p
               data-testid="acp-permission-ask"
-              className="text-body leading-prose text-[color:var(--color-text-primary)]"
+              className="wrap-anywhere text-body leading-prose text-[color:var(--color-text-primary)]"
             >
               {askedSentence}
             </p>
@@ -220,7 +211,7 @@ export function AcpPermissionCard({
                 {t(`intent.${intent}`)}
               </p>
               {!ontologyWrite && statedOnly && request.title ? (
-                <p data-testid="acp-permission-stated-title" className="break-words text-body leading-body text-[color:var(--color-text-secondary)]">
+                <p data-testid="acp-permission-stated-title" className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
                   {request.title}
                 </p>
               ) : null}
@@ -235,7 +226,7 @@ export function AcpPermissionCard({
                   </p>
                 ))
               ) : (
-                <p className="text-body leading-body text-[color:var(--color-text-secondary)]">
+                <p className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
                   {request.title ?? t('unknownTarget')}
                 </p>
               )}

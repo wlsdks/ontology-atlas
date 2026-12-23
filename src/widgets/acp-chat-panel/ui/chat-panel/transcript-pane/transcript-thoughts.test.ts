@@ -13,23 +13,19 @@ const thoughts = (id: string, ...texts: string[]): TranscriptItem => ({
 const tools = (id: string): TranscriptItem => ({ kind: 'toolRun', id, rows: [], count: 1 });
 
 describe('thoughts in the transcript', () => {
-  it('gathers a finished turn behind its last item, and the running turn only once it ends', () => {
+  it('gathers an earlier turn behind its last item, and the last turn only once it ends', () => {
     const items = [user('u1'), thoughts('w1', 'a'), tools('t1'), thoughts('w2', 'b'), agent('a1'), user('u2'), thoughts('w3', 'c'), tools('t2')];
     const running = transcriptThoughts(items, true);
     expect([...running.byTurnEnd.keys()]).toEqual([4]);
     expect(running.byTurnEnd.get(4)?.map((thought) => thought.text)).toEqual(['a', 'b']);
-    expect(transcriptThoughts(items, false).byTurnEnd.get(7)?.map((thought) => thought.text)).toEqual(['c']);
-  });
-
-  it('draws a live line only while the agent is thinking as the last thing it did', () => {
-    const thinking = [user('u1'), tools('t1'), thoughts('w1', 'a')];
-    expect(transcriptThoughts(thinking, true).liveGroupId).toBe('w1');
-    expect(transcriptThoughts([...thinking, tools('t2')], true).liveGroupId).toBeNull();
-    expect(transcriptThoughts(thinking, false).liveGroupId).toBeNull();
+    expect(running.lastTurn).toEqual([]);
+    const over = transcriptThoughts(items, false);
+    expect([...over.byTurnEnd.keys()]).toEqual([4]);
+    expect(over.lastTurn.map((thought) => thought.text)).toEqual(['c']);
   });
 
   it('gives a turn with no thoughts no button', () => {
-    expect(transcriptThoughts([user('u1'), agent('a1')], false).byTurnEnd.size).toBe(0);
+    expect(transcriptThoughts([user('u1'), agent('a1'), user('u2')], false)).toEqual({ byTurnEnd: new Map(), lastTurn: [] });
   });
 });
 

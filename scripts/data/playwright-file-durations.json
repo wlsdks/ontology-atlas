@@ -44,8 +44,8 @@
       "seconds": 8.974,
       "tests": 3
     },
-    "agents/turn-work-stage-steady.spec.ts": {
-      "seconds": 6.834,
+    "agents/turn-tail-steady.spec.ts": {
+      "seconds": 6.7,
       "tests": 1
     },
     "agents/vault-agent-turn-in-rust.spec.ts": {

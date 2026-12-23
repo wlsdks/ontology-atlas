@@ -37,6 +37,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   repeat = 1,
   fold = null,
   live,
+  still = false,
   awaiting,
   declined,
 }: {
@@ -46,6 +47,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   markdownComponents: Components;
 
   live: boolean;
+
+  /** An open call whose turn has gone silent: it keeps its ring and words, and does not move. */
+  still?: boolean;
 
   awaiting: boolean;
 
@@ -188,7 +192,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         data-tool-repeat={repeat > 1 ? repeat : undefined}
         data-tool-phase={phase}
         running={running}
-        working={phase === 'running'}
+        working={phase === 'running' && !still}
         broke={broke}
         outcomeTestId="acp-chat-tool-outcome"
         label={
