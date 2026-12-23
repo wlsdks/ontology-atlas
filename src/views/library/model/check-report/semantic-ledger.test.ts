@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { LintFinding, LintNodeCandidate } from "@/features/library";
+import { describeLintTurn, type LintFinding, type LintNodeCandidate } from "@/features/library";
 
-import { CANDIDATE_FOLD, emptyLedgerLede, foldCandidates, groupFindings, lastCheckFoundSomething, logWhen, orderCandidates } from "./semantic-ledger";
+import { CANDIDATE_FOLD, emptyLedgerLede, foldCandidates, groupFindings, logWhen, orderCandidates } from "./semantic-ledger";
 
 const finding = (code: LintFinding["code"]) => ({ code, pages: ["wiki/a"], summary: code }) as LintFinding;
 const candidate = (name: string, kind: string) => ({ name, kind, pages: [], why: "" }) as unknown as LintNodeCandidate;
@@ -36,20 +36,21 @@ describe("candidates", () => {
   });
 });
 
-describe("lastCheckFoundSomething", () => {
-  it("reads a non-zero count in the log line, and nothing from zeros or no record", () => {
-    expect(lastCheckFoundSomething({ summary: "2 findings, 0 names" })).toBe(true);
-    expect(lastCheckFoundSomething({ summary: "0 findings, 0 names" })).toBe(false);
-    expect(lastCheckFoundSomething({ summary: "10 findings" })).toBe(true);
-    expect(lastCheckFoundSomething(null)).toBe(false);
-  });
-});
-
 describe("emptyLedgerLede", () => {
-  it("never calls the wiki clean when the last check's findings were lost on reopen", () => {
-    expect(emptyLedgerLede(undefined, { summary: "2 findings, 0 names" })).toBe("report.gone");
-    expect(emptyLedgerLede(undefined, { summary: "0 findings, 0 names" })).toBe("report.clean");
-    expect(emptyLedgerLede("stopped", { summary: "0 findings" })).toBe("check.stopped");
+  /** What the app wrote into the wiki log for a check that ended with `answer`. */
+  const logged = (answer: string) => ({ summary: describeLintTurn(answer) });
+  const counts = (superseded: number) =>
+    logged(`\`\`\`json\n{"counts":{"disagreement":0,"superseded":${superseded},"missingLink":0,"nameWithoutPage":0,"uncertain":0}}\n\`\`\``);
+
+  it("calls the wiki clean only when the last check stated every count as zero", () => {
+    expect(emptyLedgerLede(undefined, counts(0))).toBe("report.clean");
+    expect(emptyLedgerLede(undefined, counts(2))).toBe("report.gone");
+    expect(emptyLedgerLede(undefined, logged("Everything looks fine to me."))).toBe("report.gone");
+    expect(emptyLedgerLede(undefined, logged("- Disagreement: 0\n- Superseded claim: 0"))).toBe("report.gone");
+  });
+
+  it("says that a check was stopped, and that none ever ran", () => {
+    expect(emptyLedgerLede("stopped", counts(0))).toBe("check.stopped");
     expect(emptyLedgerLede(undefined, null)).toBe("report.emptyLede");
   });
 });

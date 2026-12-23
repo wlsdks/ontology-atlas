@@ -13,8 +13,9 @@ describe("wikiDayText", () => {
     expect(wikiDayText(new Date(2026, 5, 19, 8, 0).getTime(), now, "en", t)).toBe("wikiIndex.day.yesterday");
   });
 
-  it("counts the days of the recent week", () => {
-    expect(wikiDayText(now - 3 * DAY_MS, now, "en", t)).toBe("wikiIndex.day.ago:3");
+  it("counts the days up to the sixth, and says the date from the seventh", () => {
+    expect(wikiDayText(now - 6 * DAY_MS, now, "en-US", t)).toBe("wikiIndex.day.ago:6");
+    expect(wikiDayText(now - 7 * DAY_MS, now, "en-US", t)).toBe("Jun 13");
   });
 
   it("falls back to a short date, with the year only when it differs", () => {
