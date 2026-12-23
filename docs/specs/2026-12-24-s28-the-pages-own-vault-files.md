@@ -344,7 +344,7 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     `Option<SentEnded>` and `Option<FinishedCheckRead>` are refused: the page never has two words for
     nothing.
   - Two more refusals: an input's variant without fields beside one with them, which would take any
-    field, and `Vec<String>` or a map of a text named `…_ids`. The shapes held are 23, not 14. Two of the
+    field, and `Vec<String>` named `…_ids`. The shapes held are 23, not 14. Two of the
     sketch's 14 did not compile before the attribute either and were replaced: a second
     `derive(Serialize)`, by a `derive(Deserialize)` on an answer; an answer used as an input, by a part of
     an input that is open.
