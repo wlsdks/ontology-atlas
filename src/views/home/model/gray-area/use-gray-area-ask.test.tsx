@@ -54,7 +54,7 @@ it('says a question ended whose conversation went with the map', () => {
   const map = mount();
   act(() => map.result.current.begin(basis, 'finding'));
   map.unmount();
-  expect(mount().result.current.run?.state).toBe('stopped');
+  expect(mount().result.current.run?.state).toBe('broken');
   expect(onReturn).not.toHaveBeenCalled();
 });
 
@@ -94,6 +94,15 @@ it('goes on while the chat starts a failed agent again, and ends once the agent 
   act(() => { result.current.reports!.onTurnStopChange(stop); result.current.reports!.onTurnStarted({ text: basis.text } as never); });
   expect(result.current.run).toMatchObject({ state: 'running', onStop: stop });
   act(() => { result.current.reports!.onTurnStopChange(null); result.current.reports!.onTurnEnded(failed); });
+  expect(result.current.run?.state).toBe('broken');
+});
+
+it('says a question was stopped only when it was', () => {
+  const { basis, mount } = world();
+  const { result } = mount();
+  act(() => result.current.begin(basis, 'finding'));
+  act(() => result.current.reports!.onTurnStarted({ text: basis.text } as never));
+  act(() => result.current.reports!.onTurnEnded({ ended: 'stopped', agentText: 'It' }));
   expect(result.current.run?.state).toBe('stopped');
 });
 

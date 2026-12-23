@@ -2,8 +2,8 @@
 export interface GrayAreaRun {
   /** The finding it asks about, as `findingKey` names it. */
   finding: string;
-  /** `refused`: the conversation would not start it, so nothing was sent. `answered`: the conversation has the answer. */
-  state: 'running' | 'answered' | 'refused' | 'stopped';
+  /** `refused`: the conversation would not start it, so nothing was sent. `answered`: the conversation has the answer. `stopped`: a person stopped it. `broken`: it ended by itself without its answer. */
+  state: 'running' | 'answered' | 'refused' | 'stopped' | 'broken';
   startedAt: number;
   /** It asked for a permission and stands until the person answers in the conversation. */
   waiting: boolean;

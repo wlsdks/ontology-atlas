@@ -52,11 +52,17 @@ export interface GrayAreaInspectorProps {
   onEdit: (slug: string) => void;
   onStillRight: (slug: string, name: string) => void;
   onAddRelation?: (row: GrayAreaCandidate) => void;
-  onAnalyze?: (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string) => void;
+  /** Sends a text to the agent. */
+  onAnalyze?: GrayAreaRequest;
   /** Puts a text in the conversation, not sent. Absent while nobody there could answer. */
-  onPrepare?: (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string) => void;
-  onPrepareImprovement?: (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string) => void;
+  onPrepare?: GrayAreaRequest;
+  /** The whole message a request goes out as; `asksFix` for one that asks for the sentence to change. */
+  asSent?: (request: string, row: GrayAreaCandidate, asksFix: boolean) => string;
 }
+
+/** `answer` is the one that a request for the sentence to change rests on. */
+type GrayAreaRequest = (request: string, row: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourcePath: string, answer?: AnalysisRun) => void;
+const plain = (request: string) => request;
 
 /** What the person was looking at in the panel, kept while they are on another screen. */
 interface View {
@@ -74,7 +80,7 @@ export function GrayAreaInspector(props: GrayAreaInspectorProps) {
 
 function Panel({
   open, vaultPath, selection, revision, reviews, reviewing, history, agent, nameOf, onClose, onExited, onFocus, onNarrowScope,
-  onEdit, onStillRight, onAddRelation, onAnalyze, onPrepare, onPrepareImprovement,
+  onEdit, onStillRight, onAddRelation, onAnalyze, onPrepare, asSent = plain,
 }: GrayAreaInspectorProps) {
   const t = useTranslations('grayArea');
   const panelRef = useInspectorClearance();
@@ -83,7 +89,7 @@ function Panel({
   const [view, setView] = useArrivalMemory<View>(vaultPath ? viewMemoryKey(selection) : null, FIRST_VIEW);
   const names = useConceptNames(snapshot, nameOf);
   const [asking, setAsking] = useState(false);
-  const [acting, setActing] = useState(false);
+  const [acting, setActing] = useState<'review' | 'other' | null>(null);
   /** Two presses in one frame are one act. */
   const actingNow = useRef(false);
   /** The documents marked here, with the review each had before the press. */
@@ -150,16 +156,16 @@ function Panel({
   }, [returnKey]);
 
   /** The act, once the files are shown to be the ones on screen; else the panel says they moved on. */
-  const guarded = async (act: (now: GrayAreaSnapshot) => void | Promise<void>) => {
+  const guarded = async (act: (now: GrayAreaSnapshot) => void | Promise<void>, as: 'review' | 'other' = 'other') => {
     if (actingNow.current) return;
     actingNow.current = true;
-    setActing(true);
+    setActing(as);
     try {
       const now = await check.current();
       if (now) await act(now);
     } finally {
       actingNow.current = false;
-      setActing(false);
+      setActing(null);
     }
   };
 
@@ -209,14 +215,14 @@ function Panel({
     if (run?.state === 'running') block = <RunBlock run={run} agent={agent} />;
     else if (asking) {
       block = <AskBlock
-        agent={asked} busy={acting} code={sentCode(snapshot, page)} prompt={codeUnread ? null : request}
+        agent={asked} busy={acting !== null} code={sentCode(snapshot, page)} prompt={codeUnread || !request ? null : asSent(request, page, false)}
         onSend={onAnalyze && packet ? () => void guarded((now) => {
           // What is sent is what was shown: a check read again meanwhile has another text.
           if (now.snapshotId !== snapshot.snapshotId) return;
           setAsking(false);
           onAnalyze(request!, page, now, sourcePath);
         }) : undefined}
-        onCopy={() => copyText(request ?? '')}
+        onCopy={() => copyText(asSent(request ?? '', page, false))}
         onDraft={onPrepare && !asked.busy ? () => void guarded((now) => {
           setAsking(false);
           onPrepare(buildGrayAreaInvestigation(now, page), page, now, sourcePath);
@@ -224,18 +230,21 @@ function Panel({
       />;
     } else if (run && !recorded) block = <RunBlock run={run} agent={agent} />;
     else if (match) {
+      const send = onAnalyze ?? onPrepare;
+      const fixRequest = improvementRequest(request!, match.run);
       block = <AnswerBlock
-        key={match.run.id} match={match} agentLabel={agent.label ?? t('anAgent')} onOpenChat={agent.onOpenChat} busy={acting}
-        onAskFix={onPrepareImprovement && packet && !asked.busy && match.status === 'current' && match.run.origin.outcome === 'completed'
-          ? () => void guarded((now) => onPrepareImprovement(improvementRequest(t('continuation.improvementLead'), packet, match), page, now, sourcePath))
-          : undefined}
+        key={`${match.run.id}:${match.status}`} match={match} agentLabel={agent.label ?? t('anAgent')} onOpenChat={agent.onOpenChat} busy={acting !== null}
+        fix={send && !asked.busy && match.status === 'current' && match.run.origin.outcome === 'completed' ? {
+          prompt: asSent(fixRequest, page, true),
+          onAsk: () => void guarded((now) => { if (now.snapshotId === snapshot.snapshotId) send(fixRequest, page, now, sourcePath, match.run); }),
+        } : undefined}
       />;
     }
     const isLink = page.kind === 'missing-link';
     const edit = <Button variant="outline" size="sm" className={ACTION} onClick={() => onEdit(page.slug)}><span className="truncate">{t('edit')}</span></Button>;
     // A question under way outlasts the check it was asked from: its progress and its Stop stay.
     if (stale && run?.state !== 'running') block = null;
-    const answered = block ? <div className={cn('max-h-[45vh] shrink-0 overflow-y-auto border-t p-4', DIVIDER)}>{block}</div> : null;
+    const answered = block ? <div data-answer-room className={cn('max-h-[45vh] shrink-0 overflow-y-auto border-t p-4', DIVIDER)}>{block}</div> : null;
     foot = stale ? answered : <>
       {answered}
       <div className={cn('shrink-0 space-y-2 border-t px-4 py-3', DIVIDER)}>
@@ -244,10 +253,10 @@ function Panel({
             ? <Button variant="outline" size="sm" className={ACTION} disabled={!onAddRelation} onClick={() => onAddRelation?.(page)}><span className="truncate">{t('addRel')}</span></Button>
             : edit}
           {page.kind === 'changed-source'
-            ? <Button variant="outline" size="sm" className={ACTION} busy={reviewing || acting} disabled={codeUnread} onClick={() => void guarded(() => {
+            ? <Button variant="outline" size="sm" className={ACTION} busy={reviewing || acting === 'review'} busyLabel={t('saving')} disabled={codeUnread} onClick={() => void guarded(() => {
               setMarked({ ...marked, [page.slug]: reviews[page.slug] });
               onStillRight(page.slug, names(page.slug));
-            })}><span className="truncate">{t('right')}</span></Button>
+            }, 'review')}><span className="truncate">{t('right')}</span></Button>
             : <Button variant="outline" size="sm" className={ACTION} onClick={hide}>{t('hide')}</Button>}
           {askButton}
         </div>

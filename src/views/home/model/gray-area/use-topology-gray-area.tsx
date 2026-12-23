@@ -1,7 +1,8 @@
 import { resolveNodeDocument, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { findingKey, forgetGrayArea, GrayAreaInspector, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaRun, type GrayAreaSelection } from '@/features/gray-area';
-import type { InvestigationSendGuard } from '@/features/acp-session';
+import type { AnalysisRun } from '@/entities/analysis-record';
+import { withRequestLine, type InvestigationSendGuard } from '@/features/acp-session';
 import { useReviewMark } from '@/features/vault-ontology';
 import { oneLine } from '@/shared/lib/agent-request/data-block';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
@@ -39,9 +40,9 @@ interface Options {
   busy?: boolean;
   run: GrayAreaRun | null;
   onOpenChat: () => void;
-  onAnalyze?: (ask: Basis & { text: string; guard: InvestigationSendGuard; label: string; finding: string }) => void;
-  /** Absent while nobody in the chat could answer. */
-  onPrepare?: (text: string, contextLabel: string, basis: Basis | undefined) => void;
+  onAnalyze?: (ask: Basis & { text: string; guard: InvestigationSendGuard; label: string; shown: string; finding: string; answer?: AnalysisRun }) => void;
+  /** `subject` names what it is about. Absent while nobody in the chat could answer. */
+  onPrepare?: (text: string, subject: string, basis: Basis | undefined) => void;
   onClosed?: () => void;
 }
 
@@ -55,6 +56,11 @@ export function useTopologyGrayArea({
   const t = useTranslations('grayArea');
   const locale = useLocale();
   const review = useReviewMark();
+  // A review being taken back counts no more from the press on: its row returns before the file does.
+  const reviews = useMemo(
+    () => Object.fromEntries(Object.entries(review.marks).filter(([slug]) => !review.undoing.has(slug))),
+    [review.marks, review.undoing],
+  );
   const nameOf = useCallback((slug: string) => {
     const doc = docs.find((item) => item.slug === slug);
     return doc ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) : slug;
@@ -153,7 +159,12 @@ export function useTopologyGrayArea({
   const subjectOf = (candidate: GrayAreaCandidate) => [candidate.slug, candidate.relatedSlug].filter((slug): slug is string => Boolean(slug)).map(nameOf).join(' · ');
   const basisOf = (snapshot: GrayAreaSnapshot, sourceRoot: string): Basis | undefined =>
     active?.projectUid ? { snapshot, projectUid: active.projectUid, sourceRoot } : undefined;
-  const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string) => {
+  /** The request in a person's words, which is all the conversation shows of it. */
+  const lineOf = (candidate: GrayAreaCandidate, asksFix: boolean) => {
+    const subject = oneLine(subjectOf(candidate));
+    return asksFix ? t('fixLine', { subject }) : t('askLine', { subject, kind: candidate.kind === 'missing-link' ? 'link' : candidate.kind === 'recorded-gap' ? 'gap' : 'code' });
+  };
+  const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string, answer?: AnalysisRun) => {
     if (!vaultPath || busy) return;
     // Sent, the question no longer needs the panel or what the map shows: only its folder and its evidence.
     const stands = () => currentVault.current === vaultPath;
@@ -161,7 +172,7 @@ export function useTopologyGrayArea({
       runtimeId: runtime.id,
       revalidate: async () => stands() && await checkGrayAreaEvidence(vaultPath, snapshot) && stands(),
     };
-    onAnalyze({ text, snapshot, projectUid: active.projectUid!, sourceRoot, guard, label: subjectOf(candidate), finding: findingKey(candidate) });
+    onAnalyze({ text, snapshot, projectUid: active.projectUid!, sourceRoot, guard, label: subjectOf(candidate), shown: lineOf(candidate, answer !== undefined), finding: findingKey(candidate), answer });
   } : undefined;
 
   return {
@@ -170,7 +181,7 @@ export function useTopologyGrayArea({
     inspector: active ? (
       <GrayAreaInspector
         open={open} vaultPath={vaultPath} selection={active} revision={revision}
-        reviews={review.marks} reviewing={review.busy} history={history}
+        reviews={reviews} reviewing={review.busy} history={history}
         agent={{ label: runtime?.label ?? null, busy: busy && run?.state !== 'running', run, onOpenChat }}
         nameOf={nameOf}
         onClose={close}
@@ -191,14 +202,12 @@ export function useTopologyGrayArea({
           onAddRelation(from, to);
         } : undefined}
         onAnalyze={ask}
-        onPrepare={onPrepare ? (packet, candidate, snapshot, sourceRoot) => {
+        asSent={runtime ? (text, candidate, asksFix) => withRequestLine(text, lineOf(candidate, asksFix)) : undefined}
+        onPrepare={onPrepare ? (packet, candidate, snapshot, sourceRoot, answer) => {
           const subject = subjectOf(candidate);
           const question = t(candidate.kind === 'missing-link' ? 'readImport' : candidate.kind === 'changed-source' ? 'readDrift' : 'readGap');
-          onPrepare(`${t('draftLead', { subject: oneLine(subject), question })}\n\nScope:\n\n${packet}`, t('draftContext', { subject }), basisOf(snapshot, sourceRoot));
-        } : undefined}
-        onPrepareImprovement={onPrepare ? (request, candidate, snapshot, sourceRoot) => {
-          const basis = basisOf(snapshot, sourceRoot);
-          if (basis) onPrepare(request, t('draftContext', { subject: subjectOf(candidate) }), basis);
+          const lead = answer ? lineOf(candidate, true) : t('draftLead', { subject: oneLine(subject), question });
+          onPrepare(`${lead}\n\nScope:\n\n${packet}`, subject, basisOf(snapshot, sourceRoot));
         } : undefined}
         onExited={() => {
           const entry = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');

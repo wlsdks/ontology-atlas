@@ -71,7 +71,8 @@ export function NothingFound({ check, snapshot, settled, onAgain }: { check: Gra
       {!settled && !compared ? <span className="mb-2 block">{searched}</span> : null}
       {settled || compared ? <DatesNote coverage={coverage} className="mb-2 block" /> : null}
       {t('noneNot')}{limited ? <span className="mt-2 block">{t('limited')}</span> : null}</>}>
-      <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={onAgain}>{t('again')}</Button>
+      {/* The line that says what moved on brings the same button. */}
+      {check.stale ? null : <Button variant="outline" size="sm" busy={check.checking} busyLabel={checkingLabel(t, check.checkingFor)} onClick={onAgain}>{t('again')}</Button>}
     </State>
   );
 }

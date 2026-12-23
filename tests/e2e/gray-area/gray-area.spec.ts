@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { AXE_PATH } from '../axe-source-path';
 import type { LibraryWorkHarness } from '../library-work-harness';
-import { waitForAnimationsDone, waitForMapStill } from '../settle';
+import { waitForAnimationsDone, waitForMapStill, waitFrames } from '../settle';
 import {
   checkGrayArea,
   chooseConceptSet,
@@ -144,6 +144,7 @@ test('Stop ends the question, and another can be asked', async ({ page }) => {
   await ask(page, work);
   await press(page, 'Stop');
   await expect(page.getByTestId('gray-area-run')).toHaveAttribute('data-state', 'stopped');
+  await expect(page.getByTestId('gray-area-run')).toContainText('Stopped. You can ask again.');
   await ask(page, work);
   await work.answer(page, 'It still holds.');
   await expect(page.getByTestId('gray-area-answer')).toContainText('It still holds.');
@@ -183,6 +184,32 @@ test('Still right writes the review once, takes the row off, and Undo brings bot
     await expect(rows).toHaveCount(1);
     await expect.poll(async () => (await work.snapshot(page)).files[DOCUMENT]).toBe(before);
     await expect(page.getByTestId('gray-area-stale'), 'the panel reads its own write back').toHaveCount(0);
+  }
+});
+
+test('Undo brings the row back before its write is read back, and asks for no new check', async ({ page }) => {
+  const work = await installGrayAreaHarness(page);
+  const before = (await work.snapshot(page)).files[DOCUMENT]!;
+  await checkGrayArea(page);
+  const rows = page.getByTestId('gray-area-changed-source');
+  for (const _time of ['first', 'second']) {
+    await openChangedPage(page);
+    const read = (await grayAreaCalls(page, 'read_gray_area_evidence')) + 1;
+    await press(page, 'Still right');
+    await expect(rows).toHaveCount(0);
+    // The review was read back, so what the panel holds names the row no more.
+    await expect.poll(() => grayAreaCalls(page, 'read_gray_area_evidence')).toBeGreaterThanOrEqual(read);
+    await waitFrames(page);
+    await setGrayArea(page, { held: true });
+    await expect.poll(async () => (await work.snapshot(page)).files[DOCUMENT]).toMatch(/^reviewed_at: /m);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    // The reading of the Undo is held to the end of this: the row does not wait for it.
+    await expect(rows).toHaveCount(1);
+    await expect.poll(async () => (await work.snapshot(page)).files[DOCUMENT]).toBe(before);
+    await setGrayArea(page, { held: false });
+    await expect(title(page)).toHaveText('4 parts to look at again in Retry dispatch');
+    await expect(page.getByTestId('gray-area-stale')).toHaveCount(0);
+    await expect(grayAreaPanel(page).getByRole('button', { name: 'Check again' })).toHaveCount(0);
   }
 });
 

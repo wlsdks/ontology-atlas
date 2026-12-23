@@ -37,7 +37,7 @@ export function CheckEvidence({ snapshot, sourcePath, rows }: { snapshot: GrayAr
         <span className="min-w-0 flex-1">{t('evidence')}</span>
         <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('shrink-0', open && 'rotate-180')} />
       </RowButton>
-      <Surface open={open} motion="overlay" className="px-4 pb-4">
+      <Surface open={open} motion="overlay" className="p-4">
         <dl className="atlas-scroll-quiet grid max-h-64 grid-cols-[72px_minmax(0,1fr)] gap-x-3 gap-y-2 overflow-y-auto">
           <Row label={t('evAt')}>{moment(snapshot.measuredAt)}</Row>
           <Row label={t('evFolder')}><PathText path={sourcePath} /></Row>

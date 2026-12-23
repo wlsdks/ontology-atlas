@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -6,44 +7,66 @@ import { Button } from '@/shared/ui';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { InvestigationMatch } from '../../model/investigation-record';
+import { answerOpening } from '../../model/investigation/answer-opening';
+import { isProposal } from '../../model/investigation/improvement-request';
 import { NOTE, TEXT_ACT, useDays } from '../panel-parts';
+import { PromptDisclosure } from './PromptDisclosure';
 
-/** Past this an answer opens on its beginning, so the three answers below stay near. */
-const SHORT = 360;
 const JUST_NOW_MS = 60_000;
 
-/** The agent's last answer about this finding, and how far it can be relied on. */
-export function AnswerBlock({ match, agentLabel, onOpenChat, onAskFix, busy }: {
+interface Props {
   match: InvestigationMatch;
   agentLabel: string;
   onOpenChat: () => void;
-  /** Absent where the answer no longer describes these files, or nobody could take the request. */
-  onAskFix?: () => void;
+  /** Asks for the sentence to change; absent where the answer no longer describes these files, or nobody could take the request. */
+  fix?: { prompt: string; onAsk: () => void };
   busy: boolean;
-}) {
+}
+
+/** The agent's last answer about this finding, and how far it can be relied on. One from before the files changed is one line until it is opened. */
+export function AnswerBlock({ match, agentLabel, onOpenChat, fix, busy }: Props) {
   const t = useTranslations('grayArea');
   const { moment } = useDays();
   const { run, status } = match;
+  const isOlder = status !== 'current';
+  const proposal = isProposal(run);
+  const [shown, setShown] = useState(!isOlder);
   const [whole, setWhole] = useState(false);
   const frames = useMemo(() => chatMarkdownFrames({ copy: t('copyAnswer'), copied: t('copied') }), [t]);
   const [openedAt] = useState(() => Date.now());
-  const long = run.answer.length > SHORT;
-  const recent = openedAt - Date.parse(run.createdAt) < JUST_NOW_MS;
-  const when = recent ? t('answerNow') : moment(run.createdAt);
+  const { opening, more } = useMemo(() => answerOpening(run.answer), [run.answer]);
+  const isRecent = openedAt - Date.parse(run.createdAt) < JUST_NOW_MS;
+  const named = { agent: agentLabel, when: isRecent ? t('answerNow') : moment(run.createdAt) };
+  const chat = <button type="button" className={TEXT_ACT} onClick={onOpenChat}>{t('openChat')}</button>;
+  const { outcome } = run.origin;
+  const note = outcome === 'cancelled' ? 'stopped' : outcome !== 'completed' ? 'continuation.partial' : proposal && !isOlder ? 'proposalNote' : 'answerNote';
   return (
-    <section data-testid="gray-area-answer" data-status={status} className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <p className={NOTE}>{status === 'current' ? t('answer', { agent: agentLabel, when }) : t('continuation.previousResult', { time: moment(run.createdAt) })}</p>
-        <button type="button" className={TEXT_ACT} onClick={onOpenChat}>{t('openChat')}</button>
-      </div>
-      <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]', long && !whole && 'max-h-40 overflow-hidden')}>
-        <ChatMarkdown text={run.answer} components={frames} />
-      </div>
-      {long && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreAnswer')}</button> : null}
-      <p className={cn(NOTE, 'break-keep')}>{run.origin.outcome === 'completed' ? t('answerNote') : t('continuation.partial')}</p>
-      {onAskFix ? <Button variant="outline" size="sm" busy={busy} onClick={onAskFix}>{t('askFix')}</Button> : null}
+    <section data-testid="gray-area-answer" data-status={status} data-proposal={proposal || undefined} className="space-y-2">
+      {isOlder ? (
+        <button type="button" aria-expanded={shown} className={cn(TEXT_ACT, 'w-full justify-between gap-3 text-left no-underline')} onClick={() => setShown(!shown)}>
+          <span className="min-w-0 break-keep">{t('olderAnswer', { when: moment(run.createdAt), why: status === 'stale' ? 'changed' : 'unknown' })}</span>
+          <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('shrink-0', shown && 'rotate-180')} />
+        </button>
+      ) : (
+        <div className="flex items-center justify-between gap-3"><p className={NOTE}>{t(proposal ? 'proposal' : 'answer', named)}</p>{chat}</div>
+      )}
+      {shown ? <>
+        <div className={cn(CHAT_MARKDOWN, 'text-body leading-body text-[color:var(--map-panel-text-primary)] [overflow-wrap:anywhere]')}>
+          <ChatMarkdown text={whole ? run.answer : opening} components={frames} />
+        </div>
+        {more && !whole ? <button type="button" className={TEXT_ACT} onClick={() => setWhole(true)}>{t('moreAnswer')}</button> : null}
+        <p className={cn(NOTE, 'break-keep')}>{t(note)}</p>
+        {isOlder ? chat : null}
+      </> : null}
+      {fix && !proposal ? (
+        <div className="space-y-2 pt-1">
+          <PromptDisclosure prompt={fix.prompt} beside={<Button variant="outline" size="sm" busy={busy} onClick={fix.onAsk}>{t('askFix')}</Button>} />
+          <p className={cn(NOTE, 'break-keep')}>{t('askFixNote', { agent: agentLabel })}</p>
+        </div>
+      ) : null}
     </section>
   );
 }

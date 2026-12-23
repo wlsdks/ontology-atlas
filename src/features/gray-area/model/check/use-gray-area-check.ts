@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import {
@@ -32,7 +32,18 @@ interface Kept {
   snapshot: GrayAreaSnapshot;
   /** The documents as they stood when it was read. */
   revision: string;
+  /** This panel's own reviews in the folder it describes. */
+  writes: OwnWrites;
+  /** What stood before each of those reviews, newest last: Undo leaves the document as it was, so that result is right again. */
+  before: readonly Omit<Kept, 'before'>[];
 }
+
+/** This panel's own reviews by document, compared by identity. */
+type OwnWrites = Readonly<Record<string, unknown>>;
+const areSameWrites = (a: OwnWrites, b: OwnWrites) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([slug, mark]) => b[slug] === mark);
+/** As many reviews as a person takes back one after another; an older one is read again. */
+const UNDONE_AT_ONCE = 8;
 
 interface Options {
   /** The panel stands on screen; closed, it reads and keeps nothing more. */
@@ -42,7 +53,7 @@ interface Options {
   /** Changes whenever a document of the folder does. */
   revision: string;
   /** Changes whenever this panel's own review mark, or its Undo, wrote a document. */
-  ownWrites: unknown;
+  ownWrites: OwnWrites;
   /** Such a write is under way. */
   writing: boolean;
 }
@@ -94,13 +105,22 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   }, [setKept]);
   const { projectSlug, uids } = selection;
   const revisionNow = useRef(revision);
-  useEffect(() => { revisionNow.current = revision; }, [revision]);
+  const writesNow = useRef(ownWrites);
+  const writingNow = useRef(writing);
+  useEffect(() => {
+    revisionNow.current = revision;
+    writesNow.current = ownWrites;
+    writingNow.current = writing;
+  }, [ownWrites, revision, writing]);
+  /** A write of this panel's own is to be read back once none is under way. */
+  const owed = useRef(false);
 
   const read = useCallback(async (from: GrayAreaScopePreview, ticket: number) => {
     const asOf = revisionNow.current;
     const snapshot = await readGrayAreaEvidence(vaultPath!, projectSlug, uids, from.bindingDigest);
     if (ticket !== turn.current || !snapshot) return;
-    store({ scope: from, snapshot: carryChanges(snapshot, latest.current?.snapshot), revision: asOf });
+    const { writes, before } = latest.current ?? { writes: writesNow.current, before: [] };
+    store({ scope: from, snapshot: carryChanges(snapshot, latest.current?.snapshot), revision: asOf, writes, before });
     setStale(false);
     setError(null);
     // With the result, or the button that stands beside it is drawn at work for a moment.
@@ -155,7 +175,13 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     const from = latest.current?.scope;
     if (!from) return;
     const ticket = ++turn.current;
-    const work = read(from, ticket).catch(() => { if (ticket === turn.current) setStale(true); });
+    const work = read(from, ticket).catch(() => {
+      if (ticket !== turn.current) return;
+      setChecking(false);
+      // Another write went under this reading: both are read back once it has ended.
+      if (writingNow.current) owed.current = true;
+      else setStale(true);
+    });
     settling.current = work;
     void work.finally(() => { if (settling.current === work) settling.current = null; });
   }, [read]);
@@ -165,11 +191,16 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     await settling.current;
     const held = latest.current;
     if (!held || !vaultPath) return null;
+    const asOf = revisionNow.current;
     const stands = await checkGrayAreaEvidence(vaultPath, held.snapshot).catch(() => false);
-    if (stands) return latest.current?.snapshot ?? null;
+    if (stands) {
+      const now = latest.current;
+      if (now === held && held.revision !== asOf) store({ ...held, revision: asOf });
+      return now?.snapshot ?? null;
+    }
     if (latest.current === held) setStale(true);
     return null;
-  }, [vaultPath]);
+  }, [store, vaultPath]);
 
   // Closing forgot the result (`forget.ts`): a read under way ends unheard, and nothing brings it back.
   useEffect(() => {
@@ -178,21 +209,36 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     latest.current = null;
   }, [shown]);
 
-  const settledWrites = useRef(ownWrites);
-  useEffect(() => {
-    if (writing || !latest.current) return;
-    // The person checks again themselves; what was written meanwhile is then in that reading.
-    if (stale) {
-      settledWrites.current = ownWrites;
-      return;
+  useLayoutEffect(() => {
+    const held = latest.current;
+    if (!shown || !held) return;
+    const wrote = !areSameWrites(held.writes, ownWrites);
+    if (wrote) {
+      const at = held.before.findLastIndex((earlier) => areSameWrites(earlier.writes, ownWrites));
+      const { before, ...now } = held;
+      if (at >= 0) {
+        // Undone: the reading of the review it takes back is not waited for.
+        turn.current += 1;
+        settling.current = null;
+        owed.current = false;
+        store({ ...before[at]!, before: before.slice(0, at) });
+        setStale(false);
+        setChecking(false);
+        return;
+      }
+      store({ ...held, writes: ownWrites, before: [...before, now].slice(-UNDONE_AT_ONCE) });
     }
-    if (settledWrites.current !== ownWrites) {
-      settledWrites.current = ownWrites;
+    // The person checks again themselves; what was written meanwhile is then in that reading.
+    if (stale) return;
+    if (wrote) owed.current = true;
+    if (writing) return;
+    if (owed.current) {
+      owed.current = false;
       settle();
-    } else if (latest.current.revision !== revision && !settling.current) {
+    } else if (held.revision !== revision && !settling.current) {
       void current();
     }
-  }, [current, ownWrites, revision, settle, stale, writing]);
+  }, [current, kept, ownWrites, revision, settle, shown, stale, store, writing]);
 
   const reading = useRef(new Set<string>());
   /** Reads the changed lines of one document's code, once. */

@@ -34,7 +34,7 @@ function Working({ run, label }: { run: GrayAreaRun; label: string }) {
 }
 
 /** What a question that no longer runs left behind. */
-const ENDED = { answered: 'answerInChat', refused: 'continuation.refused', stopped: 'continuation.partial' } as const;
+const ENDED = { answered: 'answerInChat', refused: 'continuation.refused', stopped: 'stopped', broken: 'continuation.partial' } as const;
 
 /** The agent at work on this question, or how it ended when no recorded answer can be shown. */
 export function RunBlock({ run, agent }: { run: GrayAreaRun; agent: GrayAreaAgent }) {

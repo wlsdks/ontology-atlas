@@ -13,7 +13,7 @@ vi.mock('use-intl', async (importOriginal) => ({
   useTranslations: () => translate,
   useLocale: () => 'en',
 }));
-const review = vi.hoisted(() => ({ busy: false, marks: {}, confirm: vi.fn() }));
+const review = vi.hoisted(() => ({ busy: false, marks: {} as Record<string, unknown>, undoing: new Set<string>(), confirm: vi.fn() }));
 vi.mock('@/features/vault-ontology', () => ({ useReviewMark: () => review }));
 afterEach(clearArrivalMemory);
 /** What the hook needs beside the choice on the map. */
@@ -80,25 +80,29 @@ vi.mock('@/shared/lib/project-source/tauri-gray-area', () => ({ checkGrayAreaEvi
 
 const one = { ...rest, docs, selectedSlug: 'capabilities/a', memberSlugs: null, routeState: parseHomeRouteState({}) };
 
-it('puts an improvement in the conversation as it stands, and keeps the panel open', () => {
+type Preparing = ReactElement<{ onPrepare: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string, answer?: unknown) => void }>;
+it('leads a draft with one short request, its evidence folded after it, and keeps the panel open', () => {
   const prepare = vi.fn();
   const hook = renderHook(() => useTopologyGrayArea({ ...one, onPrepare: prepare }));
   act(() => hook.result.current.action?.onOpen());
-  const inspector = hook.result.current.inspector as ReactElement<{ onPrepareImprovement: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string) => void }>;
   const snapshot = { snapshotId: 'current-evidence' };
-  act(() => inspector.props.onPrepareImprovement('Prepare the reviewable change.', { slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, snapshot, '/fixture/source'));
-  expect(prepare).toHaveBeenCalledExactlyOnceWith('Prepare the reviewable change.', 'draftContext', { snapshot, projectUid: 'project', sourceRoot: '/fixture/source' });
+  act(() => (hook.result.current.inspector as Preparing).props.onPrepare('{"uid":"a"}', { slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, snapshot, '/fixture/source', {}));
+  expect(prepare).toHaveBeenCalledExactlyOnceWith('fixLine\n\nScope:\n\n{"uid":"a"}', 'capabilities/a', { snapshot, projectUid: 'project', sourceRoot: '/fixture/source' });
   expect(hook.result.current.open).toBe(true);
 });
 
-type Asking = ReactElement<{ onAnalyze: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string) => void; onClose: () => void; onStillRight: (slug: string, name: string) => void }>;
+type Asking = ReactElement<{ onAnalyze: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string, answer?: unknown) => void; asSent: (text: string, candidate: GrayAreaCandidate, asksFix: boolean) => string; onClose: () => void; onStillRight: (slug: string, name: string) => void }>;
 it('holds a sent question to its folder and its evidence, not to the panel', async () => {
   const onAnalyze = vi.fn();
   const hook = renderHook((props: Partial<typeof one>) => useTopologyGrayArea({ ...one, ...props, runtime: { id: 'claude-acp', label: 'Claude' }, onAnalyze }), { initialProps: {} });
   act(() => hook.result.current.action?.onOpen());
   const inspector = () => (hook.result.current.inspector as Asking).props;
   act(() => inspector().onAnalyze('text', { kind: 'changed-source', slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, {}, '/src'));
-  const { guard } = onAnalyze.mock.calls[0]![0];
+  const { guard, shown } = onAnalyze.mock.calls[0]![0];
+  expect(shown, 'the conversation shows a person’s words, not the evidence').toBe('askLine');
+  act(() => inspector().onAnalyze('text', { kind: 'changed-source', slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, {}, '/src', {}));
+  expect(onAnalyze.mock.calls[1]![0]).toMatchObject({ shown: 'fixLine', label: 'capabilities/a', answer: {} });
+  expect(inspector().asSent('text', { slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, false)).toBe('Ontology Atlas: `askLine`\n\ntext');
   act(() => inspector().onClose());
   hook.rerender({ selectedSlug: 'capabilities/b' });
   expect(await guard.revalidate()).toBe(true);
@@ -115,4 +119,13 @@ it('marks no document once another folder is open', () => {
   hook.rerender({ vaultPath: '/fixture/another' });
   act(() => onStillRight('capabilities/a', 'a'));
   expect(review.confirm).not.toHaveBeenCalled();
+});
+
+it('counts a review no more once its Undo was pressed', () => {
+  const mark = {};
+  Object.assign(review, { marks: { 'capabilities/a': mark, 'capabilities/b': mark }, undoing: new Set(['capabilities/a']) });
+  const hook = renderHook(() => useTopologyGrayArea(one));
+  act(() => hook.result.current.action?.onOpen());
+  expect((hook.result.current.inspector as ReactElement<{ reviews: unknown }>).props.reviews).toEqual({ 'capabilities/b': mark });
+  Object.assign(review, { marks: {}, undoing: new Set() });
 });

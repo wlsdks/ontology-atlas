@@ -316,27 +316,157 @@ function answerOf(over: Partial<AnalysisRun['origin']> = {}): AnalysisRun {
 }
 const history = (run: AnalysisRun) => ({ runs: [run], limited: false, unavailable: false });
 
-it('shows the answer as nobody’s yet, and puts the request for a sentence in the conversation', async () => {
+it('shows the answer as nobody’s yet, and sends the request for a sentence at one press', async () => {
   native();
-  const onPrepareImprovement = vi.fn();
-  await openedPage({ history: history(answerOf()), onPrepareImprovement });
+  const onAnalyze = vi.fn();
+  const onPrepare = vi.fn();
+  const line = 'Suggest the sentence.';
+  await openedPage({ history: history(answerOf()), onAnalyze, onPrepare, asSent: (request, _row, asksFix) => `${asksFix ? line : 'Ask.'}\n\n${request}` });
   const answer = screen.getByTestId('gray-area-answer');
   expect(answer).toHaveTextContent('The first sentence still holds.');
   expect(answer).toHaveTextContent(en.answerNote);
+  fireEvent.click(within(answer).getByRole('button', { name: en.seePrompt }));
+  const seen = within(answer).getByTestId('gray-area-exact-request').textContent;
+  expect(onAnalyze).not.toHaveBeenCalled();
   press(en.askFix);
-  await waitFor(() => expect(onPrepareImprovement).toHaveBeenCalledOnce());
-  expect(onPrepareImprovement.mock.calls[0]![0]).toContain('not write approval');
+  await waitFor(() => expect(onAnalyze).toHaveBeenCalledOnce());
+  const [text, row, , , rests] = onAnalyze.mock.calls[0]!;
+  expect(`${line}\n\n${text}`).toBe(seen);
+  expect(text).toContain('"answer":"The first sentence still holds."');
+  expect(row).toMatchObject({ slug: 'elements/a' });
+  expect(rests).toEqual(answerOf());
+  expect(onPrepare).not.toHaveBeenCalled();
+  // Its answer is recorded as one about this finding.
+  const proposed = { ...answerOf(), request: { ...answerOf().request, text }, answer: 'Cuts the spaces and lowers the case.\n\nIt replaces the first sentence.' };
+  cleanup();
+  forgetGrayArea(selection);
+  await openedPage({ history: history(proposed), onAnalyze });
+  const proposal = screen.getByTestId('gray-area-answer');
+  expect(proposal).toHaveAttribute('data-status', 'current');
+  expect(proposal).toHaveTextContent('Claude’s suggestion');
+  expect(proposal).toHaveTextContent('Cuts the spaces and lowers the case.');
+  expect(proposal).toHaveTextContent(en.proposalNote);
+  expect(proposal).not.toHaveTextContent('It replaces');
+  expect(screen.queryByRole('button', { name: en.askFix })).toBeNull();
+});
+it('puts that request in the conversation when only a draft can go there', async () => {
+  native();
+  const onPrepare = vi.fn();
+  await openedPage({ history: history(answerOf()), onPrepare });
+  press(en.askFix);
+  await waitFor(() => expect(onPrepare).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('# Proposal'), expect.anything(), expect.anything(), '/fixture/source', answerOf()));
 });
 it.each([
-  ['a stopped answer', answerOf({ outcome: 'cancelled' }), 'current', en.continuation.partial],
-  ['an answer about files that changed since', { ...answerOf(), basis: { ...answerOf().basis, sourceFingerprint: 'older' } }, 'unknown', en.answerNote],
-])('keeps %s readable and builds no request on it', async (_, run, status, said) => {
+  ['a person stopped', 'cancelled', en.stopped],
+  ['that ended by itself', 'failed', en.continuation.partial],
+] as const)('says of an answer %s what happened, and builds no request on it', async (_, outcome, said) => {
   native();
-  await openedPage({ history: history(run), onPrepareImprovement: () => {} });
+  await openedPage({ history: history(answerOf({ outcome })), onAnalyze: vi.fn() });
+  expect(screen.getByTestId('gray-area-answer')).toHaveTextContent(said);
+  expect(screen.queryByRole('button', { name: en.askFix })).toBeNull();
+  cleanup();
+  forgetGrayArea(selection);
+  const run = { finding: JSON.stringify(['changed-source', 'elements/a', null, null]), state: outcome === 'cancelled' ? 'stopped' as const : 'broken' as const, startedAt: 0, waiting: false, step: null, onStop: null };
+  await openedPage({ agent: { label: 'Claude', busy: false, run, onOpenChat: () => {} } });
+  expect(screen.getByTestId('gray-area-run')).toHaveTextContent(said);
+});
+it.each([
+  ['changed', { ...answerOf(), request: { ...answerOf().request, text: answerOf().request.text.replace(`"bodyDigest": "${digest}"`, '"bodyDigest": "older"') } }, 'stale'],
+  ['unknown', { ...answerOf(), basis: { ...answerOf().basis, sourceFingerprint: 'older' } }, 'unknown'],
+])('folds an older answer to one line that opens on a press: %s', async (why, run, status) => {
+  native();
+  await openedPage({ history: history(run), onAnalyze: vi.fn() });
   const answer = screen.getByTestId('gray-area-answer');
   expect(answer).toHaveAttribute('data-status', status);
-  expect(answer).toHaveTextContent(said);
+  expect(answer).not.toHaveTextContent('The first sentence');
+  const line = within(answer).getByRole('button');
+  expect(line).toHaveTextContent(why === 'changed' ? 'the document or the code changed after it' : 'not known whether it still holds');
+  fireEvent.click(line);
+  expect(answer).toHaveTextContent('The first sentence still holds.');
+  expect(within(answer).getByRole('button', { name: en.openChat })).toBeVisible();
   expect(screen.queryByRole('button', { name: en.askFix })).toBeNull();
+});
+it('shows the first paragraph of an answer, and the rest at a press', async () => {
+  native();
+  await openedPage({ history: history({ ...answerOf(), answer: '## Verdict\n\nIt no longer holds: the case is lowered.\n\n**Seen**\n\n- src/a.ts\n- src/b.ts' }) });
+  const answer = screen.getByTestId('gray-area-answer');
+  expect(answer).toHaveTextContent('It no longer holds: the case is lowered.');
+  expect(answer).not.toHaveTextContent('Seen');
+  fireEvent.click(within(answer).getByRole('button', { name: en.moreAnswer }));
+  expect(answer).toHaveTextContent('src/b.ts');
+});
+it('leaves the empty lines at the ends of a change out of the panel, not out of what is sent', async () => {
+  const line = (text: string) => ({ added: true, text });
+  native({ read_gray_area_change: () => ({ cut: false, parts: [{ within: null, lines: [line(''), line('one();'), line(''), line('two();'), line('  ')] }, { within: null, lines: [line('')] }] }) });
+  await openedPage({ onAnalyze: vi.fn() });
+  const rows = [...screen.getByTestId('gray-area-changed-code').querySelectorAll('span.whitespace-pre-wrap')].map((row) => row.textContent);
+  expect(rows).toEqual(['one();', ' ', 'two();']);
+  press('Ask Claude');
+  press(en.seePrompt);
+  expect(screen.getByTestId('gray-area-exact-request').textContent).toContain('"lines": "+ \\n+ one();\\n+ \\n+ two();\\n+   \\n+ "');
+});
+it('says that it saves from the press on Still right', async () => {
+  let stands = (_: unknown) => {};
+  native({ check_gray_area_evidence: () => new Promise((resolve) => { stands = resolve; }) });
+  const view = await openedPage();
+  press(en.right);
+  expect(screen.getByRole('button', { name: en.right })).toHaveAttribute('aria-busy', 'true');
+  expect(await screen.findByRole('button', { name: en.saving })).toBeVisible();
+  view.rerender(panel({ reviewing: true }));
+  await act(async () => { stands(true); });
+  expect(screen.getByRole('button', { name: en.saving })).toBeVisible();
+  view.rerender(panel());
+  await waitFor(() => expect(screen.getByRole('button', { name: en.right })).not.toHaveAttribute('aria-busy'));
+});
+it.each([
+  ['after the review was read back', false],
+  ['while that reading still runs, which the write then ends', true],
+])('puts the row back at the press on Undo, %s', async (_, isEarly) => {
+  let read: () => unknown = () => snapshot;
+  native({ read_gray_area_evidence: () => read() });
+  const view = await openedPage();
+  let fail = (_reason: unknown) => {};
+  read = isEarly ? () => new Promise((_resolve, reject) => { fail = reject; }) : () => ({ ...snapshot, snapshotId: 'after', drift: [] });
+  const reviews = { 'elements/a': { after: 'mark' } };
+  press(en.right);
+  await act(async () => {});
+  view.rerender(panel({ reviews, revision: '2' }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(2));
+  expect(screen.getByTestId('gray-area-nothing-found')).toBeVisible();
+  // The write goes on, and nothing may be read for the row to return.
+  read = () => new Promise(() => {});
+  view.rerender(panel({ reviewing: true, revision: '2' }));
+  expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
+  await act(async () => { fail('scope_changed'); });
+  view.rerender(panel({ revision: '3' }));
+  await act(async () => {});
+  expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
+  expect(screen.queryByTestId('gray-area-stale')).toBeNull();
+});
+it('reads back a second review that was written while the first was still read', async () => {
+  let read: () => unknown = () => snapshot;
+  native({ read_gray_area_evidence: () => read() });
+  const view = await openedPage();
+  let fail = (_reason: unknown) => {};
+  read = () => new Promise((_resolve, reject) => { fail = reject; });
+  const first = { 'elements/b': { after: 'mark' } };
+  view.rerender(panel({ reviews: first, revision: '2' }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(2));
+  view.rerender(panel({ reviews: first, reviewing: true, revision: '2' }));
+  read = () => snapshot;
+  await act(async () => { fail('scope_changed'); });
+  view.rerender(panel({ reviews: { ...first, 'elements/c': { after: 'mark' } }, revision: '3' }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(3));
+  await act(async () => {});
+  expect(screen.queryByTestId('gray-area-stale')).toBeNull();
+});
+it('offers one way to check again when what it found moved on', async () => {
+  native({ read_gray_area_evidence: () => ({ ...snapshot, drift: [] }), check_gray_area_evidence: () => false });
+  const view = await checked();
+  await screen.findByTestId('gray-area-nothing-found');
+  view.rerender(panel({ revision: '2' }));
+  await screen.findByTestId('gray-area-stale');
+  expect(screen.getAllByRole('button', { name: en.again })).toHaveLength(1);
 });
 
 it('checks again at one press, and shows a folder the person has not agreed to first', async () => {

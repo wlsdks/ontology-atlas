@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -24,6 +24,16 @@ function Line({ kind, text }: { kind: keyof typeof INK; text: string }) {
   );
 }
 
+/**
+ * Each part without the empty lines at its two ends, which say nothing on screen; what is sent keeps
+ * them. A change of empty lines alone stays as it is.
+ */
+function withoutEmptyEnds(parts: readonly GrayAreaChangedPart[]): readonly GrayAreaChangedPart[] {
+  const isSaid = ({ text }: { text: string }) => text.trim() !== '';
+  const said = parts.filter((part) => part.lines.some(isSaid));
+  return said.length === 0 ? parts : said.map((part) => ({ ...part, lines: part.lines.slice(part.lines.findIndex(isSaid), part.lines.findLastIndex(isSaid) + 1) }));
+}
+
 /** The parts as far as their first `count` lines. */
 function firstLines(parts: readonly GrayAreaChangedPart[], count: number): GrayAreaChangedPart[] {
   const shown: GrayAreaChangedPart[] = [];
@@ -41,8 +51,9 @@ function firstLines(parts: readonly GrayAreaChangedPart[], count: number): GrayA
 export function ChangedCode({ change }: { change: GrayAreaChange }) {
   const t = useTranslations('grayArea');
   const [whole, setWhole] = useState(false);
-  const count = change.parts.reduce((sum, part) => sum + part.lines.length, 0);
-  const parts = whole ? change.parts : firstLines(change.parts, SHOWN);
+  const all = useMemo(() => withoutEmptyEnds(change.parts), [change.parts]);
+  const count = all.reduce((sum, part) => sum + part.lines.length, 0);
+  const parts = whole ? all : firstLines(all, SHOWN);
   return (
     <div className="space-y-1.5">
       <code data-testid="gray-area-changed-code" className={cn(CODE, WELL, 'block overflow-hidden')}>

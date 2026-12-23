@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisCaptureContext } from '@/features/acp-session';
-import { buildGrayAreaCandidates, buildGrayAreaInvestigation } from '@/features/gray-area';
+import type { AnalysisRun } from '@/entities/analysis-record';
+import { buildGrayAreaCandidates, buildGrayAreaInvestigation, improvementRequest } from '@/features/gray-area';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { investigationCaptureContext } from './investigation-context';
@@ -33,5 +34,11 @@ describe('capture context for an app-composed investigation',()=>{
   });
   it('refuses a request whose snapshot was replaced while keeping its text',()=>{
     expect(investigationCaptureContext(base,{...basis,snapshot:{...snapshot,basis:{...snapshot.basis,sourceFingerprint:'changed'}}},'/vault',[doc])).toBeNull();
+  });
+  it('binds the request for a sentence to the same evidence and to the answer it rests on',()=>{
+    const answer={id:'run',createdAt:'2026-10-04T00:00:00.000Z',answer:'It no longer holds.',origin:{runtimeId:'claude-acp'}} as AnalysisRun;
+    const asked={...basis,text:improvementRequest(text,answer),answer};
+    expect(investigationCaptureContext(base,asked,'/vault',[doc])?.scope.targetSlugs).toEqual(['elements/a']);
+    expect(investigationCaptureContext(base,{...asked,answer:{...answer,answer:'Another.'}},'/vault',[doc])).toBeNull();
   });
 });

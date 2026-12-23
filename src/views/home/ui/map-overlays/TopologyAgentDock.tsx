@@ -144,11 +144,14 @@ export function TopologyAgentDock({
   );
   const preparedContext=vaultAgentPrefill?.context?.vaultPath===gitVaultPath && (draftContext?.key!==draftContextKey||!draftContext.retired) ? vaultAgentPrefill?.context?.label : null;
   const investigationLabel=investigationBasis?.vaultPath===gitVaultPath && (draftContext?.key!==draftContextKey||!draftContext.retired)?investigationBasis.label:null;
-  const composerSubject = investigationLabel??preparedContext ?? (edgePanelModel ? null : selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? null);
+  const selectedName = selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? null;
+  const checkedSubject = investigationLabel ?? preparedContext ?? null;
+  const composerSubject = checkedSubject ?? (edgePanelModel ? null : selectedName);
   const subjectRef = selectedOntologyNode ? resolveNodeAgentTarget(selectedOntologyNode).ref ?? selectedOntologyNode.id : null;
   const dockSuggestions = useMemo(
-    () => composerSubject && subjectRef ? subjectSuggestions({ slug: subjectRef, label: composerSubject }) : chatSuggestions,
-    [chatSuggestions, composerSubject, subjectRef],
+    // The slug sent is the selected concept's, so the name shown is too, whatever a check asks about.
+    () => composerSubject && subjectRef && selectedName ? subjectSuggestions({ slug: subjectRef, label: selectedName }) : chatSuggestions,
+    [chatSuggestions, composerSubject, selectedName, subjectRef],
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
   const keepsConversation = !(investigationBasis?.vaultPath === gitVaultPath && investigationBasis.sourceRoot);
@@ -333,7 +336,7 @@ export function TopologyAgentDock({
                 returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
-                conversationLabel={fixConversation?.branch ?? investigationLabel??preparedContext}
+                conversationLabel={fixConversation?.branch ?? (checkedSubject && tGray('draftContext', { subject: checkedSubject }))}
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
                 open={acpDockFrameOpen}

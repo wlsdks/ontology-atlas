@@ -1,3 +1,4 @@
+import type { AnalysisRun } from '@/entities/analysis-record';
 import type { GrayAreaRun } from '@/features/gray-area';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
@@ -11,6 +12,8 @@ export interface GrayAreaBasis {
   projectUid: string;
   sourceRoot?: string;
   label?: string;
+  /** The answer a request for the sentence to change rests on. */
+  answer?: AnalysisRun;
 }
 
 export interface AskedQuestion {
@@ -69,7 +72,7 @@ export const askedQuestions = {
     const now = questions.get(vaultPath);
     if (!now) return;
     const failures = now.failures + 1;
-    if (now.began) askedQuestions.change(vaultPath, { state: 'stopped', stop: null });
+    if (now.began) askedQuestions.change(vaultPath, { state: 'broken', stop: null });
     else askedQuestions.change(vaultPath, panelGone || failures >= STARTS ? { state: 'refused', stop: null } : { failures });
   },
   /** The person closed the check. A question under way stays, and is there when they open it again. */

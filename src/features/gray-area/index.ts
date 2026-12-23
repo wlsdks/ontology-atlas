@@ -5,5 +5,6 @@ export type { GrayAreaAgent, GrayAreaRun } from './model/investigation/run';
 export type { GrayAreaCandidate } from './model/candidates';
 export { buildGrayAreaCandidates, findingKey } from './model/candidates';
 export { buildGrayAreaInvestigation } from './model/investigation';
+export { improvementRequest } from './model/investigation/improvement-request';
 export { parseInvestigationPacket } from './model/investigation-record';
 export { useInvestigationHistory } from './model/investigation/use-investigation-history';

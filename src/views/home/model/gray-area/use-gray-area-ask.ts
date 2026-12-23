@@ -28,7 +28,7 @@ export function useGrayAreaAsk(vaultPath: string | null, onReturn: (basis: GrayA
     if (!vaultPath || left?.state !== 'running') return;
     if (left.stop) returned.current(left.basis);
     // Its conversation went with the map, so nothing works on it.
-    else askedQuestions.change(vaultPath, { state: 'stopped' });
+    else askedQuestions.change(vaultPath, { state: 'broken' });
   }, [returned, vaultPath]);
 
   const refuse = useCallback((nonce: number) => {

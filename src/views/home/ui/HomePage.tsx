@@ -492,17 +492,17 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     onEdit: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
     onAddRelation: (sourceId, targetId) => topologyAuthoring.openMeaningEditor({ sourceId, targetId }),
     onClosed: grayAreaAsk.forget,
-    onAnalyze: ({ text, snapshot, projectUid, sourceRoot, guard, label, finding }) => {
+    onAnalyze: ({ text, shown, snapshot, projectUid, sourceRoot, guard, label, finding, answer }) => {
       if (!gitVaultPath) return;
       const nonce = Date.now();
-      const basis = { nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label };
+      const basis = { nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label, answer };
       grayAreaAsk.begin(basis, finding);
       acpRuntimeController.setInvestigationBasis(basis);
-      acpRuntimeController.setAgentOpeningRequest({ text, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: guard });
+      acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: guard });
     },
-    onPrepare: agentChatUsesRuntime || directProvider ? (text,contextLabel,basis) => {
-      if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:contextLabel});
-      setVaultAgentPrefill({text,nonce:Date.now(),context:{label:contextLabel,vaultPath:gitVaultPath}}); openVaultAgent();
+    onPrepare: agentChatUsesRuntime || directProvider ? (text,subject,basis) => {
+      if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:subject});
+      setVaultAgentPrefill({text,nonce:Date.now(),context:{label:subject,vaultPath:gitVaultPath}}); openVaultAgent();
     } : undefined,
   });
   const topologyNavigationActions = useTopologyNavigationActions({
