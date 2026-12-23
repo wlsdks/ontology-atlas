@@ -191,7 +191,7 @@ Pull request adds its Only in CI count. Push is selected on arrival (else the fi
 something); arrow keys, Home and End move along the band. The selected stage's heading says when it
 runs and its list fills the list pane, on column tracks the stage's rows share: Edit is the hook list above; Commit lists commit-time Git
 hooks, then those after a pull or a branch switch; Push lists `pre-push`, the checks it runs and the
-scripts it calls, each command marked Also in CI when a pull-request job's verdict names the same
+scripts it calls (a path inside a pattern is no call), each command marked Also in CI when a pull-request job's verdict names the same
 check, This computer only when none does, and Can't tell for a script Atlas does not read; Pull
 request lists jobs grouped by what the files tell (Only in CI, Partly before
 push, Also before push, Can't tell), a group with no jobs not drawn and a group past twelve rows

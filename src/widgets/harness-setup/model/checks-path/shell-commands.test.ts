@@ -83,6 +83,18 @@ describe('shellCommands', () => {
     expect(written("touched() { :; }\nif touched '^docs/|^scripts/(docs-vault/build|lib/(records|parse))'; then pnpm test; fi")).toEqual(['pnpm test']);
   });
 
+  it('never reads a path inside a quoted pattern as a script the hook calls', () => {
+    const touched = 'touched() { :; }\n';
+    expect(written(`${touched}if touched '^docs/|^scripts/lib/frontmatter-codec\\.mjs'; then pnpm docs-vault:build; fi`)).toEqual(['pnpm docs-vault:build']);
+    expect(written(`${touched}touched 'src/|scripts/lib/parse.mjs' && pnpm test`)).toEqual(['pnpm test']);
+    expect(written(`${touched}touched '^(node|cargo)$' && pnpm test`)).toEqual(['pnpm test']);
+    expect(written(`lane() { "$@"; }\nlane a 'scripts/check.sh'\nlane b "$ROOT/scripts/check.sh"\nlane c 'grep "\\.ts$" list | xargs eslint'`)).toEqual([
+      'scripts/check.sh',
+      '$ROOT/scripts/check.sh',
+      'eslint',
+    ]);
+  });
+
   it('never reads a case pattern as a program', () => {
     expect(written('case "$EV" in\n  push|pull_request) pnpm test ;;\n  (release) pnpm lint ;;\n  *) echo skip ;;\nesac')).toEqual(['pnpm test', 'pnpm lint']);
     expect(written('while read a b c d; do\n  case "$c" in\n    refs/heads/main) pnpm test ;;\n  esac\ndone\npytest')).toEqual(['pnpm test', 'pytest']);
