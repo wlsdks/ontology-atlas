@@ -223,12 +223,11 @@ crates/<domain-crate>/
   src/
     lib.rs              what the root needs: the domain's handle and `register`. Nothing else is public
     operations.rs     the list: one line per operation
-    operations/       one file per operation, with its tests beside it
+    operations/       one file per operation, with its tests beside it, and
+                        generated_types_tests.rs: rewrites or compares this domain's page types
     present.rs          the present: the plain data the owner publishes
     owner.rs            the actor: its inbox, its lanes, when a revision rises
     ports.rs            traits for everything this crate needs from outside
-  tests/
-    catalogue.rs        the generator test: rewrites or compares this domain's generated files
 ```
 
 **Evidence.**
@@ -403,6 +402,6 @@ the granted folder, which the planted-junction test of S27 tries.
 
 | Decision | What would change it |
 |---|---|
-| Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | S04 measures both once; it has not been measured |
+| Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | measured in S04 ([quality-and-budgets.md](quality-and-budgets.md) 1.1): 0.6 s against 11 s from one changed line to a green check. A domain crate that takes as long as the app crate would reopen it |
 | Whether a composition becomes a crate | core spec 3.4, unchanged: the day a second program needs one |
 | Whether `actor-kit` should be two crates (actors; lanes and the lease table) | the day a program needs one without the other |

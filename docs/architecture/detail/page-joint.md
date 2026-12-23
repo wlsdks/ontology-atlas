@@ -128,7 +128,7 @@ transport's envelope ([joints.md](joints.md)).
 
 ```ts
 // src/shared/contract/agent-facts.ts — generated; do not edit.
-// Rewrite: ATLAS_WRITE_CATALOGUE=1 cargo test -p agent-facts catalogue
+// Rewrite: pnpm catalogue:check -- --write
 export type AgentSessionsInput = { repository: RepositoryId };
 export type AgentSessions = { read: Known<null>; sessions: AgentSession[]; from: Revisions };
 export type AgentSessionsCode = 'repository-not-granted' | DoorCode;

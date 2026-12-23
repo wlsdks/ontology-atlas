@@ -43,7 +43,7 @@ describe('what a change makes weaker', () => {
       '    #[expect(',
       '#![expect(',
       '#[cfg_attr(windows, expect(dead_code, reason = "macOS alone reads it"))]',
-    ]) assert.deepEqual(added(line), [`${file}: 1 rule exception added`], line);
+    ]) assert.deepEqual(added(line), [`${file}: 1 rule exception added`], `[R-CHECK-4] \`${line}\` is an opt-out the tool does not list: widen SILENCED`);
     for (const line of ['    .expect("a file")', '#[cfg_attr(test, derive(ts_rs::TS))]', '#[should_panic(expected = "late")]']) assert.deepEqual(added(line), [], line);
   });
 

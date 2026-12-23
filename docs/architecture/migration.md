@@ -283,10 +283,10 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S05e. The tree-wide name and lint checks** |
 |---|---|
 | Does | one architecture test for the rules on names, lints, features and environment variables that no crate's arrival waits for |
-| Owns | one contract test; `scripts/harness/weakened-checks.mjs` |
+| Owns | one contract test |
 | Needs | nothing |
 | Keeps | all shipped code: it changes tests only |
-| Fails today | one planted offender for each: a file `types.rs`, a new `mod.rs`, a topic outside the hub, a `Manager` type, a test named `test_x`, an `operations.rs` with a function body, an `#[allow]`, a product Cargo feature, an unlisted environment variable, a test not beside its module, a golden written by another switch, and a new `#[expect(` that `weakened-checks.mjs` must list (R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-LINT-2, R-FLAG-1, R-FLAG-2, R-TEST-10, R-TEST-11, R-CHECK-4) |
+| Fails today | one planted offender for each: a file `types.rs`, a new `mod.rs`, a topic outside the hub, a `Manager` type, a test named `test_x`, an `operations.rs` with a function body, an `#[allow]`, a product Cargo feature, an unlisted environment variable, a test not beside its module, and a golden written by another switch (R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-LINT-2, R-FLAG-1, R-FLAG-2, R-TEST-10, R-TEST-11) |
 | Rollback | revert |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -637,3 +637,9 @@ pass the door (S10).
     stays in S04 part 3b. A failure has its class now, and the failure object is still to come. What
     a late read had not read is unknown for that answer only: it is kept nowhere. The twelve
     deadlines are proposals until the logged times say otherwise.
+  - S04 part 3b, as built: the catalogue has no JSON file; the page's generated types carry each
+    summary, and `catalogue:find` reads those. One operation is 2 new files and 6 lines in 2 files,
+    not 1 line: Q24 is corrected. The lists R1 and R11 compare hold names, in
+    `src-tauri/shrinking-lists.toml`, because a count hides one new edge behind one that went. A
+    moved command keeps a name with a verb first, on the list `kept_names`. S05e no longer teaches
+    `weakened-checks.mjs` about `#[expect(`: part 3b did.
