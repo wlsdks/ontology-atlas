@@ -663,9 +663,11 @@ and 25,000 characters above the quote, or at the file's first line when there
 is no quote to show; a line that goes on past the part shown ends or starts in
 `…`. When that is not the whole file, one line above the text says so, with the
 characters shown out of all of them, and sends the person to the file itself; a
-file Atlas could read only in part says that instead. A file with no text reader here (a PDF, an image) shows its name and Show
-in Finder only, and one that cannot be read says why when the reason is known.
-Escape and Close return focus to the file's name.
+file Atlas could read only in part says that instead. A read that takes longer
+than 150 ms says the file is being read. A file with no text to show says in
+one line why, beside Show in Finder: Atlas has no text for its kind (a PDF, an
+image), the file is empty, or it could not be read, with the reason when it is
+known. Escape and Close return focus to the file's name.
 
 **Copy what to ask** puts the Not known yet rows on the clipboard as a
 checklist, one heading per role to ask.

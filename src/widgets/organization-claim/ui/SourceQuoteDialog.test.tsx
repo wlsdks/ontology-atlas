@@ -5,6 +5,7 @@ import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DRAWN_CHARS, DRAWN_LINES } from '@/shared/lib/library/drawn-part';
+import { SKELETON_DELAY_MS } from '@/shared/lib/render-timing/use-presence';
 
 import koMessages from '../../../../messages/ko.json';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
@@ -51,22 +52,51 @@ describe('SourceQuoteDialog', () => {
     expect(link).toHaveFocus();
   });
 
-  it('shows only the name and the reveal for a file with no text here', async () => {
-    client.readSourceUnits.mockResolvedValue({ units: [] });
-    render(<Opener source="sources/scan.pdf" quote="anything" />);
-    fireEvent.click(screen.getByRole('button', { name: 'sources/scan.pdf' }));
-    const dialog = await screen.findByRole('dialog', { name: 'scan.pdf' });
-    await waitFor(() => expect(dialog.querySelector('[data-testid="organization-source-quote-reveal"]')).not.toBeNull());
+  it.each([
+    ['a PDF', 'scan.pdf', { format: 'pdf' }, koMessages.organization.sourceQuote.noTextPdf],
+    ['a kind of file Atlas has no reader for', 'photo.xyz', { format: 'binary' }, koMessages.organization.sourceQuote.noText],
+    ['an empty file', 'empty.md', { format: 'text' }, koMessages.library.source.outline.empty],
+    ['a file whose reading ended before any text', 'plan.docx', { format: 'docx', stopped: true }, koMessages.organization.sourceQuote.partRead],
+  ])('says why there is no text to show for %s, beside the reveal', async (_what, name, read, sentence) => {
+    client.readSourceUnits.mockResolvedValue({ units: [], stopped: false, ...read });
+    render(<Opener source={`sources/${name}`} quote="anything" />);
+    fireEvent.click(screen.getByRole('button', { name: `sources/${name}` }));
+    const dialog = await screen.findByRole('dialog', { name });
+    expect(await screen.findByRole('status')).toHaveTextContent(sentence);
+    expect(dialog.querySelector('[data-testid="organization-source-quote-reveal"]')).not.toBeNull();
     expect(dialog.querySelector('[data-testid="organization-source-quote-text"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says a file is being read while a long read lasts, and nothing for a short one', async () => {
+    vi.useFakeTimers();
+    try {
+      let land = (_read: unknown) => {};
+      client.readSourceUnits.mockImplementation(() => new Promise((resolve) => { land = resolve; }));
+      render(<Opener source="sources/log.txt" quote="" />);
+      fireEvent.click(screen.getByRole('button', { name: 'sources/log.txt' }));
+      expect(screen.queryByRole('status')).toBeNull();
+      act(() => { vi.advanceTimersByTime(SKELETON_DELAY_MS); });
+      expect(screen.getByRole('status')).toHaveTextContent(koMessages.library.source.passage.reading);
+      await act(async () => land({ units: [{ anchor: 'l1', kind: 'line', text: '첫 줄' }], format: 'text', stopped: false }));
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.getByTestId('organization-source-quote-text')).toHaveTextContent('첫 줄');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says why a file could not be read', async () => {
     client.readSourceUnits.mockRejectedValue('source-damaged: no central directory');
     render(<Opener source="sources/plan.docx" quote="anything" />);
     fireEvent.click(screen.getByRole('button', { name: 'sources/plan.docx' }));
-    expect((await screen.findByTestId('organization-source-quote-failed')).textContent).toBe(koMessages.failures['source-damaged']);
+    expect((await screen.findByRole('status')).textContent).toBe(koMessages.failures['source-damaged']);
+    cleanup();
+    client.readSourceUnits.mockRejectedValue('No such file or directory (os error 2)');
+    render(<Opener source="sources/gone.md" quote="anything" />);
+    fireEvent.click(screen.getByRole('button', { name: 'sources/gone.md' }));
+    expect((await screen.findByRole('status')).textContent).toBe(koMessages.library.source.passage.unreadableUnknown);
   });
 
   describe('a source with more text than the dialog draws', () => {

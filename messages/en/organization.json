@@ -296,7 +296,9 @@
     "close": "Close",
     "partAround": "This file is long, so only the part around the quote is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
     "partStart": "This file is long, so only its start is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
-    "partRead": "Atlas read only part of this file. To read the rest, open the file itself."
+    "partRead": "Atlas read only part of this file. To read the rest, open the file itself.",
+    "noText": "Atlas has no text for this kind of file. To read it, open the file itself.",
+    "noTextPdf": "Atlas does not turn a PDF into text. To read it, open the file itself."
   },
   "measures": {
     "title": "Measures",

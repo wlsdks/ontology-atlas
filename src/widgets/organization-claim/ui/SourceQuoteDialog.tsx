@@ -5,10 +5,11 @@ import { cn } from '@/shared/lib/cn';
 import { useSourceFailureReason } from '@/shared/lib/library/use-source-failure-reason';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
+import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { CloseButton, controlClass, Dialog, DialogBody, useToast } from '@/shared/ui';
 
 import type { DrawnQuote, SourceLine } from '../lib/quote-in-source';
-import { useSourceQuote } from '../model/use-source-quote';
+import { useSourceQuote, type SourceQuoteState } from '../model/use-source-quote';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
 const fileName = (path: string) => path.split('/').pop() ?? path;
@@ -34,11 +35,25 @@ function partSentence({ stopped, found, shown, total }: DrawnQuote & { stopped: 
   return found ? 'sourceQuote.partAround' : 'sourceQuote.partStart';
 }
 
+/** The one sentence that stands where the text would: it is being read, or why there is none. */
+function useTextlessSentence(state: SourceQuoteState): string | null {
+  const t = useTranslations('organization.sourceQuote');
+  const tSource = useTranslations('library.source');
+  const failureReason = useSourceFailureReason();
+  const readingLong = useDelayedVisible(state.phase === 'reading');
+  if (state.phase === 'reading') return readingLong ? tSource('passage.reading') : null;
+  if (state.phase === 'failed') return failureReason(state.error) ?? tSource('passage.unreadableUnknown');
+  if (state.phase !== 'no-text') return null;
+  if (state.stopped) return t('partRead');
+  if (state.format === 'pdf') return t('noTextPdf');
+  return state.format === 'binary' ? t('noText') : tSource('outline.empty');
+}
+
 /**
  * A quote's source, opened where the person stands: the file's name, its text with the quote
  * marked and scrolled into view, and the file manager's reveal. Text that is not the whole file
- * says so, and how much of it is shown. A file with no text here shows
- * its name and the reveal only, and one that could not be read says why when the reason is known. Closing returns focus to the link that opened it.
+ * says so, and how much of it is shown. A file that is still being read, has no text here or could
+ * not be read says that instead. Closing returns focus to the link that opened it.
  */
 export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   open: boolean;
@@ -52,7 +67,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   const revealFailure = useRevealFailure();
   const titleId = useId();
   const state = useSourceQuote(rootPath, source, quote, open);
-  const failureReason = useSourceFailureReason()(state.phase === 'failed' ? state.error : null);
+  const textless = useTextlessSentence(state);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const shown = state.phase === 'text' ? state : null;
   const hasMark = shown?.found ?? false;
@@ -101,9 +116,9 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
             {shown.lines.map((line, index) => <Line key={index} line={line} />)}
           </div>
         </DialogBody>
-      ) : failureReason ? (
-        <p role="status" data-testid="organization-source-quote-failed" className="text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
-          {failureReason}
+      ) : textless ? (
+        <p role="status" data-testid="organization-source-quote-textless" className="text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">
+          {textless}
         </p>
       ) : null}
     </Dialog>
