@@ -201,7 +201,7 @@ fn the_session_list_comes_without_rows_when_the_page_holds_its_serial() {
     assert!(read["readSerial"].is_u64(), "{read}");
     assert_eq!(read["rows"], json!([]));
     assert_eq!(ask(json!({ "steps": false, "readSerial": null })), read);
-    let held = json!({ "steps": false, "readSerial": read["readSerial"], "unknownArgument": 1 });
+    let held = json!({ "steps": false, "readSerial": read["readSerial"] });
     assert_eq!(ask(held).get("rows"), None);
 }
 
@@ -449,60 +449,69 @@ fn no_read_answers_for_a_folder_nobody_granted() {
 }
 
 #[test]
-fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_ignored() {
+fn an_optional_argument_may_be_left_out_and_an_unknown_one_is_refused() {
     let folder = repository();
     let reads = Reads::open();
     start_no_program();
-    let taken = |name: &str, more: Value| {
-        let mut input = about(
-            folder.path(),
-            &json!({ "steps": false, "worktreeId": "main" }),
-        );
-        input["generation"] = json!(0);
-        for (field, value) in more.as_object().expect("an object") {
-            input[field] = value.clone();
-        }
-        match reads.sent(name, &input) {
-            Ok(_) => true,
-            Err(Failure::InvalidInput(_)) => false,
-            Err(failure) => panic!("{name} {input}: {failure}"),
-        }
+    let taken = |name: &str, more: &Value| match reads.sent(name, &about(folder.path(), more)) {
+        Ok(_) => true,
+        Err(Failure::InvalidInput(_)) => false,
+        Err(failure) => panic!("{name} {more}: {failure}"),
     };
-    for (name, argument, good, wrong) in [
+    for (name, needed, argument, good, wrong) in [
         (
             "work_status_agent_sessions",
+            json!({ "steps": false }),
             "readSerial",
             json!(3),
             json!(1.5),
         ),
-        ("work_status_step_trail", "since", json!(0), json!(-1)),
-        ("work_status_field_lights", "since", json!(0), json!(-1)),
+        (
+            "work_status_step_trail",
+            json!({}),
+            "since",
+            json!(0),
+            json!(-1),
+        ),
+        (
+            "work_status_field_lights",
+            json!({ "generation": 0 }),
+            "since",
+            json!(0),
+            json!(-1),
+        ),
         (
             "work_status_activity",
+            json!({ "worktreeId": "main" }),
             "baseBranch",
             json!("main"),
             json!(1),
         ),
         (
             "work_status_load",
+            json!({}),
             "sessionPids",
             json!([7, 8]),
             json!([-1]),
         ),
         (
             "work_status_load",
+            json!({}),
             "stepStartsMs",
             json!({ "7": 1_766_400_000_000_i64, "8": -1 }),
             json!({ "seven": 1 }),
         ),
     ] {
-        assert!(
-            taken(name, json!({ "unknownArgument": 1 })),
-            "{name} without {argument}"
-        );
-        for (value, is_taken) in [(Value::Null, true), (good, true), (wrong, false)] {
-            let sent = json!({ argument: value });
-            assert_eq!(taken(name, sent.clone()), is_taken, "{name} {sent}");
+        assert!(taken(name, &needed), "{name} without {argument}");
+        for (sent_as, value, is_taken) in [
+            (argument, Value::Null, true),
+            (argument, good, true),
+            (argument, wrong, false),
+            ("unknownArgument", json!(1), false),
+        ] {
+            let mut more = needed.clone();
+            more[sent_as] = value;
+            assert_eq!(taken(name, &more), is_taken, "{name} {more}");
         }
     }
 }

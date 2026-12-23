@@ -8,7 +8,7 @@ export interface WorkStatusOperations {
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change. */
   work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null };
-  /** What each Claude Code session in the repository's worktrees says of itself (waiting for its person, working, or done replying) and how the last read of the list went. */
+  /** What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went. */
   work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null };
   /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
   work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead };

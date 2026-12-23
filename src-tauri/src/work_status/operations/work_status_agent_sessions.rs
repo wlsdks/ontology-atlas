@@ -15,7 +15,7 @@ pub(crate) struct WorkStatusAgentSessions;
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct WorkStatusAgentSessionsInput {
     pub(crate) repository_path: AskedRepository,
     /// The serial of the answer the page holds, a plain integer and nothing else: an answer that
@@ -28,7 +28,7 @@ pub(crate) struct WorkStatusAgentSessionsInput {
 
 impl Operation for WorkStatusAgentSessions {
     const NAME: &'static str = "work_status_agent_sessions";
-    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees says of itself (waiting for its person, working, or done replying) and how the last read of the list went.";
+    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees says of itself (waiting, working or done), and how the last read of the list went.";
 }
 
 impl Fetch for WorkStatusAgentSessions {

@@ -50,6 +50,8 @@ mod llm_audit;
 mod lower_hex;
 mod meaning_transition_archive;
 mod open_vault;
+#[cfg(test)]
+mod operation_inputs_tests;
 mod organization;
 mod project_source;
 mod rfc3339;

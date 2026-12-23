@@ -14,7 +14,7 @@ pub(crate) struct WorkStatusFingerprint;
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct WorkStatusFingerprintInput {
     pub(crate) repository_path: AskedRepository,
 }
