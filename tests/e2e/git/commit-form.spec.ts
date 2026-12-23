@@ -469,6 +469,25 @@ test("a file read in another state holds the commit until it is read again", asy
   expect(asked!.files[0]!.stamp).toBe("a later state");
 });
 
+test("a file that is away while another Git writes and comes back with other text holds the commit too", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }) }] });
+  await tickOf(page, "src/b.ts").click();
+  await title(page).fill("fix(shop): count refunds");
+  await expect(page.locator('[data-pane-file="src/a.ts"] [data-line]').first()).toBeVisible();
+  // git commit src/b.ts, with a hook that sets the other files aside.
+  await nowAnswers(page, { ...before, rows: rows.slice(1), total: 2, lock: { file: "/repo/.git/index.lock", forSeconds: 12 } });
+  await comeBackFromTerminal(page);
+  await expect(page.getByTestId("git-file-row")).toHaveCount(2);
+  const later = structuredClone(before);
+  later.rows[0]!.stamp = "a later state";
+  await nowAnswers(page, later);
+  await comeBackFromTerminal(page);
+  await expect(tickOf(page, "src/a.ts")).toBeChecked();
+  await expect(page.getByTestId("git-commit-place")).toContainText("Changed after it was shown: a.ts");
+  await pressWaiting(page);
+  expect(await sent(page)).toEqual([]);
+});
+
 const elsewhere = {
   "another screen": { go: "app-nav-rail-item-map", back: "app-nav-rail-item-git" },
   "the other tab": { go: "git-tab-ontology", back: "git-tab-repository" },
