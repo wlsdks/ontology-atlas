@@ -1,7 +1,7 @@
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
-use act_door::{Catalogue, CatalogueBuilder, DuplicateOperation, Failure, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, DuplicateOperation, PageMint};
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -12,26 +12,25 @@ use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use super::{PageTransport, app_catalogue};
 use crate::acp::session::AcpSessions;
 
-mod running_reads;
-
 /// The process has one page mint, so every transport here shares it.
 pub(crate) static MINT: LazyLock<Arc<PageMint>> =
     LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
 
-/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
-const IN_BOTH: [&str; 12] = [
-    "work_status_read",
-    "work_status_fingerprint",
-    "work_status_activity_stamps",
+/// Every operation the app answers. Nothing stands behind a name lost from the catalogue: the page
+/// would read `Command … not found`.
+const OPERATIONS: [&str; 12] = [
     "work_status_activity",
+    "work_status_activity_stamps",
     "work_status_agent_sessions",
     "work_status_command_line",
-    "work_status_file_pulse",
-    "work_status_load",
-    "work_status_step_trail",
     "work_status_field",
-    "work_status_field_names",
     "work_status_field_lights",
+    "work_status_field_names",
+    "work_status_file_pulse",
+    "work_status_fingerprint",
+    "work_status_load",
+    "work_status_read",
+    "work_status_step_trail",
 ];
 
 fn shelf_catalogue(_: &AppHandle<MockRuntime>) -> Result<Catalogue, DuplicateOperation> {
@@ -318,15 +317,10 @@ fn listed_commands() -> Vec<&'static str> {
         .collect()
 }
 
-/// Asked with null, which no input struct decodes from, so a held operation refuses unread.
-fn held_by<'a>(catalogue: &Catalogue, names: &[&'a str]) -> Vec<&'a str> {
-    let is_held = |name: &&str| {
-        !matches!(
-            catalogue.dispatch(&MINT.caller(), name, &Value::Null),
-            Err(Failure::UnknownOperation)
-        )
-    };
-    names.iter().copied().filter(is_held).collect()
+fn names_of(catalogue: &Catalogue) -> Vec<&'static str> {
+    let mut names: Vec<_> = catalogue.names().collect();
+    names.sort_unstable();
+    names
 }
 
 #[test]
@@ -337,15 +331,16 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let page = composed();
     let catalogue =
         app_catalogue(page.app.handle()).expect("every operation has a name of its own");
-    assert_eq!(
-        held_by(&catalogue, &commands),
-        IN_BOTH,
-        "one name, two answers: take the command off the list, or name it in IN_BOTH"
-    );
+    assert_eq!(names_of(&catalogue), OPERATIONS);
+    let in_both: Vec<_> = commands
+        .iter()
+        .filter(|name| OPERATIONS.contains(name))
+        .collect();
+    assert!(in_both.is_empty(), "take {in_both:?} off the command list");
     let shelf = shelf_catalogue(page.app.handle()).expect("three names, none twice");
     assert_eq!(
-        held_by(&shelf, &["named_twice", "no_such_command"]),
-        ["named_twice"]
+        names_of(&shelf),
+        ["named_twice", "reader_thread", "shelf_book"]
     );
 }
 

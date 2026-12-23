@@ -23,10 +23,7 @@ pub struct Catalogue {
 
 impl fmt::Debug for Catalogue {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_set()
-            .entries(self.operations.keys())
-            .finish()
+        formatter.debug_set().entries(self.names()).finish()
     }
 }
 
@@ -70,6 +67,11 @@ impl fmt::Debug for PendingFetch {
 }
 
 impl Catalogue {
+    /// In no order.
+    pub fn names(&self) -> impl Iterator<Item = &'static str> {
+        self.operations.keys().copied()
+    }
+
     pub fn dispatch(
         &self,
         caller: &Caller,
