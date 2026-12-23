@@ -91,36 +91,65 @@ counted yet" with **Check again**. A worktree moved or deleted by hand is
 reported and nothing else is deleted. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
-### Optional continued analysis
+### Find what the ontology misses
 
-A selected concept's **More** menu and a routed concept set offer the code
-check. Nothing is offered without a selection, so the map's corner carries no
-standing analysis entry. Opening the map does not scan source or start a model
-call.
+A selected concept's **More** menu and the chip beside a routed concept set
+offer the check. Nothing is offered without a selection. Opening the map scans
+no source and starts no model call.
 
-In the installed app, open the inspector, confirm the bound code folder and
-choose **Inspect**. Source-folder recovery grants local read access without
-granting vault writes to that folder. Inspection shows up to three reasons to
-investigate: static imports, source changes or authored uncertainty. Counts and
-omissions describe this bounded inspection, not ontology completeness.
+The first step names the concepts and the connected code folder, and **Check**
+reads both on this computer. Choosing the code folder again grants local read
+access and no write. The panel then lists what is worth another look:
 
-**Analyze next** sends one displayed question once to the chosen guarded ACP
-runtime after a live evidence/session check. The evidence goes to that agent's
-provider and may incur cost. The request asks for investigation without edits;
-it is not an enforced read-only sandbox. Captured-packet limits do not cap later
-agent reads or spending. Ordinary permission checkpoints and Stop remain.
+- **Code that changed after its document**: the sentence that defines the
+  concept, the date and the subject of the last commit to its file. The dates
+  and lines are Git's. The panel says that the code changed and never that the
+  document is wrong.
+- **A relation the code has and no document names**, from static imports.
+- **What the document itself says is not known yet.**
 
-Saved results belong to their exact project, selected UIDs, question, turn and
-evidence basis. A previous date is historical until explicit inspection compares
-current evidence. Other questions and records missing provenance get no matching
-result credit. History lookup reads at most 30 recent records and exposes a
-limited/unreadable-history notice. A saved answer or agent-reported completed
-plan does not accept meaning or resolve a gap.
+A document whose `uid` does not tell it apart is left out and named. **What was
+checked** holds the time, the folder, the file count, the digests and what the
+check cannot see: calls decided at run time, unsupported languages and callers
+outside the folder.
 
-**Prepare improvement** opens a separate editable request without sending it.
-It retains the inspected code folder and quotes the prior answer as untrusted
-evidence. Sending, write permission and meaning review remain separate actions;
-after a change, inspect again to discover what remains. There is no global
-completion percentage, automatic paid analysis or automatic write approval.
+A row opens the page of one finding: the sentence beside the lines that changed
+since it, and the sentences that lean on it. Lines are read when the page opens.
+Git's reader withholds them when they may hold a secret, and the page then shows
+the code as it is now. That reader walks every commit since the document, so on
+a history of thousands of commits the lines arrive seconds after the page.
+
+Three things answer a finding:
+
+- **Edit** opens the document in its editor. Back returns to the same page of
+  the panel.
+- **Still right** writes the person's review and its time into the document,
+  with no commit. The row leaves the list, and Undo restores the file byte for
+  byte. A review holds until the code changes again.
+- **Ask** shows the exact text before it is sent once to the guarded agent. The
+  question runs in a conversation of its own while the chat stays closed. The
+  panel says what the agent does, and Stop stands beside it. It goes on when the
+  person opens another screen, and only one question runs at a time. With no
+  agent connected, the panel copies the text instead.
+
+A missing relation offers **Add relation** and **Hide**; hidden ones come back
+at the next check. Before every answer the panel checks that the files are the
+ones on screen. When they are not, it offers **Check again** in place of the
+answers.
+
+The evidence of a question goes to that agent's provider and may incur cost. It
+asks for an answer without edits and is not an enforced read-only sandbox;
+ordinary permission cards and Stop remain. A saved answer belongs to its exact
+project, concepts, question and evidence, and the panel says that nobody has
+checked it. An answer that could not be saved is said to be in the conversation.
+History lookup reads at most 30 recent records and says when it was limited.
+**Ask for the sentence** puts a separate editable request in the conversation,
+unsent, with the prior answer quoted as untrusted evidence. No answer accepts
+meaning or closes a finding.
+
+The panel stands under the map's toolbar and beside the open conversation. Where
+it reaches the map's corner controls, they are hidden until it is shorter or
+closed.
+
 Native local-model source
 construction remains unavailable.
