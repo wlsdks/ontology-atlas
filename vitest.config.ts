@@ -33,7 +33,6 @@ const domUnitFiles = [
   'src/features/agent-activity/model/read-at-storage.test.ts',
   'src/features/app-update/model/update-state.test.ts',
   'src/features/app-update/model/use-app-update.test.ts',
-  'src/features/first-run-starter/model/first-run-starter-dismiss.test.ts',
   'src/features/first-run-starter/model/use-build-from-code.test.ts',
   'src/features/first-run-starter/model/use-first-run-no-folder-settled.test.ts',
   'src/features/first-run-starter/model/use-first-run-starter.test.ts',
