@@ -1,6 +1,7 @@
 #[cfg(unix)]
 use crate::child_process::process_key::ActError;
 use crate::child_process::process_key::ProcessKey;
+use std::process::{Child, ExitStatus};
 
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
 /// app dies; an oversized line is dropped and reported, never truncated into bad JSON.
@@ -62,12 +63,11 @@ pub(crate) const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 #[cfg(unix)]
 const GRACEFUL_EXIT_WAIT: std::time::Duration = std::time::Duration::from_millis(1_000);
 
-/// How long what an exited program left running has to end by itself. Twice the wait of
-/// [`terminate_tree`], so where that is what ended the program, its `KILL` comes first and finds
-/// something to end: with only exited processes left macOS answers `EPERM`, which it reports as a
-/// failed Stop.
+/// How long [`end_tree`] leaves a tree to end by itself. Twice the wait of [`terminate_tree`], so
+/// where a Stop is what ended the program, its `KILL` comes first and finds something to end: with
+/// only exited processes left macOS answers `EPERM`, which it reports as a failed Stop.
 #[cfg(unix)]
-const LEFT_RUNNING_WAIT: std::time::Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
+const OWNED_TREE_WAIT: std::time::Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2);
 
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
@@ -137,7 +137,7 @@ impl std::fmt::Display for StartFailure {
 /// The key is read before anything can wait for the child.
 pub(crate) fn start(
     command: &mut std::process::Command,
-) -> Result<(std::process::Child, ProcessKey), StartFailure> {
+) -> Result<(Child, ProcessKey), StartFailure> {
     #[cfg(unix)]
     let mut child = {
         use std::os::unix::process::CommandExt;
@@ -242,28 +242,42 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     }
 }
 
-/// Waits until the process [`start`] gave has exited, a crash or a kill from outside included, ends
-/// every program it left running, and answers its exit code. On Unix it is collected last: until
-/// then its number, which is its group's, passes to no other process, so the signals reach only what
-/// it started. On Windows its job is ended, which names no process by number.
-pub(crate) fn wait_then_end_tree(mut child: std::process::Child, key: ProcessKey) -> Option<i32> {
+/// Ends the process [`start`] gave with everything it started, whether it still runs or has exited,
+/// and collects it: for the thread that owns `child`, where [`terminate_tree`] is for every other. On
+/// Unix it is collected last. Until then its number, which is its group's, passes to no other
+/// process, so the signals reach only what it started. On Windows its job is ended, which names no
+/// process by number.
+pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
+    debug_assert_eq!(child.id(), key.pid(), "another process's key");
     #[cfg(unix)]
-    match crate::child_process::signal::wait_uncollected(&child) {
-        Ok(()) => crate::child_process::signal::end_group(&mut child, LEFT_RUNNING_WAIT),
-        Err(err) => log::warn!(
-            "what process {} left running was not ended: {err}",
-            key.pid()
-        ),
-    }
-    let code = child.wait().ok().and_then(|status| status.code());
+    crate::child_process::signal::end_group(child, OWNED_TREE_WAIT);
     #[cfg(not(unix))]
     if let Err(err) = terminate_tree(key) {
-        log::warn!(
-            "what process {} left running was not ended: {err}",
-            key.pid()
-        );
+        log::warn!("the tree of process {} was not ended: {err}", key.pid());
     }
-    code
+    child.wait()
+}
+
+/// How the process [`start`] gave ended, or `None` while it runs. One that has exited, a crash or a
+/// kill from outside included, took what it left running with it ([`end_tree`]).
+pub(crate) fn try_wait_tree(
+    child: &mut Child,
+    key: ProcessKey,
+) -> std::io::Result<Option<ExitStatus>> {
+    #[cfg(unix)]
+    let exited = crate::child_process::signal::exit_uncollected(child)?.is_some();
+    #[cfg(not(unix))]
+    let exited = child.try_wait()?.is_some();
+    exited.then(|| end_tree(child, key)).transpose()
+}
+
+/// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks.
+pub(crate) fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
+    #[cfg(unix)]
+    crate::child_process::signal::wait_uncollected(&child)?;
+    #[cfg(not(unix))]
+    child.wait()?;
+    end_tree(&mut child, key)
 }
 
 #[cfg(test)]

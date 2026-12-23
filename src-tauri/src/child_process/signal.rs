@@ -20,7 +20,6 @@ pub(super) fn pid(raw: u32) -> io::Result<Pid> {
 }
 
 /// How a child ended.
-#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Exit {
     /// It returned this code.
@@ -33,7 +32,6 @@ pub(crate) enum Exit {
 /// `Child::wait` the exited child keeps its number, and the group it leads keeps that number
 /// too, so a signal to its group after this reaches no process that took the number since;
 /// `Child::try_wait` would collect it and let the number go.
-#[cfg(target_os = "macos")]
 pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
     let status = rustix::process::waitid(
         WaitId::Pid(pid(child.id())?),
@@ -182,7 +180,6 @@ mod tests {
         }
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn an_exit_read_without_collecting_leaves_the_child_and_its_number_held() {
         let mut child = std::process::Command::new("/bin/sh")

@@ -247,7 +247,9 @@ pub(crate) fn acp_start(
             let session_id = session_id.clone();
             let on_event = on_event.clone();
             std::thread::spawn(move || {
-                let code = acp::session::agent_process::wait_then_end_tree(child, key);
+                let code = acp::session::agent_process::wait_tree(child, key)
+                    .ok()
+                    .and_then(|status| status.code());
                 log::info!("acp session {session_id} exited with code {code:?}");
                 let said = early_stderr.lock().map_or_default(|held| held.clone());
                 for (index, line) in said.iter().enumerate() {

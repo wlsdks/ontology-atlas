@@ -363,6 +363,33 @@ fn the_runner_passes_the_fetch_arguments_and_reports_npm_s_failure() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// npx crashes while npm runs on: npm ends with it, and the fetch answers now, not when npm lets go
+/// of the error stream it was given.
+#[cfg(unix)]
+#[test]
+fn a_fetch_that_is_killed_ends_what_it_started_and_answers() {
+    let dir = crate::acp::test_support::scratch("adapter-fetch-killed");
+    let npm = dir.join("npm");
+    let program = fake_npx(
+        &dir,
+        &format!(
+            "sleep 30 &\necho $! > '{}'\necho 'npm error code KILLED' >&2\nkill -KILL $$",
+            npm.display()
+        ),
+    );
+    let started = Instant::now();
+    let outcome = run_fetch(&plan_for(program, &dir), &|_| {}, &|_| {});
+    assert!(started.elapsed() < Duration::from_secs(20), "it waited");
+    assert_eq!(
+        outcome,
+        Err("adapter-fetch-failed:npm error code KILLED".to_string())
+    );
+    let pid = std::fs::read_to_string(&npm).unwrap();
+    let pid = pid.trim().parse().unwrap();
+    wait_until(|| !crate::child_process::signal::process_is_signallable(pid));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[cfg(unix)]
 #[test]
 fn the_runner_reports_the_bytes_received_while_npm_runs() {

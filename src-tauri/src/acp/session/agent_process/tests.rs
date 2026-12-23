@@ -238,15 +238,15 @@ fn all_gone(key: ProcessKey, pids: &[u32]) -> bool {
 #[test]
 fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
     let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
-    let watcher = std::thread::spawn(move || wait_then_end_tree(agent, key));
+    let watcher = std::thread::spawn(move || wait_tree(agent, key));
     assert!(started.iter().all(|pid| alive(*pid)), "{started:?}");
 
     key.signal(crate::child_process::signal::Signal::KILL)
         .expect("the agent is killed");
 
-    let code = watcher.join().expect("the watcher ends");
+    let exit = watcher.join().expect("the watcher ends").expect("waited");
     assert!(all_gone(key, &started), "a program outlived its agent");
-    assert_eq!(code, None, "a killed agent has no exit code");
+    assert_eq!(exit.code(), None, "a killed agent has no exit code");
 }
 
 #[cfg(unix)]
@@ -254,10 +254,10 @@ fn an_agent_that_is_killed_leaves_nothing_it_started_running() {
 fn an_agent_that_leaves_by_itself_takes_what_it_started_and_keeps_its_exit_code() {
     let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} sleep 0.2; exit 3"), 2);
 
-    let code = wait_then_end_tree(agent, key);
+    let exit = wait_tree(agent, key).expect("waited");
 
     assert!(all_gone(key, &started), "a program outlived its agent");
-    assert_eq!(code, Some(3));
+    assert_eq!(exit.code(), Some(3));
 }
 
 /// Stop and the thread that waits for the exit end the same tree at once: Stop's answer stays
@@ -266,7 +266,7 @@ fn an_agent_that_leaves_by_itself_takes_what_it_started_and_keeps_its_exit_code(
 #[test]
 fn a_stop_of_a_watched_agent_succeeds_and_leaves_nothing_running() {
     let (agent, key, started) = stand_in_agent(&format!("{TWO_PROGRAMS} wait"), 2);
-    let watcher = std::thread::spawn(move || wait_then_end_tree(agent, key));
+    let watcher = std::thread::spawn(move || wait_tree(agent, key));
 
     let stopped = terminate_tree(key);
 
@@ -344,7 +344,8 @@ fn on_windows_end_takes_the_grandchild_of_an_exited_agent() {
 #[test]
 fn on_windows_an_agent_that_leaves_by_itself_takes_what_it_started() {
     let outlived = outlives_its_agent(|child, key| {
-        assert_eq!(wait_then_end_tree(child, key), Some(0));
+        let exit = wait_tree(child, key).expect("the agent exits");
+        assert_eq!(exit.code(), Some(0));
     });
     assert!(!outlived, "a program outlived its agent");
 }

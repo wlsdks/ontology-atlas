@@ -443,14 +443,13 @@ fn run_install_command(
         while let Ok(text) = receiver.try_recv() {
             line(&text);
         }
-        match child.try_wait() {
+        match acp::session::agent_process::try_wait_tree(&mut child, key) {
             Ok(Some(status)) => break Ok(status),
             Ok(None) => {}
             Err(err) => break Err(format!("install-failed:{err}")),
         }
         if stop.load(Ordering::SeqCst) || started.elapsed() > deadline {
-            let _ = acp::session::agent_process::terminate_tree(key);
-            let _ = child.wait();
+            let _ = acp::session::agent_process::end_tree(&mut child, key);
             break Err(if stop.load(Ordering::SeqCst) {
                 "stopped".to_string()
             } else {
@@ -521,6 +520,37 @@ mod tests {
         );
         assert_eq!(outcome, Ok(()));
         assert!(started.elapsed() < Duration::from_secs(20));
+    }
+
+    /// npm crashes while a script it started runs on: the script ends with it, and the install
+    /// answers now, not when the script lets go of the error stream it was given.
+    #[test]
+    fn an_install_that_is_killed_ends_what_it_started_and_answers() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let script = folder.path().join("script");
+        let started = Instant::now();
+        let failed = run_install_command(
+            shell(&format!(
+                "sleep 30 & echo $! > '{}'; echo 'npm error code KILLED' >&2; kill -KILL $$",
+                script.display()
+            )),
+            &SetupJob::default(),
+            &AtomicBool::new(false),
+            Duration::from_secs(60),
+            &|_| {},
+        );
+        assert!(started.elapsed() < Duration::from_secs(20), "it waited");
+        assert_eq!(
+            failed,
+            Err("install-failed:npm error code KILLED".to_string())
+        );
+        let pid = std::fs::read_to_string(&script).expect("the script started");
+        let pid = pid.trim().parse().expect("a pid");
+        let ended = Instant::now();
+        while crate::child_process::signal::process_is_signallable(pid) {
+            assert!(ended.elapsed() < Duration::from_secs(5), "{pid} runs on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     #[test]
