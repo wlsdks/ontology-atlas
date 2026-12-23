@@ -51,7 +51,10 @@ export function useRepositoryChanges(vaultPath: string) {
       const answer = await readRepository(vaultPath);
       if (mine !== asked.current) return newest.current;
       if (answer) {
-        next = landRead(latest.current, answer, Date.now(), wasOwnAct || isOwnActRunning(vaultPath));
+        next = landRead(latest.current, answer, Date.now(), {
+          isOwnLock: wasOwnAct || isOwnActRunning(vaultPath),
+          hasActed: hasActed.current,
+        });
         held.current = null;
         if (isOver.current && !hasActed.current && next.shown && movesRows(latest.current.shown, next.shown)) {
           held.current = next.shown;

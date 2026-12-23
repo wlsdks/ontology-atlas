@@ -39,14 +39,15 @@ const pause = (answer: RepositoryRead) => (isSlowRead(answer) ? answer.tookMs * 
  * Lays an answer over what is shown. While another Git writes, the rows it leaves may be of no moment
  * anybody meant, so those that stand stay until the lock is long; with none standing yet, the new ones
  * are shown at once under the same line. `isOwnLock`: Atlas itself holds it for the person's own press,
- * which has its own words, so no line speaks of another program.
+ * which has its own words, so no line speaks of another program. `hasActed`: the rows that stand are from
+ * before a press of the person's own, so any answer is truer: kept, they would name the choice before it.
  */
-export function landRead(before: ChangesRead, answer: RepositoryRead, nowMs: number, isOwnLock = false): ChangesRead {
+export function landRead(before: ChangesRead, answer: RepositoryRead, nowMs: number, { isOwnLock = false, hasActed = false } = {}): ChangesRead {
   const { lock } = answer;
   const isSlow = isSlowRead(answer);
   if (!lock) return { shown: answer, shownAtMs: nowMs, notice: null, isSlow, nextInMs: pause(answer) };
   const isFirst = before.shown === null || before.notice?.kind === "gitBusy";
-  if (!isFirst && lock.forSeconds < LOCK_IS_LONG_S) return { ...before, nextInMs: UNDER_A_LOCK_MS };
+  if (!isFirst && !hasActed && lock.forSeconds < LOCK_IS_LONG_S) return { ...before, nextInMs: UNDER_A_LOCK_MS };
   const isLeft = lock.forSeconds >= LOCK_IS_LEFT_S;
   return {
     shown: answer,

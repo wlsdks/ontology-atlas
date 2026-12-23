@@ -138,6 +138,24 @@ test("a file held back shows no number, text or size, and is settled by its two 
   expect((await repositoryCalls(page, "git_conflict_lines")).map(({ path }) => path)).not.toContain(SECRET);
 });
 
+test("the row names the side that is on disk after every press, though another Git writes beside it", async ({ page }) => {
+  const stopped = onlyOf("every shape", PICTURE);
+  await openStopped(page, { stopped });
+  await openFile(page, PICTURE);
+  // An editor that answers each change of the index with a `git status` of its own, over a window that is not in front.
+  await page.evaluate(() => void (document.hasFocus = () => false));
+  await nowAnswers(page, { ...during(stopped), lock: { file: "/work/shop/.git/index.lock", forSeconds: 0 } });
+  const onDisk = () => page.evaluate(() => (window as unknown as { __merge: MergeAnswers }).__merge.stopped!.files[0]!.settled);
+  for (const side of ["theirs", "ours", "theirs"] as const) {
+    const shown = (await conflictRow(page, PICTURE).getAttribute("data-settled")) ?? "null";
+    await inPane(page, PICTURE).locator(`[data-focus="${side}"]`).click();
+    await expect(conflictRow(page, PICTURE)).toHaveAttribute("data-settled", side);
+    expect(await onDisk()).toBe(side);
+    // Sent back with the state its row showed, so no press is refused for the one before it.
+    expect((await repositoryCalls(page, "git_conflict_settle")).at(-1)).toMatchObject({ choice: side, stamp: shown === "null" ? stopped.files[0]!.stamp : `${PICTURE} ${shown}` });
+  }
+});
+
 test("a picture that cannot be shown leaves its sizes and both presses", async ({ page }) => {
   await openStopped(page, { stopped: onlyOf("every shape", PICTURE, { sides: { ours: 9_000_000, theirs: 55_000 } }), picture: undefined });
   await expect(inPane(page, PICTURE)).toContainText("This branch, 9 MB");

@@ -29,6 +29,12 @@ describe("landRead", () => {
     expect(landRead(stood, locked(3), NOW + 1)).toEqual({ ...stood, nextInMs: 1_000 });
   });
 
+  it("shows what a press of the person's own came to, whoever writes by then", () => {
+    const stood = landRead(NOTHING_READ, quiet, NOW);
+    const after = locked(0);
+    expect(landRead(stood, after, NOW + 1, { isOwnLock: true, hasActed: true })).toMatchObject({ shown: after, notice: null, nextInMs: 1_000 });
+  });
+
   it("shows the rows with a line on arrival, and once the lock is ten seconds old", () => {
     const onArrival = landRead(NOTHING_READ, locked(0), NOW);
     expect(onArrival.shown?.rows).toHaveLength(1);
@@ -47,9 +53,9 @@ describe("landRead", () => {
 
   it("keeps the same rows and says nothing while Atlas itself holds the lock, however long", () => {
     const stood = landRead(NOTHING_READ, quiet, NOW);
-    expect(landRead(stood, locked(3), NOW + 1, true)).toEqual({ ...stood, nextInMs: 1_000 });
+    expect(landRead(stood, locked(3), NOW + 1, { isOwnLock: true })).toEqual({ ...stood, nextInMs: 1_000 });
     for (const forSeconds of [0, 12, 700]) {
-      expect(landRead(NOTHING_READ, locked(forSeconds), NOW, true)).toMatchObject({ notice: null, shown: { rows: [{}] } });
+      expect(landRead(NOTHING_READ, locked(forSeconds), NOW, { isOwnLock: true })).toMatchObject({ notice: null, shown: { rows: [{}] } });
     }
   });
 

@@ -1,6 +1,7 @@
 //! A side chosen, a file kept or deleted, and the edit such a press replaces.
 
 use super::*;
+use crate::git::repository_changes::git_repository_changes;
 
 /// A picture both changed, and one file each side deleted.
 fn three(label: &str) -> Planted {
@@ -47,6 +48,35 @@ fn a_side_stands_on_disk_and_in_the_index_and_the_other_can_still_be_chosen() {
     assert_eq!(choose(&planted, "a.png", Choice::Ours), done());
     assert_eq!(bytes(&planted, "a.png"), b"\0ours");
     assert_eq!(settled(&planted, "a.png"), "ours");
+}
+
+/// Two pictures of one size, chosen one right after the other, differ in nothing but their bytes, and
+/// what is read beside another Git's lock tells the choice all the same.
+#[test]
+fn a_read_after_a_choice_names_it_however_alike_the_sides_are_and_whoever_writes() {
+    const OURS: &[u8] = &[5; 18_000];
+    const THEIRS: &[u8] = &[7; 18_000];
+    let sides = Sides {
+        before: &[("logo.png", "\0one")],
+        ours: &[Write("logo.png", OURS)],
+        theirs: &[Write("logo.png", THEIRS)],
+    };
+    let planted = sides.stop("settle-alike");
+    let lock = planted.work.join(".git/index.lock");
+    let sides = [
+        (Choice::Theirs, "theirs", THEIRS),
+        (Choice::Ours, "ours", OURS),
+        (Choice::Theirs, "theirs", THEIRS),
+    ];
+    for (choice, name, whole) in sides {
+        assert_eq!(choose(&planted, "logo.png", choice), done());
+        fs::write(&lock, "").unwrap();
+        let listed = json!(git_repository_changes(planted.vault()).unwrap());
+        assert_eq!(listed["lock"]["forSeconds"], 0);
+        assert_eq!(settled(&planted, "logo.png"), name);
+        fs::remove_file(&lock).unwrap();
+        assert!(bytes(&planted, "logo.png") == whole, "{name}");
+    }
 }
 
 #[test]
