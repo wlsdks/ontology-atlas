@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { gitErrorMessage, gitFetch, gitPull, gitPushOnly } from "@/shared/lib/git/tauri-git";
+import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
@@ -105,7 +106,8 @@ export function useSyncActs({
         setWordsFor(kind);
       }, WORDS_AFTER_MS);
       const { answer, now } = await asOwnAct(vaultPath ?? "", async () => ({
-        answer: await act(kind).catch((error: unknown) => failed(gitErrorMessage(error, failureLookup))),
+        // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
+        answer: await act(kind).catch((error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup))),
         now: await refresh(),
       }));
       cancelWords();
@@ -120,5 +122,8 @@ export function useSyncActs({
     [vaultPath, act, refresh, failureLookup, setTold, standing],
   );
 
-  return { running, wordsFor, message, run, tell };
+  /** Another act of this screen was done, and the answer is about the one before it. */
+  const forget = useCallback(() => setTold(null), [setTold]);
+
+  return { running, wordsFor, message, run, tell, forget };
 }

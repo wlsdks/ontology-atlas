@@ -413,6 +413,28 @@ test.describe("a side that was not taken says why under the file", () => {
   }
 });
 
+test("a Pull that ends in a conflict says so in plain words, until the next act", async ({ page }) => {
+  const stopped = stoppedAt("every shape");
+  await installGitBridge(page, { status: { behind: 1 }, pull: { error: "pull-conflict: Auto-merging src/app.ts", ms: 400 } });
+  await answerRepository(page, { changes: [changesWith([], { branch: "main" })] });
+  await answerDiscards(page, { asks: {}, comesTo: {} });
+  await answerMerge(page, { stopped: null });
+  await mountDesktopVault(page);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await page.getByTestId("git-pull").click();
+  await mergeNow(page, { stopped });
+  await nowAnswers(page, during(stopped));
+  const banner = page.getByTestId("git-answer");
+  await expect(banner).toHaveText(/^The pull ran into a conflict\..*press Finish merge\.$/);
+  await expect(place(page)).toBeVisible();
+
+  await openFile(page, PICTURE);
+  await expect(banner).toBeVisible();
+  await inPane(page, PICTURE).getByRole("button", { name: /^Use the other side's file/ }).click();
+  await expect(conflictRow(page, PICTURE)).toHaveAttribute("data-settled", "theirs");
+  await expect(banner).toHaveCount(0);
+});
+
 test("a merge Atlas cannot abort offers the command of a terminal in its place", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("a Git before 2.38") });
   await expect(abort(page)).toHaveCount(0);
