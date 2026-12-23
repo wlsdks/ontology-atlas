@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
 - [A Rust crate reruns only for the files it reads](checks/a-crate-reruns-for-the-files-it-reads.md): after a local commit of page code alone, 619 summed test seconds no longer rerun in 643 of 679 commits (2026-12-22)
@@ -41,6 +42,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Heavy checks take turns and share the processor](checks/heavy-steps-share-the-cores.md): two heavy steps at once, each with half the cores, in place of up to 11 at full size (2026-12-19)
 - [Programs that only help on this computer skip the shipping link](checks/helper-programs-skip-the-shipping-link.md): a helper program after a one-line edit went from 301 s to 9 s (2026-12-22)
 - [The code style check reads only files that changed](checks/lint-reads-only-changed-files.md): a repeated run went from 68 to 76 s to 1.2 to 1.3 s (2026-11-18)
+- [Pull requests do not wait for macOS](checks/macos-is-checked-hourly-on-main.md): expected: the slowest tenth of pull request checks from 58 minutes to about 15; not measured yet (2026-12-24)
 - [Map motion is tested on a simulated clock, without a browser](checks/map-motion-is-played-on-a-simulated-clock.md): browser time of twelve specs fell from 737 s to 142 s, and more planted faults are caught (2026-12-19)
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
@@ -155,7 +157,9 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Reliability
 
+- [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
+- [A password file is recognised by its Korean, Japanese or Chinese name too](reliability/a-password-file-is-known-in-the-readers-language.md): a file named with the Korean word for password is no longer offered as a source or read by an agent without asking (2026-12-24)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)
 - [A strangely written text can no longer stall the survey](reliability/a-strange-text-cannot-stall-the-survey.md): one page of 117 KB went from 4 s to under 16 ms (2026-11-19, no longer in use)
 - [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)

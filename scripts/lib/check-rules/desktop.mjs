@@ -35,7 +35,7 @@ const RUST_LINT_INPUTS = [
  * on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
  * reads the workspace, so the CI planner keeps this command out of its lanes too.
  */
-export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs';
+export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs';
 
 /**
  * Every check of the operation catalogue at once. It compiles the app's tests, which CI's gates lane
@@ -127,13 +127,12 @@ export const rules = [
   {
     order: 330,
     command: 'pnpm acp:registry:check',
-    reason: 'ACP launch identity, isolation boundary, or release wiring changed',
+    // It compares with a registry others publish to, so it judges the day, not a change: every push to
+    // main asks it (`acp-registry.yml`) and so does a release. A change asks only when it is the refresh.
+    reason: 'the bundled ACP registry or its generator changed',
     matches: [
       /^scripts\/registry-snapshots\/build-acp-registry\.(?:mjs|test\.mjs)$/,
       /^src-tauri\/src\/acp-registry\.json$/,
-      /^src-tauri\/src\/acp\.rs$/,
-      /^src-tauri\/src\/acp\/.+\.rs$/,
-      /^\.github\/workflows\/release-macos\.yml$/,
     ],
   },
   {
