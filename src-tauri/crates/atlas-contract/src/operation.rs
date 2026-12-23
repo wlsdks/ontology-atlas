@@ -1,9 +1,6 @@
 use std::time::Duration;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
-use crate::{Budget, FailureCode, Halt};
+use crate::{Budget, FailureCode, Halt, Subject, WireInput, WireOutput};
 
 pub trait Operation {
     /// The name every caller asks by, the page's `invoke` among them.
@@ -14,8 +11,8 @@ pub trait Operation {
 
 /// A read answered at once, on the caller's thread, from facts already in memory.
 pub trait Query: Operation {
-    type Input: DeserializeOwned;
-    type Output: Serialize;
+    type Input: WireInput;
+    type Output: WireOutput;
     type Failure: FailureCode;
 }
 
@@ -28,13 +25,13 @@ pub trait Fetch: Operation {
     /// When its caller hears `deadline-passed`, counted from the ask: waiting for a turn is part
     /// of it.
     const DEADLINE: Duration;
-    type Input: DeserializeOwned + Send + 'static;
-    type Output: Serialize;
+    type Input: WireInput + Send + 'static;
+    type Output: WireOutput;
     type Failure: FailureCode;
 
     /// What this ask reads, when another ask of the same fetch may read something else that can
     /// stop answering, as each repository can: one that hangs leaves the others their turns.
-    fn subject(_: &Self::Input) -> Option<&str> {
+    fn subject(_: &Self::Input) -> Option<Subject> {
         None
     }
 }

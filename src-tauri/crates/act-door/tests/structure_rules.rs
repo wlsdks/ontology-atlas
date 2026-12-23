@@ -1,6 +1,7 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, and the ratchets R1 and R11,
+//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, which
+//! types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`.
 //!
 //! It does not see:
@@ -27,6 +28,8 @@ mod operations;
 mod planted_cases;
 #[path = "app_files_inventory/shipped_source.rs"]
 mod shipped_source;
+#[path = "structure_rules/wire_types.rs"]
+mod wire_types;
 #[path = "structure_rules/words.rs"]
 mod words;
 
@@ -61,6 +64,10 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
         .cloned()
         .collect();
     offences.extend(inputs::offences(&source.modules));
+    offences.extend(wire_types::offences(&source.modules));
+    let (before_the_rules, unread) = wire_types::before_the_rules(&source.modules);
+    app.now.spelled_before_the_rules = before_the_rules;
+    offences.extend(unread);
     offences.extend(app.misplaced);
     if std::env::var_os("ATLAS_LOWER_LISTS").is_some() {
         committed = committed.shared_with(&app.now);

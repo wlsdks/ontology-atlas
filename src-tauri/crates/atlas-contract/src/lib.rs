@@ -4,10 +4,33 @@ mod operation;
 #[cfg(feature = "typescript")]
 pub mod page_types;
 mod reading;
+mod subject;
+mod wire;
 #[cfg(doctest)]
 mod wrong_additions;
+#[cfg(doctest)]
+mod wrong_shapes;
 
 pub use budget::{Budget, Halt, Late};
 pub use failure::{FailureClass, FailureCode};
 pub use operation::{Answers, Fetch, Fetches, Operation, Query};
 pub use reading::{Reading, Why};
+pub use subject::Subject;
+pub use wire::{ByteSize, Count, Definite, Millis, Moment, WireInput, WireOutput};
+pub use wire_shape::wire;
+
+/// The page's type of a type that says by hand what it is on the wire. A build that writes no
+/// TypeScript derives nothing.
+#[cfg(feature = "typescript")]
+pub use ts_rs::TS as PageType;
+#[cfg(not(feature = "typescript"))]
+pub use wire_shape::NoPageType as PageType;
+
+/// What `#[wire(…)]` writes names its crates through here, so a crate with a type of the wire depends
+/// on this one alone.
+#[doc(hidden)]
+pub mod for_the_macro {
+    pub use serde::{self, Deserialize, Serialize};
+    #[cfg(feature = "typescript")]
+    pub use ts_rs;
+}

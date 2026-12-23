@@ -34,6 +34,29 @@ use work_status_load::WorkStatusLoad;
 pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
 use work_status_step_trail::WorkStatusStepTrail;
 
+atlas_contract::spelled_before_the_rules!(
+    input:
+        work_status_activity::WorkStatusActivityInput,
+        work_status_agent_sessions::WorkStatusAgentSessionsInput,
+        work_status_command_line::WorkStatusCommandLineInput,
+        work_status_field::WorkStatusFieldInput,
+        work_status_field_lights::WorkStatusFieldLightsInput,
+        work_status_field_names::WorkStatusFieldNamesInput,
+        work_status_file_pulse::WorkStatusFilePulseInput,
+        work_status_load::WorkStatusLoadInput,
+        work_status_step_trail::WorkStatusStepTrailInput;
+    output:
+        super::activity::WorktreeActivity,
+        super::agent_sessions::SessionsRead,
+        super::command_line::CommandLineRead,
+        super::field::FieldRead,
+        super::field::FieldLightsRead,
+        super::file_pulse::PulseRead,
+        super::load::LoadAnswer,
+        super::step_trail::StepTrailRead,
+        work_status_read::WorkStatusSnapshot,
+);
+
 pub(crate) fn register(catalogue: &mut CatalogueBuilder, running: &Running) {
     catalogue.fetch::<WorkStatusActivity>(running.clone());
     catalogue.fetch::<WorkStatusActivityStamps>(running.clone());

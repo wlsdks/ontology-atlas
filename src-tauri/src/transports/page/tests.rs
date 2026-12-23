@@ -7,9 +7,8 @@ use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, PageMint};
 use atlas_contract::{
-    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query,
+    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, wire,
 };
-use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
@@ -32,13 +31,12 @@ fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) 
 
 struct Shelf;
 
-#[derive(Deserialize)]
+#[wire(input)]
 struct NoInput {}
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 struct ShelfBookInput {
-    shelf_position: usize,
+    shelf_position: u8,
 }
 
 struct NoBookThere;
@@ -62,15 +60,15 @@ impl Operation for ShelfBook {
 
 impl Query for ShelfBook {
     type Input = ShelfBookInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<ShelfBook> for Shelf {
-    fn answer(&self, input: ShelfBookInput) -> Result<&'static str, NoBookThere> {
+    fn answer(&self, input: ShelfBookInput) -> Result<String, NoBookThere> {
         ["Silas Marner", "Emma"]
-            .get(input.shelf_position)
-            .copied()
+            .get(usize::from(input.shelf_position))
+            .map(ToString::to_string)
             .ok_or(NoBookThere)
     }
 }
@@ -84,13 +82,13 @@ impl Operation for NamedTwice {
 
 impl Query for NamedTwice {
     type Input = NoInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<NamedTwice> for Shelf {
-    fn answer(&self, _: NoInput) -> Result<&'static str, NoBookThere> {
-        Ok("the catalogue")
+    fn answer(&self, _: NoInput) -> Result<String, NoBookThere> {
+        Ok("the catalogue".to_string())
     }
 }
 
@@ -153,16 +151,16 @@ impl Operation for ShelfOnADeadMount {
 impl Fetch for ShelfOnADeadMount {
     const DEADLINE: Duration = Duration::from_millis(50);
     type Input = NoInput;
-    type Output = ();
+    type Output = bool;
     type Failure = NoBookThere;
 }
 
 impl Fetches<ShelfOnADeadMount> for Shelf {
-    fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<NoBookThere>> {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<NoBookThere>> {
         HELD_BY_THE_MOUNT.fetch_add(1, SeqCst);
         let closed = MOUNT_OPENS.0.lock().unwrap();
         drop(MOUNT_OPENS.1.wait_while(closed, |open| !*open).unwrap());
-        Ok(())
+        Ok(true)
     }
 }
 

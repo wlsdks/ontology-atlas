@@ -6,6 +6,7 @@ use crate::app_crate::{self, Lists};
 use crate::inputs;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
+use crate::wire_types;
 
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
@@ -446,4 +447,49 @@ fn an_input_has_no_field_that_says_who_calls() {
     }
     let of_the_wire = asking("#[wire(input)] struct A { caller: u32 }");
     only(&found(LISTED, &of_the_wire, &[]), "[I3] `A`");
+}
+
+#[test]
+fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
+    let list =
+        "atlas_contract::spelled_before_the_rules!(input: a::Asked, B; output: super::Row,);";
+    let (names, unread) = wire_types::before_the_rules(&planted(BOOK, list));
+    assert_eq!(unread, Vec::<String>::new());
+    assert_eq!(
+        names,
+        BTreeSet::from(["Asked", "B", "Row"].map(String::from))
+    );
+    let (_, unread) =
+        wire_types::before_the_rules(&planted(BOOK, &list.replace("input:", "input")));
+    only(&unread, "[R-SER-1] `spelled_before_the_rules!`");
+
+    let of = |names: &[&str]| Lists {
+        spelled_before_the_rules: names.iter().map(ToString::to_string).collect(),
+        ..Lists::default()
+    };
+    let (two, one) = (of(&["Asked", "Row"]), of(&["Asked"]));
+    only(
+        &app_crate::list_offences(&one, &two),
+        "[R-SER-1] `Row` is new",
+    );
+    only(&app_crate::list_offences(&two, &one), "[R-SER-1] no longer");
+    assert_eq!(two.shared_with(&one), one);
+    assert_eq!(Lists::read(&two.text("# head\n")), two);
+
+    for by_hand in [
+        "impl WireOutput for Row {}",
+        "impl atlas_contract::WireInput for super::Row {}",
+        "fn hidden() { impl Definite for Row {} }",
+    ] {
+        only(
+            &wire_types::offences(&planted(BOOK, by_hand)),
+            "[R-SER-1] `Row` implements",
+        );
+        for place in [
+            "atlas_contract::wire",
+            "ontology_atlas::work_status::asked_repository",
+        ] {
+            assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
+        }
+    }
 }

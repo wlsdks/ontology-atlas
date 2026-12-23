@@ -641,7 +641,7 @@ describe('focused check suggestions', () => {
   it('runs the doc-tests of a crate that has them when it or what they are written against changes', () => {
     const docTests = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command.includes('cargo test --doc'));
     const command = 'RUSTC_BOOTSTRAP=1 cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests';
-    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs']) {
+    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs', 'src-tauri/crates/wire-shape/src/lib.rs']) {
       assert.deepEqual(docTests(path), [command], path);
     }
     assert.ok(isRustCrateTestCommand(command), 'the planner keeps it out of the lanes without a Rust toolchain');

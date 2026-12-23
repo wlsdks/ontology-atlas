@@ -23,39 +23,39 @@ struct CallerReadFromARequest;
 /// ```
 /// # use atlas_contract::{Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct Kitchen;
 /// # struct Shelf;
-/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<(), Refused> { Ok(()) } }
-/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<Refused>> { Ok(()) } }
+/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<bool, Refused> { Ok(true) } }
+/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<Refused>> { Ok(true) } }
 /// act_door::CatalogueBuilder::default().query::<ShelfBook>(Shelf);
 /// ```
 /// ```compile_fail,E0277
 /// # use atlas_contract::{Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct Kitchen;
 /// # struct Shelf;
-/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<(), Refused> { Ok(()) } }
-/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<Refused>> { Ok(()) } }
+/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<bool, Refused> { Ok(true) } }
+/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<Refused>> { Ok(true) } }
 /// act_door::CatalogueBuilder::default().query::<ShelfBook>(Kitchen);
 /// ```
 struct OperationListedWithTheWrongOwner;
@@ -63,62 +63,62 @@ struct OperationListedWithTheWrongOwner;
 /// ```
 /// # use atlas_contract::{Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct Kitchen;
 /// # struct Shelf;
-/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<(), Refused> { Ok(()) } }
-/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<Refused>> { Ok(()) } }
+/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<bool, Refused> { Ok(true) } }
+/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<Refused>> { Ok(true) } }
 /// act_door::CatalogueBuilder::default().fetch::<ShelfText>(Shelf);
 /// ```
 /// ```compile_fail,E0277
 /// # use atlas_contract::{Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// # impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = (); type Failure = Refused; }
+/// # impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// # struct Kitchen;
 /// # struct Shelf;
-/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<(), Refused> { Ok(()) } }
-/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<Refused>> { Ok(()) } }
+/// # impl Answers<ShelfBook> for Shelf { fn answer(&self, _: NoInput) -> Result<bool, Refused> { Ok(true) } }
+/// # impl Fetches<ShelfText> for Shelf { fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<Refused>> { Ok(true) } }
 /// act_door::CatalogueBuilder::default().fetch::<ShelfBook>(Shelf);
 /// ```
 struct QueryListedAsAFetch;
 
 /// ```
 /// # use atlas_contract::{FailureClass, FailureCode, Operation, Query};
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// ```
 /// ```compile_fail,E0277
 /// # use atlas_contract::{FailureClass, FailureCode, Operation, Query};
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfBook;
 /// # impl Operation for ShelfBook { const NAME: &'static str = "shelf_book"; const SUMMARY: &'static str = "A title."; }
-/// impl Query for ShelfBook { type Input = NoInput; type Output = (); type Failure = String; }
+/// impl Query for ShelfBook { type Input = NoInput; type Output = bool; type Failure = String; }
 /// ```
 struct FailureWithNoCode;
 
@@ -137,24 +137,24 @@ struct FailureWithNoClass;
 /// ```
 /// # use atlas_contract::{FailureClass, FailureCode, Fetch, Operation};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = (); type Failure = Refused; }
+/// impl Fetch for ShelfText { const DEADLINE: Duration = Duration::from_secs(1); type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// ```
 /// ```compile_fail,E0046
 /// # use atlas_contract::{FailureClass, FailureCode, Fetch, Operation};
 /// # use std::time::Duration;
-/// # #[derive(serde::Deserialize)]
+/// # #[atlas_contract::wire(input)]
 /// # struct NoInput {}
 /// # struct Refused;
 /// # impl FailureCode for Refused { fn code(&self) -> &'static str { "refused" } fn class(&self) -> FailureClass { FailureClass::Invalid } }
 /// # struct ShelfText;
 /// # impl Operation for ShelfText { const NAME: &'static str = "shelf_text"; const SUMMARY: &'static str = "A text."; }
-/// impl Fetch for ShelfText { type Input = NoInput; type Output = (); type Failure = Refused; }
+/// impl Fetch for ShelfText { type Input = NoInput; type Output = bool; type Failure = Refused; }
 /// ```
 struct FetchWithNoDeadline;
 

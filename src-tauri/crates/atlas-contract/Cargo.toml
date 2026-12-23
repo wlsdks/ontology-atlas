@@ -17,9 +17,12 @@ domain = "shared"
 typescript = ["dep:ts-rs"]
 
 [dependencies]
+# Reads and writes the one form of a `Moment`.
+answer-format = { path = "../answer-format" }
 serde = { version = "1", features = ["derive"] }
 # Declares the TypeScript of a type from its Rust; MIT, already in the lock file. Never shipped.
 ts-rs = { version = "12.0.1", optional = true }
+wire-shape = { path = "../wire-shape" }
 
 [dev-dependencies]
 # The doc-tests show that a wrong addition to the catalogue does not compile, so they name the

@@ -132,7 +132,7 @@ impl CatalogueBuilder {
             F::NAME,
             Box::new(move |input| {
                 let input = decode::<F::Input>(input)?;
-                let subject = caught(|| Ok(F::subject(&input).map(str::to_owned)))?;
+                let subject = caught(|| Ok(F::subject(&input)))?;
                 let (reader, slots) = (Arc::clone(&reader), slots.clone());
                 Ok(Dispatched::Pending(PendingFetch(Box::pin(async move {
                     let budget = Budget::of(F::DEADLINE);

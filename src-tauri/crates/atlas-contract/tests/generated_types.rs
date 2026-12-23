@@ -59,7 +59,7 @@ fn a_summary_is_one_sentence() {
     }
 
     impl Query for ShelfBook {
-        type Input = String;
+        type Input = Option<bool>;
         type Output = String;
         type Failure = Infallible;
     }

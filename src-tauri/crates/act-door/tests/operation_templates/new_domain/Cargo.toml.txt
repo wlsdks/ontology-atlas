@@ -17,12 +17,10 @@ doctest = false
 [dependencies]
 act-door = { path = "../act-door" }
 atlas-contract = { path = "../atlas-contract" }
-serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 # Writes the page's types of this domain (`src/operations/generated_types_tests.rs`); never shipped.
 atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
-ts-rs = "12.0.1"
 
 [lints]
 workspace = true

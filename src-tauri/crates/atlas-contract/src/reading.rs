@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+use crate::WireOutput;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
@@ -16,6 +18,9 @@ pub enum Reading {
     Known,
     Unknown { why: Why },
 }
+
+/// By hand, because `#[wire(output)]` would make it `Definite`: `Option<Reading>` is refused.
+impl WireOutput for Reading {}
 
 impl Reading {
     pub const NO_SOURCE: Self = Self::Unknown { why: Why::NoSource };
