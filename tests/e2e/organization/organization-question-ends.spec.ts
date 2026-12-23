@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { LibraryWorkHarness } from "../library-work-harness";
 import { FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
 import { openWithAgent } from "./organization-screen-harness";
+import { waitFrames } from "../settle";
 
 /**
  * A question typed beside Organization, Measures, Flow or Deliverables ends while the person is
@@ -12,6 +13,8 @@ import { openWithAgent } from "./organization-screen-harness";
 const STANDUP = "sources/2026-11-25-standup.md";
 const QUESTION = "Who decides a refund above 500?";
 const ANSWER = "The claims team lead does.";
+/** Taller than the conversation's own window, so coming back can land away from the answer. */
+const LONG_ANSWER = Array.from({ length: 30 }, (_, line) => `Line ${line + 1} of what the sources say.`).join("\n\n");
 const WORKS = (FIXTURE_FLOW as unknown as { processes: Array<{ slug: string; title: string }> }).processes
   .filter(({ slug }) => !FIXTURE_OVERVIEW.documents.some((document) => document.slug === slug))
   .map(({ slug, title }) => ({ ...FIXTURE_OVERVIEW.documents[0]!, slug, type: "work", title, relations: [] }));
@@ -38,9 +41,11 @@ async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
 async function openConversation(page: Page, harness: LibraryWorkHarness, press: (page: Page) => Promise<void>) {
   await press(page);
   await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
-  await harness.answer(page, "Done.");
+  await harness.answer(page, LONG_ANSWER);
   await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
 }
+
+const transcriptTop = (page: Page) => page.getByTestId("acp-chat-transcript").evaluate((list) => list.scrollTop);
 
 const readSources = (page: Page) => page.getByTestId("organization-read-sources").click();
 
@@ -80,6 +85,25 @@ for (const [name, screen, elsewhere, press] of [
     await expect(card(page)).toHaveCount(0);
   });
 }
+
+test("a reader who left the end of the conversation comes back to the line they were on", async ({ page }) => {
+  const harness = await openWithAgent(page, OVERVIEW);
+  await openConversation(page, harness, readSources);
+  await ask(page, harness, QUESTION);
+  await page.getByTestId("acp-chat-transcript").hover();
+  await page.mouse.wheel(0, -400);
+  await expect(page.getByTestId("acp-chat-jump-latest")).toBeVisible();
+  await waitFrames(page, 2);
+  const line = await transcriptTop(page);
+  expect(line, "the reader is between the start and the end").toBeGreaterThan(100);
+
+  await go(page, "flow");
+  await harness.answer(page, ANSWER);
+  await card(page).getByTestId("work-run-open-conversation").click();
+  await expect.poll(() => transcriptTop(page)).toBe(line);
+  await page.getByTestId("acp-chat-jump-latest").click();
+  await expect(chat(page).getByText(ANSWER)).toBeInViewport();
+});
 
 test("an empty screen says the sources are being read only while they are, not while a question runs", async ({ page }) => {
   const harness = await openWithAgent(page, OVERVIEW, { flow: { ...FIXTURE_FLOW, processes: [], withoutSteps: [] } });
