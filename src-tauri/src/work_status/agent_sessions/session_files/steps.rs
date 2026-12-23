@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use super::super::session_facts::ToolUseStep;
 
 pub(crate) const STEP_MS: i64 = 20_000;
 /// Sixty minutes of steps.
@@ -12,14 +12,6 @@ pub(crate) const STEP_COUNT_CAP: u16 = 999;
 /// Counts by step, at most `STEPS_KEPT + 1` of them: one hour, and the step now begun.
 #[derive(Default)]
 pub(crate) struct ToolUseSteps(BTreeMap<i64, u16>);
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct ToolUseStep {
-    /// Milliseconds since the epoch: the step's start.
-    at_ms: i64,
-    count: u16,
-}
 
 impl ToolUseSteps {
     /// Counts one tool use at `at_ms`; one older than the hour before `now_ms`, or later than its

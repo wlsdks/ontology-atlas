@@ -40,6 +40,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 #[cfg(not(windows))]
+use super::asked_repository::AskedRepository;
+#[cfg(not(windows))]
 use act::{CleanupEvent, Removal, RunInputs};
 #[cfg(not(windows))]
 use act_log::ActLog;
@@ -176,10 +178,12 @@ fn fetch_and_plan(
 #[tauri::command(async)]
 pub fn work_status_cleanup_plan(
     sessions: State<'_, AcpSessions>,
-    repository_path: String,
+    repository_path: AskedRepository,
 ) -> Result<PlanView, String> {
     crate::blocking::in_place(|| {
-        let chosen = super::granted_root(&repository_path).map_err(str::to_string)?;
+        let chosen = repository_path
+            .granted()
+            .map_err(|why| why.code().to_string())?;
         if held().running {
             return Err("cleanup-running".into());
         }
