@@ -81,11 +81,10 @@ it.each([
   const say = () => api.show('Marked as decided', 'success', { label: 'Undo', onClick: () => {} });
   let id = '';
   act(() => void (id = say()));
-  await screen.findByText('Marked as decided');
+  const last = (await screen.findByText('Marked as decided')).closest<HTMLElement>('[data-sonner-toast]')!;
   act(() => void leave(api, id));
-  // The box is on its way out: past the frame that starts it, before it is gone.
-  await act(() => new Promise((resolve) => void setTimeout(resolve, 60)));
+  await waitFor(() => expect(last.dataset.removed).toBe('true'));
   act(() => void say());
-  await act(() => new Promise((resolve) => void setTimeout(resolve, 500)));
-  expect(screen.getAllByText('Marked as decided')).toHaveLength(1);
+  await waitFor(() => expect(last.isConnected).toBe(false));
+  expect(await screen.findByText('Marked as decided')).toBeTruthy();
 });
