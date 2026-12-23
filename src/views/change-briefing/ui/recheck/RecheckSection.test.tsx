@@ -142,9 +142,9 @@ describe('Recheck', () => {
     expect(screen.getByTestId('recheck-causes-unread')).toHaveTextContent(en.changeBriefing.recheck.causesUnread);
   });
 
-  const goneList = (reviewedOn?: ReadonlyMap<string, string>) => buildRecheck({
-    locale: 'en', nodes, reviewRows: [], reviewedOn,
-    stalePaths: new Map(['capability:refund', 'capability:closure'].map((id) => [id, { path: `src/${id}.ts`, gone: true }])),
+  const goneList = (reviewedOn?: string) => buildRecheck({
+    locale: 'en', nodes, reviewRows: [],
+    stalePaths: new Map(['capability:refund', 'capability:closure'].map((id) => [id, { path: `src/${id}.ts`, gone: true, ...(id === 'capability:closure' ? { reviewedOn } : {}) }])),
   });
 
   it('says files are missing, where it looked, and asks about the folder before anything else', () => {
@@ -202,7 +202,7 @@ describe('Recheck', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark Account closure as checked' }));
     expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/account-closure' }), 'Checked. It stays listed until its file is found.');
 
-    const after = goneList(new Map([['capabilities/account-closure', '2026-12-17']]));
+    const after = goneList('2026-12-17');
     const undo = vi.fn();
     rerender(view({ recheck: after, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(after, { checked: 1, uncheckOf: () => undo })));
     expect(screen.getByTestId('recheck-progress')).toHaveTextContent('1 of 2 settled');

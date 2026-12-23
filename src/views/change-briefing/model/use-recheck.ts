@@ -1,12 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useLocale } from 'use-intl';
-import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultState } from '@/entities/vault-session';
 import { useMapCheckRecheck, type MapCheckRecheck, type SchedulesRunnerValue } from '@/features/library-rounds';
-import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidenceAvailability, type ReviewMarks } from '@/features/vault-ontology';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useMapEvidenceStates, useOntologyInsight, useReviewRows, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
-import type { ReviewQueueRow } from '@/shared/lib/open-vault/validation-protocol';
 import { buildRecheck, type Recheck } from './recheck';
 
 /** The nightly map check as To recheck shows it. */
@@ -33,45 +30,13 @@ export interface RecheckReading {
   mapCheck: RecheckMapCheck | null;
 }
 
-const NO_DOCS: readonly VaultDoc[] = [];
-
-/** The day of every review that still stands: a document in the review queue changed since, or waits. */
-function standingReviews(docs: readonly VaultDoc[], waiting: readonly ReviewQueueRow[]): ReadonlyMap<string, string> {
-  const waits = new Set(waiting.map((row) => row.slug));
-  const days = new Map<string, string>();
-  for (const { slug, frontmatter } of docs) {
-    const day = frontmatter.reviewed_at;
-    if (frontmatter.review_state === 'confirmed' && typeof day === 'string' && !waits.has(slug)) days.set(slug, day);
-  }
-  return days;
-}
-
-type AnsweredReviews = ReadonlyMap<string, { mark: ReviewMarks[string]; changedAt: string | null }>;
-const NONE_ANSWERED: AnsweredReviews = new Map();
-
-/** By document reviewed in this run, when its code had last moved as the review was first seen here. */
-function useAnswered(marks: ReviewMarks, changedAtOf: ReadonlyMap<string, string | null>): ReadonlyMap<string, string | null> {
-  const identity = useVaultSessionIdentityScope();
-  const [held, setHeld] = useArrivalMemory(`${identity}:recheck-answered`, NONE_ANSWERED);
-  const answered = useMemo<AnsweredReviews>(() => new Map(Object.entries(marks).map(([slug, mark]) => {
-    const known = held.get(slug);
-    return [slug, known?.mark === mark ? known : { mark, changedAt: changedAtOf.get(slug) ?? null }];
-  })), [changedAtOf, held, marks]);
-  const isHeld = answered.size === held.size && [...answered].every(([slug, answer]) => held.get(slug) === answer);
-  useEffect(() => {
-    if (!isHeld) setHeld(answered);
-  }, [answered, isHeld, setHeld]);
-  return useMemo(() => new Map([...answered].map(([slug, { changedAt }]) => [slug, changedAt])), [answered]);
-}
-
 /**
  * What the open folder asks a person to recheck, by the rules Documents and the map already use: the
  * review queue (`useReviewRows`) and the map's own Git walk (`useMapEvidenceStates`), so every
  * screen names the same concepts, with what the last finished map check alone can find.
  */
-export function useRecheck(runner: SchedulesRunnerValue | null, marks: ReviewMarks): RecheckReading {
+export function useRecheck(runner: SchedulesRunnerValue | null): RecheckReading {
   const vault = useLocalVaultState('example', 'isReloadingSameVault', 'manifest', 'status');
-  const docs = vault.manifest?.docs ?? NO_DOCS;
   const { insight } = useOntologyInsight();
   const evidence = useMapEvidenceStates({ nodes: insight?.nodes, enabled: true });
   const review = useReviewRows();
@@ -83,22 +48,15 @@ export function useRecheck(runner: SchedulesRunnerValue | null, marks: ReviewMar
     [checks, found, shown],
   );
   const locale = useLocale();
-  const changedAtOf = useMemo(() => new Map((insight?.nodes ?? []).flatMap((node) => {
-    const stale = evidence.stalePaths.get(node.id);
-    return stale && node.evidenceIds[0] ? [[node.evidenceIds[0], stale.changedAt ?? null] as const] : [];
-  })), [evidence.stalePaths, insight]);
-  const reviewedNow = useAnswered(marks, changedAtOf);
   const recheck = useMemo(
     () => buildRecheck({
       nodes: insight?.nodes ?? [],
       reviewRows: review.rows,
       stalePaths: evidence.stalePaths,
-      reviewedOn: standingReviews(docs, review.rows),
-      reviewedNow,
       mapCheck: mapCheck?.found,
       locale,
     }),
-    [insight, review.rows, evidence.stalePaths, docs, reviewedNow, mapCheck, locale],
+    [insight, review.rows, evidence.stalePaths, mapCheck, locale],
   );
   const intact = useMemo(() => [...evidence.states.values()].filter((state) => state === 'current').length, [evidence.states]);
   const searched = useMemo(() => {

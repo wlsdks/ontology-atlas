@@ -387,9 +387,10 @@
   "review": {
     "writeFailed": "无法把你的复核保存到文件，没有任何改动。",
     "conflict": "文档在那之后有改动，确认标记保持原样。",
-    "confirmed": "已标记为已确认。",
+    "confirmed": "已标记为依然正确。",
     "released": "已标记为已决定。",
-    "undo": "撤销"
+    "undo": "撤销",
+    "questionOpen": "这份文档还有待定的事，所以没有写入任何内容。请先把决定写进正文，再标记为已决定。"
   },
   "workspace": {
     "title": "文档",

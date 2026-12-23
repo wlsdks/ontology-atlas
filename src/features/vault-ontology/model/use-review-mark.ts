@@ -5,8 +5,10 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { VaultConflictError, useAskOpenFolder, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
-import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
+import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
+import { keepReviewTime, localDay } from './reviewed-evidence';
 
 const REVIEW_KEYS = ['review_state', 'review_note', 'reviewed_by', 'reviewed_at', 'reviewed_digest'] as const;
 type ReviewPatch = Record<(typeof REVIEW_KEYS)[number], string | null>;
@@ -16,9 +18,11 @@ const RELEASED: ReviewPatch = { review_state: null, review_note: null, reviewed_
 
 /** A review written here, kept for the app's run so its Undo stays where it was pressed. */
 export interface ReviewMark {
-  /** The review keys as they were before the press. */
-  before: ReviewPatch;
-  after: ReviewPatch;
+  /** The whole file before the press, which its Undo writes back over `after` alone. */
+  before: string;
+  after: string;
+  /** The review keys the press wrote. */
+  keys: ReviewPatch;
   /** The document waited for this review, so the press took it off the list. */
   settled: boolean;
 }
@@ -35,23 +39,22 @@ function reviewKeysOf(doc: ReviewedDocument): ReviewPatch {
 
 const standsAsWritten = (doc: ReviewedDocument, mark: ReviewMark) => {
   const now = reviewKeysOf(doc);
-  return REVIEW_KEYS.every((key) => now[key] === mark.after[key]);
+  return REVIEW_KEYS.every((key) => now[key] === mark.keys[key]);
 };
 
 /**
- * A person's own review, written through the conflict-guarded `updateFrontmatter`; the MCP server
- * refuses it, so the mark says that no Atlas tool wrote it. The digest is of the file as it is now,
- * so any later edit reads as changed. Every press says what it did and can be undone, from its
- * message or while `undoable` holds it.
+ * A person's own review, written over the exact file they saw; the MCP server refuses it, so the mark
+ * says that no Atlas tool wrote it. The digest is of the file as it is now, so any later edit reads as
+ * changed. Every press says what it did and can be undone, from its message or while `undoable` holds
+ * it; Undo puts the file back byte for byte, or leaves one that changed since.
  */
 export function useReviewMark() {
   const t = useTranslations('docsVault.review');
   const toast = useToast();
-  const { updateFrontmatter } = useLocalVaultActions();
+  const { saveDoc } = useLocalVaultActions();
   const askOpenFolder = useAskOpenFolder();
   const identity = useVaultSessionIdentityScope();
-  const { manifest } = useLocalVaultState('manifest');
-  const docs = useLatestRef(manifest?.docs);
+  const { fileHandles } = useLocalVaultState('fileHandles');
   const [marks, setMarks] = useArrivalMemory<ReviewMarks>(`${identity}:review-marks`, NO_MARKS);
   const written = useRef(marks);
   const keep = useCallback((next: ReviewMarks) => {
@@ -60,41 +63,58 @@ export function useReviewMark() {
   }, [setMarks]);
   const [busy, setBusy] = useState(false);
 
-  const write = useCallback(async (slug: string, patch: ReviewPatch, expectedMtime: number | undefined) => {
+  /** Runs one write and says why it failed; `null` when it did. */
+  const saving = useCallback(async <Result,>(write: () => Promise<Result>): Promise<Result | null> => {
     setBusy(true);
     try {
-      await updateFrontmatter(slug, patch, { expectedMtime });
-      return true;
+      return await write();
     } catch (error) {
       toast.show(t(error instanceof VaultConflictError ? 'conflict' : 'writeFailed'), 'error');
       console.error('[review-mark] write failed', error);
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
-  }, [toast, t, updateFrontmatter]);
+  }, [toast, t]);
 
   const undo = useCallback(async (slug: string) => {
     const mark = written.current[slug];
-    const doc = docs.current?.find((held) => held.slug === slug);
-    if (!mark || !doc) return;
-    if (!standsAsWritten(doc, mark)) {
-      toast.show(t('conflict'), 'error');
-      return;
-    }
-    if (!(await write(slug, mark.before, doc.mtime))) return;
+    if (!mark) return;
+    const isBack = await saving(async () => {
+      await saveDoc(slug, mark.before, { expectedText: mark.after });
+      return true;
+    });
+    if (!isBack) return;
+    keepReviewTime(identity, slug, null);
     const { [slug]: _undone, ...rest } = written.current;
     keep(rest);
-  }, [docs, keep, t, toast, write]);
+  }, [identity, keep, saveDoc, saving]);
 
-  const press = useCallback(async (doc: ReviewedDocument, after: ReviewPatch, settled: boolean, message: string, name = doc.title) => {
-    if (!(await write(doc.slug, after, doc.mtime))) return;
-    keep({ ...written.current, [doc.slug]: { before: reviewKeysOf(doc), after, settled } });
+  const press = useCallback(async (doc: ReviewedDocument, keys: ReviewPatch, settled: boolean, message: string, name = doc.title) => {
+    const texts = await saving(async () => {
+      const file = await fileHandles.get(doc.slug)?.getFile();
+      if (!file) throw new Error(`no file handle for "${doc.slug}"`);
+      const before = await readStrictUtf8Text(file, `${doc.slug}.md`);
+      const after = await editText(before, keys);
+      keepReviewTime(identity, doc.slug, keys.review_state === 'confirmed' ? new Date().toISOString() : null);
+      await saveDoc(doc.slug, after, { expectedText: before, expectedMtime: doc.mtime });
+      return { before, after };
+    });
+    if (!texts) {
+      keepReviewTime(identity, doc.slug, null);
+      return;
+    }
+    keep({ ...written.current, [doc.slug]: { ...texts, keys, settled } });
     toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(doc.slug) }, { description: name });
-  }, [keep, t, toast, undo, write]);
+  }, [fileHandles, identity, keep, saveDoc, saving, t, toast, undo]);
 
   /** `waited`: the document was listed for this review. `message` says what the press did when it is more than that, `name` what the pressed row calls the concept. */
   const confirm = useCallback(async (doc: ReviewedDocument, { waited, message, name }: { waited: boolean; message?: string; name?: string }) => {
+    // An open question goes only by the press that says so (`release`).
+    if (doc.frontmatter.review_state === 'human_decides') {
+      toast.show(t('questionOpen'), 'warning', undefined, { description: name ?? doc.title });
+      return;
+    }
     let digest: string;
     try {
       digest = (await askOpenFolder((at) => askValidation(at, { type: 'reviewDigest', slug: doc.slug }))).digest;
@@ -103,8 +123,7 @@ export function useReviewMark() {
       console.error('[review-mark] digest failed', error);
       return;
     }
-    const today = new Date().toLocaleDateString('sv-SE');
-    await press(doc, { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: today, reviewed_digest: digest }, waited, message ?? t('confirmed'), name);
+    await press(doc, { ...reviewKeysOf(doc), review_state: 'confirmed', review_note: null, reviewed_at: localDay(new Date()), reviewed_digest: digest }, waited, message ?? t('confirmed'), name);
   }, [askOpenFolder, press, t, toast]);
 
   const release = useCallback(

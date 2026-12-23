@@ -135,7 +135,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const [showNarrowFiles, setShowNarrowFiles] = useState(false);
   const docs = useMemo(() => vault.manifest?.docs ?? [], [vault.manifest]);
   const reviews = useReviewMark();
-  const recheck = useRecheck(runner, reviews.marks);
+  const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread);
   const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
   /*
