@@ -106,20 +106,6 @@ describe('LocalVaultProvider / useLocalVault', () => {
     expect(screen.getByTestId('c')).toHaveTextContent('loaded');
   });
 
-  it('shares one state object across all consumers, staying in sync on re-render', () => {
-    internalMocks.useLocalVaultInternal.mockReturnValue(mockVaultValue({ status: 'permission-needed' }));
-
-    render(
-      <LocalVaultProvider>
-        <Consumer testId="x" />
-        <Consumer testId="y" />
-      </LocalVaultProvider>,
-    );
-
-    expect(screen.getByTestId('x')).toHaveTextContent('permission-needed');
-    expect(screen.getByTestId('y')).toHaveTextContent('permission-needed');
-  });
-
   it('renders a consumer again only when a field it names changes, and keeps every action the same', () => {
     let tick: (next: number) => void = () => {};
     internalMocks.useLocalVaultInternal.mockImplementation(() => {

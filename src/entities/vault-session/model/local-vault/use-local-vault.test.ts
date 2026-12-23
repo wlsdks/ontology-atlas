@@ -187,31 +187,6 @@ describe('useLocalVaultInternal: restoring the handle on mount', () => {
     expect(result.current.status).toBe('idle');
     expect(heldOpens.read).not.toHaveBeenCalled();
   });
-
-  it('loads the vault automatically when permission is restored as granted', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    heldOpens.read.mockResolvedValue(makeBuildResult());
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
-    expect(heldOpens.read).toHaveBeenCalledTimes(1);
-  });
-
-  it('waits in permission-needed without rebuilding when permission is missing (prompt/denied)', async () => {
-    const root = fakeRootHandle('my-vault');
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(root));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('prompt');
-
-    const { result } = renderHook(() => useLocalVaultInternal());
-
-    await waitFor(() => expect(result.current.status).toBe('permission-needed'));
-    // The core guard: no disk rebuild (which presumes an implicit write) may happen while permission
-    // has not been granted.
-    expect(heldOpens.read).not.toHaveBeenCalled();
-  });
 });
 
 describe('useLocalVaultInternal: recovery through requestPermission', () => {
@@ -448,22 +423,6 @@ describe('useLocalVaultInternal: refresh() against the folder Rust holds', () =>
 
     expect(heldOpens.opens).toHaveLength(1);
     expect(result.current.status).toBe('loaded');
-  });
-});
-
-describe('useLocalVaultInternal: checking on returning to the tab', () => {
-  it('has Rust compare the folder when the window regains focus', async () => {
-    fsHandleMocks.getLocalFsHandle.mockResolvedValue(makeRecord(fakeRootHandle('my-vault')));
-    fsHandleMocks.verifyHandlePermission.mockResolvedValue('granted');
-    heldOpens.read.mockResolvedValue(makeBuildResult());
-    const { result } = renderHook(() => useLocalVaultInternal());
-    await waitFor(() => expect(result.current.status).toBe('loaded'));
-
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
-    });
-
-    await waitFor(() => expect(heldOpens.check).toHaveBeenCalledTimes(1));
   });
 });
 

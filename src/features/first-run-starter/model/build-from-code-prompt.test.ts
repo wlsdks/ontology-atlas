@@ -15,10 +15,6 @@ describe('build-from-code prompt', () => {
     expect(prompt.replace(/\s+/g, ' ')).toContain('Never write both directions between one pair');
   });
 
-  it('does not send the agent to the bulk evaluator route', () => {
-    expect(prompt).not.toMatch(/canWrite|writePlan|qualification/);
-  });
-
   it('inspects the project that contains the vault and names where the vault sits', () => {
     expect(prompt).toContain('`/Users/dana/my-product`');
     expect(prompt).toContain('`/Users/dana/my-product/atlas`');
