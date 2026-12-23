@@ -18,16 +18,19 @@ function resolveLaunch(launch?: McpServerLaunch | null): McpServerLaunch {
 /**
  * MCP config template to register an AI agent (Claude Code, Cursor, …) from
  * a different working directory. `OATLAS_VAULT` must be the absolute path to
- * the vault folder — the browser cannot know it.
+ * the vault folder — the browser cannot know it. `projectRoot` is the code the vault describes: a
+ * server started elsewhere cannot find code that is in no Git repository.
  */
 export function buildMcpConfigJson(
   vaultName: string,
   vaultPath?: string | null,
   launch?: McpServerLaunch | null,
+  projectRoot?: string | null,
 ): string {
   return buildMcpConfigJsonForVault(
     vaultPath ?? `<absolute path to your ${vaultName} folder>`,
     launch,
+    projectRoot,
   );
 }
 
@@ -49,16 +52,17 @@ export function shownVaultMcpEntry(launch?: McpServerLaunch | null): string {
   return shownEntryOf(vaultEntry('.', launch));
 }
 
-function vaultEntry(omotVault: string, launch?: McpServerLaunch | null) {
+function vaultEntry(omotVault: string, launch?: McpServerLaunch | null, projectRoot?: string | null) {
   const { command, args } = resolveLaunch(launch);
-  return { command, args, env: { OATLAS_VAULT: omotVault } };
+  return { command, args, env: { OATLAS_VAULT: omotVault, ...(projectRoot ? { OATLAS_REPO_ROOT: projectRoot } : {}) } };
 }
 
 function buildMcpConfigJsonForVault(
   omotVault: string,
   launch?: McpServerLaunch | null,
+  projectRoot?: string | null,
 ): string {
-  return JSON.stringify({ mcpServers: { 'ontology-atlas': vaultEntry(omotVault, launch) } }, null, 2) + '\n';
+  return JSON.stringify({ mcpServers: { 'ontology-atlas': vaultEntry(omotVault, launch, projectRoot) } }, null, 2) + '\n';
 }
 
 /**

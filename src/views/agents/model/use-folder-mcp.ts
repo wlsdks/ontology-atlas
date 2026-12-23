@@ -14,6 +14,7 @@ import {
 } from '@/entities/vault-session';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { openedProjectOf } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import { useToast } from '@/shared/ui';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -109,7 +110,8 @@ export function useFolderMcp() {
    * What Connect writes into the agent's file, and what each copy hands over: for a map inside a code
    * project the command that registers it with the agent, else one entry launching
    * the app's bundled server. Inside the folder it names the folder `.`; Cursor's and Antigravity's
-   * files live elsewhere, so their entry carries the folder's absolute path where the app knows it.
+   * files live elsewhere, so their entry carries the folder's absolute path where the app knows it,
+   * and the project the app confirmed around it, never one guessed from the folder's name.
    */
   const configTextOf = useCallback(
     (client: AgentClientId): string => {
@@ -123,7 +125,7 @@ export function useFolderMcp() {
       // The file holds other servers: the one member to add among them, not a file inside a file.
       if (client === 'claude-code' && status?.mcpJsonLacksEntry) return buildVaultMcpEntry(server.launch);
       if (WRITABLE_CLIENTS.has(client)) return buildMcpConfigJson(name, '.', server.launch);
-      return buildMcpConfigJson(name, vaultPath, server.launch);
+      return buildMcpConfigJson(name, vaultPath, server.launch, vaultPath && openedProjectOf(vaultPath));
     },
     [projectRoot, server.launch, status, vault.handle, vaultPath],
   );
