@@ -2,6 +2,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use super::search_path::is_node_modules_bin;
+use crate::acp::registry::registry;
 
 type LoginProbe<'a> = dyn Fn(&str, &Path, &[&str], &str) -> Option<bool> + 'a;
 
@@ -137,23 +138,41 @@ pub(crate) fn candidate_bin_dirs(
 
 /// npm, npx and what they start run the first `node` of the search path. When that one does not
 /// count, a Node.js older than the agents run on say, the folder of the first one that does moves
-/// in front of it, and nothing else moves.
+/// in front of it, and nothing else moves. A whole folder moves, so one that would put another
+/// `claude` or `codex` before the person's own stays where it is.
 fn lead_with_a_usable_node(dirs: &mut Vec<PathBuf>, probe: &FsProbe<'_>) {
     let node = crate::acp::install::node::NODE_FILE;
-    let Some(usable) = dirs
+    let counts = |dir: &PathBuf| (probe.is_executable)(&dir.join(node));
+    let Some(first_usable) = dirs.iter().position(counts) else {
+        return;
+    };
+    let Some(refused) = dirs
         .iter()
-        .position(|dir| (probe.is_executable)(&dir.join(node)))
+        .take(first_usable)
+        .position(|dir| (probe.list_dir)(dir).iter().any(|name| name == node))
     else {
         return;
     };
-    let refused = dirs
-        .iter()
-        .take(usable)
-        .position(|dir| (probe.list_dir)(dir).iter().any(|name| name == node));
-    if let Some(refused) = refused {
+    let moves = (first_usable..dirs.len()).find(|&usable| {
+        let (Some(dir), Some(passed)) = (dirs.get(usable), dirs.get(refused..usable)) else {
+            return false;
+        };
+        counts(dir) && !hides_an_agent(dir, passed, probe)
+    });
+    if let Some(usable) = moves {
         let dir = dirs.remove(usable);
         dirs.insert(refused, dir);
     }
+}
+
+/// Whether `dir`, put before `passed`, would answer for an agent program that is found there now.
+fn hides_an_agent(dir: &PathBuf, passed: &[PathBuf], probe: &FsProbe<'_>) -> bool {
+    registry().iter().any(|agent| {
+        agent.cli.as_deref().is_some_and(|cli| {
+            resolve_command(cli, std::slice::from_ref(dir), probe).is_some()
+                && resolve_command(cli, passed, probe).is_some()
+        })
+    })
 }
 
 /// `None` when not found; a guessed path fails later with an unreadable error.

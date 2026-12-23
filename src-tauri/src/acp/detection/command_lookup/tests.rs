@@ -88,6 +88,63 @@ fn a_stale_copy_in_an_old_nvm_version_does_not_beat_the_real_one() {
     );
 }
 
+/// The same person with an old Node.js in front. A newer one leads the search path, but never by
+/// bringing the stale copy with it: the next folder that has only a Node.js moves instead, and with
+/// none left nothing moves.
+#[cfg(not(windows))]
+#[test]
+fn a_usable_node_never_brings_a_stale_agent_in_front_of_the_real_one() {
+    let nvm = |version: &str| PathBuf::from("/home/me/.nvm/versions/node").join(version);
+    let atlas = Path::new("/app/node/bin");
+    let mut files: HashSet<PathBuf> = [
+        PathBuf::from("/home/me/.local/bin/claude"),
+        nvm("v22.15.0/bin/claude"),
+        nvm("v22.15.0/bin/node"),
+    ]
+    .into();
+    let mut dirs = empty_dirs();
+    dirs.insert(nvm(""), vec!["v22.15.0".into()]);
+    // Listed and not executable: the Node.js 20 here does not count.
+    dirs.insert(PathBuf::from("/usr/local/bin"), vec!["node".into()]);
+    let searched = |files: &HashSet<PathBuf>| {
+        let (is_exec, list, read) = probe_with(files, &dirs);
+        let probe = FsProbe {
+            is_executable: &is_exec,
+            list_dir: &list,
+            read_text: &read,
+            login_ok: &|_, _, _, _| None,
+        };
+        let home = Some(Path::new("/home/me"));
+        let dirs = candidate_bin_dirs(home, None, &probe, None, Some(atlas));
+        let found = |name: &str| resolve_command(name, &dirs, &probe);
+        (dirs.clone(), found("claude"))
+    };
+    let real = Some(PathBuf::from("/home/me/.local/bin/claude"));
+    let before = |dirs: &[PathBuf], first: &Path| {
+        let at = |dir: &Path| dirs.iter().position(|entry| entry == dir);
+        at(first) < at(Path::new("/usr/local/bin"))
+    };
+
+    let (dirs_now, claude) = searched(&files);
+    assert_eq!(claude, real, "the stale copy answers");
+    assert!(!before(&dirs_now, &nvm("v22.15.0/bin")));
+
+    files.insert(atlas.join("node"));
+    let (dirs_now, claude) = searched(&files);
+    assert_eq!(claude, real);
+    assert!(
+        before(&dirs_now, atlas),
+        "Atlas's own Node.js does not lead"
+    );
+
+    // A folder whose agent nobody else has hides nothing, so it leads.
+    files.remove(&nvm("v22.15.0/bin/claude"));
+    files.insert(nvm("v22.15.0/bin/codex"));
+    let (dirs_now, claude) = searched(&files);
+    assert_eq!(claude, real);
+    assert!(before(&dirs_now, &nvm("v22.15.0/bin")));
+}
+
 /// The nvm default beats the newest, or the adapter runs on a different Node.
 #[test]
 fn the_nvm_default_alias_wins_over_the_newest_version() {
