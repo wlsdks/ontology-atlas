@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { pathName } from '@/shared/lib/path-name';
 
 /** Where a file name's middle gives way: the name's tail kept whole, and the length written whole. */
 function middleCut(name: string, keepEnd: number, wholeUpTo: number): number {
@@ -7,7 +8,7 @@ function middleCut(name: string, keepEnd: number, wholeUpTo: number): number {
 }
 
 /**
- * A file's name alone, its middle giving way first so the ending and extension stay readable; a name
+ * A file's or an untracked folder's name alone, its middle giving way first so the ending and extension stay readable; a name
  * written whole gives way at its end in a row too narrow for it. The full path is its title and its
  * description.
  */
@@ -21,7 +22,7 @@ export function MiddleCutName({ path, keepEnd, wholeUpTo = keepEnd, testId, clas
   className?: string;
 }) {
   const pathId = useId();
-  const name = path.split('/').pop() || path;
+  const { name } = pathName(path);
   const cut = middleCut(name, keepEnd, wholeUpTo);
   return (
     <>
