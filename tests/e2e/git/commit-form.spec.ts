@@ -314,7 +314,7 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
     { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
     {
       git: {
-        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward: To /work/origin.git", guidance: "git pull" } },
+        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" } },
         pull: { answer: { ok: true, upstream: "origin/main", changedFiles: 2 } },
       },
     },
@@ -325,7 +325,6 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
   const said = page.getByTestId("git-commit-made");
   await expect(said).toContainText("Committed 3 files.");
   await expect(said).toContainText("Pull first, then push again.");
-  await expect(said).not.toContainText("/work/origin.git");
   await expect(title(page)).toHaveValue("");
   const inBar = (name: string) => page.getByTestId("git-bar").getByRole("button", { name });
   await expect(inBar("Push")).toHaveAttribute("aria-disabled", "true");

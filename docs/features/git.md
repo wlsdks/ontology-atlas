@@ -63,6 +63,10 @@ Uncommitted files stay and hold nothing back. The first Push of a branch makes
 - the repository's own settings name an SSH command, proxy, receive-pack
   command, remote helper or credential helper.
 
+When the remote holds commits this computer does not, the push is refused and
+Pull can be pressed until the branch or its commits move. No refusal shows the
+remote's address, which can hold a password.
+
 Atlas does not run a `pre-push` hook. Where the repository has one, the bar says
 so before the press.
 
@@ -188,7 +192,8 @@ macOS; elsewhere the page shows the file in its folder.
 
 The current branch, newest first, 200 commits at a time. Search looks in the
 message, the author and the hash, not in file names. An opened commit shows its
-message, its author and co-authors, and its files against its first parent.
+message, its author and co-authors, and its files against its first parent. It
+closes once the branch no longer has it, as after an amend in a terminal.
 The newest one, once a person opens it, also says how to take it back and keep its
 changes, unless it is a merge, the first commit, or not known to be unpushed.
 
@@ -236,7 +241,8 @@ has no tabs. `/git/?tab=ontology` opens it. It commits nothing.
 ### Restoring one document
 
 *Restore this version* puts one document back as it was in the commit being
-read. The result is an uncommitted change. *Discard* puts one document back as
+read. The result is an uncommitted change. When the document already has that
+text, the page says so and the commit stays open. *Discard* puts one document back as
 the last commit has it. In this tab neither keeps the lines it replaces, and the
 question says so before the press.
 

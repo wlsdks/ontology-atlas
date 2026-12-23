@@ -1093,6 +1093,21 @@ describe("AtlasGitPanel single-document revert", () => {
     await waitFor(() => expect(screen.queryByTestId("atlas-git-discard")).toBeNull());
   });
 
+  it("says that a document already has the version's text, and keeps the commit open", async () => {
+    installDesktopGit({
+      diff: { count: 0, files: [], diff: "" },
+      restore: (args: Record<string, unknown>) => ({ restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
+    });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore-confirm"));
+    const notice = await screen.findByTestId("atlas-git-restore-notice");
+    expect(notice).toHaveTextContent("docs/capabilities/foo.md 문서는 이미 이 커밋 시점 내용과 같아요. 바뀐 것은 없어요.");
+    expect(notice).not.toHaveTextContent("커밋하지 않은 변경");
+    expect(screen.getByTestId("atlas-git-history-detail")).toBeInTheDocument();
+  });
+
   it("restores a document to a commit, saying the result stays uncommitted and passing the hash unchanged", async () => {
     installDesktopGit();
     renderPanel(<Panel vaultPath="/repo/vault" />);
@@ -2064,6 +2079,27 @@ describe("AtlasGitPanel — the concepts lens reads what changed", () => {
         }),
       ).toBe(true),
     );
+  });
+
+  it("reads another commit by what it changed, not by a concept picked in the one before", async () => {
+    const step = (hash: string, ...names: string[]) => ({
+      ...STEP[0]!, hash, shortHash: hash.slice(0, 7), subject: `fix: ${hash}`,
+      files: names.map((name) => ({ path: `docs/capabilities/${name}.md`, status: "modified", kind: "capability", slug: `capabilities/${name}`, renamedFrom: null })),
+    });
+    installDesktopGit({ diff: { count: 0, files: [], diff: "" }, history: [step("bbbbbbb2", "cart"), step("aaaaaaa1", "foo", "payment")] });
+    const named = (name: string) => ({ ...GRAPH.nodes[0]!, id: `capability:${name}`, title: name, display: name, evidenceIds: [`capabilities/${name}`], agentSlug: `capabilities/${name}` });
+    renderPanel(<Panel vaultPath="/repo/vault" graph={{ ...GRAPH, nodes: [...GRAPH.nodes, named("cart"), named("payment")] }} />);
+    const rows = await screen.findAllByTestId("atlas-git-history-item");
+    fireEvent.click(rows[1]!);
+    const chip = (at: Awaited<ReturnType<typeof detail>>, name: string) => at.getAllByTestId("atlas-git-concept-chip").find((each) => each.textContent === name)!;
+    const detail = async () => within(await screen.findByTestId("atlas-git-history-detail"));
+    fireEvent.click(chip(await detail(), "payment"));
+    fireEvent.click(rows[0]!);
+    expect(await (await detail()).findByTestId("atlas-git-concept-diff")).toBeInTheDocument();
+    expect((await detail()).getByTestId("atlas-git-restore")).toBeInTheDocument();
+    // Back in the first one the picked concept counts again.
+    fireEvent.click(rows[1]!);
+    expect(chip(await detail(), "payment")).toHaveAttribute("data-document-anchor");
   });
 });
 

@@ -5,7 +5,7 @@ import { holdsKeptWords } from "@/shared/lib/navigation/kept-words";
 import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory-store";
 
 import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
-import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
+import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
 import { readFiles } from "./read-files";
 import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
@@ -129,21 +129,6 @@ it("pushes only a commit that holds what was shown and was not stopped", async (
   git.commit.mockResolvedValueOnce(made());
   await press(true);
   expect(git.push).toHaveBeenCalledTimes(2);
-});
-
-it("asks for a pull only while the refused commit is the last one", async () => {
-  git.commit.mockResolvedValueOnce(made());
-  git.push.mockRejectedValueOnce("push-non-fast-forward: To /work/origin.git");
-  await press(true);
-  read();
-  const { said: refused } = nextCommitOf(REPO);
-  const onMain = { branch: "main", headHash: "abc" };
-  expect(isRemoteAhead(refused, onMain)).toBe(true);
-  expect(isRemoteAhead(refused, { ...onMain, headHash: "the merge on top" })).toBe(false);
-  // Made in a terminal from that same commit: its own remote refused nothing.
-  expect(isRemoteAhead(refused, { ...onMain, branch: "release" })).toBe(false);
-  expect(isRemoteAhead({ ...refused!, push: { state: "failed", why: "push-no-upstream" } } as typeof refused, onMain)).toBe(false);
-  expect(isRemoteAhead(null, onMain)).toBe(false);
 });
 
 it("keeps what was typed since when only the push runs", async () => {

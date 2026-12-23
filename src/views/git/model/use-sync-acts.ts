@@ -1,13 +1,13 @@
 import { useCallback, useState } from "react";
 import { useTranslations } from "use-intl";
 
-import { gitErrorMessage, gitFetch, gitPull, gitPushOnly } from "@/shared/lib/git/tauri-git";
+import { gitErrorMessage, gitFetch, gitPull } from "@/shared/lib/git/tauri-git";
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
-import { asOwnAct } from "@/widgets/git-repository";
+import { asOwnAct, pushBranch } from "@/widgets/git-repository";
 
 import type { RepositoryState } from "./use-repository-state";
 
@@ -86,7 +86,7 @@ export function useSyncActs({
       const { branch, headHash, upstream } = state.status;
       if (!branch || !headHash) throw "push-state-changed";
       // The commit the person saw is the one sent: a push after a later commit is refused.
-      const answer = await gitPushOnly(vaultPath, branch, headHash, upstream, firstSend);
+      const answer = await pushBranch(vaultPath, { branch, head: headHash, upstream, isFirst: firstSend });
       if (!answer) return null;
       const refused = answer.message ? gitErrorMessage(answer.message, failureLookup) : answer.guidance;
       if (!answer.pushed) return refused ? failed(refused) : null;

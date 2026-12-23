@@ -283,6 +283,29 @@ describe("a branch and its remote", () => {
     expect(screen.getByTestId("git-branch")).toHaveTextContent("other");
   });
 
+  it("offers Pull after a refused push, until the branch or its commits move", async () => {
+    let status: Record<string, unknown> = { ...TRACKING, ahead: 1 };
+    answerWith({
+      git_status: () => status,
+      git_push_only: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" },
+    });
+    await openPage();
+    expect(await screen.findByTestId("git-pull")).toHaveAttribute("aria-disabled", "true");
+    await press("push");
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("먼저 풀한 뒤 다시 푸시해 주세요");
+    expect(screen.getByTestId("git-pull")).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true");
+
+    const shows = async (next: Record<string, unknown>, pullWaits: boolean) => {
+      status = { ...status, ...next };
+      await act(async () => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(screen.getByTestId("git-pull").getAttribute("aria-disabled")).toBe(pullWaits ? "true" : null));
+    };
+    await shows({ branch: "other" }, true);
+    await shows({ branch: "main" }, false);
+    await shows({ headHash: "the merge on top" }, true);
+  });
+
   it("keeps the outcome of a push in sight when the read after it fails", async () => {
     let sent = false;
     answerWith({

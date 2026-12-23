@@ -1,6 +1,5 @@
 import { parseNativeError } from "@/shared/lib/desktop-shell/native-error";
 import type { GitFinishAnswer } from "@/shared/lib/git/repository/merge";
-import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import { folderMemory } from "./folder-memory";
 import { afterCommit, NO_TICKS, type Ticks } from "./ticks";
@@ -71,21 +70,6 @@ export function landRun(next: NextCommit): NextCommit {
   if (run.of === "merge" && !wasMade(run.outcome)) return { ...next, run: null, notFinished: run.outcome };
   const landed: NextCommit = { ...next, run: null, said: run.outcome };
   return run.of === "commit" && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(run.leftOut) } : landed;
-}
-
-/** The branch on show and its last commit. Another branch may stand on the same commit. */
-type ShownHead = Pick<GitStatusResult, "branch" | "headHash">;
-
-/** The push of this commit was refused because the remote holds commits this computer does not. */
-export function isRemoteAhead(said: CommitSaid | null, now: ShownHead | null): boolean {
-  if (said?.kind !== "answered" || said.answer.state !== "committed" || said.push.state !== "failed") return false;
-  // A pull puts another commit on top, and then there is something to push.
-  return parseNativeError(said.push.why).code === "push-non-fast-forward" && now?.headHash === said.answer.hash && now.branch === said.branch;
-}
-
-export function useIsRemoteAhead(vaultPath: string | null, now: ShownHead | null): boolean {
-  const [{ said }] = useNextCommit(vaultPath ?? "");
-  return isRemoteAhead(said, now);
 }
 
 /** What a person does next puts an answer out of date: a plain result always, one they still have to act on never. */
