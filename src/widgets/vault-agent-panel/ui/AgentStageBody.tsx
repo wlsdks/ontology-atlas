@@ -23,6 +23,7 @@ import { BuildFromCode, type BuildOffer } from './BuildFromCode';
  * consent sheet before anything is sent, or the conversation.
  */
 export function AgentStageBody({
+  open,
   stage,
   agent,
   vaultPath,
@@ -41,6 +42,7 @@ export function AgentStageBody({
   onOpenFolder,
   onClose,
 }: {
+  open: boolean;
   stage: AgentPanelStage;
   agent: ReturnType<typeof useVaultAgent>;
   vaultPath: string | null;
@@ -76,7 +78,7 @@ export function AgentStageBody({
         </div>
       );
     case 'no-key':
-      return <AgentChooseConnection chips={firstWordsChips} />;
+      return <AgentChooseConnection open={open} chips={firstWordsChips} />;
     case 'scope':
       return (
         <>

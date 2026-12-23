@@ -10,6 +10,9 @@ import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../taur
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn } from './acp-turn';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
 
+/** Who wrote a request: only the person's own goes back to their box when it fails. */
+export type RequestAuthor = 'person' | 'app';
+
 export interface TurnSendSession {
   runtimeId: string;
   vaultRoot: string | null;
@@ -36,7 +39,7 @@ export interface TurnSendSession {
   setActiveTurnOutlivesScreen: Dispatch<SetStateAction<boolean>>;
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
   setLastTurnUpdateAt: Dispatch<SetStateAction<number | null>>;
-  setError: Dispatch<SetStateAction<string | null>>;
+  failTurn: (message: string) => void;
   keepDiagnostic: (line: string) => void;
   push: (event: AcpEvent) => void;
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
@@ -55,6 +58,7 @@ export async function sendTurn(
   guard: InvestigationSendGuard | undefined,
   session: TurnSendSession,
   shown?: string,
+  author: RequestAuthor = guard || shown ? 'app' : 'person',
 ): Promise<boolean> {
   const {
     runtimeId,
@@ -81,7 +85,7 @@ export async function sendTurn(
     setActiveTurnOutlivesScreen,
     setReportedPlan,
     setLastTurnUpdateAt,
-    setError,
+    failTurn,
     keepDiagnostic,
     push,
     finishTurn,
@@ -113,7 +117,13 @@ export async function sendTurn(
   setActiveTurnOutlivesScreen(outlivesScreen);
   setReportedPlan(null);
   latestUserRequestRef.current = text.trim();
-  push(shown ? { kind: 'user', id: userEventId, text, shown } : { kind: 'user', id: userEventId, text });
+  push({
+    kind: 'user',
+    id: userEventId,
+    text,
+    ...(shown ? { shown } : {}),
+    ...(author === 'person' ? { fromPerson: true } : {}),
+  });
   setLastTurnUpdateAt(Date.now());
   setStatusTracked('thinking');
   if (captureTaskBaseline) {
@@ -175,7 +185,7 @@ export async function sendTurn(
     finishTurn('failed', null);
     setApprovedOntologyWriteTracked(null);
     setLastTurnUpdateAt(null);
-    setError(error instanceof Error ? error.message : String(error));
+    failTurn(error instanceof Error ? error.message : String(error));
     setStatusTracked('error');
   }
   return true;

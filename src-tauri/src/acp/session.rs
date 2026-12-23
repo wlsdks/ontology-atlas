@@ -8,6 +8,7 @@ pub(crate) mod fix_scope;
 pub(crate) mod permission_verdict;
 mod registry;
 mod requests;
+mod runtime_removal;
 mod send;
 pub(crate) mod shell_lookup;
 mod stream;
@@ -16,6 +17,7 @@ mod tests;
 
 pub(crate) use ending::{PageGone, page_gone, terminate_all_acp_sessions};
 pub(crate) use registry::AcpSessions;
+pub(crate) use runtime_removal::BusyChat;
 pub(crate) use stream::AcpStreamEvent;
 
 use crate::acp;
@@ -91,9 +93,12 @@ pub(crate) fn acp_start(
                 (folder, Some(fix))
             }
         };
+        let _start = sessions.begin_start(&runtime_id, root.clone());
 
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let app_data_for_paths = app.path().app_data_dir().ok();
+        let programs = acp::install::answers::AgentPrograms::here(app_data_for_paths.as_deref());
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
             list_dir: &list_dir,
@@ -102,7 +107,6 @@ pub(crate) fn acp_start(
         };
         let home = crate::home::home_folder();
         // Include app installs, or the screen keeps asking for installation.
-        let app_data_for_paths = app.path().app_data_dir().ok();
         let managed_bin = app_data_for_paths
             .as_deref()
             .map(acp::install::cli::managed_cli_bin_dir);
@@ -203,7 +207,14 @@ pub(crate) fn acp_start(
         // Register before the exit thread starts, or a child that dies at once is removed
         // first and its reused pid could be killed at shutdown; and before the stdout pump, so
         // the agent's first request is noted.
-        match sessions.insert_with_fix(session_id.clone(), key, page, root, fix, stdin) {
+        let session = registry::NewSession {
+            runtime_id: runtime_id.clone(),
+            key,
+            page,
+            vault_root: root,
+            fix,
+        };
+        match sessions.insert_session(session_id.clone(), session, stdin) {
             Ok(registry::Registered::ForPage) => {}
             // The page that asked is gone and the session has no turn, so nothing needs it.
             Ok(registry::Registered::Orphaned) => {

@@ -2,8 +2,11 @@ import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =
-  /** `shown` is the one line the transcript shows for a request the app wrote; the agent receives `text`. */
-  | { kind: 'user'; id: string; text: string; shown?: string }
+  /**
+   * `shown` is the one line the transcript shows for a request the app wrote; the agent receives `text`.
+   * `fromPerson` marks one sent in the person's name; a conversation told again marks none.
+   */
+  | { kind: 'user'; id: string; text: string; shown?: string; fromPerson?: true }
   | { kind: 'agent'; id: string; text: string }
   | { kind: 'thought'; id: string; text: string }
   | {

@@ -18,7 +18,9 @@ function mountReadySession(sent: boolean) {
     pending: null,
     send,
     sendInvestigation: vi.fn(),
-    switchSession: vi.fn(),
+    resting: false,
+    reopen: vi.fn(),
+    appWritten: false,
     connectStoppedRef: { current: false },
     markConnectStopped: vi.fn(),
     setHistoryOpen: vi.fn(),
@@ -35,7 +37,7 @@ describe('useOpeningRequest', () => {
     const refused = mountReadySession(false);
     await waitFor(() => expect(refused.onOpeningRequestUnsent).toHaveBeenCalledWith(3));
     const started = mountReadySession(true);
-    await waitFor(() => expect(started.send).toHaveBeenCalledWith('Record the answer.', undefined));
+    await waitFor(() => expect(started.send).toHaveBeenCalledWith('Record the answer.', undefined, undefined));
     await Promise.resolve();
     expect(started.onOpeningRequestUnsent).not.toHaveBeenCalled();
   });

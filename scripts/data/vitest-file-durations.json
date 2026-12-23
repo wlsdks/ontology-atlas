@@ -14,7 +14,6 @@
     "contract-node:tests/contract/agent-chat/agent-doctor-checks.contract.test.ts": 0.448,
     "contract-node:tests/contract/agent-chat/agent-notice-codes.contract.test.ts": 0.059,
     "contract-node:tests/contract/agent-chat/chat-suggestions-grounded.contract.test.ts": 0.556,
-    "contract-node:tests/contract/agent-chat/claude-login-repair.contract.test.ts": 0.05,
     "contract-node:tests/contract/agent-chat/tool-label-inventory.contract.test.ts": 0.519,
     "contract-node:tests/contract/agent-instructions/agent-file-citations.contract.test.ts": 0.127,
     "contract-node:tests/contract/agent-instructions/design-build-primitive-routing.contract.test.ts": 0.039,

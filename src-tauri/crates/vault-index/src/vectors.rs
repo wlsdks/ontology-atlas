@@ -19,7 +19,7 @@ pub use quantize::Refusal;
 
 use crate::lifecycle::{
     Store, VECTORS_FILE, count_deletion, delete_vectors_locked, deletions, lock_writer,
-    open_store_reader, open_store_writer, read_meta, retire_file, try_lock_writer, write_meta,
+    open_store_snapshot, open_store_writer, read_meta, retire_file, try_lock_writer, write_meta,
 };
 use crate::passage::PASSAGE_VERSION;
 use crate::stamps::now_ns;
@@ -197,17 +197,20 @@ fn set_aside_if_damaged(dir: &Path, error: &Error, wait_for_lock: bool) {
     }
 }
 
-/// A read connection to the store for `model`, with the canonical root and the index folder.
+/// A read connection to the store for `model`, with the canonical root and the index folder. It is
+/// inside a read transaction (`open_store_snapshot`): a caller that keeps it commits first.
 fn reader(root: &Path, model: &Model) -> Result<Option<(PathBuf, PathBuf, Connection)>> {
     model.check()?;
     let root = canonical_vault_root(root)?;
     let dir = index_dir(&root)?;
-    let Some(conn) = open_store_reader(&dir, &VECTORS)? else {
+    let Some(conn) = open_store_snapshot(&dir, &VECTORS)? else {
         return Ok(None);
     };
     if stored_model(&conn)?.as_ref() != Some(model) {
         return Ok(None);
     }
+    #[cfg(feature = "test-hooks")]
+    crate::pause::reached(crate::pause::Point::ModelRead, &dir);
     Ok(Some((root, dir, conn)))
 }
 
@@ -216,7 +219,7 @@ fn reader(root: &Path, model: &Model) -> Result<Option<(PathBuf, PathBuf, Connec
 pub fn store_model(root: &Path) -> Result<Option<Model>> {
     let root = canonical_vault_root(root)?;
     let dir = index_dir(&root)?;
-    let Some(conn) = open_store_reader(&dir, &VECTORS)? else {
+    let Some(conn) = open_store_snapshot(&dir, &VECTORS)? else {
         return Ok(None);
     };
     Ok(stored_model(&conn)?)

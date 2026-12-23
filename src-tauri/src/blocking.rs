@@ -101,6 +101,17 @@ pub(crate) fn in_place<T>(work: impl FnOnce() -> T) -> T {
     tokio::task::block_in_place(work)
 }
 
+/// [`in_place`] for work a quit lets finish: [`drain`] gives it its bounded time, and once the app is
+/// closing it is refused.
+pub(crate) fn in_place_to_the_end<T>(work: impl FnOnce() -> T) -> Result<T, String> {
+    to_the_end(in_flight(), work)
+}
+
+fn to_the_end<T>(state: &'static InFlight, work: impl FnOnce() -> T) -> Result<T, String> {
+    let _ticket = Ticket::take(state)?;
+    Ok(in_place(work))
+}
+
 /// Starts `work` on the blocking pool for nobody to await: the last work of a quit, which [`drain`]
 /// gives its bounded time. Refused, like any other, once the app is closing.
 pub(crate) fn start_blocking(work: impl FnOnce() + Send + 'static) {
@@ -142,7 +153,9 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLOSING, InFlight, Ticket, drain_state, in_place, new_state, run_blocking};
+    use super::{
+        CLOSING, InFlight, Ticket, drain_state, in_place, new_state, run_blocking, to_the_end,
+    };
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -267,6 +280,34 @@ mod tests {
         );
         worker.join().unwrap();
         assert_eq!(Ticket::take(state).err().as_deref(), Some(CLOSING));
+    }
+
+    /// A command that waits in place is part of what a quit waits for: its clean-up runs.
+    #[test]
+    fn exit_waits_for_a_command_that_must_reach_its_end() {
+        let state = fresh();
+        let cleaned = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let (started_to, started) = mpsc::channel();
+            let cleaned = &cleaned;
+            scope.spawn(move || {
+                to_the_end(state, || {
+                    started_to.send(()).unwrap();
+                    while !state.closing.load(Ordering::SeqCst) {
+                        std::thread::yield_now();
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                    cleaned.store(true, Ordering::SeqCst);
+                })
+            });
+            started.recv_timeout(HANG_DETECTOR).unwrap();
+            assert_eq!(
+                drained_within_the_hang_detector(state, Duration::from_secs(3600)),
+                0
+            );
+            assert!(cleaned.load(Ordering::SeqCst));
+        });
+        assert_eq!(to_the_end(state, || ()), Err(CLOSING.to_string()));
     }
 
     #[test]

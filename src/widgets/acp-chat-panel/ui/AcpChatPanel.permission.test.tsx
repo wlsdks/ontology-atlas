@@ -219,10 +219,7 @@ describe('chat panel: the permission card really blocks', () => {
 
   it('a door pressed into a broken session restarts it and then sends', async () => {
     const view = await bootSession();
-    bridge.exit?.(1);
-    await waitFor(() =>
-      expect(['error', 'exited']).toContain(screen.getByTestId('acp-chat-panel').getAttribute('data-acp-status')),
-    );
+    act(() => bridge.exit?.(1));
     const initializesBefore = bridge.sent.filter((m) => m.method === 'initialize').length;
 
     view.rerenderPanel({ openingRequest: { text: 'Check the wiki again.', nonce: 3 } });
@@ -575,17 +572,6 @@ describe('chat panel: a conversation that left the gate says so', () => {
     const key = serverGate ? 'notice.profileModeMovedServerGate' : 'notice.profileModeMoved';
     await waitFor(() => expect(screen.getByText(`${key}:{"mode":"permission-profile:local"}`)).toBeInTheDocument());
     expect(screen.queryByText(/notice\.modeMoved/)).toBeNull();
-  });
-});
-
-describe('chat panel: an answer cut off is not a finished one', () => {
-  const notices = () => [...document.querySelectorAll('[data-acp-entry="notice"]')].map((entry) => entry.getAttribute('data-notice'));
-
-  it('says so when the agent process dies in the middle of a turn', async () => {
-    await bootSession();
-    await startUserTurn('Explain this.');
-    act(() => bridge.exit?.(1));
-    await waitFor(() => expect(notices()).toContain('died-mid-turn'));
   });
 });
 

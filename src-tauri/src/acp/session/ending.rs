@@ -9,11 +9,20 @@ use tauri::{AppHandle, Manager, Runtime};
 
 /// Sessions chosen to end, each with the process it was started as.
 #[must_use]
+#[derive(Default)]
 pub(super) struct Ending(Vec<(String, ProcessKey)>);
 
 impl Ending {
+    pub(super) fn each(chosen: impl Iterator<Item = (String, ProcessKey)>) -> Self {
+        Self(chosen.collect())
+    }
+
     pub(super) fn one(session_id: &str, key: ProcessKey) -> Self {
         Self(vec![(session_id.to_string(), key)])
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 }
 

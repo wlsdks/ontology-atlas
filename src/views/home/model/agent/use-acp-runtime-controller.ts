@@ -1,6 +1,6 @@
 import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-session";
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
-import { detectAcpRuntimes } from "@/shared/lib/agent-chat/tauri-acp";
+import { detectAcpRuntimes, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { keptAwayRuntimeId, useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -41,11 +41,17 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
 
   useEffect(() => {
     let cancelled = false;
-    const apply = (list: Awaited<ReturnType<typeof detectAcpRuntimes>>) => {
+    let answering: ReadonlySet<string> = new Set();
+    /** A sign-in check that gave no answer hides neither an agent already here nor one a press asked for. */
+    const answers = (runtime: AcpRuntimeStatus, signedIn: string | null) =>
+      runtime.state === "ready" ||
+      (runtime.state === "login-unknown" &&
+        (answering.has(runtime.id) || runtime.id === signedIn || runtime.id === requestedAcpRuntimeRef.current));
+    const apply = (list: AcpRuntimeStatus[] | null, signedIn: string | null) => {
       if (cancelled) return;
       const usable = (list ?? [])
         .filter((runtime) =>
-          runtime.state === "ready" &&
+          answers(runtime, signedIn) &&
           runtime.verified &&
           isGuardedRuntime(runtime.id, runtime.isolated)
         )
@@ -55,6 +61,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
           icon: runtime.icon,
           brandInk: runtime.brandInk,
         }));
+      answering = new Set(usable.map((runtime) => runtime.id));
       setAcpRuntimes(usable);
       setAcpRuntimeId((current) => {
         const preferred = requestedAcpRuntimeRef.current ?? current ?? keptAwayRuntimeId();
@@ -64,14 +71,15 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
       });
     };
     void detectAcpRuntimes().then((fast) => {
-      apply(fast);
-      return detectAcpRuntimes({ probeLogin: true }).then(apply);
+      // This pass asks no sign-in, so its `login-unknown` says nothing yet.
+      apply((fast ?? []).filter((runtime) => runtime.state !== "login-unknown"), null);
+      return detectAcpRuntimes({ probeLogin: true }).then((full) => apply(full, null));
     }).finally(() => {
       if (!cancelled) setAcpRuntimesPending(false);
     });
     // A setup that ended ready asks again, so the dock waiting with no agent opens the chat.
-    const stopListening = onAcpRuntimesChanged(() => {
-      void detectAcpRuntimes({ probeLogin: true, force: true }).then(apply);
+    const stopListening = onAcpRuntimesChanged((signedIn) => {
+      void detectAcpRuntimes({ probeLogin: true, force: true }).then((full) => apply(full, signedIn));
     });
     return () => {
       cancelled = true;
