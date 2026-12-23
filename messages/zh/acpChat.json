@@ -252,6 +252,11 @@
     "execute": "运行",
     "fetch": "获取"
   },
+  "step": {
+    "writePage": "写页面",
+    "changePage": "修改页面",
+    "readPage": "阅读页面"
+  },
   "fullRequest": "完整请求",
   "sentRequest": "查看发送的内容",
   "firstMapRequest": "读代码并绘制第一张地图",
@@ -382,9 +387,7 @@
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
-    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。",
-    "openPage": "打开",
-    "askNext": "下次先询问"
+    "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {
     "heading": "下一步 · 点击即发送给智能体",

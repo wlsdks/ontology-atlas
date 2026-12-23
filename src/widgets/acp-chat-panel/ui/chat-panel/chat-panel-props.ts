@@ -115,8 +115,8 @@ export interface AnswerFold {
 }
 
 export interface NoticeActions {
+  /** Opens a wiki page the agent wrote; without it the path leads to the Wiki. */
   openPage: (path: string) => void;
-  askNext: () => void;
 }
 
 interface WriteJudgement {

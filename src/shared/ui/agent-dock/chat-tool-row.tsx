@@ -3,6 +3,8 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { workingShimmer } from '@/shared/lib/agent-chat/working-ink';
 
+import { controlClass } from '../control-class';
+
 /** One turn's tool rows, set behind one hairline so they read as a single quiet group. */
 export function ChatToolRun({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
@@ -20,7 +22,8 @@ export function RunningRing() {
 
 /**
  * One tool call in the product's words: what it did, what it named, and how it ended at the right.
- * `working` sweeps the words while the call runs; `broke` marks a failed or stopped call.
+ * `working` sweeps the words while the call runs; `broke` marks a failed call, `stopped` one the
+ * person ended, which is no failure and carries no danger colour.
  */
 export function ChatToolRow({
   label,
@@ -31,6 +34,7 @@ export function ChatToolRow({
   running,
   working,
   broke,
+  stopped = false,
   className,
   ...props
 }: Omit<HTMLAttributes<HTMLParagraphElement>, 'children'> & {
@@ -42,6 +46,7 @@ export function ChatToolRow({
   running: boolean;
   working: boolean;
   broke: boolean;
+  stopped?: boolean;
 }) {
   return (
     <p
@@ -65,6 +70,7 @@ export function ChatToolRow({
         className={cn(
           'ml-auto shrink-0 tabular-nums',
           broke && 'font-[var(--font-weight-emphasis)]',
+          stopped && 'text-[color:var(--color-text-secondary)]',
           workingShimmer(working),
         )}
       >
@@ -76,3 +82,12 @@ export function ChatToolRow({
 
 /** The target slot's class: it takes the row's spare width and truncates first. */
 export const CHAT_TOOL_TARGET_CLASS = 'min-w-0 flex-1 truncate';
+
+/** The file a finished row opens: a press the height of the row's own line, underlined so it reads as one. */
+export const CHAT_TOOL_FILE_LINK_CLASS = controlClass({
+  shape: 'link',
+  size: 'md',
+  tone: 'default',
+  hoverInk: 'strong',
+  className: 'block min-h-0 min-w-0 truncate rounded-micro leading-label underline decoration-[color:var(--color-border-strong)] underline-offset-[3px]',
+});

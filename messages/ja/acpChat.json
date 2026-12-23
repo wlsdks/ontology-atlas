@@ -252,6 +252,11 @@
     "execute": "実行",
     "fetch": "取得"
   },
+  "step": {
+    "writePage": "ページを書く",
+    "changePage": "ページを直す",
+    "readPage": "ページを読む"
+  },
   "fullRequest": "依頼の全文",
   "sentRequest": "送った内容を見る",
   "firstMapRequest": "コードを読んで最初の地図を作って",
@@ -382,9 +387,7 @@
     "autoRefused": "確認なしで拒否しました · {detail}。この会話で行える範囲を超えています。",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
     "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
-    "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。",
-    "openPage": "開く",
-    "askNext": "次回は確認する"
+    "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。"
   },
   "suggest": {
     "heading": "次の作業 · 押すとすぐエージェントに送ります",

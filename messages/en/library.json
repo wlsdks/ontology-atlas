@@ -461,7 +461,6 @@
     "newPageSameTitle": "Another page has this title: <open>{path}</open>",
     "newPageOpen": "Open page",
     "newPageFailed": "Could not make the page. Check the folder can be written.",
-    "askNextDone": "From the next page on, each write asks for permission. Change it back in Settings › Ontology folder.",
     "undo": "Undo",
     "undone": "Removed {page}.",
     "undoChanged": "Not undone: the page was changed after it was made, so it stays.",

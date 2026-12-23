@@ -252,6 +252,11 @@
     "execute": "Run",
     "fetch": "Fetch"
   },
+  "step": {
+    "writePage": "Write page",
+    "changePage": "Change page",
+    "readPage": "Read page"
+  },
   "fullRequest": "Full request",
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",
@@ -382,9 +387,7 @@
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
-    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
-    "openPage": "Open",
-    "askNext": "Ask next time"
+    "undoNotReady": "Undo is not ready for this conversation, so each write asks first."
   },
   "suggest": {
     "heading": "Next steps · a press sends it to the agent",

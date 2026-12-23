@@ -8,14 +8,33 @@ import { chatMarkdownComponents } from '../../chat-markdown/chat-markdown-compon
 import { transcriptThoughts } from './transcript-thoughts';
 import type { SessionState } from '../chat-panel-props';
 
+const TERMINAL: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled']);
+
 interface TranscriptModelOptions {
   events: SessionState['events'];
   error: SessionState['error'];
   status: SessionState['status'];
   lastUserEventIndex: number;
+  /** The open folder's root: a file is named by its path below it. */
+  vaultRoot: string | null;
+  /** The request whose turn the person stopped, or null. */
+  stoppedRequestId: string | null;
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
   answerFold: { request: string } | null;
+}
+
+/** The calls of the request `requestId` that never reached an end. */
+function openCallsOf(events: SessionState['events'], requestId: string | null): ReadonlySet<string> {
+  const ids = new Set<string>();
+  const start = requestId === null ? -1 : events.findIndex((event) => event.id === requestId);
+  if (start < 0) return ids;
+  for (let index = start + 1; index < events.length; index += 1) {
+    const event = events[index]!;
+    if (event.kind === 'user') break;
+    if (event.kind === 'tool' && !TERMINAL.has(event.status)) ids.add(event.id);
+  }
+  return ids;
 }
 
 export function useTranscriptModel({
@@ -23,11 +42,13 @@ export function useTranscriptModel({
   error,
   status,
   lastUserEventIndex,
+  vaultRoot,
+  stoppedRequestId,
   knownSlugs,
   onHoverSlug,
   answerFold,
 }: TranscriptModelOptions) {
-  const transcriptItems = useMemo(() => groupEvents(withoutErrorEcho(events, error)), [events, error]);
+  const transcriptItems = useMemo(() => groupEvents(withoutErrorEcho(events, error), vaultRoot), [events, error, vaultRoot]);
 
   // Stable renderers: a new function per render is a new component type, which remounts every row.
   const t = useTranslations('acpChat');
@@ -61,11 +82,12 @@ export function useTranscriptModel({
     if (status !== 'thinking') return ids;
     for (let index = lastUserEventIndex + 1; index < events.length; index += 1) {
       const event = events[index];
-      if (event.kind === 'tool' && !['completed', 'failed', 'cancelled'].includes(event.status)) {
+      if (event.kind === 'tool' && !TERMINAL.has(event.status)) {
         ids.add(event.id);
       }
     }
     return ids;
   }, [events, lastUserEventIndex, status]);
-  return { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds };
+  const stoppedToolIds = useMemo(() => openCallsOf(events, stoppedRequestId), [events, stoppedRequestId]);
+  return { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds };
 }

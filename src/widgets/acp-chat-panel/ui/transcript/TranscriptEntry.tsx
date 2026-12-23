@@ -15,9 +15,11 @@ import {
 } from '@/features/acp-session';
 import { useTypewriterReveal } from '@/shared/lib/agent-chat/use-typewriter-reveal';
 import { Chip, Disclosure } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
 
 import { splitAppRequest } from '../request-parts';
+import type { FileStep } from '../file-step';
+import type { NoticeActions } from '../chat-panel/chat-panel-props';
+import { PageLink } from './PageLink';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
@@ -26,6 +28,13 @@ import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
+
+/** The words of a step on a file: a wiki page and an original have their own, any other file the kind's. */
+function stepWords({ act, object }: FileStep) {
+  if (object === 'page') return act === 'read' ? 'step.readPage' : act === 'write' ? 'step.writePage' : 'step.changePage';
+  if (act === 'read') return object === 'source' ? 'tool.readSource' : 'toolKind.read';
+  return 'toolKind.edit';
+}
 
 export const TranscriptEntry = memo(function TranscriptEntry({
   event,
@@ -40,6 +49,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   still = false,
   awaiting,
   declined,
+  stopped = false,
+  step = null,
 }: {
   event: AcpEvent;
   knownSlugs?: ReadonlySet<string>;
@@ -55,7 +66,13 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
   declined: boolean;
 
-  noticeActions?: { openPage: (path: string) => void; askNext: () => void } | null;
+  /** An open call the person's Stop ended. */
+  stopped?: boolean;
+
+  /** The call as a step on one file; its words and its path stand in for the tool's own. */
+  step?: FileStep | null;
+
+  noticeActions?: NoticeActions | null;
 
   streaming?: boolean;
 
@@ -165,11 +182,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
 
     const outcome = declined && read.kind === 'status' && read.status !== 'done'
       ? ({ kind: 'status', status: 'declined' } as const)
-      : read;
+      : stopped && read.kind === 'status' && read.status === 'unfinished'
+        ? ({ kind: 'status', status: 'cancelled' } as const)
+        : read;
     const running = outcome.kind === 'status' && outcome.status === 'running';
     const phase = toolRowPhase(running, awaiting);
-    const broke =
-      outcome.kind === 'status' && (outcome.status === 'failed' || outcome.status === 'cancelled');
+    const broke = outcome.kind === 'status' && outcome.status === 'failed';
+    const wasStopped = outcome.kind === 'status' && outcome.status === 'cancelled';
+    const done = outcome.kind === 'count' || outcome.status === 'done';
     const toolTargets = knownSlugs ? readToolTargets(event.rawInput, knownSlugs) : [];
 
     const fallbackTarget = toolTargets.length === 0 && !isToolLookup(rawLabel) ? readToolFallbackTarget(event.rawInput) : null;
@@ -182,6 +202,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
       : fallbackTarget?.kind === 'path'
         ? labelWithoutRepeatedPath(rawLabel, readToolPathArgument(event.rawInput))
         : rawLabel;
+    const path = step?.path ?? null;
     return (
       <ChatToolRow
         data-acp-entry="tool"
@@ -194,13 +215,17 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         running={running}
         working={phase === 'running' && !still}
         broke={broke}
+        stopped={wasStopped}
+        data-file-step={step ? `${step.act}-${step.object}` : undefined}
         outcomeTestId="acp-chat-tool-outcome"
         label={
-          label.kind === 'known'
-            ? t(`tool.${label.text}`)
-            : label.kind === 'kind'
-              ? t(`toolKind.${label.text}`)
-              : label.text
+          step
+            ? t(stepWords(step))
+            : label.kind === 'known'
+              ? t(`tool.${label.text}`)
+              : label.kind === 'kind'
+                ? t(`toolKind.${label.text}`)
+                : label.text
         }
         repeat={
           repeat > 1 ? (
@@ -214,7 +239,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           ) : null
         }
         target={
-          toolTargets.length > 0 ? (
+          path && step?.object !== 'file' ? (
+            <span data-testid="acp-chat-tool-target" data-tool-target="path" className="flex min-w-0 flex-1">
+              <span aria-hidden className="shrink-0 whitespace-pre">{' · '}</span>
+              {step?.object === 'page' && step.act !== 'read' && done
+                ? <PageLink path={path} onOpen={noticeActions?.openPage} />
+                : <span className="min-w-0 truncate" title={path}>{path}</span>}
+            </span>
+          ) : toolTargets.length > 0 ? (
             <span className={CHAT_TOOL_TARGET_CLASS}>
               {toolTargets.map((slug, i) => (
                 <span key={slug}>
@@ -241,6 +273,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? ` · ${command.target}`
                 : ` · ${fallbackTarget.frame ? `${fallbackTarget.frame}: ` : ''}${fallbackTarget.value}`}
             </span>
+          ) : path ? (
+            <span data-testid="acp-chat-tool-target" data-tool-target="path" className={CHAT_TOOL_TARGET_CLASS}>{` · ${path}`}</span>
           ) : null
         }
         outcome={
@@ -298,36 +332,6 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}
-      {event.text === 'auto-allowed' && noticeActions && event.detail ? (
-        <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
-          <button
-            type="button"
-            data-testid="acp-notice-open-page"
-            onClick={() => noticeActions.openPage(event.detail ?? '')}
-            className={controlClass({
-              shape: 'link',
-              size: 'sm',
-              tone: 'accent',
-              hoverInk: 'strong',
-            })}
-          >
-            {t('notice.openPage')}
-          </button>
-          <button
-            type="button"
-            data-testid="acp-notice-ask-next"
-            onClick={noticeActions.askNext}
-            className={controlClass({
-              shape: 'link',
-              size: 'sm',
-              tone: 'muted',
-              hoverInk: 'strong',
-            })}
-          >
-            {t('notice.askNext')}
-          </button>
-        </span>
-      ) : null}
     </p>
   );
 });

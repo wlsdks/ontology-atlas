@@ -388,10 +388,6 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
           fileAnswerNote={fileAnswerNote}
           noticeActions={{
             openPage: (path) => choose({ kind: "wiki", slug: path.replace(/\.md$/, "") }),
-            askNext: () => {
-              writeWikiWriteMode("ask");
-              toast.show(t("wiki.askNextDone"), "success");
-            },
           }}
           open={agent.open}
           runtime={agent.runtime}

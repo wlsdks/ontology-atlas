@@ -304,3 +304,43 @@ describe('groupEvents — writes applied without review count on one line', () =
     expect(out.filter((item) => item.kind === 'appliedRun').map((item) => item.kind === 'appliedRun' && item.events.length)).toEqual([2, 2]);
   });
 });
+
+describe('groupEvents — one wiki page is one row', () => {
+  const FOLDER = '/work/refunds';
+  const onPage = (id: string, title: string, page: string, status = 'completed'): AcpEvent =>
+    tool(id, { title, toolKind: 'edit', status, rawInput: { file_path: `${FOLDER}/wiki/${page}.md` } });
+  const unasked = (id: string, detail: string, text: 'auto-allowed' | 'applied-without-review' = 'auto-allowed'): AcpEvent => ({ kind: 'notice', id, text, detail });
+  const rowsOf = (events: readonly AcpEvent[]) =>
+    groupEvents(events, FOLDER).flatMap((item) => (item.kind === 'toolRun' ? item.rows : []));
+
+  it('draws the write once, and the notice about it not at all', () => {
+    const out = groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'wiki/a.md'), agent('m')], FOLDER);
+    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'event']);
+  });
+
+  it('knows its page by the bare name an unasked write carries on another screen', () => {
+    const out = groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'a.md', 'applied-without-review'), agent('m')], FOLDER);
+    expect(out.map((item) => item.kind)).toEqual(['event', 'toolRun', 'event']);
+  });
+
+  it('keeps a notice about anything that has no row of its own', () => {
+    expect(groupEvents([user('u'), onPage('w', 'Write', 'a'), unasked('n', 'wiki/b.md')], FOLDER).at(-1)?.kind).toBe('event');
+    expect(groupEvents([user('u'), tool('w', { toolKind: 'edit', title: 'Edit' }), unasked('n', 'refund.md', 'applied-without-review')], FOLDER).at(-1)?.kind).toBe('event');
+  });
+
+  it('carries a page changed right after it was written on the first row, standing as the last write does', () => {
+    const rows = rowsOf([user('u'), onPage('w', 'Write', 'a'), unasked('n1', 'wiki/a.md'), thought('t'), onPage('e', 'Edit', 'a', 'in_progress'), unasked('n2', 'wiki/a.md')]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'w', step: { act: 'write' }, event: { id: 'e', status: 'in_progress' } });
+  });
+
+  it('keeps a write that failed, and another page, on rows of their own', () => {
+    const rows = rowsOf([onPage('a1', 'Edit', 'a', 'failed'), onPage('a2', 'Write', 'a'), onPage('b', 'Write', 'b')]);
+    expect(rows.map((row) => row.id)).toEqual(['a1', 'a2', 'b']);
+  });
+
+  it("names the page of Codex's nameless edit from the notice that let it through", () => {
+    const rows = rowsOf([user('u'), tool('c', { title: 'Editing files', toolKind: 'edit' }), unasked('n', 'wiki/a.md')]);
+    expect(rows[0]?.step).toEqual({ act: 'change', object: 'page', path: 'wiki/a.md' });
+  });
+});

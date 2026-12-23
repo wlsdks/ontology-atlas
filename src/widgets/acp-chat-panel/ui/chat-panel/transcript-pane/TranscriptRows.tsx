@@ -23,6 +23,7 @@ interface TranscriptRowsProps {
   silent: boolean;
   awaitingToolId: string | null;
   declinedToolIds: ReadonlySet<string>;
+  stoppedToolIds: ReadonlySet<string>;
   thoughts: TranscriptThoughts;
   answerFold: AnswerFold | null;
   foldedAnswerIds: ReadonlySet<string>;
@@ -39,6 +40,7 @@ export function TranscriptRows({
   silent,
   awaitingToolId,
   declinedToolIds,
+  stoppedToolIds,
   thoughts,
   answerFold,
   foldedAnswerIds,
@@ -68,8 +70,9 @@ export function TranscriptRows({
         >
           {item.rows.map((row) => (
             <TranscriptEntry
-              key={row.event.id}
+              key={row.id}
               event={row.event}
+              step={row.step}
               repeat={row.repeat}
               knownSlugs={knownSlugs}
               onHoverSlug={onHoverSlug}
@@ -79,6 +82,7 @@ export function TranscriptRows({
               still={silent && liveToolIds.has(row.event.id)}
               awaiting={row.event.id === awaitingToolId}
               declined={declinedToolIds.has(row.event.id)}
+              stopped={stoppedToolIds.has(row.event.id)}
             />
           ))}
         </ChatToolRun>
