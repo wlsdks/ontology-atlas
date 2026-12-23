@@ -203,6 +203,7 @@
     "noFetch": "没有获取记录",
     "noRemote": "提交保存在这台电脑上",
     "noBranch": "不在分支上",
+    "switchHint": "要切换分支，请让智能体来做，或在终端中运行 git switch。未提交的更改会一起带过去，但 .env 这类被忽略的文件可能会被覆盖。",
     "pushSkipsHook": "Atlas 会跳过 pre-push 钩子。",
     "pullInWay": "未拉取。请先移走拉取会覆盖的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "pullChanged": "未拉取。请先提交这些阻碍拉取的文件更改：{name}{more, plural, =0 {} other {，另有 # 个}}",

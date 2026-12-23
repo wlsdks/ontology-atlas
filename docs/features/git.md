@@ -34,7 +34,8 @@ repository's settings cannot send it to another folder.
 It is the same over both tabs: the folder, the branch, what stands between this
 computer and the remote, and Fetch, Pull and Push.
 
-- **Where the branch is.** Its remote branch is in the hint. With no branch
+- **Where the branch is.** Its remote branch is in the hint, with how to
+  switch: an agent or `git switch` does it, Atlas does not. With no branch
   checked out, a short commit hash and "No branch" stand there.
 - **What to do next.** Commits to pull, unpushed commits, the last fetch, an
   unfinished merge or rebase, or that commits stay on this computer. The counts

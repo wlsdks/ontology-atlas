@@ -203,6 +203,7 @@
     "noFetch": "페치 기록 없음",
     "noRemote": "커밋은 이 컴퓨터에 쌓여요",
     "noBranch": "브랜치 없음",
+    "switchHint": "브랜치를 바꾸려면 에이전트에게 시키거나 터미널에서 git switch를 쓰세요. 커밋 안 한 변경은 그대로 따라가지만, .env처럼 Git이 무시하는 파일은 덮어쓸 수 있어요.",
     "pushSkipsHook": "Atlas는 pre-push 훅을 건너뛰어요.",
     "pullInWay": "풀하지 않았어요. 풀하면 덮어쓰게 되는 파일을 먼저 옮기세요: {name}{more, plural, =0 {} other { 외 #개}}",
     "pullChanged": "풀하지 않았어요. 풀을 막고 있는 내 변경부터 커밋하세요: {name}{more, plural, =0 {} other { 외 #개}}",
