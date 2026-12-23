@@ -98,7 +98,7 @@ export function openAppDisk(files: Record<string, string | Uint8Array> = {}): Ap
         return null;
       }
       case 'vault_edit_check_text':
-        return null;
+        return args.text;
       // src-tauri/src/vault/library_collections.rs:read_library_collections
       case 'read_library_collections': {
         const saved = held.get(COLLECTIONS);
