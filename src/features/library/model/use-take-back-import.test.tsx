@@ -23,11 +23,12 @@ beforeEach(() => {
 });
 
 function offered(canTakeBack = true) {
+  // As `useToast` is: another object at every render, on one store.
   const toast = { show: vi.fn(() => ''), dismiss: vi.fn() };
   const onTaking = vi.fn();
   const refresh = vi.fn(async () => undefined);
   const hook = renderHook(
-    ({ can, root }) => useTakeBackImport({ rootPath: root, copyScope: root, canTakeBack: () => can, refresh, onTaking, t: useTranslations('library'), toast }),
+    ({ can, root }) => useTakeBackImport({ rootPath: root, copyScope: root, canTakeBack: () => can, refresh, onTaking, t: useTranslations('library'), toast: { ...toast } }),
     { wrapper, initialProps: { can: canTakeBack, root: rootPath } },
   );
   return { ...hook, toast, onTaking, refresh };
@@ -59,6 +60,7 @@ it('names each copy it left, with the reason', async () => {
 it('withdraws the notice when a page comes to rest on a copy', () => {
   rememberImport(rootPath, 'a', [row('sources/a.txt')]);
   const { result, rerender, toast } = offered();
+  rerender({ can: true, root: rootPath });
   expect(toast.dismiss).not.toHaveBeenCalled();
   rerender({ can: false, root: rootPath });
   expect(result.current.offer).toBeNull();

@@ -48,9 +48,9 @@ export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, o
   toast: ReturnType<typeof useToast>;
 }): { offer: TakeBackImport | null; noticeUndo: NoticeUndo } {
   const last = useSyncExternalStore(subscribeLastImport, () => readLastImport(rootPath), () => null);
-  const page = useRef({ rootPath, canTakeBack, refresh, onTaking });
+  const page = useRef({ rootPath, canTakeBack, refresh, onTaking, toast });
   useEffect(() => {
-    page.current = { rootPath, canTakeBack, refresh, onTaking };
+    page.current = { rootPath, canTakeBack, refresh, onTaking, toast };
   });
 
   /** The import when it may go now, by what the screen shows now. */
@@ -85,8 +85,9 @@ export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, o
   // The notice goes with its offer: with a later import, another folder, a page being written, or this screen.
   useEffect(() => {
     if (offeredId === null) return undefined;
-    return () => toast.dismiss(importOfferOf(offeredId));
-  }, [offeredId, rootPath, toast]);
+    // `useToast` answers another object at every render; one in the list below would end the notice at once.
+    return () => page.current.toast.dismiss(importOfferOf(offeredId));
+  }, [offeredId, rootPath]);
 
   return {
     offer: offered && rootPath !== null ? { count: offered.paths.length, press: () => void takeBack(rootPath, offered.id) } : null,
