@@ -8,8 +8,11 @@ import { hostPlatform } from '../desktop-shell/shared-keyring';
  * `classify-vault-access-error.ts` also reads. With no code the screen shows its own sentence.
  */
 
-/** A code's sentence in the reader's language, or nothing when the catalogue has none. */
-export type FailureLookup = (code: string) => string | undefined;
+/**
+ * A code's sentence in the reader's language, or nothing when the catalogue has none. A sentence that
+ * names what it happened to, a file for one, holds `{detail}`.
+ */
+export type FailureLookup = (code: string, values?: { detail: string }) => string | undefined;
 
 /**
  * What a screen shows for a failure. `sentence` is the only part that may reach the page body;
@@ -129,7 +132,7 @@ export type FailureSource = 'atlas' | 'other-program';
 export function failureCopy(error: unknown, fallback: string, lookup: FailureLookup, source: FailureSource = 'atlas'): FailureReading {
   // `String(null)` would read as the code `null`.
   const parsed = error === null || error === undefined ? { code: null, detail: '' } : parseNativeError(error);
-  const known = parsed.code === null ? undefined : lookup(parsed.code);
+  const known = parsed.code === null ? undefined : lookup(parsed.code, { detail: parsed.detail });
   if (parsed.code !== null && known !== undefined) {
     return { sentence: known, code: parsed.code, detail: parsed.detail || null };
   }

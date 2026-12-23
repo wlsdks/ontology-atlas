@@ -13,7 +13,7 @@ export type { FailureCopy } from './failure-code';
 export function useFailureLookup(): FailureLookup {
   const t = useTranslations('failures');
   // An inherited name resolves to a function or an object, never to a string.
-  return useCallback((code: string) => (t.has(code) && typeof t.raw(code) === 'string' ? t(code) : undefined), [t]);
+  return useCallback((code: string, values = { detail: '' }) => (t.has(code) && typeof t.raw(code) === 'string' ? t(code, values) : undefined), [t]);
 }
 
 /**

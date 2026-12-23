@@ -1,7 +1,7 @@
 import type { EditReply } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { editErrorCodeOf } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 import { changedOnDiskErrorOf } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
-import { codedFailure } from '@/shared/lib/failures/failure-code';
+import { codedFailure, failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import type { CONTAINMENT_LISTS } from '@/shared/lib/open-vault/validation-protocol';
 import { VaultConflictError } from './vault-identity-guards';
@@ -69,4 +69,13 @@ export function editFailureOf(error: unknown, slug: string): unknown {
   const refusal = codedFailure(code, (toErrorMessage(error) ?? '').slice(code.length + 2));
   if (code === 'identity-uid' || code === 'identity-history') refusal.name = IDENTITY_ERROR_NAMES[code];
   return refusal;
+}
+
+/** Runs a save of `slug`'s file; a refusal by the operating system says which file was not saved. */
+export async function namingRefusedFile<T>(slug: string, save: () => Promise<T>): Promise<T> {
+  try {
+    return await save();
+  } catch (error) {
+    throw failureCodeOf(error) === 'permission-denied' ? codedFailure('write-refused', `${slug}.md`) : error;
+  }
 }

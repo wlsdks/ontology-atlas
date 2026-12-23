@@ -23,6 +23,7 @@ import {
 import {
   EMPTY_REFERRER_REPORT,
   editFailureOf,
+  namingRefusedFile,
   referrerReportOf,
   type ReferrerRewriteReport,
 } from './native-edit-reply';
@@ -261,10 +262,12 @@ export function useVaultDocWrites(
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const version = await readSeen(slug, fh, seen);
-      await checkIdentity(live.handle, slug, content, seen.expectedText);
-      await writingOver(slug, () => replaceFile(fh, content, version));
+      await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const version = await readSeen(slug, fh, seen);
+        await checkIdentity(live.handle, slug, content, seen.expectedText);
+        await writingOver(slug, () => replaceFile(fh, content, version));
+      });
       markSelfWrite(slug);
       await reloadIfOpen(live);
     },
@@ -326,16 +329,18 @@ export function useVaultDocWrites(
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const rootPath = nativeRootOrRefuse(live.handle);
-      const reply = await runEdit(slug, () =>
-        editFrontmatter(rootPath, slug, updates, {
-          of: editOfSeen(options),
-          moveReferrers: options.rewriteBacklinks ?? false,
-          relation: options.relation,
-          heading: options.heading,
-        }),
-      );
+      const reply = await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const rootPath = nativeRootOrRefuse(live.handle);
+        return runEdit(slug, () =>
+          editFrontmatter(rootPath, slug, updates, {
+            of: editOfSeen(options),
+            moveReferrers: options.rewriteBacklinks ?? false,
+            relation: options.relation,
+            heading: options.heading,
+          }),
+        );
+      });
       const wrote = reply.written.length > 0;
       if (wrote && !options.skipRefresh) await reloadIfOpen(live);
       return { report: referrerReportOf(reply), wrote };
@@ -378,9 +383,11 @@ export function useVaultDocWrites(
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await requireWritePermission(fh);
-      const rootPath = nativeRootOrRefuse(live.handle);
-      const reply = await runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
+      const reply = await namingRefusedFile(slug, async () => {
+        await requireWritePermission(fh);
+        const rootPath = nativeRootOrRefuse(live.handle);
+        return runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
+      });
       if (reply.written.length > 0) await reloadIfOpen(live);
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],

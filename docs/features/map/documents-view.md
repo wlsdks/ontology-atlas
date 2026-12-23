@@ -95,7 +95,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Editor: textarea, monospace, optional 50/50 live preview (200 ms debounce)
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
 - Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
-- Inline error red banner on save failure
+- Inline error red banner on save failure; when the operating system refuses the write it names the file that was not saved (the map says the same beside its description editor, until the next save)
 - When the saved file's kind or frontmatter cannot be read, a line above the editor says so and stays until a save mends it
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty

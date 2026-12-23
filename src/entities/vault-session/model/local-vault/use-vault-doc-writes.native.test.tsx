@@ -59,6 +59,16 @@ describe('useVaultDocWrites in the installed app', () => {
     expect([...result.current.consumeReportedConflicts(new Map([['elements/a', 9]]))]).toEqual(['elements/a']);
   });
 
+  it('says which file the operating system would not let it save', async () => {
+    installInvokeCalls(tauriApiMock, () => {
+      throw 'Permission denied (os error 13)';
+    });
+    const { result } = renderWrites();
+    const refusal = { code: 'write-refused', detail: 'elements/a.md' };
+    await expect(result.current.saveDocBody('elements/a', 'New.\n', { expectedText: 'old' })).rejects.toMatchObject(refusal);
+    await expect(result.current.updateFrontmatter('elements/a', { title: 'B' }, { expectedMtime: 3 })).rejects.toMatchObject(refusal);
+  });
+
   it('owes a later outside change its notice, and clears the record it answered', async () => {
     installInvokeCalls(tauriApiMock, () => {
       throw new Error('Vault conflict: elements/a.md (changed on disk). expectedMtime=3 currentMtime=9.');
