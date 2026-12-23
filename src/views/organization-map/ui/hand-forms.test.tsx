@@ -179,4 +179,25 @@ describe('the node form', () => {
     fireEvent.keyDown(title(), { key: 'Enter' });
     await waitFor(() => expect(title().value).toBe(''));
   });
+
+  it('keeps the kind chosen for a half-typed name, and writes that kind', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(null);
+    const form = () => intl(<AddNodePopover folder="/shop-kind" at={null} defaultType="role" onSubmit={onSubmit} onClose={() => {}} onShowTaken={() => {}} documentOf={documentOf} />);
+    const title = () => screen.getByTestId<HTMLInputElement>('organization-map-add-node-title');
+    const unit = () => screen.getAllByTestId('organization-map-add-node-type').find((tile) => tile.dataset.type === 'unit')!;
+    render(form());
+    fireEvent.click(unit(), { detail: 1 });
+    expect(document.activeElement).toBe(title());
+    fireEvent.change(title(), { target: { value: 'Returns team' } });
+    cleanup();
+    render(form());
+    expect(unit().getAttribute('aria-checked')).toBe('true');
+    fireEvent.keyDown(title(), { key: 'Enter' });
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('unit', 'Returns team'));
+    await waitFor(() => expect(title().value).toBe(''));
+    // With no name kept, the next opening is on the kind it was opened for.
+    cleanup();
+    render(form());
+    expect(unit().getAttribute('aria-checked')).toBe('false');
+  });
 });

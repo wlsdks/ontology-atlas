@@ -428,8 +428,10 @@ by hand").
   a double press on empty ground, opens a compact form at the pressed place
   (centred from Add): the seven types as tiles with the list's glyphs
   and names, starting on the last type made this session or a role, one line
-  saying what the chosen type is, and a name. Enter or Add writes it; Escape or a press outside closes it and the
-  focus goes back where it was. The node appears where the form opened (from
+  saying what the chosen type is, and a name; pressing a type puts the
+  focus back in the name. Enter or Add writes it; Escape or a press outside closes it and the
+  focus goes back where it was. A name typed so far stands, on the type chosen
+  for it, when the form opens again. The node appears where the form opened (from
   Add, at the middle of the free ground), held there, selected, its
   panel open, and a toast says it was added with Undo.
 - **The description** stands under the name in the panel; a press edits it in
