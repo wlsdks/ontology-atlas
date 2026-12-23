@@ -90,6 +90,10 @@ fn read_refusal(path: &str, refusal: &RawSourceReadRefusal) -> ToolError {
             ErrorCode::ToolError,
             "could not be opened as a readable regular file. Check its permissions.".to_string(),
         ),
+        RawSourceReadRefusal::SameNameTwice(_) => (
+            ErrorCode::ToolError,
+            "names two files whose names differ only in how the characters are composed (NFC or NFD), so which one is meant is not known. Tell the person to rename one of them.".to_string(),
+        ),
     };
     ToolError::new(code, format!("read_source: `{path}` {reason}"))
 }

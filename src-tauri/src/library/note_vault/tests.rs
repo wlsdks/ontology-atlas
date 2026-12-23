@@ -792,7 +792,7 @@ fn the_git_line_shows_for_a_git_entry_in_the_open_folder_or_above() {
 }
 
 #[test]
-fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
+fn a_note_named_in_decomposed_hangul_lands_composed_and_is_known_again() {
     let _turn = take_drop_turn();
     let (_temp, vault, root) = note_vault_fixture("note-vault-nfd");
     let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
@@ -808,7 +808,7 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .find(|result| result.picked_name.ends_with(".md") && !result.picked_name.is_ascii())
         .unwrap();
     let relative = landed.relative_path.clone().unwrap();
-    // The page is answered the name the folder's listing gives the copy; the disk keeps its own.
+    // The page, the disk and the agents that list it have one name for the copy.
     assert_eq!(relative, format!("{LANDING}/{HANGUL_NOTE}"));
     let names: Vec<String> = fs::read_dir(Path::new(&root).join(LANDING))
         .unwrap()
@@ -816,14 +816,18 @@ fn a_note_named_in_decomposed_hangul_keeps_its_name_and_bytes() {
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .filter(|name| !name.is_ascii())
         .collect();
+    assert_eq!(names, [HANGUL_NOTE]);
     assert_eq!(
-        names,
-        std::slice::from_ref(&decomposed),
-        "the name's bytes changed"
-    );
-    assert_eq!(
-        fs::read(Path::new(&root).join(LANDING).join(&decomposed)).unwrap(),
+        fs::read(Path::new(&root).join(LANDING).join(HANGUL_NOTE)).unwrap(),
         body.as_bytes()
+    );
+    let again = scan_for(&root, &vault);
+    assert_eq!(again.gone, 0);
+    let changes = again.rows.iter().flat_map(|row| &row.files);
+    assert!(
+        changes
+            .into_iter()
+            .all(|file| file.change == NoteVaultChange::Same)
     );
 }
 

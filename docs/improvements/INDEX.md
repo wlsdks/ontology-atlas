@@ -160,6 +160,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
 - [A password file is recognised by its Korean, Japanese or Chinese name too](reliability/a-password-file-is-known-in-the-readers-language.md): a file named with the Korean word for password is no longer offered as a source or read by an agent without asking (2026-12-24)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)
+- [A source is one file however its name is stored](reliability/a-source-is-one-file-however-its-name-is-stored.md): a page and a file agree in all four pairings of composed and decomposed names; before, two of the four said the source was missing (2026-12-24)
 - [A strangely written text can no longer stall the survey](reliability/a-strange-text-cannot-stall-the-survey.md): one page of 117 KB went from 4 s to under 16 ms (2026-11-19, no longer in use)
 - [A write names the version of the text it was made from](reliability/a-write-names-the-version-it-read.md): not measured; an edit in the same instant is no longer overwritten unseen (2026-12-16)
 - [What an agent changed can be taken back, also without Git](reliability/an-agents-changes-can-be-taken-back.md): 20,000 notes: 669 ms for the first copy, 56 ms for each later one (2026-11-29)

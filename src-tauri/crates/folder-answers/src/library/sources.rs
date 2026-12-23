@@ -31,7 +31,8 @@ pub enum SourceCompileState {
     Stale,
     /// A page recorded a hash, and the file is not measured yet.
     Checking,
-    /// The file could not be opened to measure it, so it is never provably compiled.
+    /// The file could not be opened to measure it, or two files have its name, so it is never
+    /// provably compiled.
     Unreadable,
 }
 
@@ -255,7 +256,12 @@ fn source_row(
         .filter(|citation| !citation.is_answer)
         .collect();
     let its_own = its_pages(&pages, is_named);
-    let state = state_of(&pages, &its_own, bytes);
+    // Two files have the name, so what a page was written from is not known, nor what to read.
+    let state = if file.is_named_twice {
+        SourceCompileState::Unreadable
+    } else {
+        state_of(&pages, &its_own, bytes)
+    };
     let actual = bytes.hash();
     let is_current =
         |citation: &Citation| citation.hash.is_some() && citation.hash.as_deref() == actual;

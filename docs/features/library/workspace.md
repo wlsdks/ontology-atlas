@@ -681,6 +681,12 @@ part that was not read, rather than that the file changed.
   - `stale` — the hashes disagree, or a page cites it without recording one.
   - `checking` — cited with a hash, not yet measured. Hashing is lazy and only ever asked
     for on cited files; the app hashes natively.
+  - A source has one name however its characters are composed. macOS tools often store Korean and
+    accented names decomposed (NFD) while pages and agents write them composed (NFC), so every list,
+    page check, search, review, hash and saved report compares names composed, and each read opens the
+    file by the spelling the disk has. A copy brought into `sources/` is stored composed. Two files
+    whose names differ only this way (Linux and Windows can hold both) are one row that cannot be
+    read, and opening it asks to rename one; neither is picked.
   - A row reveals the file in Finder or File Explorer (reveal, never launch); no copy is opened
     in the page, because a copy opened there would run in its origin.
 - **Wiki** — Markdown under `wiki/**` with no `kind:`. Each row shows `created_by` and,
@@ -786,7 +792,7 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   copied, and what leaves the computer. A numbered folder says why. A
   vault that holds no notes, or holds the open folder, says so and offers another folder.
   **Copy N notes** hands the ticked files to the existing copy line (`import_offered_sources`,
-  progress and **Stop copying**), bytes and names unchanged; the confirm is the large-copy
+  progress and **Stop copying**), bytes unchanged and names composed (NFC); the confirm is the large-copy
   question, so the 500-file ask does not repeat. Bringing the same vault again ticks the
   folders brought before and counts new, changed and unchanged notes by path and the
   copies whose note left the vault; **Bring N changes** copies new notes and replaces

@@ -1,6 +1,7 @@
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { WIKI_CITATION_PATTERN } from '@/shared/lib/library/wiki-page-schema';
+import { composeCitedPaths } from '@/shared/lib/library/source-citation';
 import { answerSlug, answerSummary, type AnswerPageResult } from './answer-page';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';
 
@@ -65,7 +66,7 @@ export async function buildAnswerRevision(input: AnswerRevisionInput): Promise<A
   const fenced = [...input.response.matchAll(/^```(?:markdown|md)\s*\n([\s\S]*?)^```\s*$/gm)];
   // Every revision ends in the app's own line for the answer before it, which a draft may copy;
   // keeping that copy would name two of them. Files from before 2026-12-23 hold it in English.
-  const body = (fenced.length === 1 ? fenced[0]![1]! : input.response).trim()
+  const body = composeCitedPaths(fenced.length === 1 ? fenced[0]![1]! : input.response).trim()
     .replace(/\n+[^\n]*\[\[wiki\/answers\/[^\]\r\n]+\]\][^\n]*$/, (line) => {
       const slug = /\[\[(wiki\/answers\/[^\]]+)\]\]/.exec(line)![1]!;
       return [`Previous retained answer: [[${slug}]].`, input.previousAnswerLine(`[[${slug}]]`)].includes(line.trim()) ? '' : line;

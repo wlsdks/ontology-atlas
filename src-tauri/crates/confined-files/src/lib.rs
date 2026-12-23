@@ -24,6 +24,7 @@
 mod absorbed_file;
 mod atomic_write;
 mod background_workers;
+mod composed_name;
 mod confined_file_read;
 mod durable_write;
 pub mod fault_points;
@@ -70,6 +71,7 @@ pub use atomic_write::{
     check_current_text, check_modified_time, write_atomically,
 };
 pub use background_workers::background_worker_count;
+pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use durable_write::{FolderFlush, write_file_durably, write_file_durably_with};
 #[cfg(windows)]

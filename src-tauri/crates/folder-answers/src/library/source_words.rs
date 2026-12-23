@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use confined_files::VaultRoot;
+use confined_files::{NamesOnDisk, VaultRoot};
 use name_match::desk::{
     AskedWords, SOURCE_BYTES_MAX, SOURCE_FILES_MAX, SourcePassage, plan_source_reads,
 };
@@ -105,6 +105,7 @@ impl SourceWords {
         let Ok(root) = VaultRoot::open(root) else {
             return false;
         };
+        let names = NamesOnDisk::of(&root);
         let terms: Vec<(&Arc<str>, AskedWords)> = questions
             .iter()
             .map(|question| (*question, AskedWords::of(question)))
@@ -114,7 +115,7 @@ impl SourceWords {
             if count > 0 && started.elapsed() >= READ_FOR {
                 return true;
             }
-            let words = passages_of(&root, file).map(|passages| Words {
+            let words = passages_of(&root, &names, file).map(|passages| Words {
                 writing: (!passages.is_empty())
                     .then(|| Writing::of(passages.iter().map(SourcePassage::text))),
                 held: terms
@@ -234,12 +235,16 @@ fn planned<'a>(files: &'a [Arc<SourceFileRow>], doubted: &[Doubted]) -> Vec<&'a 
 
 /// The citable units of a source; `None` for one that gives no text. An empty file gives none too,
 /// and that is known of it.
-fn passages_of(root: &VaultRoot, file: &SourceFileRow) -> Option<Vec<SourcePassage>> {
+fn passages_of(
+    root: &VaultRoot,
+    names: &NamesOnDisk,
+    file: &SourceFileRow,
+) -> Option<Vec<SourcePassage>> {
     if file.bytes == 0 {
         return Some(Vec::new());
     }
     let snapshot = root
-        .confined_file(Path::new(&*file.path))?
+        .confined_file(Path::new(&names.find(&file.path).ok()?))?
         .read_snapshot()
         .ok()??;
     let source = SourceFile {

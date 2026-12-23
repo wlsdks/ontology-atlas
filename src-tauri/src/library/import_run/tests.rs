@@ -6,10 +6,9 @@ use crate::library::import_destination::SOURCES_DIR;
 use crate::library::source_import::import_source_files;
 #[cfg(unix)]
 use crate::library::source_import::{ImportControl, import_sources};
-#[cfg(unix)]
 use crate::library::source_offer::{SourceOffer, remember_source_offer};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn the_same_offered_file_ticked_twice_reports_one_add_and_one_duplicate() {
@@ -222,4 +221,30 @@ fn a_copy_is_answered_by_the_name_the_listing_gives_it() {
     for copy in [&added[0], &renamed[0]] {
         assert!(named.contains(&copy.relative_path.as_deref().unwrap()));
     }
+}
+
+/// A name on disk is the composed one, folder and file, whatever the file it came from was named:
+/// an agent that lists the folder and a page that names the file then spell it alike.
+#[test]
+fn a_copy_is_stored_under_a_composed_name() {
+    let (root, vault) = fixture_with_vault("composed-copy");
+    let picked = root.join(format!("{DECOMPOSED}.docx"));
+    plant_file(&picked, 80);
+    let key = offer_as_picked(&picked);
+    let below = format!("{DECOMPOSED}/{DECOMPOSED}.docx");
+    let offer = SourceOffer::of_file(picked, below).unwrap();
+    remember_source_offer(key.clone(), offer);
+    assert_eq!(import_offered(&vault, &[key])[0].status, "added");
+    let names_in = |folder: &Path| -> Vec<String> {
+        fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect()
+    };
+    let sources = Path::new(&vault).join("sources");
+    assert_eq!(names_in(&sources), [COMPOSED]);
+    assert_eq!(
+        names_in(&sources.join(COMPOSED)),
+        [format!("{COMPOSED}.docx")]
+    );
 }

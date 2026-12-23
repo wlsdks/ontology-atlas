@@ -129,6 +129,7 @@
   "source-text-too-large": "The file holds more text than Atlas can read. Open the file itself to check it.",
   "source-damaged": "The file is damaged, or is not the kind of file its name says. Open it in the app that made it and save it again.",
   "source-changing": "Another program is still writing to the file. Try again in a moment.",
+  "source-named-twice": "Two files in this folder have this name, written with differently composed characters, so Atlas cannot tell which one is meant. Rename one of them in Finder or Explorer.",
   "agent-turn-running": "An earlier answer in this conversation is still running, so this question was not sent. Wait for it to finish, then ask again.",
   "request-too-large": "This request is more than Atlas can send at once, so nothing was sent. Shorten the question or choose fewer pages, then try again.",
   "tools-unavailable": "Atlas could not start or reach its MCP server, so nothing was written. Ask the agent again; if this keeps happening, install the app again.",

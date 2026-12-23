@@ -5,6 +5,7 @@ import {
   WIKI_SECTION_ORDER,
   WIKI_SOURCES_DIR,
 } from "@/shared/lib/library/wiki-page-schema";
+import { composeCitedPaths } from "@/shared/lib/library/source-citation";
 import { firstSentence } from "@/shared/lib/agent-chat/first-sentence";
 import { localIsoDay } from "@/shared/lib/locale-text/format-date";
 import type { WikiTemplateProblem } from "../wiki/describe-wiki-problem";
@@ -63,7 +64,7 @@ const TEXT_LINE_CITATION = new RegExp(
   'gi',
 );
 
-/** Every loose citation in a line rewritten as `[[src:sources/<file>#<anchor>]]`. */
+/** Every loose citation in a line rewritten as `[[src:sources/<file>#<anchor>]]`, each path as the folder lists it. */
 function normalizeCitations(line: string): string {
   const normalizedLines = line.replace(TEXT_LINE_CITATION, (whole, prefix: string, path: string, first: string, last: string | undefined, offset: number) => {
     const start = Number(first);
@@ -72,7 +73,7 @@ function normalizeCitations(line: string): string {
     if ((prefix === '(' && line.slice(0, offset).endsWith(']')) || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || end < start) return whole;
     return `${prefix}[[src:${path}#l${start}]]${end === start ? '' : `–[[src:${path}#l${end}]]`}`;
   });
-  return normalizedLines.replace(LOOSE_CITATION, (_whole, path: string, anchor: string) => `[[src:${path}#${anchor}]]`);
+  return composeCitedPaths(normalizedLines.replace(LOOSE_CITATION, (_whole, path: string, anchor: string) => `[[src:${path}#${anchor}]]`));
 }
 
 type AnswerSection = (typeof WIKI_SECTION_ORDER)[number];
