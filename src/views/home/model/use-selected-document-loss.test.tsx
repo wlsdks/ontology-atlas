@@ -13,17 +13,19 @@ const REFUND = {
   evidenceIds: ["capabilities/refund"],
 } as unknown as KnowledgeGraphNode;
 
-function open() {
+function open(files: readonly string[] = []) {
   const show = vi.fn();
+  const openDocument = vi.fn();
+  const fileThere = (slug: string) => files.includes(slug);
   const t = ((key: string, values?: { name: string }) => `${key}:${values?.name}`) as never;
   const view = renderHook(
     ({ found, typing }: { found: KnowledgeGraphNode | null; typing: boolean }) => {
       useUnsavedText(typing);
-      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "a", ready: true, toast: { show } as never, t });
+      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "a", ready: true, fileThere, openDocument, toast: { show } as never, t });
     },
     { initialProps: { found: REFUND as KnowledgeGraphNode | null, typing: false } },
   );
-  return { view, show };
+  return { view, show, openDocument };
 }
 
 describe("useSelectedDocumentLoss", () => {
@@ -43,6 +45,24 @@ describe("useSelectedDocumentLoss", () => {
     view.rerender({ found: null, typing: false });
     expect(view.result.current).toMatchObject({ keptNode: null, documentLost: false });
     expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the file is there and opens it when it only stopped reading as a concept", () => {
+    const { view, show, openDocument } = open(["capabilities/refund"]);
+    view.rerender({ found: null, typing: false });
+    expect(show).toHaveBeenCalledTimes(1);
+    const [message, tone, action] = show.mock.calls[0]!;
+    expect([message, tone]).toEqual(["documentUnreadable:Refund", "warning"]);
+    action.onClick();
+    expect(openDocument).toHaveBeenCalledWith("capabilities/refund");
+  });
+
+  it("says so too when other documents still name the concept, and while its panel holds text", () => {
+    const { view, show } = open(["capabilities/refund"]);
+    view.rerender({ found: REFUND, typing: true });
+    view.rerender({ found: { ...REFUND, evidenceIds: ["capabilities/pay"], hasOwnDocument: false }, typing: true });
+    expect(show.mock.calls[0]![0]).toBe("documentUnreadableWhileTyping:Refund");
+    expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true });
   });
 
   it("says nothing about a document this app removed", () => {

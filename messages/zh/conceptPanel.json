@@ -15,6 +15,7 @@
     "deleteMore": "还有 {count} 个",
     "deleteConfirm": "删除",
     "undocumented": "这个概念还没有自己的文档，只在其他文档里出现过名字。",
+    "unreadable": "文件在文件夹中，但无法读作概念。请检查文件开头的 frontmatter。",
     "writeDocument": "写说明并创建文档"
   }
 }

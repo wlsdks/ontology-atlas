@@ -21,7 +21,7 @@ interface TopologyUtilityOverlaysProps {
   setDocsDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "closeCreateNode">;
 }
 
 export function TopologyUtilityOverlays({
@@ -29,22 +29,24 @@ export function TopologyUtilityOverlays({
   setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls,
 
 }: TopologyUtilityOverlaysProps) {
-  const { createNodeOpen } = topologyAuthoring;
+  const { createNodeOpen, closeCreateNode } = topologyAuthoring;
   const { handleSelect } = topologyNavigationActions;
   const { selectedProject } = topologyRouteControls;
+  // The create card stands where the found concept's panel would, and keeps what was typed for its return.
+  const selectFound = (id: string) => {
+    if (createNodeOpen) closeCreateNode();
+    handleSelect(id, { exitPath: 'when-complete' });
+  };
 
   return (<>
     <SilentSuspense>
       <MountedGlobalSearch
         onMap
         onSelectionFocus={(keyboard) => { focusMapCanvasWhenReady(keyboard); }}
-        open={!createNodeOpen && ontologySearchOpen}
-        onOpenChange={(next) => {
-          if (createNodeOpen && next) return;
-          setOntologySearchOpen(next);
-        }}
-        onSelectNode={(node) => handleSelect(node.id, { exitPath: 'when-complete' })}
-        onSelectProject={(project) => handleSelect(project.slug, { exitPath: 'when-complete' })}
+        open={ontologySearchOpen}
+        onOpenChange={setOntologySearchOpen}
+        onSelectNode={(node) => selectFound(node.id)}
+        onSelectProject={(project) => selectFound(project.slug)}
       />
     </SilentSuspense>
     <SilentSuspense>

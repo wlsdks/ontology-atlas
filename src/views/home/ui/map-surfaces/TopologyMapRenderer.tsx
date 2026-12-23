@@ -82,7 +82,6 @@ export interface TopologyMapRendererProps {
   >;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
-    | "createNodeOpen"
     | "canCreateNode"
     | "setHoverEdge"
     | "setSelectedEdge"
@@ -144,7 +143,7 @@ export function TopologyMapRenderer({
     [arriving, ontologyInsight],
   );
   const {
-    createNodeOpen, canCreateNode, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
+    canCreateNode, setHoverEdge, setSelectedEdge, handleHoverEdge, selectedEdge,
     mapRelationPreview, setMeaningEditorState, agentFocusNodeId, handleHoverCluster,
   } = topologyAuthoring;
   const {
@@ -340,7 +339,7 @@ export function TopologyMapRenderer({
             trailHoverNodeIdRef={footprintBrushNodeIdRef}
             panelHoverNodeIdRef={panelHoverNodeIdRef}
             tierReveal={audiencePlain ? PLAIN_TIER_REVEAL : undefined}
-            overlayOpen={!createNodeOpen && ontologySearchOpen}
+            overlayOpen={ontologySearchOpen}
             glyphSet={glyphSet}
             canvasBackground={canvasBackground}
             view3d={neural}

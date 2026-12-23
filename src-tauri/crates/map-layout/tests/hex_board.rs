@@ -137,6 +137,41 @@ fn the_board_does_not_depend_on_the_order_concepts_are_listed_in() {
     assert_eq!(cells(&a, &board(&a, None)), cells(&b, &board(&b, None)));
 }
 
+/// The map says how many it leaves out, so one no domain holds is never just missing.
+#[test]
+fn a_concept_no_domain_holds_is_named_instead_of_only_missing() {
+    let mut vault = Vault::of(&[1]);
+    for (id, kind) in [
+        ("capability:loose", ConceptKind::Capability),
+        ("element:held", ConceptKind::Element),
+        ("element:in-loose", ConceptKind::Element),
+        ("element:loose", ConceptKind::Element),
+    ] {
+        vault.concepts.push((id.into(), kind));
+    }
+    for (holder, held) in [
+        ("project:p", "capability:loose"),
+        ("capability:00-000", "element:held"),
+        ("capability:loose", "element:in-loose"),
+    ] {
+        vault
+            .relations
+            .push((holder.into(), held.into(), Relation::Contains));
+    }
+    let graph = vault.graph();
+    let board = board(&graph, None);
+    let unplaced: Vec<&str> = board
+        .unplaced
+        .iter()
+        .map(|&concept| graph.concepts()[concept].id)
+        .collect();
+    assert_eq!(
+        unplaced,
+        ["capability:loose", "element:in-loose", "element:loose"]
+    );
+    assert_eq!(board.tiles.len(), 3);
+}
+
 #[test]
 fn a_new_capability_or_domain_moves_no_other_tile() {
     let vault = Vault::of(&[6, 3, 5]);

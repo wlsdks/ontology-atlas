@@ -46,6 +46,60 @@ describe('useTypingShortcuts', () => {
     expect(onFire).toHaveBeenCalledTimes(1);
   });
 
+  describe('from a text field', () => {
+    function pressIn(field: HTMLElement, wrapper?: HTMLElement) {
+      const host = wrapper ?? document.body;
+      host.appendChild(field);
+      if (wrapper) document.body.appendChild(wrapper);
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true, bubbles: true, cancelable: true }));
+      (wrapper ?? field).remove();
+    }
+
+    it('fires only a shortcut that asks for it', () => {
+      const search = vi.fn();
+      const other = vi.fn();
+      renderHook(() =>
+        useTypingShortcuts([
+          { combo: { key: 'k' }, onFire: other },
+          { combo: { key: 'k', meta: true }, inFields: true, onFire: search },
+        ]),
+      );
+      pressIn(document.createElement('input'));
+      pressIn(document.createElement('textarea'));
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(other).not.toHaveBeenCalled();
+    });
+
+    it('fires while a syllable is still being composed in the field', () => {
+      const onFire = vi.fn();
+      const undo = vi.fn();
+      renderHook(() =>
+        useTypingShortcuts([
+          { combo: { key: 'k', meta: true }, inFields: true, onFire },
+          { combo: { key: 'z', meta: true }, onFire: undo },
+        ]),
+      );
+      const field = document.body.appendChild(document.createElement('input'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅏ', code: 'KeyK', metaKey: true, bubbles: true, isComposing: true }));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', metaKey: true, bubbles: true, isComposing: true }));
+      field.remove();
+      expect(onFire).toHaveBeenCalledTimes(1);
+      expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('leaves the key to a field that used it, and to a field inside a modal', () => {
+      const onFire = vi.fn();
+      renderHook(() => useTypingShortcuts([{ combo: { key: 'k', meta: true }, inFields: true, onFire }]));
+      const editor = document.createElement('textarea');
+      editor.addEventListener('keydown', (event) => event.preventDefault());
+      pressIn(editor);
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      pressIn(document.createElement('input'), modal);
+      expect(onFire).not.toHaveBeenCalled();
+    });
+  });
+
   it('still fires on the plain Latin character', () => {
     const onFire = vi.fn();
     renderHook(() => useTypingShortcuts([{ combo: { key: 'd' }, onFire }]));

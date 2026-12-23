@@ -74,8 +74,20 @@ export interface OntologyHexBoardMapProps {
   onArrangeFailed?: () => void;
   canvasLabel?: string;
   listLabel?: string;
-  /** `checkFirst` names the first changed capability to check; null when none changed. */
-  legend?: (state: { focused: boolean; relief: boolean; dependentsMax: number; tally: TrustTally; checkFirst: string | null }) => ReactNode;
+  /**
+   * `checkFirst` names the first changed capability to check; null when none changed. `unplaced`
+   * counts the concepts no domain holds, which have no tile, and `selectedUnplaced` names the
+   * selection when it is one.
+   */
+  legend?: (state: {
+    focused: boolean;
+    relief: boolean;
+    dependentsMax: number;
+    tally: TrustTally;
+    checkFirst: string | null;
+    unplaced: number;
+    selectedUnplaced: string | null;
+  }) => ReactNode;
   reducedMotion?: boolean;
   arrivedByMorph?: boolean;
   navigationSpeed?: MapNavigationSpeed;
@@ -1214,6 +1226,8 @@ export function OntologyHexBoardMap({
           dependentsMax: metric.capabilityMax,
           tally,
           checkFirst: firstToCheck ? firstToCheck.name : null,
+          unplaced: layout?.unplacedIds.size ?? 0,
+          selectedUnplaced: selectedId && layout?.unplacedIds.has(selectedId) ? (drawnNodes.find((node) => node.id === selectedId)?.label ?? selectedId) : null,
         })}
       />
       {tileList}

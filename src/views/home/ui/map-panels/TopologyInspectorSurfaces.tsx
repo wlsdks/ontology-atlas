@@ -15,6 +15,8 @@ import type { useTopologySourceReadiness } from "../../model/project-source/use-
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
 import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { Dialog, Surface, controlClass } from "@/shared/ui";
@@ -128,6 +130,7 @@ interface TopologyInspectorSurfacesProps {
     | "renameConcept"
     | "saveConceptDescription"
     | "conceptUnwritten"
+    | "unreadableDocument"
     | "deleteReferrers"
     | "deleteConcept"
   >;
@@ -155,7 +158,7 @@ export function TopologyInspectorSurfaces({
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
-    renameConcept, saveConceptDescription, conceptUnwritten, deleteReferrers, deleteConcept
+    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
@@ -493,6 +496,7 @@ export function TopologyInspectorSurfaces({
               onRename={conceptWritable ? renameConcept : undefined}
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
               undocumented={panelDatasheetModel.undocumented}
+              unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
               deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}

@@ -107,6 +107,14 @@ describe("ShellKeyboardSurfaces", () => {
     expect(search).toHaveAttribute("data-bind-hotkey", "true");
   });
 
+  it("opens the search from a text field, whose words stay", async () => {
+    render(<><input aria-label="note" defaultValue="half a sen" /><ShellKeyboardSurfaces disabled={false} /></>);
+    const field = screen.getByLabelText("note");
+    fireEvent.keyDown(field, { key: "k", code: "KeyK", metaKey: true });
+    expect(await screen.findByTestId("shell-search")).toHaveAttribute("data-open", "true");
+    expect(field).toHaveValue("half a sen");
+  });
+
   it("closes the sheet as the search opens, so two modal surfaces never stand at once", async () => {
     render(<ShellKeyboardSurfaces disabled={false} />);
     press({ key: "?", code: "Slash", shiftKey: true });

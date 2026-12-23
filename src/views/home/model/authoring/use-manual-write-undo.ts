@@ -26,6 +26,13 @@ interface ManualWriteRequest {
 }
 
 /**
+ * The newest write and the notice offering its Undo. They live beside the screen, not in it, so a
+ * person who looks at another screen and comes back can still take the write back; a write names its
+ * own folder, and Undo reads its files again before it touches them.
+ */
+const kept: { write: ManualWrite | null; count: number; undoToastId: string | null } = { write: null, count: 0, undoToastId: null };
+
+/**
  * Keeps the bytes from before the most recent manual write beside the vault writer
  * (`useVaultDocWrites`), so its toast can offer Undo. Browser and app handles answer the same
  * `getFile()`, so both read and restore the same way.
@@ -50,18 +57,15 @@ export function useManualWriteUndo({
     vaultRef.current = vault;
     folderRef.current = folder;
   });
-  const lastWriteRef = useRef<ManualWrite | null>(null);
-  const writeCountRef = useRef(0);
   // Only the newest change can be undone, so only its toast may still offer Undo.
-  const undoToastIdRef = useRef<string | null>(null);
   const withdrawUndoToast = useCallback(() => {
-    if (undoToastIdRef.current !== null) toast.dismiss(undoToastIdRef.current);
-    undoToastIdRef.current = null;
+    if (kept.undoToastId !== null) toast.dismiss(kept.undoToastId);
+    kept.undoToastId = null;
   }, [toast]);
 
   // Undo never writes into another folder, so its offer does not follow the person there.
   useEffect(() => {
-    if (folder !== null && lastWriteRef.current && lastWriteRef.current.folder !== folder) withdrawUndoToast();
+    if (folder !== null && kept.write && kept.write.folder !== folder) withdrawUndoToast();
   }, [folder, withdrawUndoToast]);
 
   /** The file's text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
@@ -79,7 +83,7 @@ export function useManualWriteUndo({
 
   const undo = useCallback(
     async (id: number) => {
-      const write = lastWriteRef.current;
+      const write = kept.write;
       if (!write || write.id !== id) {
         toast.show(t("manualWrite.undoNotLatest"), "info");
         return;
@@ -111,7 +115,7 @@ export function useManualWriteUndo({
           else await writer.saveDoc(slug, step.content, { expectedText: step.written });
           write.files = write.files.filter((file) => file.slug !== slug);
         }
-        lastWriteRef.current = null;
+        kept.write = null;
         withdrawUndoToast();
         toast.show(t("manualWrite.undone", { name: write.name }), "info");
       } catch {
@@ -131,22 +135,22 @@ export function useManualWriteUndo({
       if ((await write()) === false) return false;
       const after =
         typeof written === "function" ? written() : written !== undefined ? written : await readText(slug);
-      writeCountRef.current += 1;
-      const id = writeCountRef.current;
+      kept.count += 1;
+      const id = kept.count;
       const files: ManualFileWrite[] = [{ slug, before, after }];
       if (alsoSlug !== undefined) {
         const alsoAfter = await readText(alsoSlug);
         if (alsoAfter !== alsoBefore) files.push({ slug: alsoSlug, before: alsoBefore, after: alsoAfter });
       }
-      lastWriteRef.current = { id, name, folder: folderRef.current, files };
-      undoToastIdRef.current = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
+      kept.write = { id, name, folder: folderRef.current, files };
+      kept.undoToastId = toast.show(typeof message === "function" ? message() : message, "success", { label: t("manualWrite.undo"), onClick: () => void undo(id) });
       return true;
     },
     [readText, t, toast, undo, withdrawUndoToast],
   );
 
   const undoLastManualWrite = useCallback(() => {
-    const write = lastWriteRef.current;
+    const write = kept.write;
     if (!write) return false;
     void undo(write.id);
     return true;

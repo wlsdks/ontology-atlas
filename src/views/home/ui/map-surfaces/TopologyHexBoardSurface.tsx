@@ -99,7 +99,7 @@ export function TopologyHexBoardSurface({
     "no-paths": t("evidenceNoPaths"),
   };
 
-  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, relief: tilted, dependentsMax, tally, checkFirst }) => (
+  const legend: ComponentProps<typeof OntologyHexBoardMap>["legend"] = ({ focused, relief: tilted, dependentsMax, tally, checkFirst, unplaced, selectedUnplaced }) => (
     <div
       data-testid="hex-board-legend"
       data-evidence-availability={evidence.availability}
@@ -155,6 +155,11 @@ export function TopologyHexBoardSurface({
           ) : (
             t("allMatch")
           )}
+        </span>
+      ) : null}
+      {unplaced > 0 ? (
+        <span data-testid="hex-board-unplaced" className="text-center text-[color:var(--map-panel-text-primary)]">
+          {selectedUnplaced ? t("unplacedSelected", { name: selectedUnplaced }) : t("unplaced", { count: unplaced })}
         </span>
       ) : null}
       <span data-testid="hex-board-evidence-note" className="text-center text-[color:var(--map-panel-text-tertiary)]">

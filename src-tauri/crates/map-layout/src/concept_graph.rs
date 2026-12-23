@@ -102,7 +102,7 @@ impl<'a> ConceptGraph<'a> {
         self.concepts.get(at)
     }
 
-    fn kind(&self, at: usize) -> Option<ConceptKind> {
+    pub(crate) fn kind(&self, at: usize) -> Option<ConceptKind> {
         self.concept(at).map(|c| c.kind)
     }
 

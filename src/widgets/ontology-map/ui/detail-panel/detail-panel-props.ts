@@ -133,6 +133,8 @@ export interface OntologyMapDetailPanelProps {
   onSaveDescription?: (text: string) => Promise<void>;
   /** Other documents name this concept and it has none of its own; saving a description makes one. */
   undocumented?: boolean;
+  /** Its document is in the folder but does not read as a concept: the panel opens it instead of offering to make one. */
+  unreadableDocument?: AppAddress | null;
   /** Deletes after a confirmation naming what still points here. */
   deleteConcept?: { referrers: readonly { slug: string; title: string }[]; onDelete: () => Promise<void> };
   onCreateLinked?: () => void;

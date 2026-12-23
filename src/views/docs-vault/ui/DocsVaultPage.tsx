@@ -227,6 +227,8 @@ function DocsVaultContent({
   useTypingShortcuts([
     {
       combo: { key: 'k', meta: true },
+      // While a document is edited the key inserts a link.
+      inFields: !editing,
       onFire: () => setPaletteQuery((q) => (q === null ? '' : null)),
     },
     {
