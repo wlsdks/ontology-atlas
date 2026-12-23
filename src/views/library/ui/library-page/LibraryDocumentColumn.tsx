@@ -197,7 +197,8 @@ export function LibraryDocumentColumn({
         <WikiLog
           entries={model.log.entries}
           nowMs={nowMs}
-          pageTitle={wikiPageTitle}
+          // Every page of the folder: the lists leave out an answer a newer one replaced.
+          pageTitle={(slug) => model.pagesBySlug.get(slug)?.title}
           onOpenPage={(slug) => choose({ kind: "wiki", slug })}
           t={t}
         />

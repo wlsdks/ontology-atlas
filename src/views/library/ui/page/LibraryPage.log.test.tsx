@@ -33,6 +33,20 @@ describe("the wiki's log", () => {
     expect(screen.queryByTestId('library-log')).toBeNull();
   });
 
+  it('opens an answer that a newer one replaced, which the lists leave out', async () => {
+    const answer = (previous: string) => `---\ntitle: When?\nstatus: draft\nsources: []\nanswer_question: When?\nanswer_thread: wiki/answers/first\n${previous}---\n\n## Summary\n\nMay.\n`;
+    await openLibrary({ files: {
+      'wiki/alpha.md': page('Alpha page'),
+      'wiki/answers/first.md': answer(''),
+      'wiki/answers/second.md': answer('answer_previous: wiki/answers/first\n'),
+      'wiki/_log.md': '# Wiki log\n\n## [2026-12-03T06:36:55.390Z] fix | → answers/first (revised) | agent:claude-acp\n',
+    } });
+    await openLog();
+    const run = await screen.findByTestId('library-log-run');
+    expect(run).not.toHaveTextContent('no longer here');
+    expect(within(run).getByRole('button', { name: 'When?' })).toHaveAttribute('title', 'wiki/answers/first.md');
+  });
+
   it('says that nothing has run yet', async () => {
     await openLibrary({ files: { 'wiki/alpha.md': page('Alpha page') } });
     await openLog();
