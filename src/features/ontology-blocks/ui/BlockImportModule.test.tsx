@@ -1,18 +1,41 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { VaultConflictError } from '@/entities/vault-session';
 import { BlockImportModule } from './BlockImportModule';
 
 interface MockVault {
   status: string;
   manifest: { docs: { slug: string; frontmatter: Record<string, unknown>; title: string }[] } | null;
   createDoc: ReturnType<typeof vi.fn>;
+  deleteDoc: ReturnType<typeof vi.fn>;
+  refresh: ReturnType<typeof vi.fn>;
+}
+
+/** The row Settings draws around the import. */
+function Row() {
+  return (
+    <BlockImportModule
+      renderTrigger={(trigger) => (
+        <>
+          <button type="button" data-testid="block-import-open" disabled={trigger.disabled} title={trigger.title} onClick={trigger.onPick}>
+            {trigger.action}
+          </button>
+          <span data-testid="block-import-inline">{trigger.error ?? trigger.imported?.status}</span>
+          {trigger.imported ? <button type="button" data-testid="block-import-undo" onClick={trigger.imported.onUndo}>{trigger.imported.undoLabel}</button> : null}
+        </>
+      )}
+    />
+  );
 }
 
 const mocks = vi.hoisted(() => ({ vault: null as unknown as MockVault }));
 const tauriMocks = vi.hoisted(() => ({
   pickTauriVaultDirectory: vi.fn(),
 }));
+
+const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
+vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => toast }));
 
 const UIDS = {
   existingLogin: '11111111-1111-4111-8111-111111111111',
@@ -118,7 +141,9 @@ function makeVault(overrides: Partial<MockVault> = {}): MockVault {
         },
       ],
     },
-    createDoc: vi.fn(async () => undefined),
+    createDoc: vi.fn(async (_slug: string, content: string) => content),
+    deleteDoc: vi.fn(async () => undefined),
+    refresh: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -138,13 +163,15 @@ describe('BlockImportModule', () => {
   beforeEach(() => {
     mocks.vault = makeVault();
     tauriMocks.pickTauriVaultDirectory.mockReset();
+    toast.show.mockReset();
+    toast.dismiss.mockReset();
     stubPicker(fakeBlockDir(BLOCK_FILES));
   });
 
   it('is disabled with a "open your folder" hint (not hidden) without a loaded vault', () => {
     // Without a vault it stays in place, disabled with a hint, rather than vanishing.
     mocks.vault = makeVault({ status: 'idle', manifest: null });
-    render(<BlockImportModule />);
+    render(<Row />);
     const button = screen.getByTestId('block-import-open');
     expect(button).toBeInTheDocument();
     expect(button).toBeDisabled();
@@ -154,7 +181,7 @@ describe('BlockImportModule', () => {
   });
 
   it('opens a merge preview after picking a folder WITHOUT writing to the vault', async () => {
-    render(<BlockImportModule />);
+    render(<Row />);
     await openPreview();
 
     expect(screen.getByTestId('block-import-conflicts')).toHaveTextContent(
@@ -168,7 +195,7 @@ describe('BlockImportModule', () => {
   });
 
   it('discards an invalidated preview so restoring the vault cannot reopen a stale dialog', async () => {
-    const rendered = render(<BlockImportModule />);
+    const rendered = render(<Row />);
     await openPreview();
 
     mocks.vault = makeVault({
@@ -182,14 +209,14 @@ describe('BlockImportModule', () => {
         ],
       },
     });
-    rendered.rerender(<BlockImportModule />);
+    rendered.rerender(<Row />);
 
     await waitFor(() => expect(screen.getByTestId('block-import-inline')).toHaveTextContent('importError'));
     await waitFor(() => expect(screen.queryByTestId('block-import-dialog')).not.toBeInTheDocument());
     expect(mocks.vault.createDoc).not.toHaveBeenCalled();
 
     mocks.vault = makeVault();
-    rendered.rerender(<BlockImportModule />);
+    rendered.rerender(<Row />);
 
     expect(screen.queryByTestId('block-import-dialog')).not.toBeInTheDocument();
     expect(mocks.vault.createDoc).not.toHaveBeenCalled();
@@ -203,7 +230,7 @@ describe('BlockImportModule', () => {
       }),
     );
 
-    render(<BlockImportModule />);
+    render(<Row />);
     fireEvent.click(screen.getByTestId('block-import-open'));
 
     await waitFor(() => expect(screen.getByTestId('block-import-inline')).toHaveTextContent('importError'));
@@ -219,7 +246,7 @@ describe('BlockImportModule', () => {
       }),
     );
 
-    render(<BlockImportModule />);
+    render(<Row />);
     await openPreview();
     fireEvent.click(screen.getByTestId('block-import-confirm'));
 
@@ -239,7 +266,7 @@ describe('BlockImportModule', () => {
       }),
     );
 
-    render(<BlockImportModule />);
+    render(<Row />);
     fireEvent.click(screen.getByTestId('block-import-open'));
 
     await waitFor(() => expect(screen.getByTestId('block-import-inline')).toHaveTextContent('importError'));
@@ -260,7 +287,7 @@ describe('BlockImportModule', () => {
       },
     });
 
-    render(<BlockImportModule />);
+    render(<Row />);
     fireEvent.click(screen.getByTestId('block-import-open'));
 
     await waitFor(() => expect(screen.getByTestId('block-import-inline')).toHaveTextContent('importError'));
@@ -269,7 +296,7 @@ describe('BlockImportModule', () => {
   });
 
   it('asks the native folder picker, titled for the import', async () => {
-    render(<BlockImportModule />);
+    render(<Row />);
     const button = screen.getByTestId('block-import-open');
     expect(button).toBeEnabled();
     fireEvent.click(button);
@@ -282,7 +309,7 @@ describe('BlockImportModule', () => {
   });
 
   it('writes only after the user confirms, through the existing vault write path, with provenance', async () => {
-    render(<BlockImportModule />);
+    render(<Row />);
     await openPreview();
 
     fireEvent.click(screen.getByTestId('block-import-confirm'));
@@ -295,7 +322,7 @@ describe('BlockImportModule', () => {
   });
 
   it('switching resolution to prefix plans renamed slugs instead of skips (still no write)', async () => {
-    render(<BlockImportModule />);
+    render(<Row />);
     await openPreview();
 
     fireEvent.click(screen.getByTestId('block-import-resolution-prefix'));
@@ -313,7 +340,7 @@ describe('BlockImportModule', () => {
   });
 
   it('cancel closes the dialog without any write', async () => {
-    render(<BlockImportModule />);
+    render(<Row />);
     await openPreview();
 
     fireEvent.click(screen.getByTestId('block-import-cancel'));
@@ -321,5 +348,70 @@ describe('BlockImportModule', () => {
       expect(screen.queryByTestId('block-import-dialog')).not.toBeInTheDocument();
     });
     expect(mocks.vault.createDoc).not.toHaveBeenCalled();
+  });
+
+  describe('taken back', () => {
+    /** Imports the block with the clashing name kept beside, so two files are written. */
+    async function importTwo() {
+      render(<Row />);
+      await openPreview();
+      fireEvent.click(screen.getByTestId('block-import-resolution-prefix'));
+      fireEvent.click(screen.getByTestId('block-import-confirm'));
+      await waitFor(() => expect(screen.getByTestId('block-import-undo')).toBeInTheDocument());
+      return mocks.vault.createDoc.mock.calls.map(([slug, content]) => ({ slug: slug as string, content: content as string }));
+    }
+    const said = () => toast.show.mock.calls.at(-1) as [string, string, { onClick: () => void }?];
+
+    it('removes each file only as the import wrote it, and says so once', async () => {
+      const written = await importTwo();
+      const [, , offered] = said();
+      offered!.onClick();
+      fireEvent.click(screen.getByTestId('block-import-undo'));
+      await waitFor(() => expect(screen.queryByTestId('block-import-undo')).not.toBeInTheDocument());
+      expect(mocks.vault.deleteDoc.mock.calls).toEqual(
+        written.reverse().map(({ slug, content }) => [slug, { expectedText: content }, { skipRefresh: true }]),
+      );
+      expect(mocks.vault.refresh).toHaveBeenCalledTimes(1);
+      expect(said().slice(0, 2)).toEqual(['undone', 'success']);
+    });
+
+    it('keeps a file changed since, and says one was kept', async () => {
+      const [first] = await importTwo();
+      mocks.vault.deleteDoc.mockImplementation(async (slug: string) => {
+        if (slug === first!.slug) throw new VaultConflictError(slug, 1, 2);
+      });
+      fireEvent.click(screen.getByTestId('block-import-undo'));
+      await waitFor(() => expect(said().slice(0, 2)).toEqual(['undoneExceptChanged', 'warning']));
+      expect(screen.queryByTestId('block-import-undo')).not.toBeInTheDocument();
+    });
+
+    it('offers again only the files it could not remove', async () => {
+      const [first] = await importTwo();
+      mocks.vault.deleteDoc.mockImplementation(async (slug: string) => {
+        if (slug === first!.slug) throw new Error('disk');
+      });
+      fireEvent.click(screen.getByTestId('block-import-undo'));
+      await waitFor(() => expect(said().slice(0, 2)).toEqual(['undoFailed', 'error']));
+      mocks.vault.deleteDoc.mockReset().mockResolvedValue(undefined);
+      said()[2]!.onClick();
+      await waitFor(() => expect(said().slice(0, 2)).toEqual(['undone', 'success']));
+      expect(mocks.vault.deleteDoc.mock.calls.map(([slug]) => slug)).toEqual([first!.slug]);
+    });
+  });
+
+  it('draws no empty section: only new names, then only names already there', async () => {
+    mocks.vault = makeVault({ manifest: { docs: [] } });
+    const { unmount } = render(<Row />);
+    await openPreview();
+    expect(screen.getByRole('dialog', { name: 'dialogTitle' })).toBeInTheDocument();
+    expect(screen.queryByTestId('block-import-conflicts')).not.toBeInTheDocument();
+    unmount();
+
+    mocks.vault = makeVault();
+    stubPicker(fakeBlockDir({ 'capabilities/login.md': '---\nslug: capabilities/login\nkind: capability\ntitle: Login\n---\n' }));
+    render(<Row />);
+    await openPreview();
+    expect(screen.queryByTestId('block-import-new')).not.toBeInTheDocument();
+    expect(screen.getByTestId('block-import-conflicts')).toBeInTheDocument();
   });
 });

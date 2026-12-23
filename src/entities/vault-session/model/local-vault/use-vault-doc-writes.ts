@@ -330,10 +330,11 @@ export function useVaultDocWrites(
 
   /**
    * Deletes the file for a slug; empty directories stay. `seen` is the version the person confirmed,
-   * or the text the app itself wrote: a file changed since is refused, not removed.
+   * or the text the app itself wrote: a file changed since is refused, not removed. `skipRefresh`
+   * lets a caller that removes several in a row read the folder once, after the last.
    */
   const deleteDoc = useCallback(
-    async (slug: string, seen: SeenNote | EditedText) => {
+    async (slug: string, seen: SeenNote | EditedText, { skipRefresh = false }: { skipRefresh?: boolean } = {}) => {
       const live = openState();
       const resolved = await getParentAndName(live.handle, slug, false);
       if (!resolved) throw new Error('Vault is not open');
@@ -347,7 +348,7 @@ export function useVaultDocWrites(
         unmarkSelfWrite(slug, { isEdit: false });
         throw error;
       }
-      await reloadIfOpen(live);
+      if (!skipRefresh) await reloadIfOpen(live);
     },
     [openState, getParentAndName, reloadIfOpen, readSeen, writingOver, markSelfWrite, unmarkSelfWrite],
   );

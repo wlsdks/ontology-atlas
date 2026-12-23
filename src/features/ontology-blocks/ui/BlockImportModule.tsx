@@ -1,7 +1,5 @@
-import { useMemo, useReducer, useState, type ReactNode } from "react";
+import { useId, useMemo, useReducer, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { PackageOpen } from "lucide-react";
-import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
 import {
   EXIT_TRANSITION,
@@ -15,10 +13,9 @@ import { useBodyScrollLock } from "@/shared/lib/overlays/use-body-scroll-lock";
 import { useDialogFocusTrap } from "@/shared/lib/overlays/use-dialog-focus-trap";
 import { isPickerAbort } from "@/shared/lib/failures/picker-abort";
 import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
-import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
-import { controlClass } from "@/shared/ui/control-class";
 import { Button } from "@/shared/ui/controls/button";
 import { CloseButton } from "@/shared/ui/controls/close-button";
+import { SegmentedControl } from "@/shared/ui/fields/segmented-control";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import { parseBlockManifest, type BlockManifest } from "../model/block-manifest";
 import { readNoteTexts } from "@/shared/lib/vault-folder/native-vault/tauri-note-texts";
@@ -29,6 +26,7 @@ import {
   type BlockConflictResolution,
   type BlockImportFile,
 } from "../model/merge-plan";
+import { useImportUndo, type ImportedFile } from "../model/use-import-undo";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 interface PreviewSource {
@@ -39,8 +37,6 @@ interface PreviewSource {
   manifest?: BlockManifest;
 }
 
-type InlineText = { kind: "done" | "error"; text: string } | null;
-
 export interface BlockImportTrigger {
   label: string;
   caption: string;
@@ -48,60 +44,59 @@ export interface BlockImportTrigger {
   title: string;
   disabled: boolean;
   onPick: () => void;
-  status: string | null;
-  statusKind: "done" | "error" | null;
+  /** Why the last pick brought nothing in. */
+  error: string | null;
+  /** The import this screen made last, while it can be taken back. */
+  imported: { status: string; undoLabel: string; onUndo: () => void } | null;
 }
 
 interface ImportUiState {
   preview: PreviewSource | null;
-  inlineText: InlineText;
+  error: string | null;
 }
 
 type ImportUiAction =
   | { type: "open-preview"; preview: PreviewSource }
   | { type: "close-preview" }
-  | { type: "set-inline-text"; inlineText: InlineText }
-  | { type: "complete-import"; text: string }
-  | { type: "discard-invalid-preview"; preview: PreviewSource; text: string };
+  | { type: "set-error"; error: string | null }
+  | { type: "discard-invalid-preview"; preview: PreviewSource; error: string };
 
 function importUiReducer(state: ImportUiState, action: ImportUiAction): ImportUiState {
   switch (action.type) {
     case "open-preview":
-      return { preview: action.preview, inlineText: null };
+      return { preview: action.preview, error: null };
     case "close-preview":
       return { ...state, preview: null };
-    case "set-inline-text":
-      return { ...state, inlineText: action.inlineText };
-    case "complete-import":
-      return { preview: null, inlineText: { kind: "done", text: action.text } };
+    case "set-error":
+      return { ...state, error: action.error };
     case "discard-invalid-preview":
       // A newly selected folder may have replaced this preview while React was
       // retrying the render. Discard only the identity that failed planning.
       if (state.preview !== action.preview) return state;
-      return { preview: null, inlineText: { kind: "error", text: action.text } };
+      return { preview: null, error: action.error };
   }
 }
 
-/** Zero writes before approval; conflicts skip or take a block prefix (`merge-plan.ts`). */
+/** A list's heading in the preview. */
+const LIST_HEADING = "text-label font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]";
+
+/** Zero writes before approval; conflicts skip or take a block prefix (`merge-plan.ts`); an import can be taken back. */
 export function BlockImportModule({
   renderTrigger,
 }: {
-  renderTrigger?: (trigger: BlockImportTrigger) => ReactNode;
-} = {}) {
+  renderTrigger: (trigger: BlockImportTrigger) => ReactNode;
+}) {
   const t = useTranslations("ontologyBlocks");
   const { status, manifest } = useLocalVaultState("status", "manifest");
   const { createDoc, deleteDoc } = useLocalVaultActions();
-  const [{ preview, inlineText }, dispatchImportUi] = useReducer(importUiReducer, {
+  const [{ preview, error }, dispatchImportUi] = useReducer(importUiReducer, {
     preview: null,
-    inlineText: null,
+    error: null,
   });
+  const { undoable, offer, undo } = useImportUndo();
+  const titleId = useId();
   const [resolution, setResolution] = useState<BlockConflictResolution>("skip");
 
-  const resolutionGroup = useRovingRadioGroup<BlockConflictResolution>({
-    value: resolution,
-    values: ["skip", "prefix"],
-    onChange: setResolution,
-  });
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState(false);
   const { ref: blockImportScrimLockoutRef, onAnimationStart: blockImportScrimLockoutOnAnimationStart } = useExitLockout<HTMLDivElement>();
@@ -147,7 +142,7 @@ export function BlockImportModule({
   }, [preview, existingSlugs, existingUidClaims, resolution]);
 
   if (planError && preview) {
-    dispatchImportUi({ type: "discard-invalid-preview", preview, text: t("importError") });
+    dispatchImportUi({ type: "discard-invalid-preview", preview, error: t("importError") });
   }
 
   const vaultLoaded = status === "loaded" && Boolean(manifest);
@@ -162,13 +157,13 @@ export function BlockImportModule({
 
   const pickBlockFolder = async () => {
     if (!vaultLoaded) return;
-    dispatchImportUi({ type: "set-inline-text", inlineText: null });
+    dispatchImportUi({ type: "set-error", error: null });
     try {
       const directory = (await pickTauriVaultDirectory(t("importAria"))) as BlockDirectoryHandleLike | null;
       if (!directory) return;
       const { files, manifestRaw } = await readBlockDirectory(directory);
       if (files.length === 0) {
-        dispatchImportUi({ type: "set-inline-text", inlineText: { kind: "error", text: t("importEmpty") } });
+        dispatchImportUi({ type: "set-error", error: t("importEmpty") });
         return;
       }
       const blockManifest = manifestRaw ? parseBlockManifest(manifestRaw) : null;
@@ -191,7 +186,7 @@ export function BlockImportModule({
       });
     } catch (error) {
       if (isPickerAbort(error)) return;
-      dispatchImportUi({ type: "set-inline-text", inlineText: { kind: "error", text: t("importError") } });
+      dispatchImportUi({ type: "set-error", error: t("importError") });
     }
   };
 
@@ -200,7 +195,7 @@ export function BlockImportModule({
     setBusy(true);
     setDialogError(false);
     /* All writes land or none do: a failure deletes exactly what this loop created, so a retry applies cleanly. */
-    const landed: { slug: string; content: string }[] = [];
+    const landed: ImportedFile[] = [];
     try {
       for (let i = 0; i < plan.writes.length; i += 1) {
         const write = plan.writes[i];
@@ -210,7 +205,8 @@ export function BlockImportModule({
         });
         landed.push({ slug: write.slug, content });
       }
-      dispatchImportUi({ type: "complete-import", text: t("importDone", { count: plan.writes.length }) });
+      dispatchImportUi({ type: "close-preview" });
+      offer(landed);
     } catch {
       for (const { slug, content } of landed.reverse()) {
         try {
@@ -238,55 +234,20 @@ export function BlockImportModule({
 
   return (
     <>
-      {renderTrigger ? (
-        renderTrigger({
-          label: t("importAction"),
-          caption: t("importCaption"),
-          action: t("importPick"),
-          title: triggerTitle,
-          disabled: !vaultLoaded,
-          onPick: () => void pickBlockFolder(),
-          status: inlineText?.text ?? null,
-          statusKind: inlineText?.kind ?? null,
-        })
-      ) : (
-      <>
-      <button
-        type="button"
-        onClick={() => void pickBlockFolder()}
-        disabled={!vaultLoaded}
-        title={triggerTitle}
-        data-testid="block-import-open"
-        className={controlClass({
-          shape: "chip",
-          className:
-            "mt-2 shrink-0 border-[color:var(--map-panel-border)] text-left enabled:hover:bg-[color:var(--map-panel-row-hover)]",
-        })}
-      >
-        <PackageOpen
-          size={ICON_SIZE.sm}
-          aria-hidden="true"
-          className="shrink-0 text-[color:var(--map-panel-text-quaternary)]"
-        />
-        <span className="min-w-0 flex-1 truncate text-[color:var(--map-panel-text-tertiary)]">
-          {t("importAction")}
-        </span>
-        {inlineText ? (
-          <span
-            data-testid="block-import-inline"
-            className={`shrink-0 truncate ${
-              inlineText.kind === "error"
-                ? "text-[color:var(--color-status-danger)]"
-                : "text-[color:var(--map-panel-text-quaternary)]"
-            }`}
-          >
-            {inlineText.text}
-          </span>
-        ) : null}
-      </button>
-
-      </>
-      )}
+      {renderTrigger({
+        label: t("importAction"),
+        caption: t("importCaption"),
+        action: t("importPick"),
+        title: triggerTitle,
+        disabled: !vaultLoaded,
+        onPick: () => void pickBlockFolder(),
+        error,
+        imported: undoable && {
+          status: t("importDone", { count: undoable.length }),
+          undoLabel: t("undo"),
+          onUndo: () => void undo(undoable),
+        },
+      })}
 
       <AnimatePresence>
         {open && plan && preview ? (
@@ -313,25 +274,19 @@ export function BlockImportModule({
               // eslint-disable-next-line no-restricted-syntax -- a rising sheet; Dialog has no sheet variant yet
               role="dialog"
               aria-modal="true"
-              aria-label={t("dialogAria")}
+              aria-labelledby={titleId}
               data-testid="block-import-dialog"
               className="flex max-h-[calc(100vh-3rem)] w-full max-w-[var(--dialog-w-sm)] flex-col overflow-hidden rounded-panel focus:outline-none border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] shadow-[var(--shadow-elevation-3)]"
             >
               <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[color:var(--color-border-soft)] px-5 py-4">
                 <div className="min-w-0">
-                  <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-indigo-accent)]">
+                  <h2 id={titleId} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
                     {t("dialogTitle")}
-                  </p>
+                  </h2>
                   <p className="mt-1 truncate text-body text-[color:var(--color-text-secondary)]">
-                    {t("blockLine", {
-                      blockName: preview.blockName,
-          blockSlug: preview.blockSlug,
-                      count: preview.files.length,
-                    })}
+                    {t("blockLine", { blockName: preview.blockName, count: preview.files.length })}
                   </p>
-                  <p className="mt-0.5 text-label text-[color:var(--color-text-quaternary)]">
-                    {t("dialogSubtitle")}
-                  </p>
+                  <p className="mt-0.5 text-label text-[color:var(--color-text-tertiary)]">{t("dialogSubtitle")}</p>
                 </div>
                 <CloseButton
                   label={t("closeAria")}
@@ -342,96 +297,52 @@ export function BlockImportModule({
               </header>
 
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-                <section data-testid="block-import-new">
-                  <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                    {t("newHeading", { count: newEntries.length })}
-                  </p>
-                  <ul className="mt-1.5 space-y-1">
-                    {newEntries.map((entry) => (
-                      <li
-                        key={entry.originalSlug}
-                        className="flex items-baseline justify-between gap-3 text-body"
-                      >
-                        <span className="min-w-0 truncate text-[color:var(--color-text-secondary)]">
-                          {entry.title}
-                        </span>
-                        <span className="shrink-0 font-mono text-label text-[color:var(--color-text-quaternary)]">
-                          {entry.finalSlug}
-                        </span>
-                      </li>
-                    ))}
-                    {newEntries.length === 0 ? (
-                      <li className="text-label text-[color:var(--color-text-quaternary)]">—</li>
-                    ) : null}
-                  </ul>
-                </section>
+                {newEntries.length > 0 ? (
+                  <section data-testid="block-import-new">
+                    <h3 className={LIST_HEADING}>{t("newHeading", { count: newEntries.length })}</h3>
+                    <ul className="mt-1.5 space-y-1">
+                      {newEntries.map((entry) => (
+                        <li key={entry.originalSlug} className="flex items-baseline justify-between gap-3 text-body">
+                          <span className="min-w-0 truncate text-[color:var(--color-text-secondary)]">{entry.title}</span>
+                          <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-quaternary)]">{entry.finalSlug}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
 
-                <section data-testid="block-import-conflicts" className="mt-4">
-                  <p className="font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                    {t("conflictHeading", { count: conflictEntries.length })}
-                  </p>
-                  {conflictEntries.length === 0 ? (
-                    <p className="mt-1.5 text-label text-[color:var(--color-text-quaternary)]">
-                      {t("conflictNone")}
-                    </p>
-                  ) : (
-                    <>
-                      <ul className="mt-1.5 space-y-1">
-                        {conflictEntries.map((entry) => (
-                          <li
-                            key={entry.originalSlug}
-                            className="flex min-w-0 items-baseline gap-2 text-body"
-                          >
-                            <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-secondary)]">
-                              {entry.originalSlug}
+                {conflictEntries.length > 0 ? (
+                  <section data-testid="block-import-conflicts" className={newEntries.length > 0 ? "mt-4" : undefined}>
+                    <h3 className={LIST_HEADING}>{t("conflictHeading", { count: conflictEntries.length })}</h3>
+                    <ul className="mt-1.5 space-y-1">
+                      {conflictEntries.map((entry) => (
+                        <li key={entry.originalSlug} className="flex min-w-0 items-baseline gap-2 text-body">
+                          <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-secondary)]">
+                            {entry.originalSlug}
+                          </span>
+                          {entry.status === "conflict-renamed" ? (
+                            <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-indigo-accent)]">
+                              → {entry.finalSlug}
                             </span>
-                            {entry.status === "conflict-renamed" ? (
-                              <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-indigo-accent)]">
-                                → {entry.finalSlug}
-                              </span>
-                            ) : (
-                              <span className="shrink-0 text-label text-[color:var(--color-text-quaternary)]">
-                                {t("skippedTag")}
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      <div
-                        {...resolutionGroup.groupProps}
-                        aria-label={t("resolutionLabel")}
-                        className="mt-2.5 grid grid-cols-2 gap-1 rounded-[var(--chrome-radius-inner)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-1"
-                      >
-                        <button
-                          {...resolutionGroup.itemProps(0)}
-                          type="button"
-                          data-testid="block-import-resolution-skip"
-                          className={controlClass({
-                            shape: "segment",
-                            truncate: true,
-                            active: resolution === "skip",
-                            className: "min-w-0 hover:text-[color:var(--color-text-primary)]",
-                          })}
-                        >
-                          {t("resolutionSkip")}
-                        </button>
-                        <button
-                          {...resolutionGroup.itemProps(1)}
-                          type="button"
-                          data-testid="block-import-resolution-prefix"
-                          className={controlClass({
-                            shape: "segment",
-                            truncate: true,
-                            active: resolution === "prefix",
-                            className: "min-w-0 hover:text-[color:var(--color-text-primary)]",
-                          })}
-                        >
-                          {t("resolutionPrefix")}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </section>
+                          ) : (
+                            <span className="shrink-0 text-label text-[color:var(--color-text-tertiary)]">{t("skippedTag")}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    <SegmentedControl<BlockConflictResolution>
+                      ariaLabel={t("resolutionLabel")}
+                      value={resolution}
+                      onChange={setResolution}
+                      fill
+                      className="mt-2.5"
+                      options={[
+                        { value: "skip", label: t("resolutionSkip"), testId: "block-import-resolution-skip" },
+                        { value: "prefix", label: t("resolutionPrefix"), testId: "block-import-resolution-prefix" },
+                      ]}
+                    />
+                  </section>
+                ) : null}
 
                 {plan.kindlessCount > 0 ? (
                   <p className="mt-3 text-label text-[color:var(--color-text-quaternary)]">
@@ -447,20 +358,9 @@ export function BlockImportModule({
               </div>
 
               <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-5 py-3">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={closePreview}
-                  data-testid="block-import-cancel"
-                  className={controlClass({
-                    shape: "segment",
-                    size: "lg",
-                    className:
-                      "hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]",
-                  })}
-                >
+                <Button size="sm" variant="ghost" disabled={busy} onClick={closePreview} data-testid="block-import-cancel">
                   {t("cancel")}
-                </button>
+                </Button>
                 <Button
                   size="sm"
                   onClick={() => void confirmImport()}

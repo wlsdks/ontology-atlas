@@ -412,20 +412,27 @@ export function WorkspacePane({
               testId="app-settings-block-import"
               settingId="folder-import"
               label={trigger.label}
-              caption={trigger.status ?? trigger.caption}
-              captionTone={trigger.statusKind === 'error' ? 'danger' : 'neutral'}
+              caption={trigger.error ?? trigger.imported?.status ?? trigger.caption}
+              captionTone={trigger.error ? 'danger' : 'neutral'}
               control={
-                <Chip
-                  size="lg"
-                  tone="secondary"
-                  data-testid="block-import-open"
-                  onClick={trigger.onPick}
-                  disabled={trigger.disabled}
-                  title={trigger.title}
-                  className={DETAIL_TOGGLE_CHIP}
-                >
-                  {trigger.action}
-                </Chip>
+                <>
+                  {trigger.imported ? (
+                    <Chip size="lg" tone="secondary" data-testid="block-import-undo" onClick={trigger.imported.onUndo} className={DETAIL_TOGGLE_CHIP}>
+                      {trigger.imported.undoLabel}
+                    </Chip>
+                  ) : null}
+                  <Chip
+                    size="lg"
+                    tone="secondary"
+                    data-testid="block-import-open"
+                    onClick={trigger.onPick}
+                    disabled={trigger.disabled}
+                    title={trigger.title}
+                    className={DETAIL_TOGGLE_CHIP}
+                  >
+                    {trigger.action}
+                  </Chip>
+                </>
               }
             />
           )}
