@@ -1,8 +1,10 @@
 use super::*;
 use crate::git::repo::find_repo_root;
 use std::collections::HashMap;
+#[cfg(unix)]
+use std::time::Instant;
 
-mod until_stopped;
+mod ended_runs;
 
 #[test]
 fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
@@ -779,13 +781,12 @@ fn a_git_that_never_says_its_version_is_neither_there_nor_missing() {
 
 /// A start the system holds never reaches the run's own deadline.
 #[test]
-fn a_run_that_never_starts_is_left_at_its_deadline_and_told() {
+fn a_run_that_never_starts_is_left_and_told() {
     let given_up = Arc::new(AtomicBool::new(false));
     let (release, held) = mpsc::channel::<()>();
     let (seen, told) = mpsc::channel();
     let flag = Arc::clone(&given_up);
-    let moment = Duration::from_millis(50);
-    let ended = answered_in_time(Some(moment), None, moment, &given_up, move || {
+    let ended = answered_within(Duration::from_millis(100), &given_up, move || {
         let _ = held.recv();
         let _ = seen.send(flag.load(Ordering::Relaxed));
         Ok(())
@@ -793,23 +794,4 @@ fn a_run_that_never_starts_is_left_at_its_deadline_and_told() {
     assert!(matches!(ended, Err(GitRunError::TimedOut)), "{ended:?}");
     drop(release);
     assert!(told.recv().unwrap(), "a git that starts now is ended");
-}
-
-#[test]
-fn a_run_that_never_starts_can_still_be_stopped() {
-    let given_up = AtomicBool::new(false);
-    let (release, held) = mpsc::channel::<()>();
-    let asked = std::cell::Cell::new(0);
-    let on_the_third = || {
-        asked.set(asked.get() + 1);
-        asked.get() > 2
-    };
-    let moment = Duration::from_millis(50);
-    let ended = answered_in_time(None, Some(&on_the_third), moment, &given_up, move || {
-        let _ = held.recv();
-        Ok(())
-    });
-    assert!(matches!(ended, Err(GitRunError::Stopped)), "{ended:?}");
-    assert!(given_up.load(Ordering::Relaxed));
-    drop(release);
 }

@@ -28,7 +28,7 @@ fn failed(reason: &str) -> String {
     format!("worktree-failed:{reason}")
 }
 
-fn run(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+pub(super) fn run(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
     crate::git::run_local(cwd, kind, args).map_err(|reason| failed(&reason))
 }
 

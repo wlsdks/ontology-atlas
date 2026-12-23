@@ -6,7 +6,7 @@ use vault_document::frontmatter::{Margin, unquote};
 
 use super::classify::first_nonempty_line;
 use super::document::withheld::{is_reached_without_links, is_secret_name};
-use super::runner::{filtered_files, run_git};
+use super::runner::{filtered_files, is_refused_by_settings, run_git};
 use crate::coded_error::coded;
 
 #[cfg(test)]
@@ -113,13 +113,15 @@ fn read_porcelain_status(repo_root: &Path, pathspec: &str) -> Result<Vec<Porcela
     Ok(parse_porcelain(&out.stdout))
 }
 
-/// Whole-repo status for the staged-outside-vault guard; empty on failure.
-pub(super) fn get_full_porcelain_status(repo_root: &Path) -> Vec<PorcelainRow> {
+/// Whole-repo status for the staged-outside-vault guard; empty when Git refuses it.
+pub(super) fn get_full_porcelain_status(repo_root: &Path) -> Result<Vec<PorcelainRow>, String> {
     let mut args = PORCELAIN_STATUS.to_vec();
     args.push("--untracked-files=all");
     match run_git(repo_root, &args) {
-        Ok(out) if out.success => parse_porcelain(&out.stdout),
-        _ => Vec::new(),
+        Ok(out) if out.success => Ok(parse_porcelain(&out.stdout)),
+        Ok(_) => Ok(Vec::new()),
+        Err(error) if is_refused_by_settings(&error) => Ok(Vec::new()),
+        Err(error) => Err(error),
     }
 }
 

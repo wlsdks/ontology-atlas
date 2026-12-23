@@ -9,8 +9,8 @@ use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
@@ -20,6 +20,8 @@ use crate::runner::hide_console;
 
 const READ_TIMEOUT: Duration = Duration::from_millis(5000);
 const READ_POLL: Duration = Duration::from_millis(5);
+/// What the caller waits past the deadline for a run to be ended.
+const ENDING: Duration = Duration::from_secs(1);
 
 /// The environment a run starts from, so a pre-read finds the same `git` and the same config of
 /// the person.
@@ -125,6 +127,22 @@ where
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
+    // Run on a thread of its own, since a start the system holds passes any deadline. One left
+    // behind only reads, and ends at the deadline it then has.
+    let (answer, answered) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = answer.send(read_to_end(command, collect));
+    });
+    answered
+        .recv_timeout(READ_TIMEOUT + ENDING)
+        .unwrap_or(Err(HardeningError::ConfigReadUnfinished))
+}
+
+fn read_to_end<T, C>(mut command: Command, collect: C) -> Result<Option<PreRead<T>>, HardeningError>
+where
+    T: Send + 'static,
+    C: FnOnce(std::process::ChildStdout) -> (T, bool) + Send + 'static,
+{
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

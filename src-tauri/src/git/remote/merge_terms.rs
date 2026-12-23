@@ -78,7 +78,7 @@ impl MergeTerms {
         };
         let mut strategies = Vec::new();
         let mut named_in = None;
-        let branch = get_current_branch(repo_root).unwrap_or_default();
+        let branch = get_current_branch(repo_root)?.unwrap_or_default();
         let key = format!("branch.{branch}.mergeOptions");
         if let Some(options) = set("--no-type", &key)? {
             let setting = format!("{key} = {options}");

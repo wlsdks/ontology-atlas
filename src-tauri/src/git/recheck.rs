@@ -121,7 +121,7 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
             standing: None,
         });
     };
-    let place = commit_place(&repo_root);
+    let place = commit_place(&repo_root)?;
     Ok(RecheckGitState {
         repository: true,
         repo_root: Some(repo_root.to_string_lossy().into_owned()),
@@ -141,14 +141,14 @@ struct CommitPlace {
 }
 
 /// Read again right before every commit and undo, not only before the turn.
-fn commit_place(repo_root: &Path) -> CommitPlace {
-    let head = get_head_hash(repo_root);
+fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
+    let head = get_head_hash(repo_root)?;
     let branch = hardened_repository(repo_root)
         .checked_out_branch()
         .ok()
         .flatten();
-    let remote_default = remote_default_branch(repo_root);
-    let hold = git_hold(repo_root, head.is_some(), branch.is_none())
+    let remote_default = remote_default_branch(repo_root)?;
+    let hold = git_hold(repo_root, head.is_some(), branch.is_none())?
         .map(|detail| RecheckHold {
             reason: "git",
             detail,
@@ -160,33 +160,34 @@ fn commit_place(repo_root: &Path) -> CommitPlace {
             }),
             _ => None,
         });
-    CommitPlace {
+    Ok(CommitPlace {
         head,
         branch,
         remote_default,
         hold,
-    }
+    })
 }
 
-fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Option<String> {
+fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Result<Option<String>, String> {
     if !has_head {
-        return Some("no commit yet".into());
+        return Ok(Some("no commit yet".into()));
     }
     if detached {
-        return Some("detached HEAD".into());
+        return Ok(Some("detached HEAD".into()));
     }
-    operation_in_progress(repo_root).map(|operation| format!("{operation} in progress"))
+    let operation = operation_in_progress(repo_root)?;
+    Ok(operation.map(|operation| format!("{operation} in progress")))
 }
 
 /// Every operation Git can be stopped in, where `repo::operation_in_progress` names the two the
 /// Git screen words.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
-    let out = run_git(repo_root, &["rev-parse", "--absolute-git-dir"]).ok()?;
+pub(super) fn operation_in_progress(repo_root: &Path) -> Result<Option<&'static str>, String> {
+    let out = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
     if !out.success {
-        return None;
+        return Ok(None);
     }
     let git_dir = PathBuf::from(out.stdout.trim());
-    [
+    let left = [
         ("MERGE_HEAD", "merge"),
         ("CHERRY_PICK_HEAD", "cherry-pick"),
         ("REVERT_HEAD", "revert"),
@@ -195,25 +196,25 @@ pub(super) fn operation_in_progress(repo_root: &Path) -> Option<&'static str> {
         ("BISECT_LOG", "bisect"),
     ]
     .into_iter()
-    .find(|(marker, _)| git_dir.join(marker).exists())
-    .map(|(_, operation)| operation)
+    .find(|(marker, _)| git_dir.join(marker).exists());
+    Ok(left.map(|(_, operation)| operation))
 }
 
 /// The branch `refs/remotes/origin/HEAD` names, as `base_line::remote_default` reads it.
-fn remote_default_branch(repo_root: &Path) -> Option<String> {
+fn remote_default_branch(repo_root: &Path) -> Result<Option<String>, String> {
     let out = run_git(
         repo_root,
         &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
-    )
-    .ok()?;
+    )?;
     if !out.success {
-        return None;
+        return Ok(None);
     }
-    out.stdout
+    Ok(out
+        .stdout
         .trim()
         .strip_prefix("refs/remotes/origin/")
         .filter(|name| !name.is_empty())
-        .map(str::to_string)
+        .map(str::to_string))
 }
 
 #[derive(Debug, Deserialize)]
@@ -298,7 +299,10 @@ struct CodeSince {
 impl CodeSince {
     fn of(root: PathBuf) -> Self {
         Self {
-            head: get_head_hash(&root).unwrap_or_else(|| "HEAD".into()),
+            head: get_head_hash(&root)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "HEAD".into()),
             root,
             changes: HashMap::new(),
             secrets: HashMap::new(),
@@ -722,33 +726,37 @@ impl Vault {
 
     /// Git's own answer to "is this document at `HEAD` exactly as on disk": tracked in `HEAD`
     /// and with no staged, unstaged or untracked change, line-ending rules applied. An edit status
-    /// does not show counts as one, since the commit would store it.
-    fn clean_at_head(&self, repo_path: &str) -> bool {
+    /// does not show counts as one, since the commit would store it. `Err` when Git did not answer,
+    /// which says neither.
+    fn clean_at_head(&self, repo_path: &str) -> Result<bool, String> {
         let tracked = run_git(
             &self.repo_root,
             &["cat-file", "-e", &format!("HEAD:{repo_path}")],
-        )
-        .is_ok_and(|out| out.success);
-        tracked
-            && run_git(
-                &self.repo_root,
-                &[
-                    "-c",
-                    "core.quotepath=false",
-                    "status",
-                    "--porcelain=v1",
-                    "-z",
-                    "--untracked-files=all",
-                    "--",
-                    repo_path,
-                ],
-            )
-            .is_ok_and(|out| out.success && out.stdout.is_empty())
-            && unseen_edits(&self.repo_root, repo_path).is_ok_and(|edited| edited.is_empty())
+        )?
+        .success;
+        if !tracked {
+            return Ok(false);
+        }
+        let status = run_git(
+            &self.repo_root,
+            &[
+                "-c",
+                "core.quotepath=false",
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--untracked-files=all",
+                "--",
+                repo_path,
+            ],
+        )?;
+        Ok(status.success
+            && status.stdout.is_empty()
+            && unseen_edits(&self.repo_root, repo_path)?.is_empty())
     }
 
     fn head(&self) -> Option<String> {
-        get_head_hash(&self.repo_root)
+        get_head_hash(&self.repo_root).ok().flatten()
     }
 
     /// Why no commit can hold one of these documents, asked before any is rewritten: only the
@@ -773,7 +781,8 @@ impl Vault {
         message: &str,
         repo_paths: &[String],
     ) -> Result<(), CommitStop> {
-        let place = commit_place(&self.repo_root);
+        let place = commit_place(&self.repo_root)
+            .map_err(|error| CommitStop::Refused(short_detail(&error)))?;
         if let Some(hold) = place.hold {
             return Err(CommitStop::Held(hold));
         }
@@ -822,7 +831,7 @@ impl Vault {
         if !self.is_as_committed(relative, repo_path) {
             return false;
         }
-        if !self.clean_at_head(repo_path) {
+        if !self.clean_at_head(repo_path).unwrap_or(false) {
             let args = ["reset", "-q", "--", repo_path];
             if let Err(error) = run_git_with_deadline(&self.repo_root, &args, self.commit_deadline)
             {
@@ -1039,7 +1048,7 @@ fn commit_in_turn(
     documents: Vec<RecheckDocument>,
     before_commit: impl FnOnce(),
 ) -> Result<RecheckCommit, String> {
-    let place = commit_place(&vault.repo_root);
+    let place = commit_place(&vault.repo_root)?;
     if let Some(hold) = place.hold {
         return Ok(RecheckCommit {
             outcome: "held",
@@ -1058,7 +1067,7 @@ fn commit_in_turn(
     for document in documents {
         let repo_path = vault.repo_path(&document.path)?;
         let unchanged = vault.read(&document.path).as_deref() == Some(document.before.as_str())
-            && vault.clean_at_head(&repo_path);
+            && vault.clean_at_head(&repo_path)?;
         if unchanged && document.before != document.after {
             taken.push((document, repo_path));
         } else {
@@ -1102,7 +1111,7 @@ fn commit_in_turn(
                 }
                 let as_written = vault.read(&document.path).as_deref()
                     == Some(document.after.as_str())
-                    && vault.clean_at_head(&repo_path);
+                    && vault.clean_at_head(&repo_path).unwrap_or(false);
                 if !as_written {
                     result.rewritten.push(document.path.clone());
                 }
@@ -1165,7 +1174,8 @@ pub struct RecheckRecovered {
 /// still holds what Atlas wrote and was never committed. `None` when no run was left open.
 /// Only the journal this app wrote is read; a file in the opened folder is never trusted. A newer
 /// Atlas's journal is left for it, and one this build cannot read is set aside. While a run of this
-/// Atlas is going, its journal is not a left one and nothing is put back.
+/// Atlas is going, its journal is not a left one and nothing is put back. While Git does not say
+/// whether a document was committed, nothing is put back either and the journal stays.
 #[tauri::command(async)]
 pub fn git_recheck_recover(
     app: tauri::AppHandle,
@@ -1173,42 +1183,48 @@ pub fn git_recheck_recover(
 ) -> Result<Option<RecheckRecovered>, String> {
     crate::blocking::in_place(|| {
         let vault = open_vault_with_journal(&vault_path, &journal_dir(&app)?)?;
-        Ok(recover_run(&vault))
+        recover_run(&vault)
     })
 }
 
-fn recover_run(vault: &Vault) -> Option<RecheckRecovered> {
-    let _turn = vault.try_turn()?;
+fn recover_run(vault: &Vault) -> Result<Option<RecheckRecovered>, String> {
+    let Some(_turn) = vault.try_turn() else {
+        return Ok(None);
+    };
     let pending = match vault.read_journal() {
         Journal::Run(pending) => pending,
-        Journal::Absent | Journal::Newer => return None,
+        Journal::Absent | Journal::Newer => return Ok(None),
         Journal::Damaged => {
             vault.set_aside_pending();
-            return None;
+            return Ok(None);
         }
     };
-    let mut restored = Vec::new();
+    let mut uncommitted = Vec::new();
     for document in &pending.documents {
         let Ok(repo_path) = vault.repo_path(&document.path) else {
             continue;
         };
         let holds_atlas_text =
             vault.read(&document.path).as_deref() == Some(document.after.as_str());
-        if holds_atlas_text
-            && !vault.clean_at_head(&repo_path)
-            && vault
-                .write(&document.path, &document.before, &document.after)
-                .is_ok()
+        if holds_atlas_text && !vault.clean_at_head(&repo_path)? {
+            uncommitted.push(document);
+        }
+    }
+    let mut restored = Vec::new();
+    for document in uncommitted {
+        if vault
+            .write(&document.path, &document.before, &document.after)
+            .is_ok()
         {
             restored.push(document.path.clone());
         }
     }
     vault.remove_pending();
-    Some(RecheckRecovered {
+    Ok(Some(RecheckRecovered {
         round_id: pending.round_id,
         pass_id: pending.pass_id,
         restored,
-    })
+    }))
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -1269,7 +1285,7 @@ fn undo_run(
     before_commit: impl FnOnce(),
 ) -> Result<RecheckUndo, String> {
     let _turn = vault.wait_turn();
-    if let Some(hold) = commit_place(&vault.repo_root).hold {
+    if let Some(hold) = commit_place(&vault.repo_root)?.hold {
         return Ok(RecheckUndo {
             outcome: "refused",
             detail: Some(hold_detail(&hold)),
@@ -1313,7 +1329,7 @@ fn undo_run(
         };
         let unchanged_since = vault.committed("HEAD", &repo_path).as_deref()
             == Some(at_run.as_str())
-            && vault.clean_at_head(&repo_path);
+            && vault.clean_at_head(&repo_path).unwrap_or(false);
         if !unchanged_since || at_run == before_run {
             result.skipped.push(path);
             continue;

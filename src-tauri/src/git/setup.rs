@@ -43,7 +43,7 @@ pub fn git_init(vault_path: String) -> Result<GitInitResult, String> {
                 initialized: false,
                 reason: Some("already".into()),
                 repo_root: root.to_string_lossy().into_owned(),
-                branch: get_current_branch(&root),
+                branch: get_current_branch(&root)?,
                 changed_count: changed,
             });
         }
@@ -70,7 +70,7 @@ pub(super) fn init_repository(folder: &Path, vault_dir: &Path) -> Result<GitInit
         initialized: true,
         reason: None,
         repo_root: root.to_string_lossy().into_owned(),
-        branch: get_current_branch(&root),
+        branch: get_current_branch(&root)?,
         changed_count: changed,
     })
 }

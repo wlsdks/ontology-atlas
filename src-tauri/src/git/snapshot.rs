@@ -65,10 +65,10 @@ pub fn git_push_only(
         let vault_dir = validate_vault_dir(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
-        if is_head_detached(&repo_root)
-            || get_current_branch(&repo_root).as_deref() != Some(expected_branch.as_str())
-            || get_head_hash(&repo_root).as_deref() != Some(expected_head.as_str())
-            || get_upstream_ref(&repo_root) != expected_upstream
+        if is_head_detached(&repo_root)?
+            || get_current_branch(&repo_root)?.as_deref() != Some(expected_branch.as_str())
+            || get_head_hash(&repo_root)?.as_deref() != Some(expected_head.as_str())
+            || get_upstream_ref(&repo_root)? != expected_upstream
         {
             return Err(coded("push-state-changed", ""));
         }
@@ -125,7 +125,7 @@ fn push_destination(
         }
         return Ok((remote, target));
     }
-    if !set_upstream || get_remote_url(repo_root, "origin").is_none() {
+    if !set_upstream || get_remote_url(repo_root, "origin")?.is_none() {
         return Err(coded("push-no-upstream", ""));
     }
     // Settings without a tracking ref: another destination that was not fetched is not replaced.
@@ -328,7 +328,7 @@ pub fn git_snapshot(
         let full_message =
             build_commit_message(&subject, &auto_summary, &changes, custom.is_some());
 
-        let full_rows = get_full_porcelain_status(&repo_root);
+        let full_rows = get_full_porcelain_status(&repo_root)?;
         let staged_outside = find_staged_outside_vault(&full_rows, &pathspec);
 
         // Only untracked files inside the vault are added; tracked changes go through the
@@ -358,7 +358,8 @@ pub fn git_snapshot(
             return Err(classified_error_string(&info));
         }
 
-        let commit_hash = get_head_hash(&repo_root);
+        // The commit is made, so an answer that does not come hides only its name.
+        let commit_hash = get_head_hash(&repo_root).ok().flatten();
 
         let counts = count_by_status(&changes);
 
@@ -383,6 +384,38 @@ pub fn git_snapshot(
     })
 }
 
+/// What a push after a commit is about.
+struct Sender {
+    upstream: Option<String>,
+    detached: bool,
+    has_origin: bool,
+    branch: Option<String>,
+    /// The named branch's own commit, not HEAD's, which a switch in between would move.
+    head: Option<String>,
+}
+
+impl Sender {
+    fn read(repo_root: &Path) -> Result<Self, String> {
+        let detached = is_head_detached(repo_root)?;
+        let branch = get_current_branch(repo_root)?.filter(|_| !detached);
+        let head = match branch.as_deref() {
+            Some(name) => {
+                let tip = format!("refs/heads/{name}^{{commit}}");
+                let out = run_git(repo_root, &["rev-parse", "--verify", "-q", &tip])?;
+                out.success.then(|| out.stdout.trim().to_string())
+            }
+            None => None,
+        };
+        Ok(Self {
+            upstream: get_upstream_ref(repo_root)?,
+            detached,
+            has_origin: get_remote_url(repo_root, "origin")?.is_some(),
+            branch,
+            head,
+        })
+    }
+}
+
 /// The commit already exists, so a push failure returns guidance, not `Err`.
 /// Without `set_upstream`, `origin` or a branch, nothing is sent.
 fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
@@ -392,24 +425,25 @@ fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
         message: Some(message),
         guidance,
     };
-    let upstream = get_upstream_ref(repo_root);
+    let Sender {
+        upstream,
+        detached,
+        has_origin,
+        branch,
+        head,
+    } = match Sender::read(repo_root) {
+        Ok(sender) => sender,
+        Err(unanswered) => return failed(unanswered, None),
+    };
     let first_send = upstream.is_none();
-    let detached = is_head_detached(repo_root);
-    if detached && set_upstream && get_remote_url(repo_root, "origin").is_some() {
+    if detached && set_upstream && has_origin {
         // A detached HEAD has no branch name to send under.
         return failed(
             coded("push-detached-head", ""),
             Some("git switch <branch>".to_string()),
         );
     }
-    let branch = get_current_branch(repo_root).filter(|_| !detached);
-    // The commit is the named branch's own, not HEAD's, which a switch in between would move.
-    let own = branch.as_deref().and_then(|name| {
-        let tip = format!("refs/heads/{name}^{{commit}}");
-        let out = run_git(repo_root, &["rev-parse", "--verify", "-q", &tip]).ok()?;
-        out.success.then(|| out.stdout.trim().to_string())
-    });
-    let (Some(branch), Some(head)) = (branch, own) else {
+    let (Some(branch), Some(head)) = (branch, head) else {
         return failed(
             coded("push-no-upstream", ""),
             Some("git push -u origin <branch>".to_string()),
@@ -426,7 +460,7 @@ fn run_push(repo_root: &Path, set_upstream: bool) -> PushOutcome {
             let tracked = !first_send || track_destination(repo_root, &branch, &remote, &target);
             PushOutcome {
                 pushed: true,
-                remote_url: get_remote_url(repo_root, &remote),
+                remote_url: get_remote_url(repo_root, &remote).ok().flatten(),
                 message: (!tracked).then(|| coded("push-tracking-not-set", "")),
                 guidance: None,
             }

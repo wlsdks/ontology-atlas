@@ -9,7 +9,7 @@ use workaround_count::WorkaroundFinding;
 use workaround_count::classify::is_counted_file;
 
 use super::Classify;
-use super::ground::git;
+use super::ground::{git, run};
 use crate::git::LocalRun;
 
 /// A file larger than this is not read: no source file a person keeps is this large.
@@ -69,17 +69,18 @@ pub(super) fn changed_files(
     Ok(files)
 }
 
-/// The text of `path` in `commit`, unless it is too large or not text.
-fn text_at(repo_root: &Path, commit: &str, path: &str) -> Option<String> {
-    let bytes = git(
+/// The text of `path` in `commit`; `None` when it is too large, not text or not in it. A Git that
+/// did not answer is an error: a file nobody read holds an unknown number of workarounds, not none.
+fn text_at(repo_root: &Path, commit: &str, path: &str) -> Result<Option<String>, String> {
+    let output = run(
         repo_root,
         LocalRun::Read,
         &["cat-file", "blob", &format!("{commit}:{path}")],
-    )
-    .ok()?;
-    (bytes.len() <= LARGEST_FILE)
-        .then(|| String::from_utf8(bytes).ok())
-        .flatten()
+    )?;
+    let is_read = output.success() && output.stdout.len() <= LARGEST_FILE;
+    Ok(is_read
+        .then(|| String::from_utf8(output.stdout).ok())
+        .flatten())
 }
 
 /// The workarounds of the counted ordinary files among `changed`, at `base_commit` and at `tip`.
@@ -89,27 +90,23 @@ pub(super) fn recount(
     tip: &str,
     changed: &[Changed],
     classify: Classify<'_>,
-) -> (Vec<WorkaroundFinding>, Vec<WorkaroundFinding>) {
+) -> Result<(Vec<WorkaroundFinding>, Vec<WorkaroundFinding>), String> {
     let mut before = Vec::new();
     let mut after = Vec::new();
     for file in changed.iter().filter(|file| is_counted_file(&file.path)) {
         let path = file.path.as_str();
-        if let Some(text) = file
-            .regular_before
-            .then(|| text_at(repo_root, base_commit, path))
-            .flatten()
+        if file.regular_before
+            && let Some(text) = text_at(repo_root, base_commit, path)?
         {
             before.extend(classify(path, &text));
         }
-        if let Some(text) = file
-            .regular_after
-            .then(|| text_at(repo_root, tip, path))
-            .flatten()
+        if file.regular_after
+            && let Some(text) = text_at(repo_root, tip, path)?
         {
             after.extend(classify(path, &text));
         }
     }
-    (before, after)
+    Ok((before, after))
 }
 
 /// Writes each check file as `tip` holds it into the base worktree, through Git, which writes no

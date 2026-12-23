@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, subcommand_of};
 use crate::environment::{git_env, show_nesting};
+use crate::repository::READ_TIMEOUT;
 use crate::stopped_by_filter::checked_output;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
@@ -40,8 +41,8 @@ pub struct GitInvocation<'a> {
     /// Per stream: output past this many bytes ends the run with
     /// [`GitRunError::OutputTooLarge`].
     pub max_output: usize,
-    /// A run past this is killed and ends with [`GitRunError::TimedOut`]. `None` waits.
-    pub timeout: Option<Duration>,
+    /// A run past this is killed and ends with [`GitRunError::TimedOut`].
+    pub timeout: Duration,
     /// Asked before `git` starts and while it runs: once it says yes, the run is killed and ends
     /// with [`GitRunError::Stopped`].
     pub stop: Option<&'a dyn Fn() -> bool>,
@@ -70,7 +71,7 @@ impl<'a> GitInvocation<'a> {
             args,
             network: false,
             max_output: 4 * 1024 * 1024,
-            timeout: None,
+            timeout: READ_TIMEOUT,
             stop: None,
             stdin: None,
             index_file: None,
@@ -304,7 +305,7 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         .take()
         .map(|pipe| StreamReader::start(pipe, limit));
 
-    let deadline = invocation.timeout.map(|timeout| Instant::now() + timeout);
+    let deadline = Instant::now() + invocation.timeout;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -314,9 +315,7 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         let ended = if stopped() {
             Some(GitRunError::Stopped)
         } else {
-            deadline
-                .is_some_and(|moment| Instant::now() >= moment)
-                .then_some(GitRunError::TimedOut)
+            (Instant::now() >= deadline).then_some(GitRunError::TimedOut)
         };
         if let Some(ended) = ended {
             // Off Unix git has no group of its own: what holds its tree there is the spawn hook's.

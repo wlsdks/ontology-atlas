@@ -200,7 +200,7 @@ pub fn git_document_diff(
             if let Some(previous) = previous_rel.as_deref() {
                 staged.push(previous);
             }
-            run_git(&repo_root, &staged).map_or_default(|o| o.stdout)
+            run_git(&repo_root, &staged)?.stdout
         };
         // A pure rename has no content lines, so the document itself is returned under a
         // header that already says the name changed.
@@ -446,7 +446,7 @@ pub fn git_restore_file(
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
         // A bisect holds no side to lose: it only checks out commits.
-        if let Some(operation) = operation_in_progress(&repo_root)
+        if let Some(operation) = operation_in_progress(&repo_root)?
             && operation != "bisect"
         {
             return Err(coded("restore-during-operation", operation));

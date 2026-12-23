@@ -23,7 +23,7 @@ fn hardened(cwd: &Path, args: &[&str]) -> Result<GitOutput, GitRunError> {
     let owned: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(cwd, &owned);
     invocation.environment = Some(isolated_environment());
-    invocation.timeout = Some(Duration::from_secs(20));
+    invocation.timeout = Duration::from_secs(20);
     run_git(invocation)
 }
 
