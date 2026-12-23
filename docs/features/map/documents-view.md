@@ -26,8 +26,9 @@ No node click opens it: the map's compact panel stays the first read.
 The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
 `domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
 architecture-profile metadata do not make an ordinary file an ontology node. A file whose
-frontmatter never closes stays in the list and the search too, because no kind of it could be
-read. Its tree, search,
+frontmatter never closes, or whose `kind` is empty or not one of the known ones, stays in the
+list and the search too, outside `wiki/`, `organization/` and `deliverables/`: the app could not
+read which kind was meant. Its tree, search,
 counts, pinned and recent lists, restored tabs, palette, and defaults all use that same fixed
 scope; the generic All/Guides/Ontology chooser is absent.
 
@@ -95,6 +96,7 @@ action, and **Back to concept documents** reopens the list without that slug.
 - Wikilink autocomplete (`[[…`): top 8 matching docs, `↑↓ Tab Enter`
 - Mention list (`@…`): finds a document by its title or by its name in the screen's language; after `Esc` or a pick it stays closed until the caret leaves that word
 - Inline error red banner on save failure
+- When the saved file's kind or frontmatter cannot be read, a line above the editor says so and stays until a save mends it
 - Keyboard: `⌘S` save · `⌘B` bold · `⌘I` italic · `⌘K` insert link · `Esc` close (with discard confirm)
 - `beforeunload` blocks navigation when dirty
 

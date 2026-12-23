@@ -21,6 +21,7 @@ import { ontologyAddressForDoc } from '../lib/doc-addresses/ontology-address-for
 import { topologyAddressForDoc } from '../lib/doc-addresses/topology-address-for-doc';
 import { DocMetaBar } from './DocMetaBar';
 import { DocFrontmatterBlock } from './DocFrontmatterBlock';
+import { UnreadFrontmatterNotice } from './doc-frontmatter/UnreadFrontmatterNotice';
 
 function splitVaultSlugPath(slug: string): { dir: string; name: string } {
   const parts = slug.split('/');
@@ -240,18 +241,21 @@ export function DocsVaultDocumentPane({
             )}
           </header>
             {editing && canEditCurrent && editResolver ? (
-              <DocsVaultEditor
-                key={`edit:${vaultScope}:${selectedDoc.slug}`}
-                vaultScope={vaultScope}
-                doc={selectedDoc}
-                getDocContent={editResolver}
-                onSave={(slug, content, expectedText) =>
-                  // A refusal reaches the editor, which stays dirty and says what happened.
-                  saveDoc(slug, content, { expectedText })
-                }
-                onClose={() => setEditing(false)}
-                allDocs={manifest.docs}
-              />
+              <>
+                <UnreadFrontmatterNotice slug={selectedDoc.slug} />
+                <DocsVaultEditor
+                  key={`edit:${vaultScope}:${selectedDoc.slug}`}
+                  vaultScope={vaultScope}
+                  doc={selectedDoc}
+                  getDocContent={editResolver}
+                  onSave={(slug, content, expectedText) =>
+                    // A refusal reaches the editor, which stays dirty and says what happened.
+                    saveDoc(slug, content, { expectedText })
+                  }
+                  onClose={() => setEditing(false)}
+                  allDocs={manifest.docs}
+                />
+              </>
             ) : (
               <>
                 <DocFrontmatterBlock

@@ -289,6 +289,18 @@ fn a_file_whose_frontmatter_never_closes_is_named_and_stays_in_the_list_of_conce
 }
 
 #[test]
+fn a_kind_no_one_can_read_keeps_its_document_in_the_list_of_concepts() {
+    let folder = held(&[
+        ("capabilities/typo.md", "---\nkind: capabilty\n---\n"),
+        ("capabilities/empty.md", "---\nkind:\n---\n"),
+        ("README.md", "---\nkind: vault-readme\n---\n"),
+        ("wiki/page.md", "---\nkind: page\n---\n"),
+        ("diary.md", "---\ntitle: Monday\n---\n"),
+    ]);
+    assert!(folder.lists_as_concepts(&["capabilities/empty", "capabilities/typo"]));
+}
+
+#[test]
 fn a_page_of_repeated_fixes_is_no_fault_by_either_count() {
     let pages = [
         (

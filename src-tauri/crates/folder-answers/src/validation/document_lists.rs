@@ -8,7 +8,7 @@ use answer_format::whitespace::trim;
 use folder_views::{Collection, Document, FolderDocuments, document_address};
 use open_folder::DocumentRow;
 use serde::{Deserialize, Serialize};
-use vault_document::schema::{kind_absent_by_contract, missing_expected_fields};
+use vault_document::schema::{KNOWN_KINDS, kind_absent_by_contract, missing_expected_fields};
 
 use super::position_set::PositionSet;
 
@@ -71,9 +71,17 @@ fn listed(row: &DocumentRow) -> Document<'_, Arc<str>> {
     }
 }
 
-/// Whether the file may be a concept whose frontmatter could not be read.
+/// Whether the file may be a concept the app cannot read: its frontmatter never closes, or it states
+/// a kind that is none of the known ones.
 fn is_unread_concept(row: &DocumentRow) -> bool {
-    !kind_absent_by_contract(&row.slug) && row.frontmatter_unclosed.is_some()
+    let is_kind_unread = || {
+        row.frontmatter.get("kind").is_some_and(|kind| {
+            !kind
+                .as_text()
+                .is_some_and(|kind| KNOWN_KINDS.contains(&trim(kind)))
+        })
+    };
+    !kind_absent_by_contract(&row.slug) && (row.frontmatter_unclosed.is_some() || is_kind_unread())
 }
 
 /// O(notes).
