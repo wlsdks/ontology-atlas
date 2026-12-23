@@ -554,7 +554,7 @@ describe('FirstRunPage', () => {
 
       render(<FirstRunPage />);
 
-      await screen.findByTestId('recent-vault-list');
+      await screen.findAllByTestId('recent-vault-name');
       const titles = screen.getAllByTestId('recent-vault-name').map((name) => name.textContent);
       expect(titles).toEqual(['shop', 'blog', 'notes']);
       expect(screen.getAllByTestId('recent-vault-namesake').map((name) => name.textContent)).toEqual([' / atlas', ' / atlas']);
