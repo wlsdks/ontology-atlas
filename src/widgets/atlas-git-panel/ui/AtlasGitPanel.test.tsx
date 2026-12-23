@@ -1093,6 +1093,21 @@ describe("AtlasGitPanel single-document revert", () => {
     await waitFor(() => expect(screen.queryByTestId("atlas-git-discard")).toBeNull());
   });
 
+  it("says that a document already has the version's text, and keeps the commit open", async () => {
+    installDesktopGit({
+      diff: { count: 0, files: [], diff: "" },
+      restore: (args: Record<string, unknown>) => ({ restored: false, path: args.relativePath, source: args.source, previousStatus: null }),
+    });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    fireEvent.click(await screen.findByTestId("atlas-git-history-item"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore"));
+    fireEvent.click(await screen.findByTestId("atlas-git-restore-confirm"));
+    const notice = await screen.findByTestId("atlas-git-restore-notice");
+    expect(notice).toHaveTextContent("docs/capabilities/foo.md 문서는 이미 이 커밋 시점 내용과 같아요. 바뀐 것은 없어요.");
+    expect(notice).not.toHaveTextContent("커밋하지 않은 변경");
+    expect(screen.getByTestId("atlas-git-history-detail")).toBeInTheDocument();
+  });
+
   it("restores a document to a commit, saying the result stays uncommitted and passing the hash unchanged", async () => {
     installDesktopGit();
     renderPanel(<Panel vaultPath="/repo/vault" />);
