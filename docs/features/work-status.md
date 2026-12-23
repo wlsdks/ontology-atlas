@@ -77,9 +77,14 @@ Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
 (no hooks, no fsmonitor, no lazy fetch, no transport). Each part of a read has
 a share of its deadline and is ended there with the program it started. A fact
 it was reading shows as unknown, and the page asks for the rest within about a
-minute; what Git did answer is kept, so a slow repository gets further each time.
+minute, while what Git refuses for good is not asked for again. What Git did
+answer about a head is kept, and one it was late for has more time at the next
+ask, so a slow repository gets further each time; naming the base and the base's
+own line start again each time. New commits show though the uncommitted files are
+late, beside the files read before; a wholly late read hides the push count.
 Only when Git does not list the worktrees within 30 seconds is the repository not
-read: a board already shown stays, and a first read says it was late. A cleanup plan that cannot read the
+read: a board already shown stays with **read 5 min ago** beside its name, and a
+first read says it was late. A folder that answers again is read at once. A cleanup plan that cannot read the
 repository's branches or origin's refs lists nothing to remove. A read that
 stalls or panics holds no place against the worktree reads that follow:
 
@@ -520,7 +525,7 @@ took 1.6 s on this Mac. Spec:
 | No agent at work | `workStatus.idle.title`, how to start one and what is left behind, across the whole tab; this computer alone on Timeline and Resources |
 | No agent at work, session list off or unreadable | `workStatus.idle.offTitle` or `workStatus.idle.unreadTitle` with its press; the same lists |
 | One session | its row stands open |
-| A load sample failed | **CPU not read** in the toolbar; Resources keeps the last figures dim; Timeline breaks its line; the return is spoken |
+| A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |

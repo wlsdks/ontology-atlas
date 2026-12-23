@@ -313,15 +313,17 @@ list of Tauri commands in `src-tauri/src/lib.rs`, which answers as if nothing
 stood before it. A query is answered on the calling thread. A fetch runs on the
 blocking pool and answers `deadline-passed` at the deadline it declares, which
 covers every read under it. It names what it is about (`Fetch::subject`: for
-Running, the repository). An operation runs two at once for one subject and eight
-in all, so reads that never return cost that repository its answers, and cost the
-operation's other repositories theirs only once four hang. The second slot helps
+Running, the repository's path as asked). An operation runs two at once for one
+subject and eight in all, so reads that never return cost that name its answers,
+and cost the operation's others theirs only once four names hang; one repository
+can have three, as the chosen folder, Git's root and the open folder. The second slot helps
 only a reader with no lock of its own: while one read hangs, activity, load and
 the session list answer `null`, and the field and the file pulse wait. A reader
-gives each part a share of its deadline: a late part is unknown in that answer
-and read again at the next ask, and the whole read is late only without the part
-nobody can do without. The page keeps what it showed through a late read and asks
-again after a pause (`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
+gives each part a share of its deadline: a late part is unknown in that answer,
+which says it is not whole, and is read again after a pause. What Git refuses is
+unknown too, and nothing is asked again for it. The page keeps what it showed
+through a late read, says that it is old, and asks again after a pause
+(`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
 value alone, or the failure's code as the rejection, as a command sends them.
 The handler builds the catalogue on the first call, the first moment it holds
 the app. The root (`register_operations` in `lib.rs`) names each family, so the

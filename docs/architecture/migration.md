@@ -234,7 +234,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S05a. A fetch ends on time** |
 |---|---|
-| Does | `Fetch` declares its `DEADLINE`, its reader takes a `Budget`, and the door runs each fetch in two slots for its subject (the repository) and eight in all (`Slots`, the first part of `actor-kit`). The budget reaches every Git read of the twelve fetches, so one deadline covers all of them, and each part of a read has a share of it: a late part is unknown, the rest leaves in time and is kept. On the page a late read keeps what was shown (`late-read.ts`). A failure names its class. `Operation` gains `SUMMARY`. The app log holds one line for a read that fails at every poll, and in a development build how long each fetch took |
+| Does | `Fetch` declares its `DEADLINE`, its reader takes a `Budget`, and the door runs each fetch in two slots for its subject (the repository) and eight in all (`Slots`, the first part of `actor-kit`). The budget reaches every Git read of the twelve fetches, so one deadline covers all of them, and each part of a read has a share of it: a late part is unknown, the rest leaves in time and is kept, and the answer says whether it is `whole`. On the page a late read keeps what was shown and says it is old (`late-read.ts`). A failure names its class. `Operation` gains `SUMMARY`. The app log holds one line for a read that fails at every poll, and in a development build how long each fetch took |
 | Owns | `atlas-contract`; `act-door`; the new crate `actor-kit`; `transports/page.rs`; `work_status/operations/`; `git_read.rs` and its callers; `git/runner.rs`; `FieldPane.tsx` |
 | Needs | S04 |
 | Keeps | every answer that comes in time; the ten seconds of a Git read outside the twelve fetches |
@@ -258,7 +258,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S05c. The process table has one owner** |
 |---|---|
-| Does | the rest of `actor-kit` that a sampled source needs (a lane, an owner as a value, what it publishes) and `machine-facts`; one listing is shared by the asks of one second; the service lint file and T19 |
+| Does | the rest of `actor-kit` that a sampled source needs (a lane, an owner as a value, what it publishes) and `machine-facts`; one listing is shared by the asks of one second; the service lint file and T19. The owner starts with the person's five privacy switches unread, and reads nothing a switch covers before the page has sent the choice |
 | Owns | `actor-kit`; the new crate `machine-facts`; `agent_processes.rs`; the read, sessions and fingerprint operations; `use-monitor.ts` |
 | Needs | S05b |
 | Keeps | the same rows; an ask after a process started shows it |
@@ -642,3 +642,5 @@ pass the door (S10).
     began again from nothing. So a part has a share of the deadline, what Git answered is kept, and
     the board says whether it is whole (`whole`), on which the page asks for the rest. Slots are by
     subject, because one dead repository took both slots of every other one.
+  - S05a, after a second review: one worktree's activity has `whole` too, and answers its commits when
+    its files are late, because a push question showed the count of the last read in time.

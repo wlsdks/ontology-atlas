@@ -105,8 +105,9 @@ stays taken until the work returns. If slots were handed back at the deadline th
 untrue and threads would pile up. With both slots of a subject held, each later ask about it is told
 at its deadline, and the operation goes on answering about every other subject. A dead mount then
 costs one repository its answers and two threads: with 600 asks of a reader that never returns, two
-threads are held; without slots, all 512 of the pool were. Once four subjects hang, the eight are held
-and that operation answers nobody; the other operations go on.
+threads are held; without slots, all 512 of the pool were. Once four names hang, the eight are held
+and that operation answers nobody; the other operations go on. A subject is the text as asked, so one
+repository can be three names: the chosen folder, Git's root and the open folder.
 
 **The second slot helps only a reader with no lock of its own.** Activity, load and the session list
 read one at a time across the app and answer `null` while one of theirs hangs, whatever its
@@ -115,20 +116,27 @@ ask holds the second slot too. The owners of S05c and S05d replace these locks.
 
 **A late part is unknown, and the rest leaves in time.** A reader gives each part a share of its
 budget (`Budget::share`), less than what is left, so its answer is out before the door's deadline.
-What was answered is kept and the next ask reads only the rest. The whole read is late only when the
-part nobody can do without is late:
+What was answered is kept and the next ask reads only the rest. An answer says whether it is `whole`:
+`false` while a part is late. The board without its late part stands for a minute like any other, so
+every reader of it asks Git once. The whole read is late only when nothing useful was read:
 
 | Fetch | Late as a whole without | Unknown on its own |
 |---|---|---|
 | `work_status_read` | the list of worktrees | the base, a head's last commit, its commits beyond the base, the base's own line |
-| `work_status_activity` | the uncommitted files | the subjects, behind, unpushed, the committed files |
+| `work_status_activity` | any answer at all | the uncommitted files, the subjects, behind, unpushed, the committed files |
 | `work_status_field` and its lights | the names of at least one worktree | the names of any other, which is left out by name |
 | `work_status_file_pulse` | nothing: the counts are in memory | a change Git gave no verdict on, which waits; the longest wait goes first |
 | `work_status_agent_sessions` | nothing: it keeps the rows of its last list | the list, which has ten seconds of its own |
 
+**Late, refused and unknown are three things.** Late says nothing about the repository, and is asked for
+again. A config read that did not end is late, whatever limit ended it. Refused is Git's answer: the
+part is unknown and `whole` stays `true`. A branch with no history in common with the base is one.
+
 **On the page** a late read says nothing, so what was shown stays, and the read is asked for again after
-a pause counted from its end (`late-read.ts`). It never becomes an empty answer or a folder that was not
-allowed.
+a pause counted from its end (`late-read.ts`), or at once when a folder that did not answer is back. It
+never becomes an empty answer or a folder that was not allowed. What stays says that it is old: the board
+its age, Resources dimmed figures and no Stop, For you the sentence that sessions were not read. A push
+question shows no count from before a late read.
 
 ## 3. Why
 

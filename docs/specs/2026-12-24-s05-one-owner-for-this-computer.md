@@ -75,12 +75,12 @@ impl MachineFacts { pub async fn processes(&self, limit) -> Known<Arc<ProcessTab
 |---|---|---|
 | `work_status_read` | 30 s | `git_read(cwd, args, budget)` at 8 call sites; processes from the owner (part 3) |
 | `work_status_activity` | 15 s | 5 Git reads of up to 10 s each today, so up to 50 s |
-| `work_status_field` | 15 s | pass the budget to the tracked-file lists |
+| `work_status_field`, `field_lights` | 15 s | pass the budget to the tracked-file lists, which either of the two may be the one to read |
 | `work_status_agent_sessions` | 15 s | its own 10 s stays; processes from the owner |
 | `work_status_file_pulse` | 15 s | pass the budget to `git_check` |
 | `work_status_fingerprint` | 5 s | processes from the owner |
 | `work_status_load` | 5 s | the join of decision 1 (part 4) |
-| `activity_stamps`, `step_trail`, `field_lights`, `field_names` | 5 s | nothing |
+| `activity_stamps`, `step_trail`, `field_names` | 5 s | nothing |
 | `command_line` | 5 s | nothing; it stays a fetch because a command may be 256 KiB and a query runs on the main thread |
 
 The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catch, and a refusal emptied the board, blamed Claude Code, dropped the steps, or was asked again without a pause. S05a gives every read one rule (`src/shared/lib/work-status/late-read.ts`): what was shown stays, and the read is asked for again after a pause counted from its end.
@@ -96,6 +96,10 @@ The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catc
 | **Wire rules** (with S28, whose types are the first new ones) | the generator test | 20 rules: R-SER, R-VAL-1 to 4, R-NAME-9 and 12, R-TEST-3, R-PAGE-3, R-ERR-3, R15 | nothing | tests only |
 
 - **A trap in S05c.** `platformOf` (`use-monitor.ts:69`) reads any unknown process answer as Windows. It must test `why === 'no-source'`, or a slow Mac is called Windows. `Why` gains reasons, each with a sentence in both languages.
+- **Switches in S05c.** Five privacy switches start on until the page sends the person's choice: the list and
+  its names (`agent_sessions.rs`, `off` and `names_off`), the steps (`agent_sessions/session_files.rs`,
+  `steps_off`), the file pulse (`file_pulse.rs`, `off`) and load (`load.rs`, `off`). The owner must start
+  with them unread, a third state, and read nothing before the choice arrives.
 - **Stays until later.** `RECENT`, and `lease.rs` for its three other users, until S09. Names, masking and stop offers stay in the app crate until S07 and S11. The stop and Cleanup keep their own fresh listing: that is verification, not a second owner.
 - **Rules by part.** a: C4, C5, I10, R-ERR-2, 6. b: R-LIFE-6, R-STATE-6, R-TEST-5, R-NAME-1, R-LINT-1, R4. c: R-FACT-1 to 3, R-PROC-1, I1, I17, C1, R-LINT-5, 6, R-NAME-10, 18, 19, T19, R-TEST-1, 4, 6, R-ERR-8, 10, R-EVT-3, R-PERS-6, R-OBS-2, 6, R8.
 - **Rules that move.** C2, I16, R-EVT-1, R-EVT-5, R-PROC-2 to the first slice with an inbox (S09 or S10); C6, R-LIFE-1, 2 to S10; R-LIFE-7 to S28; I7 to S06, whose lease is the first reader of a topic; T8, Q44, R-OBS-5 to S08; R-TEST-2 to S19.
@@ -145,3 +149,15 @@ The page did not handle a late read. `DotName` (`FieldPane.tsx:279`) had no catc
   - The page keeps what it showed through a late read. This file said the page handled a refused call;
     with a worktree that was always late it asked 38 times in ten minutes, and now 8. `command_line` has
     5 s, as one second included the wait for a slot.
+- 2026-12-24, after a second look at S05a: late, refused and unknown were still mixed in five places.
+  - The uncommitted files are no longer the part an activity read cannot do without. A late `git status`
+    ended the answer before Git was asked about commits, so a push question could say 2 while Allow
+    pushed 3. The commits are now read, the page keeps the files it held, and a wholly late read hides
+    the push count.
+  - `WorktreeActivity` has `whole`. The page had taken every `null` for late: three idle worktrees on
+    branches with no history in common with the base were read 30 times in ten minutes, now 3 times.
+  - A config read that did not end was called refused, which put out lit files; it is late.
+  - The board without a late part is kept for its minute, naming the base has 10 s, and a head Git was
+    late for may take all that is left at the next ask. The lights have 15 s, as they can be the first
+    to list a worktree's files.
+  - What the page holds and is old says so, and a folder that is back is read at once.
