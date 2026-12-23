@@ -360,7 +360,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
       // With nothing left to push on the branch that holds it the bar, or a pull and a push, sent it too.
       isPushed={made.push.state === "done" || (standing === "here" && status.upstream !== null && status.ahead === 0)}
       standing={standing}
-      needsPull={isRemoteAhead}
+      needsPull={isRemoteAhead || (status.behind ?? 0) > 0}
       onPull={onPull}
       onOpen={() => setOpened({ hash: made.answer.hash, changedMeanwhile: made.answer.alsoHeld.map((file) => file.path) })}
       // Refused once, a pull may lie on top by now; one held back sends exactly the commit it names.

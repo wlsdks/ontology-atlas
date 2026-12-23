@@ -339,6 +339,29 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
 const onRelease = { branch: "release", upstream: "origin/release", headHash: "a".repeat(40), aheadHashes: ["a".repeat(40)], ahead: 1, behind: 0 };
 const pushesTo = async (page: Page) => (await repositoryCalls(page, "git_push_only")).map((asked) => [asked.expectedBranch, asked.expectedHead]);
 
+test("a commit whose push was refused still asks for a pull after a fetch brought what it lacks", async ({ page }) => {
+  await openForm(
+    page,
+    { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: changesWith([rows[1]!], { branch: "main", head: HASH }) }] },
+    {
+      git: {
+        push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward", guidance: "git pull" } },
+        fetch: { answer: { ok: true, upstream: "origin/main", ahead: 1, behind: 1, summary: null } },
+      },
+    },
+  );
+  await title(page).fill("fix(shop): count refunds");
+  await alsoPush(page).check();
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
+  await statusNow(page, { behind: 1 });
+  await page.getByTestId("git-bar").getByRole("button", { name: "Fetch" }).click();
+  await expect(page.getByTestId("git-bar-told")).toContainText("Fetched");
+  await expect(said.getByRole("button", { name: "Pull" })).toBeVisible();
+  await expect(said.getByRole("button", { name: "Push" })).toHaveCount(0);
+});
+
 test("a commit whose push failed is sent only from its own branch", async ({ page }) => {
   const after = changesWith([rows[2]!], { branch: "main", head: HASH });
   await openForm(
