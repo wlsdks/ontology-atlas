@@ -105,7 +105,7 @@ finding, never a reason to judge code by eye.
 - `reversibility` — a person can select, inspect, correct, confirm, and reverse
   by keyboard, with focus visible and returned; every ability has a visible
   path, not only a drag, context menu, or shortcut.
-- `motion` — a real macOS screen recording through `/ui-proof` and the
+- `motion` — a real recording through `/ui-proof` and the
   reduced-motion equivalent; static frames do not prove motion. The protagonist
   moves in the first frame and same-input stages start within 120ms.
 - `map-marks` — each topology mark encodes one typed fact; contrast of changed
