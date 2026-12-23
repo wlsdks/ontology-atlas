@@ -954,7 +954,7 @@ describe('the clock, the lock and the folder', () => {
     expect(result.current.unrecorded.get('c')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
   });
 
-  it('refuses every write an ontology review asks for and names each in the ledger', async () => {
+  it('names each write an ontology review was refused in the ledger, and lets it read', async () => {
     const reviewRound = at('review', { nextDueAt: '2099-01-01T00:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [reviewRound] }));
     h.runtimes = [READY_CLAUDE];
