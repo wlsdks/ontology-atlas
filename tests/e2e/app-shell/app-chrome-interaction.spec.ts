@@ -325,7 +325,7 @@ test.describe('settings', () => {
     await installDesktopRailRuntime(page);
     await mountDesktopVault(page, 'en');
     const sheet = page.getByTestId('app-settings-popover');
-    const korean = page.getByRole('radio', { name: /^ko/i });
+    const korean = page.getByRole('radio', { name: LOCALE_OWN_NAME.ko, exact: true });
     await expect(async () => {
       if (!(await sheet.isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').click();
       await expect(korean).toBeVisible({ timeout: 2_000 });
