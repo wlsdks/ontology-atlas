@@ -955,10 +955,6 @@
     "deleteNamed": "Delete {name}"
   },
   "rounds": {
-    "kind": {
-      "consistency": "Source consistency",
-      "service": "Documents from a service"
-    },
     "cadence": {
       "dailyChip": "Daily",
       "weekdaysChip": "Weekdays",
@@ -985,7 +981,7 @@
       "noAgentTurn": "no agent run",
       "manual": "run manually",
       "catchUp": "missed run made up",
-      "wrote": "wrote",
+      "wrote": "Sources brought in",
       "refused": "blocked",
       "called": "called",
       "asleep": "Off",
@@ -1017,15 +1013,28 @@
       "columnTime": "Time",
       "columnRound": "Check",
       "columnOutcome": "Outcome",
-      "includeSleep": "Include off periods ({count})"
+      "includeSleep": "Include off periods ({count})",
+      "saved": "first run after saving",
+      "openSource": "Open {source} in Sources",
+      "changedOne": "<source>{name}</source> changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedMany": "{sources, number} sources changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedUnnamed": "A source changed, so {count, plural, one {# page needs} other {# pages need}} another look",
+      "changedOneWritten": "<source>{name}</source> changed",
+      "changedManyWritten": "{sources, number} sources changed",
+      "moreSources": "{count, plural, one {Show # more changed source} other {Show # more changed sources}}",
+      "rewritten": "Pages written again",
+      "writeAgain": "Write again in Wiki",
+      "nothingToCheck": "There was no wiki page to check",
+      "changedOneShort": "{count, plural, one {# page} other {# pages}} · {name} changed",
+      "changedManyShort": "{count, plural, one {# page} other {# pages}} · {sources, number} sources changed"
     },
     "sheet": {
       "query": "What to look for",
       "costNone": "No agent run.",
       "costPerPass": "One agent run each time · about {count, number} a day at this cadence.",
       "costOnStale": "The agent runs only when a run finds something stale.",
-      "placeOwn": "the documents I wrote",
-      "placeOwnDetail": "files under sources/ that no service sent",
+      "placeOwn": "Sources I added",
+      "placeOwnDetail": "leaves out what a service sent",
       "chooseFolders": "Choose folders",
       "noFolders": "This folder has no subfolders yet, so the check covers all of it.",
       "addNoConnector": "No service is connected to this folder yet. Connect one in Agent setup.",
@@ -1041,10 +1050,11 @@
       "queryPlaceholderNotion": "pages in this database changed recently",
       "queryPlaceholderConfluence": "pages changed in the last day in space ENG",
       "queryPlaceholderJira": "issues closed on this board this week",
-      "queryPlaceholderGeneric": "documents changed recently"
-    },
-    "name": {
-      "consistency": "Source consistency"
+      "queryPlaceholderGeneric": "documents changed recently",
+      "placeWiki": "Wiki pages",
+      "placeAnswers": "Saved answers",
+      "placeSources": "Sources",
+      "placeAnswersNote": "Saved answers are reviewed in the Wiki; a run checks nothing here"
     },
     "picker": {
       "unitMinutes": "Minutes",

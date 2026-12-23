@@ -77,6 +77,17 @@ describe('round ledger', () => {
     expect(parseRoundLedger(text).map((entry) => entry.id)).toEqual(['a', 'b']);
   });
 
+  it('keeps which source changed under which pages, reads a run recorded without it, and knows the first run after saving', () => {
+    const changedSources = [{ path: 'sources/terms.md', pages: ['wiki/refunds'] }];
+    const text = [
+      JSON.stringify(pass({ id: 'old', stale: ['wiki/refunds'] })),
+      JSON.stringify({ ...pass({ id: 'new', stale: ['wiki/refunds'], trigger: 'saved' }), changedSources: [...changedSources, { pages: [] }] }),
+    ].join('\n');
+    const [old, recent] = parseRoundLedger(text);
+    expect(old).not.toHaveProperty('changedSources');
+    expect(recent).toMatchObject({ changedSources, trigger: 'saved' });
+  });
+
   it('an asleep gap belongs to no round', () => {
     const entry = parseRoundPassEntry(
       JSON.stringify({

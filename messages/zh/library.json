@@ -955,10 +955,6 @@
     "deleteNamed": "删除 {name}"
   },
   "rounds": {
-    "kind": {
-      "consistency": "来源一致性检查",
-      "service": "来自服务的文档"
-    },
     "cadence": {
       "dailyChip": "每天",
       "weekdaysChip": "工作日",
@@ -985,7 +981,7 @@
       "noAgentTurn": "无智能体运行",
       "manual": "手动运行",
       "catchUp": "补上错过的运行",
-      "wrote": "写入",
+      "wrote": "导入的来源",
       "refused": "已拦截",
       "called": "调用",
       "asleep": "已关闭",
@@ -1017,15 +1013,28 @@
       "columnTime": "时间",
       "columnRound": "检查",
       "columnOutcome": "结果",
-      "includeSleep": "显示关闭时段（{count} 条）"
+      "includeSleep": "显示关闭时段（{count} 条）",
+      "saved": "保存后的首次运行",
+      "openSource": "打开来源“{source}”",
+      "changedOne": "来源 <source>{name}</source> 有变化，{count, number} 个页面需要重新查看",
+      "changedMany": "{sources, number} 份来源有变化，{count, number} 个页面需要重新查看",
+      "changedUnnamed": "来源有变化，{count, number} 个页面需要重新查看",
+      "changedOneWritten": "来源 <source>{name}</source> 有变化",
+      "changedManyWritten": "{sources, number} 份来源有变化",
+      "moreSources": "再显示 {count, number} 份有变化的来源",
+      "rewritten": "重新写过的页面",
+      "writeAgain": "在 Wiki 中重新写",
+      "nothingToCheck": "没有可检查的 Wiki 页面",
+      "changedOneShort": "{count, number} 个页面 · {name} 有变化",
+      "changedManyShort": "{count, number} 个页面 · {sources, number} 份来源有变化"
     },
     "sheet": {
       "query": "查找什么",
       "costNone": "无智能体运行。",
       "costPerPass": "每次运行智能体 1 次 · 按此频率每天约 {count, number} 次。",
       "costOnStale": "仅在需要修正草稿时运行一次智能体。",
-      "placeOwn": "我自己写的文档",
-      "placeOwnDetail": "sources/ 下不是由服务发来的文件",
+      "placeOwn": "我添加的来源",
+      "placeOwnDetail": "不含从服务导入的来源",
       "chooseFolders": "选择文件夹",
       "noFolders": "此文件夹还没有子文件夹，所以检查整个文件夹。",
       "addNoConnector": "此文件夹还没有连接任何服务。可在智能体设置连接。",
@@ -1041,10 +1050,11 @@
       "queryPlaceholderNotion": "此数据库中最近有变更的页面",
       "queryPlaceholderConfluence": "ENG 空间中最近一天有变更的页面",
       "queryPlaceholderJira": "本周在此看板关闭的问题",
-      "queryPlaceholderGeneric": "最近有变更的文档"
-    },
-    "name": {
-      "consistency": "来源一致性检查"
+      "queryPlaceholderGeneric": "最近有变更的文档",
+      "placeWiki": "Wiki 页面",
+      "placeAnswers": "已保存的回答",
+      "placeSources": "来源",
+      "placeAnswersNote": "已保存的回答在 Wiki 中单独审阅，这里不检查"
     },
     "picker": {
       "unitMinutes": "分钟",

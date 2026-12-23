@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RoundRecord, RoundUndone } from "@/entities/library-round";
 
-import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, type PassEntryStart } from "./round-pass-entry";
+import { buildFailedPassEntry, buildFinishedPassEntry, buildRevisedPagesLogLine, changedSourcesOf, type PassEntryStart } from "./round-pass-entry";
 
 const start: PassEntryStart = {
   v: 1,
@@ -41,6 +41,19 @@ describe("buildFinishedPassEntry", () => {
   it("records the pages written and counts the pass as redrafted", () => {
     const entry = finished();
     expect(entry).toMatchObject({ outcome: "redrafted", checked: 4, stale: ["wiki/a"], written: ["wiki/a.md"], endedAt: endedAt.toISOString() });
+  });
+
+  it("names each changed source with the pages resting on it, and only when the check found one", () => {
+    const changedSources = changedSourcesOf(["sources/a.md", "sources/b.md"], [
+      { path: "sources/b.md", reviewPages: ["wiki/a", "wiki/b"] },
+      { path: "sources/a.md", reviewPages: ["wiki/a"] },
+      { path: "sources/asked-for.md", reviewPages: ["wiki/c"] },
+    ]);
+    expect(finished({ changedSources }).changedSources).toEqual([
+      { path: "sources/a.md", pages: ["wiki/a"] },
+      { path: "sources/b.md", pages: ["wiki/a", "wiki/b"] },
+    ]);
+    expect(finished({ changedSources: [] })).not.toHaveProperty("changedSources");
   });
 
   it("leaves a page the pass put back out of what it wrote and calls the pass failed", () => {

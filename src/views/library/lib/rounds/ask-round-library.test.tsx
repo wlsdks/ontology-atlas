@@ -55,6 +55,13 @@ describe('what a round asks of the open folder', () => {
     expect((await ask(['sources/plan'])).check).toMatchObject({ checked: 0, staleSources: [] });
   });
 
+  it('names of a changed source only the pages in the folder chosen', async () => {
+    const folder = await openLibraryFolder({ ...NOW, ...PAGES, 'wiki/legal/plan.md': page('plan', PLAN) });
+    const { check, sources } = await askRoundLibrary(folder.manifest, noRevision, 'en', { scope: { ...everything, paths: ['wiki/legal'] }, hashes: hashesOf(NOW) });
+    expect(check).toMatchObject({ checked: 1, stalePages: ['wiki/legal/plan'], staleSources: [PLAN] });
+    expect(sources.map((row) => row.reviewPages)).toEqual([['wiki/legal/plan']]);
+  });
+
   it('leaves out what a service sent when it watches a person’s own documents', async () => {
     const folder = await openLibraryFolder({ ...NOW, ...PAGES });
     const { check } = await askRoundLibrary(folder.manifest, noRevision, 'en', { scope: { paths: [], ownDocumentsOnly: true, fromService: [TERMS] }, hashes: hashesOf(NOW) });

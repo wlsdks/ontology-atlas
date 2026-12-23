@@ -955,10 +955,6 @@
     "deleteNamed": "{name} 삭제"
   },
   "rounds": {
-    "kind": {
-      "consistency": "자료 일치 점검",
-      "service": "서비스에서 온 문서"
-    },
     "cadence": {
       "dailyChip": "매일",
       "weekdaysChip": "평일",
@@ -985,7 +981,7 @@
       "noAgentTurn": "에이전트 실행 없음",
       "manual": "수동 실행",
       "catchUp": "놓친 실행 보충",
-      "wrote": "씀",
+      "wrote": "가져온 자료",
       "refused": "차단",
       "called": "호출",
       "asleep": "꺼짐",
@@ -1017,15 +1013,28 @@
       "columnTime": "시각",
       "columnRound": "점검",
       "columnOutcome": "결과",
-      "includeSleep": "꺼져 있던 시간도 보기 ({count})"
+      "includeSleep": "꺼져 있던 시간도 보기 ({count})",
+      "saved": "저장 후 첫 실행",
+      "openSource": "{source} 자료 열기",
+      "changedOne": "<source>{name}</source> 자료가 바뀌어 문서 {count, number}개를 다시 봐야 해요",
+      "changedMany": "자료 {sources, number}개가 바뀌어 문서 {count, number}개를 다시 봐야 해요",
+      "changedUnnamed": "자료가 바뀌어 문서 {count, number}개를 다시 봐야 해요",
+      "changedOneWritten": "<source>{name}</source> 자료가 바뀌었어요",
+      "changedManyWritten": "자료 {sources, number}개가 바뀌었어요",
+      "moreSources": "바뀐 자료 {count, number}개 더 보기",
+      "rewritten": "다시 쓴 문서",
+      "writeAgain": "위키에서 다시 쓰기",
+      "nothingToCheck": "확인할 위키 문서가 없었어요",
+      "changedOneShort": "문서 {count, number}개 · {name} 변경",
+      "changedManyShort": "문서 {count, number}개 · 자료 {sources, number}개 변경"
     },
     "sheet": {
       "query": "무엇을 찾을지",
       "costNone": "에이전트 실행 없음.",
       "costPerPass": "실행마다 에이전트 1회 · 이 주기면 하루 약 {count, number}회.",
       "costOnStale": "수정 초안이 필요할 때만 에이전트를 1회 실행해요.",
-      "placeOwn": "내가 쓴 문서",
-      "placeOwnDetail": "서비스가 보내지 않은 sources/ 아래 파일",
+      "placeOwn": "내가 넣은 자료",
+      "placeOwnDetail": "서비스에서 가져온 자료는 빼요",
       "chooseFolders": "폴더 고르기",
       "noFolders": "이 폴더에는 하위 폴더가 아직 없어서 폴더 전체를 점검해요.",
       "addNoConnector": "이 폴더에 연결한 서비스가 아직 없어요. 에이전트 설정에서 연결할 수 있어요.",
@@ -1041,10 +1050,11 @@
       "queryPlaceholderNotion": "이 데이터베이스에서 최근 바뀐 페이지",
       "queryPlaceholderConfluence": "ENG 스페이스에서 하루 안에 바뀐 페이지",
       "queryPlaceholderJira": "이 보드에서 이번 주 닫힌 이슈",
-      "queryPlaceholderGeneric": "최근 바뀐 문서"
-    },
-    "name": {
-      "consistency": "자료 일치 점검"
+      "queryPlaceholderGeneric": "최근 바뀐 문서",
+      "placeWiki": "위키 문서",
+      "placeAnswers": "저장한 답",
+      "placeSources": "자료",
+      "placeAnswersNote": "저장한 답은 위키에서 따로 리뷰하고 여기서는 확인하지 않아요"
     },
     "picker": {
       "unitMinutes": "분",

@@ -1,9 +1,8 @@
 import { useId, useState, type ReactNode } from 'react';
 import { FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import type { MapCheckRun, RoundPassEntry } from '@/entities/library-round';
-import { type RoundsRunnerValue, selectMapCheckOutcome, undoneReasonKey } from '@/features/library-rounds';
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { checkedNothing, type MapCheckRun, type RoundPassEntry } from '@/entities/library-round';
+import { type RoundsRunnerValue, runFileAddress, selectMapCheckOutcome, undoneReasonKey } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
@@ -12,7 +11,7 @@ import { Chip, CloseButton, Dialog, DialogBody } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { LANDED, useLandOnce } from '@/widgets/round-ledger';
+import { LANDED, useChangedLead, useLandOnce } from '@/widgets/round-ledger';
 import { runsNewestFirst } from '../model/run-order';
 import { automationDate } from './automation-date';
 import listStyles from './automation-list-frame.module.css';
@@ -25,6 +24,8 @@ const RUNS_PER_PAGE = 10;
 
 interface RunLead {
   text: string;
+  /** `text` for a row's one line, when it has a shorter form. */
+  short?: string;
   note: RoundPassEntry['note'] | null;
   warning: boolean;
   /** The failure's own words, for the Details under `text`; a ledger line keeps them as they were thrown. */
@@ -41,6 +42,7 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
   const t = useTranslations('automations');
   const ledgerText = useTranslations('library.rounds.ledger');
   const recheckLead = useRecheckLead();
+  const changedLead = useChangedLead();
   const failureSentence = useFailureSentence();
   return (entry) => {
     if (entry.recheck) {
@@ -57,11 +59,13 @@ export function useRunLead(): (entry: RoundPassEntry) => RunLead & { undone: str
     const failure = undone
       ?? (raw ? failureSentence(raw, t('failedError'), 'other-program').sentence : null)
       ?? (entry.outcome === 'failed' && entry.summary ? t('failedFolderNotRead') : null);
-    const own = failure ?? (entry.summary || (entry.checked > 0 ? t('checked', { count: entry.checked }) : ''));
+    const changed = entry.outcome === 'stale' ? changedLead(entry) : null;
+    const own = failure ?? changed?.sentence ?? (checkedNothing(entry) ? ledgerText('nothingToCheck') : null) ?? (entry.summary || (entry.checked > 0 ? t('checked', { count: entry.checked }) : ''));
     const noteLeads = !own && noteText !== null;
     const text = own || noteText || (entry.outcome === 'failed' ? t('failedNoResult') : t('noSummary'));
     return {
       text,
+      short: failure ? undefined : changed?.short,
       note: noteLeads ? entry.note ?? null : null,
       warning: (noteLeads && entry.note === 'no-agent') || undone !== null,
       raw,
@@ -203,8 +207,8 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck }: RunPl
         {entry.leftAsIs.map((page) => t('leftAsIs', { page })).join(' ')}
       </p> : null}
       {entry.stale.length > 0 || entry.written.length > 0 ? <dl className="mt-3 space-y-2">
-        {entry.stale.length > 0 ? <FileGroup label={t('staleLabel')} paths={entry.stale} page={() => true} /> : null}
-        {entry.written.length > 0 ? <FileGroup label={t('writtenLabel')} paths={entry.written} page={(path) => path.startsWith('wiki/')} /> : null}
+        {entry.stale.length > 0 ? <FileGroup label={t('staleLabel')} paths={entry.stale} /> : null}
+        {entry.written.length > 0 ? <FileGroup label={t('writtenLabel')} paths={entry.written} /> : null}
       </dl> : null}
       {lead.noteText && !lead.note ? <p data-run-note={entry.note} className={cn('mt-2 break-words text-body', entry.note === 'no-agent' ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{lead.noteText}</p> : null}
       {latest && entry.note === 'no-agent' ? <div className="mt-2">
@@ -241,20 +245,20 @@ function DialogHeading({ id, subtitle, onClose, children }: { id: string; subtit
   </div>;
 }
 
-function FileGroup({ label, paths, page }: { label: string; paths: readonly string[]; page: (path: string) => boolean }) {
-  const pageText = useTranslations('library.rounds.since');
+function FileGroup({ label, paths }: { label: string; paths: readonly string[] }) {
+  const pageText = useTranslations('library.rounds');
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <dt className="text-body text-[color:var(--color-text-tertiary)]">{label}</dt>
       {paths.map((path) => {
-        const slug = path.replace(/\.md$/, '');
-        const name = slug.replace(/^wiki\//, '');
+        const isSource = path.startsWith('sources/');
+        const name = isSource ? path : path.replace(/\.md$/, '').replace(/^wiki\//, '');
         return <dd key={path} className="min-w-0 max-w-full">
-          {page(path) ? <Link {...docsVaultAddress({ slug })}
-            aria-label={pageText('openPage', { page: name })}
+          <Link {...runFileAddress(path)}
+            aria-label={isSource ? pageText('ledger.openSource', { source: name }) : path.startsWith('wiki/') ? pageText('since.openPage', { page: name }) : undefined}
             className={controlClass({ shape: 'chip', size: 'lg', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', hoverBorder: 'strong', className: 'max-w-full break-all' })}>
             <FileText size={ICON_SIZE.sm} className="flex-none" aria-hidden />{name}
-          </Link> : <span className="break-all font-mono text-label text-[color:var(--color-text-secondary)]">{path}</span>}
+          </Link>
         </dd>;
       })}
     </div>

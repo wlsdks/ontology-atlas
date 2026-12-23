@@ -560,13 +560,54 @@ fn a_round_judges_the_pages_it_watches_from_its_own_hashes() {
         paths: vec!["wiki/legal".to_string()],
         ..whole.clone()
     });
-    assert_eq!((check.checked, check.stale_pages.len()), (1, 0));
+    assert_eq!(check.checked, 1);
+    assert_eq!(names(&check.stale_pages), ["wiki/legal/terms"]);
     let (check, _) = round(RoundScope {
         own_documents_only: true,
         from_service: vec!["sources/terms.md".to_string()],
         ..whole
     });
     assert_eq!(names(&check.stale_pages), ["wiki/plan"]);
+}
+
+#[test]
+fn a_round_counts_a_page_when_it_or_a_source_it_cites_is_under_a_chosen_folder() {
+    let (changed, current) = (citing("plan", ""), citing("terms", ""));
+    let folder = Opened::new(&[
+        ("sources/plan.md", "another plan"),
+        ("sources/terms.md", "terms"),
+        ("wiki/plan.md", &changed),
+        ("wiki/terms.md", &current),
+        ("wiki/answers/kept.md", &changed),
+        ("notes/day.md", "# A day\n"),
+    ]);
+    let round = |paths: &[&str]| {
+        let asked = LibraryQuestion::Round {
+            scope: Some(RoundScope {
+                paths: paths.iter().map(ToString::to_string).collect(),
+                own_documents_only: false,
+                from_service: Vec::new(),
+            }),
+            measured: folder.measured(&[]),
+            sources: Vec::new(),
+        };
+        let LibraryReply::Round { check, .. } = folder.ask(asked) else {
+            panic!("the round");
+        };
+        check.unwrap()
+    };
+    for paths in [&[][..], &["sources"], &["wiki"]] {
+        let check = round(paths);
+        assert_eq!(check.checked, 2, "{paths:?}");
+        assert_eq!(names(&check.stale_pages), ["wiki/plan"], "{paths:?}");
+        assert_eq!(names(&check.stale_sources), ["sources/plan.md"]);
+    }
+    // A saved answer is reviewed on its own, so a round never judges one.
+    for paths in [&["notes"][..], &["wiki/answers"]] {
+        let check = round(paths);
+        assert_eq!(check.checked, 0, "{paths:?}");
+        assert!(check.stale_pages.is_empty() && check.stale_sources.is_empty());
+    }
 }
 
 #[test]
