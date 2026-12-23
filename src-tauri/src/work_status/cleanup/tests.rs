@@ -9,8 +9,8 @@ use super::plan::{
     self, Census, FetchOutcome, FetchState, Guard, Holder, HolderKind, KeptReason, Plan, holders_of,
 };
 use super::{HELD, Offered, PLAN_LIFETIME, fetch_and_plan, take_plan};
-use crate::work_status::agent_processes::{AgentTool, ProcessFacts, processes_with_folders};
 use machine_calls::processes::KernelProcesses;
+use machine_facts::{AgentTool, ProcessFacts, with_folders};
 
 /// Git cannot take a Windows verbatim path as an argument.
 fn arg(path: &Path) -> String {
@@ -197,7 +197,7 @@ impl Repo {
 /// agent program; its own ancestors lose their tool, so a process the test starts reads as the
 /// person's own, as one in a terminal tab would.
 fn live_holders() -> Option<Vec<Holder>> {
-    let mut facts = processes_with_folders(&KernelProcesses).ok()?;
+    let mut facts = with_folders(&KernelProcesses).ok()?;
     let parents: std::collections::HashMap<u32, u32> =
         facts.iter().map(|fact| (fact.pid, fact.parent)).collect();
     let mut ancestors = std::collections::HashSet::new();

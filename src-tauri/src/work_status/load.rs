@@ -53,10 +53,10 @@ use programs::{OutsidePrograms, is_an_apps_own, is_macos_own, outside_programs, 
 use source::{CpuTicks, LoadSource, Pressure, Usage};
 use spent::Totals;
 
-use super::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 use super::process_signal::{StopTarget, Surroundings};
+use machine_facts::{Listing, ProcessFacts, self_and_ancestors};
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
 const SAMPLE_GAP: Duration = Duration::from_secs(4);

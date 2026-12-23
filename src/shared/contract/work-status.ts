@@ -121,6 +121,9 @@ running: Array<SubagentRun>,
  */
 unknown: number, };
 
+/**
+ * The agent program a process is.
+ */
 export type AgentTool = "claudeCode" | "codex";
 
 /**

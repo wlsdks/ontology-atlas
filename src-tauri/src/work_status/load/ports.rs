@@ -15,8 +15,8 @@ use super::folders::{FILE_NAME_MAX, FolderNames, Folders};
 use super::holder::{Holder, agent_of};
 use super::once_per_life::OncePerLife;
 use super::programs::shown_name;
-use crate::work_status::agent_processes::{ProcessFacts, self_and_ancestors};
 use crate::work_status::agent_sessions::plain_text::PlainText;
+use machine_facts::{ProcessFacts, self_and_ancestors};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

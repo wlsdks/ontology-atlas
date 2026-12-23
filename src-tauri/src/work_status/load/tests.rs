@@ -8,8 +8,8 @@ use super::source::{CpuTicks, Pressure};
 use super::{
     Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
-use crate::work_status::agent_processes::AgentTool;
 use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 /// The agent of `agent_tree`.
@@ -872,7 +872,7 @@ mod step_cpu {
     use super::super::offers::Offers;
     use super::super::{Asked, Sample, sample};
     use super::worktrees;
-    use crate::work_status::agent_processes::AgentTool;
+    use machine_facts::AgentTool;
 
     const AGENT: u32 = 20;
     const DEV_SERVER: u32 = 21;

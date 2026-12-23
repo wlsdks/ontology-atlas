@@ -24,3 +24,7 @@ pub(crate) const fn executable(_pid: u32) -> Option<PathBuf> {
 pub(crate) const fn working_folder(_pid: u32) -> Option<PathBuf> {
     None
 }
+
+pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
+    None
+}

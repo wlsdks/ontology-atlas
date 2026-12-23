@@ -6,13 +6,13 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use super::super::agent_processes::ProcessFacts;
 use super::super::git_read::read_first_line;
 use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use super::super::worktrees::{
     PorcelainEntry, admin_ids_by_worktree, is_plain_ref_name, normalize, parse_porcelain,
 };
 use crate::git::lone_local_git_read;
+use machine_facts::ProcessFacts;
 
 /// A kept row names at most this many paths; the rest are counted.
 const PATHS_SHOWN: usize = 3;

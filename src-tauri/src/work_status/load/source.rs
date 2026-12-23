@@ -9,8 +9,8 @@ use serde::Serialize;
 use super::attribute::ToolGroup;
 use machine_calls::processes::Unlisted;
 
-use crate::work_status::agent_processes::Listing;
 use crate::work_status::agent_sessions::plain_text::PlainText;
+use machine_facts::Listing;
 
 /// What one process uses now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,7 +102,7 @@ mod mac {
 
     use super::super::script_name::script_name;
     use super::{CpuTicks, LoadSource, MacMemory, PlainText, Pressure, ToolGroup, Usage};
-    use crate::work_status::agent_processes::{Listing, listed_processes};
+    use machine_facts::{Listing, listed_processes};
 
     use machine_calls::macos::host::{
         cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,

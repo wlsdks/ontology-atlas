@@ -5,10 +5,10 @@ use std::path::PathBuf;
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadSource, MacMemory, Pressure, Usage};
-use crate::work_status::agent_processes::{AgentTool, Birth, Listing, ProcessFacts};
 use crate::work_status::agent_sessions::plain_text::PlainText;
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::Unlisted;
+use machine_facts::{AgentTool, Birth, Listing, ProcessFacts};
 
 pub(crate) const MIB: u64 = 1024 * 1024;
 pub(crate) const EPOCH_SECONDS: i64 = 1_700_000_000;

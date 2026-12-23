@@ -16,6 +16,8 @@ use crate::words;
 const PORT: &str = "machine_calls";
 /// The real source in it: a module that names it lists processes.
 const SOURCE: &str = "KernelProcesses";
+/// The one owner of what runs on this computer, which lists it for all.
+const OWNER: &str = "machine_facts";
 const RAW_LISTINGS: [&str; 7] = [
     "proc_listallpids",
     "proc_listpids",
@@ -98,7 +100,7 @@ pub fn unowned_reads(modules: &[Module]) -> BTreeSet<String> {
             .texts
             .iter()
             .any(|text| text.starts_with("--porcelain"));
-        if names(SOURCE) {
+        if names(SOURCE) && crate_of(module) != Some(OWNER) {
             reads.insert(format!("process listing: {}", module.path));
         }
         if (says("status") && is_porcelain) || names(STATUS_ARGUMENTS) {
@@ -112,7 +114,11 @@ pub fn unowned_reads(modules: &[Module]) -> BTreeSet<String> {
 }
 
 fn is_the_port(module: &Module) -> bool {
-    module.path.split("::").next() == Some(PORT)
+    crate_of(module) == Some(PORT)
+}
+
+fn crate_of(module: &Module) -> Option<&str> {
+    module.path.split("::").next()
 }
 
 /// The calls whose first argument says what they do.

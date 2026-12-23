@@ -5,7 +5,8 @@ use super::claude_sessions;
 use super::pace::{CHANGE_GAP, Pace, RECORDS_GAP, RecordsPace, STEADY_GAP};
 use super::parse::{SessionState, parse_sessions, session_state};
 use super::plain_text::{CODE_POINTS_PER_CHAR, NAME_MAX_CHARS, SessionName};
-use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+use crate::work_status::agent_processes::AgentProcess;
+use machine_facts::AgentTool;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 

@@ -4,7 +4,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
-use crate::work_status::agent_processes;
+use crate::work_status::agent_processes::to_compare;
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::fingerprint::admin_fingerprint;
 use crate::work_status::running::Running;
@@ -39,13 +39,12 @@ impl Fetches<WorkStatusFingerprint> for Running {
     fn fetch(
         &self,
         input: WorkStatusFingerprintInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<String>, Halt<Infallible>> {
-        let digest = || {
-            let root = input.repository_path.granted().ok()?;
-            let processes = agent_processes::agent_processes(&self.agent_pids());
-            admin_fingerprint(&root, processes.unless_refused()?)
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
         };
-        Ok(digest())
+        let agents = to_compare(self.agents_outside(&self.agent_pids(), budget)?);
+        Ok(agents.and_then(|agents| admin_fingerprint(&root, &agents)))
     }
 }

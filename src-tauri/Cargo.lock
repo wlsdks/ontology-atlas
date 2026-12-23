@@ -3333,6 +3333,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "machine-facts"
+version = "0.1.0"
+dependencies = [
+ "actor-kit",
+ "atlas-contract",
+ "machine-calls",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "macro_rules_attribute"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4129,6 +4140,7 @@ dependencies = [
  "libc",
  "log",
  "machine-calls",
+ "machine-facts",
  "map-analysis-record",
  "map-layout",
  "map-model",

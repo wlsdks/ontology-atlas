@@ -36,13 +36,14 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 
 use super::activity::main_folder;
-use super::agent_processes::{AgentProcess, AgentTool};
+use super::agent_processes::AgentProcess;
 use super::fingerprint::common_dir;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 #[cfg(target_os = "macos")]
 use super::step_trail;
 use super::worktrees::{admin_ids_by_worktree, normalize, points_back};
+use machine_facts::AgentTool;
 use pace::{Pace, RecordsPace, SeenSession};
 use parse::{ListedSession, SessionState};
 use plain_text::SessionName;

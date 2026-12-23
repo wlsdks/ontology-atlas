@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use super::stop_log::{KEPT_LINES, StopLog};
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END, ServerStop, stop_offered};
-use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{FakeMac, MIB};
 use crate::work_status::load::source::LoadSource;
 use crate::work_status::process_signal::{SignalSender, StopTarget, Surroundings};
 use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
 const SHELL: u32 = 21;

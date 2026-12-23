@@ -93,15 +93,16 @@ impl Fetches<WorkStatusRead> for Running {
         let read = || {
             let root = input.repository_path.granted().map_err(Halt::Refused)?;
             let agents = self.agent_roots();
-            let processes = agent_processes::agent_processes(&pids_of(&agents));
-            let read = worktrees::read_repository(&root, &agents, processes.rows(), budget)?;
+            let outside = self.agents_outside(&pids_of(&agents), budget)?;
+            let (processes, processes_read) = agent_processes::on_the_board(outside);
+            let read = worktrees::read_repository(&root, &agents, &processes, budget)?;
             Ok(WorkStatusSnapshot {
                 status: SnapshotStatus::Ready,
                 root: read.root.to_string_lossy().into_owned(),
                 repository: read.repository,
                 host: read.host,
                 base_branch: read.base_branch,
-                agent_processes_read: processes.reading(),
+                agent_processes_read: processes_read,
                 load_read: load::source_reading(),
                 worktrees: read.rows,
                 whole: read.is_whole,

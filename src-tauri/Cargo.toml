@@ -55,6 +55,7 @@ members = [
   "crates/act-door",
   "crates/actor-kit",
   "crates/machine-calls",
+  "crates/machine-facts",
   "crates/test-git-settings",
 ]
 
@@ -222,6 +223,8 @@ act-door = { path = "crates/act-door" }
 atlas-contract = { path = "crates/atlas-contract" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
+# The one owner of which processes run, for everything that shows them (`src/work_status/`).
+machine-facts = { path = "crates/machine-facts" }
 # The open folder's thread pools (`open_vault/pool.rs`). Already in the graph (1.12, through
 # vault-document and candle): no new crate.
 rayon = "1"

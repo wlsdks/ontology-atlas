@@ -6,6 +6,10 @@ use std::process::Command;
 use std::{process::Stdio, time::Duration};
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
+use machine_calls::process_key::ProcessKey;
+use machine_calls::processes::{ProcessRecord, Unlisted};
+use machine_calls::scripted::{Scripted, ScriptedProcesses};
+use machine_facts::MachineFacts;
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
@@ -28,18 +32,25 @@ struct Reads {
 
 impl Reads {
     fn open() -> Self {
-        Self::reading_on(Builder::new_multi_thread())
+        Self::reading_on(Builder::new_multi_thread(), tauri::test::mock_app())
+    }
+
+    /// The processes are those `computer` tells of, not those of the computer the test runs on.
+    fn open_on(computer: ScriptedProcesses) -> Self {
+        let app = tauri::test::mock_app();
+        let runtime = tauri::async_runtime::handle();
+        app.manage(MachineFacts::of(runtime.inner(), computer));
+        Self::reading_on(Builder::new_multi_thread(), app)
     }
 
     /// No folder is granted on any thread a fetch reads on.
     fn open_with_nothing_granted() -> Self {
         let mut pool = Builder::new_multi_thread();
         pool.on_thread_start(|| std::mem::forget(EnforcedScope::granting(&[])));
-        Self::reading_on(pool)
+        Self::reading_on(pool, tauri::test::mock_app())
     }
 
-    fn reading_on(mut pool: Builder) -> Self {
-        let app = tauri::test::mock_app();
+    fn reading_on(mut pool: Builder, app: tauri::App<MockRuntime>) -> Self {
         app.manage(AcpSessions::default());
         let mut catalogue = CatalogueBuilder::default();
         register(&mut catalogue, &Running::of(app.handle()));
@@ -146,6 +157,79 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     assert_eq!(ask(&folder.path().join("gone")), unread("unreadable"));
     let plain = tempfile::tempdir().expect("a folder");
     assert_eq!(ask(plain.path()), unread("not-repository"));
+}
+
+/// Atlas and one Codex that works in `folder`.
+fn computer_with_codex_in(folder: &Path) -> ScriptedProcesses {
+    const PERSON: u32 = 501;
+    let process = |pid: u32, name: &str, folder: &Path| Scripted {
+        record: ProcessRecord {
+            key: ProcessKey::fixture(pid),
+            parent: 20,
+            uid: PERSON,
+            name: name.into(),
+        },
+        executable: Some(format!("/opt/{name}").into()),
+        working_folder: Some(folder.to_path_buf()),
+    };
+    let atlas = process(std::process::id(), "atlas", Path::new("/"));
+    ScriptedProcesses::running(PERSON, vec![atlas, process(40, "codex", folder)])
+}
+
+/// The three operations of one beat of the board, as the page sends them: together.
+#[test]
+fn a_beat_of_the_board_lists_the_processes_once_and_a_refusal_is_told_as_one() {
+    let folder = repository();
+    let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
+    let computer = computer_with_codex_in(&root);
+    let reads = Reads::open_on(computer.clone());
+    start_no_program();
+    let beat = || {
+        let asks = [
+            ("work_status_read", json!({})),
+            ("work_status_agent_sessions", json!({ "steps": false })),
+            ("work_status_fingerprint", json!({})),
+        ]
+        .map(|(name, more)| {
+            let input = about(folder.path(), &more);
+            let asked = reads.catalogue.dispatch(&MINT.caller(), name, &input);
+            let Ok(Dispatched::Pending(fetch)) = asked else {
+                panic!("{name} is a fetch");
+            };
+            reads.pool.spawn(fetch.run())
+        });
+        asks.map(|ask| {
+            let answer = reads.pool.block_on(ask).expect("the ask ran");
+            let answer = answer.expect("it is answered").into_string();
+            serde_json::from_str::<Value>(&answer).expect("JSON")
+        })
+    };
+    let [board, sessions, fingerprint] = beat();
+    assert_eq!(
+        computer.listings(),
+        1,
+        "[R-FACT-1] one board ask listed the processes more than once: ask `MachineFacts`, which \
+         hands one table to every reader"
+    );
+    let codex = &board["worktrees"][0]["agentProcesses"][0];
+    assert_eq!(
+        (&codex["pid"], &codex["tool"]),
+        (&json!(40), &json!("codex"))
+    );
+    assert!(sessions.is_object() && fingerprint.is_string());
+
+    let refusing = Reads::open_on(ScriptedProcesses::unlisted(Unlisted::Refused));
+    let ask = |name: &str, more: Value| refusing.about(folder.path(), name, &more);
+    let board = ask("work_status_read", json!({}));
+    assert_eq!(
+        board["agentProcessesRead"],
+        json!({ "kind": "unknown", "why": "refused" })
+    );
+    assert_eq!(
+        ask("work_status_agent_sessions", json!({ "steps": false })),
+        Value::Null
+    );
+    assert_eq!(ask("work_status_fingerprint", json!({})), Value::Null);
 }
 
 #[test]

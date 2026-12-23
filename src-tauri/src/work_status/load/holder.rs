@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::acp_session_of;
-use crate::work_status::agent_processes::{AgentTool, ProcessFacts, self_and_ancestors};
+use machine_facts::{AgentTool, ProcessFacts, self_and_ancestors};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Holder {

@@ -744,7 +744,8 @@ fn a_meta_that_is_a_link_is_not_followed() {
 /// worktree, so its session joins no row and none of its files is opened.
 #[test]
 fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
-    use crate::work_status::agent_processes::{AgentTool, ProcessFacts, credit_to_agents};
+    use crate::work_status::agent_processes::{credit_to_agents, table_of};
+    use machine_facts::{AgentTool, ProcessFacts};
     let plants = plant("hosted");
     let fact = |pid, parent, tool| ProcessFacts {
         pid,
@@ -756,10 +757,10 @@ fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
     };
     let atlas_agent = 900;
     let processes = credit_to_agents(
-        &[
+        &table_of([
             fact(atlas_agent, 1, None),
             fact(PID, atlas_agent, Some(AgentTool::ClaudeCode)),
-        ],
+        ]),
         &[atlas_agent],
     );
     let sessions = super::super::claude_sessions(&processes);
@@ -1248,9 +1249,10 @@ mod steps_lease {
     /// time; the steps ask after it, with no file due, still answers what was read.
     #[test]
     fn a_steps_ask_answers_the_trail_when_another_ask_read_the_files() {
-        use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+        use crate::work_status::agent_processes::AgentProcess;
         use crate::work_status::agent_sessions::{READER, ReadStatus, sessions_read};
         use crate::work_status::step_trail;
+        use machine_facts::AgentTool;
         let plants = plant("trail-starved");
         plants
             .scratch

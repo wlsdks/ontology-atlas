@@ -4,7 +4,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
 use serde::Deserialize;
 
-use crate::work_status::agent_processes;
+use crate::work_status::agent_processes::to_compare;
 use crate::work_status::agent_sessions::{SessionsRead, sessions_read};
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
@@ -46,14 +46,16 @@ impl Fetches<WorkStatusAgentSessions> for Running {
     fn fetch(
         &self,
         input: WorkStatusAgentSessionsInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<SessionsRead>, Halt<Infallible>> {
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        let agents = to_compare(self.agents_outside(&self.agent_pids(), budget)?);
         let read = || {
-            let root = input.repository_path.granted().ok()?;
-            let processes = agent_processes::agent_processes(&self.agent_pids());
             sessions_read(
                 &root,
-                processes.unless_refused()?,
+                &agents?,
                 self.data_folder.as_deref()?,
                 input.read_serial,
                 input.steps,

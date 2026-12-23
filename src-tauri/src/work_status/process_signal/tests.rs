@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use super::{SignalSender, StopTarget, Surroundings, terminate_if_unchanged};
-use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
 use crate::work_status::load::source::LoadSource;
 use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
 const ZSH: u32 = 21;
