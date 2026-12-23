@@ -11,7 +11,7 @@ use crate::work_status;
 use crate::work_status::running::Running;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// The app's invoke handler: the catalogue answers the names it holds, and `command_list` answers
 /// every other name as if nothing stood before it.

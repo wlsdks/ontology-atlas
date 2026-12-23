@@ -15,7 +15,7 @@ use crate::acp::session::AcpSessions;
 mod running_reads;
 
 /// The process has one page mint, so every transport here shares it.
-static MINT: LazyLock<Arc<PageMint>> =
+pub(crate) static MINT: LazyLock<Arc<PageMint>> =
     LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
 
 /// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
