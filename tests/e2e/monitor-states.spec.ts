@@ -255,23 +255,33 @@ test.describe("Monitor's states", () => {
 
   test("no session: how to start one and what is left behind, without the field, and this computer on its own", async ({ page }) => {
     const changed = { path: "src/export/rows.ts", changedAt: 1 };
-    const long = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2 };
-    const left = { main: { commits: [], uncommitted: 2, latestFile: changed.path, onBase: true, files: [changed, long] } };
+    const deep = { path: `src/${"nested/".repeat(20)}rows.ts`, changedAt: 2 };
+    const korean = { path: `문서/${"아주 깊은 폴더/".repeat(12)}환불 정책.md`, changedAt: 3 };
+    const longName = { path: `src/${"a-very-long-name-".repeat(12)}settings.tsx`, changedAt: 4 };
+    const left = { main: { commits: [], uncommitted: 4, latestFile: changed.path, onBase: true, files: [changed, deep, korean, longName] } };
     await openWorkStatus(page, [main], left, { width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(page.getByTestId("monitor-nobody-lead")).toContainText("No agent is working in this folder now");
     await expect(page.getByTestId("monitor-start-command")).toContainText("cd ~/repo && claude");
     await expect(page.getByTestId("monitor-file-left").filter({ hasText: changed.path })).toBeVisible();
-    // A cut path starts where a whole one does only while its box holds whole characters.
-    const over = await page.getByTestId("monitor-file-left").locator(`[title="${long.path}"]`).evaluate((box) => {
-      const ruler = document.createElement("i");
-      ruler.style.cssText = "display:block;width:100ch";
-      box.parentElement!.append(ruler);
-      const ch = ruler.getBoundingClientRect().width / 100;
-      ruler.remove();
-      return box.scrollWidth > box.clientWidth ? box.getBoundingClientRect().width % ch : Number.NaN;
+    const rowOf = ({ path }: { path: string }) => page.getByTestId("monitor-file-left").filter({ hasText: path }).evaluate((row) => {
+      const at = (id: string) => row.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      const cut = (box: Element) => box.scrollWidth > box.clientWidth;
+      const [folder, name] = [at("monitor-file-folder"), at("monitor-file-name")];
+      const end = name.lastElementChild!;
+      return {
+        startsAt: folder.getBoundingClientRect().left,
+        folderCut: cut(folder),
+        nameCut: [...name.children].some(cut),
+        kept: end.textContent,
+        endInside: end.getBoundingClientRect().right <= folder.parentElement!.getBoundingClientRect().right + 0.5,
+      };
     });
-    expect(over, "what the cut path's box holds beyond whole characters").toBeGreaterThan(0.2);
-    expect(over).toBeLessThan(1);
+    const whole = await rowOf(changed);
+    expect(whole).toMatchObject({ folderCut: false, nameCut: false });
+    for (const file of [deep, korean]) {
+      expect(await rowOf(file), file.path).toMatchObject({ startsAt: whole.startsAt, folderCut: true, nameCut: false, endInside: true });
+    }
+    expect(await rowOf(longName)).toMatchObject({ startsAt: whole.startsAt, nameCut: true, kept: "settings.tsx", endInside: true });
     await expect(page.getByTestId("field-area")).toHaveCount(0);
     expect((await bridgeCalls(page)).invoked.filter(({ command }) => command === "work_status_field")).toHaveLength(0);
     await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(A_FIGURE);

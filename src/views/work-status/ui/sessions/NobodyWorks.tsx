@@ -12,6 +12,7 @@ import { setAgentSessionsRead } from '@/shared/lib/work-status/tauri-work-status
 import { SESSIONS_ASK_MS } from '@/shared/lib/work-status/use-agent-sessions';
 import { Button, buttonVariants } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
+import { MiddleCutName } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { Link } from '@/shared/ui/routing/link';
 
 import { lastCommitOf, LEFT_ROWS, leftFilesOf, startCommand, type LeftFile, type LeftFiles } from '../../model/left-behind';
@@ -216,17 +217,18 @@ function FilesLeft({ files, monitor }: { files: LeftFiles; monitor: Monitor }) {
   );
 }
 
-/**
- * A path too long for its row gives way at its start, so the file's own name stays. Its box is a whole
- * number of characters wide: a cut path then starts where the uncut ones do, with no part of a
- * character left over before it.
- */
+/** Characters of a file name's end that a row too narrow for the name keeps. */
+const KEPT_NAME_END = 12;
+
+/** The folder gives way first, at its end, so every path starts at one line and the file's own name stays whole. */
 function FileRow({ file: { path, change } }: { file: LeftFile }) {
   const t = useTranslations('workStatus.idle');
+  const folder = path.slice(0, path.lastIndexOf('/') + 1);
   return (
     <li data-testid="monitor-file-left" data-change={change} className={cn(ROW, 'justify-between')}>
-      <span className="min-w-0 flex-1 font-mono text-[color:var(--color-text-secondary)]">
-        <span title={path} className="block w-[calc(round(down,100%,1ch)+0.5px)] truncate text-left [direction:rtl]"><bdi dir="ltr">{path}</bdi></span>
+      <span className="flex min-w-0 flex-1 font-mono text-[color:var(--color-text-secondary)]">
+        {folder ? <span title={path} className="min-w-0 truncate" data-testid="monitor-file-folder">{folder}</span> : null}
+        <MiddleCutName path={path} keepEnd={KEPT_NAME_END} testId="monitor-file-name" className="max-w-full flex-none" />
       </span>
       <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{t(change)}</span>
     </li>
