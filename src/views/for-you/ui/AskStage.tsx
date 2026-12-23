@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import type { ForYouAskRow, ForYouRow, RequestChoice } from '../model/for-you-row';
-import { FactRows, KEYED, KeyMark, PRIMARY, QUIET_BUTTON, StageAct, StageAsk, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, KeyMark, PRIMARY, QUIET_BUTTON, StageAct, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 /** The answers a request takes on this page. */
 export interface RequestAnswers {
@@ -47,7 +47,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   return (
     <StageCard
       head={
-        <StageHead glyph="agents" name={row.agent} detail={t('ask.where')}>
+        <StageHead kind="ask" name={row.agent} detail={t('ask.where')}>
           {there ? null : (
             <button
               type="button"
@@ -61,6 +61,15 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
           <StopClock since={row.since} />
         </StageHead>
       }
+      ask={t(`decide.${row.action}`)}
+      about={subject ? (
+        <StageInset label={runsIn}>
+          <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
+            {row.action === 'execute' ? <span aria-hidden className="mr-3 flex-none text-[color:var(--color-text-quaternary)]">$</span> : null}
+            <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subject}</span>
+          </p>
+        </StageInset>
+      ) : undefined}
       foot={
         there ? (
           <StageAct
@@ -78,23 +87,14 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
         )
       }
     >
-      <StageAsk>{t(`decide.${row.action}`)}</StageAsk>
-      {subject ? (
-        <StageInset className="mb-2" label={runsIn}>
-          <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
-            {row.action === 'execute' ? <span aria-hidden className="mr-3 flex-none text-[color:var(--color-text-quaternary)]">$</span> : null}
-            <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subject}</span>
-          </p>
-        </StageInset>
-      ) : null}
-      <FactRows facts={facts} wide ruled={!subject} className={subject ? undefined : 'mt-5'} />
+      {facts.length ? <FactRows facts={facts} wide /> : null}
     </StageCard>
   );
 }
 
 /**
  * Allow once and Deny, each beside what it does. While Rust still reads the command the two hold
- * their room unseen, so nothing on the card moves when they appear.
+ * their room unseen, so nothing there moves when they appear.
  */
 function Answers({ row, requests }: { row: ForYouAskRow; requests: RequestAnswers }) {
   const t = useTranslations('forYou');

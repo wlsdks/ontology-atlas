@@ -1,15 +1,14 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { controlClass } from '@/shared/ui/control-class';
-import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { AgeFigure } from '@/shared/ui/measure';
 
-import { waitAge } from '../model/for-you-row';
-import type { ROW_GLYPH } from './ForYouQueue';
+import { waitAge, type ForYouRow } from '../model/for-you-row';
+import { RowGlyph } from './row-glyph';
 
 export const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 export const SECONDARY = 'text-[color:var(--color-text-secondary)]';
@@ -49,56 +48,67 @@ export function PaneScroll({ focusable = false, className, children }: { focusab
   );
 }
 
-/** Sets its child on the sheet's centre, the free height split 2 above and 3 below. */
-export const STAGE_CENTRE = "flex flex-col items-center before:flex-[2_0_0] before:content-[''] after:flex-[3_0_0] after:content-['']";
+/** Two halves of the stage: beside each other where its pane allows, on one edge whatever they hold. */
+export const STAGE_HALVES =
+  '@min-[1101px]/for-you:grid-cols-2 @min-[1101px]/for-you:gap-x-10 @min-[1421px]/for-you:gap-x-14 @min-[2000px]/for-you:grid-cols-[33rem_minmax(0,1fr)]';
 
-/** What a toast needs under a card to stand clear of it: 16px, a two-line toast, 16px. */
-const TOAST_ROOM_PX = 94;
+/** The line between what is asked and what stands behind it. */
+export const STAGE_RULE = 'mt-6 border-t border-[color:var(--color-divider)] @min-[1101px]/for-you:mt-8';
 
-/** Whether less than a toast's room is free under the card, so a toast must stand above its foot. */
-function useCrowdsToast(ref: { current: HTMLElement | null }): boolean {
-  const [crowds, setCrowds] = useState(false);
-  useLayoutEffect(() => {
-    const card = ref.current;
-    if (!card || typeof ResizeObserver === 'undefined') return undefined;
-    const check = () => setCrowds(window.innerHeight - card.getBoundingClientRect().bottom < TOAST_ROOM_PX);
-    const observer = new ResizeObserver(check);
-    observer.observe(card);
-    if (card.parentElement) observer.observe(card.parentElement);
-    check();
-    return () => observer.disconnect();
-  }, [ref]);
-  return crowds;
-}
+/** The one inset of every item: its headline stands in one place whichever row is open. */
+const STAGE_SIDES = 'px-[var(--for-you-pad)]';
+const STAGE_BEHIND = 'pt-6 pb-10 @min-[1101px]/for-you:pt-7';
 
-interface StageFormProps {
-  head: ReactNode;
-  foot: ReactNode;
+/**
+ * One open item: who or what asks, the ask and its answer stay in view, and `behind` scrolls under
+ * the rule. In a window too short for both the whole item scrolls, so nothing is ever cut off.
+ */
+export function StageItem({ ref, testId, narrow = false, ruled = true, behind, children }: {
+  ref?: Ref<HTMLDivElement>;
+  testId: string;
+  /** A short item keeps a line length a reader can follow. */
+  narrow?: boolean;
+  /** `false` where what stands behind begins with more of the answer. */
+  ruled?: boolean;
+  behind: ReactNode;
   children: ReactNode;
-}
-
-/** A short item: one card at its own size on the sheet's centre, scrolling inside once it is taller. */
-export function StageCard({ head, foot, children }: StageFormProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const crowdsToast = useCrowdsToast(cardRef);
+}) {
+  const width = narrow ? 'max-w-[47.5rem]' : undefined;
   return (
-    <div className={cn(STAGE_CENTRE, 'min-h-0 flex-1 px-6 py-4 @min-[1101px]/for-you:px-[var(--for-you-pad)] @min-[1101px]/for-you:py-6')}>
-      <div ref={cardRef} data-testid="for-you-card" className="flex min-h-0 w-full flex-[0_1_auto] flex-col overflow-hidden rounded-panel bg-[color:var(--color-overlay-2)] @min-[1101px]/for-you:max-w-[47.5rem]">
-        <div className="flex-none px-6 pt-4.5 @min-[1101px]/for-you:px-8">{head}</div>
-        <PaneScroll focusable className="flex-[0_1_auto] px-6 pt-4.5 pb-6 @min-[1101px]/for-you:px-8">{children}</PaneScroll>
-        <div data-testid="for-you-foot" data-toast-wall={crowdsToast ? 'bottom' : undefined} className="flex-none border-t border-[color:var(--color-divider)] px-6 pt-4 pb-5 @min-[1101px]/for-you:px-8">
-          {foot}
+    <div ref={ref} data-testid={testId} className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className={cn('flex-none pt-[var(--for-you-top)]', STAGE_SIDES)}>
+        <div className={width}>
+          {children}
+          {behind && ruled ? <div className={STAGE_RULE} /> : null}
         </div>
       </div>
+      {behind ? (
+        <PaneScroll focusable className={cn('min-h-32 flex-1', STAGE_BEHIND, STAGE_SIDES)}>
+          <div className={width}>{behind}</div>
+        </PaneScroll>
+      ) : null}
     </div>
   );
 }
 
+/** An item that is no document: the ask, the exact thing it is about, both answers, then the facts. */
+export function StageCard({ head, ask, about, foot, children }: { head: ReactNode; ask: ReactNode; about?: ReactNode; foot: ReactNode; children?: ReactNode }) {
+  return (
+    <StageItem testId="for-you-card" narrow behind={children}>
+      {head}
+      <StageAsk>{ask}</StageAsk>
+      {/* However long the thing asked about, its answers stay in view under it. */}
+      {about ? <PaneScroll focusable className="mt-6 max-h-[40cqh]">{about}</PaneScroll> : null}
+      <div data-testid="for-you-foot" className="mt-6">{foot}</div>
+    </StageItem>
+  );
+}
+
 /** Who or what asks, and at the right how long it has waited or where it sits. */
-export function StageHead({ glyph, name, detail, children }: { glyph: (typeof ROW_GLYPH)[keyof typeof ROW_GLYPH]; name: ReactNode; detail?: string | null; children?: ReactNode }) {
+export function StageHead({ kind, name, detail, children }: { kind: ForYouRow['kind']; name: ReactNode; detail?: string | null; children?: ReactNode }) {
   return (
     <div data-testid="for-you-who" className={cn('flex h-5 min-w-0 items-center gap-2.5 text-body leading-body', TERTIARY)}>
-      <AtlasIcon name={glyph} className="size-5 flex-none" />
+      <RowGlyph kind={kind} />
       <span className="min-w-0 truncate">
         <b className={cn('font-[var(--font-weight-signature)]', SECONDARY)}>{name}</b>
         {detail ? <> · {detail}</> : null}
@@ -108,19 +118,23 @@ export function StageHead({ glyph, name, detail, children }: { glyph: (typeof RO
   );
 }
 
-/** The question put to the person, over the exact thing it is about. */
-export function StageAsk({ children }: { children: ReactNode }) {
+/** Past this many characters a headline steps down a size, so a long question still leaves the answer in view. */
+const HEADLINE_MAX = 90;
+
+/** What is asked of the person, in the asker's own words wherever there are any. */
+export function StageAsk({ testId = 'for-you-ask', quiet = false, children }: { testId?: string; quiet?: boolean; children: ReactNode }) {
+  const long = typeof children === 'string' && children.length > HEADLINE_MAX;
   return (
-    <h2 data-testid="for-you-ask" className={cn('text-balance break-keep text-display leading-hero font-[var(--font-weight-emphasis)]', PRIMARY)}>
+    <h2 data-testid={testId} className={cn('mt-4 text-balance break-keep font-[var(--font-weight-signature)] transition-colors duration-[var(--motion-fast)] [overflow-wrap:anywhere]', long ? 'text-display leading-hero' : 'text-hero leading-hero-lg', quiet ? SECONDARY : PRIMARY)}>
       {children}
     </h2>
   );
 }
 
 /** The exact thing an ask is about: the note, the command, the file. */
-export function StageInset({ label, className, children }: { label?: ReactNode; className?: string; children: ReactNode }) {
+export function StageInset({ label, children }: { label?: ReactNode; children: ReactNode }) {
   return (
-    <div data-testid="for-you-artifact" className={cn('mt-3.5 rounded-card bg-[color:var(--color-canvas)] px-4.5 pt-3.5 pb-4', className)}>
+    <div data-testid="for-you-artifact" className="rounded-card bg-[color:var(--color-canvas)] px-4.5 pt-3.5 pb-4">
       {label ? <p className={cn('mb-2 text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{label}</p> : null}
       {children}
     </div>
@@ -145,7 +159,7 @@ export function FactRows({ facts, ruled = false, wide = false, className }: { fa
   return (
     <dl className={cn('text-body leading-body', ruled && 'border-t border-[color:var(--color-divider)]', className)}>
       {facts.map((fact) => (
-        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className={cn('grid border-b border-[color:var(--color-divider)] py-3 last:border-b-0 last:pb-0', wide ? 'grid-cols-[7rem_minmax(0,1fr)]' : 'grid-cols-[6rem_minmax(0,1fr)]')}>
+        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className={cn('grid border-b border-[color:var(--color-divider)] py-3 last:border-b-0 last:pb-0', !ruled && 'first:pt-0', wide ? 'grid-cols-[7rem_minmax(0,1fr)]' : 'grid-cols-[6rem_minmax(0,1fr)]')}>
           <dt className={cn('break-keep pr-3', TERTIARY)}>{fact.label}</dt>
           <dd title={fact.title} className={cn('text-pretty [overflow-wrap:anywhere]', SECONDARY, fact.mono && 'font-mono')}>
             {fact.value}
