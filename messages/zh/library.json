@@ -297,6 +297,7 @@
       "over": "松开即复制到 sources 文件夹",
       "copying": "正在复制到 sources 文件夹 · {done, number}/{total, number}",
       "failed": "{count, number} 个文件无法复制：{reason}。请重新拖入，或点按“添加文件”。",
+      "failedVault": "{count, number} 个文件无法复制：{reason}。请从仓库再次导入。",
       "failedNames": "未复制：{names}"
     },
     "found": {
@@ -337,11 +338,11 @@
     "holdsOpenFolder": "“{names}”就是已打开的文件夹或包含它，因此未复制。请用上方的复制按钮添加已打开文件夹中的文档。",
     "skippedUnlisted": "另有 {count, number} 个未在此列出",
     "failureReasons": {
-      "sourceChanged": "拖放后文件已更改",
+      "sourceChanged": "列出文件后文件已更改",
       "copyChanged": "这里的副本已被更改，因此予以保留",
       "sourceMissing": "文件已不在原处",
       "sourceUnreadable": "无法读取文件",
-      "notOffered": "之后拖放的文件取代了此列表",
+      "notOffered": "之后选择的文件取代了此列表",
       "destination": "无法写入 sources 文件夹",
       "permission": "权限被拒绝",
       "diskFull": "磁盘空间不足",

@@ -32,5 +32,6 @@ describe("a note-vault confirm becomes a copy request", () => {
     expect(request.plan.skipped).toEqual([{ name: "obsidian/notes/Board.canvas", reason: "notDocument" }]);
     expect(request.plan.skippedUnlisted).toEqual({ notDocument: 1 });
     expect(request.plan.truncatedAt).toBeUndefined();
+    expect(request.plan.fromNoteVault).toBe(true);
   });
 });

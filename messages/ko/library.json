@@ -297,6 +297,7 @@
       "over": "놓으면 sources 폴더로 복사해요",
       "copying": "sources 폴더로 복사하는 중 · {done, number}/{total, number}",
       "failed": "{count, number}개를 복사하지 못했어요: {reason}. 다시 끌어다 놓거나 「파일 넣기」를 누르세요.",
+      "failedVault": "{count, number}개를 복사하지 못했어요: {reason}. 보관함에서 다시 가져오세요.",
       "failedNames": "복사하지 못한 파일: {names}"
     },
     "found": {
@@ -337,11 +338,11 @@
     "holdsOpenFolder": "「{names}」 폴더는 열린 폴더이거나 열린 폴더를 담고 있어서 복사하지 않았어요. 열린 폴더의 문서는 위의 복사 버튼으로 넣으세요.",
     "skippedUnlisted": "여기 적지 않은 {count, number}개가 더 있어요",
     "failureReasons": {
-      "sourceChanged": "끌어다 놓은 뒤 파일이 바뀌었어요",
+      "sourceChanged": "목록을 만든 뒤 파일이 바뀌었어요",
       "copyChanged": "여기 있는 복사본이 바뀌어 있어 그대로 두었어요",
       "sourceMissing": "파일이 그 자리에 없어요",
       "sourceUnreadable": "파일을 읽을 수 없어요",
-      "notOffered": "그 뒤에 끌어다 놓은 파일이 이 목록을 대신했어요",
+      "notOffered": "그 뒤에 고른 파일이 이 목록을 대신했어요",
       "destination": "sources 폴더에 쓸 수 없어요",
       "permission": "권한이 없어요",
       "diskFull": "디스크 공간이 모자라요",
