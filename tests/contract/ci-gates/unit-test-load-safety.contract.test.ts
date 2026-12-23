@@ -366,7 +366,6 @@ const KNOWN_OWN_TIMEOUTS: Readonly<Record<string, number>> = {
   "tests/contract/architecture/closure-scope-lint.contract.test.ts": 2,
   "tests/contract/map/neural-impact.contract.test.ts": 2,
   "tests/contract/release/release-preflight.contract.test.ts": 2,
-  "tests/contract/security/mcp-vault-safety.contract.test.ts": 4,
   "tests/contract/typography/type-ramp-coverage.contract.test.ts": 5,
 };
 
