@@ -13,6 +13,8 @@ import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
+import { sourceCitations } from '@/shared/lib/library/citation-tree';
+import { ownSourceOf } from '@/shared/lib/library/citation-words';
 import { normalizeOriginalPaths, rewriteWikilinks } from '@/shared/lib/library/source-citation';
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
@@ -39,11 +41,6 @@ interface Props {
   resolveImage?: (path: string) => Promise<string | null>;
   knownOriginalPaths?: ReadonlySet<string>;
   onSourceNavigate?: (path: string, anchor?: string) => void;
-  /**
-   * The original the parent already names beside this page; its citations say only where in it,
-   * others also name their file.
-   */
-  namedSourcePath?: string;
   /** The parent draws the body's first `# ` line as the page's title, so the body starts after it,
    * and what follows the body. */
   titleDrawnAbove?: boolean;
@@ -82,7 +79,6 @@ export function DocsVaultViewer({
   resolveImage,
   knownOriginalPaths,
   onSourceNavigate,
-  namedSourcePath,
   titleDrawnAbove = false,
   onBodyPainted,
   linkTargets,
@@ -177,7 +173,6 @@ export function DocsVaultViewer({
     () => normalizeOriginalPaths(knownOriginalPaths),
     [knownOriginalPaths],
   );
-  const namedSource = namedSourcePath?.normalize('NFC');
 
   /*
    * One renderer per set of inputs: `react-markdown` takes each entry as a component type, so a fresh
@@ -192,7 +187,6 @@ export function DocsVaultViewer({
         vaultSlugs,
         normalizedVaultSlugs,
         normalizedOriginalPaths,
-        namedSource,
         scrollToAnchor,
         getDocAddress,
         getProjectAddress,
@@ -208,7 +202,7 @@ export function DocsVaultViewer({
     }),
     [
       doc.slug, getDocAddress, getProjectAddress, highlightChildren, libraryT, linkTargets,
-      markSourceLines, namedSource, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
+      markSourceLines, normalizedOriginalPaths, normalizedVaultSlugs, onCitationPress,
       onConceptNavigate, onNavigate, onSourceNavigate, resolveImage, scrollToAnchor, t,
       vaultSlugs,
     ],
@@ -217,12 +211,19 @@ export function DocsVaultViewer({
     labels: new Map(WIKI_SECTION_ORDER.map((section) => [section, libraryT(`wiki.newPageSection.${WIKI_SECTION_MESSAGE_KEYS[section]}`)])),
     empty: libraryT('wiki.sectionEmpty'),
   }), [libraryT]);
-  /* Only the Library reader reshapes the tree; every other surface parses exactly as before. */
+  const ownSource = ownSourceOf(doc.slug, doc.frontmatter?.sources);
+  const isLibraryReader = linkTargets !== undefined;
+  /* Only the Library reader names sections and joins page links; every surface words its citations. */
   const remarkPlugins = useMemo(
-    () => (linkTargets
-      ? [remarkGfm, remarkHeadingAnchors, () => readerTree(namedSource, (counts) => { drawnCitations.current = counts; }, sectionWords), ...(titleDrawnAbove ? [[remarkWithoutTitle, doc.title] as [typeof remarkWithoutTitle, string]] : [])]
-      : titleDrawnAbove ? UNTITLED_REMARK_PLUGINS : REMARK_PLUGINS),
-    [doc.title, linkTargets, namedSource, sectionWords, titleDrawnAbove],
+    () => [
+      remarkGfm,
+      remarkHeadingAnchors,
+      ...(isLibraryReader ? [() => readerTree((counts) => { drawnCitations.current = counts; }, sectionWords)] : []),
+      // The anchors are counted before the title goes, so the other headings keep theirs.
+      ...(titleDrawnAbove ? [[remarkWithoutTitle, isLibraryReader ? doc.title : undefined] as [typeof remarkWithoutTitle, string | undefined]] : []),
+      () => sourceCitations({ ownSource, keepsWithWord: !highlightQuery, t: libraryT }),
+    ],
+    [doc.title, highlightQuery, isLibraryReader, libraryT, ownSource, sectionWords, titleDrawnAbove],
   );
   const rendered = useMemo(
     () => (raw === null ? null : (
@@ -272,8 +273,5 @@ function defaultDocAddress(slug: string, hash?: string): AppAddress {
   return docsVaultAddress({ slug, hash });
 }
 
-const REMARK_PLUGINS = [remarkGfm, remarkHeadingAnchors];
-/** The anchors are counted before the title goes, so the other headings keep theirs. */
-const UNTITLED_REMARK_PLUGINS = [...REMARK_PLUGINS, remarkWithoutTitle];
 
 const NO_CITATIONS: ReadonlyMap<string, number> = new Map();

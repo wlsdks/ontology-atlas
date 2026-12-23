@@ -326,12 +326,19 @@ the listing already in memory (no other page is read): a concept carries its kin
 opens in the map's Documents view, a page opens in place and Back returns to the scroll it was left
 at, as does the rail after a visit to another screen, a page's link to itself is plain text, and a link to nothing keeps its written path in
 danger ink and says, on hover, focus and to a screen reader, that nothing in the folder has
-that name. A citation is a quiet chip after its sentence; pressing it reads that one file
-exactly as opening the source would and opens a popover beside the chip (above it when there
+that name. An answer another has replaced says so after its title. A citation is quiet text after
+its sentence, on one line with the sentence's last word, and says in words what it points to: the
+page's own source is "original, line 7" (the listed source with the page's own name), another file is
+its name without the extension and the place ("refund policy 2026-03, line 7"), and the place stands
+alone directly after a citation of the same file. Its tooltip, its accessible name, the printed page
+and copied text give the full address. A cited file that is not in the folder is amber with a dashed
+underline at once; a line that is no longer in its file is, once a press has read the file
+(`src/shared/ui/citation/`). Pressing a citation reads that one file
+exactly as opening the source would and opens a popover beside the citation (above it when there
 is no room below, never over it) with the cited unit and one unit either side, each line by its first 400 characters, the file and
 line, the changed or missing state, and Open the source; a file listed above 5 MB is not read
 and the popover says it is too large to show; Escape or a second press closes it and focus
-returns to the chip. Escape pressed while the file is still being read cancels that read and leaves
+returns to the citation. Escape pressed while the file is still being read cancels that read and leaves
 the page open. The page ends with three short lists by title — the sources it
 cites with their citation counts, the pages that link here, and the concepts it names — each
 row the same height and wrapped rather than cut. A desk row opens its page at the block that shows its claim

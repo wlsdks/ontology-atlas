@@ -1,11 +1,11 @@
-import type { useTranslations } from 'use-intl';
-import { useTranslations as useViewerTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { answerObservation, sourceCitationWords } from '@/features/library';
+import { answerObservation } from '@/features/library';
 import type { NoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
+import { sourceCitations } from '@/shared/lib/library/citation-tree';
 import {
   normalizeOriginalPaths,
   parseWikilinkHref,
@@ -13,7 +13,8 @@ import {
   rewriteWikilinks,
 } from '@/shared/lib/library/source-citation';
 import { WIKI_SECTION_ORDER } from '@/shared/lib/library/wiki-page-schema';
-import { Button, controlClass, Dialog, Disclosure } from '@/shared/ui';
+import { SourceCitation } from '@/shared/ui/citation/source-citation';
+import { Button, Dialog, Disclosure } from '@/shared/ui';
 import { describeWikiProblem, type WikiTemplateProblem } from '@/features/library';
 import { sectionSlices } from '@/features/library';
 
@@ -42,29 +43,24 @@ function recordedObservations(frontmatter: NoteText['frontmatter']): Map<string,
 function RevisionText({
   text,
   knownOriginalPaths,
-  namedSourcePath,
   changedPaths,
   changedLabel,
   onOpenSource,
 }: {
   text: string;
   knownOriginalPaths?: ReadonlySet<string>;
-  /** The one original this column's head already names; its citations say only where. */
-  namedSourcePath?: string;
   /** Cited originals whose bytes moved since the previous answer recorded them. */
   changedPaths: ReadonlySet<string>;
   changedLabel: string;
   onOpenSource: (path: string, anchor?: string) => void;
 }) {
-  const sourceT = useViewerTranslations('vaultWidgets.viewer');
-  const libraryT = useViewerTranslations('library');
+  const libraryT = useTranslations('library');
   const normalizedOriginalPaths = useMemo(
     () => normalizeOriginalPaths(knownOriginalPaths),
     [knownOriginalPaths],
   );
-  const namedSource = namedSourcePath?.normalize('NFC');
 
-  return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+  return <ReactMarkdown remarkPlugins={[remarkGfm, () => sourceCitations({ ownSource: null, t: libraryT })]} components={{
     h1: ({ children }) => <h3 className="mb-3 mt-6 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{children}</h3>,
     h2: ({ children }) => <h3 className="mb-3 mt-6 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] first:mt-0">{children}</h3>,
     h3: ({ children }) => <h4 className="mb-2 mt-4 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{children}</h4>,
@@ -78,7 +74,7 @@ function RevisionText({
         return <span className="break-words underline decoration-dotted" {...rest}>{children}</span>;
       }
 
-      const { rawSlug: rawWikiSlug, rawAnchor, labelled } = wikilink;
+      const { rawSlug: rawWikiSlug, rawAnchor } = wikilink;
       const citation = rawWikiSlug
         ? resolveSourceCitation(
             rawWikiSlug,
@@ -92,54 +88,15 @@ function RevisionText({
         return <span className="break-words underline decoration-dotted" {...rest}>{children}</span>;
       }
 
-      /* The same words the page itself shows for an unlabelled citation (`DocsVaultViewer`). */
-      const words = sourceCitationWords(
-        { path: citation.path ?? citation.rawPath, anchor: citation.anchor },
-        { nameFile: citation.rawPath !== namedSource },
-        libraryT,
-      );
-      const shown = labelled ? children : words.text;
-      const resolvedPath = citation.path;
-      if (citation.status === 'known' && resolvedPath) {
-        return (
-          <>
-            <button
-              type="button"
-              aria-label={
-                words.place
-                  ? sourceT('sourceCitationTitleAt', { path: resolvedPath, place: words.place })
-                  : sourceT('sourceCitationTitle', { path: resolvedPath })
-              }
-              data-source-path={resolvedPath}
-              data-source-anchor={citation.anchor}
-              onClick={() => onOpenSource(resolvedPath, citation.anchor)}
-              className={controlClass({
-                shape: 'link',
-                tone: 'accent',
-                hoverInk: 'strong',
-                className: 'inline align-baseline break-keep whitespace-normal',
-              })}
-            >
-              {shown}
-            </button>
-            {changedPaths.has(resolvedPath) ? <ChangedOriginalMark path={resolvedPath} label={changedLabel} /> : null}
-          </>
-        );
-      }
-
+      const path = citation.path;
       return (
-        <span
-          className="border-b border-dashed border-[color:var(--color-amber-source-a50)] text-[color:var(--color-amber-source-text-a85)]"
-          title={sourceT(
-            citation.status === 'missing'
-              ? 'sourceCitationMissing'
-              : 'sourceCitationUnavailable',
-            { path: citation.rawPath },
-          )}
-          {...rest}
-        >
-          {shown}
-        </span>
+        <>
+          <SourceCitation citation={citation} isNext={'data-citation-next' in rest} opensBeside={false}
+            onPress={path === null ? undefined : () => onOpenSource(path, citation.anchor)}>
+            {children}
+          </SourceCitation>
+          {path !== null && changedPaths.has(path) ? <ChangedOriginalMark path={path} label={changedLabel} /> : null}
+        </>
       );
     },
     pre: ({ children }) => <pre className="my-3 overflow-x-auto whitespace-pre-wrap break-words text-body leading-body">{children}</pre>,
@@ -280,7 +237,6 @@ export function AnswerRevisionComparison({ open, question, before, after, notes,
           ? <RevisionText
               text={text}
               knownOriginalPaths={knownOriginalPaths}
-              namedSourcePath={pane.sources.length === 1 ? pane.sources[0] : undefined}
               changedPaths={changedPaths}
               changedLabel={changedLabel}
               onOpenSource={onOpenSource}

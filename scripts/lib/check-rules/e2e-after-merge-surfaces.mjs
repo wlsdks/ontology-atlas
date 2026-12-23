@@ -71,7 +71,8 @@ export const rules = [
     matches: [
       /^src\/views\/library\/ui\/(?:check-report|wiki)\/[^/]+\.tsx?$/,
       /^src\/views\/library\/model\/reader\/(?:reader-landing|wiki-reader-facts|use-wiki-reader-facts)[^/]*\.tsx?$/,
-      /^src\/views\/library\/lib\/sources\/use-cited-passage\.ts$/,
+      /^src\/shared\/lib\/library\/(?:use-cited-passage|citation-tree|citation-words)\.ts$/,
+      /^src\/shared\/ui\/citation\/(?!.*\.test\.tsx?$).+\.tsx?$/,
       /^src\/shared\/lib\/library\/source-text-client\.ts$/,
     ],
   },

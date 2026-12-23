@@ -1180,6 +1180,7 @@
     "sourceChanged": "ページを書いた後にこのファイルが変わりました。今の内容です。",
     "sourceMissing": "このフォルダにこのファイルはありません。",
     "sourceTooLarge": "このファイルは大きすぎてここには表示できません。",
+    "earlierAnswer": "{title}（以前の回答）",
     "linkMissing": "このフォルダにはこの名前のものがありません。",
     "back": "戻る",
     "band": {

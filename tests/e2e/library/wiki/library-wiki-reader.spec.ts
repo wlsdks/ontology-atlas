@@ -59,6 +59,7 @@ function folder(): Record<string, string> {
       '- Refunds go back to the original card. [[src:sources/returns.md#l5]]',
       '- Lost parcels are refunded at the declared value. [[src:sources/carrier.md#l3]] [[src:sources/carrier.md#l2]]',
       '- A cited file that left the folder. [[src:sources/gone.md#l1]]',
+      '- A cited line that left its file. [[src:sources/carrier.md#l40]]',
       '', '## Decisions', '', '## Open questions', '', '## Not in sources', '',
     ]),
   };
@@ -124,9 +125,9 @@ test('a citation opens its passage beside it, reading nothing before the press',
   await openPage(page, 'wiki/returns');
   expect(await sourceReads(page, harness)).toEqual([]);
 
-  // One source: a citation says only where in it.
+  // The page's own source is the original: its citations never repeat its name.
   const citations = reader(page).locator('[data-docs-viewer] button[data-source-anchor]');
-  await expect(citations.first()).toHaveText('line 2');
+  await expect(citations.first()).toHaveText('original, line 2');
   for (const text of await citations.allTextContents()) expect(text).not.toContain('returns.md');
 
   const citation = citations.first();
@@ -154,31 +155,42 @@ test('a citation opens its passage beside it, reading nothing before the press',
   await expect(page.getByTestId('library-source-arrival')).toContainText(cited!);
 });
 
-test('a page citing two files names the file on every citation, and its popovers say what changed or left', async ({ page }) => {
+test('a citation names a file that is not the page\'s own, once for a run of it, and its popovers say what changed or left', async ({ page }) => {
   await openWikiTab(page, folder());
   await openPage(page, 'wiki/settlement-reconciliation-check');
   const citations = reader(page).locator('[data-docs-viewer] button[data-source-anchor]');
-  await expect(citations).toHaveCount(4);
-  for (const text of await citations.allTextContents()) expect(text).toMatch(/\.md · line \d+$/u);
+  await expect(citations).toHaveCount(5);
+  await expect(citations).toHaveText(['returns, line 5', 'carrier, line 3', 'line 2', 'gone, line 1', 'carrier, line 40']);
 
   // Two citations after one sentence are two presses, each with its own popover.
-  const lost = citations.filter({ hasText: 'carrier.md · line 3' });
+  const lost = citations.filter({ hasText: 'carrier, line 3' });
   await lost.click();
   const popover = page.getByTestId('wiki-citation-popover');
   await expect(popover).toHaveAttribute('data-state', 'changed');
   await expect(popover.getByTestId('wiki-citation-changed')).toHaveText('This file changed after the page was written. This is its text now.');
   await expect(popover.getByTestId('wiki-citation-cited')).toHaveText('Lost parcels are refunded at the declared value.');
-  await citations.filter({ hasText: 'carrier.md · line 2' }).click();
+  await citations.filter({ hasText: 'line 2' }).click();
   const open = page.locator('[data-testid="wiki-citation-popover"][data-surface-state="entered"]');
   await expect(open).toHaveCount(1);
   await expect(open.getByTestId('wiki-citation-cited')).toHaveText('Carrier A collects parcels before 6 pm.');
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
 
-  await citations.filter({ hasText: 'gone.md' }).click();
+  await citations.filter({ hasText: 'gone, line 1' }).click();
   await expect(popover).toHaveAttribute('data-state', 'missing');
   await expect(popover.getByTestId('wiki-citation-missing')).toHaveText('This file is not in the folder.');
   await expect(popover.getByTestId('wiki-citation-cited')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+
+  // A line that left its file is known only once the press has read the file, and stays marked.
+  const goneLine = citations.filter({ hasText: 'carrier, line 40' });
+  await expect(goneLine).toHaveAttribute('data-citation-state', 'known');
+  await goneLine.click();
+  await expect(goneLine).toHaveAttribute('data-citation-state', 'missing');
+  await page.keyboard.press('Escape');
+  await expect(popover).toHaveCount(0);
+  await expect(goneLine).toHaveAttribute('data-citation-state', 'missing');
 });
 
 test('the page ends with what it cites, what links here and the concepts it touches', async ({ page }) => {
@@ -194,7 +206,7 @@ test('the page ends with what it cites, what links here and the concepts it touc
   // A page no other page links to and that names no concept shows only its sources.
   await page.getByTestId('library-index-home').click();
   await openPage(page, 'wiki/settlement-reconciliation-check');
-  await expect(foot.getByTestId('wiki-foot-sources')).toContainText('carrier.md2 citations');
+  await expect(foot.getByTestId('wiki-foot-sources')).toContainText('carrier.md3 citations');
   await expect(foot.getByTestId('wiki-foot-sources')).toContainText('gone.md1 citation');
   await expect(foot.getByTestId('wiki-foot-linked-from')).toContainText('Return policy');
   await expect(foot.getByTestId('wiki-foot-concepts')).toHaveCount(0);

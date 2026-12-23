@@ -1,4 +1,5 @@
 import { isWikiPage, type VaultDoc } from "@/entities/docs-vault";
+import { isRetainedAnswerPath, retainedAnswerHeads } from "@/features/library";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { nameOrder } from "@/shared/lib/locale-text/text-order";
 
@@ -16,14 +17,17 @@ function conceptKind(doc: VaultDoc): string | null {
 
 /**
  * Every document's title by NFC slug, from the listing already in memory. Concepts are named as the
- * map names them (`display_<locale>`, else `title`). Built once per listing, never per link.
+ * map names them (`display_<locale>`, else `title`), and an answer another has replaced says so in
+ * `earlierAnswer`'s words. Built once per listing, never per link.
  */
-export function readerLinkTargets(docs: readonly VaultDoc[], locale: string): Map<string, ReaderLinkTarget> {
+export function readerLinkTargets(docs: readonly VaultDoc[], locale: string, earlierAnswer: (title: string) => string): Map<string, ReaderLinkTarget> {
   const targets = new Map<string, ReaderLinkTarget>();
+  const current = new Set(retainedAnswerHeads(docs).map((answer) => answer.slug));
   for (const doc of docs) {
     const kind = conceptKind(doc);
     targets.set(doc.slug.normalize("NFC"), {
-      title: kind ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) : doc.title,
+      title: kind ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title)
+        : isRetainedAnswerPath(doc.slug) && !current.has(doc.slug) ? earlierAnswer(doc.title) : doc.title,
       kind,
     });
   }

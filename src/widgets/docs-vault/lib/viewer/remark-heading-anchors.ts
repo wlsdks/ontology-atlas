@@ -1,14 +1,14 @@
 import { githubAnchorSlug } from '@/shared/lib/library/github-anchor-slug';
 import { createUniqueSlugger, headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
-import type { ReaderNode } from './reader-tree';
+import type { MarkdownNode } from '@/shared/lib/library/citation-tree';
 
-function textOf(node: ReaderNode): string {
+function textOf(node: MarkdownNode): string {
   if (node.value !== undefined) return node.value;
   if (node.type === 'image') return (node as { alt?: string }).alt ?? '';
   return (node.children ?? []).map(textOf).join('');
 }
 
-function visitHeadings(node: ReaderNode, visit: (heading: ReaderNode) => void): void {
+function visitHeadings(node: MarkdownNode, visit: (heading: MarkdownNode) => void): void {
   if (node.type === 'heading') {
     visit(node);
     return;
@@ -22,7 +22,7 @@ function visitHeadings(node: ReaderNode, visit: (heading: ReaderNode) => void): 
  * span carries that one too, so a link written for either surface lands.
  */
 export function remarkHeadingAnchors() {
-  return (tree: ReaderNode) => {
+  return (tree: MarkdownNode) => {
     const anchorOf = createUniqueSlugger(headingAnchorSlug);
     const githubAnchorOf = createUniqueSlugger(githubAnchorSlug);
     visitHeadings(tree, (heading) => {
@@ -45,7 +45,7 @@ export function remarkHeadingAnchors() {
  * the page's `title`, only a heading that says the same.
  */
 export function remarkWithoutTitle(title?: string) {
-  return (tree: ReaderNode) => {
+  return (tree: MarkdownNode) => {
     const at = tree.children?.findIndex((node) => node.type === 'heading' && node.depth === 1) ?? -1;
     if (at !== -1 && (title === undefined || textOf(tree.children![at]!).trim() === title.trim())) tree.children = tree.children!.filter((_, index) => index !== at);
   };

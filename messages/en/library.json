@@ -1180,6 +1180,7 @@
     "sourceChanged": "This file changed after the page was written. This is its text now.",
     "sourceMissing": "This file is not in the folder.",
     "sourceTooLarge": "This file is too large to show here.",
+    "earlierAnswer": "{title} (earlier answer)",
     "linkMissing": "Nothing in this folder has this name.",
     "back": "Back",
     "band": {
