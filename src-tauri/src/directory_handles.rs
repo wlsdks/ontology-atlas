@@ -301,12 +301,18 @@ pub(crate) fn link_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<
 /// watcher when a file that once had two names is deleted, so the app would list it for good. A
 /// disk without an exclusive rename gets the second name, and the first is then removed.
 pub(crate) fn move_new_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
-    use rustix::io::Errno;
-
     match rustix::fs::renameat_with(parent, from, parent, to, RenameFlags::NOREPLACE) {
-        Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => link_then_remove_at(parent, from, to),
+        Err(error) if has_no_exclusive_rename(error) => link_then_remove_at(parent, from, to),
         moved => moved.map_err(io::Error::from),
     }
+}
+
+/// Whether the disk answers that it knows no exclusive rename. The two "not supported" codes are
+/// one number on Linux and two on macOS, where a network disk can answer either.
+fn has_no_exclusive_rename(error: rustix::io::Errno) -> bool {
+    use rustix::io::Errno;
+
+    [Errno::INVAL, Errno::NOSYS, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&error)
 }
 
 fn link_then_remove_at(parent: &impl AsFd, from: &CStr, to: &CStr) -> io::Result<()> {
@@ -359,6 +365,15 @@ mod tests {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).ok();
         assert_eq!(read("second").as_deref(), Some("two"));
         assert_eq!((read("first"), read("third")), (None, Some("one".into())));
+    }
+
+    #[test]
+    fn a_disk_without_an_exclusive_rename_is_told_by_either_not_supported_code() {
+        for code in [libc::ENOTSUP, libc::EOPNOTSUPP, libc::EINVAL, libc::ENOSYS] {
+            let error = rustix::io::Errno::from_raw_os_error(code);
+            assert!(has_no_exclusive_rename(error), "{error}");
+        }
+        assert!(!has_no_exclusive_rename(rustix::io::Errno::EXIST));
     }
 
     /// Once the new name is linked the file exists: a temporary that cannot be removed after that
