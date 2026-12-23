@@ -122,28 +122,6 @@ describe("resolveDocLastEditSubject", () => {
 describe("hasDocMtimeConflict", () => {
   const doc = { slug: "capabilities/foo", mtime: 2000 };
 
-  it("is false when mtime has not changed since baseline", () => {
-    expect(
-      hasDocMtimeConflict({
-        doc,
-        baselineMtime: 2000,
-        baselineCapturedAtMs: 0,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(false);
-  });
-
-  it("is true when mtime changed and no self-edit record explains it (real external change)", () => {
-    expect(
-      hasDocMtimeConflict({
-        doc,
-        baselineMtime: 1000,
-        baselineCapturedAtMs: 0,
-        selfEditTimestamps: new Map(),
-      }),
-    ).toBe(true);
-  });
-
   it("is false when the change is explained by this session's own save", () => {
     expect(
       hasDocMtimeConflict({

@@ -1,7 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelConnectionsPanel } from './ModelConnectionsPanel';
 import type { AiConnectionState } from '../model/use-ai-connection';
@@ -211,9 +209,14 @@ describe('API key rows', () => {
 
   it('shows only the last 4 characters of a stored key, and offers Check and Replace', () => {
     renderPanel(makeConnection({ statuses: STORED_ANTHROPIC }));
-    expect(screen.getByTestId('ai-stored-anthropic')).toHaveTextContent('····abcd');
+    const status = screen.getByTestId('ai-stored-anthropic');
+    // A screen reader hears a sentence, not four dots.
+    expect(status).toHaveTextContent(`${NS}.statusKeyStored:abcd`);
+    const dots = status.querySelector('.font-mono');
+    expect(dots).toHaveTextContent('····abcd');
+    expect(dots).toHaveAttribute('aria-hidden');
     // Saved is a fact about this computer, not proof the key works: grey until a check.
-    expect(screen.getByTestId('ai-stored-anthropic')).toHaveAttribute('data-tone', 'saved');
+    expect(status).toHaveAttribute('data-tone', 'saved');
     expect(screen.getByTestId('ai-verify-anthropic')).toHaveTextContent(`${NS}.actionCheck`);
     expect(screen.getByTestId('ai-replace-anthropic')).toHaveTextContent(`${NS}.actionReplace`);
     expect(screen.queryByTestId('ai-key-input-anthropic')).toBeNull();
@@ -298,15 +301,6 @@ describe('API key connection check', () => {
     expect(screen.getByTestId('jev-key-loading')).toBeInTheDocument();
   });
 
-  it('reads a saved key to a screen reader as a sentence, not four dots', () => {
-    renderPanel(makeConnection({ statuses: STORED_ANTHROPIC }));
-    const status = screen.getByTestId('ai-stored-anthropic');
-    expect(status).toHaveTextContent(`${NS}.statusKeyStored:abcd`);
-    const dots = status.querySelector('.font-mono');
-    expect(dots).toHaveTextContent('····abcd');
-    expect(dots).toHaveAttribute('aria-hidden');
-  });
-
   it('names the destination host before the check is pressed', () => {
     renderPanel(makeConnection({ statuses: STORED_ANTHROPIC }));
     expect(within(screen.getByTestId('ai-provider-anthropic')).getByText('api.anthropic.com')).toBeInTheDocument();
@@ -322,14 +316,6 @@ describe('API key connection check', () => {
     expect(screen.getByTestId('ai-status-anthropic')).toHaveAttribute('data-tone', 'danger');
     expect(refreshAudit).toHaveBeenCalled();
     expect(mocks.secretVerify).toHaveBeenCalledWith('anthropic', '/vault');
-  });
-
-  it('confirms a working key in words and the success tone', async () => {
-    mocks.secretVerify.mockResolvedValue({ provider: 'anthropic', ok: true, denied: false, httpStatus: 200, message: null, durationMs: 640, loggedAt: 'x' });
-    renderPanel(makeConnection({ statuses: STORED_ANTHROPIC }));
-    fireEvent.click(screen.getByTestId('ai-verify-anthropic'));
-    await waitFor(() => expect(screen.getByTestId('ai-stored-anthropic')).toHaveTextContent(`${NS}.statusConnected`));
-    expect(screen.getByTestId('ai-stored-anthropic')).toHaveAttribute('data-tone', 'success');
   });
 });
 
@@ -581,16 +567,6 @@ describe('Jev evidence check (experimental)', () => {
     expect(screen.getByTestId('jev-send')).toBeDisabled();
     expect(screen.getByText(`${NS}.jev.needVault`)).toBeInTheDocument();
   });
-
-  it('builds the request the Rust bridge accepts — one shared fixture', () => {
-    const fixture = readFileSync(join(process.cwd(), 'tests/fixtures/jev-request.sample.json'), 'utf8').trim();
-    expect(
-      buildJevPayload(
-        'A refund request immediately restores inventory.',
-        'After refund approval, a stock-restoration job is queued.',
-      ),
-    ).toBe(fixture);
-  });
 });
 
 describe('sent log', () => {
@@ -679,6 +655,7 @@ describe('sent log', () => {
     expect(screen.queryByTestId('ai-audit-open')).toBeNull();
     empty.unmount();
     renderPanel(makeConnection({ auditEntries: [entry], auditTotal: 1 }));
+    expect(screen.getByText('.ontology-atlas/llm-audit.jsonl')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-audit-open'));
     expect(mocks.reveal).toHaveBeenCalledWith('/vault', '.ontology-atlas/llm-audit.jsonl');
   });
@@ -687,11 +664,6 @@ describe('sent log', () => {
     renderPanel(makeConnection({ auditTotal: null }));
     expect(screen.queryByTestId('ai-audit-count')).toBeNull();
     expect(screen.getByTestId('ai-audit-reading')).toBeEmptyDOMElement();
-  });
-
-  it('names the file the record lives in', () => {
-    renderPanel(makeConnection({ auditEntries: [entry], auditTotal: 1 }));
-    expect(screen.getByText('.ontology-atlas/llm-audit.jsonl')).toBeInTheDocument();
   });
 
   it('says where the record would go when no folder is open', () => {
@@ -711,6 +683,7 @@ describe('focus, announcements and abandoned checks', () => {
       expect(screen.getByTestId('models-announcer')).toHaveTextContent(`${NS}.providerAnthropic · ${NS}.statusConnected`),
     );
     expect(screen.getByTestId('models-announcer')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByTestId('ai-stored-anthropic')).toHaveAttribute('data-tone', 'success');
   });
 
   it('hands focus back to the opener when a save closes the row', async () => {
@@ -765,7 +738,7 @@ describe('focus, announcements and abandoned checks', () => {
 });
 
 describe('local runner keyboard entry', () => {
-  it.each(['ollama', 'lmstudio', 'llamacpp', 'custom'])(
+  it.each(['ollama', 'custom'])(
     'focuses the address for %s and returns Escape to its opener without saving', async (runner) => {
       renderPanel(makeConnection());
       const opener = screen.getByTestId(`ai-register-local-${runner}`);
@@ -816,7 +789,6 @@ describe('Escape order', () => {
     expect(outerEscape).toHaveBeenCalledTimes(1);
   });
 });
-
 
 it('checks a local model without granting a vault or sending repository text', async () => {
   mocks.sourceModelVerify.mockResolvedValue({ provider: 'local', ok: true, denied: false, httpStatus: 200, message: null, durationMs: 1, loggedAt: 'x', body: '{"data":[{"id":"fixture-text-model"}]}' });

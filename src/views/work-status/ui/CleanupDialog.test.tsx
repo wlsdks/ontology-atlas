@@ -134,9 +134,15 @@ describe('CleanupDialog', () => {
     expect(screen.getByTestId('cleanup-close')).toBeInTheDocument();
   });
 
-  it('a failed fetch names when origin was last fetched; no origin says so', () => {
-    show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: { ...plan(0, { state: 'failed', at: Date.UTC(2026, 11, 20, 7, 28) }), remove: [] } });
+  it('a failed fetch names when origin was last fetched', () => {
+    show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: plan(0, { state: 'failed', at: Date.UTC(2026, 11, 20, 7, 28) }) });
     expect(screen.getByTestId('cleanup-fetch')).toHaveTextContent('Atlas could not reach origin, so it used main as last fetched at 7:28');
+  });
+
+  it('without an origin the plan says it used the local base, and claims no check of origin', () => {
+    const planned = plan(3, { state: 'noRemote', at: null });
+    show({ ...IDLE_CLEANUP, phase: 'confirm', open: true, plan: planned, rows: rowsOf(planned) });
+    expect(screen.getByTestId('cleanup-fetch').textContent).toBe('This repository has no origin, so Atlas used your local main.');
   });
 
   it('putting back reports a taken name and the count put back', () => {
