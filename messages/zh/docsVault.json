@@ -38,7 +38,7 @@
     "editCancel": "取消",
     "saveConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有保存。你输入的内容还在，请先查看改动，再重新保存。",
     "saveFailed": "保存失败。你输入的内容还在，请重试。",
-    "danglingRefs": "共 {count} 处引用指向此文件夹里没有的文档：{names}{more}。地图不会为这些引用画线；请在编辑中删除，或改指到已有的文档。",
+    "danglingRefs": "共 {count} 处引用指向此文件夹里没有的文档：{names}{more}。地图只知道它们的名称。请写下这份文档，或在编辑中删除、改指到已有的文档。",
     "danglingRefsMore": "，另有 {count} 篇",
     "danglingRefTitle": "此文件夹里没有文档叫这个名字",
     "misfiledRefs": "共 {count} 篇文档列在了其他类型的列表下：{names}{more}。地图和各项计数按所在列表统计，而不是按它们实际的类型；请在编辑中把它们移到合适的列表，或删除。",
@@ -333,7 +333,7 @@
   "deleteDialog": {
     "title": "删除“{title}”？",
     "body": "这会从文件夹中移除 {path}。删除后可在通知中立即撤销。",
-    "referrers": "仍有 {count} 篇文档指向这里。在撤销之前，这些引用会指向空，地图也不会画出对应的连线。",
+    "referrers": "仍有 {count} 份文档指向这里。在撤销之前，它们只留有名称，所指的文档已不存在。",
     "referrersMore": "，另有 {count} 篇",
     "errorConflict": "此文件已被其他途径（另一个编辑器或智能体）先改过，所以没有删除。请查看改动后重试。",
     "errorFailed": "无法删除文件，请重试。",

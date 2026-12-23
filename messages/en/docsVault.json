@@ -38,7 +38,7 @@
     "editCancel": "Cancel",
     "saveConflict": "This file was changed elsewhere (another editor or an agent) first, so nothing was saved. What you entered is still here; check the change, then save again.",
     "saveFailed": "Could not save. What you entered is still here; try again.",
-    "danglingRefs": "{count, plural, one {Points at a document this folder does not have} other {Points at # documents this folder does not have}}: {names}{more}. The map draws no line for {count, plural, one {that reference} other {those references}}; remove or repoint {count, plural, one {it} other {them}} from Edit.",
+    "danglingRefs": "{count, plural, one {Points at a document this folder does not have} other {Points at # documents this folder does not have}}: {names}{more}. The map knows {count, plural, one {it} other {them}} by name only. Write {count, plural, one {that document} other {those documents}}, or remove or repoint {count, plural, one {it} other {them}} from Edit.",
     "danglingRefsMore": " and {count} more",
     "danglingRefTitle": "No document in this folder has this name",
     "misfiledRefs": "{count, plural, one {Lists a document under a list for another kind} other {Lists # documents under lists for another kind}}: {names}{more}. The map and every count take {count, plural, one {it} other {them}} by the list, not by what {count, plural, one {it is} other {they are}}; move {count, plural, one {it} other {them}} to a list that fits, or remove {count, plural, one {it} other {them}}, from Edit.",
@@ -333,7 +333,7 @@
   "deleteDialog": {
     "title": "Delete “{title}”?",
     "body": "This removes {path} from the folder. The notice after it can bring it back.",
-    "referrers": "{count, plural, one {One document still points here.} other {# documents still point here.}} Until you undo it, {count, plural, one {that reference points} other {those references point}} at nothing and the map does not draw {count, plural, one {that line} other {those lines}}.",
+    "referrers": "{count, plural, one {# document still points} other {# documents still point}} here. Until you undo, {count, plural, one {it keeps} other {they keep}} the name of a document that is gone.",
     "referrersMore": "and {count} more",
     "errorConflict": "This file was changed elsewhere (another editor or an agent) first, so it was not deleted. Check the change, then try again.",
     "errorFailed": "Could not delete the file. Try again.",

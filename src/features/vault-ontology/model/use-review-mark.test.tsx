@@ -56,7 +56,7 @@ describe('useReviewMark', () => {
     expect(writes[0]).toMatchObject({ review_state: 'confirmed', review_note: null });
     expect(result.current.undoable(doc())).toBe(true);
     const [message, tone, action, about] = api.show.mock.calls[0];
-    expect([message, tone, about]).toEqual(['Marked as checked.', 'success', { description: 'Refund' }]);
+    expect([message, tone, about]).toEqual(['Marked as still right.', 'success', { description: 'Refund' }]);
     act(() => action.onClick());
     // The mark goes once the save has ended, not when it begins.
     await waitFor(() => expect(result.current.marks).toEqual({}));
