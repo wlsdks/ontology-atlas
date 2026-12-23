@@ -1,4 +1,4 @@
-/** Whether a repository that could not be read counts as a source that failed; the runtime behind the reads is not real. */
+/** What a source says before its first answer and when it could not be read; the runtime behind the reads is not real. */
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -9,8 +9,10 @@ const native = vi.hoisted(() => ({
   setSessionNamesRead: vi.fn(async () => undefined),
 }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, settled: false } }));
+vi.mock('@/features/harness-report', () => ({ useBoundCodeFolder: () => bound.now }));
 
-import { useSessionRows } from './use-for-you-sources';
+import { useHarnessRows, useSessionRows } from './use-for-you-sources';
 
 afterEach(cleanup);
 
@@ -32,4 +34,12 @@ it.each([
 
 it.each(['not-repository', 'git-missing', 'ungranted'])('counts a folder with no repository to read (%s) as nothing waiting', async (status) => {
   expect(await sessionsAfter(async () => ({ status, worktrees: [] }))).toEqual({ read: { status: 'ready', rows: [] }, working: null });
+});
+
+it('waits for Harness until it is known which code folder is connected, and counts none as nothing waiting', () => {
+  const { result, rerender } = renderHook(() => useHarnessRows(null));
+  expect(result.current.read).toEqual({ status: 'pending' });
+  bound.now = { ...bound.now, settled: true };
+  rerender();
+  expect(result.current.read).toEqual({ status: 'ready', rows: [] });
 });

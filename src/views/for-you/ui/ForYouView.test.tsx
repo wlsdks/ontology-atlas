@@ -142,9 +142,24 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
   });
 
-  it('does not say nothing waits while a source could not be read', () => {
-    renderView({ ...calm, vault: { status: 'failed' } });
+  it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
+    renderView({ ...calm, [source]: { status: 'failed' } });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
+    expect(within(screen.getByTestId('for-you-not-read')).getByRole('listitem')).toHaveAttribute('data-source', source);
+    expect(screen.queryByTestId('for-you-calm')).toBeNull();
+  });
+
+  it.each(['sessions', 'harness'] as const)('says nothing waits only once %s have been read, and draws the rows it has meanwhile', (source) => {
+    const reading: ForYouSourceReads = { ...calm, [source]: { status: 'pending' } };
+    const { update } = renderView(reading);
+    expect(screen.queryByTestId('for-you-calm')).toBeNull();
+    expect(screen.getByTestId('for-you')).not.toHaveTextContent(enMessages.forYou.head.none);
+    expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
+    update({ ...reading, vault: { status: 'ready', rows: [question] } });
+    expect(rowTitles()).toEqual([question.statement]);
+    update(calm);
+    expect(screen.getByTestId('for-you-calm')).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
   });
 
   it('names three proposals by their own kind, each with its own fact, and says their shared age once', () => {
