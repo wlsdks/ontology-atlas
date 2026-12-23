@@ -1,9 +1,9 @@
 # Integrate parallel work
 
-Parallel slices reach `main` through one integration branch: slices merge into
-it as they return, with no CI, and the one integration pull request runs CI
-once. A single task does not use this; it is one branch, one draft and one
-`pnpm pr:land` (`/merge`).
+Slices that need each other reach `main` through one integration branch: they
+merge into it as they return, with no CI, and the one integration pull request
+runs CI once. A single task, or a slice that works without the others, does not
+use this; it is one branch, one draft and one `pnpm pr:land` (`/merge`).
 
 ## Rules that hold at every step
 
@@ -22,6 +22,11 @@ once. A single task does not use this; it is one branch, one draft and one
   `pnpm knip` and the `test:mcp` suites run once, in step 3. A worker may run by
   name a browser spec that proves its own behaviour. Once its slice is merged it
   does not run slice checks again.
+- **At most four slices, landed the day it opened.** `pnpm integration:add`
+  refuses a fifth. A larger feature lands in several integration branches one
+  after another, each leaving `main` working: what a person cannot use yet stays
+  out of the menus. `--over="<why>"` joins a slice that cannot work apart, and
+  the pull request shows the reason.
 - **Merge as each returns.** Do not hold slices for the end; a conflict is
   cheapest while that slice is fresh.
 - **Delete only what `main` holds.** A branch name goes only after

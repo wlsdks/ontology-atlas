@@ -8,10 +8,11 @@ Keep work local when it needs a handful of tool calls, merely rechecks your own
 result, or edits the same files. Delegate exhaustive inventories,
 environment-isolated work, and reviews whose value is independence.
 
-## 2. Open the integration branch, then generate the brief
+## 2. Decide how each slice lands, then generate the brief
 
-Parallel work reaches `main` through one integration branch: run
-`pnpm integration:start <topic>` before the first agent starts
+A slice that works alone gets its own pull request (`/merge`). Slices that need
+each other join one integration branch, at most four: run
+`pnpm integration:start <topic>` before the first of them starts
 ([`/integrate`](../integrate/workflow.md)). Pushing it runs no CI.
 
 ```bash
