@@ -4,7 +4,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));

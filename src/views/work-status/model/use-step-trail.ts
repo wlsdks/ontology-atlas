@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { heldAfter } from '@/shared/lib/work-status/signals/step-trail';
-import { LATE, inTime } from '@/shared/lib/work-status/late-read';
+import { readsInTime } from '@/shared/lib/work-status/late-read';
 import { isWorkStatusAvailable, readStepTrail } from '@/shared/lib/work-status/tauri-work-status';
 import type { StepTrailState } from './monitor-view';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
@@ -37,6 +37,7 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     let serial: number | null = null;
     /** Rises when an answer still on its way may no longer be taken. */
     let turn = 0;
+    const inTime = readsInTime();
 
     const stopAsking = () => {
       next?.();
@@ -48,13 +49,13 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
     };
     const ask = async () => {
       const asked = turn;
-      // eslint-disable-next-line no-restricted-syntax -- the trail is asked for again from its start; the app log holds the code
-      const answer = await inTime(readStepTrail(root, serial)).catch(() => null);
+      const reply = inTime(await readStepTrail(root, serial));
       if (asked !== turn) return;
-      if (answer === LATE) {
+      if (reply.kind === 'late') {
         next = pollAgain(() => void ask(), TRAIL_ASK_MS);
         return;
       }
+      const answer = reply.kind === 'ok' ? reply.value : null;
       if (answer) {
         serial = answer.serial;
         setTrail(held => {
@@ -62,7 +63,8 @@ export function useStepTrail(root: string | null, enabled: boolean): StepTrailSt
           return hands === held?.hands ? held : { root, status: 'read', hands };
         });
       } else {
-        // Rust holds no steps now: a switch went off there, or its last read is long over.
+        // Rust holds no steps now: a switch went off there, or its last read is long over. Or the ask
+        // failed, and the trail is asked for again from its start.
         forget();
       }
       next = pollAgain(() => void ask(), serial === null ? FIRST_TRAIL_ASK_MS : TRAIL_ASK_MS);

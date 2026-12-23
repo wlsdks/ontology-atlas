@@ -4,10 +4,11 @@ import {
   setAgentSessionsRead,
   setSessionNamesRead,
   type AgentSessionRow,
+  type AgentSessionsRead,
   type AgentSessionsReadStatus,
 } from './tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, inTime } from './late-read';
+import { readsInTime, type InTime } from './late-read';
 
 /** How often the visible screen asks; Rust decides whether an ask reads the list again or answers from its last one. */
 export const SESSIONS_ASK_MS = 2000;
@@ -43,8 +44,6 @@ const NO_ROWS: readonly AgentSessionRow[] = [];
 const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, status: 'pending', readAtMs: 0 };
 const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
 const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
-/** A switch or an ask the runtime refused, told apart from every answer Rust gives. */
-const FAILED_ASK = Symbol('failed ask');
 
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
@@ -62,8 +61,8 @@ const withoutSteps = ({ steps: _steps, subagents, ...row }: AgentSessionRow): Ag
  * hidden screen asks nothing and drops every step after `HIDDEN_KEEP_MS`, and each answer tells
  * `watch` the screen was watching. Switched off,
  * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
- * here and in `watch`. With names off Rust is told too, and no row handed on carries a name,
- * whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
+ * here and in `watch`. With names off Rust is told too,
+ * and no row handed on carries a name, whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
  * them, so every other screen leaves it off and no session file is read for it.
  */
 export function useAgentSessions(
@@ -93,26 +92,32 @@ export function useAgentSessions(
     if (!root || !enabled) return;
     let cancelled = false;
     let isToldOn = false;
+    const inTime = readsInTime();
     let timer: CancelDelay | undefined;
     let heldSerial: number | null = null;
     let forgetting: CancelDelay | undefined;
     let hiddenAtMs: number | null = null;
     const isForgotten = () => hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS;
     /** Rust answers no ask before it hears "on", so one that did not arrive is sent again first. */
-    const answered = async () => {
-      if (!isToldOn) await setAgentSessionsRead(true);
+    const asked = async (): Promise<InTime<AgentSessionsRead | null> | 'unsent'> => {
+      try {
+        if (!isToldOn) await setAgentSessionsRead(true);
+      } catch {
+        return 'unsent';
+      }
       isToldOn = true;
-      return cancelled ? null : inTime(readAgentSessions(root, heldSerial, stepsRef.current));
+      return cancelled ? { kind: 'ok', value: null } : inTime(await readAgentSessions(root, heldSerial, stepsRef.current));
     };
     const ask = async () => {
       timer = undefined;
       if (document.visibilityState === 'visible') {
-        const answer = await answered().catch((): typeof FAILED_ASK => FAILED_ASK);
+        const reply = await asked();
         if (cancelled) return;
-        if (answer === FAILED_ASK || answer === LATE) {
+        const answer = reply !== 'unsent' && reply.kind === 'ok' ? reply.value : null;
+        if (reply === 'unsent' || reply.kind !== 'ok') {
           // The rows held stay, said to be from before; the next answer is read whole.
           heldSerial = null;
-          const status = answer === LATE ? 'late' : 'failed';
+          const status = reply !== 'unsent' && reply.kind === 'late' ? 'late' : 'failed';
           setRead((held) => ({ ...(held.root === root ? held : NOT_ASKED), root, status }));
         } else if (answer?.status === 'refused') {
           // It says nothing of the rows held: they stay, and the next answer is read whole.

@@ -8,7 +8,7 @@ const bridge = vi.hoisted(() => ({
   readWorkStatus: vi.fn(),
   readWorkStatusFingerprint: vi.fn(),
 }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => bridge);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(bridge));
 
 let visibility: DocumentVisibilityState = 'visible';
 

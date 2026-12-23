@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { FIRST_JUDGEMENT, nextJudgement, type ComputerJudgement } from '@/shared/lib/work-status/signals/computer-verdict';
 import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-status/signals/load';
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
-import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { readLoad, setLoadRead, type LoadAnswer, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, inTime, type Late } from '@/shared/lib/work-status/late-read';
+import { readsInTime, type InTime } from '@/shared/lib/work-status/late-read';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
@@ -102,6 +102,7 @@ export function useWorktreeLoad(
     /** Whether a sample is shown, which a late one leaves as it is. */
     let isSampled = false;
     let sentPids: readonly number[] = NO_PIDS;
+    const inTime = readsInTime();
     let timer: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
     const visible = () => document.visibilityState === 'visible';
@@ -109,7 +110,7 @@ export function useWorktreeLoad(
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      let answer: Awaited<ReturnType<typeof readLoad>> | Late;
+      let reply: InTime<LoadAnswer | null> | 'unsent';
       try {
         if (!toldOn) {
           // Rust refuses a sample while it holds "off", so it hears "on" first.
@@ -119,18 +120,19 @@ export function useWorktreeLoad(
         }
         const { pids, stepStartsMs: starts } = asked.current;
         sentPids = pids;
-        answer = await inTime(readLoad(root, pids, starts));
+        reply = inTime(await readLoad(root, pids, starts));
       } catch {
-        // Telling Rust "on" or the sample failed: this sample failed, and the next tells "on" again.
-        toldOn = false;
-        answer = FAILED_SAMPLE;
+        reply = 'unsent';
       }
       if (cancelled || !visible()) return;
-      if (answer === LATE && isSampled) {
+      const isLate = reply !== 'unsent' && reply.kind === 'late';
+      if (isLate && isSampled) {
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
-      if (answer === LATE) answer = FAILED_SAMPLE;
+      const answer = reply !== 'unsent' && reply.kind === 'ok' ? reply.value : FAILED_SAMPLE;
+      // Telling Rust "on" or the sample failed, so the next sample tells "on" again.
+      if (reply === 'unsent' || reply.kind === 'failed') toldOn = false;
       if (answer === null) {
         // Rust holds load off or runs another sample: ask again after telling it "on".
         toldOn = false;

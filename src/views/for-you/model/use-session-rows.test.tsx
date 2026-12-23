@@ -7,7 +7,7 @@ import { useSessionRows } from './use-for-you-sources';
 import { useWholeCommands } from './use-whole-commands';
 
 const native = vi.hoisted(() => ({ readWorkStatus: vi.fn(), readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const BOARD = { status: 'ready', root: '/repo', whole: true, worktrees: [{ id: 'feat-a', branch: 'feat/a', path: '/repo/a' }] };
 const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
@@ -65,7 +65,7 @@ it('keeps the sessions it shows when a later list is refused, and says why that 
 });
 
 it('still reads a command whose first read was late, and never sends the person elsewhere for it', async () => {
-  native.readCommandLine.mockImplementationOnce(lateAfter(5000));
+  native.readCommandLine.mockImplementationOnce(lateAfter(5000, 1000));
   const rows = [{ command: 'git push' }] as unknown as ForYouAskRow[];
   const { result } = renderHook(() => useWholeCommands(rows));
   await settle(5000);
@@ -75,7 +75,7 @@ it('still reads a command whose first read was late, and never sends the person 
 });
 
 it('stops asking about a command that no longer waits', async () => {
-  native.readCommandLine.mockImplementation(lateAfter(5000));
+  native.readCommandLine.mockImplementation(lateAfter(5000, 1000));
   const rows = [{ command: 'git push' }] as unknown as ForYouAskRow[];
   const { rerender } = renderHook((shown: ForYouAskRow[]) => useWholeCommands(shown), { initialProps: rows });
   await settle(5000);

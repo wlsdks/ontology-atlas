@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { pauseFilePulse, readFilePulse, setFilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
+import { pauseFilePulse, readFilePulse, setFilePulseRead, type FilePulseRead, type WorktreePulse } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, inTime } from '@/shared/lib/work-status/late-read';
+import { readsInTime, type InTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen asks; Rust answers from memory, so every notice in between arrives in one answer. */
 export const PULSE_ASK_MS = 2000;
@@ -20,8 +20,6 @@ const NO_PULSES: ReadonlyMap<string, WorktreePulse> = new Map();
 const NOT_ASKED: FilePulseState & { root: string | null } = { root: null, status: 'pending', worktrees: NO_PULSES };
 const OFF: FilePulseState = { status: 'off', worktrees: NO_PULSES };
 const PENDING: FilePulseState = { status: 'pending', worktrees: NO_PULSES };
-/** What an ask that failed answers, kept apart from Rust's `null` for a system with no pulse. */
-const FAILED = Symbol('pulse read failed');
 
 const samePulse = (a: WorktreePulse, b: WorktreePulse) =>
   a.watched === b.watched
@@ -62,29 +60,35 @@ export function useFilePulse(root: string | null, worktreeIds: readonly string[]
     let asking = false;
     let isToldOn = false;
     let timer: CancelDelay | undefined;
+    const inTime = readsInTime();
     const visible = () => document.visibilityState === 'visible';
 
     /** Rust says `null` until it hears "on", so one that did not arrive is sent again first. */
-    const answered = async () => {
-      if (!isToldOn) await setFilePulseRead(true);
+    const asked = async (): Promise<InTime<FilePulseRead | null> | 'unsent' | 'unwanted'> => {
+      try {
+        if (!isToldOn) await setFilePulseRead(true);
+      } catch {
+        return 'unsent';
+      }
       isToldOn = true;
-      return cancelled || !visible() ? LATE : inTime(readFilePulse(root, wanted.current));
+      return cancelled || !visible() ? 'unwanted' : inTime(await readFilePulse(root, wanted.current));
     };
 
     const ask = async () => {
       timer = undefined;
       if (!visible()) return;
       asking = true;
-      const answer = await answered().catch((): typeof FAILED => FAILED);
+      const reply = await asked();
       asking = false;
       if (cancelled) return;
-      if (answer === null) {
-        setState({ root, status: 'unsupported', worktrees: NO_PULSES });
-        return;
-      }
-      if (answer === FAILED) {
+      if (reply === 'unsent' || (reply !== 'unwanted' && reply.kind === 'failed')) {
         setState(current => (current.root === root && current.status === 'failed' ? current : { root, status: 'failed', worktrees: NO_PULSES }));
-      } else if (answer !== LATE) {
+      } else if (reply !== 'unwanted' && reply.kind === 'ok') {
+        const answer = reply.value;
+        if (answer === null) {
+          setState({ root, status: 'unsupported', worktrees: NO_PULSES });
+          return;
+        }
         setState(current => {
           const held = current.root === root ? current : NOT_ASKED;
           const worktrees = pulsesOf(held.worktrees, answer.worktrees);
