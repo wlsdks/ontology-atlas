@@ -698,3 +698,31 @@ fn another_formats_model_goes_once_no_build_loaded_it_for_thirty_days() {
         now
     );
 }
+
+#[test]
+fn a_model_in_use_is_dated_by_each_load() {
+    let store = ModelStore::in_app_data(&temp_dir("model-loaded"));
+    fs::create_dir_all(store.dir()).unwrap();
+    fs::write(store.weights(), "no weights").unwrap();
+    let tokenizer = fs::File::create(store.tokenizer()).unwrap();
+    tokenizer.set_len(pins::TOKENIZER.bytes).unwrap();
+    let manifest = store.dir().join("manifest.json");
+    let written = serde_json::json!({
+        "model": MODEL_NAME,
+        "repository": pins::REPOSITORY,
+        "revision": pins::REVISION,
+        "weights": { "bytes": 10, "sha256": "" },
+        "tokenizer": { "bytes": pins::TOKENIZER.bytes, "sha256": pins::TOKENIZER.sha256 },
+    });
+    fs::write(&manifest, written.to_string()).unwrap();
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24 * 40);
+    let file = fs::File::options().write(true).open(&manifest).unwrap();
+    file.set_modified(long_ago).unwrap();
+    drop(file);
+
+    assert!(store.is_ready());
+    assert!(super::super::load_from_store(&store).is_err(), "no weights");
+
+    let opened = fs::metadata(&manifest).unwrap().modified().unwrap();
+    assert!(opened.elapsed().unwrap() < std::time::Duration::from_hours(1));
+}

@@ -148,37 +148,31 @@ fn a_folder_off_the_list_takes_the_store_a_newer_atlas_wrote() {
 fn a_newer_undo_scan_is_kept_as_it_is() {
     let place = Place::new();
     let newer = place.put("vault-scan/2/vault-scan.json", NEWER_SCAN);
-    let shared = place.put("vault-scan.json", NEWER_SCAN);
     place.turn("own", "one\n");
     assert_eq!(fs::read(&newer).unwrap(), NEWER_SCAN);
-    assert_eq!(fs::read(&shared).unwrap(), NEWER_SCAN);
-    assert!(
-        place
-            .store
-            .dir
-            .join("vault-scan/1/vault-scan.json")
-            .is_file()
-    );
+    assert!(place.store.dir.join("vault-scan.json").is_file());
 }
 
 #[test]
-fn a_store_a_build_before_formats_left_reads_as_before() {
+fn another_formats_scan_goes_once_no_build_opened_it_for_thirty_days() {
     let place = Place::new();
-    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    fs::File::options()
-        .write(true)
-        .open(place.vault.join("a.md"))
-        .unwrap()
-        .set_modified(long_ago)
-        .unwrap();
+    let recent = place.put("vault-scan/2/vault-scan.json", NEWER_SCAN);
+    let stale = place.put("vault-scan/3/vault-scan.json", NEWER_SCAN);
+    date(&recent, 29);
+    date(&stale, 31);
+    place.turn("own", "one\n");
+    assert!(recent.exists());
+    assert!(!stale.parent().unwrap().exists());
+}
+
+#[test]
+fn a_scan_saved_long_ago_still_tells_what_a_cut_short_turn_changed() {
+    let place = Place::new();
+    date(&place.vault.join("a.md"), 401);
     place.store.begin_turn("own", false).unwrap();
     fs::write(place.vault.join("b.md"), "after the last write listed\n").unwrap();
     let dir = &place.store.dir;
-    fs::rename(
-        dir.join("vault-scan/1/vault-scan.json"),
-        dir.join("vault-scan.json"),
-    )
-    .unwrap();
+    date(&dir.join("vault-scan.json"), 400);
     place.put("open-turn.json", br#"{"conversationId":"own","turn":1}"#);
     place.store.forget_this_launch();
 
@@ -187,4 +181,57 @@ fn a_store_a_build_before_formats_left_reads_as_before() {
     place.store.forget_this_launch();
     let begun = place.store.begin_turn("own", false).unwrap();
     assert_eq!(begun.cost.read_files, 1, "a.md is known from the scan kept");
+}
+
+/// What a crash or a hand leaves in `vault-root` names no vault and is no newer Atlas's.
+#[test]
+fn a_damaged_undo_vault_root_is_set_aside_with_its_bytes_and_the_turn_begins() {
+    for damaged in [
+        "/somewhere/else",
+        "{",
+        "{}",
+        "null",
+        r#"{"format":1}"#,
+        r#"{"format":"2"}"#,
+    ] {
+        let place = Place::new();
+        let root = place.put("vault-root", damaged.as_bytes());
+        place.store.begin_turn("own", false).unwrap();
+        assert_eq!(
+            fs::read_to_string(&root).unwrap(),
+            place.vault.to_string_lossy()
+        );
+        let aside: Vec<_> = fs::read_dir(&place.store.dir)
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                name.starts_with("vault-root.")
+                    && fs::read(entry.path()).unwrap() == damaged.as_bytes()
+            })
+            .collect();
+        assert_eq!(aside.len(), 1, "{damaged}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_vault_root_that_cannot_be_read_is_left_alone() {
+    let place = Place::new();
+    let root = place.store.dir.join("vault-root");
+    fs::create_dir(&root).unwrap();
+    assert!(place.store.begin_turn("own", false).is_err());
+    assert!(root.is_dir());
+    assert_eq!(
+        fs::read_dir(&place.store.dir).unwrap().count(),
+        2,
+        "nothing set aside"
+    );
+}
+
+fn date(file: &Path, days_ago: u64) {
+    let written =
+        std::time::SystemTime::now() - std::time::Duration::from_secs(days_ago * 24 * 60 * 60);
+    let file = fs::File::options().write(true).open(file).unwrap();
+    file.set_modified(written).unwrap();
 }

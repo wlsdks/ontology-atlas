@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use serde::Serialize;
 
@@ -40,7 +40,7 @@ pub use answers::{
     ChangedFile, ChangedGroup, ConversationChanges, FileChange, RefusedFile, RefusedGroup,
     TurnBegun, UndoOutcome,
 };
-use kept_files::{RecordedRoot, ScanFile};
+use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
     StateCell, VaultState, lock, now_ms, states,
@@ -310,11 +310,11 @@ impl UndoStore {
         let cell = lock(states()).entry(self.dir.clone()).or_default().clone();
         // A crash between a temporary file's write and its rename leaves the temporary file.
         cell.swept.call_once(|| {
-            let scan = self.scan_file();
-            scan.prune_other_builds();
+            let now = SystemTime::now();
+            prune_other_scans(&self.dir, now);
+            confined_files::prune_set_aside(&self.dir, now);
             sweep_partials(&[
                 &self.dir,
-                scan.folder(),
                 &self.dir.join(CONVERSATIONS_FOLDER),
                 &self.dir.join(CONTENT_FOLDER),
             ]);
@@ -344,17 +344,13 @@ impl UndoStore {
     fn load_scan(&self, state: &mut VaultState) {
         if state.scan.is_none() {
             // An unreadable scan only costs a full read of the vault.
-            state.scan = Some(Arc::new(self.scan_file().read().unwrap_or_default()));
+            state.scan = Some(Arc::new(read_scan(&self.dir).unwrap_or_default()));
         }
-    }
-
-    fn scan_file(&self) -> ScanFile {
-        ScanFile::of(&self.dir)
     }
 
     fn save_scan(&self, state: &VaultState) -> Result<(), UndoError> {
         match &state.scan {
-            Some(scan) => self.scan_file().write(scan),
+            Some(scan) => write_scan(&self.dir, scan),
             None => Ok(()),
         }
     }
@@ -603,7 +599,7 @@ impl UndoStore {
             state.looked_for_cut_short = true;
             return state;
         };
-        let has_baseline = self.scan_file().read().is_some();
+        let has_baseline = read_scan(&self.dir).is_some();
         let (mut state, rescanned) = self.rescan(cell, state);
         // Another caller settled it while the folder was read.
         if state.looked_for_cut_short {

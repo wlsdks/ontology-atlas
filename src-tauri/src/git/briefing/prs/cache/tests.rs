@@ -46,7 +46,7 @@ impl Fixture {
         }
     }
     fn file(&self) -> PathBuf {
-        self.root.join("public-pr-copies/1/copies.json")
+        self.root.join("public-pr-copies/copies.json")
     }
 }
 fn original(number: u64, body: &str) -> PullDescription {
@@ -245,7 +245,7 @@ fn clear_generation_survives_reopen_and_serializes_an_independent_process() {
     let f = Fixture::new();
     let token = store(&f, &[original(1, "before")]);
     let lock = Store::open(&f.root).unwrap();
-    let mut child=std::process::Command::new("/usr/bin/python3").args(["-c","import fcntl,sys; f=open(sys.argv[1],'r+');\ntry: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); sys.exit(7)\nexcept BlockingIOError: sys.exit(0)"]).arg(f.root.join("public-pr-copies/1/lock")).spawn().unwrap();
+    let mut child=std::process::Command::new("/usr/bin/python3").args(["-c","import fcntl,sys; f=open(sys.argv[1],'r+');\ntry: fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); sys.exit(7)\nexcept BlockingIOError: sys.exit(0)"]).arg(f.root.join("public-pr-copies/lock")).spawn().unwrap();
     assert!(child.wait().unwrap().success());
     drop(lock);
     Store::open(&f.root).unwrap().clear().unwrap();
@@ -372,10 +372,9 @@ fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_tempo
     use std::os::unix::fs::{PermissionsExt, symlink};
     let f = Fixture::new();
     store(&f, &[original(1, "last complete")]);
-    let directory = crate::confined_files::open_absolute_directory_no_follow(
-        &f.root.join("public-pr-copies/1"),
-    )
-    .unwrap();
+    let directory =
+        crate::confined_files::open_absolute_directory_no_follow(&f.root.join("public-pr-copies"))
+            .unwrap();
     let failed = crate::confined_files::write_entry_atomically_with_guard(
         &directory,
         c"copies.json",
@@ -390,10 +389,10 @@ fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_tempo
     assert!(failed.is_err());
     let orphan = f
         .root
-        .join("public-pr-copies/1/.copies.json.oatlas-tmp-interrupted");
+        .join("public-pr-copies/.copies.json.oatlas-tmp-interrupted");
     fs::write(&orphan, "incomplete").unwrap();
     fs::set_permissions(&orphan, fs::Permissions::from_mode(0o600)).unwrap();
-    let unrelated = f.root.join("public-pr-copies/1/user-note");
+    let unrelated = f.root.join("public-pr-copies/user-note");
     fs::write(&unrelated, "keep").unwrap();
     let s = Store::open(&f.root).unwrap();
     assert!(!orphan.exists());
@@ -563,10 +562,9 @@ fn cancellation_during_lock_wait_and_at_atomic_publication_keeps_prior_originals
             .body,
         "prior"
     );
-    let directory = crate::confined_files::open_absolute_directory_no_follow(
-        &f.root.join("public-pr-copies/1"),
-    )
-    .unwrap();
+    let directory =
+        crate::confined_files::open_absolute_directory_no_follow(&f.root.join("public-pr-copies"))
+            .unwrap();
     let failed = crate::confined_files::write_entry_atomically_with_guard(
         &directory,
         c"copies.json",
@@ -677,65 +675,74 @@ fn restore_limits_count_and_the_whole_serialized_reply_at_the_exact_byte_boundar
     assert!(serde_json::to_vec(&over).unwrap().len() < PR_BYTES);
 }
 
+const NEWER_PAIR: [(&str, &[u8]); 2] = [
+    (
+        "copies.json",
+        include_bytes!(
+            "../../../../../tests/fixtures/format-plus-one/public-pr-copies/copies.json"
+        ),
+    ),
+    (
+        "lock",
+        include_bytes!("../../../../../tests/fixtures/format-plus-one/public-pr-copies/lock"),
+    ),
+];
+
+/// The folder a build of format 2 keeps its pair in.
+fn newer_pair(f: &Fixture) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let top = f.root.join("public-pr-copies");
+    let folder = top.join("2");
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(top, fs::Permissions::from_mode(0o700)).unwrap();
+    for (name, bytes) in NEWER_PAIR {
+        fs::write(folder.join(name), bytes).unwrap();
+    }
+    folder
+}
+
 #[test]
 fn a_newer_pull_request_copies_pair_is_kept_as_it_is() {
-    use std::os::unix::fs::PermissionsExt;
-    const NEWER: [(&str, &[u8]); 2] = [
-        (
-            "copies.json",
-            include_bytes!(
-                "../../../../../tests/fixtures/format-plus-one/public-pr-copies/copies.json"
-            ),
-        ),
-        (
-            "lock",
-            include_bytes!("../../../../../tests/fixtures/format-plus-one/public-pr-copies/lock"),
-        ),
-    ];
     let f = Fixture::new();
-    let top = f.root.join("public-pr-copies");
-    let folders = [top.clone(), top.join("2")];
-    for folder in &folders {
-        fs::create_dir_all(folder).unwrap();
-        fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).unwrap();
-        for (name, bytes) in NEWER {
-            fs::write(folder.join(name), bytes).unwrap();
-            fs::set_permissions(folder.join(name), fs::Permissions::from_mode(0o600)).unwrap();
-        }
-    }
-
+    let folder = newer_pair(&f);
     store(&f, &[original(1, "this build's")]);
     Store::open(&f.root).unwrap().begin_read().unwrap();
     let read = Store::open(&f.root).unwrap().read().unwrap();
     assert_eq!(read.entries.len(), 1);
-    Store::open(&f.root).unwrap().clear().unwrap();
-
-    for folder in &folders {
-        for (name, bytes) in NEWER {
-            assert_eq!(fs::read(folder.join(name)).unwrap(), bytes, "{folder:?}");
-        }
+    for (name, bytes) in NEWER_PAIR {
+        assert_eq!(fs::read(folder.join(name)).unwrap(), bytes);
     }
 }
 
 #[test]
-fn copies_an_earlier_build_saved_are_read_until_this_one_writes_and_clear_takes_both() {
+fn clearing_the_copies_takes_the_pair_a_newer_atlas_saved() {
     let f = Fixture::new();
-    store(&f, &[original(1, "saved before formats")]);
-    let earlier = f.root.join("public-pr-copies/copies.json");
-    fs::rename(f.file(), &earlier).unwrap();
-    let bodies = || -> Vec<String> {
-        let read = Store::open(&f.root).unwrap().read().unwrap();
-        read.entries
-            .into_iter()
-            .map(|entry| entry.description.body)
-            .collect()
-    };
-    assert_eq!(bodies(), ["saved before formats"]);
-    let before = fs::read(&earlier).unwrap();
-    Store::open(&f.root).unwrap().begin_read().unwrap();
-    assert_eq!(bodies(), ["saved before formats"]);
-    assert_eq!(fs::read(&earlier).unwrap(), before);
+    let folder = newer_pair(&f);
     Store::open(&f.root).unwrap().clear().unwrap();
-    assert!(bodies().is_empty());
-    assert!(!earlier.exists(), "a clear leaves no copy it could read");
+    assert!(!folder.exists());
+    assert!(f.file().exists());
+}
+
+#[test]
+fn copies_saved_long_ago_are_read_and_another_formats_go_once_unopened_for_thirty_days() {
+    let f = Fixture::new();
+    store(&f, &[original(1, "saved long ago")]);
+    let other = f.root.join("public-pr-copies/2/copies.json");
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(&other, "{}").unwrap();
+    let days =
+        |count: u64| std::time::SystemTime::now() - Duration::from_secs(count * 24 * 60 * 60);
+    for (file, written) in [(&f.file(), days(400)), (&other, days(29))] {
+        let file = fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(written).unwrap();
+    }
+    let read = Store::open(&f.root).unwrap().read().unwrap();
+    assert_eq!(read.entries[0].description.body, "saved long ago");
+    assert!(other.exists());
+    let file = fs::File::options().write(true).open(&other).unwrap();
+    file.set_modified(days(31)).unwrap();
+    drop(file);
+    let read = Store::open(&f.root).unwrap().read().unwrap();
+    assert_eq!(read.entries.len(), 1);
+    assert!(!other.parent().unwrap().exists());
 }

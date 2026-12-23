@@ -245,10 +245,7 @@ impl ModelStore {
     /// Dates the manifest, by which another build knows the model is in use, and removes the
     /// folders of other formats no build opened for 30 days.
     fn note_opened(&self, now: SystemTime) {
-        let _ = fs::File::options()
-            .write(true)
-            .open(self.dir.join(MANIFEST_FILE))
-            .and_then(|manifest| manifest.set_modified(now));
+        ::confined_files::mark_opened(&self.dir.join(MANIFEST_FILE), now);
         let Some(folders) = self
             .dir
             .parent()

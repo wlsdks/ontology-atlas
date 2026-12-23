@@ -51,7 +51,7 @@ newer_case = "a_newer_source_grants_file_is_kept_as_it_is"
 place = "app-data"
 path = "last-places/1/last-places.json"
 owner = "ontology_atlas::vault::last_place"
-written_by = ["PlacesStore::mark_opened", "PlacesStore::save"]
+written_by = ["PlacesStore::note_opened", "PlacesStore::save"]
 kind = "derived"
 format = 1
 format_field = "v"
@@ -87,9 +87,9 @@ newer_case = "a_newer_undo_index_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
-path = "agent-undo/<vault key>/vault-scan/1/vault-scan.json"
+path = "agent-undo/<vault key>/vault-scan.json"
 owner = "agent_undo::undo_store::kept_files"
-written_by = ["ScanFile::write"]
+written_by = ["write_scan"]
 kind = "derived"
 format = 1
 newer_case = "a_newer_undo_scan_is_kept_as_it_is"
@@ -200,7 +200,7 @@ newer_case = "a_newer_server_stop_log_is_kept_as_it_is"
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"
-path = "public-pr-copies/1/copies.json"
+path = "public-pr-copies/copies.json"
 owner = "ontology_atlas::git::briefing::prs::cache::confined"
 written_by = ["Store::write_cancellable"]
 kind = "derived"
@@ -213,7 +213,7 @@ told_apart_by = "ontology_atlas::git::briefing::prs::cache::confined"
 [[file]]
 place = "app-data"
 base = "app_local_data_dir"
-path = "public-pr-copies/1/lock"
+path = "public-pr-copies/lock"
 owner = "ontology_atlas::git::briefing::prs::cache::confined"
 written_by = ["Store::open"]
 kind = "derived"
