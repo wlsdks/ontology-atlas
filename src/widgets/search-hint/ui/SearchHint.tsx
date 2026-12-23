@@ -43,7 +43,7 @@ interface Props {
   conceptSetChip?: ReactNode;
   /** A count the map can show as a lens (the workarounds chip), after the bar. */
   lensChip?: ReactNode;
-  /** Search, View and the layout actions have nothing to act on before the first concept. */
+  /** Before the first concept Search and the lenses have nothing to act on; an open folder still has its View, the shapes alone. */
   mapHasNoConcepts?: boolean;
 }
 
@@ -100,6 +100,7 @@ export function SearchHint({
   const viewSegment = viewSegmentRef ?? viewSegmentOwnRef;
 
   const tools = !mapHasNoConcepts;
+  const viewShown = tools || Boolean(folderSegment);
   const contextChips = realmChip || pathChip || trailChip;
 
   return (
@@ -131,7 +132,7 @@ export function SearchHint({
             // Below `lg` no chrome names the folder, as in a page's title bar.
             <div className="flex min-w-0 items-center group-data-[toolbar-folded~=folder-word]/map-toolbar:shrink-0 [&_[data-chrome-segment]]:shrink group-data-[toolbar-folded~=folder-word]/map-toolbar:[&_[data-chip-label]]:hidden group-data-[toolbar-folded~=menu-mark]/map-toolbar:[&_.lucide-chevron-down]:hidden [&>div]:min-w-0 [&>div]:shrink" data-testid="topology-folder-chip">
               {folderSegment}
-              {tools ? <ChromeDivider /> : null}
+              <ChromeDivider />
             </div>
           ) : openFolderSegment ? (
             <>
@@ -159,68 +160,70 @@ export function SearchHint({
                 {t('searchLabel')}
               </ChromeSegment>
               <ChromeDivider />
-              {/* `viewAnchorRef` hands the shared wrapper to the menu so a segment press is not
-                  "outside", or the segment closes and reopens the menu in one batch. */}
-              <div ref={viewAnchorRef} className="relative flex items-center" data-lane-popover={viewMenuOpen ? 'open' : undefined}>
-                <ChromeSegment
-                  ref={viewSegment}
-                  onClick={() => setViewMenuOpen((open) => !open)}
-                  // A disclosure of a labelled radiogroup and its rows, not a menu: `aria-haspopup="menu"`
-                  // would promise menu items and arrow keys the rows do not have.
-                  aria-expanded={viewMenuOpen}
-                  aria-controls={viewMenuId}
-                  data-testid="topology-view-3d"
-                  data-view-3d={view3d ? 'true' : 'false'}
-                  data-map-view={currentView}
-                  // Settings closes as the replay starts, so the segment says it is running.
-                  data-growth-replaying={growthReplaying ? 'true' : 'false'}
-                  active={viewMenuOpen}
-                  icon={<MapIcon aria-hidden />}
-                  badge={
-                    <>
-                      {viewMenu?.recentChanges?.pressed ? (
-                        // The folded Recent changes lens is on: the View segment carries its mark.
-                        <span
-                          aria-hidden
-                          data-testid="topology-view-recent-mark"
-                          className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)]"
-                        />
-                      ) : null}
-                      <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)] group-data-[toolbar-folded~=menu-mark]/map-toolbar:hidden" />
-                    </>
-                  }
-                  aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
-                  title={t('view3dPickerHelp', { view: viewName })}
-                >
-                  <span className="group-data-[toolbar-folded~=view-word]/map-toolbar:hidden">{t('viewLabel')}{' '}</span>
-                  <span
-                    className={cn(
-                      'font-[var(--font-weight-signature)] group-data-[toolbar-folded~=view-name]/map-toolbar:hidden',
-                      viewMenuOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
-                    )}
-                  >
-                    {viewName}
-                  </span>
-                </ChromeSegment>
-                <View3dMenu
-                  open={viewMenuOpen}
-                  onClose={(returnFocus) => {
-                    setViewMenuOpen(false);
-                    if (returnFocus) focusWithoutTooltip(viewSegment.current);
-                  }}
-                  anchorRef={viewAnchorRef}
-                  groupId={viewMenuId}
-                  actions={{
-                    ...viewMenu,
-                    arranging,
-                    onRelayout: () => {
-                      setArranging(true);
-                      onRelayout();
-                    },
-                  }}
-                />
-              </div>
             </>
+          ) : null}
+          {viewShown ? (
+            // `viewAnchorRef` hands the shared wrapper to the menu so a segment press is not
+            // "outside", or the segment closes and reopens the menu in one batch.
+            <div ref={viewAnchorRef} className="relative flex items-center" data-lane-popover={viewMenuOpen ? 'open' : undefined}>
+              <ChromeSegment
+                ref={viewSegment}
+                onClick={() => setViewMenuOpen((open) => !open)}
+                // A disclosure of a labelled radiogroup and its rows, not a menu: `aria-haspopup="menu"`
+                // would promise menu items and arrow keys the rows do not have.
+                aria-expanded={viewMenuOpen}
+                aria-controls={viewMenuId}
+                data-testid="topology-view-3d"
+                data-view-3d={view3d ? 'true' : 'false'}
+                data-map-view={currentView}
+                // Settings closes as the replay starts, so the segment says it is running.
+                data-growth-replaying={growthReplaying ? 'true' : 'false'}
+                active={viewMenuOpen}
+                icon={<MapIcon aria-hidden />}
+                badge={
+                  <>
+                    {viewMenu?.recentChanges?.pressed ? (
+                      // The folded Recent changes lens is on: the View segment carries its mark.
+                      <span
+                        aria-hidden
+                        data-testid="topology-view-recent-mark"
+                        className="size-1.5 shrink-0 rounded-full bg-[color:var(--color-text-secondary)]"
+                      />
+                    ) : null}
+                    <ChevronDown aria-hidden className="-ml-0.5 size-3 shrink-0 text-[color:var(--color-text-quaternary)] group-data-[toolbar-folded~=menu-mark]/map-toolbar:hidden" />
+                  </>
+                }
+                aria-label={`${t('mapViewAriaLabel')}: ${viewName}`}
+                title={t('view3dPickerHelp', { view: viewName })}
+              >
+                <span className="group-data-[toolbar-folded~=view-word]/map-toolbar:hidden">{t('viewLabel')}{' '}</span>
+                <span
+                  className={cn(
+                    'font-[var(--font-weight-signature)] group-data-[toolbar-folded~=view-name]/map-toolbar:hidden',
+                    viewMenuOpen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]',
+                  )}
+                >
+                  {viewName}
+                </span>
+              </ChromeSegment>
+              <View3dMenu
+                open={viewMenuOpen}
+                onClose={(returnFocus) => {
+                  setViewMenuOpen(false);
+                  if (returnFocus) focusWithoutTooltip(viewSegment.current);
+                }}
+                anchorRef={viewAnchorRef}
+                groupId={viewMenuId}
+                actions={tools ? {
+                  ...viewMenu,
+                  arranging,
+                  onRelayout: () => {
+                    setArranging(true);
+                    onRelayout();
+                  },
+                } : undefined}
+              />
+            </div>
           ) : null}
           {recentSegment}
           {onToggleExpandAll ? (

@@ -218,7 +218,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     count), **Arrange again** and the Documents door. The workarounds and
     History each have a row there only while their chip is folded away (a menu
     taller than the window scrolls inside it). View mode is in Settings ›
-    General and the replay in Settings › Map. Then the **recheck
+    General and the replay in Settings › Map. In an open folder with no concept
+    yet the menu is the three views alone, and Search is hidden. Then the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
     counts the concepts to review ("3 to review", each concept once; how many
     changed after review and how many need a decision are in its tooltip), the

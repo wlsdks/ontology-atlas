@@ -47,7 +47,8 @@ interface Props {
 
 const TITLE_ID = 'saved-constellation-editor-title';
 
-const LIST_WIDTH = 320;
+/** The heading and the button that starts a set stand on one line in every language. */
+const LIST_WIDTH = 360;
 const LIST_GAP = 8;
 
 interface ListPlacement {
@@ -448,14 +449,11 @@ export function SavedConstellationsControl({
           // Its head and list carry their own insets.
           'absolute z-40 overflow-hidden p-0 [--topology-motion-panel-duration:var(--motion-fast)]',
           // Until the first measurement lands (before paint) the fixed hang stands.
-          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-80',
+          listPlacement ? null : 'left-0 top-[calc(100%+0.5rem)] w-[360px]',
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[color:var(--map-menu-border)] px-4 py-3">
-          <div>
-            <p className="font-mono text-label uppercase tracking-[var(--tracking-caps-16)] text-[color:var(--map-panel-text-secondary)]">{t('eyebrow')}</p>
-            <h2 id={listHeadingId} className="mt-1 text-title text-[color:var(--map-panel-text-primary)]">{t('listTitle')}</h2>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[color:var(--map-menu-border)] px-4 py-3">
+          <h2 id={listHeadingId} className="whitespace-nowrap text-title text-[color:var(--map-panel-text-primary)]">{t('listTitle')}</h2>
           {store.status === 'ready' || store.status === 'saving' || store.status === 'loading' ? (
             createBlockedReason ? (
               <Tooltip content={createBlockedReason}>

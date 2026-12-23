@@ -2,7 +2,7 @@
   "openTooltip": "Open saved concept sets",
   "openLabel": "Concept sets",
   "eyebrow": "CONCEPT SETS",
-  "listTitle": "Saved concept sets",
+  "listTitle": "Concept sets",
   "create": "Choose concepts to group",
   "createNeedsConcepts": "Add a concept to the map first. A concept set is made of concepts.",
   "loading": "Reading this ontology folder's saved concept sets…",
