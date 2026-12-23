@@ -42,8 +42,6 @@ pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
             "bin/<program>.version",
             "models/bge-m3/download/open-run.json",
             "models/bge-m3/manifest.json",
-            "public-pr-copies/copies.json",
-            "public-pr-copies/lock",
             "source-briefing/.ontology-atlas/llm-audit.jsonl",
         ],
     ),

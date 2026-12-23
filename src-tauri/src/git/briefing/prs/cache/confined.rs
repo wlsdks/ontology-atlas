@@ -13,9 +13,52 @@ use std::os::unix::fs::MetadataExt;
 #[cfg(test)]
 thread_local! { pub(super) static WAIT_NOTICE: std::cell::RefCell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) }; }
 
+/// The format of the copies, and the name of their folder and its lock's, so a build of another
+/// format keeps its own pair.
+const FORMAT: u8 = 1;
+const FORMATS_FOLDER: &str = "public-pr-copies";
+const COPIES: &str = "copies.json";
+const LOCK: &str = "lock";
+
 pub(super) struct Store {
     directory: File,
+    /// Where builds before format folders kept their pair; read until this build writes its own.
+    earlier: File,
     _lock: File,
+}
+fn copies_in(directory: &File) -> Result<Option<File>, String> {
+    match open_file_at(directory, c"copies.json") {
+        Ok(file) => {
+            private(&file, false)?;
+            Ok(Some(file))
+        }
+        Err((crate::directory_handles::Refusal::Missing, _)) => Ok(None),
+        Err(_) => Err("unavailable".into()),
+    }
+}
+fn parse(mut file: File) -> Result<Envelope, String> {
+    let before = file.metadata().map_err(|_| "unavailable")?;
+    if before.len() > STORE_BYTES as u64 {
+        return Err("unavailable".into());
+    }
+    let mut bytes = Vec::new();
+    (&mut file)
+        .take((STORE_BYTES + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "unavailable")?;
+    let after = file.metadata().map_err(|_| "unavailable")?;
+    if bytes.len() > STORE_BYTES
+        || after.len() != before.len()
+        || after.mtime() != before.mtime()
+        || after.mtime_nsec() != before.mtime_nsec()
+    {
+        return Err("unavailable".into());
+    }
+    let value: Envelope = serde_json::from_slice(&bytes).map_err(|_| "unavailable")?;
+    if value.version != FORMAT || value.generation.is_empty() || value.generation.len() > 96 {
+        return Err("unavailable".into());
+    }
+    Ok(value)
 }
 fn private(file: &File, directory: bool) -> Result<(), String> {
     let meta = file.metadata().map_err(|_| "unavailable")?;
@@ -33,10 +76,17 @@ fn private(file: &File, directory: bool) -> Result<(), String> {
 }
 impl Store {
     pub(super) fn open(root: &Path) -> Result<Self, String> {
+        let formats = root.join(FORMATS_FOLDER);
         let root = crate::confined_files::open_absolute_directory_no_follow(root)?;
-        let directory = crate::confined_files::open_or_create_relative_directory(
+        let earlier = crate::confined_files::open_or_create_relative_directory(
             &root,
-            Path::new("public-pr-copies"),
+            Path::new(FORMATS_FOLDER),
+            0o700,
+        )?;
+        private(&earlier, true)?;
+        let directory = crate::confined_files::open_or_create_relative_directory(
+            &earlier,
+            Path::new(&FORMAT.to_string()),
             0o700,
         )?;
         private(&directory, true)?;
@@ -63,8 +113,18 @@ impl Store {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
+        // The lock's time is when this build last opened the pair, which another build judges by.
+        let now = std::time::SystemTime::now();
+        let _ = lock.set_modified(now);
+        ::confined_files::prune_other_formats(&formats, FORMAT.into(), &[COPIES, LOCK], now);
+        ::confined_files::prune_earlier_file(&formats.join(COPIES), now);
+        // An earlier build never renews its lock's time, so its copies say whether it is in use.
+        if matches!(copies_in(&earlier), Ok(None)) {
+            ::confined_files::prune_earlier_file(&formats.join(LOCK), now);
+        }
         let store = Self {
             directory,
+            earlier,
             _lock: lock,
         };
         store.remove_interrupted_temporary()?;
@@ -90,46 +150,19 @@ impl Store {
         }
         Ok(())
     }
-    fn file(&self) -> Result<Option<File>, String> {
-        match open_file_at(&self.directory, c"copies.json") {
-            Ok(file) => {
-                private(&file, false)?;
-                Ok(Some(file))
-            }
-            Err((crate::directory_handles::Refusal::Missing, _)) => Ok(None),
-            Err(_) => Err("unavailable".into()),
-        }
+    /// The earlier build's copies, when this build can read them.
+    fn earlier_copies(&self) -> Option<Envelope> {
+        parse(copies_in(&self.earlier).ok()??).ok()
     }
     pub(super) fn read(&self) -> Result<Envelope, String> {
-        let Some(mut file) = self.file()? else {
-            return Ok(Envelope {
-                version: 1,
+        match copies_in(&self.directory)? {
+            Some(file) => parse(file),
+            None => Ok(self.earlier_copies().unwrap_or(Envelope {
+                version: FORMAT,
                 generation: String::new(),
                 entries: vec![],
-            });
-        };
-        let before = file.metadata().map_err(|_| "unavailable")?;
-        if before.len() > STORE_BYTES as u64 {
-            return Err("unavailable".into());
+            })),
         }
-        let mut bytes = Vec::new();
-        (&mut file)
-            .take((STORE_BYTES + 1) as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "unavailable")?;
-        let after = file.metadata().map_err(|_| "unavailable")?;
-        if bytes.len() > STORE_BYTES
-            || after.len() != before.len()
-            || after.mtime() != before.mtime()
-            || after.mtime_nsec() != before.mtime_nsec()
-        {
-            return Err("unavailable".into());
-        }
-        let value: Envelope = serde_json::from_slice(&bytes).map_err(|_| "unavailable")?;
-        if value.version != 1 || value.generation.is_empty() || value.generation.len() > 96 {
-            return Err("unavailable".into());
-        }
-        Ok(value)
     }
     fn write(&self, envelope: &Envelope) -> Result<(), String> {
         self.write_cancellable(envelope, &AtomicBool::new(false))
@@ -172,12 +205,17 @@ impl Store {
         Ok(value.generation)
     }
     pub(super) fn clear(&self) -> Result<(), String> {
-        self.file()?;
+        copies_in(&self.directory)?;
         self.write(&Envelope {
-            version: 1,
+            version: FORMAT,
             generation: generation(),
             entries: vec![],
-        })
+        })?;
+        // The person cleared what was saved, so what this build would have read from it goes too.
+        if self.earlier_copies().is_some() {
+            remove_file_at(&self.earlier, c"copies.json").map_err(|_| "unavailable")?;
+        }
+        Ok(())
     }
     #[cfg(test)]
     pub(super) fn save(
@@ -251,7 +289,7 @@ impl Store {
                 .then_with(|| a.description.number.cmp(&b.description.number))
         });
         let empty_size = serde_json::to_vec(&Envelope {
-            version: 1,
+            version: FORMAT,
             generation: envelope.generation.clone(),
             entries: vec![],
         })

@@ -186,7 +186,13 @@ pub const NO_APP_FILE: [(&str, &str); 27] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 6] = [
+    (
+        "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
+        "copies.json",
+        "removes it once unopened for 30 days, where another format or a build before format folders \
+         kept it",
+    ),
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",
