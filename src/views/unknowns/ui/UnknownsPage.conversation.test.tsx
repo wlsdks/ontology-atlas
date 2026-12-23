@@ -139,7 +139,7 @@ const answerOnReview = async (typed: string) => {
   fireEvent.click(screen.getByTestId('unknowns-record-answer'));
 };
 const openDoor = () => act(async () => {
-  const [entry] = [...workRuns.read().runs.values()].filter((run) => run.kind === 'turn');
+  const entry = [...workRuns.read().runs.values()].filter((run) => run.kind === 'turn').at(-1);
   workRuns.openTurnDoor({ turnId: entry!.run.id } as Parameters<typeof workRuns.openTurnDoor>[0]);
 });
 const toasts = () => [...document.querySelectorAll('[data-sonner-toast] [data-content]')].map((toast) => toast.textContent);
@@ -359,4 +359,87 @@ it('ends an answer the person cancels as stopped', async () => {
   fireEvent.click(screen.getByTestId('acp-chat-stop'));
   act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
   await waitFor(() => expect(runPhases()).toEqual(['stopped']));
+});
+
+const QUESTION = 'Why is that line open?';
+/** A check that ended, then a question typed in its conversation. */
+async function askInDock() {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await open('review');
+  await settle();
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  await agentEnds();
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  fireEvent.change(screen.getByTestId('acp-chat-panel').querySelector('textarea')!, { target: { value: QUESTION } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(prompts()).toHaveLength(2));
+}
+const lastRun = () => {
+  const entry = [...workRuns.read().runs.values()].at(-1);
+  return entry?.kind === 'turn' ? entry.run : null;
+};
+const agentExits = () => act(async () => bridge.exit?.(1));
+const agentFails = () => act(async () => emit({ jsonrpc: '2.0', id: calls('session/prompt').at(-1)!.id, error: { code: -32000, message: 'overloaded' } }));
+
+const leave = () => show({ shown: 'elsewhere' });
+const closeDock = async () => fireEvent.click(screen.getByTestId('acp-dock-close'));
+it.each([
+  ['is answered while the person is on another screen', leave, agentEnds, 'answered'],
+  ['fails while the person is on another screen', leave, agentFails, 'ended'],
+  ['loses its agent while the person is on another screen', leave, agentExits, 'ended'],
+  ['loses its conversation while the person is on another screen', leave, crash, 'ended'],
+  ['is answered behind a closed dock', closeDock, agentEnds, 'answered'],
+  ['loses its conversation behind a closed dock', closeDock, crash, 'ended'],
+] as const)('says on a card that a typed question %s, and the card opens its conversation', async (_how, goAway, end, phase) => {
+  await askInDock();
+  await goAway();
+  await waitFor(() => expect(lastRun()).toMatchObject({ door: 'typed-unverified', request: QUESTION, phase: 'running', card: 'open' }));
+  await end();
+  await waitFor(() => expect(lastRun()).toMatchObject({ phase, card: 'open', unseen: true }));
+  expect(toasts()).toEqual([]);
+  await show({ shown: 'review' });
+  await openDoor();
+  await waitFor(() => expect(screen.getByTestId('unknowns-agent-dock').closest('[inert]')).toBeNull());
+  expect(lastRun()?.card).toBe('closed');
+});
+
+it('says nothing of a typed question whose end the person sees in the dock', async () => {
+  await askInDock();
+  await agentEnds();
+  await waitFor(() => expect(lastRun()).toMatchObject({ door: 'typed-unverified', phase: 'answered', card: 'closed', unseen: false }));
+});
+
+it.each([
+  ['a check on screen', false, () => {}],
+  ['a check left running', false, leave],
+  ['a typed question left running', true, leave],
+] as const)('tells the agent once when the person presses Stop on the card of %s', async (_what, typed, goAway) => {
+  if (typed) await askInDock();
+  else {
+    await open('review');
+    await settle();
+    await agentConnects();
+    await waitFor(() => expect(prompts()).toHaveLength(1));
+  }
+  await goAway();
+  act(() => {
+    workRuns.stopRun(`turn:${lastRun()!.id}`);
+    workRuns.stopRun(`turn:${lastRun()!.id}`);
+  });
+  await waitFor(() => expect(calls('session/cancel')).toHaveLength(1));
+  act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
+  await waitFor(() => expect(lastRun()?.phase).toBe('stopped'));
+  expect(calls('session/cancel')).toHaveLength(1);
+});
+
+it('stops a check when the person switches folders, as its card then says', async () => {
+  await open('review');
+  await settle();
+  await agentConnects();
+  await waitFor(() => expect(prompts()).toHaveLength(1));
+  act(() => workRuns.leaveFolder('another folder', Date.now()));
+  await waitFor(() => expect(calls('session/cancel')).toHaveLength(1));
+  act(() => replyTo('session/prompt', { stopReason: 'cancelled' }));
+  await waitFor(() => expect(lastRun()).toMatchObject({ phase: 'switched', card: 'open' }));
 });

@@ -322,14 +322,14 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     agent.setOpen(false);
   };
 
-  const beginRun = useCallback((door: UnknownsRequestKind, runtimeId: string) => workRuns.beginTurn({
+  const beginRun = useCallback((door: UnknownsRequestKind | 'typed-unverified', runtimeId: string, request = '') => workRuns.beginTurn({
     folder,
     folderName: vault.handle?.name ?? '',
     owner,
     runtimeId,
     agent: agent.runtime?.label ?? '',
     door,
-    request: '',
+    request,
     startedAt: Date.now(),
     stop: () => stopConversationTurn(owner),
   }), [agent.runtime?.label, folder, owner, vault.handle?.name]);
@@ -370,7 +370,10 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setOutcome(null);
-    const turnId = pending && startedIn ? beginRun(pending.kind, start.runtimeId) : null;
+    // Typed words stand for themselves on the card; an answer sent from Needs you has its run from its press.
+    const turnId = !startedIn ? null
+      : pending ? beginRun(pending.kind, start.runtimeId)
+        : workRuns.turnOwnedBy(owner) === null ? beginRun('typed-unverified', start.runtimeId, start.text) : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {
         const outcome = brokenDocks.has(owner) ? 'failed' : completion.outcome;
