@@ -32,6 +32,8 @@ pub struct Lists {
     pub edges: BTreeSet<String>,
     /// R4: `<kind of read>: <module>`, of every shipped crate.
     pub unowned_reads: BTreeSet<String>,
+    /// R8: each static lock, thread start and queue without a bound of the app crate.
+    pub waits: BTreeSet<String>,
 }
 
 impl Lists {
@@ -53,6 +55,7 @@ impl Lists {
             modules: list("modules"),
             edges: list("edges"),
             unowned_reads: list("unowned_reads"),
+            waits: list("waits"),
         }
     }
 
@@ -66,6 +69,7 @@ impl Lists {
             ("modules", &self.modules),
             ("edges", &self.edges),
             ("unowned_reads", &self.unowned_reads),
+            ("waits", &self.waits),
         ] {
             let _ = writeln!(text, "\n{name} = [");
             for line in lines {
@@ -90,14 +94,16 @@ impl Lists {
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
             unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
+            waits: both(&self.waits, &other.waits),
         }
     }
 
     pub fn counts(&self) -> String {
         format!(
-            "R1: {} commands; R4: {} reads; R11: {} modules, {} edges",
+            "R1: {} commands; R4: {} reads; R8: {} locks, threads and queues; R11: {} modules, {} edges",
             self.commands.len(),
             self.unowned_reads.len(),
+            self.waits.len(),
             self.modules.len(),
             self.edges.len()
         )
@@ -263,6 +269,27 @@ fn handler_list(root: &Words) -> (BTreeSet<String>, BTreeSet<String>) {
     (names(shell).collect(), names(others).collect())
 }
 
+fn wait_offences(committed: &BTreeSet<String>, now: &BTreeSet<String>) -> Vec<String> {
+    let new = now.difference(committed).map(|wait| {
+        format!(
+            "[R8] static locks, thread starts and queues without a bound rose from {} to {}: \
+             `{wait}` is new: let one owner hold the value, and read a source through a `Lane` of \
+             `actor-kit`",
+            committed.len(),
+            now.len()
+        )
+    });
+    let mut offences: Vec<String> = new.collect();
+    let gone: Vec<&str> = committed.difference(now).map(String::as_str).collect();
+    if !gone.is_empty() {
+        offences.push(format!(
+            "[R8] gone from the app crate: {}: run {LOWER}",
+            gone.join(", ")
+        ));
+    }
+    offences
+}
+
 /// Each line of `now` the committed lists lack, and each committed line that is gone.
 pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
     let mut offences: Vec<String> = now
@@ -361,6 +388,7 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
             read_no_more.join(", ")
         ));
     }
+    offences.extend(wait_offences(&committed.waits, &now.waits));
     let gone: Vec<&str> = committed
         .modules
         .difference(&now.modules)

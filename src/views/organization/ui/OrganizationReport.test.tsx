@@ -7,21 +7,15 @@ import type { OrganizationReport as Report } from '@/shared/lib/vault-folder/nat
 
 import enMessages from '../../../../messages/en.json';
 import golden from '../../../../src-tauri/crates/organization-documents/tests/fixtures/organization-report.json';
-import fixtureOverview from '../../../../tests/e2e/organization/fixture-overview.json';
 import { renderInAppRouter } from '../../../../tests/helpers/app-router';
 import { relationLabel } from '@/shared/lib/organization/relation-label';
 import { OrganizationReport } from './OrganizationReport';
 import type { ReportLineTarget } from './ReportSections';
 
-/** The crate's own report for its committed fixture folder, the folder `fixtureOverview` reads. */
+/** The crate's own report for its committed fixture folder; that no spoken words or file reach it is proven there. */
 const REPORT = golden as Report;
 const RELATIONS = enMessages.organization.relations as Record<string, string>;
 const labelOf = (says: string) => relationLabel(says, RELATIONS);
-
-/** Every said and seen claim of the same folder: none of their words or files may reach the report. */
-const SPOKEN = fixtureOverview.documents.flatMap((document) => document.relations.flatMap((relation) =>
-  relation.answers.flatMap((answer) => answer.claims.filter((claim) => claim.basis !== 'written')),
-));
 
 const clipboard = { text: '' };
 
@@ -68,20 +62,6 @@ describe('what the report a person hands over leaves out', () => {
     const markdown = await copiedMarkdown();
     expect(markdown).toContain('### Refund approval · Fact');
     expect(markdown).not.toContain('refunds a month');
-  });
-
-  it('carries no spoken words and no spoken claim\'s file, on the page or in the copied Markdown', async () => {
-    await renderReport();
-    const page = document.body.textContent ?? '';
-    const markdown = await copiedMarkdown();
-    expect(SPOKEN.length).toBeGreaterThan(0);
-    for (const claim of SPOKEN) {
-      expect(page).not.toContain(claim.quote);
-      expect(markdown).not.toContain(claim.quote);
-      const file = claim.source.split('/').pop()!;
-      expect(page).not.toContain(file);
-      expect(markdown).not.toContain(file);
-    }
   });
 
   it('puts the withheld words in place of an answer that is the speaker\'s own, and leaves out a file a spoken claim also cites', async () => {

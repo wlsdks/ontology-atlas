@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use crate::work_status::agent_processes::Birth;
 use machine_calls::process_key::ProcessKey;
+use machine_facts::Birth;
 
 /// One answer for each process asked about; `None` when there was none to have, which is not asked
 /// again. No `Debug`: it may hold paths.

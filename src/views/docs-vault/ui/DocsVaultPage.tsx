@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { showDocument } from '@/entities/docs-vault';
 import { useDocumentDraftScope, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
-import { recentVaultRowKey } from '@/features/vault-switch';
+import { recentVaultRowKey, useForgetFolders } from '@/features/vault-switch';
 import { plainHeadingText } from '@/shared/lib/vault-document/heading-anchor';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
 import { useDocumentTitle } from '@/shared/lib/public-pages/use-document-title';
@@ -44,6 +44,7 @@ import {
 import { buildSkillParityHandoff } from '../lib/agent-files/skill-parity-handoff';
 import type { SkillParityRow } from '../lib/agent-files/skill-parity';
 import { useAdvancedMenu } from '../lib/use-advanced-menu';
+import { vaultStatusBanner } from '../lib/vault-source/vault-status-banner';
 import { useAgentFilesModel } from '../lib/agent-files/use-agent-files';
 import { usePaletteState } from '../lib/use-palette-state';
 import { useSkillParity } from '../lib/agent-files/use-skill-parity';
@@ -78,6 +79,7 @@ function DocsVaultContent({
   const localVault = useLocalVaultState('awaitingVaultChoice', 'errorCode', 'errorMessage', 'fileHandles', 'handle', 'recentVaults', 'status', 'storedVaultRecord');
   const localVaultActions = useLocalVaultActions();
   const openLocalVault = localVaultActions.open;
+  const forgetFolders = useForgetFolders(localVaultActions.forgetRecent);
   const address = useDocsVaultAddress(search);
   const {
     getDocAddress,
@@ -196,6 +198,7 @@ function DocsVaultContent({
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,
+    handleGiveUid,
   } = writes;
   // Static export cannot prebuild per-slug metadata; mirrors layout.tsx's `%s · siteName`.
   useDocumentTitle(
@@ -314,6 +317,7 @@ function DocsVaultContent({
   // One neutral frame until the remembered folder and its lists settle, so the empty state never paints as its data.
   if (!folderSettled) return <RouteLoadingFallback />;
 
+  const folderBanner = vaultStatusBanner(localVault);
   return (
     <div className="flex h-full w-full">
       <div className="topology-ui-scale relative flex h-full min-w-0 flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
@@ -362,21 +366,7 @@ function DocsVaultContent({
           role="status"
         >
           <span className="flex-1">
-            {localVault.status === 'permission-needed'
-              ? t('vaultStatus.permissionNeededBanner')
-              : // A rejection is not a failure; do not leak the cause string.
-                localVault.errorCode === 'root-rejected'
-                ? t('vaultStatus.rootRejectedBanner')
-                : // Each code owns a finished sentence; append the cause only when there is one.
-                  localVault.errorCode === 'grant-needed'
-                  ? t('vaultStatus.grantNeededBanner')
-                  : localVault.errorCode === 'path-missing'
-                  ? t('vaultStatus.pathMissingBanner')
-                  : localVault.errorCode === 'permission-denied'
-                    ? t('vaultStatus.permissionDeniedBanner')
-                    : localVault.errorMessage
-                      ? t('vaultStatus.errorBanner', { message: localVault.errorMessage })
-                      : t('vaultStatus.unknownErrorBanner')}
+            {t(folderBanner.key, folderBanner.values)}
           </span>
           <button
             type="button"
@@ -424,7 +414,7 @@ function DocsVaultContent({
           onOpen={() => void openLocalVault()}
           onOpenDogfoodPath={handleOpenDogfoodVault}
           onOpenRecent={(record) => void localVaultActions.openRecent(record)}
-          onForgetRecent={(record) => void localVaultActions.forgetRecent(record)}
+          onForgetRecent={(record) => void forgetFolders(record)}
           currentVaultKey={
             localVault.storedVaultRecord
               ? recentVaultRowKey(localVault.storedVaultRecord)
@@ -514,6 +504,7 @@ function DocsVaultContent({
               domainOptions={domainOptions}
               handlePatchDocFrontmatter={handlePatchDocFrontmatter}
               handleMoveToKindFolder={handleMoveToKindFolder}
+              handleGiveUid={handleGiveUid}
               kindChangeReferrers={kindChangeReferrers}
               handleSelect={handleSelect}
               refSlugResolver={refSlugResolver}

@@ -6,8 +6,8 @@ use machine_calls::processes::Unlisted;
 
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadSource, MacMemory, MacSource, Usage};
-use crate::work_status::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
 use crate::work_status::agent_sessions::plain_text::PlainText;
+use machine_facts::{Listing, ProcessFacts, self_and_ancestors};
 
 /// Lists `root`'s own tree and what `keeps_beside` lets in, so no other program can be offered,
 /// signalled or asked for its arguments.

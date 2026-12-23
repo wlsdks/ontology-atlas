@@ -73,8 +73,8 @@ pub(crate) struct Target<'a> {
 #[derive(Default)]
 pub(crate) struct Follower {
     sessions: HashMap<SessionKey, Followed>,
-    /// The person switched the steps read off: no tool name, input or result is read.
-    steps_off: bool,
+    /// Otherwise no tool name, input or result is read.
+    reads_steps: bool,
 }
 
 impl Follower {
@@ -92,7 +92,7 @@ impl Follower {
             still_kept(&mut followed.left_at_ms, keys.contains(key), now_ms)
         });
         let mut changed = false;
-        let steps = !self.steps_off;
+        let steps = self.reads_steps;
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
             changed |= followed.read(target, homes, worktrees, &Reading { now_ms, steps });
@@ -128,10 +128,10 @@ impl Follower {
     /// starts from each file's last 256 KiB: with the read on it finds the steps there, and with
     /// it off nothing read with steps stays in memory. Whether the choice changed.
     pub(crate) fn set_steps(&mut self, on: bool) -> bool {
-        if self.steps_off != on {
+        if self.reads_steps == on {
             return false;
         }
-        self.steps_off = !on;
+        self.reads_steps = on;
         self.sessions.clear();
         true
     }

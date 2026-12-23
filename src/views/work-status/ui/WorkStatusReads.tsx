@@ -131,7 +131,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
           <ReadRow id="session-list" label={r('list.label')} on={listOn} onChange={writeSessionListRead}>
             {line.kind === 'unreadable' ? (
               <p role="status" data-testid="work-status-session-list-now" className={WARNING_CLASS}>
-                {s('unreadable', { tool, reason: s(`reason.${line.reason}`, { tool }) })} {s('fallback')}
+                {s('unreadable', { tool, reason: s(`reason.${line.reason}`, { tool }) })} {line.reason === 'refused' ? t('idle.unreadBody') : s('fallback')}
               </p>
             ) : (
               <p data-testid="work-status-session-list-now" className={CAPTION_CLASS}>{line.kind === 'absent' ? s('absent', { tool }) : listOn ? r('list.caption') : s('off', { tool })}</p>

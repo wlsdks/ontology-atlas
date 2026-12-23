@@ -11,6 +11,7 @@ fn a_snapshot_of_nothing_says_why_and_what_this_system_can_read() {
     let reads_load = cfg!(target_os = "macos");
     for why in [
         Unread::Ungranted,
+        Unread::UngrantedNewer,
         Unread::Unreadable,
         Unread::NotRepository,
         Unread::GitRefused,

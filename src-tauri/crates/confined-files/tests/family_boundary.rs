@@ -3,8 +3,8 @@
 //!
 //! 1. Dependencies: every non-dev dependency of a family crate is on that crate's list below. A
 //!    crate that wraps the disk (`walkdir`, `ignore`, `tokio`, `memmap2`, `rustix`, `libc`) is
-//!    not on any list, so adding one is a review of this table. `actor-kit` alone lists `tokio`:
-//!    the one place that hands work to the blocking pool.
+//!    not on any list, so adding one is a review of this table. `actor-kit` alone
+//!    hands work to the blocking pool; a service crate lists `tokio` for the runtime it runs on.
 //! 2. The standard library: each family crate's `clippy.toml` is `family_clippy.toml`, which
 //!    disallows the entry points of `std::fs` and `std::process`. Clippy resolves the item, so
 //!    an alias, a macro expansion, a `#[path]` module or a raw string cannot hide a use. A
@@ -50,14 +50,14 @@ const APP: &str = "ontology-atlas";
 
 /// The family crates and the only dependencies each may have outside tests. Anything that wraps
 /// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 37] = [
+const FAMILY: [(&str, &[&str]); 38] = [
     (
         "atlas-contract",
         &["iso-time", "serde", "ts-rs", "wire-shape"],
     ),
     ("iso-time", &[]),
     ("wire-shape", &["proc-macro2", "quote", "syn"]),
-    ("actor-kit", &["tokio"]),
+    ("actor-kit", &["atlas-contract", "tokio"]),
     (
         "act-door",
         &[
@@ -67,6 +67,11 @@ const FAMILY: [(&str, &[&str]); 37] = [
             "serde_json",
             "thiserror",
         ],
+    ),
+    // No `serde`: what it holds names the person's folders and is never serialized as it is.
+    (
+        "machine-facts",
+        &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
     ),
     ("analysis-archive-format", &[]),
     (
@@ -432,25 +437,48 @@ const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");
 /// The lines `mcp-server` adds to `disallowed-methods`: a vault is written only through a permit.
 const MCP_SERVER_EXTRA: &str = include_str!("mcp_server_clippy_extra.toml");
 
-/// The clippy file a family crate carries: the shared one, and for `mcp-server` the permit lines
-/// at the end of its `disallowed-methods` list.
-fn expected_clippy(family: &str) -> String {
-    clippy_for(family, CANONICAL_CLIPPY, MCP_SERVER_EXTRA)
+/// The lines a service crate adds: to `disallowed-methods`, and to `disallowed-types`.
+const SERVICE_EXTRA: &str = include_str!("service_clippy_extra.toml");
+const SERVICE_TYPES_EXTRA: &str = include_str!("service_clippy_types_extra.toml");
+
+/// What a crate's own file adds to the shared one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Extra {
+    Nothing,
+    /// `mcp-server`: the permit lines.
+    Permit,
+    /// A service crate: the lines that keep its waiting, its clock and its state in `actor-kit`.
+    Service,
 }
 
-/// [`expected_clippy`] from the two files as checked out, whatever their line ends.
-fn clippy_for(family: &str, canonical: &str, extra: &str) -> String {
-    let canonical = lf_line_ends(canonical);
-    if family == "mcp-server" {
-        let list_end = canonical.len() - "]\n".len();
-        format!(
-            "{}{}]\n",
-            canonical.get(..list_end).unwrap_or_default(),
-            lf_line_ends(extra)
-        )
-    } else {
-        canonical
+impl Extra {
+    fn of(name: &str, kind: &str) -> Self {
+        match (name, kind) {
+            ("mcp-server", _) => Self::Permit,
+            (_, "service") => Self::Service,
+            _ => Self::Nothing,
+        }
     }
+}
+
+/// The clippy file a family crate carries: the shared one, with its extra lines at the end of each
+/// list they belong to. The files are read as checked out, whatever their line ends.
+fn clippy_for(extra: Extra, canonical: &str) -> String {
+    let canonical = lf_line_ends(canonical);
+    let (types, methods) = match extra {
+        Extra::Nothing => return canonical,
+        Extra::Permit => ("", MCP_SERVER_EXTRA),
+        Extra::Service => (SERVICE_TYPES_EXTRA, SERVICE_EXTRA),
+    };
+    let (type_list, method_list) = canonical
+        .split_once("]\n\ndisallowed-methods")
+        .expect("the types come first");
+    let method_list = method_list.strip_suffix("]\n").expect("the methods end it");
+    format!(
+        "{type_list}{}]\n\ndisallowed-methods{method_list}{}]\n",
+        lf_line_ends(types),
+        lf_line_ends(methods)
+    )
 }
 
 /// `text` with CRLF line ends written LF, so a Windows checkout compares as the committed bytes.
@@ -466,11 +494,11 @@ fn slash_separated(report: &[u8]) -> String {
 #[test]
 fn a_windows_checkout_of_the_clippy_files_and_its_report_compare_as_committed() {
     let crlf = |text: &str| text.replace('\n', "\r\n");
-    for family in ["mcp-server", "vault-document"] {
+    for extra in [Extra::Nothing, Extra::Permit, Extra::Service] {
         assert_eq!(
-            clippy_for(family, &crlf(CANONICAL_CLIPPY), &crlf(MCP_SERVER_EXTRA)),
-            expected_clippy(family),
-            "{family}"
+            clippy_for(extra, &crlf(CANONICAL_CLIPPY)),
+            clippy_for(extra, CANONICAL_CLIPPY),
+            "{extra:?}"
         );
     }
     assert!(
@@ -601,22 +629,51 @@ fn a_dependency_that_wraps_the_disk_is_named_and_a_listed_or_dev_one_is_not() {
     assert_eq!(dependency_offences(&unknown).len(), 1);
 }
 
+/// What is wrong with the clippy file `found` of a crate.
+fn clippy_offence(name: &str, kind: &str, found: &str) -> Option<String> {
+    let extra = Extra::of(name, kind);
+    if lf_line_ends(found) == clippy_for(extra, CANONICAL_CLIPPY) {
+        return None;
+    }
+    Some(if extra == Extra::Service {
+        format!(
+            "[R-LINT-5] service crate `{name}` does not include the service lint file: its \
+             clippy.toml is tests/family_clippy.toml with tests/service_clippy_types_extra.toml at \
+             the end of its types and tests/service_clippy_extra.toml at the end of its methods, \
+             which refuse thread spawn, unbounded channels, blocking calls, locks and clock reads"
+        )
+    } else {
+        format!(
+            "[R-LINT-1] the clippy.toml of `{name}` must be a copy of tests/family_clippy.toml \
+             (mcp-server: plus tests/mcp_server_clippy_extra.toml)"
+        )
+    })
+}
+
 #[test]
 fn every_family_crate_carries_the_shared_clippy_file() {
-    let mut checked = 0;
+    let metadata = workspace_metadata();
+    let packages = metadata["packages"].as_array().expect("packages");
+    let mut offences = Vec::new();
     for (family, _) in FAMILY {
+        let package = packages.iter().find(|package| package["name"] == family);
+        let kind = package.and_then(|package| package["metadata"]["atlas"]["kind"].as_str());
         let file = crates_folder().join(family).join("clippy.toml");
-        // A checkout that turns line ends into CRLF (Git for Windows) keeps the same file.
-        let found = lf_line_ends(&fs::read_to_string(&file).unwrap_or_default());
-        assert_eq!(
-            found,
-            expected_clippy(family),
-            "[R-LINT-1] {} must be a copy of tests/family_clippy.toml (mcp-server: plus tests/mcp_server_clippy_extra.toml)",
-            file.display()
-        );
-        checked += 1;
+        let found = fs::read_to_string(&file).unwrap_or_default();
+        offences.extend(clippy_offence(family, kind.unwrap_or_default(), &found));
     }
-    assert!(checked > 0, "the check found no family crate to hold");
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+}
+
+#[test]
+fn a_service_crate_without_the_service_lines_is_named() {
+    let family = lf_line_ends(CANONICAL_CLIPPY);
+    let offence = clippy_offence("desk-facts", "service", &family).expect("an offence");
+    assert!(
+        offence.starts_with("[R-LINT-5] service crate `desk-facts`"),
+        "{offence}"
+    );
+    assert_eq!(clippy_offence("desk-rules", "rule", &family), None);
 }
 
 /// One planted way to reach the disk or a process, as the file it lives in. The last two open a
@@ -755,6 +812,195 @@ fn clippy_with_the_shared_file_refuses_every_planted_way_to_reach_the_disk() {
     assert!(
         !report.lines().any(|line| line.contains("clean.rs")),
         "a file that only names paths and bytes was refused:\n{report}"
+    );
+}
+
+/// What a service crate must not do, each in its own file with the words Clippy names it by. The
+/// last is a default lint of Clippy, which every crate has: a lock held across a wait.
+const PLANTED_IN_A_SERVICE: [(&str, &str, &str); 21] = [
+    (
+        "blocking_pool_of_a_handle",
+        "tokio::runtime::Handle::spawn_blocking",
+        "pub fn f(on: &tokio::runtime::Handle) { drop(on.spawn_blocking(|| ())); }\n",
+    ),
+    (
+        "spawn",
+        "std::thread::spawn",
+        "pub fn f() { std::thread::spawn(|| ()); }\n",
+    ),
+    (
+        "builder",
+        "std::thread::Builder::spawn",
+        "pub fn f() { let _ = std::thread::Builder::new().spawn(|| ()); }\n",
+    ),
+    (
+        "sleep",
+        "std::thread::sleep",
+        "pub fn f(d: std::time::Duration) { std::thread::sleep(d); }\n",
+    ),
+    (
+        "channel",
+        "std::sync::mpsc::channel",
+        "pub fn f() { let _ = std::sync::mpsc::channel::<u8>(); }\n",
+    ),
+    (
+        "unbounded",
+        "tokio::sync::mpsc::unbounded_channel",
+        "use tokio::sync::mpsc::unbounded_channel as queue;\npub fn f() { let _ = queue::<u8>(); }\n",
+    ),
+    (
+        "blocking_pool",
+        "tokio::task::spawn_blocking",
+        "pub fn f() { drop(tokio::task::spawn_blocking(|| ())); }\n",
+    ),
+    (
+        "in_place",
+        "tokio::task::block_in_place",
+        "pub fn f() { tokio::task::block_in_place(|| ()); }\n",
+    ),
+    (
+        "waits",
+        "tokio::runtime::Handle::block_on",
+        "pub fn f(on: &tokio::runtime::Handle) { on.block_on(async {}); }\n",
+    ),
+    (
+        "instant",
+        "std::time::Instant::now",
+        "pub fn f() -> std::time::Instant { std::time::Instant::now() }\n",
+    ),
+    (
+        "elapsed",
+        "std::time::Instant::elapsed",
+        "pub fn f(since: std::time::Instant) -> bool { since.elapsed().is_zero() }\n",
+    ),
+    (
+        "wall_clock",
+        "std::time::SystemTime::now",
+        "pub fn f() -> std::time::SystemTime { std::time::SystemTime::now() }\n",
+    ),
+    (
+        "wall_elapsed",
+        "std::time::SystemTime::elapsed",
+        "pub fn f(since: std::time::SystemTime) -> bool { since.elapsed().is_ok() }\n",
+    ),
+    (
+        "runtime_instant",
+        "tokio::time::Instant::now",
+        "pub fn f() -> tokio::time::Instant { tokio::time::Instant::now() }\n",
+    ),
+    (
+        "runtime_elapsed",
+        "tokio::time::Instant::elapsed",
+        "pub fn f(since: tokio::time::Instant) -> bool { since.elapsed().is_zero() }\n",
+    ),
+    (
+        "catches",
+        "std::panic::catch_unwind",
+        "pub fn f() { let _ = std::panic::catch_unwind(|| ()); }\n",
+    ),
+    (
+        "lock",
+        "std::sync::Mutex",
+        "pub static HELD: std::sync::Mutex<u8> = std::sync::Mutex::new(0);\n",
+    ),
+    (
+        "read_lock",
+        "std::sync::RwLock",
+        "pub static HELD: std::sync::RwLock<u8> = std::sync::RwLock::new(0);\n",
+    ),
+    (
+        "runtime_lock",
+        "tokio::sync::Mutex",
+        "pub fn f(held: &tokio::sync::Mutex<u8>) -> bool { held.try_lock().is_ok() }\n",
+    ),
+    (
+        "runtime_read_lock",
+        "tokio::sync::RwLock",
+        "pub fn f(held: &tokio::sync::RwLock<u8>) -> bool { held.try_read().is_ok() }\n",
+    ),
+    (
+        "lock_across_a_wait",
+        "`MutexGuard` is held across an await point",
+        "#![allow(clippy::disallowed_types)]\npub async fn f(held: &std::sync::Mutex<u8>, wait: tokio::task::JoinHandle<()>) {\n\
+    let Ok(guard) = held.lock() else { return };\n    let _ = wait.await;\n    drop(guard);\n}\n",
+    ),
+];
+
+/// What a service crate could do if its lint file let `refused` through.
+fn passed_as(refused: &str) -> &'static str {
+    match refused {
+        "std::panic::catch_unwind" => "[R-ERR-8] a service crate may catch a panic",
+        clock if clock.ends_with("::now") || clock.ends_with("::elapsed") => {
+            "[R-TEST-6] a service crate may read the clock"
+        }
+        lock if lock.contains("Mutex") || lock.contains("RwLock") => {
+            "[R-PERS-6] a service crate may hold a lock, or hold one while it waits"
+        }
+        _ => "[R-LINT-5] a service crate may wait or queue without a bound",
+    }
+}
+
+/// What a service crate does instead.
+const CLEAN_SERVICE: &str = "use std::sync::Arc;\n\
+pub async fn f(told: &mut tokio::sync::watch::Receiver<Arc<u8>>) -> Option<Arc<u8>> {\n\
+    told.changed().await.ok()?;\n    Some(told.borrow().clone())\n}\n";
+
+#[test]
+fn clippy_with_the_service_lines_refuses_each_way_around_the_kit() {
+    let work = tempfile::tempdir().expect("temp dir");
+    let krate = work.path().join("planted");
+    let source = krate.join("src");
+    fs::create_dir_all(&source).expect("folders");
+    fs::write(
+        krate.join("Cargo.toml"),
+        "[package]\nname = \"planted\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
+[dependencies]\ntokio = { version = \"1\", features = [\"rt-multi-thread\", \"sync\", \"time\"] }\n\n[workspace]\n",
+    )
+    .expect("manifest");
+    let mut lib = String::from("pub mod clean;\n");
+    for (name, _, text) in PLANTED_IN_A_SERVICE {
+        fs::write(source.join(format!("{name}.rs")), text).expect("planted");
+        lib.push_str(&format!("pub mod {name};\n"));
+    }
+    fs::write(source.join("clean.rs"), CLEAN_SERVICE).expect("clean");
+    fs::write(source.join("lib.rs"), lib).expect("lib");
+    let configuration = work.path().join("configuration");
+    fs::create_dir_all(&configuration).expect("configuration");
+    fs::write(
+        configuration.join("clippy.toml"),
+        clippy_for(Extra::Service, CANONICAL_CLIPPY),
+    )
+    .expect("clippy.toml");
+
+    let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+        .args([
+            "clippy",
+            "--quiet",
+            "--offline",
+            "--message-format",
+            "short",
+        ])
+        .arg("--manifest-path")
+        .arg(krate.join("Cargo.toml"))
+        .args(["--", "-D", "warnings"])
+        .env("CLIPPY_CONF_DIR", &configuration)
+        .env("CARGO_TARGET_DIR", work.path().join("target"))
+        .env_remove("RUSTC_WORKSPACE_WRAPPER")
+        .output()
+        .expect("cargo clippy runs");
+    let report = slash_separated(&output.stderr);
+    for (name, refused, _) in PLANTED_IN_A_SERVICE {
+        assert!(
+            report
+                .lines()
+                .any(|line| line.contains(&format!("src/{name}.rs")) && line.contains(refused)),
+            "{}: `{refused}` was not refused:\n{report}",
+            passed_as(refused)
+        );
+    }
+    assert!(
+        !report.lines().any(|line| line.contains("clean.rs")),
+        "a wait on what a lane publishes was refused:\n{report}"
     );
 }
 

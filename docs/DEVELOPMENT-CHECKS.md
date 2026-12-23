@@ -185,7 +185,11 @@ native inputs. `node scripts/ci/rust-test-crates.mjs` splits the workspace: a
 crate with no OS branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`,
 `cfg(target_family)`, `std::os::*`) and no file system or process in its
 sources tests once, on Linux; the app and every other crate test on macOS and on
-Windows. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
+Windows. The macOS jobs run hourly on `main` with every crate; a pull request or
+push runs them only when it changes a file no other system compiles
+(`rust-macos-files.mjs`), the toolchain or this workflow, because GitHub often has
+no macOS runner to give. When none started on main for six hours, `pnpm pr:land`
+starts a manual run; `pnpm main:health` names a red, cut-off or missing one. Each job tests only the crates `node scripts/ci/rust-impact.mjs`
 selects (changed crates and their dependents; version fields alone select none;
 manual runs select every crate). `Plan Rust checks` also runs the planner's own tests on every run,
 so a file a crate reads that would not start this workflow fails the pull request, not a release. Clippy runs per OS, because it lints only the `cfg` branches its host
@@ -221,13 +225,14 @@ Tauri's `externalBin`, so no pull-request job compiles the release profile it
 does not ship. A push reuses a run that passed every job its plan would run on the same tree (the train's or the pull request's,
 `scripts/desktop/find-passing-run-of-tree.mjs`) and tests only a tree nothing
 has tested. Only main saves a Rust cache, so on every push each Rust job
-starts: one its plan leaves out asks whether main holds its exact cache key,
+but the macOS ones, whose hourly run saves theirs, starts: one its plan leaves out asks whether main holds its exact cache key,
 stops when it does, and otherwise compiles without testing and saves the key
 (`rust-cache-refresh.contract.test.ts`). A manual run selects every crate and reuses only a run that did too.
 The installer is built, scanned, installed and opened in
-`build-release-files.yml` alone. No workflow here runs on a schedule, which GitHub
-fires best-effort
-(`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`).
+`build-release-files.yml` alone. GitHub fires a schedule best-effort and once
+fired none for five weeks
+(`docs/records/decisions/2026-12-11-no-scheduled-workflows-dispatched-browser-runs-9e98e3bf-fb03-4938-88ab-2547b9223ab6.md`),
+so a landing starts what a schedule missed.
 
 Linux-only code compiles in `linux-check.yml`, which no other job can do
 because the hosted runner lacks the GTK/WebKitGTK headers. On a pull request or
@@ -316,7 +321,7 @@ once across command aliases; flags and lifecycle hooks keep their semantics.
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
 only when the impact plan, Types · Lint · Docs, MCP program size, Unit ·
 Contract and MCP each succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
-runs after merge on `macos-15`, never on a schedule: on a release tag when
+runs after merge on `macos-15`: every night on main, on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
 titled `Browser suite: whole run` and runs every journey spec on three shards,
@@ -430,8 +435,8 @@ shows each lane's last time and the range of its recent passes from it.
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
-| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings |
-| Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS |
+| Native · lint Rust on macOS | 300 s | estimated; clippy took 1m48s | `unix` and macOS-only lint findings; hourly on main, before merge only for macOS-only code |
+| Native · test Rust on macOS | 480 s | estimated; the whole workspace's debug test build took 3m52s | the app and the platform crates on the shipped OS; hourly on main, before merge only for macOS-only code |
 | Native · goldens on Windows | 600 s | estimated; the whole comparison of 364 cases took 5m24s after a 1m21s build, and Windows runs the 151 that touch the file system | the program answers the goldens on Windows where file systems differ |
 | Native · lint Rust on Windows | 420 s | measured 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold | `windows` lint findings, beside the tests rather than before them |
 | Native · test Rust on Windows (x3, then one verdict) | 660 s per part | estimated from one machine's 1,090 s (run 50441913770, 2026-12-19: 150 s of setup, 230 s of build, 617 s for 2,841 tests) | the app and the platform crates on Windows |
@@ -542,7 +547,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check, or a job of one that no runner took and so never ran, with its rerun command (a Rust job its plan left idle counts for nothing); exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
+| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check, a red hourly macOS Rust run or none for six hours, or a job of one that no runner took and so never ran, with its rerun command (a Rust job its plan left idle counts for nothing); exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm mcp:build-local` · `pnpm mcp:build-binary` | The MCP program. The local one is what an agent or a test starts from a checkout: `[profile.local]` in `src-tauri/Cargo.toml`, without the shipping link, at `src-tauri/binaries/local/`; the Git hooks build it. The other has the shipping profile, at `src-tauri/binaries/`, where Tauri packages the app from; the commands that package the app run it first. `mcp/src/index.js` starts the newer of the two |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
 | `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature. Built without LTO, as CI's shared MCP program is, so both use one set of compiled dependencies |

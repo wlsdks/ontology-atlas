@@ -402,6 +402,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `wiki-pages` | rule | library | `src-tauri/crates/wiki-pages` |
 | `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
+| `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |

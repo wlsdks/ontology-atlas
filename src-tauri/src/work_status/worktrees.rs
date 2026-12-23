@@ -20,10 +20,11 @@ use serde::Serialize;
 use crate::git::{LocalReadFailure, Refusal};
 use machine_calls::process_key::ProcessKey;
 
-use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
+use super::agent_processes::{AgentProcess, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};
 use super::git_read::{git_read, read_admin_file, read_first_line, unless_late};
 use super::unread::Unread;
+use crate::vault::grants::SourceRefusal;
 use kept_listing::Listing;
 use known_heads::{KnownHeads, Wanted};
 use lock::{LockState, LockTool, judge_lock, parse_lock_reason, process_start};
@@ -88,6 +89,24 @@ pub(crate) struct WorktreeRow {
     acp_pids: Vec<u32>,
     /// Agent programs whose own working folder lies in this worktree and in no deeper one.
     agent_processes: Vec<WorktreeProcess>,
+}
+
+/// The agent program a process is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum AgentTool {
+    ClaudeCode,
+    Codex,
+}
+
+impl From<machine_facts::AgentTool> for AgentTool {
+    fn from(tool: machine_facts::AgentTool) -> Self {
+        match tool {
+            machine_facts::AgentTool::ClaudeCode => Self::ClaudeCode,
+            machine_facts::AgentTool::Codex => Self::Codex,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -230,7 +249,7 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
     };
     let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"], budget).map_err(refused)?;
     let root = crate::canonical_source_root(toplevel.trim())
-        .map_err(|_| Halt::Refused(Unread::Ungranted))?;
+        .map_err(|refusal| Halt::Refused(SourceRefusal::of(refusal).into()))?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -600,7 +619,7 @@ pub(crate) fn attach_agent_processes(rows: &mut [WorktreeRow], processes: &[Agen
         }
         row.agent_processes.push(WorktreeProcess {
             pid: process.pid,
-            tool: process.tool,
+            tool: process.tool.into(),
             started_at: process.started_at,
             terminal: process.terminal,
         });

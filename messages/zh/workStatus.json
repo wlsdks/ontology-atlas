@@ -28,7 +28,7 @@
       "late": "这个文件夹没有及时应答。",
       "failed": "{tool} 出错结束。",
       "unknownForm": "列表的格式 Atlas 不认识，可能是新版 {tool} 改了它。",
-      "refused": "这台电脑没有告诉 Atlas 有哪些程序在运行。"
+      "refused": "无法读取有哪些程序在运行。"
     }
   },
   "reads": {
@@ -192,6 +192,7 @@
     "title": "一眼看到智能体在哪里工作",
     "chooseBody": "连接代码文件夹后，即可看到每个工作树里是哪个智能体在改什么。",
     "ungrantedBody": "在这台电脑上选择一次 {name} 文件夹，就能立即看到每个工作树里是哪个智能体在改什么。",
+    "ungrantedNewerBody": "您选择的代码文件夹列表由较新的 Atlas 写入，因此此 Atlas 保留原样。选择 {name} 即可在退出 Atlas 前读取它。",
     "chooseNamed": "选择 {name}"
   },
   "cleanup": {
@@ -422,6 +423,8 @@
     "offBody": "打开后，Atlas 会读取这台电脑上 Claude Code 的会话列表。不写入，也不发送任何内容。",
     "offAction": "打开会话状态",
     "unreadTitle": "无法读取哪些智能体在工作",
+    "unreadBody": "在能读取之前，无法知道哪个会话在等你回复。Atlas 会在大约 1 分钟内重试。",
+    "stoppedBody": "读取已停止，无法知道哪个会话在等你回复。请退出 Atlas 再重新打开。",
     "copy": "复制命令",
     "copied": "已复制",
     "copyFailed": "未能复制",

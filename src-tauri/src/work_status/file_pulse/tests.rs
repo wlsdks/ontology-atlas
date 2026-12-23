@@ -515,9 +515,12 @@ mod with_the_watcher {
             assert!(panicked.is_err());
             assert!(lock.is_poisoned());
         }
+        let read = || pulse_read(vec![], &[], soft_open_file_limit(), |_| Ok(None));
+        assert!(read().is_none(), "the switch is unread");
+        set_watching(true);
         poison(&super::super::ASKING);
         poison(state());
-        assert!(pulse_read(vec![], &[], soft_open_file_limit(), |_| Ok(None)).is_some());
+        assert!(read().is_some());
     }
 
     /// The hardened runner reads pathspecs literally, which `check-ignore` refuses outright.

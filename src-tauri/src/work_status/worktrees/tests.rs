@@ -20,10 +20,10 @@ use super::{
 };
 #[cfg(unix)]
 use super::{RepositoryRead, known_heads::WORKERS};
-use crate::work_status::agent_processes::{
-    AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
-    under_agents,
-};
+use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, remember, table_of};
+use machine_facts::{AgentTool, ProcessFacts};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use machine_facts::{Known, MachineFacts};
 
 /// Git cannot take a Windows verbatim path (`\\?\C:\...`) as an argument, and the canonical
 /// fixture root is one there.
@@ -553,32 +553,6 @@ fn every_worktree_the_listing_reports_has_a_row() {
 }
 
 #[test]
-fn an_agent_is_known_by_its_executable_path() {
-    let tool = |path: &str| tool_for_executable(Path::new(path));
-    assert_eq!(
-        tool("/Users/a/.local/bin/claude"),
-        Some(AgentTool::ClaudeCode)
-    );
-    assert_eq!(
-        tool("/Users/a/.local/share/claude/versions/2.1.330"),
-        Some(AgentTool::ClaudeCode)
-    );
-    assert_eq!(
-        tool("/Users/a/.codex/packages/app-server-daemon/bin/codex"),
-        Some(AgentTool::Codex)
-    );
-    for other in [
-        "/usr/bin/node",
-        "/opt/x/versions/2.1.0",
-        "/bin/zsh",
-        "/x/claude-helper",
-        "/x/Codex",
-    ] {
-        assert_eq!(tool(other), None, "{other}");
-    }
-}
-
-#[test]
 fn a_command_is_credited_to_the_agent_session_above_it() {
     let fact = |pid, parent, tool, folder: Option<&str>| ProcessFacts {
         pid,
@@ -589,7 +563,7 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
         name: String::new(),
     };
     let credited = credit_to_agents(
-        &[
+        &table_of([
             fact(1, 0, None, Some("/")),
             fact(2, 1, None, None),
             fact(10, 2, Some(AgentTool::Codex), Some("/repo")),
@@ -606,7 +580,7 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
             fact(60, 1, Some(AgentTool::Codex), Some("/repo")),
             fact(61, 60, Some(AgentTool::Codex), Some("/repo")),
             fact(62, 61, None, Some("/repo/wt/f")),
-        ],
+        ]),
         &[50],
     );
     let seen: Vec<(u32, &str)> = credited
@@ -627,45 +601,6 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
         credited[..3]
             .iter()
             .all(|p| p.tool == AgentTool::Codex && p.started_at == Some(10))
-    );
-}
-
-#[test]
-fn only_an_agents_command_tree_needs_its_working_folder_read() {
-    let fact = |pid, parent, tool, folder: Option<&str>| ProcessFacts {
-        pid,
-        parent,
-        started_at: Some(i64::from(pid)),
-        tool,
-        folder: folder.map(PathBuf::from),
-        name: String::new(),
-    };
-    let facts = vec![
-        fact(1, 0, None, Some("/")),
-        fact(10, 1, Some(AgentTool::Codex), Some("/repo")),
-        fact(11, 10, None, Some("/repo/wt/a")),
-        fact(12, 11, None, Some("/repo/wt/a/src")),
-        fact(20, 1, None, Some("/repo/wt/b")),
-        fact(30, 99, None, Some("/repo/wt/c")),
-        fact(40, 1, Some(AgentTool::ClaudeCode), Some("/repo/wt/d")),
-    ];
-    let mut wanted: Vec<u32> = under_agents(&facts).into_iter().collect();
-    wanted.sort_unstable();
-    assert_eq!(wanted, vec![10, 11, 12, 40]);
-    // Reading folders only there credits exactly what reading every folder does.
-    let trimmed: Vec<ProcessFacts> = facts
-        .iter()
-        .cloned()
-        .map(|mut fact| {
-            if !wanted.contains(&fact.pid) {
-                fact.folder = None;
-            }
-            fact
-        })
-        .collect();
-    assert_eq!(
-        credit_to_agents(&trimmed, &[]),
-        credit_to_agents(&facts, &[])
     );
 }
 
@@ -722,17 +657,27 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
         .current_dir(&held)
         .spawn()
         .expect("the stand-in starts");
-    let found = crate::work_status::agent_processes::agent_processes(&[]);
+    let runtime = tauri::async_runtime::handle();
+    let machine = MachineFacts::of_this_computer(runtime.inner());
+    let table = tauri::async_runtime::block_on(machine.processes(unhurried().left().unwrap()));
     let _ = child.kill();
     let _ = child.wait();
-    let read =
-        read_repository(&repo.main, &[], found.rows(), &unhurried()).expect("repository reads");
+    let Known::Yes(table) = table else {
+        panic!("this computer tells its processes");
+    };
+    let read = read_repository(
+        &repo.main,
+        &[],
+        &credit_to_agents(&table, &[]),
+        &unhurried(),
+    )
+    .expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row
             .agent_processes
             .iter()
-            .any(|p| p.tool == AgentTool::Codex && p.started_at.is_some()),
+            .any(|p| p.tool == super::AgentTool::Codex && p.started_at.is_some()),
         "{:?}",
         codex_row.agent_processes
     );
@@ -982,12 +927,12 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
 }
 
 mod terminal {
-    use std::cell::Cell;
     use std::path::PathBuf;
 
     use crate::work_status::agent_processes::{
-        AgentTool, ProcessFacts, TerminalProgram, credit_with_hop, terminal_for_name,
+        TerminalProgram, credit_to_agents, terminal_for_name,
     };
+    use machine_facts::{AgentTool, ProcessFacts, ProcessTable};
 
     fn fact(pid: u32, parent: u32, name: &str, tool: Option<AgentTool>) -> ProcessFacts {
         ProcessFacts {
@@ -1010,70 +955,55 @@ mod terminal {
         ]
     }
 
-    #[test]
-    fn a_shell_under_a_root_login_reads_its_terminal_through_one_hop() {
-        let hops = Cell::new(0);
-        let hop = |pid: u32| {
-            hops.set(hops.get() + 1);
-            (pid == 51).then(|| (50, "login".to_string()))
+    fn terminal(processes: Vec<ProcessFacts>, logins: &[(u32, u32)]) -> Option<TerminalProgram> {
+        let table = ProcessTable {
+            logins: logins.iter().copied().collect(),
+            ..super::table_of(processes)
         };
-        let credited = credit_with_hop(&terminal_chain(), &[], &hop);
-        assert_eq!(credited[0].terminal, Some(TerminalProgram::Terminal));
-        assert_eq!(hops.get(), 1);
-
-        let not_login = |_: u32| Some((50, "sshd".to_string()));
-        assert_eq!(
-            credit_with_hop(&terminal_chain(), &[], &not_login)[0].terminal,
-            None
-        );
-        let refused = |_: u32| None;
-        assert_eq!(
-            credit_with_hop(&terminal_chain(), &[], &refused)[0].terminal,
-            None
-        );
+        credit_to_agents(&table, &[])
+            .first()
+            .expect("an agent")
+            .terminal
     }
 
     #[test]
-    fn only_one_parent_outside_the_listing_is_ever_read() {
-        let hops = Cell::new(0);
-        // login's parent is missing too: the walk stops instead of reading a second process.
-        let hop = |pid: u32| {
-            hops.set(hops.get() + 1);
-            Some((pid - 1, "login".to_string()))
-        };
+    fn a_shell_under_a_root_login_reads_its_terminal_across_it() {
+        let above_login = terminal(terminal_chain(), &[(51, 50)]);
+        assert_eq!(above_login, Some(TerminalProgram::Terminal));
+        assert_eq!(terminal(terminal_chain(), &[]), None);
+    }
+
+    #[test]
+    fn only_one_login_is_ever_crossed() {
         let facts = vec![
+            fact(49, 1, "Terminal", None),
             fact(52, 51, "zsh", None),
             fact(53, 52, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&facts, &[], &hop)[0].terminal, None);
-        assert_eq!(hops.get(), 1);
+        assert_eq!(terminal(facts, &[(51, 50), (50, 49)]), None);
     }
 
     #[test]
-    fn a_chain_inside_the_listing_reads_nothing_more_and_tmux_names_no_terminal() {
-        let never = |_: u32| -> Option<(u32, String)> { panic!("no hop inside the listing") };
+    fn a_chain_inside_the_listing_needs_no_login_and_tmux_names_no_terminal() {
         let vscode = vec![
             fact(10, 1, "Code", None),
             fact(11, 10, "Code Helper (Plu", None),
             fact(12, 11, "zsh", None),
             fact(13, 12, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(
-            credit_with_hop(&vscode, &[], &never)[0].terminal,
-            Some(TerminalProgram::Vscode)
-        );
+        assert_eq!(terminal(vscode, &[]), Some(TerminalProgram::Vscode));
         let tmux = vec![
             fact(20, 1, "tmux", None),
             fact(21, 20, "zsh", None),
             fact(22, 21, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&tmux, &[], &never)[0].terminal, None);
+        assert_eq!(terminal(tmux, &[]), None);
         let looped = vec![
             fact(30, 31, "zsh", None),
             fact(31, 30, "zsh", None),
             fact(32, 30, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&looped, &[], &never)[0].terminal, None);
+        assert_eq!(terminal(looped, &[]), None);
     }
 
     #[test]

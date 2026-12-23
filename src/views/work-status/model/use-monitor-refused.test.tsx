@@ -40,7 +40,7 @@ it('draws an Atlas conversation, which Atlas knows itself, while the first list 
   const { result } = open('/atlas', boardOf('/atlas', { acpPids: [77] }, true));
   await settle(0);
   expect(result.current.sessions.map(session => session.agent.key)).toEqual(['acp:77']);
-  expect(result.current.processesRefused).toBe(true);
+  expect(result.current.processesUnread).toBe('refused');
 });
 
 it('does not say again, on a refused list, that a session of the last visit waits, and gives it its number back', async () => {

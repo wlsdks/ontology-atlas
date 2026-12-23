@@ -28,7 +28,7 @@
       "late": "this folder did not answer in time.",
       "failed": "{tool} ended with an error.",
       "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it.",
-      "refused": "this computer did not tell Atlas which programs run."
+      "refused": "Atlas could not read which programs run."
     }
   },
   "reads": {
@@ -192,6 +192,7 @@
     "title": "See where your agents work",
     "chooseBody": "Connect your code folder to see which agent works in each worktree and what it changes.",
     "ungrantedBody": "Choose {name} once on this computer to see which agent works in each worktree and what it changes.",
+    "ungrantedNewerBody": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose {name} to read it until you quit Atlas.",
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
@@ -422,6 +423,8 @@
     "offBody": "When on, Atlas reads Claude Code's session list on this computer. It writes and sends nothing.",
     "offAction": "Turn on session status",
     "unreadTitle": "Atlas could not read which agents work",
+    "unreadBody": "Until it can, Atlas cannot say which session waits for you. It tries again within about a minute.",
+    "stoppedBody": "Atlas no longer reads the agents, so it cannot say which session waits for you. Quit Atlas and open it again.",
     "copy": "Copy command",
     "copied": "Copied",
     "copyFailed": "Not copied",

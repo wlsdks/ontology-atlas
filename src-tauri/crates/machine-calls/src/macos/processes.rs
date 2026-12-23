@@ -105,23 +105,16 @@ pub(crate) fn bsd_info_including_exited(pid: u32) -> Option<libc::proc_bsdinfo> 
     process_record(raw(pid)?, libc::PROC_PIDTBSDINFO, INCLUDING_EXITED)
 }
 
-/// What `PROC_PIDT_SHORTBSDINFO` says of a process that is kept: its parent, its real user and its
-/// kernel name (at most 16 bytes); its other fields are dropped here.
-pub struct ShortRecord {
-    pub parent: u32,
-    pub real_uid: u32,
-    pub name: String,
+/// `PROC_PIDT_SHORTBSDINFO` answers also for a process that runs with another effective user, such
+/// as the setuid `login` a terminal starts a shell through, where `PROC_PIDTBSDINFO` is refused.
+fn short_record(pid: u32) -> Option<libc::proc_bsdshortinfo> {
+    process_record(raw(pid)?, libc::PROC_PIDT_SHORTBSDINFO, 0)
 }
 
-/// `PROC_PIDT_SHORTBSDINFO`: answers also for a process running with another effective user, such
-/// as the setuid `login` a terminal starts a shell through, where `PROC_PIDTBSDINFO` is refused.
-pub fn short_record(pid: u32) -> Option<ShortRecord> {
-    let info: libc::proc_bsdshortinfo = process_record(raw(pid)?, libc::PROC_PIDT_SHORTBSDINFO, 0)?;
-    Some(ShortRecord {
-        parent: info.pbsi_ppid,
-        real_uid: info.pbsi_ruid,
-        name: text_of(&info.pbsi_comm),
-    })
+pub(crate) fn login_parent(pid: u32) -> Option<u32> {
+    let record = short_record(pid)?;
+    (record.pbsi_ruid == own_uid() && text_of(&record.pbsi_comm) == "login")
+        .then_some(record.pbsi_ppid)
 }
 
 /// The executable's path as the kernel stores it.
@@ -260,20 +253,21 @@ pub fn footprint_mib(pid: u32) -> Option<(f64, f64)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{listening_tcp_ports, short_record};
+    use super::{listening_tcp_ports, login_parent, own_uid, short_record, text_of};
 
-    /// The short record names this test's own process: its parent and its real user.
+    /// The short record names this test's own process: its parent, its real user and its name.
     #[test]
     fn the_short_record_names_the_parent_and_the_real_user() {
         let own = std::process::id();
         let record = short_record(own).expect("its own record");
         assert_eq!(
-            record.parent,
+            record.pbsi_ppid,
             rustix::process::getppid().map_or(0, |pid| pid.as_raw_nonzero().get().cast_unsigned())
         );
-        assert_eq!(record.real_uid, rustix::process::getuid().as_raw());
-        assert!(!record.name.is_empty() && record.name.len() <= 16);
+        assert_eq!(record.pbsi_ruid, own_uid());
+        assert!(!text_of(&record.pbsi_comm).is_empty());
         assert!(short_record(u32::MAX).is_none());
+        assert_eq!(login_parent(own), None, "this test is no login");
     }
 
     /// This process listens on two TCP ports, one of them on both address families, beside a

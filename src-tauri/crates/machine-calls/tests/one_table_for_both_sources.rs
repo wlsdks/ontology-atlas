@@ -29,7 +29,7 @@ impl<S: Processes> Scene<S> {
 type Case<S> = (&'static str, fn(Scene<S>) -> bool);
 
 /// Each case answers whether the source said what is true of the scene.
-fn cases<S: Processes>() -> [Case<S>; 6] {
+fn cases<S: Processes>() -> [Case<S>; 7] {
     [
         ("own-process-with-its-parent", |scene| {
             scene
@@ -61,6 +61,11 @@ fn cases<S: Processes>() -> [Case<S>; 6] {
         ("a-number-no-process-has", |scene| {
             scene.source.executable(u32::MAX).is_none()
                 && scene.source.working_folder(u32::MAX).is_none()
+        }),
+        ("a-program-that-is-no-login", |scene| {
+            let source = &scene.source;
+            source.login_parent(scene.stand_in.pid()).is_none()
+                && source.login_parent(u32::MAX).is_none()
         }),
     ]
 }
@@ -109,7 +114,7 @@ fn a_missing_list_says_why_and_is_never_an_empty_one() {
 
 #[test]
 fn a_list_without_atlas_itself_is_a_refusal() {
-    let mut source = scripted().source;
+    let source = scripted().source;
     source.hide_atlas();
     assert_eq!(
         source.own(),

@@ -10,7 +10,7 @@ use crate::work_status::load::{Asked, LoadAnswer, load_read};
 use crate::work_status::running::Running;
 use crate::work_status::worktree_folders;
 
-/// Sampled at most once in 4 s. `None` while switched off and while a sample runs; where this system
+/// Sampled at most once in 4 s. `None` until switched on and while a sample runs; where this system
 /// has no load source, an unknown answer with its reason.
 pub(crate) struct WorkStatusLoad;
 

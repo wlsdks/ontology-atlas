@@ -29,8 +29,12 @@ mod names_in_use;
 mod operations;
 #[path = "structure_rules/planted_cases.rs"]
 mod planted_cases;
+#[path = "structure_rules/service_crates.rs"]
+mod service_crates;
 #[path = "app_files_inventory/shipped_source.rs"]
 mod shipped_source;
+#[path = "structure_rules/waits.rs"]
+mod waits;
 #[path = "structure_rules/wire_types.rs"]
 mod wire_types;
 #[path = "structure_rules/words.rs"]
@@ -39,6 +43,20 @@ mod words;
 use std::path::{Path, PathBuf};
 
 use app_crate::Lists;
+
+#[test]
+fn a_service_crate_is_closed_and_a_port_has_one_fake() {
+    let services = service_crates::folders(&workspace());
+    assert!(!services.is_empty(), "none was read");
+    let of_service = |(name, folder): &(String, PathBuf)| service_crates::offences(name, folder);
+    let mut offences: Vec<String> = services.iter().flat_map(of_service).collect();
+    for file in service_crates::all_files(&workspace()) {
+        let place = file.to_string_lossy().replace('\\', "/");
+        let text = std::fs::read_to_string(&file).expect("a file is text");
+        offences.extend(service_crates::fake_offences(&place, &text));
+    }
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+}
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -74,6 +92,8 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     offences.extend(app.misplaced);
     offences.extend(machine_reads::offences(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
+    app.now.waits = waits::left(&source.modules);
+    offences.extend(service_crates::port_name_offences(&source.modules));
     assert!(
         !app.now.unowned_reads.is_empty(),
         "no read of the machine found"

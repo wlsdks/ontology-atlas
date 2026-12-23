@@ -25,6 +25,24 @@ pub(in crate::acp::isolation) fn wait_until_running() {
 }
 
 #[test]
+fn a_newer_sign_in_mark_is_kept_as_it_is() {
+    const NEWER_MARK: &[u8] =
+        include_bytes!("../../../../tests/fixtures/format-plus-one/atlas-signed-in-here");
+    let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let base = tempfile::tempdir().expect("a temporary folder");
+    let config = base.path().join("claude-acp");
+    std::fs::create_dir_all(&config).expect("config folder");
+    let mark = config.join(".atlas-signed-in-here");
+    std::fs::write(&mark, NEWER_MARK).expect("a newer build's mark");
+    assert!(signed_in_here(&config));
+
+    let signs_in = fake_cli(base.path(), "exit 0");
+    assert_eq!(sign_in_isolated(&signs_in, &config, "/bin"), Ok(()));
+
+    assert_eq!(std::fs::read(&mark).expect("the mark"), NEWER_MARK);
+}
+
+#[test]
 fn a_sign_in_runs_alone_in_a_cleared_environment_and_marks_only_a_success() {
     let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
     let base_temp = tempfile::tempdir().expect("a temporary folder");

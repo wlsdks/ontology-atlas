@@ -131,17 +131,23 @@ stalls or panics holds no place against the worktree reads that follow:
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
   there, never an empty list taken for "no agent". Where macOS or Linux has a list
-  but does not give it, or gives one without Atlas itself in it, `why` is
-  `refused`: a board read before that names an agent stays with its age, judged
-  at the time it was read, so nobody on it turns quiet by the clock. With none
-  the page says "Atlas could not read which agents work", asks again within ten
-  seconds and draws only the conversations Atlas runs itself.
+  but does not give it, or gives one without Atlas itself in it, `why` is `refused`,
+  `late` when it takes over two seconds and `failed` when Atlas's own read breaks
+  off: a board read before that names an agent stays with its age, judged at the
+  time it was read, so nobody on it turns quiet by the clock. With none the page
+  says "Atlas could not read which agents work", that it tries again within about
+  a minute, as each miss in a row doubles the wait from two seconds up to sixty,
+  and draws only the conversations Atlas runs itself. `stopped` says that nothing
+  reads them until Atlas is opened again, and so does the page, under the toolbar
+  where a board is still shown. The board, the
+  session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Claude Agent in Atlas**; so does the main checkout while such a session
   works there. Each session is its own agent, so two conversations in one
-  worktree show as two (`acpPids` on the worktree's row).
+  worktree show as two (`acpPids` on the worktree's row). One that just ended is
+  never taken for an agent outside Atlas, though the shared listing still names it.
 
 ## Waiting for you
 
@@ -164,9 +170,10 @@ session list, and on macOS Monitor reads it:
   in ten seconds, or a second after such a process appears or ends, one read
   serving both and never two at once. With neither page visible, nothing runs.
   A state can therefore show up to ten seconds late.
-  While macOS refuses its list of processes nothing is asked: the answer is
+  While the processes are not read just now nothing is asked: the answer is
   `refused`, the sessions shown stay, and the reads menu and Needs you say that
-  this computer did not tell Atlas which programs run. Where the list is never
+  Atlas could not read which programs run. A switch that did not reach the app is
+  sent again before each ask, and until then the read counts as failed. Where the list is never
   read, on Windows and Linux, the answer stays `unsupported`.
 - **What is kept.** For each session: its process id, its folder, its start,
   what it says of itself and, while **Show session names** is on, its name.
@@ -347,7 +354,8 @@ row each for session status, session names, what each agent is doing, file
 changes, and memory, CPU, GPU and ports, each with a switch, all on by default,
 and one for the file names, which has none since it is a Git read like the
 worktree list. **How each one is read**, folded beneath, holds the full account.
-The choices are kept in the app's storage, the app holds each one too, and
+The choices are kept in the app's storage, the app holds each one too and reads
+nothing a switch covers until the page has sent it, and
 Settings › Monitor has the same switches.
 
 | Switched off | What stays |

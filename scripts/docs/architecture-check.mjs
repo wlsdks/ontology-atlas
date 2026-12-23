@@ -18,6 +18,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const PACKAGE = 'docs/architecture';
 const RULEBOOK = `${PACKAGE}/detail/rulebook.md`;
 const JOINTS = `${PACKAGE}/detail/joints.md`;
+const BUDGETS = `${PACKAGE}/quality-and-budgets.md`;
 
 /** Fewer than these mean the walk or a table's shape broke, not that the package is clean. */
 export const AT_LEAST = Object.freeze({ files: 25, rows: 250, joints: 16, checkFiles: 1_000 });
@@ -273,6 +274,17 @@ export function printedIdProblems(rows, checks) {
       .map(({ id, line }) => `[R-CHECK-1] check prints \`[${id}]\`, which the rulebook does not hold: ${file}:${line}. Give the rule its row; where the text is data and no message, keep the bracket and the id apart in it (\`['[', '${id}] '].join('')\`)`));
 }
 
+/** The other half of R-NAME-18, whose shape a Rust test holds: the budget a crate's `limits.rs` cites exists. */
+export function citedBudgetProblems(budgets, checks) {
+  const held = new Set([...budgets.matchAll(/^\| \*\*(Q\d+)\*\* \|/gm)].map((match) => match[1]));
+  return Object.entries(checks)
+    .filter(([file]) => /^src-tauri\/crates\/[^/]+\/src\/limits\.rs$/.test(file))
+    .flatMap(([file, text]) =>
+      [...text.matchAll(/; \/\/ (Q\d+)$/gm)]
+        .filter((match) => !held.has(match[1]))
+        .map((match) => `[R-NAME-18] ${file}:${lineAt(text, match.index)} cites ${match[1]}, which ${BUDGETS} does not hold: cite its budget, or say \`// not a budget: <reason>\``));
+}
+
 function readPackage(root) {
   const files = readdirSync(path.join(root, PACKAGE), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.md'));
   return Object.fromEntries(files.sort().map((file) => [`${PACKAGE}/${file.split(path.sep).join('/')}`, readFileSync(path.join(root, PACKAGE, file), 'utf8')]));
@@ -307,7 +319,7 @@ export function check(files, checks, lints) {
   const idle = Object.entries(AT_LEAST)
     .filter(([what, least]) => counts[what] < least)
     .map(([what, least]) => `[R-TEST-14] check \`architecture:check\` read only ${counts[what]} ${what}, at least ${least} are expected: the walk or a table's shape is broken`);
-  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks)] };
+  return { counts, problems: [...idle, ...packageProblems(files), ...countProblems(files[RULEBOOK] ?? ''), ...joints.problems, ...printedIdProblems(rows, checks), ...enforcedRowProblems(rows, checks, lints), ...unprovenScripts(checks), ...citedBudgetProblems(files[BUDGETS] ?? '', checks)] };
 }
 
 /** What `--rule` prints: the sentence as its owner states it, where, and the row's state. */

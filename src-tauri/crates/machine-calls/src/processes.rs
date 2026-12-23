@@ -100,6 +100,9 @@ pub trait Processes {
     fn programs(&self) -> Result<Listed<PathBuf>, Unlisted>;
     fn executable(&self, pid: u32) -> Option<PathBuf>;
     fn working_folder(&self, pid: u32) -> Option<PathBuf>;
+    /// The parent of `pid`, when that is a `login` this person started. It runs as root, so
+    /// [`own`](Self::own) leaves it out, and a shell's terminal is known only across it.
+    fn login_parent(&self, pid: u32) -> Option<u32>;
 }
 
 /// The computer Atlas runs on.
@@ -129,5 +132,9 @@ impl Processes for KernelProcesses {
 
     fn working_folder(&self, pid: u32) -> Option<PathBuf> {
         system::working_folder(pid)
+    }
+
+    fn login_parent(&self, pid: u32) -> Option<u32> {
+        system::login_parent(pid)
     }
 }

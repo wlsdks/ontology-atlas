@@ -150,6 +150,12 @@ impl Scratch {
     }
 }
 
+fn reading_steps() -> Follower {
+    let mut follower = Follower::default();
+    follower.set_steps(true);
+    follower
+}
+
 fn set_modified(path: &Path, at_ms: i64) {
     let file = fs::OpenOptions::new()
         .append(true)
@@ -349,7 +355,7 @@ fn running_types(row: &Value) -> Vec<String> {
 fn the_planted_cases_read_as_measured() {
     let plants = plant("cases");
     opened::take();
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let row = &payload(&rows)[0];
 
     let mut running = running_types(row);
@@ -399,7 +405,7 @@ fn the_planted_cases_read_as_measured() {
 #[test]
 fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
     let plants = plant("leak");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let rows = read_rows(&plants, &mut follower);
     let text = format!("{} {rows:?}", payload(&rows));
     for secret in [
@@ -419,7 +425,7 @@ fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
 #[test]
 fn a_second_read_takes_only_the_bytes_appended_since() {
     let plants = plant("onward");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_rows(&plants, &mut follower);
     opened::take();
 
@@ -449,7 +455,7 @@ fn a_second_read_takes_only_the_bytes_appended_since() {
 #[test]
 fn a_cursor_outlives_leaving_the_targets_for_an_hour() {
     let plants = plant("return");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_rows(&plants, &mut follower);
     read_without(&plants, &mut follower, plants.now_ms + MINUTE_MS);
 
@@ -503,7 +509,6 @@ fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
     plants.scratch.write(&plants.session_file, &padded);
 
     let mut follower = Follower::default();
-    follower.set_steps(false);
     let rows = read_rows(&plants, &mut follower);
     let row = &payload(&rows)[0];
     let mut running = running_types(row);
@@ -518,7 +523,6 @@ fn a_quiet_subagent_before_a_first_read_tail_is_unknown_never_absent() {
 fn a_followed_subagent_survives_an_onward_skipped_read() {
     let plants = plant("onward-skip");
     let mut follower = Follower::default();
-    follower.set_steps(false);
     read_rows(&plants, &mut follower);
 
     let later = plants.now_ms + 10 * MINUTE_MS;
@@ -587,7 +591,6 @@ fn one_session_read_takes_at_most_one_mebibyte_newest_subagents_first() {
     }
     opened::take();
     let mut follower = Follower::default();
-    follower.set_steps(false);
     read_rows(&plants, &mut follower);
     let (paths, bytes) = opened::take();
     assert!(bytes as u64 <= super::SESSION_READ_CAP_BYTES);
@@ -652,7 +655,7 @@ fn a_line_still_being_written_is_left_and_read_whole_the_next_time() {
 #[test]
 fn missing_files_read_as_unknown_or_none_never_an_error() {
     let plants = plant("missing");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let listed = listed(&plants.repo, "0000-no-such-session");
     let sessions = [(PID, Some(1_700_000_000))];
     let worktrees = [(plants.repo.clone(), "main".to_string())];
@@ -665,14 +668,14 @@ fn missing_files_read_as_unknown_or_none_never_an_error() {
     // A session file with no `subagents/` folder: no subagent ran.
     let subagents = plants.session_file.with_extension("").join("subagents");
     fs::remove_dir_all(&subagents).expect("subagents removed");
-    let row = &payload(&read_rows(&plants, &mut Follower::default()))[0];
+    let row = &payload(&read_rows(&plants, &mut reading_steps()))[0];
     assert_eq!(
         row["subagents"],
         json!({"status": "read", "running": [], "unknown": 0})
     );
 
     // No home at all.
-    let mut empty = Follower::default();
+    let mut empty = reading_steps();
     empty.read(&targets(&joined), &[], &worktrees, plants.now_ms);
     assert_eq!(
         payload(&rows(&joined, &empty))[0]["subagents"]["status"],
@@ -710,7 +713,7 @@ fn a_meta_that_says_finished_ends_its_subagent_without_a_notification() {
         &user_text(&plants.repo, plants.now_ms, &notification("j10", "paused")),
     );
     opened::take();
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let row = &payload(&rows)[0];
     let mut running = running_types(row);
     running.sort();
@@ -734,7 +737,7 @@ fn a_meta_that_is_a_link_is_not_followed() {
     let target = plants.scratch.0.join("elsewhere.meta.json");
     plants.scratch.write(&target, &meta("type-h", json!({})));
     std::os::unix::fs::symlink(&target, subagents.join("agent-h08.meta.json")).expect("a link");
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let row = &payload(&rows)[0];
     assert!(!running_types(row).contains(&"type-h".to_string()));
     assert_eq!(row["subagents"]["unknown"], 2);
@@ -744,7 +747,8 @@ fn a_meta_that_is_a_link_is_not_followed() {
 /// worktree, so its session joins no row and none of its files is opened.
 #[test]
 fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
-    use crate::work_status::agent_processes::{AgentTool, ProcessFacts, credit_to_agents};
+    use crate::work_status::agent_processes::{credit_to_agents, table_of};
+    use machine_facts::{AgentTool, ProcessFacts};
     let plants = plant("hosted");
     let fact = |pid, parent, tool| ProcessFacts {
         pid,
@@ -756,10 +760,10 @@ fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
     };
     let atlas_agent = 900;
     let processes = credit_to_agents(
-        &[
+        &table_of([
             fact(atlas_agent, 1, None),
             fact(PID, atlas_agent, Some(AgentTool::ClaudeCode)),
-        ],
+        ]),
         &[atlas_agent],
     );
     let sessions = super::super::claude_sessions(&processes);
@@ -767,7 +771,7 @@ fn a_session_under_atlas_own_acp_agent_has_no_file_opened() {
     let worktrees = [(plants.repo.clone(), "main".to_string())];
     let joined = joined(&listed, &sessions, &worktrees);
     opened::take();
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
     assert!(rows(&joined, &follower).is_empty());
     assert_eq!(opened::take(), (vec![], 0));
@@ -926,7 +930,7 @@ fn step_words(step: &Value) -> Vec<String> {
 #[test]
 fn the_planted_steps_read_with_their_times_and_failed_mark() {
     let plants = plant("steps");
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let row = &payload(&rows)[0];
     let recent = row["steps"]["recent"].as_array().expect("recent steps");
     let tools: Vec<&str> = recent
@@ -999,7 +1003,7 @@ fn the_planted_steps_read_with_their_times_and_failed_mark() {
 #[test]
 fn a_subagents_number_is_its_start_order_and_never_changes() {
     let plants = plant("numbers");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let first = payload(&read_rows(&plants, &mut follower));
     let number_of = |rows: &Value, kind: &str| subagent_run(&rows[0], kind)["number"].clone();
     let subagents = plants.session_file.with_extension("").join("subagents");
@@ -1033,7 +1037,7 @@ fn a_subagents_number_is_its_start_order_and_never_changes() {
 #[test]
 fn with_the_steps_read_off_no_step_is_read() {
     let plants = plant("steps-off");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let on = payload(&read_rows(&plants, &mut follower));
     assert!(on[0].get("steps").is_some());
 
@@ -1109,7 +1113,7 @@ fn no_result_message_or_written_content_reaches_the_steps() {
             json!({"command": "cargo test"}),
         ) + &result),
     );
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let text = format!("{} {rows:?}", payload(&rows));
     assert!(!text.contains("passed"), "{text}");
     assert!(!text.contains(PLANTED), "{text}");
@@ -1129,7 +1133,7 @@ fn a_secret_in_a_subagents_task_is_masked() {
         meta("type-e", json!({"description": "Rotate API_TOKEN=marker"})),
     )
     .expect("the meta");
-    let rows = read_rows(&plants, &mut Follower::default());
+    let rows = read_rows(&plants, &mut reading_steps());
     let row = &payload(&rows)[0];
     assert_eq!(subagent_run(row, "type-e")["task"], "Rotate API_TOKEN=••••");
     assert!(!row.to_string().contains("marker"));
@@ -1167,8 +1171,8 @@ mod steps_lease {
     #[test]
     fn alternating_asks_keep_the_cursors_and_only_a_steps_ask_gets_steps() {
         let plants = plant("lease-alternate");
-        let mut reader = Reader::default();
-        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
+        let mut reader = Reader::switched_on();
+        assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, true));
         assert!(read_at(&plants, &mut reader.follower, plants.now_ms));
         let counts = answer(&plants, &reader, true)["toolUses"].clone();
         for ask in 1..60u64 {
@@ -1196,7 +1200,7 @@ mod steps_lease {
     #[test]
     fn the_lease_ending_drops_the_steps_with_no_ask_at_all() {
         let plants = plant("lease-ends");
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
@@ -1226,7 +1230,7 @@ mod steps_lease {
     #[test]
     fn the_switch_going_off_drops_the_steps_at_once() {
         let plants = plant("lease-switch");
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(has_steps(&answer(&plants, &reader, true)));
@@ -1248,9 +1252,10 @@ mod steps_lease {
     /// time; the steps ask after it, with no file due, still answers what was read.
     #[test]
     fn a_steps_ask_answers_the_trail_when_another_ask_read_the_files() {
-        use crate::work_status::agent_processes::{AgentProcess, AgentTool};
+        use crate::work_status::agent_processes::AgentProcess;
         use crate::work_status::agent_sessions::{READER, ReadStatus, sessions_read};
         use crate::work_status::step_trail;
+        use machine_facts::AgentTool;
         let plants = plant("trail-starved");
         plants
             .scratch
@@ -1266,7 +1271,7 @@ mod steps_lease {
             terminal: None,
         };
         let mut guard = READER.lock().expect("the reader");
-        let reader = guard.insert(Reader::default());
+        let reader = guard.insert(Reader::switched_on());
         let now = std::time::Instant::now();
         reader.take(ReadStatus::Read, listed(&plants.repo, SESSION_ID));
         assert!(reader.pace.take_turn(now, &SESSIONS));
@@ -1296,7 +1301,7 @@ mod steps_lease {
     fn a_steps_ask_for_another_repository_drops_what_was_held_of_the_first() {
         let plants = plant("other-root");
         let other = plants.repo.with_file_name("other");
-        let mut reader = Reader::default();
+        let mut reader = Reader::switched_on();
         reader.steps_for_ask(Some(&plants.repo));
         read_at(&plants, &mut reader.follower, plants.now_ms);
         assert!(
@@ -1327,8 +1332,8 @@ mod steps_lease {
         let worktrees = [(plants.repo.clone(), "main".to_string())];
         let hold = || {
             let mut guard = READER.lock().expect("the reader");
-            let reader = guard.insert(Reader::default());
-            assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, false));
+            let reader = guard.insert(Reader::switched_on());
+            assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, true));
             read_at(&plants, &mut reader.follower, plants.now_ms);
             let joined = joined(&listed, &SESSIONS, &worktrees);
             step_trail::publish(
@@ -1405,7 +1410,7 @@ fn the_first_reads_of_a_60_mb_file_take_8_mib_at_most_and_2_mib_each() {
         .expect("a long start");
     plants.scratch.append(&plants.session_file, &tail);
 
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let reads = read_until_covered(&plants, &mut follower);
     let mib = 1024 * 1024;
     assert!(reads.iter().all(|bytes| *bytes <= 2 * mib), "{reads:?}");
@@ -1427,7 +1432,7 @@ fn the_first_reads_of_a_60_mb_file_take_8_mib_at_most_and_2_mib_each() {
 #[test]
 fn a_session_covered_again_has_the_whole_allowance_again() {
     let plants = plant("allowance");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     let taken = |follower: &Follower| {
         let session = follower.sessions.values().next().expect("the session");
         session.first_reads_bytes
@@ -1490,7 +1495,7 @@ fn a_deeper_stretch_gives_steps_and_ends_and_no_planted_text() {
         )
         + &filler.repeat(40);
     plants.scratch.write(&plants.session_file, &records);
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_until_covered(&plants, &mut follower);
     let rows = read_rows(&plants, &mut follower);
 
@@ -1523,7 +1528,7 @@ fn a_deeper_stretch_gives_steps_and_ends_and_no_planted_text() {
 #[test]
 fn a_stretch_an_onward_read_passed_over_is_read_back_into_its_place() {
     let plants = plant("passed-over");
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_at(&plants, &mut follower, plants.now_ms);
     let before = lead(&follower).file.trail.starts();
     let filler = line(json!({"type": "user", "message": {"content": "p".repeat(10_000)}}));
@@ -1572,7 +1577,7 @@ fn a_subagent_reads_back_beside_its_session_and_past_a_long_line() {
         .write(&plants.session_file, &(first("lead.rs") + &long));
     plants.scratch.write(&subagent, &(first("sub.rs") + &long));
     set_modified(&subagent, plants.now_ms);
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_until_covered(&plants, &mut follower);
     let row = &payload(&read_rows(&plants, &mut follower))[0];
     assert_eq!(step_words(&row["steps"]["recent"][0]), ["lead.rs"]);
@@ -1640,7 +1645,7 @@ fn all_sessions_together_hold_at_most_5000_steps() {
             .scratch
             .write(&subagents.join(format!("agent-{id}.jsonl")), &records);
     }
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_until_covered(&plants, &mut follower);
     let trails: Vec<Vec<i64>> = follower
         .sessions
@@ -1689,7 +1694,7 @@ fn a_trail_answers_each_hand_and_carries_nothing_planted() {
                 false,
             )),
     );
-    let mut follower = Follower::default();
+    let mut follower = reading_steps();
     read_at(&plants, &mut follower, plants.now_ms);
     let hands = follower.known_hands(&key(), PID);
     assert_eq!(hands.len(), 5, "the lead and the four running");

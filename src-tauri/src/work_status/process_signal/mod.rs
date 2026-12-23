@@ -15,12 +15,12 @@ mod tests;
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
-use super::agent_processes::{Birth, ProcessFacts, self_and_ancestors};
 use super::load::attribute::{ToolGroup, deepest_worktree, group_for, is_gradle_daemon_folder};
 use super::load::source::LoadSource;
 use machine_calls::process_key::ProcessKey;
 #[cfg(target_os = "macos")]
 use machine_calls::signal::Signal;
+use machine_facts::{Birth, ProcessFacts, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;

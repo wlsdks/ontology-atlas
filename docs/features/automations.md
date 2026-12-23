@@ -16,8 +16,8 @@ Settings › Folder › Automations and from a run's doors, and no rail tile is 
 running or unseen scheduled run rings the tile; on a codebase folder's rail it brings the tile
 back, with its ring or count, until the run settles and its result is read.
 
-The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki and no concept
-opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
+The installed app keeps Ontology and Documents in separate tabs. A folder with a wiki or its
+sources and no concept opens on Documents, any other on Ontology, and a tab the person chose is kept on coming back. A lane with schedules is one
 table panel, a run history under it and the three facts after that. Every schedule row has one
 height and never unfolds: the name with its state (Scheduled, Paused, Off on this Mac, Running),
 the cadence with the next run under it, the latest result with its one-sentence summary (cut to
@@ -35,7 +35,7 @@ A row is a button as wide as the page: the block's own name and sentence, and at
 run uses an agent and what it changes in the folder, both read from the chain the row starts on.
 With no agent on the computer the rows stay and say "Needs an agent". Outside a Git repository the
 recheck says it works only in one and cannot be pressed. Pressing a row opens the builder on that
-block. There is no other button: **New automation** joins the header bar once one automation
+block. Runs of schedules since removed stay listed below, with their Undo. There is no other button: **New automation** joins the header bar once one automation
 exists. Saving the first one fades the rows into the list while the new row rises. The header bar starts at the page
 gutter like every destination's; the body wears the 960px column centred at every width, as Agents does.
 Without a folder, the installed app opens a folder in place.
@@ -48,7 +48,8 @@ against the wiki, Import from a connected service, Recheck concepts whose code c
 Propose one ontology improvement or Check the map by fixed rules; Then is List it in Run history
 (List it in Review after the map check, whose findings go there), Write wiki drafts or Mark
 concepts still accurate. A new automation takes its Do block's name, an import the service's.
-Folders carry the Wiki's words (Wiki pages, Sources), a path only beside a folder inside them.
+Folders carry the Wiki's words (Wiki pages, Sources), a path only beside a folder inside them; no
+other folder is offered, since a run reads nothing there.
 Saved answers are not offered, since the Wiki reviews them on their own and a run judges none; a
 stored automation that names them keeps them ticked and the builder says it has no page to check. Pressing a block shows, at the column's right inset, its settings (cadence,
 folders, service with scope and query and the folders an import writes into, concepts per run,

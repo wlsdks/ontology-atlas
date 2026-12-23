@@ -28,7 +28,7 @@ fn a_session_counts_by_its_first_cwd_not_its_folder_name() {
     actions::notice_shown(&runtime, &mine).expect("notice");
     world.clock.set(T0 + 3 * MINUTE_MS);
     assert!(started(&runtime.look()));
-    let ledger = world.store().ledger(&repo_key(&mine));
+    let ledger = world.store().ledger(&repo_key(&mine)).expect("read");
     assert_eq!(ledger.sessions.len(), 2, "my session and its subagent run");
     assert_eq!(ledger.sessions.iter().filter(|row| row.subagent).count(), 1);
     let opened = world.fs.opened();
@@ -120,7 +120,7 @@ fn a_worktree_outside_the_checkout_counts_and_a_lookalike_repository_does_not() 
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     world.clock.set(T0 + 3 * MINUTE_MS);
     assert!(started(&runtime.look()));
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(
         ledger.sessions.len(),
         3,
@@ -147,7 +147,15 @@ fn a_worktree_record_whose_folder_is_gone_is_skipped() {
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     world.clock.set(T0 + 3 * MINUTE_MS);
     assert!(started(&runtime.look()));
-    assert_eq!(world.store().ledger(&world.key()).sessions.len(), 1);
+    assert_eq!(
+        world
+            .store()
+            .ledger(&world.key())
+            .expect("read")
+            .sessions
+            .len(),
+        1
+    );
     assert!(
         !world.fs.touched_below(&folder),
         "its folder is never opened"
@@ -376,7 +384,7 @@ fn a_teammate_is_a_run_of_its_leads_session_not_a_session_of_its_own() {
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     world.clock.set(T0 + 3 * MINUTE_MS);
     check(&world, &runtime);
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     assert_eq!(
         ledger.sessions.len(),
         4,
@@ -461,7 +469,7 @@ fn a_teammate_whose_lead_is_unnamed_or_gone_is_still_no_session() {
     actions::notice_shown(&runtime, &world.repo).expect("notice");
     world.clock.set(T0 + 3 * MINUTE_MS);
     check(&world, &runtime);
-    let ledger = world.store().ledger(&world.key());
+    let ledger = world.store().ledger(&world.key()).expect("read");
     let mut places: Vec<(&str, bool, bool)> = ledger
         .sessions
         .iter()

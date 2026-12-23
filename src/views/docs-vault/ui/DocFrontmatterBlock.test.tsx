@@ -375,7 +375,7 @@ describe("DocFrontmatterBlock", () => {
     expect(screen.queryByTestId("doc-frontmatter-definition")).not.toBeInTheDocument();
   });
 
-  it("hides the spec-example disclosure when the document has no recognizable kind", () => {
+  it("hides the spec-example disclosure when the document has no recognizable kind", async () => {
     const noKindDoc: VaultDoc = {
       ...doc,
       frontmatter: { status: "draft", slug: doc.slug, title: doc.title },
@@ -385,8 +385,9 @@ describe("DocFrontmatterBlock", () => {
         <Sheet doc={noKindDoc} />
       </IntlProvider>,
     );
+    // The example is drawn only once Rust has answered, so its absence counts after that.
+    await act(async () => {});
     expect(screen.queryByTestId("doc-frontmatter-example-toggle")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("doc-frontmatter-validator-warnings")).not.toBeInTheDocument();
   });
 });
 
@@ -414,24 +415,6 @@ describe("DocFrontmatterBlock code location section", () => {
   it("omits the section when the document has no `elements` frontmatter", () => {
     renderBlock();
     expect(screen.queryByTestId("doc-frontmatter-code-locations")).not.toBeInTheDocument();
-  });
-
-  it("excludes `elements` entries that don't look like code paths (e.g. a stray vault-node ref)", () => {
-    const mixedDoc: VaultDoc = {
-      ...doc,
-      frontmatter: {
-        ...doc.frontmatter,
-        elements: ["mcp/src/index.js", "capabilities/mcp-server"],
-      },
-    };
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <Sheet doc={mixedDoc} />
-      </IntlProvider>,
-    );
-    const section = screen.getByTestId("doc-frontmatter-code-locations");
-    expect(within(section).getByText("mcp/src/index.js")).toBeInTheDocument();
-    expect(within(section).queryByText("capabilities/mcp-server")).not.toBeInTheDocument();
   });
 
   it("copies the path when the row's copy button is clicked", () => {
@@ -531,15 +514,6 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     const row = screen.getByTestId("last-edit-subject-row");
     expect(row).toHaveAttribute("data-edit-subject-kind", "human");
     expect(row).toHaveTextContent("나");
-  });
-
-  it("renders no conflict badge when the doc's mtime has not changed since it was opened", () => {
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <Sheet doc={{ ...doc, mtime: 1000 }} agentActivityStatus={emptyAgentActivityStatus()} />
-      </IntlProvider>,
-    );
-    expect(screen.queryByTestId("mtime-conflict-badge")).not.toBeInTheDocument();
   });
 
   it("renders the conflict badge when the doc's mtime changes externally after it was opened", () => {

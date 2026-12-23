@@ -12,7 +12,7 @@ import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
+import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
@@ -67,7 +67,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   // in flight keeps the preview that was already showing (a pick, or a re-grant), so its plate never plays twice.
   const rootKnown = root !== null || (vault.restoreAttempted && settled);
   const readPending = root !== null && snapshot === null && failure === null;
-  const showsPreview = (!root && rootKnown) || snapshot?.status === 'ungranted';
+  const showsPreview = (!root && rootKnown) || isUngranted(snapshot?.status);
   const [previewHeld, setPreviewHeld] = useState(false);
   if (!readPending && previewHeld !== showsPreview) setPreviewHeld(showsPreview);
 
@@ -115,8 +115,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const choose = () => void chooseRepository();
   const readAgain = () => setReadAttempt(attempt => attempt + 1);
   const status = failure === 'late' && snapshot === null ? 'late' : failure === 'failed' ? 'unreadable' : snapshot?.status;
-  if (!root || status === 'ungranted' || (readPending && previewHeld)) {
-    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && status === 'ungranted' ? snapshot?.root || root : undefined} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
+  if (!root || isUngranted(status) || (readPending && previewHeld)) {
+    return stagePage(<WorkshopPreviewStage goneProject={bound.goneProject} ungrantedRoot={root && isUngranted(status) ? snapshot?.root || root : undefined} newerGrants={status === 'ungranted-newer'} onChoose={choose} onChooseOther={choose} onConnected={readAgain} />);
   }
   const folder = folderName(snapshot?.root || root);
   if (status === 'git-missing') return stagePage(<WorkStatusStage state="git-missing" title={git('install.title')} body={git('install.body')} />);
@@ -149,7 +149,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
       codeFolder={bound.root}
       search={search}
       conflicts={conflicts}
-      heldSinceMs={failure === 'late' ? readAtMs : null}
+      heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
+      isStopped={failure === 'stopped'}
       chooseButton={chooseButton}
     />
   );
@@ -169,7 +170,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorRead & { conflicts: number; isStopped: boolean; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
@@ -210,7 +211,7 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
-                count: key === 'sessions' && !monitor.reading && !monitor.processesRefused ? running : undefined,
+                count: key === 'sessions' && !monitor.reading && monitor.processesUnread === null ? running : undefined,
               }))}
             />
             {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}
@@ -223,6 +224,8 @@ function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { con
           </>
         )}
       />
+      {/* Apart from the board's age, which shares one line with the toolbar and has no room for it. */}
+      {isStopped ? <p role="status" data-testid="work-status-stopped" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('idle.stoppedBody')}</p> : null}
       <div
         role="tabpanel"
         id={`monitor-tabpanel-${tab}`}
