@@ -908,6 +908,39 @@ mod atomic_write_tests {
         write_vault_bytes_after_validation, write_vault_text_file, write_vault_text_file_checked,
     };
 
+    fn assert_a_copy_is_not_replaced(copy: &str, newer: &[u8]) {
+        let vault = tempfile::tempdir().expect("a temporary folder");
+        let kept = vault.path().join(copy);
+        std::fs::create_dir_all(kept.parent().unwrap()).unwrap();
+        std::fs::write(&kept, newer).unwrap();
+        let written = write_vault_bytes_after_validation(
+            &vault.path().to_string_lossy(),
+            copy,
+            b"this build's copy\n",
+            None,
+            Over::NewFile,
+            || {},
+        );
+        assert!(written.is_err(), "a copy is only ever a new file");
+        assert_eq!(std::fs::read(&kept).unwrap(), newer);
+    }
+
+    #[test]
+    fn a_newer_round_copy_is_kept_as_it_is() {
+        assert_a_copy_is_not_replaced(
+            ".ontology-atlas/undone/round-1/wiki/pay.md",
+            include_bytes!("../../tests/fixtures/format-plus-one/undone/copy.md"),
+        );
+    }
+
+    #[test]
+    fn a_newer_removed_document_is_kept_as_it_is() {
+        assert_a_copy_is_not_replaced(
+            ".ontology-atlas/removed/20270201-090000/capabilities/pay.md",
+            include_bytes!("../../tests/fixtures/format-plus-one/removed/copy.md"),
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn vault_write_is_not_redirected_when_parent_is_replaced_after_validation() {

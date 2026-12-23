@@ -291,6 +291,28 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
 }
 
 #[test]
+fn a_newer_recheck_copy_is_kept_as_it_is() {
+    const NEWER_COPY: &[u8] =
+        include_bytes!("../../../tests/fixtures/format-plus-one/undone/copy.md");
+    let (scratch, vault) = vault_in_repository("recheck-newer-copy");
+    let opened = open_vault(&vault).unwrap();
+    let undone = scratch.work.join("docs/.ontology-atlas/undone/pass-3");
+    let taken = undone.join("capabilities/pay.md");
+    let unknown = undone.join("copies.json");
+    fs::create_dir_all(taken.parent().unwrap()).unwrap();
+    for file in [&taken, &unknown] {
+        fs::write(file, NEWER_COPY).unwrap();
+    }
+
+    let copy = opened.keep_undone("pass-3", "capabilities/pay.md", "this build's copy\n");
+
+    assert_eq!(copy, None);
+    for file in [&taken, &unknown] {
+        assert_eq!(fs::read(file).unwrap(), NEWER_COPY);
+    }
+}
+
+#[test]
 fn a_run_atlas_quit_before_committing_is_put_back_when_the_folder_opens() {
     let (scratch, vault) = vault_in_repository("recheck-recover");
     let opened = journaled(&scratch, &vault);

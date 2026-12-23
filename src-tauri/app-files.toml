@@ -343,8 +343,9 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
 owner = "ontology_atlas::acp::isolation::sign_in"
-written_by = ["SignIn::wait_within"]
+written_by = ["mark_signed_in_here"]
 kind = "record"
+newer_case = "a_newer_sign_in_mark_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -498,18 +499,21 @@ path = "undone/<run>/<path>"
 owner = "ontology_atlas::git::recheck"
 written_by = ["put_back"]
 kind = "record"
+newer_case = "a_newer_recheck_copy_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
 path = "undone/<round>/<path>"
 owner = "src/views/library/lib/rounds/use-rounds-runner.ts"
 kind = "record"
+newer_case = "a_newer_round_copy_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
 path = "removed/<time>/<path>"
 owner = "src/features/ontology-reset/model/move-concept-documents.ts"
 kind = "record"
+newer_case = "a_newer_removed_document_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
