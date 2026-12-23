@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
 import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
@@ -341,7 +342,9 @@ export function DocsVaultEditor({
       if (messageKey !== 'saveConflict') setError(
         messageKey
           ? { sentence: t(messageKey), detail: null }
-          : failureSentence(caughtError, t('saveFailed')),
+          : failureCodeOf(caughtError) === 'write-refused'
+            ? { sentence: t('saveRefused', { file: `${doc.slug}.md` }), detail: null }
+            : failureSentence(caughtError, t('saveFailed')),
       );
     } finally {
       setSaving(false);

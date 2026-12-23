@@ -210,7 +210,7 @@ describe("NodeExplanationEdit", () => {
     fireEvent.click(screen.getByTestId("node-explanation-edit-button"));
     fireEvent.change(screen.getByTestId("node-explanation-input"), { target: { value: "my words" } });
     fireEvent.click(screen.getByTestId("node-explanation-save"));
-    expect(await screen.findByTestId("node-explanation-refusal")).toHaveTextContent("Not saved: capabilities/pay.md.");
+    expect(await screen.findByTestId("node-explanation-refusal")).toHaveTextContent("Not saved. The app is not allowed to change this file.");
     expect(screen.getByTestId("node-explanation-input")).toHaveValue("my words");
     fireEvent.click(screen.getByTestId("node-explanation-save"));
     await screen.findByTestId("node-explanation-read");

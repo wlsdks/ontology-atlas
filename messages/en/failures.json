@@ -132,5 +132,5 @@
   "tools-ended": "Atlas's MCP server ended the call without confirming the change, so it may or may not be written. Check the document, and ask the agent again only if the change is missing.",
   "tools-wrote-nothing": "Atlas's MCP server answered that it changed nothing, so nothing was written. Ask the agent to check the map and try again.",
   "reveal-failed": "Could not show it in its folder. Nothing was changed. It may have moved or been deleted; check that it is still there, then try again.",
-  "write-refused": "Not saved: {detail}. The app is not allowed to change this file. Unlock it or allow writing to it, then save again."
+  "write-refused": "Not saved. The app is not allowed to change this file. Unlock it or allow writing to it, then save again."
 }

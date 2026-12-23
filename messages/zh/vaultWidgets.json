@@ -175,7 +175,8 @@
     "mentionRelationAdded": "已添加关系，会在地图上显示",
     "mentionRelationExists": "关系已存在",
     "mentionRelationFailed": "无法添加关系，未做任何更改。",
-    "mentionHint": "接下来由你选择关系"
+    "mentionHint": "接下来由你选择关系",
+    "saveRefused": "“{file}”未保存。没有更改此文件的权限。请解除锁定或允许写入，然后重新保存。你写的内容仍在这里。"
   },
   "palette": {
     "dialogAriaLabel": "本体文档面板",

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 import koMessages from '../../../../messages/ko.json';
 import { documentsWithUnsavedText, editorHoldsText, holdEditorText, type VaultDoc } from '@/entities/docs-vault';
+import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -50,6 +51,16 @@ describe('DocsVaultEditor', () => {
     view.unmount();
     expect(JSON.parse(window.localStorage.getItem(draftKey)!)).toMatchObject({ content: 'last keystroke', diskContent: 'original', slug: doc.slug });
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('names the file a refused save did not write, and keeps saying it', async () => {
+    const onSave = vi.fn().mockRejectedValue(codedFailure('write-refused', `${doc.slug}.md`));
+    render(<DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'original'} onSave={onSave} onClose={vi.fn()} />);
+    const field = await screen.findByDisplayValue('original');
+    fireEvent.change(field, { target: { value: 'typed' } });
+    fireEvent.keyDown(field, { key: 's', metaKey: true });
+    expect(await screen.findByText(/ARCHITECTURE\.md 파일에 저장하지 못했어요/)).toBeInTheDocument();
+    expect(field).toHaveValue('typed');
   });
 
   it('comes back to unsaved words with the caret where it was left', async () => {

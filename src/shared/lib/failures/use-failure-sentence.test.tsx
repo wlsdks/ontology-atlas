@@ -18,11 +18,6 @@ describe('useFailureLookup', () => {
     expect(result.current('reveal-failed')).toBe(failures['reveal-failed']);
   });
 
-  it('names the file a sentence is about', () => {
-    const { result } = renderHook(() => useFailureLookup(), { wrapper });
-    expect(result.current('write-refused', { detail: 'capabilities/pay.md' })).toContain('Not saved: capabilities/pay.md.');
-  });
-
   it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty', 'not-a-code'])('reads %s, which only an object inherits, as unknown', (code) => {
     const { result } = renderHook(() => useFailureLookup(), { wrapper });
     expect(result.current(code)).toBeUndefined();
