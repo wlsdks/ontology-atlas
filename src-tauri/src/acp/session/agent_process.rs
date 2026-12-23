@@ -233,8 +233,8 @@ mod held_jobs {
     }
 }
 
-/// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends at once with every
-/// process in it.
+/// SIGTERM unless it had one, up to one second, then SIGKILL. On Windows the agent's job ends at
+/// once with every process in it.
 pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
     #[cfg(unix)]
     {
