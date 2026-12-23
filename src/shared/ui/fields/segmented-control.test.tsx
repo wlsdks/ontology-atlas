@@ -100,20 +100,16 @@ describe("SegmentedControl", () => {
 
   it("answers hover on unselected options only", () => {
     /*
-     * Unselected segments answer hover with the value layer's lift and strong ink; the selected
-     * one stays silent. Red if either half changes.
+     * A plane marks the chosen segment alone, so an unselected one answers hover in ink; the
+     * selected one stays silent.
      */
     render(<Harness />);
     const unselected = screen.getByRole("radio", { name: "가" });
     const selected = screen.getByRole("radio", { name: "나" });
     expect(selected.getAttribute("aria-checked")).toBe("true");
-    for (const cls of [
-      "hover:bg-[color:var(--color-overlay-2)]",
-      "hover:text-[color:var(--color-text-primary)]",
-    ]) {
-      expect(unselected.className, cls).toContain(cls);
-      expect(selected.className, cls).not.toContain(cls);
-    }
+    expect(unselected.className).toContain("hover:text-[color:var(--color-text-primary)]");
+    expect(selected.className).not.toContain("hover:");
+    expect(unselected.className, "looks chosen under the pointer").not.toContain("hover:bg-");
   });
 
   it("handles a two-option boolean choice with the same grammar", () => {

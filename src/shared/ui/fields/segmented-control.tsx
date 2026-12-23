@@ -11,8 +11,9 @@ import { controlClass, type ControlSize } from "../control-class";
  * is `shared/lib/keyboard/use-roving-radio-group`; this file applies the two measured containers
  * (`well`, `chips`). Busy never disables the group, which would drop its only tab stop.
  * The `well` needs `border-soft`, since the overlay-1 surface alone is invisible, and `p-px`, which
- * keeps it 28/32 tall on the control-height ramp. A selected segment answers no hover, because
- * the hover axes never emit under `active`.
+ * keeps it 28/32 tall on the control-height ramp. In a well a hovered segment answers in ink alone:
+ * a plane marks the chosen one. A selected segment answers no hover, because the hover axes never
+ * emit under `active`.
  */
 
 type SegmentedName =
@@ -114,7 +115,7 @@ export function SegmentedControl<T extends string | number | boolean>({
               size,
               active: item["aria-checked"],
               hoverInk: "strong",
-              hoverSurface: "lift",
+              hoverSurface: well ? "none" : "lift",
               className: cn(
                 well && "relative",
                 well && placed && "bg-transparent",
