@@ -187,7 +187,9 @@ and schedule your own. On the map's hex view, the evidence line counts the capab
 are current because of a mark naming a commit the repository has. Document rounds
 keep their previously approved Library scope, and a page they write lands only as a draft,
 judged as the agent's edit tool applies the write and against the page as the pass's earlier
-writes left it, under whatever letter case or Unicode form the path is spelled in. A write to a
+writes left it, under whatever letter case or Unicode form the path is spelled in. A page whose
+check is not back within five seconds is refused, and so is an edit that names a wiki page beside
+another file. A write to a
 spelling that differs from an existing page only in case or Unicode form is refused, and so is
 a page whose frontmatter writes a key twice. A pass knows the pages under `wiki/` from the files
 on disk when it starts, not from the folder's last scan. It never writes over a file that

@@ -183,7 +183,8 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
         const decision = autoDecideRef.current?.(request) ?? null;
         decided = isPromise(decision) ? await decision : decision;
       } catch {
-        decided = null;
+        // A screen's rule that failed has judged nothing, so no other rule may apply the write unasked.
+        decided = { ask: true };
       }
       // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
       if (organizationFits !== null && typeof decided === 'string') decided = null;

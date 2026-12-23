@@ -181,6 +181,19 @@ describe('the judge is not passed by a change of letter case', () => {
   });
 });
 
+describe('a screen rule that fails', () => {
+  it.each([
+    ['throws', () => { throw new Error('gone'); }],
+    ['rejects', () => Promise.reject(new Error('gone'))],
+  ])('keeps the card for a write that would otherwise apply when it %s', async (_how, rule) => {
+    const { value, events, pending } = session(MAC_ROOT, judging([]));
+    value.autoDecideRef.current = rule;
+    void askPermission(edit('/Users/me/acme/wiki/a.md'), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
+  });
+});
+
 describe('an edit inside a fix worktree (decision ba95a928)', () => {
   const WORKTREE = '/Users/me/Library/Application Support/atlas/fix-worktrees/acme-1a2b3c4d/fix-focus-later-x';
   const fixEdit = (filePath = `${WORKTREE}/src/a.ts`): AcpPermissionRequest => ({

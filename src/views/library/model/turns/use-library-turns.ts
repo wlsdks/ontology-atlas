@@ -363,7 +363,7 @@ export function useLibraryTurns({
 
   // Read at each request, not from this render: a turn that outlives the page keeps this callback.
   const autoDecide = useCallback(
-    async (request: { filePath: string | null; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null }) => {
+    async (request: { filePath: string | null; statedPaths?: readonly string[]; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null }) => {
       if (activeReadOnlyTurnRef.current || !nativeVaultRootPath) return null;
       // A saved answer is always reviewed apart, so its rewrite keeps the card.
       if (captureAnswerRefresh()) return request.toolKind === 'edit' ? { ask: true as const } : null;

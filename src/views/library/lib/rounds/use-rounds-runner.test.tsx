@@ -104,6 +104,8 @@ vi.mock('./ask-round-library', () => ({
   askRoundLibrary: vi.fn(async () => ({ check: { checked: 0, stalePages: [], staleSources: [], notCompiled: 0 }, sources: [], pages: [] })),
 }));
 vi.mock('@/features/acp-session', async () => ({
+  ...(await import('@/features/acp-session/model/permissions/path-below')),
+  pathsNamedBy: (await import('@/features/acp-session/model/permissions/permission-request')).pathsNamedBy,
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
   atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
   connectorAcpServers: () => [],
@@ -121,7 +123,6 @@ vi.mock('@/features/library', async () => ({
   completedAcpReadEvent: (await import('@/features/library/model/library-work-activity')).completedAcpReadEvent,
   buildCompileBrief: () => 'compile brief',
   judgePageWrite: (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
-  wikiPagePathOf: (await import('@/features/library/lib/wiki/tauri-wiki-judgement')).wikiPagePathOf,
   writeWikiFile: vi.fn(async (_vault: unknown, path: string, text: string) => {
     h.files[path] = text;
   }),

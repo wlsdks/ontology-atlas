@@ -188,13 +188,17 @@ export interface AcpChatPanelProps {
   draftStore?: DraftStore;
   /** Checks a file write before the person decides; null for a request no check will ever come for. */
   judgeWrite?: (request: {
+    requestId?: string | number | null;
+    sessionId?: string | null;
     filePath: string | null;
+    statedPaths?: readonly string[];
     rawInput: Record<string, unknown>;
     toolKind: string | null;
   }) => WriteCheck | null;
   /** Answers a file permission itself, reading what it needs at the request; a rejection is an answer too. */
   autoDecide?: (request: {
     filePath: string | null;
+    statedPaths?: readonly string[];
     rawInput: Record<string, unknown>;
     toolKind: string | null;
     toolName: string | null;
