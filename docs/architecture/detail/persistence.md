@@ -97,12 +97,38 @@ know. There are four kinds and no fifth.
 | Kind | Another format number means | Unknown fields | Which files |
 |---|---|---|---|
 | **record**: the person's or the folder's truth, consent among it | a larger number: read nothing, write nothing, delete nothing, keep the file and say "written by a newer Atlas". A smaller number: read by its own reader, and rewritten in the new format only by an act the person can see | kept on rewrite | grants, allowances, switches, settings, the act log, the ledger, crash journals, undo records, the vault's sidecar records, frontmatter |
-| **derived**: rebuilt from records or sources | the file lives under a folder named by its format number, so two builds keep two copies and neither discards the other's; a folder no build has opened for 30 days is removed (Q53), unless it holds a name this build does not know, which keeps the whole folder | not kept | the derived index, caches, models, a window's place |
+| **derived**: rebuilt from records or sources | a later format lives under a folder named by its number, so two builds keep two copies and neither discards the other's. Format 1 stays at the path it always had (`vault-scan.json`, `public-pr-copies/copies.json`, `models/bge-m3`), and format 2 goes to `vault-scan/2/`, `public-pr-copies/2/`, `models/bge-m3-2`; the index and the last places had a folder per format already. Another format's own folder that no build has opened for 30 days, counted from its last open, is removed (Q53), unless it holds a name this build does not know, which keeps the whole folder | not kept | the derived index, caches, models, a window's place |
 | **log**: lines appended | a line of a larger number is kept and **counted**: the reader shows "N lines from a newer Atlas" beside what it can read, never a shorter log in silence; an unknown "will do" line of the act log is unsettled, never skipped | kept, lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl`, `map-analysis.jsonl`, `rounds-ledger.jsonl`, the act log's lines |
 | **scratch** | not read by another build | not kept | per operation |
 
-A record that does not parse is set aside beside itself, never deleted on sight; its copy goes
-after 30 days, except a grants copy, which is consent evidence and is kept.
+A record that does not parse is set aside beside itself by the save that replaces it, never deleted
+on sight; its copy goes after 30 days, except a grants copy, which is consent evidence and is kept.
+Only a file that states a larger number is a newer Atlas's; anything else that does not parse is
+damage. So a later format of a file that names no format today, the two grant lists and
+`vault-root`, must be an object whose `format` is its number.
+
+**A read that failed is an error, never an absent file.** Another program may hold the file, or a
+disk may be away. Only "not found" is absent. A record of app data is therefore read with
+`read_stored` and saved with `replace_stored` (`confined-files/src/stored_record.rs`): the read
+gives something to save with only for a file that is absent, damaged or this build's own, and the
+save refuses when the file is no longer the one that was read. The undo store's records and index,
+which are appended to and swept, follow the same rule with readers of their own.
+
+`agent-undo/…/content/index.txt` is lines, not JSON, and format 1 names no format. A later format's
+**first line** must be `format <number>`: an index is a newer Atlas's only by that line. Any other
+line that does not parse is one a crash cut short; it is passed over and the sweep goes on.
+
+**A delete the person asks for deletes what it names, whichever build wrote it.** Atlas never drops,
+overwrites or sweeps a newer file on its own. Delete in Settings takes every repository's Improve
+history, Clear takes every saved pull request copy, and Remove from list takes the folder's index,
+undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
+be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
+looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
+cannot take it out. The undo store of a folder removed during a turn goes when that turn ends,
+however it ends; a crash during the turn leaves it.
+
+A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
+what a turn cut short changed from both, and would else compare that turn with its own older scan.
 
 A new file names its format in a field called `format`, a whole number from 1. The six spellings
 that exist (`v`, `version`, `schema` as a number and as a string, `contractVersion`, SQLite

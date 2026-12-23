@@ -4,12 +4,14 @@
 use super::super::analysis::raise::shown;
 use super::super::analysis::units::mean;
 use super::super::contract::{
-    CheckStatus, Dismissed, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, Proposal, ReadSummary,
-    Status, WATCH_SESSIONS,
+    CheckStatus, Dismissed, Findings, ImproveState, KeptRow, Kind, Ledger, LedgerKeep, OffReason,
+    Proposal, ReadSummary, Status, WATCH_SESSIONS,
 };
 use super::check::kept_kinds;
 use super::progress;
 use super::store::{Store, repo_key};
+use confined_files::Kept;
+use std::io;
 use std::path::Path;
 
 /// The proposals that show, by net share as the findings ranked them, and how many wait after.
@@ -46,8 +48,9 @@ pub(crate) fn figures(ledger: &Ledger, kind: Kind) -> Vec<(u64, f64)> {
         .collect()
 }
 
-/// The after mean averages every session since the Keep, unlike the verdict's judged set.
-fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
+/// The Keep row the page shows for `keep`. The after mean averages every session since the Keep,
+/// unlike the verdict's judged set.
+pub(crate) fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
     let after: Vec<f64> = figures(ledger, keep.kind)
         .into_iter()
         .filter(|(started, _)| *started > keep.at_ms)
@@ -70,25 +73,26 @@ fn kept_row(keep: &LedgerKeep, ledger: &Ledger, edited: &[String]) -> KeptRow {
     }
 }
 
-/// The Keep row the page shows for `keep`.
-pub(crate) fn row_for(store: &Store, key: &str, keep: &LedgerKeep) -> KeptRow {
-    let ledger = store.ledger(key);
-    let edited = store.state(key).map_or_default(|state| state.edited);
-    kept_row(keep, &ledger, &edited)
-}
-
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
-/// Improve's state for `root` from the store under `store`.
-pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState {
+/// Improve's state for `root` from the store under `store`. Fails while a file of it cannot be read,
+/// as its history is then not known to be empty.
+pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> io::Result<ImproveState> {
     let key = repo_key(root);
     let settings = store.settings();
-    let repo = store.state(&key);
-    let ledger = store.ledger(&key);
-    let findings = store.findings(&key).unwrap_or_default();
-    let dismissed = store.dismissed(&key);
+    let keeps_for_newer = store.keeps_for_newer_atlas(&key)?;
+    let (repo, ledger, findings, dismissed) = if keeps_for_newer {
+        (None, Ledger::default(), Findings::default(), Vec::new())
+    } else {
+        (
+            store.state(&key)?,
+            store.ledger(&key)?.into_inner(),
+            store.findings(&key)?.map_or_default(Kept::into_inner),
+            store.dismissed(&key)?.into_inner().dismissed,
+        )
+    };
     let held = repo.as_ref().map_or_default(|state| state.held.clone());
     let (proposals, more_count) = shown_proposals(&findings.proposals, &ledger, &dismissed, &held);
     let checked_at_ms = repo.as_ref().and_then(|state| state.checked_at_ms);
@@ -96,6 +100,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
     let status = if !supported {
         CheckStatus {
             kind: Status::Unsupported,
+            ..CheckStatus::default()
+        }
+    } else if keeps_for_newer {
+        CheckStatus {
+            kind: Status::Off,
+            off_reason: Some(OffReason::NewerHistory),
             ..CheckStatus::default()
         }
     } else if !settings.shown_on() {
@@ -173,11 +183,12 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
             .fold(0, usize::saturating_add),
     };
 
-    ImproveState {
+    Ok(ImproveState {
         status,
-        notice_shown: repo
-            .as_ref()
-            .is_some_and(|state| state.notice_shown_at_ms.is_some()),
+        notice_shown: keeps_for_newer
+            || repo
+                .as_ref()
+                .is_some_and(|state| state.notice_shown_at_ms.is_some()),
         managed: repo.as_ref().is_some_and(|state| state.managed),
         badge_count: u32::try_from(proposals.len()).unwrap_or(u32::MAX),
         proposals,
@@ -191,9 +202,9 @@ pub(crate) fn build(store: &Store, root: &Path, supported: bool) -> ImproveState
         memory_folders: repo
             .as_ref()
             .map_or_default(|state| state.memory_folders.clone()),
-        partial: repo.map_or_default(|state| state.partial),
+        partial: repo.map_or_default(|state| state.into_inner().partial),
         measured: findings.measured,
-    }
+    })
 }
 
 #[cfg(test)]

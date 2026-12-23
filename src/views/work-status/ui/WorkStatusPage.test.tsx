@@ -10,7 +10,8 @@ const env = vi.hoisted(() => ({
   gone: [] as Array<{ projectSlug: string; rootPath: string }>,
   /** The folder the page last asked to read. */
   root: undefined as string | null | undefined,
-  stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
+  status: 'git-missing',
+  stage: null as { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean } | null,
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
@@ -44,11 +45,11 @@ vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
-    return { snapshot: root === null ? null : { status: 'git-missing', root }, failed: false, readAtMs: null };
+    return { snapshot: root === null ? null : { status: env.status, root }, failed: false, readAtMs: null };
   },
 }));
 vi.mock('./WorkshopPreviewStage', () => ({
-  WorkshopPreviewStage: (props: { goneProject: string | null; ungrantedRoot?: string }) => {
+  WorkshopPreviewStage: (props: { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean }) => {
     env.stage = props;
     return <div data-testid="stage" />;
   },
@@ -61,7 +62,7 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null });
   });
 
   it('offers a folder and reads none in place of a connected one that is gone', async () => {
@@ -80,6 +81,13 @@ describe('Monitor and the connected code folder', () => {
     Object.assign(env, { bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }], gone: [] });
     act(() => { lookAtGitAgain(); });
     await waitFor(() => expect(env.root).toBe('/work/shop'));
+  });
+
+  it.each([['ungranted', false], ['ungranted-newer', true]] as const)('asks for the folder when its read is %s', async (status, newerGrants) => {
+    Object.assign(env, { status, bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    expect(await screen.findByTestId('stage')).toBeInTheDocument();
+    expect(env.stage).toMatchObject({ ungrantedRoot: '/work/shop', newerGrants });
   });
 
   it("still reads the open folder's own repository where nothing was ever connected", async () => {
