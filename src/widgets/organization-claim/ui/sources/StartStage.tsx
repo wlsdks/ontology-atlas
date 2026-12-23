@@ -3,7 +3,7 @@ import { FilePlus2, PenLine, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
-import { turnScreen, useActiveTurn } from '@/features/work-run';
+import { useActiveTurn } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants, FeatureStage } from '@/shared/ui';
@@ -108,7 +108,7 @@ export function StartStage({ testId, art, title, rootPath, agentMissing, kind, b
   const turn = useActiveTurn(useVaultSessionIdentityScope());
   const screen = testId.split('-')[0] ?? testId;
   if (waiting === null) return null;
-  if (turn && turnScreen(turn) === 'organization') {
+  if (turn?.door === 'read-sources') {
     return (
       <FeatureStage data-testid={testId} data-organization-reading art={art} title={t('readingTitle')} body={waiting.length > 0 ? t('readingSources', { count: waiting.length }) : undefined} />
     );

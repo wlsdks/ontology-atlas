@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
-import { waitForMapSettled, waitForMapStill } from '../settle';
+import { waitForMapSettled, waitForMapStill, waitFrames } from '../settle';
 
 test.describe('the vault switcher', () => {
   test.use({ viewport: { width: 1512, height: 949 } });
@@ -317,5 +317,28 @@ test.describe('settings', () => {
     // the sheet comes back on the pane it was on once the trigger is.
     await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('app-settings-pane-screen')).toBeVisible();
+  });
+
+  test('Escape pressed while the language is still switching leaves the sheet closed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page, 'en');
+    const sheet = page.getByTestId('app-settings-popover');
+    const korean = page.getByRole('radio', { name: /^ko/i });
+    await expect(async () => {
+      if (!(await sheet.isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+      await expect(korean).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await korean.evaluate((option: HTMLElement) => {
+      option.click();
+      option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    await page.waitForURL('**/ko/**');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    // The switch leaves a note to reopen the sheet; once it is gone, nothing can reopen it later.
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ontology-atlas:settings-locale-focus'))).toBeNull();
+    await waitFrames(page, 2);
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('[data-testid="app-settings-trigger"]:visible')).toHaveAttribute('aria-expanded', 'false');
   });
 });
