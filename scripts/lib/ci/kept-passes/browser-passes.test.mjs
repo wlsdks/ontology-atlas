@@ -113,6 +113,20 @@ describe('a browser spec\'s key', () => {
     for (const helper of PACING_HELPERS) assert.match(read(helper), /\bperformance\.now\b/, `${helper} reads no clock any more`);
   });
 
+  // A module most specs reach that asks whether a path exists makes each of them rerun for a change to any file.
+  it('is keyed on the whole tree for a few specs of this repository, never through a shared helper', () => {
+    const read = (path) => readFileSync(`${REPOSITORY}${path}`, 'utf8');
+    const timed = timedSpecs(read('tests/e2e/post-merge-specs.ts'));
+    const keyUnder = (spec, tree) => {
+      const snapshot = { tree, head: '', isFile: () => false, isFolder: () => false, fileDigest: () => '', folderDigest: () => '' };
+      return specKey(spec, { root: REPOSITORY, read, snapshot, shared: [], env: {}, configFiles: [], timed });
+    };
+    const keyed = globSync('tests/e2e/**/*.spec.ts', { cwd: REPOSITORY }).filter((spec) => keyUnder(spec, 'one') !== null);
+    assert.ok(keyed.length > 100, `${keyed.length} specs have a key`);
+    const whole = keyed.filter((spec) => keyUnder(spec, 'one') !== keyUnder(spec, 'two'));
+    assert.ok(whole.length < 10, `${whole.length} of ${keyed.length} specs: ${whole.slice(0, 5).join(', ')}`);
+  });
+
   it('finds the timed specs of this repository', () => {
     const specs = timedSpecs(readFileSync(new URL('../../../../tests/e2e/post-merge-specs.ts', import.meta.url), 'utf8'));
     assert.ok(specs.size > 10);

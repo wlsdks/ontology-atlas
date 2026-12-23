@@ -115,8 +115,7 @@ describe("validate-vault script arguments", () => {
         "scripts/vault/validate-vault.mjs",
         "scripts/packaging/build-site-data.mjs",
         "scripts/lib/packaging/program-inputs.mjs",
-        "scripts/lib/program-store.mjs",
-        "scripts/packaging/replace-placed-program.mjs",
+        "scripts/lib/packaging/rust-flags.mjs",
       ]) {
         mkdirSync(dirname(join(checkout, relative)), { recursive: true });
         cpSync(join(ROOT, relative), join(checkout, relative));

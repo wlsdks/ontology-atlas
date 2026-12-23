@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { rustFlags } from "../../../scripts/lib/program-store.mjs";
+import { rustFlags } from "../../../scripts/lib/packaging/rust-flags.mjs";
 
 /**
  * One job per run builds each Rust program the lanes start (`checks.yml`). It takes the program main

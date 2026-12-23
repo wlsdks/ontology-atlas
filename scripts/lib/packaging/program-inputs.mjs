@@ -17,7 +17,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { rustFlags } from '../program-store.mjs';
+import { rustFlags } from './rust-flags.mjs';
 
 const MANIFEST = 'src-tauri/Cargo.toml';
 const LOCK = 'src-tauri/Cargo.lock';
