@@ -46,7 +46,9 @@ pub use source_bindings::{
     StoredBinding, read_source_bindings, remove_source_bindings, write_source_binding,
 };
 pub use source_digest::source_digest;
-pub use source_folder_inference::{InferenceMarker, InferredFolder, infer_source_folder};
+pub use source_folder_inference::{
+    InferenceMarker, InferredFolder, infer_source_folder, is_too_wide_to_infer,
+};
 pub use source_inventory_limits::{
     SOURCE_INVENTORY_MAX_DEPTH, SOURCE_INVENTORY_MAX_HASH_BYTES, SOURCE_INVENTORY_VERSION,
     SOURCE_PRUNE_DIR_NAMES,

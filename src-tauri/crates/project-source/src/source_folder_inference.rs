@@ -66,6 +66,12 @@ fn too_wide(path: &Path, home: Option<&Path>) -> bool {
     path.parent().is_none() || home.is_some_and(|home| path == home)
 }
 
+/// Whether `folder` is the filesystem root or the home folder, which no program may take for code
+/// that nobody named. A folder that cannot be opened is not judged by what it might be: it counts.
+pub fn is_too_wide_to_infer(folder: &Path) -> bool {
+    real_folder(folder).is_none_or(|real| too_wide(&real, home_folder().as_deref()))
+}
+
 fn holds_manifest(folder: &Path) -> bool {
     ProbeFolder::open(folder)
         .is_ok_and(|open| MANIFEST_FILES.iter().any(|name| open.has_file(name)))
@@ -104,6 +110,15 @@ pub fn infer_source_folder(vault: &Path) -> Option<InferredFolder> {
 )]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_filesystem_root_and_a_folder_that_is_gone_are_too_wide_and_a_plain_one_is_not() {
+        let top = tempfile::tempdir().expect("folder");
+        let filesystem_root = top.path().ancestors().last().expect("a root");
+        assert!(is_too_wide_to_infer(filesystem_root));
+        assert!(is_too_wide_to_infer(&top.path().join("gone")));
+        assert!(!is_too_wide_to_infer(top.path()));
+    }
 
     #[test]
     fn the_nearest_folder_with_a_manifest_above_the_vault_is_proposed() {

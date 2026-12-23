@@ -1005,12 +1005,12 @@ add('imports', 'infer-imports-miniature-repo', { vault: 'miniature-repo' }, [
   call('infer_imports', { rootPath: '$PARENT/does-not-exist' }),
   call('infer_imports', { rootPath: '$PARENT', maxFiles: 0 }),
 ]);
-add('imports', 'infer-imports-other-vaults', { vault: 'storefront' }, [
+add('imports', 'infer-imports-other-vaults', { vault: 'storefront', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [
   call('infer_imports', {}),
   call('infer_imports', { rootPath: '$VAULT' }),
   call('infer_imports', { rootPath: '$VAULT', reconcile: true }),
 ]);
-add('imports', 'infer-imports-hangul-and-edge-folders', { vault: 'edge-names' }, [call('infer_imports', {}), call('infer_imports', { rootPath: '$VAULT' })]);
+add('imports', 'infer-imports-hangul-and-edge-folders', { vault: 'edge-names', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [call('infer_imports', {}), call('infer_imports', { rootPath: '$VAULT' })]);
 add('imports', 'inspect-architecture-miniature-repo', { vault: 'miniature-repo' }, [
   call('inspect_architecture', {}),
   call('inspect_architecture', { rootPath: '$PARENT' }),
@@ -1019,17 +1019,17 @@ add('imports', 'inspect-architecture-miniature-repo', { vault: 'miniature-repo' 
   call('inspect_architecture', { rootPath: '$PARENT/does-not-exist' }),
   call('inspect_architecture', { rootPath: '$PARENT', maxFiles: 0 }),
 ]);
-add('imports', 'inspect-architecture-storefront-profile', { vault: 'storefront' }, [
+add('imports', 'inspect-architecture-storefront-profile', { vault: 'storefront', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [
   call('inspect_architecture', { profileSlug: 'architecture/storefront-services' }),
   call('inspect_architecture', { rootPath: '$VAULT', profileSlug: 'architecture/storefront-services' }),
 ]);
 // A brief for a folder that is not under git: it is the one answer in which the Node server adds a
 // `measured` stamp the Rust server does not yet (row 35), so each request stands alone and the
 // other answers of the tool are compared whole in the cases above.
-add('imports', 'inspect-architecture-folder-without-git', { vault: 'storefront' }, [
+add('imports', 'inspect-architecture-folder-without-git', { vault: 'storefront', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [
   call('inspect_architecture', {}),
 ]);
-add('imports', 'inspect-architecture-profile-by-slug-without-git', { vault: 'storefront' }, [
+add('imports', 'inspect-architecture-profile-by-slug-without-git', { vault: 'storefront', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [
   call('inspect_architecture', { profileSlug: 'storefront-services' }),
 ]);
 // Where the syntax tree reads what the line scanners did not (rows 2, 33 and 34 of the table, and a hidden folder an import may name).
@@ -1310,7 +1310,7 @@ add('survey', 'analyze-repo-structure-miniature', { vault: 'miniature-repo' }, [
   call('analyze_repo_structure', { rootPath: '$PARENT/src' }),
   call('analyze_repo_structure', { rootPath: '$PARENT/does-not-exist' }),
 ]);
-add('survey', 'analyze-repo-structure-vaults', { vault: 'storefront' }, [
+add('survey', 'analyze-repo-structure-vaults', { vault: 'storefront', env: { OATLAS_REPO_ROOT: '$PARENT' } }, [
   call('analyze_repo_structure', { rootPath: '$VAULT' }),
   call('analyze_repo_structure', {}),
 ]);
