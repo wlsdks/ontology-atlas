@@ -445,6 +445,11 @@ fn a_process_listed_or_signalled_outside_its_crate_is_named_on_every_system() {
             "[R-LIFE-6]",
         ),
         ("fn f() { Command::new(\"/bin/kill\"); }", "[R-LIFE-6]"),
+        (
+            "const END: &str = \"/bin/kill\"; fn f() { Command::new(END); }",
+            "[R-LIFE-6]",
+        ),
+        ("const END: &str = \"taskkill\";", "[R-LIFE-6]"),
         ("fn f() { unsafe { libc::proc_listallpids(b, n) } }", "[R4]"),
         ("#[cfg(windows)] use W::CreateToolhelp32Snapshot;", "[R4]"),
         (
@@ -481,6 +486,11 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
     for (text, kind) in [
         ("fn f() { KernelProcesses.own() }", "process listing"),
         (
+            "use crate::board::agent_processes; fn f() { agent_processes::agent_processes(&[]) }",
+            "process listing",
+        ),
+        ("fn f(s: S) { listed_processes(&s) }", "process listing"),
+        (
             "fn f() { git(&[\"status\", \"--porcelain=v2\"]) }",
             "git status",
         ),
@@ -493,11 +503,19 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
             "fn f(home: &Path) { home.join(\"sessions\") }",
             "session files",
         ),
+        (
+            "fn f(user: &Path) { user.join(\".claude/projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".codex\").join(\"sessions\") }",
+            "session files",
+        ),
     ] {
         let now = reads(text);
         let rose = format!(
             "[R4] files that run a process listing, `git status` or a session-file read outside \
-             their fact owner rose from 0 to 1: `{kind}: ontology_atlas::shelf` is new"
+             their fact owner: 0 listed, 1 now: `{kind}: ontology_atlas::shelf` is new"
         );
         only(&app_crate::list_offences(&none, &now), &rose);
         assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
@@ -506,6 +524,28 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
             "[R4] no longer read:",
         );
     }
-    let elsewhere = reads("fn f() { say(\"status\"); open(\"projects\") }");
-    assert!(elsewhere.unowned_reads.is_empty());
+    for elsewhere in [
+        "fn f() { say(\"status\"); open(\"projects\") }",
+        "fn f(data: &Path) { data.join(\"undo\").join(\"sessions\") }",
+        "fn f(data: &Path) { data.join(\"undo/sessions\") }",
+        "use crate::board::agent_processes::{self, AgentTool};",
+    ] {
+        assert!(reads(elsewhere).unowned_reads.is_empty(), "{elsewhere}");
+    }
+}
+
+#[test]
+fn a_fact_owner_reads_its_own_fact_and_no_other() {
+    let reads =
+        |path: &str, text: &str| machine_reads::unowned_reads(&planted(path, text)).into_iter();
+    let lists = "fn f() { KernelProcesses.own() }";
+    assert_eq!(reads("machine_facts::processes", lists).count(), 0);
+    assert_eq!(
+        reads(
+            "machine_facts::processes",
+            "fn f() { git(PORCELAIN_STATUS) }"
+        )
+        .count(),
+        1
+    );
 }

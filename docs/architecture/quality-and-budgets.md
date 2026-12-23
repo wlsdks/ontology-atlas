@@ -172,7 +172,7 @@ Each ratchet starts in the slice that first lowers it. A count nobody has moved 
 | **R1** | command names answered by the old handler list instead of the catalogue | 291: 298 names on the list on 2026-12-24, less seven shell commands, named on a list of their own (`shell_commands`) and kept in `app_shell/` | 0, the shell commands being outside the count | S04 |
 | **R2** | types declared by hand for what crosses between the app and the page | 400 (N4) | 0 | S04 |
 | **R3** | page timers that ask for facts | 18 (N5) | 1, the lease renewal | S08 |
-| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 18 modules on 2026-12-24: 4 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
+| **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24: 7 list processes, 10 run `git status`, 4 open an agent program's session folder | 0 | S05b |
 | **R5** | sites that signal a process or remove a worktree outside the act door | counted by S10 from N11 | 0 | S11 |
 | **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | S16 |
 | **R7** | places that decide an agent's status | 3 in the page (audit finding 4) | 1, in Rust | S09 |

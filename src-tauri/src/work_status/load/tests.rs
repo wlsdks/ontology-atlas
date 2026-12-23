@@ -606,7 +606,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
 #[test]
 fn one_place_asks_for_a_programs_arguments() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut unread = vec![source.join("src"), source.join("crates/machine-calls/src")];
+    let mut unread = vec![source.join("src"), source.join("crates")];
     let mut files = 0;
     let (mut asking, mut calling) = (vec![], vec![]);
     while let Some(path) = unread.pop() {
