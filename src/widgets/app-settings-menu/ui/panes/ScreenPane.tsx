@@ -30,7 +30,7 @@ export function ScreenPane({
       <SettingsRow
         settingId="language"
         label={t('languageLabel')}
-        control={<LocaleSwitch onSwitchStart={onLocaleSwitchStart} />}
+        control={<LocaleSwitch ownNames onSwitchStart={onLocaleSwitchStart} />}
       />
       {desktop ? (
         <SettingsRow

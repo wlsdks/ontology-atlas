@@ -1,8 +1,11 @@
 import {
+  useCallback,
   useEffect,
   type RefObject
 } from "react";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
+import { growthReplayWaits, subscribeGrowthReplayRequest, takeGrowthReplayRequest } from "@/shared/lib/map-canvas/growth-replay-request";
+import { createFrameLoop } from "@/shared/lib/scheduling/frame-loop";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { lastDialFrame } from "../../../dial/frame/frame";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
@@ -52,20 +55,8 @@ export function useTopologyGrowthReplay({
   canvasRef,
 }: Dependencies) {
 
-  /**
-   * The replay is a toggle, not a hold. Deliberate exits, all through `endGrowthReplay`: a second
-   * press of the control, `Escape`, any press on the canvas. Pointer move, hover and wheel keep it
-   * running. A stopped replay is still rising back; a press then starts a new one from there.
-   */
-  useEffect(() => {
-    if (growthReplayToken === growthReplayTokenSeenRef.current) return;
-    growthReplayTokenSeenRef.current = growthReplayToken;
-    // A press while one runs is the second press: stop, and start nothing.
+  const start = useCallback(() => {
     const running = growthReplayRef.current;
-    if (running !== null && !running.settling) {
-      endGrowthReplay();
-      return;
-    }
     const world = worldRef.current;
     if (!world || reducedMotionRef.current) return;
     const tokens = readOntologyMapTokensOrNull();
@@ -97,7 +88,46 @@ export function useTopologyGrowthReplay({
     growthReplayAppearRef.current = new Map();
     lastActiveMsRef.current = now;
     onGrowthReplayingChangeRef.current?.(true);
-  }, [appearRef, cameraTargetRef, clusteredIdsRef, domeRuntimeRef, endGrowthReplay, growthReplayAppearRef, growthReplayRef, growthReplayToken, growthReplayTokenSeenRef, lastActiveMsRef, onGrowthReplayingChangeRef, overviewScaleRef, reducedMotionRef, runOverviewFit, tierRevealRef, worldRef]);
+  }, [appearRef, cameraTargetRef, clusteredIdsRef, domeRuntimeRef, growthReplayAppearRef, growthReplayRef, lastActiveMsRef, onGrowthReplayingChangeRef, overviewScaleRef, reducedMotionRef, runOverviewFit, tierRevealRef, worldRef]);
+
+  /**
+   * The replay is a toggle, not a hold. Deliberate exits, all through `endGrowthReplay`: a second
+   * press of the control, `Escape`, any press on the canvas. Pointer move, hover and wheel keep it
+   * running. A stopped replay is still rising back; a press then starts a new one from there.
+   */
+  useEffect(() => {
+    if (growthReplayToken === growthReplayTokenSeenRef.current) return;
+    growthReplayTokenSeenRef.current = growthReplayToken;
+    // A press while one runs is the second press: stop, and start nothing.
+    const running = growthReplayRef.current;
+    if (running !== null && !running.settling) {
+      endGrowthReplay();
+      return;
+    }
+    start();
+  }, [endGrowthReplay, growthReplayRef, growthReplayToken, growthReplayTokenSeenRef, start]);
+
+  /*
+   * Settings asks from any screen or view, so the request can come before this map has a world or its
+   * first Flat frame: it starts on the first frame drawn here, and one already playing goes on.
+   */
+  useEffect(() => {
+    const before = lastDialFrame();
+    const loop = createFrameLoop(() => {
+      if (!growthReplayWaits()) return false;
+      if (worldRef.current === null || lastDialFrame() === before) return true;
+      takeGrowthReplayRequest();
+      const running = growthReplayRef.current;
+      if (running === null || running.settling) start();
+      return false;
+    });
+    const unsubscribe = subscribeGrowthReplayRequest(loop.request);
+    loop.request();
+    return () => {
+      unsubscribe();
+      loop.stop();
+    };
+  }, [growthReplayRef, start, worldRef]);
 
   // Escape is the one exit that needs no pointer. The replay lives in a ref, so this stands from mount,
   // behind whatever opens later, and leaves the key alone while nothing plays.

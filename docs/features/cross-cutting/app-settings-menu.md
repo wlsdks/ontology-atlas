@@ -25,13 +25,13 @@ routes: []
 - Every pane keeps one start line: the head (title and sentence), group labels, card edges and
   any caption outside a card share the card's left edge; row text sits inside the card
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
-- **Panes** (`ui/panes/`): General (language, when Atlas opens in the app — ask if several
+- **Panes** (`ui/panes/`): General (language, each by its own name, when Atlas opens in the app — ask if several
   folders exist (default), the last folder, or always ask — view mode, Developer or General, for
   the open folder (each folder keeps its own, keyed by its absolute path; the map's View menu
   sets the same value), text size
   Default / Large / Larger, concept icons, Motion status); Map, opening on its Map view group
   (the View menu's own choice, Flat · Hex · Neural, and the Hex relief row only while Hex
-  is the view), then three headings
+  is the view, and Replay how it was built, which closes the sheet and plays on Flat), then three headings
   (Canvas: background, drag and zoom speed, INDEX default only where the map injects it;
   Expanding; The path you walked);
   Monitor (first, **Open Monitor** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
@@ -40,7 +40,7 @@ routes: []
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;
   allowances on this computer (MCP servers and scheduled checks per folder), recent folders, each forget behind a two-press `ArmedChip`);
-  Ontology folder (folder, path, shape, documents, import, and what the folder keeps: agent
+  Ontology folder (folder, path, shape, documents, import, last the one row that empties the concepts, and what the folder keeps: agent
   connections (MCP), schedules, Git, project sources); About (current app or website version,
   automatic update check On · Off, and when a version waits with its notice put away the
   result line names it and carries the install, restart or show-notice action; what's new,
@@ -51,7 +51,8 @@ routes: []
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one
   press (typing "API", or the Korean word for key, then Enter reaches Agents → Models). Ranking: label start, a word
   start in the label, the label anywhere, keywords, then the pane name; Hangul-aware, catalog
-  order within a tier, at most 30 results.
+  order within a tier, at most 30 results. With **Changed** on, a query that matches no changed
+  setting says so and offers to look in all settings, with how many it finds there.
 - **⌘,** (Ctrl+, off macOS) asks a visible settings trigger to open the sheet
   (`requestSettingsOpen`); on an open sheet it focuses search. The shortcut sheet lists it.
 - The sheet is a modal like every `<Dialog>` (2026-09-25): opened by a click it takes focus itself, so Escape and Tab work at once, and a click on the dim beside the panel closes it and returns focus to the gear. Only the open sheet owns Escape (2026-09-26).

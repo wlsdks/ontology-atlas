@@ -117,6 +117,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
   };
   let state: HostState = { selected: null, panel: false, dock: false, fits: 0, replays: 0 };
   let replaying = false;
+  let replayStarts = 0;
   let canvasBox = around(state).canvas;
 
   const paint = countingContext();
@@ -129,7 +130,7 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
 
   const folder = `folder-${(opened += 1)}`;
   let away = false;
-  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; }} />;
+  const host = () => away ? <></> : <Host graph={graph} neural={neural} stored={stored} state={state} folder={folder} around={around(state)} onSelect={(selected) => show({ selected })} onReplaying={(running) => { replaying = running; if (running) replayStarts += 1; }} />;
   const view = render(host());
   function show(next: Partial<HostState>): void {
     const { left } = around(state).lanes;
@@ -264,6 +265,8 @@ export async function openSimulatedMap({ room, graph = FROZEN_GRAPH, neural = fa
     pressReplay: () => set({ replays: state.replays + 1 }),
     /** Whether the map told the page a replay runs. */
     replaying: () => replaying,
+    /** How many replays began since the map was opened, the first settle included. */
+    replayStarts: () => replayStarts,
     /** Calls the map has made on its canvas since the last read. */
     paintCalls: paint.take,
     key: (key: string) => act(() => void fireEvent.keyDown(canvas, { key })),

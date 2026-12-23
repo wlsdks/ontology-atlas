@@ -221,8 +221,6 @@ export function WorkspacePane({
   return (
     <div className="grid min-w-0 gap-4" data-testid="app-settings-workspace-pane">
       <SettingsGroup>
-        <VaultShapeSettings />
-        <OntologyResetSettings />
         <SettingsRow
           testId="app-settings-workspace-folder"
           settingId="folder"
@@ -264,12 +262,13 @@ export function WorkspacePane({
               ) : (
                 <Chip
                   size="lg"
-                  tone="accent"
+                  tone="strong"
                   hoverSurface="lift"
+                  hoverBorder="strong"
                   onClick={() => void open()}
                   disabled={vaultBusy}
                   data-testid="app-settings-open-folder"
-                  className="shrink-0 border-[color:var(--color-indigo-line-a32)]"
+                  className="shrink-0 border-[color:var(--color-border-soft)]"
                 >
                   {vaultBusy
                     ? t('folderOpening')
@@ -372,6 +371,7 @@ export function WorkspacePane({
               </div>
             ))
           : null}
+        <VaultShapeSettings />
         <SettingsRow
           testId="app-settings-vault-docs"
           settingId="folder-documents"
@@ -419,6 +419,8 @@ export function WorkspacePane({
             />
           )}
         />
+        {/* Last: the one row that takes something away. */}
+        <OntologyResetSettings />
       </SettingsGroup>
 
       {vaultRootPath ? <MeaningSearchSettings rootPath={vaultRootPath} /> : null}
