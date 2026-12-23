@@ -10,6 +10,8 @@ export interface MapLensMark {
   conceptId: string;
   count: number;
   rank: 1 | 2 | 3 | 4 | 5 | null;
+  /** Its rank frames the camera but is not drawn: every ranked place holds the same count. */
+  level?: true;
   stepFrom?: number;
 }
 
