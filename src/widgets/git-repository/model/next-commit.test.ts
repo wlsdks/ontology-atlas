@@ -6,7 +6,7 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 
 import { commit, finishMerge, pushCommitted, type PushWay } from "./commit-press";
 import { changeNextCommit, isRemoteAhead, landRun, nextCommitOf, saidAfterAnEdit, type CommitSaid } from "./next-commit";
-import { isTicked, NO_TICKS, setTick } from "./ticks";
+import { isTicked, keepListed, leftOutOf, NO_TICKS, setTick } from "./ticks";
 
 const git = vi.hoisted(() => ({
   commit: vi.fn<(...asked: unknown[]) => Promise<unknown>>(),
@@ -27,7 +27,7 @@ const row = (path: string, startsTicked = true) => ({ path, startsTicked, leftOu
 const rows = [row("a.ts"), row("b.ts"), row("c.ts")];
 
 const press = (pushesToo = false) =>
-  commit(REPO, { subject: "Say what changed", description: null, files: [{ path: "a.ts", oldPath: null, stamp: "1" }], listed: rows, runsHooks: true, pushesToo, way });
+  commit(REPO, { subject: "Say what changed", description: null, files: [{ path: "a.ts", oldPath: null, stamp: "1" }], leftOut: leftOutOf(nextCommitOf(REPO).ticks, rows), runsHooks: true, pushesToo, way });
 /** What the screen does once the files are read again. */
 const read = () => changeNextCommit(REPO, landRun(nextCommitOf(REPO)));
 
@@ -81,6 +81,8 @@ it("uses the words up with a commit, and leaves out by hand what was left out", 
   await press();
   // Still what was typed: the files on the screen are the old ones until they are read again.
   expect(nextCommitOf(REPO).title).toBe("Say what changed");
+  // The read that follows a commit lists the committed files no more, and drops what was said of them.
+  changeNextCommit(REPO, { ticks: keepListed(nextCommitOf(REPO).ticks, [row("b.ts")]) });
   read();
   const { title, description, ticks } = nextCommitOf(REPO);
   expect({ title, description }).toEqual({ title: "", description: null });

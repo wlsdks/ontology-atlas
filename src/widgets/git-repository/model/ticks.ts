@@ -75,11 +75,15 @@ export function keepListed(ticks: Ticks, rows: readonly Row[]): Ticks {
   return { byHand: kept(ticks.byHand), begun: ticks.begun && kept(ticks.begun) };
 }
 
+/** The files that could go into the commit and do not. */
+export function leftOutOf(ticks: Ticks, rows: readonly Row[]): string[] {
+  return rows.filter((row) => !row.noTick && !isTicked(ticks, row)).map((row) => row.path);
+}
+
 /**
- * After a commit of the ticked files the next one begins: a file the person left out stays out by hand,
- * and one that changes from now on is proposed again. `rows` are those listed at the press.
+ * After a commit the next one begins: what was left out at the press stays out by hand, and a file
+ * that changes from now on is proposed again, one of the committed files too.
  */
-export function afterCommit(ticks: Ticks, rows: readonly Row[]): Ticks {
-  const leftOut = rows.filter((row) => !row.noTick && !isTicked(ticks, row));
-  return { byHand: new Map(leftOut.map((row) => [row.path, false])), begun: null };
+export function afterCommit(leftOut: readonly string[]): Ticks {
+  return { byHand: new Map(leftOut.map((path) => [path, false])), begun: null };
 }

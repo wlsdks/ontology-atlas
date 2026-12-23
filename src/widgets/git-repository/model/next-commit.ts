@@ -22,8 +22,8 @@ export interface CommitRun {
   /** Only a commit uses up what was prepared: a merge has Git's own words, a push sends a commit made before. */
   of: "commit" | "merge" | "push";
   runsHooks: boolean;
-  /** The files listed at the press: one that appears later was never left out. */
-  listed: Parameters<typeof afterCommit>[1];
+  /** The files left out at the press. Asked later, the ticks no longer say it: a read drops those of files that went. */
+  leftOut: readonly string[];
   sinceMs: number;
   /** It has taken long enough for the form to say so. */
   isShown: boolean;
@@ -70,7 +70,7 @@ export function landRun(next: NextCommit): NextCommit {
   if (!run?.outcome) return next;
   if (run.of === "merge" && !wasMade(run.outcome)) return { ...next, run: null, notFinished: run.outcome };
   const landed: NextCommit = { ...next, run: null, said: run.outcome };
-  return run.of === "commit" && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(next.ticks, run.listed) } : landed;
+  return run.of === "commit" && wasMade(run.outcome) ? { ...landed, title: "", description: null, ticks: afterCommit(run.leftOut) } : landed;
 }
 
 /** The branch on show and its last commit. Another branch may stand on the same commit. */

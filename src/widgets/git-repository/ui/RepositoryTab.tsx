@@ -11,7 +11,7 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { useRevealFailure } from "@/shared/lib/failures/reveal-failure";
 import { useToast } from "@/shared/ui";
 
-import { begin, isLate, isTicked, keepListed, setTick, toggleAll, type Ticks } from "../model/ticks";
+import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
 import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
@@ -325,7 +325,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
       subject: next.title.trim(),
       description: next.description?.trim() || null,
       files: tickedRows().map((row) => ({ path: row.path, oldPath: row.oldPath, stamp: shownStamp(row) })),
-      listed: rows,
+      leftOut: leftOutOf(ticks, rows),
       runsHooks: shown?.hooks.commit ?? false,
       pushesToo: next.pushesToo && canPush,
       way,

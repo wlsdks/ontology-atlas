@@ -24,7 +24,7 @@ function changeRun(vaultPath: string, change: Partial<CommitRun>): void {
 }
 
 /** Runs one press at a time in a folder. Not tied to the screen: what it came to waits for whoever returns. */
-async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "listed">, press: () => Promise<CommitSaid | null>): Promise<void> {
+async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "leftOut">, press: () => Promise<CommitSaid | null>): Promise<void> {
   if (nextCommitOf(vaultPath).run) return;
   changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), isShown: false, outcome: null } });
   let wordsSinceMs: number | null = null;
@@ -60,11 +60,11 @@ async function push(vaultPath: string, hash: string, { branch, upstream, isFirst
 /** Commits the files as they were shown, and pushes when that was asked and nothing else went in. */
 export function commit(
   vaultPath: string,
-  asked: { subject: string; description: string | null; files: readonly GitShownFile[]; listed: CommitRun["listed"]; runsHooks: boolean; pushesToo: boolean; way: PushWay },
+  asked: { subject: string; description: string | null; files: readonly GitShownFile[]; leftOut: readonly string[]; runsHooks: boolean; pushesToo: boolean; way: PushWay },
 ): Promise<void> {
-  const { way, runsHooks, listed, pushesToo, ...message } = asked;
+  const { way, runsHooks, leftOut, pushesToo, ...message } = asked;
   changeNextCommit(vaultPath, { said: null });
-  return runPress(vaultPath, { step: "commit", of: "commit", runsHooks, listed }, async () => {
+  return runPress(vaultPath, { step: "commit", of: "commit", runsHooks, leftOut }, async () => {
     const answer = await gitCommitChosen(vaultPath, { ...message, branch: way.branch });
     if (!answer) return null;
     const said = (standing: PushStanding): CommitSaid => ({ kind: "answered", answer, branch: way.branch, push: standing });
@@ -80,7 +80,7 @@ export function commit(
  * shows it. It goes to the branch the commit was made on; Git refuses while another is checked out.
  */
 export function pushCommitted(vaultPath: string, head: string, way: Omit<PushWay, "branch">): Promise<void> {
-  return runPress(vaultPath, { step: "push", of: "push", runsHooks: false, listed: [] }, async () => {
+  return runPress(vaultPath, { step: "push", of: "push", runsHooks: false, leftOut: [] }, async () => {
     const { said } = nextCommitOf(vaultPath);
     if (said?.kind !== "answered" || said.answer.state !== "committed") return said;
     return { ...said, push: await push(vaultPath, head, { ...way, branch: said.branch }) };
@@ -91,7 +91,7 @@ export function pushCommitted(vaultPath: string, head: string, way: Omit<PushWay
 export function finishMerge(vaultPath: string, asked: { files: readonly GitConflict[]; runsHooks: boolean; branch: string | null }): Promise<void> {
   const files = asked.files.map(({ path, stamp }) => ({ path, stamp }));
   changeNextCommit(vaultPath, { notFinished: null });
-  return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, listed: [] }, async () => {
+  return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, leftOut: [] }, async () => {
     const answer = await gitMergeFinish(vaultPath, files);
     return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
   });
