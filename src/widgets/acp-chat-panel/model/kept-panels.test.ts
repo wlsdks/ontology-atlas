@@ -516,6 +516,31 @@ describe('a turn the app ends before its answer', () => {
     expect(say.mock.calls).toEqual([['Who owns this?', 'closed']]);
   });
 
+  it('is said to have ended by its screen only while that screen stands', () => {
+    runs({ parksTurns: 'chosen', openingRequest: { text: 'Who owns this?', shown: 'Refresh the answer', nonce: 951, saysEnded: true } });
+    leave();
+    expect(say.mock.calls).toEqual([['Refresh the answer', 'closed']]);
+  });
+
+  it.each([
+    ['is said to have ended', {}, false, [['Who owns this?', 'closed']]],
+    ['is left to the row of its fix', { fixId: 'one' }, false, []],
+    ['is left to the card of a turn that outlives its screen', {}, true, []],
+  ] as const)('%s when its conversation breaks out of sight', (_what, extra, outlives, said) => {
+    runs(extra);
+    keptPanels.busyReporter(mine)(true, false, outlives);
+    leave();
+    keptPanels.crashed(mine);
+    expect(keys()).not.toContain(mine);
+    expect(say.mock.calls).toEqual(said);
+  });
+
+  it('says nothing over the failure a screen shows when its conversation breaks there', () => {
+    runs();
+    keptPanels.crashed(mine);
+    expect(say).not.toHaveBeenCalled();
+  });
+
   it('goes on in a folder where no other conversation starts', () => {
     runs();
     leave();

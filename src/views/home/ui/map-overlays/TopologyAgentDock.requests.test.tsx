@@ -152,6 +152,46 @@ it('sends a pressed request again, once, from the tool the person picks while it
   expect(toasts()).toEqual([]);
 });
 
+/** "Fix the workaround." is pressed while the first request runs, and goes out as that one ends. */
+async function runsAfterAnother(first: number) {
+  await press('Survey the whole codebase.', first, 'Build the first map');
+  await connect(1);
+  await runs();
+  await press('Fix the workaround.', first + 1);
+  await act(async () => replyTo('session/prompt', { stopReason: 'end_turn' }));
+  await waitFor(() => expect(prompts()).toHaveLength(2));
+  await runs();
+}
+
+it('sends a request that had waited behind another one again from the tool the person picks', async () => {
+  await openMap();
+  await runsAfterAnother(24);
+  await pickCodex();
+  await connect(2);
+  await waitFor(() => expect(sent('session/set_mode')).toHaveLength(1));
+  replyTo('session/set_mode', {});
+  await waitFor(() => expect(prompts()).toHaveLength(3));
+  expect(prompts()[2]).toContain('Fix the workaround.');
+  expect(toasts()).toEqual([]);
+});
+
+it('says that a request that had waited behind another one did not finish as the map of another folder’s agent goes', async () => {
+  const view = await openMap(true);
+  await runsAfterAnother(26);
+  view.rerender(<App folder={null} />);
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.closedFix the workaround.']));
+});
+
+it('says that the switch ended typed words of an agent that reads another folder', async () => {
+  await openMap(true);
+  await type('Tidy the notes');
+  await connect(1);
+  await runs();
+  fireEvent.click(screen.getByTestId('acp-chat-runtime'));
+  fireEvent.click(await screen.findByRole('option', { name: /Codex/ }));
+  await waitFor(() => expect(toasts()).toEqual(['requestNotSent.cutOffTidy the notes']));
+});
+
 it('says nothing of a request that was sent as the next one takes its place or the person goes', async () => {
   const view = await openMap();
   await press('Survey the whole codebase.', 21, 'Build the first map');

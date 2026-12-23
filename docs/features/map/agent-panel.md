@@ -130,8 +130,10 @@ conversation of another screen starts in the same folder, or the conversation
 closes with its screen. A pressed request goes once to the agent the person
 picked while it ran. Anything else, typed questions included, is named in a
 message that says which of the three ended it. A turn that only reads, or that
-holds the folder, goes on instead, and a request whose screen reports its own
-end (a refresh of a saved answer) gets no second message. The rule is in
+holds the folder, goes on instead. While the Library is on screen, a refresh of
+a saved answer reports its own end there, so a switch adds no second message.
+On the map, a conversation whose agent reads another folder is not kept, and a
+switch there names a pressed request instead of handing it over. The rule is in
 `src/widgets/acp-chat-panel/model/kept-panels.ts`, so a new door has it without
 asking.
 

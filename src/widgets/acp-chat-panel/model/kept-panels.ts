@@ -47,7 +47,7 @@ export interface KeptPanel {
   waiting: boolean;
   /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
   waited: boolean;
-  /** What the running turn answers, a door's `request` or typed words; null once the person stops it, or when its screen `saysEnded`. */
+  /** What the running turn answers, a door's `request` or typed words; null once the person stops it. */
   answering: { named: string; request: OpeningRequest | null } | null;
   /** The request its screen passes, sent or not. */
   asks: number | null;
@@ -244,8 +244,8 @@ const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null
 function handOver({ answering, picked }: KeptPanel, runtimeId: string | null, asks: number | null) {
   if (answering === null) return;
   const { named, request } = answering;
-  if (request !== null && picked === runtimeId && asks === request.nonce) openingLedger.reopen(request.nonce, named);
-  else sayNotSent?.(named, 'cutOff');
+  if (request && !request.saysEnded && picked === runtimeId && asks === request.nonce) openingLedger.reopen(request.nonce, named);
+  else if (!request?.saysEnded) sayNotSent?.(named, 'cutOff');
 }
 
 /** The turns that end as this conversation starts are handed over within its dock, and said to have ended elsewhere. */
@@ -574,7 +574,7 @@ export const keptPanels = {
         const props = panels.find((panel) => panel.key === key)?.props;
         const request = props?.openingRequest?.text === start.text ? props.openingRequest : null;
         const named = request ? openingLedger.nameOf(request) : start.text;
-        patch(key, { answering: request?.saysEnded ? null : { named, request } });
+        patch(key, { answering: { named, request } });
         return props?.onTurnStarted?.(start) ?? null;
       };
       turnReporters.set(key, reporter);
@@ -708,6 +708,8 @@ export const keptPanels = {
     if (!panel) return;
     const request = panel.props.openingRequest;
     const typed = typedRequests.get(key);
+    // On screen the failure stands there. A turn that outlives its screen has its card, and a fix its row.
+    const unseen = !panel.seated && panel.busy && !panel.outlives && !panel.props.fixId ? panel.answering : null;
     typedRequests.delete(key);
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
@@ -719,6 +721,7 @@ export const keptPanels = {
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();
     panel.left?.unsent();
+    if (unseen) sayNotSent?.(unseen.named, 'closed');
   },
   reset() {
     const connecting = panels.flatMap((panel) => panel.withdraw ?? []);

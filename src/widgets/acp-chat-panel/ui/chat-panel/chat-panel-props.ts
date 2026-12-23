@@ -70,8 +70,8 @@ export interface OpeningRequest {
   scopeKey?: string;
   investigation?: InvestigationSendGuard;
   /**
-   * Its screen says itself that its turn ended without an answer. Any other request is sent again by
-   * the tool the person picks while it runs, or a message says that it did not finish.
+   * While it stands, its screen says itself that a switch to another tool ended the turn. Any other
+   * request is sent again by the tool the person picked, or a message says that it did not finish.
    */
   saysEnded?: boolean;
 }

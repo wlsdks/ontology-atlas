@@ -1169,9 +1169,10 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const stopped = useRef<number | null>(null);
   /** What its running turn answers; null once the person stops it. */
   const answering = useRef<string | null>(null);
+  const switched = useRef(false);
   const sayNotSent = useSayNotSent();
   useLeaving(null, () => {
-    if (answering.current !== null) sayNotSent(answering.current, 'closed');
+    if (answering.current !== null) sayNotSent(answering.current, switched.current ? 'cutOff' : 'closed');
     if (stopped.current !== null) keptPanels.settleRequest(stopped.current);
     if (!typed.current) return;
     keptPanels.keepWords(dockKey, typed.current);
@@ -1182,7 +1183,7 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
   const folderBusy = useFolderBusy('', props.vaultRoot);
   const [atWork, setAtWork] = useState(false);
-  const { onTurnStarted, openingRequest } = props;
+  const { onTurnStarted, onRuntimeChange, openingRequest } = props;
   const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {
     answering.current = openingRequest?.text === start.text ? openingRequest.shown ?? start.text : start.text;
     return onTurnStarted?.(start) ?? null;
@@ -1200,6 +1201,10 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
       openingRequest={spent ? null : props.openingRequest}
       onTurnStarted={turnStarted}
       onBusyChange={busyChanged}
+      onRuntimeChange={onRuntimeChange && ((picked) => {
+        switched.current = picked !== props.runtimeId;
+        onRuntimeChange(picked);
+      })}
       onTypedRequestChange={(held) => {
         typed.current = held;
       }}

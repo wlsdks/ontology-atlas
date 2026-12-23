@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { TurnActivity } from '../../turn-activity';
 import type { AcpChatPanelProps, AcpTurnRequest } from '../chat-panel-props';
@@ -32,7 +32,8 @@ export function useTurnHandover({
     stopRef.current = stop;
   });
   const stopTurn = useCallback(() => stopRef.current(), []);
-  useEffect(() => {
+  // Before the passive effects, where a request that waited is sent: told after it, this end would pass for that turn's.
+  useLayoutEffect(() => {
     onBusyChange?.(held, held && readOnly, held && outlives, held ? stopTurn : null, held && waiting, held && stopping);
   }, [held, readOnly, outlives, waiting, stopping, onBusyChange, stopTurn]);
 
