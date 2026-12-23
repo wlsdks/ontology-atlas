@@ -72,6 +72,7 @@ import { useContinuePress } from "../model/sources/use-continue-press";
 import { LibraryWorkLine } from "./progress/LibraryWorkLine";
 import { useSourceFilter } from "../model/sources/use-source-filter";
 import { AfterFirstFrame } from "./library-page/AfterFirstFrame";
+import { useKeptDeskState } from "../model/turns/kept-desk-state";
 import { overviewNextBatch } from "../model/sources/overview-next-batch";
 import { useLibraryToastOffsets } from "../model/home/library-toast-offsets";
 import { useReaderTrail } from "../model/reader/reader-trail";
@@ -318,6 +319,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
       else compileSources(rows.slice(0, COMPILE_BATCH_SIZE));
     };
   }, [compileBlocked, compileSources, model.sources, showAdded, turnRunning]);
+  const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
+  const askInside = (question: string) => {
+    setSelected(null, 'wiki');
+    setHomeSurface(null);
+    setAskedOutside(question);
+  };
   const answerFiling = answerFilingKind(lastAnswer, deskReport, workVaultScope);
   const agentDoor = nativeVaultRootPath !== null && (agent.route === "unavailable" || agent.route === "local");
   const { readerRef, paneBodyRef } = useLibraryFocus({
@@ -497,7 +504,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         <LibraryPlaceSwitch host={placesHost} place={indexSegment} onChange={changeSegment} t={t} />
       ) : null}
       <LibraryIndexColumn
-        onSegmentChange={changeSegment} t={t} localVault={localVault} workVaultScope={workVaultScope}
+        onSegmentChange={changeSegment} onAskInside={askInside} t={t} localVault={localVault} workVaultScope={workVaultScope}
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 
         runningSources={continueBatch.running} justAdded={justAdded.marked}

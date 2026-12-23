@@ -13,9 +13,9 @@ const progress: SourceProgress = {
   byState: { "not-compiled": 4, compiled: 2, partial: 0, stale: 0, checking: 0, unreadable: 0 },
 };
 
-function Band({ next = [], blocked = null, stale = 0 }: Partial<{ stale: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
+function Band({ next = [], blocked = null, stale = 0, running = [], written = 0 }: Partial<{ stale: number; running: string[]; written: number; next: unknown[]; blocked: ContinueBlocked | null }>) {
   const t = useTranslations("library");
-  return <SourceProgressBand progress={{ ...progress, byState: { ...progress.byState, stale, "not-compiled": 4 - stale } }} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(), send: () => {} } as never}
+  return <SourceProgressBand progress={{ ...progress, byState: { ...progress.byState, stale, "not-compiled": 4 - stale } }} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(running), written, send: () => {} } as never}
     blocked={blocked} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
 }
 
@@ -46,6 +46,15 @@ describe("the Sources progress band", () => {
     render(<IntlProvider locale="en" messages={en}><Band stale={1} /></IntlProvider>);
     expect(figures()[1]).toBe("2 of 6 sources have a current wiki page. 1 changed after the page was written");
     expect(screen.getByTestId("library-source-states-stale").textContent).toContain("1");
+  });
+
+  it("says how many pages are being written and how many are done, with no press meanwhile", () => {
+    const running = Array.from({ length: 6 }, (_, i) => `sources/${i}.md`);
+    const { rerender } = render(<IntlProvider locale="en" messages={en}><Band running={running} /></IntlProvider>);
+    expect(screen.getByTestId("library-progress-writing")).toHaveTextContent("Reading 6 sources to write wiki pages");
+    expect(screen.queryByTestId("library-progress-continue")).toBeNull();
+    rerender(<IntlProvider locale="en" messages={en}><Band running={running} written={2} /></IntlProvider>);
+    expect(screen.getByTestId("library-progress-writing")).toHaveTextContent("2 of 6 wiki pages written");
   });
 
   it("puts the way to connect an agent in the place of a press that cannot run", () => {

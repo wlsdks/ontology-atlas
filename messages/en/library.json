@@ -847,7 +847,8 @@
     "showPages": "Show {count, plural, one {# wiki page} other {# wiki pages}}",
     "showSources": "Show {count, plural, one {# source} other {# sources}}",
     "reading": "Reading the sources<count> · {read, number}/{total, number}</count>",
-    "capped": "some sources were left out: too many or too large"
+    "capped": "some sources were left out: too many or too large",
+    "inside": "Search inside the documents"
   },
   "conversation": {
     "open": "Conversation",
@@ -1077,7 +1078,9 @@
     "writerAnyAgent": "The coding agent you connected writes the pages",
     "batchReturned": "{count, plural, one {# source from the last request still has no wiki page and moved to the end of the list.} other {# sources from the last request still have no wiki page and moved to the end of the list.}}",
     "allDone": "No wiki page left to write",
-    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written"
+    "coveredBehind": "{compiled, number} of {total, plural, one {# source} other {# sources}} {compiled, plural, one {has} other {have}} a current wiki page. {behind, number} changed after the page was written",
+    "reading": "Reading {count, plural, one {# source} other {# sources}} to write wiki pages",
+    "writing": "{written, number} of {count, number} wiki pages written"
   },
   "sourcesHome": {
     "aria": "Sources grouped by folder or file type, with how many have a wiki page",
@@ -1106,7 +1109,7 @@
     "panel": {
       "nextTitle": "Order for writing wiki pages",
       "lead": "Press “{action}” and the agent reads the sources below, top first, and writes their wiki pages.",
-      "leadRunning": "The agent is writing wiki pages from the top. A source leaves this list once its page is written.",
+      "leadRunning": "{count, plural, one {# source is} other {# sources are}} still to be written. The agent works from the top, and a source leaves this list once its page is written.",
       "privacy": "Atlas sends your sources nowhere; work you give an agent goes through that agent's service.",
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
@@ -1126,7 +1129,8 @@
         "connectThenPress": "Connect a coding agent, then press “{action}”.",
         "read": "The agent reads the source from start to end.",
         "write": "It writes a wiki page: a Markdown file that sums up the source and notes, for each fact, where in the source it came from. The page then appears here."
-      }
+      },
+      "shown": "{count, number} of {total, number}"
     },
     "sortBy": "Sort by {column}",
     "more": "{count, plural, one {# more folder below} other {# more folders below}} · scroll to see them",

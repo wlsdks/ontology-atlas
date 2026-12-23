@@ -7,7 +7,7 @@ import { overviewNextBatch } from "./overview-next-batch";
 
 const sources = Array.from({ length: 30 }, (_, i) => sourceRow(`sources/f-${i}.md`));
 const batch = (next: readonly LibrarySourceRow[], running: readonly LibrarySourceRow[], rest: number) => ({
-  next, running: new Set(running.map((source) => source.path)), rest, returned: 0, start: () => {},
+  next, running: new Set(running.map((source) => source.path)), rest, returned: 0, written: 0, start: () => {},
 });
 
 describe("overviewNextBatch", () => {

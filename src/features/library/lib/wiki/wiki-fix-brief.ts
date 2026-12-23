@@ -42,7 +42,7 @@ function composeWikiShapeFixBrief({
       "",
       untrustedTextNotice("ko"),
       "",
-      `점검이 찾은 것 (\`validate_wiki\` 가 같은 코드를 낸다):`,
+      `검사에서 찾은 것 (\`validate_wiki\` 가 같은 코드를 낸다):`,
       ...lines,
       "",
       "할 일:",

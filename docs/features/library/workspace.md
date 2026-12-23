@@ -138,7 +138,9 @@ the word rows stand with one sentence saying so, and the line says the same and 
 opens the setup dialog, which states the size and the free room before anything
 downloads. The limits sentence, saved with a report and sent in its brief, says
 the search matched words and meaning when meaning took part, and how many files meaning covered when that was partial. With nothing set up, a search that finds nothing offers setup before the
-investigation action. The field's first focus in a visit loads the model so the
+investigation action. When the folder changes under a list, the desk asks the same question again by
+itself once no turn runs, and keeps the rows until the new ones arrive; an edited field and a report are
+left for the person. The field's first focus in a visit loads the model so the
 first answer does not wait.
 A matching hash
 means the cited source bytes agree with the page's receipt; it does not verify
@@ -278,7 +280,9 @@ the band stays inside 112px at 1040. The percent and the sentence's count rise t
 folder's first visit in a session, drawn only once the count starts, and later move on from what
 is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
 aside. A door that names its own sources (a source's Write wiki page, a stale page's refresh)
-sends exactly those. **Under the band is the Sources overview**
+sends exactly those. While a request runs, no press stands in the band: it says how many pages the request named and how many
+are written, the overview's steps go, and its panel counts what is still to be written. Once nothing is
+left the band alone says so. **Under the band is the Sources overview**
 (`src/widgets/library-sources-overview/`), drawn from the facts the folder already holds and
 no canvas: on the left a table with one row per first-level folder under `sources/` (per file
 type when there are fewer than two folders; a switch picks either), each row its name, its

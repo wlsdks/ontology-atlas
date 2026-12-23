@@ -25,12 +25,14 @@ const statusOf = (state: VaultIndexState): VaultIndexStatus => ({ state, indexed
 const PAGES = [{ slug: 'wiki/plants', title: 'Plants', summary: 'What grows here', tags: [] }] as unknown as LibraryWikiPage[];
 const NOTHING = en.library.search.nothing.replace('{needle}', 'quillwort');
 
+const onAskInside = vi.fn();
+
 function Harness({ segment, sources }: { segment: 'wiki' | 'sources'; sources: string[] }) {
   const t = useTranslations('library');
   return (
     <LibrarySection model={libraryModel({ sources: sources.map((path) => sourceRow(path)), wikiPages: PAGES })}
       selectedSlug={null} selectedSourcePath={null} onSelect={() => {}} onOpenSource={() => {}} vaultScope="folder-a" vaultRootPath="/folder-a"
-      onAddFiles={() => {}} onFindDocuments={() => {}} onImportFromService={() => {}} segment={segment} onSegmentChange={() => {}} busy={false} t={t} />
+      onAddFiles={() => {}} onFindDocuments={() => {}} onImportFromService={() => {}} segment={segment} onSegmentChange={() => {}} onAskInside={onAskInside} busy={false} t={t} />
   );
 }
 
@@ -46,6 +48,16 @@ beforeEach(() => {
   index.search.mockReset().mockImplementation(async (): Promise<VaultIndexAnswer> => ({ hits: [], status: statusOf('ready') }));
   index.status.mockReset().mockResolvedValue(statusOf('ready'));
   client.search.mockReset().mockResolvedValue({ hits: [], capped: false, unread: [] });
+});
+
+describe('a question typed where names are found', () => {
+  it.each(['wiki', 'sources'] as const)('is offered to the documents themselves in %s, as typed', async (segment) => {
+    onAskInside.mockClear();
+    render(<IntlProvider locale="en" messages={en} timeZone="UTC"><Harness segment={segment} sources={['sources/plan.md']} /></IntlProvider>);
+    fireEvent.change(screen.getByTestId('library-search'), { target: { value: 'How many days for a Refund? ' } });
+    fireEvent.click(await screen.findByTestId('library-search-inside'));
+    expect(onAskInside).toHaveBeenCalledWith('How many days for a Refund?');
+  });
 });
 
 describe('the wiki search when the text was not searched', () => {

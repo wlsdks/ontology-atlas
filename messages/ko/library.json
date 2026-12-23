@@ -471,8 +471,8 @@
     "fixWithAgent": "에이전트로 고치기",
     "fixWithAgentTooltip": "에이전트가 이 문서를 서식에 맞게 고쳐요. 고친 문서가 서식에 맞으면 바로 저장되고, 맞지 않으면 저장 전에 권한을 요청해요.",
     "fixWithAgentTooltipAsk": "에이전트가 이 문서를 서식에 맞게 고쳐요. 쓰기 전에 권한을 요청해요.",
-    "technical": "기술 정보 · 점검 코드와 줄 번호",
-    "technicalOpen": "점검 코드 보기",
+    "technical": "기술 정보 · 검사 코드와 줄 번호",
+    "technicalOpen": "검사 코드 보기",
     "technicalNote": "validate_wiki 도구가 아래와 같은 코드를 알려 줘요.",
     "goToPlace": "{place}로 가기",
     "openPage": "{name} 열기",
@@ -847,7 +847,8 @@
     "showPages": "위키 문서 {count, number}개 보기",
     "showSources": "자료 {count, number}개 보기",
     "reading": "자료를 읽고 있어요<count> · {read, number}/{total, number}</count>",
-    "capped": "너무 많거나 커서 일부 자료는 빠졌어요"
+    "capped": "너무 많거나 커서 일부 자료는 빠졌어요",
+    "inside": "이 말로 문서 안에서 찾기"
   },
   "conversation": {
     "open": "대화",
@@ -1077,7 +1078,9 @@
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",
     "batchReturned": "지난 요청의 자료 {count, number}개는 아직 위키 문서가 없어 목록 맨 뒤로 옮겼어요.",
     "allDone": "더 쓸 위키 문서가 없어요",
-    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요"
+    "coveredBehind": "자료 {total, number}개 중 {compiled, number}개는 지금 내용 그대로 위키 문서가 있고, {behind, number}개는 문서를 쓴 뒤 바뀌었어요",
+    "reading": "자료 {count, number}개를 읽고 위키 문서를 쓰는 중이에요",
+    "writing": "자료 {count, number}개 중 {written, number}개의 위키 문서를 썼어요"
   },
   "sourcesHome": {
     "aria": "폴더나 파일 형식으로 묶은 자료와 위키 문서가 있는 자료 수",
@@ -1106,7 +1109,7 @@
     "panel": {
       "nextTitle": "위키 문서를 쓸 순서",
       "lead": "「{action}」⁠를 누르면 에이전트가 아래 자료를 위에서부터 읽고 위키 문서를 써요.",
-      "leadRunning": "에이전트가 위에서부터 위키 문서를 쓰고 있어요. 다 쓴 자료는 목록에서 빠져요.",
+      "leadRunning": "아직 쓰지 않은 자료 {count, number}개예요. 에이전트가 위에서부터 쓰고, 다 쓴 자료는 목록에서 빠져요.",
       "privacy": "Atlas는 자료를 어디에도 보내지 않고, 에이전트에게 맡긴 일만 그 에이전트의 서비스를 거쳐요.",
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
@@ -1126,7 +1129,8 @@
         "connectThenPress": "코딩 에이전트를 연결한 뒤 「{action}」⁠를 누르세요.",
         "read": "에이전트가 자료를 처음부터 끝까지 읽어요.",
         "write": "자료를 요약한 위키 문서를 Markdown 파일로 써요. 사실마다 자료의 어느 부분에서 왔는지 적어 두고, 다 쓰면 여기에 나타나요."
-      }
+      },
+      "shown": "{total, number}개 중 {count, number}개"
     },
     "sortBy": "{column} 기준으로 정렬",
     "more": "아래에 폴더 {count, number}개 더 · 스크롤하면 이어서 보여요",

@@ -110,7 +110,7 @@ describe('writing a wiki page', () => {
     press(screen.getByRole('button', { name: 'Save as a new document' }));
     await waitFor(() => expect(bridge.text('wiki/old-refunds.md')).toBe(`${OLD}Mine.\n`));
     await waitFor(() => expect(screen.queryByTestId('editor-gone')).toBeNull());
-    expect(screen.getByTestId('docs-save-state')).toHaveTextContent('Saved');
+    expect(await screen.findByTestId('docs-save-state')).toHaveTextContent('Saved');
   });
 
   it('goes back to the index once the words over a page that is gone are let go of', async () => {

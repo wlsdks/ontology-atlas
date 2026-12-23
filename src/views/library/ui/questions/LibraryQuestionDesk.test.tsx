@@ -793,9 +793,38 @@ describe('Library question desk transfer boundary', () => {
     sourceMtime = 11;
     sourceLines = ['# Refund handling', 'Refund approval waits for a later job.'];
     rendered.rerender(<Desk listedMtime={11} />);
-    expect(screen.getByText(/folder changed/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('question-desk-search'));
+    // Nobody asks again: the rows stay until the new ones are here, and no line asks for a press.
+    expect(screen.getByTestId('question-desk-results')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Refund approval waits for a later job.' })).toBeInTheDocument();
+    expect(screen.queryByText(/folder changed/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the rows while the folder is asked again, and asks once for one change', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    const asked = deskAsks.length;
+    let release!: () => void;
+    deskGate = new Promise<void>((resolve) => { release = resolve; });
+    sourceMtime = 11;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await waitFor(() => expect(deskAsks.length).toBeGreaterThan(asked));
+    expect(within(screen.getByTestId('question-desk-results')).getAllByTestId('question-desk-lead').length).toBeGreaterThan(0);
+    await act(async () => { release(); await Promise.allSettled(deskReplies); });
+    await waitFor(() => expect(screen.getByTestId('question-desk-search')).toBeEnabled());
+    const settled = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    await act(async () => {});
+    expect(deskAsks).toHaveLength(settled);
+  });
+
+  it('leaves a question the person is changing alone when the folder changes', async () => {
+    const rendered = render(<Desk />);
+    await search();
+    fireEvent.change(screen.getByTestId('question-desk-input'), { target: { value: 'Who owns the lunar' } });
+    const asked = deskAsks.length;
+    rendered.rerender(<Desk listedMtime={11} />);
+    expect(await screen.findByText(/folder changed/i)).toBeInTheDocument();
+    expect(deskAsks).toHaveLength(asked);
   });
 
   it('blocks stale evidence before a consent preview or network call', async () => {

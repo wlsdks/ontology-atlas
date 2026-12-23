@@ -26,13 +26,14 @@ const INDEX_FOLD_TRANSITION = {
 const INDEX_ROWS_FADE = { ...INDEX_FOLD_TRANSITION, transitionProperty: "opacity" } as const;
 
 export function LibraryIndexColumn({
-  onSegmentChange, t, localVault, workVaultScope, handle, nativeVaultRootPath,
+  onSegmentChange, onAskInside, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
   setSearchHost, runningSources, justAdded, lintRunning, reportUnseen,
   choose, busy, model, openImport,
   reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
   onSegmentChange: (segment: LibraryIndexSegment) => void;
+  onAskInside: (question: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
   localVault: Pick<LocalVaultState, 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
@@ -142,6 +143,7 @@ export function LibraryIndexColumn({
               unseen: reportUnseen && opened?.kind !== "report",
             }}
             home={homeRow}
+            onAskInside={onAskInside}
             busy={busy}
             runningSources={runningSources}
             justAdded={justAdded}

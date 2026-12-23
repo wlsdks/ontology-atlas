@@ -37,6 +37,14 @@ describe('missing links', () => {
   });
 });
 
+describe('a pair of pages', () => {
+  it('ends the first with its dot, so a wrapped line never opens on a lone one', () => {
+    draw({ findings: [LINKS[0]!] });
+    const [first, second] = screen.getAllByTestId('library-finding-page').map((door) => door.parentElement!.textContent);
+    expect([first, second]).toEqual(['a·', 'b']);
+  });
+});
+
 describe('a finding on a saved answer', () => {
   const stale: LintFinding = { code: 'superseded', pages: ['wiki/answers/refund', 'wiki/refund'], summary: '답이 옛 기한을 말해요' };
 

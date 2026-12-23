@@ -93,6 +93,8 @@ export interface LibrarySectionProps {
   } | null;
   /** The first row of either list: the tab's home, and the way out of an open page. */
   home?: IndexHomeRow | null;
+  /** Asks the words nothing was named with of the documents themselves, on the Wiki's home. */
+  onAskInside: (question: string) => void;
   /** Which list the index shows: the inactive one renders nothing, so its rows leave the tab order. */
   segment: LibraryIndexSegment;
   /** Moves the index between the Wiki's pages and its separate Sources place. */
@@ -128,6 +130,7 @@ export function LibrarySection({
   readingCount = null,
   report = null,
   home = null,
+  onAskInside,
   segment,
   onSegmentChange,
   busy,
@@ -326,7 +329,7 @@ export function LibrarySection({
               </div>
             ) : null}
             {listsNothing ? (
-              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
             ) : null}
           </>
         ) : (
@@ -386,7 +389,7 @@ export function LibrarySection({
         </ListNote>
       ) : null}
       {listsNothing && model.wikiPages.length > 0 ? (
-        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
       ) : null}
       <WikiIndex
         model={model}

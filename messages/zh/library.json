@@ -847,7 +847,8 @@
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",
-    "capped": "部分来源因数量或大小超出上限，未搜索"
+    "capped": "部分来源因数量或大小超出上限，未搜索",
+    "inside": "在文档内容中搜索"
   },
   "conversation": {
     "open": "对话",
@@ -1077,7 +1078,9 @@
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动",
+    "reading": "正在阅读 {count, number} 份来源并撰写 Wiki 页面",
+    "writing": "{count, number} 份来源中已写好 {written, number} 份的 Wiki 页面"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1106,7 +1109,7 @@
     "panel": {
       "nextTitle": "撰写 Wiki 页面的顺序",
       "lead": "按下“{action}”后，代理会从上往下读取下面的来源并写 Wiki 页面。",
-      "leadRunning": "代理正在从上往下写 Wiki 页面。写完的来源会从这个列表中移除。",
+      "leadRunning": "还有 {count, number} 份来源未写。智能体从上往下撰写，写完的来源会从列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
@@ -1126,7 +1129,8 @@
         "connectThenPress": "先连接编码代理，再按下“{action}”。",
         "read": "代理会从头到尾读取来源。",
         "write": "它会把来源总结成一个 Markdown 格式的 Wiki 页面，并为每条事实注明出自来源的哪个位置。写好后会显示在这里。"
-      }
+      },
+      "shown": "{total, number} 个中的 {count, number} 个"
     },
     "sortBy": "按 {column} 排序",
     "more": "下方还有 {count, number} 个文件夹 · 滚动即可查看",

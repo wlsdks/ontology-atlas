@@ -110,7 +110,7 @@ export function SourceProgressBand({
   const showChart = showsProgressChart(progress.series);
   const running = batch.running.size > 0;
   const allWritten = total > 0 && compiled + blank === total;
-  const saysWhyNot = blocked !== null && !allWritten && (batch.next.length > 0 || running);
+  const saysWhyNot = blocked !== null && !allWritten && !running && batch.next.length > 0;
   // Pointing at Continue, or focusing it, shows on the bar how far its sources would take the first segment.
   const [aimed, setAimed] = useState(false);
   const nextShown = aimed && blocked === null && !running && batch.next.length > 0;

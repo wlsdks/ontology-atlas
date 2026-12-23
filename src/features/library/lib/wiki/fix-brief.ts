@@ -27,7 +27,7 @@ function composeFixBrief({ findings, locale, vaultRoot, hasTemplate }: FixBriefI
       untrustedTextNotice("ko"),
       "",
       `고칠 문서: ${pages}`,
-      "점검이 찾은 것:",
+      "검사에서 찾은 것:",
       ...findings.map((finding) => `- ${finding.pages.map((slug) => quotedLine(`${slug}.md`)).join(" ↔ ")}: ${what[finding.code]}. ${oneLine(finding.summary)}`),
       "",
       "할 일:",
