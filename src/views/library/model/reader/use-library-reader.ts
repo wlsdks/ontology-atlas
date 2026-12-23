@@ -7,8 +7,6 @@ import { isRetainedAnswerPath, type LibraryUiModel } from "@/features/library";
 import { useBackToTop, useDocReadingScrollSpy } from "@/widgets/doc-reading-pane";
 import { vaultImageUrl } from "@/shared/lib/library/vault-image-url";
 import { WIKI_SECTION_MESSAGE_KEYS } from "@/shared/lib/library/wiki-page-schema";
-import { useCitedPassage } from "../../lib/sources/use-cited-passage";
-import { useSourceOutline } from "../../lib/sources/use-source-outline";
 import { useAnswerHistory } from "../../lib/questions/use-answer-history";
 import { advisoryReportSlugs } from "../check-report/check-report-outline";
 import { useWikiReaderFacts } from "./use-wiki-reader-facts";
@@ -16,14 +14,12 @@ import { useSavedAnswerFocus } from "./use-saved-answer-focus";
 import type { LibrarySelection } from "../library-selection";
 
 export function useLibraryReader({
-  reducedMotion, localVault, nativeVaultRootPath, manifest, hasFolder, selected, docs, model, locale,
+  reducedMotion, localVault, manifest, selected, docs, model, locale,
 }: {
   reducedMotion: boolean;
   locale: string;
   localVault: Pick<LocalVaultState, 'fileHandles' | 'imageHandles'>;
-  nativeVaultRootPath: string | null;
   manifest: VaultManifest | null;
-  hasFolder: boolean;
   selected: LibrarySelection;
   docs: VaultDoc[];
   model: LibraryUiModel;
@@ -43,18 +39,6 @@ export function useLibraryReader({
     if (opened?.kind !== "source") return null;
     return model.sources.find((row) => row.path === opened.path) ?? null;
   }, [model.sources, opened]);
-  const citedPassage = useCitedPassage({
-    citation: opened?.kind === "source" ? opened : null,
-    rootPath: nativeVaultRootPath,
-    mtime: selectedSource?.mtime,
-    enabled: hasFolder && selectedSource !== null,
-  });
-  const sourceOutlineState = useSourceOutline({
-    path: selectedSource?.path ?? null,
-    rootPath: nativeVaultRootPath,
-    mtime: selectedSource?.mtime,
-    enabled: hasFolder,
-  });
   const selectedAnswer = selectedWikiDoc && isRetainedAnswerPath(selectedWikiDoc.slug) ? selectedWikiDoc : null;
   const answerHistory = useAnswerHistory(selectedAnswer, docs, model.pageFacts);
   const { answerRefreshButtonRef, pendingAnswerFocus } = useSavedAnswerFocus(opened, selectedAnswer?.slug ?? null);
@@ -154,7 +138,7 @@ export function useLibraryReader({
   }, [localVault.imageHandles]);
 
   return {
-    opened, selectedWikiDoc, selectedOriginals, selectedSource, citedPassage, sourceOutlineState,
+    opened, selectedWikiDoc, selectedOriginals, selectedSource,
     selectedAnswer, answerHistory, answerRefreshButtonRef, pendingAnswerFocus, articleScrollRef,
     activeHeadingSlug, setActiveHeadingSlug, backToTop, reportSpy, reportBackToTop,
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,

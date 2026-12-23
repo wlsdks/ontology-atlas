@@ -65,15 +65,18 @@ export function LibraryWorkspace({ search }: { search: LibrarySearch }) {
           frame="page"
           title={t('workspace.title')}
           titleAs="p"
-          // The places stand here only while the index is folded, so the title keeps its seat at every width.
-          titleClassName=""
           meta={vault.manifest ? (
             <span data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
               {format.number(wikiCount)}
             </span>
           ) : null}
-          tabs={<div ref={setPlacesHost} data-testid="library-strip-places" className="flex items-center gap-3 empty:hidden" />}
-          actions={<div ref={setToolsHost} data-testid="library-strip-tools" className="flex items-center gap-1" />}
+          actions={(
+            <>
+              {/* The places stand here only while the index is folded. */}
+              <div ref={setPlacesHost} data-testid="library-strip-places" className="mr-2 flex flex-none items-center gap-3 empty:hidden" />
+              <div ref={setToolsHost} data-testid="library-strip-tools" className="flex min-w-0 items-center" />
+            </>
+          )}
         />
       </div>
       <div

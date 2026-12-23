@@ -1,6 +1,5 @@
-import { useEffect, useRef, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
-import { createPortal } from "react-dom";
 import { useVaultSessionIdentityScope, type LocalVaultState } from "@/entities/vault-session";
 import type { LibraryIndexSegment } from "@/shared/lib/preferences/library-preferences";
 import { cn } from "@/shared/lib/cn";
@@ -15,7 +14,6 @@ import type { useLibraryHome } from "../../model/home/use-library-home";
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
 import type { useLibraryIndexColumn } from "../../model/index-column/use-library-index-column";
 import type { IndexHomeRow } from "../../model/index-column/index-home-row";
-import { LibraryHeader } from "./LibraryHeader";
 
 /** A one-shot reflow per fold: the rows slide out of view rather than the column vanishing in a frame. */
 const INDEX_FOLD_TRANSITION = {
@@ -60,15 +58,13 @@ function usePageGone({ openWikiSlug, docs, reading, onGone, t }: {
 }
 
 export function LibraryIndexColumn({
-  segment, onSegmentChange, toolsHost, t, localVault, workVaultScope, handle, nativeVaultRootPath,
+  onSegmentChange, t, localVault, workVaultScope, handle, nativeVaultRootPath,
   searchHost,
-  setSearchHost, runningSources, lintRunning, reportUnseen,
-  choose, busy, docs, model, openImport, indexTitle,
-  reader, sources, home, turns, indexColumn, stateFilter, groupFilter, headerDoors,
+  setSearchHost, runningSources, justAdded, lintRunning, reportUnseen,
+  choose, busy, docs, model, openImport,
+  reader, sources, home, turns, indexColumn, stateFilter, groupFilter,
 }: {
-  segment: LibraryIndexSegment | undefined;
   onSegmentChange: (segment: LibraryIndexSegment) => void;
-  toolsHost: HTMLElement | null;
   t: ReturnType<typeof useTranslations<"library">>;
   localVault: Pick<LocalVaultState, 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
@@ -78,6 +74,8 @@ export function LibraryIndexColumn({
   setSearchHost: Dispatch<SetStateAction<HTMLDivElement | null>>;
   /** Sources the Continue request in flight named. */
   runningSources: ReadonlySet<string>;
+  /** Sources that came in with the last Add. */
+  justAdded: ReadonlySet<string>;
   lintRunning: boolean;
   reportUnseen: boolean;
   choose: (next: LibrarySelection) => void;
@@ -85,7 +83,6 @@ export function LibraryIndexColumn({
   docs: VaultDoc[];
   model: LibraryUiModel;
   openImport: () => void;
-  indexTitle: string;
   reader: ReturnType<typeof useLibraryReader>;
   sources: ReturnType<typeof useLibrarySources>;
   home: ReturnType<typeof useLibraryHome>;
@@ -94,8 +91,6 @@ export function LibraryIndexColumn({
   /** The state the band's press narrows the Sources list to. */
   stateFilter: LibrarySourceRow["state"] | null;
   groupFilter: SourceGroupFilter | null;
-  /** The Library-wide doors, drawn once at the page header's end. */
-  headerDoors: ReactNode;
 }) {
   const { opened } = reader;
   const { sourceImportFeedback, handleAddFiles, handleFindDocuments } = sources;
@@ -136,17 +131,7 @@ export function LibraryIndexColumn({
         style={foldMoves ? INDEX_ROWS_FADE : undefined}
         className={cn("flex min-h-0 w-full flex-1 flex-col min-w-[calc(var(--docs-list-width)-1px)]", indexFolded && "opacity-0")}
       >
-        <div className={segment && toolsHost ? "flex-none px-3 pt-3" : "flex-none border-b border-[color:var(--color-overlay-2)] px-3 pb-2.5 pt-4"}>
-          {segment && toolsHost ? (
-            createPortal(
-              <LibraryHeader t={t} title={indexTitle} titleHidden doors={headerDoors} />,
-              toolsHost,
-            )
-          ) : (
-            <LibraryHeader t={t} title={indexTitle} titleHidden={Boolean(segment)} doors={headerDoors} />
-          )}
-          {segment ? <div ref={setSearchHost} data-testid="library-search-host" className="mt-2 min-w-0" /> : null}
-        </div>
+        <div ref={setSearchHost} data-testid="library-search-host" className="min-w-0 flex-none px-3 pt-4" />
         <div
           data-testid="library-index-scroll"
           ref={indexScrollRef}
@@ -156,7 +141,7 @@ export function LibraryIndexColumn({
         >
           <LibrarySection
             model={model}
-            searchHost={segment ? searchHost : null}
+            searchHost={searchHost}
             segment={indexSegment}
             onSegmentChange={onSegmentChange}
             selectedSlug={opened?.kind === "wiki" ? opened.slug : null}
@@ -185,6 +170,7 @@ export function LibraryIndexColumn({
             home={homeRow}
             busy={busy}
             runningSources={runningSources}
+            justAdded={justAdded}
             stateFilter={stateFilter}
             groupFilter={groupFilter}
             t={t}

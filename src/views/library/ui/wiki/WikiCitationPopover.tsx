@@ -14,6 +14,7 @@ import { controlClass } from "@/shared/ui/control-class";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useCitedPassage } from "../../lib/sources/use-cited-passage";
+import { hostFileManager } from "../../model/sources/file-manager";
 import { changedSinceWritten } from "../../model/reader/wiki-reader-facts";
 
 /** Lines of the cited unit shown at most, each by its start; the rest is one press away, in the source. */
@@ -287,7 +288,7 @@ function CitationPanel({ entry, onClose, onShown, onExited, rootPath, recordedHa
               <button type="button" data-testid="wiki-citation-reveal" onClick={() => onReveal(citation.path!)}
                 className={controlClass({ shape: "chip", tone: "default", className: "gap-2" })}>
                 <FolderOpen size={ICON_SIZE.sm} aria-hidden />
-                {t("source.reveal")}
+                {t("start.reveal", { fileManager: hostFileManager() })}
               </button>
             ) : null}
             <button type="button" data-testid="wiki-citation-open-source"

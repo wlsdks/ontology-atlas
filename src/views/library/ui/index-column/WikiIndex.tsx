@@ -98,7 +98,7 @@ export function WikiIndex({
     const items: WikiIndexItem[] = [];
     for (const { slug } of matches) {
       const row = rows.get(slug);
-      if (row) items.push({ type: "row", group: row.home, row });
+      if (row) items.push({ type: "row", group: row.group, row });
     }
     return items;
   }, [column, matches]);
@@ -207,7 +207,7 @@ export function WikiIndex({
       );
     }
     const { row } = item;
-    const { needsLook, detail, date, label } = wikiRowText({ row, page: model.pagesBySlug.get(row.slug), group: item.group, nowMs, locale, t });
+    const { needsLook, detail, date, label } = wikiRowText({ row, page: model.pagesBySlug.get(row.slug), nowMs, locale, t });
     return (
       <div key={key} data-glide-key={key} data-index-slug={row.slug} data-index-group={item.group}>
         <div className={enter.className} style={enter.style}>
@@ -219,7 +219,7 @@ export function WikiIndex({
             selected={row.slug === selectedSlug}
             label={label}
             onPress={() => onOpenPage(row.slug)}
-            testId={current && item.group === row.home ? `library-wiki-${row.slug}` : undefined}
+            testId={current ? `library-wiki-${row.slug}` : undefined}
             {...stop!}
           />
         </div>

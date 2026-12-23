@@ -55,7 +55,7 @@ describe('SourceQuoteDialog', () => {
   it.each([
     ['a PDF', 'scan.pdf', { format: 'pdf' }, koMessages.organization.sourceQuote.noTextPdf],
     ['a kind of file Atlas has no reader for', 'photo.xyz', { format: 'binary' }, koMessages.organization.sourceQuote.noText],
-    ['an empty file', 'empty.md', { format: 'text' }, koMessages.library.source.outline.empty],
+    ['an empty file', 'empty.md', { format: 'text' }, koMessages.library.source.empty],
     ['a file whose reading ended before any text', 'plan.docx', { format: 'docx', stopped: true }, koMessages.organization.sourceQuote.partRead],
   ])('says why there is no text to show for %s, beside the reveal', async (_what, name, read, sentence) => {
     client.readSourceUnits.mockResolvedValue({ units: [], stopped: false, ...read });
@@ -78,7 +78,7 @@ describe('SourceQuoteDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'sources/log.txt' }));
       expect(screen.queryByRole('status')).toBeNull();
       act(() => { vi.advanceTimersByTime(SKELETON_DELAY_MS); });
-      expect(screen.getByRole('status')).toHaveTextContent(koMessages.library.source.passage.reading);
+      expect(screen.getByRole('status')).toHaveTextContent(koMessages.library.source.reading);
       await act(async () => land({ units: [{ anchor: 'l1', kind: 'line', text: '첫 줄' }], format: 'text', stopped: false }));
       expect(screen.queryByRole('status')).toBeNull();
       expect(screen.getByTestId('organization-source-quote-text')).toHaveTextContent('첫 줄');

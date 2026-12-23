@@ -41,12 +41,12 @@ function useTextlessSentence(state: SourceQuoteState): string | null {
   const tSource = useTranslations('library.source');
   const failureReason = useSourceFailureReason();
   const readingLong = useDelayedVisible(state.phase === 'reading');
-  if (state.phase === 'reading') return readingLong ? tSource('passage.reading') : null;
+  if (state.phase === 'reading') return readingLong ? tSource('reading') : null;
   if (state.phase === 'failed') return failureReason(state.error) ?? tSource('passage.unreadableUnknown');
   if (state.phase !== 'no-text') return null;
   if (state.stopped) return t('partRead');
   if (state.format === 'pdf') return t('noTextPdf');
-  return state.format === 'binary' ? t('noText') : tSource('outline.empty');
+  return state.format === 'binary' ? t('noText') : tSource('empty');
 }
 
 /**

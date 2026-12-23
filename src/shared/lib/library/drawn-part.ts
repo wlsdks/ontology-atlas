@@ -40,18 +40,21 @@ function startBefore(lines: readonly string[], around: { index: number; at: numb
 
 /**
  * The part of `lines` a screen draws: all of them when they fit, else a stretch that starts a
- * little before `around` or, without one, at the first line. O(lines).
+ * little before `around` or, without one, at the first line. `times` is how many such stretches a
+ * reader asked for, one after another. O(lines).
  */
-export function drawnPart(lines: readonly string[], around: { index: number; at: number } | null = null): DrawnPart {
+export function drawnPart(lines: readonly string[], around: { index: number; at: number } | null = null, times = 1): DrawnPart {
+  const maxLines = DRAWN_LINES * times;
+  const maxChars = DRAWN_CHARS * times;
   const total = lines.reduce((sum, line) => sum + line.length, 0);
-  const fits = lines.length <= DRAWN_LINES && total <= DRAWN_CHARS;
+  const fits = lines.length <= maxLines && total <= maxChars;
   const start = fits || !around ? { index: 0, from: 0 } : startBefore(lines, around);
   const pieces: DrawnPiece[] = [];
   let shown = 0;
-  for (let index = start.index; index < lines.length && pieces.length < DRAWN_LINES && shown < DRAWN_CHARS; index += 1) {
+  for (let index = start.index; index < lines.length && pieces.length < maxLines && shown < maxChars; index += 1) {
     const line = lines[index]!;
     const from = index === start.index ? start.from : 0;
-    let to = Math.min(line.length, from + DRAWN_CHARS - shown);
+    let to = Math.min(line.length, from + maxChars - shown);
     if (splitsCharacter(line, to)) to -= 1;
     pieces.push({ index, from, to });
     shown += to - from;

@@ -409,7 +409,14 @@
     "pagesNeedReview": "{count, plural, one {# existing page needs rechecking} other {# existing pages need rechecking}}",
     "filterShow": "Show only sources marked \"{label}\"",
     "filterAll": "Show all {count, number}",
-    "overview": "Overview"
+    "overview": "Overview",
+    "rowNoPage": "No page",
+    "rowJustAdded": "Just added",
+    "addMenu": "Add sources",
+    "renamed": "{name} was added as {new}, because a source with that name was already here. The earlier one is unchanged.",
+    "renamedMore": "{count, plural, one {# more was renamed the same way.} other {# more were renamed the same way.}}",
+    "seeEarlier": "See the earlier one",
+    "seeNamed": "See {name}"
   },
   "wiki": {
     "listAria": "Wiki pages in this folder",
@@ -641,11 +648,7 @@
   "home": {
     "guide": "How to use",
     "questions": "{count, plural, =0 {Questions} one {Questions #} other {Questions #}}",
-    "openAnswer": "Open saved answer",
-    "more": "More",
-    "compileNext": "Write wiki page: {source}",
-    "staleClause": "{count, plural, one {# source changed} other {# sources changed}}",
-    "compileTitle": "Write wiki page for {source}"
+    "openAnswer": "Open saved answer"
   },
   "find": {
     "searchLabel": "Find by file name or path",
@@ -669,27 +672,13 @@
     "emptyAllDeclined": "{count, plural, one {The only document left here is one you passed on before.} other {The only documents left here are # you passed on before.}}"
   },
   "source": {
-    "path": "Path",
-    "format": "Format",
-    "size": "Size",
-    "state": "State",
-    "hash": "sha256",
-    "hashUnmeasured": "Not checked. Nothing has cited this file with a hash yet",
-    "citedByNobody": "No wiki page yet",
-    "neverOpened": "Atlas has never opened this file. Everything below came from the folder listing, or from a hash Atlas checked because a page recorded one.",
-    "reveal": "Show in Finder",
-    "download": "Open a copy",
-    "viewWriteUp": "View wiki page",
     "writeUp": {
-      "current": "current",
-      "partial": "part of the file",
-      "behind": "older than source",
-      "unchecked": "not checked"
+      "current": "Matches it now",
+      "partial": "Read only its first part",
+      "behind": "The source changed later",
+      "unchecked": "Not checked yet"
     },
     "passage": {
-      "title": "Cited passage",
-      "reading": "Reading this file now",
-      "part": "This passage is long, so only its start is shown: {shown, number} of {total, number} characters. To read the rest, open the file itself.",
       "missing": "The cited {anchor} is not in the file now · the file may have changed",
       "missingStopped": "Atlas read only part of this file. The cited {anchor} may be in the rest.",
       "ambiguous": "The same heading appears more than once in this file. Its occurrences are addressed as {candidates} today. Atlas cannot tell which one was cited, so it shows no passage.",
@@ -707,21 +696,26 @@
         "anchor": "address {anchor}"
       }
     },
-    "hashJustRead": "{hash} · read just now",
-    "openedForCitation": "Atlas read this file once, just now, to show the passage the citation names. The text is stored nowhere and is gone when this pane closes; everything else came from the folder listing, or was computed from that same read.",
-    "openedForOutline": "Atlas read this file once, just now, to look for its structure. The text it read is stored nowhere and is gone when this pane closes. Every other value was read from the folder listing or computed from that one read.",
-    "outline": {
-      "title": "Structure",
-      "reading": "Reading this file's structure",
-      "unreadable": "Atlas does not read the structure of this format. Open the file to see it.",
-      "empty": "This file has no text.",
-      "noHeadings": "This file has no headings.",
-      "stopped": "Atlas read only part of this file. The structure here is only of that part.",
-      "failed": "This file could not be read, so its structure is unknown.",
-      "sheet": "Sheet {sheet} · {rows, plural, one {# row} other {# rows}}",
-      "records": "{count, plural, one {# record} other {# records}}",
-      "paragraphs": "{count, plural, one {# paragraph} other {# paragraphs}}"
-    }
+    "pages": "Pages from this source",
+    "noPage": "No wiki page uses this source yet.",
+    "noPageConnect": "No wiki page uses this source yet. Connect an agent and it writes one.",
+    "lineCount": "{count, number} lines",
+    "textAria": "The text of the source",
+    "reading": "Reading this file",
+    "damaged": "This file cannot be opened. It is damaged, or it is not the kind of file its name says.",
+    "damagedNext": "Get the original again and add it with Add sources. This file is unchanged.",
+    "unreadable": "This file could not be read.",
+    "unreadableNext": "It may have left the folder, or its disk is not connected.",
+    "empty": "This file has no text.",
+    "noReader": "Atlas cannot read the text of this kind of file. Open it in {fileManager, select, finder {Finder} explorer {File Explorer} other {the file manager}}.",
+    "stopped": "Atlas could read only part of this file, so what follows it is not shown here.",
+    "partLines": "Showing the first {shown} lines of {total}",
+    "partFrom": "Showing {shown} lines from line {from}, of {total}",
+    "partCharacters": "Showing {shown} characters of {total}",
+    "more": "Show more",
+    "fromStart": "From the start",
+    "citedBy": "Cited by {pages}",
+    "citedByMore": "{page} and {count, number} more"
   },
   "kindSourcesTitle": "Sources",
   "kindWikiTitle": "Wiki",
@@ -879,7 +873,7 @@
     "unseen": "new"
   },
   "search": {
-    "placeholder": "Search sources and pages",
+    "placeholder": "Find by name",
     "matches": "{sources, plural, one {# source} other {# sources}} ({passages, plural, one {# passage} other {# passages}}) · {pages, plural, one {# page} other {# pages}} matched",
     "noneHere": "None in this list.",
     "nothing": "Nothing matches “{needle}” in the sources or the pages. Try another word.",
@@ -1236,15 +1230,10 @@
     },
     "group": {
       "attention": "Needs a look",
-      "answers": "Saved answers",
-      "several": "From several sources",
-      "one": "From one source",
-      "none": "Lists no source"
+      "documents": "Pages"
     },
     "row": {
-      "sources": "{count, plural, one {# source} other {# sources}}",
-      "noSource": "No source",
-      "moreReasons": "{reason} +{count, number} more"
+      "noSource": "No source"
     },
     "reason": {
       "disagreement": "Disagrees with another page",
@@ -1264,7 +1253,7 @@
     "groupClear": "Show the whole index",
     "empty": {
       "title": "No wiki pages yet",
-      "body": "When the agent writes wiki pages from your sources, they gather here: one page per source, pages that bring several sources together, and the answers you save.",
+      "body": "When an agent writes wiki pages from your sources, or you write one yourself, they gather here.",
       "toSources": "Write wiki pages from Sources"
     },
     "reading": "Reading wiki pages · {count, number} so far",

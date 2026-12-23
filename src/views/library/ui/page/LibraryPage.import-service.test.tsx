@@ -57,6 +57,7 @@ const notion = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('[data
 async function openSetup(options: Parameters<typeof serviceSave>[1] = {}) {
   const page = await openLibrary({ files: { 'project.md': PROJECT, 'sources/base.pdf': '%PDF-1.7 base\n' }, address: '/en/library/?tab=sources' });
   const save = serviceSave(page, options);
+  press(await screen.findByTestId('library-add-sources'));
   press(await screen.findByTestId('library-import-open'));
   const dialog = await screen.findByTestId('library-import-dialog');
   press(notion(dialog));
@@ -68,17 +69,21 @@ async function openSetup(options: Parameters<typeof serviceSave>[1] = {}) {
 describe('Library import from a service', () => {
   it.each([
     ['the empty stage', false, 'library-start-import'],
-    ['the index', true, 'library-import-open'],
+    ['the index', true, 'library-add-sources'],
   ])('keeps keyboard focus on its way through the dialog from %s', async (_from, populated, opener) => {
     await openLibrary({ files: { 'project.md': PROJECT, ...(populated ? { 'sources/base.pdf': '%PDF-1.7 base\n' } : {}) } });
     const door = await screen.findByTestId(opener);
+    const openDialog = async () => {
+      fireEvent.click(door);
+      if (populated) fireEvent.click(await screen.findByTestId('library-import-open'));
+    };
     // A pointer press that does not focus the door, as a WebView may leave it.
     (document.activeElement as HTMLElement | null)?.blur();
-    fireEvent.click(door);
+    await openDialog();
     const dialog = await screen.findByTestId('library-import-dialog');
     press(within(dialog).getByTestId('library-import-close'));
     await waitFor(() => expect(door).toHaveFocus());
-    fireEvent.click(door);
+    await openDialog();
     const tile = notion(await screen.findByTestId('library-import-dialog'));
     tile.focus();
     fireEvent.click(tile);

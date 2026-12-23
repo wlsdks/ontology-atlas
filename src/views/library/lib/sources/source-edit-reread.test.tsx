@@ -4,16 +4,15 @@ import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../../../../messages/en.json";
-import { SourcePassageSection } from "../../ui/sources/SourcePassageSection";
 import { WikiCitationPopover, type WikiCitationPopoverHandle } from "../../ui/wiki/WikiCitationPopover";
 import { useCitedPassage } from "./use-cited-passage";
-import { useSourceOutline } from "./use-source-outline";
+import { useSourceText } from "./use-source-text";
 
-const client = vi.hoisted(() => ({ readSourcePassage: vi.fn(), readSourceOutline: vi.fn() }));
+const client = vi.hoisted(() => ({ readSourcePassage: vi.fn(), readSourceUnits: vi.fn() }));
 vi.mock("@/shared/lib/library/source-text-client", () => client);
 
 const passageOf = (text: string) => ({ sha256: `sha of ${text}`, state: "resolved", cited: [{ anchor: "l3", kind: "line", text }], before: [], after: [], candidates: [] });
-const outlineOf = (title: string) => ({ headings: [{ anchor: "l1", title }], sheets: [] });
+const textOf = (text: string) => ({ units: [{ anchor: "l1", kind: "line", text }] });
 
 /** Holds each reply until the test lands it, in whichever order it likes. */
 function held(read: typeof client.readSourcePassage) {
@@ -29,20 +28,20 @@ function held(read: typeof client.readSourcePassage) {
 
 beforeEach(() => {
   client.readSourcePassage.mockReset();
-  client.readSourceOutline.mockReset();
+  client.readSourceUnits.mockReset();
 });
 
 /** A folder update keeps an edited file's path, so only its listed time says it changed. */
 describe("a source edited while its pane is open", () => {
-  it("has its structure read again", async () => {
-    client.readSourceOutline.mockResolvedValueOnce(outlineOf("First")).mockResolvedValueOnce(outlineOf("Second"));
+  it("has its text read again", async () => {
+    client.readSourceUnits.mockResolvedValueOnce(textOf("First")).mockResolvedValueOnce(textOf("Second"));
     const { result, rerender } = renderHook(
-      ({ mtime }) => useSourceOutline({ path: "sources/notes.md", rootPath: "/vault", mtime, enabled: true }),
+      ({ mtime }) => useSourceText({ path: "sources/notes.md", rootPath: "/vault", mtime }),
       { initialProps: { mtime: 1 } },
     );
-    await waitFor(() => expect(result.current?.outline?.headings[0]?.title).toBe("First"));
+    await waitFor(() => expect(result.current.text?.units[0]?.text).toBe("First"));
     rerender({ mtime: 2 });
-    await waitFor(() => expect(result.current?.outline?.headings[0]?.title).toBe("Second"));
+    await waitFor(() => expect(result.current.text?.units[0]?.text).toBe("Second"));
   });
 
   it("has its cited passage read again, and shows the hash of the bytes it came from", async () => {
@@ -88,59 +87,35 @@ describe("a reply for what is no longer open", () => {
 
   it("is dropped when another folder holds the same path, and the first folder's text leaves at once", async () => {
     const passages = held(client.readSourcePassage);
-    const outlines = held(client.readSourceOutline);
+    const texts = held(client.readSourceUnits);
     const citation = { path: "sources/notes.md", anchor: "l3" };
     const { result, rerender } = renderHook(
       ({ rootPath }) => ({
         passage: useCitedPassage({ citation, rootPath, mtime: 1, enabled: true }),
-        outline: useSourceOutline({ path: citation.path, rootPath, mtime: 1, enabled: true }),
+        text: useSourceText({ path: citation.path, rootPath, mtime: 1 }),
       }),
       { initialProps: { rootPath: "/first" } },
     );
     await passages[0]!.land(passageOf("first folder"));
-    await outlines[0]!.land(outlineOf("First folder"));
+    await texts[0]!.land(textOf("First folder"));
     expect(result.current.passage?.phase).toBe("ready");
     rerender({ rootPath: "/second" });
     expect(result.current.passage).toMatchObject({ phase: "reading", passage: null, hash: null });
-    expect(result.current.outline).toMatchObject({ phase: "reading", outline: null });
+    expect(result.current.text).toMatchObject({ phase: "reading", text: null });
     expect(client.readSourcePassage).toHaveBeenLastCalledWith("/second", "sources/notes.md", "l3");
-    expect(client.readSourceOutline).toHaveBeenLastCalledWith("/second", "sources/notes.md");
+    expect(client.readSourceUnits).toHaveBeenLastCalledWith("/second", "sources/notes.md");
   });
 
   it("is dropped when another file was opened", async () => {
-    const replies = held(client.readSourceOutline);
+    const replies = held(client.readSourceUnits);
     const { result, rerender } = renderHook(
-      ({ path }) => useSourceOutline({ path, rootPath: "/vault", mtime: 1, enabled: true }),
+      ({ path }) => useSourceText({ path, rootPath: "/vault", mtime: 1 }),
       { initialProps: { path: "sources/a.md" } },
     );
     rerender({ path: "sources/b.md" });
-    await replies[1]!.land(outlineOf("B"));
-    await replies[0]!.land(outlineOf("A"));
-    expect(result.current).toMatchObject({ path: "sources/b.md", phase: "ready", outline: outlineOf("B") });
-  });
-});
-
-describe("a pressed citation", () => {
-  function Pane({ anchor }: { anchor: string }) {
-    const t = useTranslations("library");
-    const passage = useCitedPassage({ citation: { path: "sources/notes.md", anchor }, rootPath: "/vault", enabled: true });
-    return <><button type="button">elsewhere</button>{passage ? <SourcePassageSection passage={passage} t={t} /> : null}</>;
-  }
-  const pane = (anchor: string) => <IntlProvider locale="en" messages={en}><Pane anchor={anchor} /></IntlProvider>;
-
-  it("takes focus to its passage once the read settles, and a second citation takes it again", async () => {
-    const replies = held(client.readSourcePassage);
-    const { rerender } = render(pane("l3"));
-    const section = () => screen.getByTestId("library-source-passage");
-    expect(section()).not.toHaveFocus();
-    await replies[0]!.land(passageOf("third line"));
-    expect(section()).toHaveFocus();
-
-    screen.getByRole("button", { name: "elsewhere" }).focus();
-    rerender(pane("l9"));
-    expect(section()).not.toHaveFocus();
-    await replies[1]!.land(passageOf("ninth line"));
-    expect(section()).toHaveFocus();
+    await replies[1]!.land(textOf("B"));
+    await replies[0]!.land(textOf("A"));
+    expect(result.current).toMatchObject({ phase: "ready", text: textOf("B") });
   });
 });
 

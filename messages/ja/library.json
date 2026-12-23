@@ -409,7 +409,14 @@
     "pagesNeedReview": "再確認が必要な既存ページ{count, number}件",
     "filterShow": "「{label}」の資料だけ表示",
     "filterAll": "全{count, number}件を表示",
-    "overview": "概要"
+    "overview": "概要",
+    "rowNoPage": "ページなし",
+    "rowJustAdded": "追加したばかり",
+    "addMenu": "資料を追加",
+    "renamed": "{name} は、同じ名前の資料がすでにあるため {new} として追加しました。前からある資料はそのままです。",
+    "renamedMore": "ほかに{count, number}件も同じ理由で名前を変えて追加しました。",
+    "seeEarlier": "前からある資料を見る",
+    "seeNamed": "{name} を見る"
   },
   "wiki": {
     "listAria": "このフォルダのWikiページ",
@@ -641,11 +648,7 @@
   "home": {
     "guide": "使い方",
     "questions": "{count, plural, =0 {質問} other {質問#}}",
-    "openAnswer": "保存した回答を開く",
-    "more": "その他",
-    "compileNext": "Wikiページを作成：{source}",
-    "staleClause": "変更された資料{count, number}件",
-    "compileTitle": "{source}のWikiページを作成"
+    "openAnswer": "保存した回答を開く"
   },
   "find": {
     "searchLabel": "ファイル名・パスで絞り込む",
@@ -669,27 +672,13 @@
     "emptyAllDeclined": "ここに残っている文書は、以前見送った{count, number}件だけです。"
   },
   "source": {
-    "path": "パス",
-    "format": "形式",
-    "size": "サイズ",
-    "state": "状態",
-    "hash": "sha256",
-    "hashUnmeasured": "未確認。このファイルをハッシュつきで引用したページはまだありません",
-    "citedByNobody": "Wikiページはまだありません",
-    "neverOpened": "Atlasはこのファイルを開いたことがありません。以下はすべてフォルダの一覧から読んだ値か、ページがハッシュを記録していたためにそれだけを確認した値です。",
-    "reveal": "Finderで表示",
-    "download": "コピーを開く",
-    "viewWriteUp": "Wikiページを見る",
     "writeUp": {
-      "current": "最新",
-      "partial": "ファイルの一部",
-      "behind": "資料より古い",
-      "unchecked": "未確認"
+      "current": "今の内容と同じです",
+      "partial": "最初の部分だけを読んで書きました",
+      "behind": "その後で資料が変わりました",
+      "unchecked": "まだ確認していません"
     },
     "passage": {
-      "title": "引用された箇所",
-      "reading": "このファイルを読み込み中",
-      "part": "引用された箇所が長いため、先頭の部分だけを表示しています（全{total, number}文字中{shown, number}文字）。残りはファイル自体を開いて確認してください。",
       "missing": "引用された{anchor}は、現在のファイルにありません · ファイルが変更された可能性があります",
       "missingStopped": "Atlasはこのファイルの一部しか読み取れませんでした。引用された{anchor}は、読み取れなかった部分にある可能性があります。",
       "ambiguous": "このファイルには同じ見出しが複数あります。現時点では{candidates}と示されます。どれが引用されたかAtlasには判別できないため、箇所は表示しません。",
@@ -707,21 +696,26 @@
         "anchor": "アドレス{anchor}"
       }
     },
-    "hashJustRead": "{hash} · 今読んだ値",
-    "openedForCitation": "引用した箇所を表示するため、Atlasはこのファイルをたった今1回だけ読みました。読んだテキストはどこにも保存されず、この画面を閉じると消えます。それ以外の値は、フォルダの一覧から読んだか、その1回の読み込みから計算したものです。",
-    "openedForOutline": "構成を調べるため、Atlasはこのファイルをたった今1回だけ読みました。読んだテキストはどこにも保存されず、この画面を閉じると消えます。それ以外の値は、フォルダの一覧から読んだか、その1回の読み込みから計算したものです。",
-    "outline": {
-      "title": "構造",
-      "reading": "このファイルの構造を読み込み中",
-      "unreadable": "Atlasはこの形式の構造を読み取りません。ファイルを開いて確認してください。",
-      "empty": "このファイルには文章がありません。",
-      "noHeadings": "このファイルには見出しがありません。",
-      "stopped": "Atlasはこのファイルの一部しか読み取れませんでした。ここにあるのは、読み取れた部分の構造だけです。",
-      "failed": "このファイルを読み取れなかったため、構造は不明です。",
-      "sheet": "シート{sheet} · {rows, number}行",
-      "records": "{count, number}レコード",
-      "paragraphs": "{count, number}段落"
-    }
+    "pages": "この資料から書いた文書",
+    "noPage": "この資料を使ったWiki文書はまだありません。",
+    "noPageConnect": "この資料を使ったWiki文書はまだありません。エージェントを接続すると、この資料から文書を書きます。",
+    "lineCount": "{count, number}行",
+    "textAria": "資料の本文",
+    "reading": "このファイルを読んでいます",
+    "damaged": "このファイルは開けません。壊れているか、名前と違う種類のファイルです。",
+    "damagedNext": "元のファイルをもう一度入手し、「資料を追加」から追加してください。このファイルはそのままです。",
+    "unreadable": "このファイルを読めませんでした。",
+    "unreadableNext": "フォルダーから移動したか、ディスクの接続が切れている可能性があります。",
+    "empty": "このファイルには文字がありません。",
+    "noReader": "Atlasが文字を読めない形式です。{fileManager, select, finder {Finder} explorer {エクスプローラー} other {ファイルマネージャー}}で開いてください。",
+    "stopped": "Atlasはこのファイルの一部しか読めなかったため、その後の文字はここにありません。",
+    "partLines": "最初の{shown}行だけを表示しています。全{total}行",
+    "partFrom": "{from}行目から{shown}行を表示しています。全{total}行",
+    "partCharacters": "{shown}文字だけを表示しています。全{total}文字",
+    "more": "さらに表示",
+    "fromStart": "最初から表示",
+    "citedBy": "この行を引用している文書: {pages}",
+    "citedByMore": "{page} ほか{count, number}"
   },
   "kindSourcesTitle": "資料",
   "kindWikiTitle": "Wiki",
@@ -879,7 +873,7 @@
     "unseen": "新規"
   },
   "search": {
-    "placeholder": "資料とページを検索",
+    "placeholder": "名前で探す",
     "matches": "資料{sources, number}件（{passages, number}箇所） · ページ{pages, number}件が一致",
     "noneHere": "この一覧にはありません。",
     "nothing": "資料にもページにも「{needle}」に一致するものはありません。別の語で探してください。",
@@ -1236,15 +1230,10 @@
     },
     "group": {
       "attention": "確認が必要なページ",
-      "answers": "保存した回答",
-      "several": "複数の資料から書いたページ",
-      "one": "1つの資料から書いたページ",
-      "none": "資料の記載がないページ"
+      "documents": "ページ"
     },
     "row": {
-      "sources": "資料{count, number}件",
-      "noSource": "資料なし",
-      "moreReasons": "{reason}ほか{count, number}件"
+      "noSource": "資料なし"
     },
     "reason": {
       "disagreement": "ほかのページと食い違っています",
@@ -1264,7 +1253,7 @@
     "groupClear": "一覧全体を表示",
     "empty": {
       "title": "まだwikiページがありません",
-      "body": "エージェントが資料からwikiページを書くと、ここに集まります。資料ごとのページ、複数の資料をまとめたページ、保存した回答に分けて表示します。",
+      "body": "エージェントが資料から書いたページと、自分で書いたページがここに集まります。",
       "toSources": "資料タブでwikiページを作成"
     },
     "reading": "wikiページを読み込み中 · これまでに{count, number}件",

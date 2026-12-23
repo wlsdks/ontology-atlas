@@ -8,7 +8,6 @@ import { RowButton } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { WorkGlyph } from "@/shared/motion/status-glyphs/WorkGlyph";
-import { SOURCE_STATE_INK } from "@/widgets/library-sources-overview";
 
 import { captionWindow } from "../../lib/sources/caption-window";
 import type { SourceSearchState } from "../../lib/sources/use-source-search";
@@ -26,6 +25,7 @@ export function SourceRow({
   hit,
   hitOpen,
   running,
+  justAdded,
   needle,
   tabIndex,
   onFocusRow,
@@ -43,6 +43,8 @@ export function SourceRow({
   hitOpen: boolean;
   /** The request in flight names this source: it shows running, then its check draws. */
   running: boolean;
+  /** It came in with the last Add. */
+  justAdded: boolean;
   needle: string;
   tabIndex: number;
   onFocusRow: () => void;
@@ -91,21 +93,22 @@ export function SourceRow({
             <WorkGlyph phase={row.state === "compiled" ? "done" : "running"} size={ICON_SIZE.sm} />
             <span className="sr-only">{stateLabel}</span>
           </span>
-        ) : row.state === "compiled" ? (
-          // Done needs no mark: the eye is left to find the rows that wait.
-          <span data-testid="library-source-state-compiled" className="sr-only">
-            {stateLabel}
-          </span>
         ) : (
-          // One dot in the ink of the state's segment in the bars above; the word rides in `title`.
-          <span
-            data-testid={`library-source-state-${row.state}`}
-            title={stateLabel}
-            className="flex size-4 flex-none items-center justify-center"
-          >
-            <span aria-hidden className="size-2 rounded-full" style={{ background: SOURCE_STATE_INK[row.state] }} />
-            <span className="sr-only">{stateLabel}</span>
-          </span>
+          <>
+            {justAdded || row.state === "not-compiled" ? (
+              <span
+                aria-hidden
+                data-testid={justAdded ? "library-source-just-added" : "library-source-no-page"}
+                className={cn("flex-none text-label", justAdded ? "text-[color:var(--color-text-secondary)]" : "text-[color:var(--color-text-tertiary)]")}
+              >
+                {t(justAdded ? "sources.rowJustAdded" : "sources.rowNoPage")}
+              </span>
+            ) : null}
+            {/* A row that has a page carries no mark; its state is in the title and for a screen reader. */}
+            <span data-testid={`library-source-state-${row.state}`} className="sr-only">
+              {justAdded ? `${t("sources.rowJustAdded")}, ${stateLabel}` : stateLabel}
+            </span>
+          </>
         )}
       </RowButton>
       {hit ? (

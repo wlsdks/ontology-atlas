@@ -16,7 +16,7 @@ import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
 import { LibraryCheckReport } from "../check-report/LibraryCheckReport";
 import { SelectionAsk } from "../questions/SelectionAsk";
-import { SourceSummary } from "../sources/SourceSummary";
+import { SourceReader } from "../sources/SourceReader";
 import { WikiPageHeader } from "../wiki/WikiPageHeader";
 import { WikiTemplateProblems } from "../wiki/WikiTemplateProblems";
 import { useSteadyFix } from "../wiki/use-steady-fix";
@@ -27,16 +27,16 @@ import { useKeptReadingPlace } from "../../model/reader/reading-place";
 import { RetainedAnswerContext, RetainedAnswerFooter } from "../questions/RetainedAnswerContext";
 import type { LibrarySelection, LibraryHomeSurface } from "../../model/library-selection";
 import type { useLibraryReader } from "../../model/reader/use-library-reader";
+import type { AddedSource } from "../../model/sources/use-just-added";
 import type { useLibrarySources } from "../../model/sources/use-library-sources";
 import type { useLibraryTurns } from "../../model/turns/use-library-turns";
-import type { useLibraryIndexColumn } from "../../model/index-column/use-library-index-column";
 import type { useWikiTemplateProblems } from "../../model/reader/use-wiki-template-problems";
 
 export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, skipReaderFocusRef,
   turnRunning, lintRunning, choose, busy, model, retainedAnswers, knownOriginalPaths, agent,
-  answerRefresh, compileSources, reader, sources, turns, agentDoor, indexColumn, templateProblems,
-  reducedMotion, landingRef, onOpenLinkedPage, onOpenConcept,
+  answerRefresh, compileSources, reader, sources, turns, agentDoor, templateProblems,
+  reducedMotion, landingRef, onOpenLinkedPage, onOpenConcept, trailBack, addedBand,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -60,7 +60,6 @@ export function LibraryDocumentColumn({
   turns: ReturnType<typeof useLibraryTurns>;
   /** The app has no agent to write with, so a blocked write names the agents page. */
   agentDoor: boolean;
-  indexColumn: ReturnType<typeof useLibraryIndexColumn>;
   templateProblems: ReturnType<typeof useWikiTemplateProblems>;
   reducedMotion: boolean;
   /** Where the next painted page should stand; consumed by the paint it names. */
@@ -68,21 +67,24 @@ export function LibraryDocumentColumn({
   /** A page link pressed in the body: the trail remembers where the reader was. */
   onOpenLinkedPage: (slug: string) => void;
   onOpenConcept: (slug: string) => void;
+  /** The page a pressed link left from, for the open page's way back to it. */
+  trailBack: { title: string; onPress: () => void } | null;
+  /** What the last Add brought in, while its first source is the one open. */
+  addedBand: readonly AddedSource[] | null;
 }) {
   const {
-    opened, selectedWikiDoc, selectedOriginals, selectedSource, citedPassage, sourceOutlineState,
+    opened, selectedWikiDoc, selectedOriginals, selectedSource,
     selectedAnswer, answerHistory, answerRefreshButtonRef, articleScrollRef, activeHeadingSlug,
     backToTop, reportSpy, reportBackToTop, reportAdvisoryOpen, setReportAdvisoryOpen,
     handleReportHeadingNavigate, outlineHeadings, handleHeadingNavigate, vaultSlugs, getDocContent,
     resolveImage, linkTargets, neighbours, recordedHash,
   } = reader;
-  const { handleOpenSource } = sources;
+  const { revealFile, fileManager } = sources;
   const {
     pendingAskRef, fixedKeys, handleFix, pageBodyRef, findings, openCandidates, reportHeadings,
     hasOntology, handlePropose, handleLint, compileBlocked, compileTransfer, agentOnlyReason,
     checkRun, checkFolder,
   } = turns;
-  const { indexSegment, indexFolded } = indexColumn;
   const { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix } = templateProblems;
   const pageSlug = selectedWikiDoc?.slug ?? null;
   useKeptReadingPlace(nativeVaultRootPath, pageSlug, articleScrollRef);
@@ -200,6 +202,10 @@ export function LibraryDocumentColumn({
           doc={selectedWikiDoc}
           originals={selectedOriginals}
           onOpenSource={(path) => choose({ kind: "source", path })}
+          onReveal={nativeVaultRootPath ? () => revealFile(`${selectedWikiDoc.slug}.md`) : null}
+          revealLabel={t("start.reveal", { fileManager })}
+          trailBack={trailBack}
+          sourceChanged={reader.selectedSourceChanged}
           compactTop={selectedAnswer !== null}
           missingOriginalNamedBelow={
             selectedAnswer === null &&
@@ -294,7 +300,7 @@ export function LibraryDocumentColumn({
           listedBytes={listedBytes}
           canReveal={nativeVaultRootPath !== null}
           onOpenSource={openSourceAt}
-          onReveal={(path) => { const row = model.sources.find((one) => one.path === path); if (row) handleOpenSource(row); }}
+          onReveal={revealFile}
           t={t}
         />
         {selectedAnswer ? (
@@ -315,23 +321,28 @@ export function LibraryDocumentColumn({
         ) : null}
       </DocReadingPane>
     ) : selectedSource ? (
-      <div className="min-h-0 flex-1 overflow-auto">
-        <SourceSummary
+      <div key={selectedSource.path} data-testid="library-source-pane" className="min-h-0 flex-1 overflow-auto">
+        <SourceReader
           row={selectedSource}
-          hash={model.hashes.get(selectedSource.path) ?? null}
-          passage={citedPassage}
-          outline={sourceOutlineState}
-          canReveal={nativeVaultRootPath !== null}
+          anchor={opened?.kind === "source" ? opened.anchor ?? null : null}
+          rootPath={nativeVaultRootPath}
+          asked={model.asked}
           writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
-          onOpen={() => handleOpenSource(selectedSource)}
-          onOpenPassage={(anchor) => choose({ kind: "source", path: selectedSource.path, anchor })}
+          writing={{
+            onWrite: () => compileSources([selectedSource]),
+            busy,
+            blocked: compileBlocked,
+            transfer: compileTransfer,
+            needsAgent: compileBlocked !== null && agentDoor,
+            fileManager,
+          }}
+          added={addedBand}
+          earlierSources={knownOriginalPaths}
+          onReveal={() => revealFile(selectedSource.path)}
+          revealLabel={t("start.reveal", { fileManager })}
+          onOpenSource={(path) => choose({ kind: "source", path })}
           onOpenWiki={(slug) => choose({ kind: "wiki", slug })}
-          onCompile={() => compileSources([selectedSource])}
-          compileNote={compileBlocked ?? compileTransfer}
-          compileBlocked={compileBlocked !== null}
-          agentDoor={agentDoor}
-          indexShowsState={indexSegment === "sources" && !indexFolded}
-          busy={busy}
+          locale={locale}
           t={t}
         />
       </div>

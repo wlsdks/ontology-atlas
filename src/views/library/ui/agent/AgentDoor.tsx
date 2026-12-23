@@ -20,7 +20,7 @@ export function AgentDoor({
   testId?: string;
   /** `link` for a door that ends a sentence rather than standing beside a refused press. */
   variant?: "button" | "link";
-  /** The words, where they are not the rail's: only the link variant names its press. */
+  /** The words, where they say what the press is for instead of the rail's name of the page. */
   label?: string;
 }) {
   const nav = useTranslations("navRail");
@@ -51,7 +51,7 @@ export function AgentDoor({
        */
       className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
     >
-      {nav("agents")}
+      {label ?? nav("agents")}
     </Link>
   );
 }

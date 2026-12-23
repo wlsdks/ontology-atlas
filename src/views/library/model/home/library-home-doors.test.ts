@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { LibraryUiModel, RetainedAnswerHead } from "@/features/library";
+import type { RetainedAnswerHead } from "@/features/library";
 
-import { libraryHomeStrip } from "./library-home-strip";
+import { libraryHomeDoors } from "./library-home-doors";
 
-type Strip = Parameters<typeof libraryHomeStrip>[0];
+type Strip = Parameters<typeof libraryHomeDoors>[0];
 
 const t = ((key: string, values?: Record<string, unknown>) =>
   values ? `${key}(${JSON.stringify(values)})` : key) as unknown as Strip["t"];
@@ -13,12 +13,8 @@ const answer = (slug: string, title: string) => ({ slug, title }) as RetainedAns
 
 function questionsDoor(retainedAnswers: readonly RetainedAnswerHead[]) {
   const choose = vi.fn();
-  const { homeDoors } = libraryHomeStrip({
-    t, homeSurface: null, setHomeSurface: vi.fn(), choose,
-    model: { sources: [] } as unknown as LibraryUiModel,
-    retainedAnswers, onOpenConversation: null, onReview: null,
-  });
-  return { door: homeDoors.find((door) => door.id === "questions")!, choose };
+  const doors = libraryHomeDoors({ t, homeSurface: null, setHomeSurface: vi.fn(), choose, retainedAnswers });
+  return { door: doors.find((door) => door.id === "questions")!, choose };
 }
 
 describe("library header questions door", () => {

@@ -13,10 +13,10 @@ interface SourceToasts {
 /** A failed Add files names this many files, then counts the rest. */
 const FAILED_NAMES_SHOWN = 5;
 
-/** What a finished Add files says: how many were added, were already there, or could not be copied, each of those by name with its reason. */
-export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts): void {
+/** What a finished Add files says (without the added count where the screen itself says it): how many were added, were already there, or could not be copied, each of those by name with its reason. */
+export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts, { isAddedShown = false } = {}): void {
   const { added, duplicate, failed } = summarizeAddSources(outcome);
-  if (added > 0) toast.show(t('sources.added', { count: added }), 'success');
+  if (added > 0 && !isAddedShown) toast.show(t('sources.added', { count: added }), 'success');
   if (duplicate > 0) {
     const first = outcome.results.find((row) => row.status === 'duplicate');
     toast.show(t('sources.duplicate', { count: duplicate, path: first?.relativePath ?? '' }), 'info');

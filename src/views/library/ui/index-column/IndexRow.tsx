@@ -16,7 +16,6 @@ export interface IndexRowProps {
   rowIndex: number;
   tabIndex: number;
   onFocus: () => void;
-  /** Set on the page's own row only, so a page also listed under "Needs a look" is named once. */
   testId?: string;
 }
 
