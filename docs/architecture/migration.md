@@ -212,7 +212,7 @@ make the common case cheap.
 | In order | What an older build does with a newer file today | What must hold |
 |---|---|---|
 | `granted-vault-roots.json`, `granted-source-roots.json` (consent) | one that is not a list of paths is set aside and read as empty; one past 1 MiB is read as empty in place, and the next grant overwrites it (`vault/grants.rs:193-220`) | the file keeps its name and bytes, nothing is granted from it, no grant is written over it, and the person reads "written by a newer Atlas" |
-| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index with one line this build cannot read is not swept: no line and no pack goes |
+| `agent-undo/…/content/index.txt`, `<number>.pack` | a line of another shape is dropped with no word; a sweep then rewrites the index without it and deletes the packs (`content_store.rs:67-77,303-316`) | an index whose first line is `format N` with a larger N, the rule for every later format of it, is not swept: no line and no pack goes; nor is one that could not be read. A line a crash cut short is passed over |
 | `agent-undo/…/open-turn.json`, `vault-root`, `vault-scan.json` | read as no mark, or not read; then overwritten (`cut_short_turn.rs:46-48`, `undo_store.rs:347-356,457`) | the two records are kept and this build begins no turn over them; the scan is derived, and a later format lives under its number |
 | `.ontology-atlas/undone/<run>`, `undone/<round>`, `removed/<time>` | kept: only new files are made | the same, with a test |
 | `harness-improve/…/ledger.json`, `dismissed.json`, `findings.json`, `state.json`, `versions/…` | a newer one reads as absent and is kept, since a write over it is refused (`harness_improve/runtime/store.rs:604-634`); versions go by the age in their name | the screen says "written by a newer Atlas" in place of an empty list; a version whose name this build does not know stays |
@@ -556,3 +556,9 @@ pass the door (S10).
   - The 30-day removal of Q53 for the undo scan, the pull request copies, the model and the last
     places is `format_folders.rs` in `confined-files`. The derived index keeps its own, which
     takes each index's writer lock (`vault-index/src/formats.rs`).
+- 2026-12-24: the review of S29 part 1 found that a read that failed was taken for an absent file
+  and written over. `read_stored` and `replace_stored` (`confined-files/src/stored_record.rs`) now
+  hold the rule for every whole-file record of app data the slice owns: a failed read gives nothing
+  to save with. The grant lists are saved as a change to the file, never from memory, and an
+  `index.txt` is a newer Atlas's only by a first line `format N`, not by any line that does not
+  parse, which stopped every sweep after one crash.

@@ -101,17 +101,31 @@ know. There are four kinds and no fifth.
 | **log**: lines appended | a line of a larger number is kept and **counted**: the reader shows "N lines from a newer Atlas" beside what it can read, never a shorter log in silence; an unknown "will do" line of the act log is unsettled, never skipped | kept, lines are not rewritten | `activity.jsonl`, `llm-audit.jsonl`, `map-analysis.jsonl`, `rounds-ledger.jsonl`, the act log's lines |
 | **scratch** | not read by another build | not kept | per operation |
 
-A record that does not parse is set aside beside itself, never deleted on sight; its copy goes
-after 30 days, except a grants copy, which is consent evidence and is kept. Only a file that states a
-larger number is a newer Atlas's: anything else this build cannot read is damage, and a file the
-system did not give, such as one another program holds, is neither and is left alone. So a later
-format of a file that names no format today, the two grant lists and `vault-root`, must be an object
-whose `format` is its number.
+A record that does not parse is set aside beside itself by the save that replaces it, never deleted
+on sight; its copy goes after 30 days, except a grants copy, which is consent evidence and is kept.
+Only a file that states a larger number is a newer Atlas's; anything else that does not parse is
+damage. So a later format of a file that names no format today, the two grant lists and
+`vault-root`, must be an object whose `format` is its number.
+
+**A read that failed is an error, never an absent file.** Another program may hold the file, or a
+disk may be away. Only "not found" is absent. A record of app data is therefore read with
+`read_stored` and saved with `replace_stored` (`confined-files/src/stored_record.rs`): the read
+gives something to save with only for a file that is absent, damaged or this build's own, and the
+save refuses when the file is no longer the one that was read. The undo store's records and index,
+which are appended to and swept, follow the same rule with readers of their own.
+
+`agent-undo/…/content/index.txt` is lines, not JSON, and format 1 names no format. A later format's
+**first line** must be `format <number>`: an index is a newer Atlas's only by that line. Any other
+line that does not parse is one a crash cut short; it is passed over and the sweep goes on.
 
 **A delete the person asks for deletes what it names, whichever build wrote it.** Atlas never drops,
 overwrites or sweeps a newer file on its own. Delete in Settings takes every repository's Improve
 history, Clear takes every saved pull request copy, and Remove from list takes the folder's index,
-undo store and Improve history, a newer Atlas's among them: "deleted" is then true.
+undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
+be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
+looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
+cannot take it out. The undo store of a folder removed during a turn goes when that turn ends,
+however it ends; a crash during the turn leaves it.
 
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.
