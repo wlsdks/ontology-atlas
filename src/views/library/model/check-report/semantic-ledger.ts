@@ -1,4 +1,4 @@
-import { isMapKind, isRetainedAnswerPath, type LintFinding, type LintNodeCandidate } from "@/features/library";
+import { isMapKind, isRetainedAnswerPath, lintLineIsClean, type LintFinding, type LintNodeCandidate } from "@/features/library";
 
 import { FINDING_ORDER } from "./check-report-outline";
 
@@ -37,16 +37,8 @@ export function foldCandidates(
 }
 
 /**
- * Whether the last recorded check reported anything: findings do not survive a reopened app but
- * the counts in the wiki log do, so a non-zero digit in the log line means findings existed.
- */
-export function lastCheckFoundSomething(lastLint: { summary: string } | null): boolean {
-  return !!lastLint && /(?:^|\D)[1-9]\d*/.test(lastLint.summary);
-}
-
-/**
- * What the agent's half says when it lists nothing. Findings a reopened app no longer holds are
- * gone, never clean.
+ * What the agent's half says when it lists nothing. Findings a reopened app no longer holds, and
+ * counts the last check never stated, are gone, never clean.
  */
 export function emptyLedgerLede(
   runPhase: string | undefined,
@@ -55,7 +47,7 @@ export function emptyLedgerLede(
   if (runPhase === "stopped") return "check.stopped";
   if (runPhase === "clean") return "report.clean";
   if (!lastLint) return "report.emptyLede";
-  return lastCheckFoundSomething(lastLint) ? "report.gone" : "report.clean";
+  return lintLineIsClean(lastLint.summary) ? "report.clean" : "report.gone";
 }
 
 /** The log's ISO stamp as a person reads it; the raw stamp when it does not parse. */

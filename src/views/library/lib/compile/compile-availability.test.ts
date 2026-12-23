@@ -18,8 +18,8 @@ import type { LibraryLocalModel } from "../agent/use-library-agent";
 
 type Translator = Parameters<typeof libraryCompileBlockedReason>[1];
 
-/** Returns the key it was asked for, so the test names a decision rather than a sentence. */
-const t = ((key: string) => key) as unknown as Translator;
+/** Returns the key it was asked for and its values, so the test names a decision rather than a sentence. */
+const t = ((key: string, values?: Record<string, string>) => [key, ...Object.values(values ?? {})].join(" ")) as unknown as Translator;
 
 const LOCAL: LibraryLocalModel = {
   model: "llama3.1:8b",
@@ -78,7 +78,7 @@ describe("why Compile cannot run — one answer, in the order a person can act",
         },
         t,
       ),
-    ).toBe("stage.blockedLocalRemote");
+    ).toBe("stage.blockedLocalRemote gpu.example.com");
   });
 
   it("names the formats rather than the route when everything waiting needs a parser", () => {
@@ -92,7 +92,7 @@ describe("why Compile cannot run — one answer, in the order a person can act",
         },
         t,
       ),
-    ).toBe("stage.blockedLocalFormats");
+    ).toContain("stage.blockedLocalFormats llama3.1:8b PDF");
   });
 
   it("still distinguishes a finished folder on the local route", () => {
@@ -104,13 +104,13 @@ describe("why Compile cannot run — one answer, in the order a person can act",
     ).toBe("stage.blockedNothingWaiting");
   });
 
-  it("says no writer is set up when neither route resolved", () => {
-    expect(libraryCompileBlockedReason({ ...READY, route: "unavailable" }, t)).toBe(
+  it("says no writer is set up, not that nothing is waiting, when neither route resolved", () => {
+    expect(libraryCompileBlockedReason({ ...READY, route: "unavailable", needsCompileCount: 0 }, t)).toBe(
       "stage.blockedNoAgent",
     );
   });
 
-  it("sends an empty folder to step one instead of to a missing agent", () => {
+  it("says an empty folder has no source, not that nothing is waiting", () => {
     expect(
       libraryCompileBlockedReason({ ...READY, sourceCount: 0, needsCompileCount: 0 }, t),
     ).toBe("stage.blockedNoSources");
