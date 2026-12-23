@@ -14,11 +14,13 @@ import { useToast } from '@/shared/ui';
 import {
   organizationDocumentSlug,
   organizationDocumentWritten,
+  organizationKeepKey,
   organizationTurnScope,
+  type OrganizationTurnWrite,
+  stopConversationTurn,
   turnToolEvents,
   useOrganizationAgent,
   useOrganizationRequestPress,
-  type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
 import { buildFindFlowRequest, processToFind, sourcesForFlow, stepsInFlow } from '../lib/find-flow-request';
@@ -148,7 +150,7 @@ export function useFindFlow({ rootPath, folder, folderName, locale, reread }: {
     setTurnRootPath(startedIn);
     if (pending && startedIn) changeOwnTurn(() => startedIn);
     const turnId = pending && startedIn
-      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: 'find-flow', request: '', startedAt: Date.now() })
+      ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: 'find-flow', request: '', startedAt: Date.now(), stop: () => stopConversationTurn(organizationKeepKey(startedIn, turnStart.runtimeId)) })
       : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {

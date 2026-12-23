@@ -32,7 +32,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { useChatWidth } from '@/widgets/acp-chat-panel';
+import { stopConversationTurn, unverifiedKeepKey, useChatWidth } from '@/widgets/acp-chat-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
@@ -244,7 +244,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
   const agent = useUnknownsAgent(rootPath);
   useOpenWhereWaiting(agent.runtime ? rootPath : null, DESTINATION_ADDRESS.unverified, () => agent.setOpen(true));
   const chatWidth = useChatWidth();
-  const owner = `unknowns:${rootPath ?? ''}:${agent.runtime?.id ?? ''}`;
+  const owner = unverifiedKeepKey(rootPath ?? '', agent.runtime?.id ?? '');
   // Behind another tab the dock is out of sight: the turn's card takes the notice seat instead.
   useTurnStage(owner, agent.open && !frame.hidden);
   const snapshot = useWorkRunSnapshot();
@@ -322,15 +322,16 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     agent.setOpen(false);
   };
 
-  const beginRun = useCallback((door: UnknownsRequestKind, runtimeId: string) => workRuns.beginTurn({
+  const beginRun = useCallback((door: UnknownsRequestKind | 'typed-unverified', runtimeId: string, request = '') => workRuns.beginTurn({
     folder,
     folderName: vault.handle?.name ?? '',
     owner,
     runtimeId,
     agent: agent.runtime?.label ?? '',
     door,
-    request: '',
+    request,
     startedAt: Date.now(),
+    stop: () => stopConversationTurn(owner),
   }), [agent.runtime?.label, folder, owner, vault.handle?.name]);
 
   // A panel that threw reports nothing more: a turn ends as failed, a request not yet started is given back.
@@ -369,7 +370,10 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const startedIn = start.vaultRoot;
     setTurnRootPath(startedIn);
     setOutcome(null);
-    const turnId = pending && startedIn ? beginRun(pending.kind, start.runtimeId) : null;
+    // Typed words stand for themselves on the card; an answer sent from Needs you has its run from its press.
+    const turnId = !startedIn ? null
+      : pending ? beginRun(pending.kind, start.runtimeId)
+        : workRuns.turnOwnedBy(owner) === null ? beginRun('typed-unverified', start.runtimeId, start.text) : null;
     return async (completion: AcpTurnCompletion) => {
       if (turnId !== null && startedIn) {
         const outcome = brokenDocks.has(owner) ? 'failed' : completion.outcome;

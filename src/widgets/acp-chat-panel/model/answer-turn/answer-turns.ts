@@ -401,7 +401,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       written.delete(key);
       const request = conversationRequests.ask(rootPath, text, keepKey);
       const runId = workRuns.beginTurn({
-        folder: folder.id, folderName: folder.name, owner: keepKey, runtimeId, agent: props.runtimeLabel, door: 'answer', request: '', startedAt,
+        folder: folder.id, folderName: folder.name, owner: keepKey, runtimeId, agent: props.runtimeLabel, door: 'answer', request: '', startedAt, stop: null,
       });
       const turn: Running = {
         key, keepKey, rootPath, text, nonce: request.nonce, runId, before, steps: createStepLog(), sessionId: null,

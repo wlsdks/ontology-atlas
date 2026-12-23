@@ -15,8 +15,8 @@ const RUNTIME = {
 
 export type Row = { slug: string; line: number | null; statement: string; state: string; paths: string[] };
 
-export async function openUnknowns(page: Page, rows: Row[]) {
-  await installDesktopRailRuntime(page, {}, { fast: [RUNTIME], probed: [RUNTIME] });
+/** Answers the folder reader with `rows`, over whichever desktop bridge the page already has. */
+export async function stubUnknownRows(page: Page, rows: Row[]) {
   await page.addInitScript((answer) => {
     const internals = (window as unknown as {
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
@@ -30,6 +30,11 @@ export async function openUnknowns(page: Page, rows: Row[]) {
           ? Promise.resolve({ unread: count(["unread"]), needsRun: count(["needsRun"]), forYou: count(["question", "raised"]), documentsRead: answer.documentsRead, documentsUnreadable: answer.documentsUnreadable })
           : inner(command, args);
   }, { rows, documentsRead: 14, documentsUnreadable: 1 });
+}
+
+export async function openUnknowns(page: Page, rows: Row[]) {
+  await installDesktopRailRuntime(page, {}, { fast: [RUNTIME], probed: [RUNTIME] });
+  await stubUnknownRows(page, rows);
   await mountDesktopVault(page);
   await page.goto("/en/changes/?view=unverified&guides=off");
   await expect(page.getByTestId("unknowns")).toHaveAttribute("data-unknowns-state", "rows", { timeout: 30_000 });

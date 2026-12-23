@@ -46,13 +46,15 @@ import {
   OrganizationAgentDock,
   organizationDocumentSlug,
   organizationDocumentWritten,
+  organizationKeepKey,
   organizationTurnScope,
+  type OrganizationTurnWrite,
+  stopConversationTurn,
   toolPathInFolder,
   turnToolEvents,
   useChatWidth,
   useOrganizationAgent,
   useOrganizationRequestPress,
-  type OrganizationTurnWrite,
 } from '@/widgets/acp-chat-panel';
 
 import { AddByHandLink, holderOf, StartActions, useAddSources, useStartBody, WaitingSourceRows } from '@/widgets/organization-claim';
@@ -418,6 +420,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           door: 'read-sources',
           request: '',
           startedAt: Date.now(),
+          stop: () => stopConversationTurn(organizationKeepKey(startedIn, start.runtimeId)),
         })
       : null;
     const finish = async (completion: AcpTurnCompletion) => {

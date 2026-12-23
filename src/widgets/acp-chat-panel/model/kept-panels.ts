@@ -353,6 +353,12 @@ export function keptAwayRuntimeId(): string | null {
   return panels.find((panel) => !panel.seated)?.props.runtimeId ?? null;
 }
 
+/** Presses the Stop of the turn the conversation runs, on screen or away. */
+export function stopConversationTurn(key: string): void {
+  const panel = panels.find((candidate) => candidate.key === key);
+  if (panel?.busy) panel.stop?.();
+}
+
 /** The tool of a conversation left while its card waited, among those `keyOf` names; its screen opens it again. */
 export function keptWaitingRuntimeId(keyOf: (runtimeId: string) => string): string | null {
   return panels.find((panel) => !panel.seated && panel.busy && panel.waiting && panel.key === keyOf(panel.props.runtimeId))
