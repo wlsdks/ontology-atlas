@@ -520,8 +520,9 @@ Rules that keep the generated files honest:
    the same generated file, and a domain's test rebuilds only its own crate. The repository made 7,694
    commits in the last 30 days (M12); a single generated file would be a queue.
 2. **A normal build links no generator** (core spec 9.2, kept).
-3. **An input refuses fields it does not know.** A test sends each input of the built catalogue a field
-   it does not know and fails when it is taken (SOURCE runtime S23). An input that silently drops a misspelled field makes the
+3. **An input refuses fields it does not know**, at every depth (SOURCE runtime S23). A test reads
+   each type an operation's input is made of, because serde does not pass the attribute to a nested
+   type, and a tagged enum's unit variant takes any field even with it. An input that silently drops a misspelled field makes the
    caller believe a setting took effect when it did not.
 4. **A name is typed in one place.** Section 6, test T2.
 
@@ -550,7 +551,7 @@ to run. Each has a test.
 
 | Command | Writes | Then says |
 |---|---|---|
-| `pnpm operation:new -- --domain=<d> --kind=query\|fetch --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its lines in the domain's `operations.rs` and generator test; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; the two tests; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
+| `pnpm operation:new -- --domain=<d> --kind=query\|fetch --name=<n> --summary='<one sentence>'` (S04) | the operation's file and its test file, whose two stubs fail until written; its lines in the domain's `operations.rs` and generator test; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate. A run that fails puts every file back and says so. An act is refused until S10 brings its door | the fields, the answer, the deadline and the body; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
 | `pnpm agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
 | `pnpm provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | `pnpm playbook:new -- --name=<n>` | one Markdown file from the template | `pnpm playbook:check <file>` names any operation the catalogue does not hold |
@@ -729,7 +730,7 @@ Every one fails with a message of the form "*what is wrong*: *what to do instead
 | **T13** | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge and the turn engine included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
 | **T14** | a playbook names real operations | a shipped playbook names an operation the catalogue does not hold | the name and the nearest three real names |
 | **T15** | scaffolds match the budget | a scaffold's dry run lists more files than Q24 allows | the extra file |
-| **T16** | the handler list only shrinks | a command joins `generate_handler!` outside `app_shell/`, whose commands need the window or the tray | "declare it as an operation: `pnpm operation:new`" |
+| **T16** | the handler list only shrinks | a command joins `generate_handler!`, or one joins `app_shell/`, whose commands need the window or the tray, without a line on its list | "declare it as an operation: `pnpm operation:new`" |
 | **T21** | every act can say whether it happened | an act's test file does not give the door suite its three scripted worlds, or `settled` answers wrongly in one of them, or a crash after one of the door's steps leaves a receipt that is not true, or, after that crash, the second program does not ask about the same request id, or the effect port has been called more than once across both | "fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" |
 
 **Removing an operation.** Delete its file and its line. Then:

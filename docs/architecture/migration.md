@@ -642,4 +642,6 @@ pass the door (S10).
     not 1 line: Q24 is corrected. The lists R1 and R11 compare hold names, in
     `src-tauri/shrinking-lists.toml`, because a count hides one new edge behind one that went. A
     moved command keeps a name with a verb first, on the list `kept_names`. S05e no longer teaches
-    `weakened-checks.mjs` about `#[expect(`: part 3b did.
+    `weakened-checks.mjs` about `#[expect(`: part 3b did. After its review: R2 counts 400 types, not
+    348, found by what crosses to Rust and not by a file's name; the shell commands are named on a
+    list; R11 counts no mutual pairs, because a new edge fails already.

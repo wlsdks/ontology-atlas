@@ -142,7 +142,7 @@ export interface AgentFactsOperations {
 beside the Rust type). Generation from the Rust type is the only form with one author.
 
 **Held by.** T5 (generated files are current; its message is the command that rewrites them).
-Ratchet R2 (348 hand types in bridges, to 0). An architecture test over `src/shared/contract/`:
+Ratchet R2 (400 types written by hand for what crosses, to 0). An architecture test over `src/shared/contract/`:
 "`x.ts` in `src/shared/contract/` has no generated header: this folder is written by the catalogue
 tests; put hand-written code in `src/shared/lib/atlas-client/`".
 

@@ -289,7 +289,7 @@ src-tauri/src/
   transport can reach a domain around the dispatcher.
 
 **The legacy list.** One committed file lists today's 51 modules and their 223 edges. The test fails
-on a new edge or a new mutual pair, and on a listed edge that no longer exists until its line is
+on a new edge, and on a listed edge that no longer exists until its line is
 removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
