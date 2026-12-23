@@ -25,21 +25,29 @@ mod git_read;
 mod known;
 mod lease;
 mod load;
+pub(crate) mod operations;
 mod process_signal;
+pub(crate) mod running;
 mod step_trail;
 mod tracked_files;
 mod worktrees;
 
 use std::collections::{BTreeMap, HashMap};
+use std::convert::Infallible;
 use std::path::PathBuf;
 
+use atlas_contract::{Fetch, Fetches};
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 
 use crate::acp::session::AcpSessions;
+#[cfg(test)]
+pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
 pub(crate) use fingerprint::{common_dir, modified};
 use known::Reading;
+use operations::{WorkStatusAgentSessions, WorkStatusAgentSessionsInput};
+use running::Running;
 use worktrees::WorktreeRow;
 
 #[derive(Debug, Serialize)]
@@ -99,6 +107,17 @@ fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
         .collect()
 }
 
+/// The command of a read, which the catalogue answers first: both give the read's one answer.
+fn fetched<F, R>(app: &AppHandle<R>, input: F::Input) -> F::Output
+where
+    F: Fetch<Failure = Infallible>,
+    R: Runtime,
+    Running: Fetches<F>,
+{
+    let Ok(answer) = crate::blocking::in_place(|| Running::of(app).fetch(input));
+    answer
+}
+
 #[tauri::command(async)]
 pub fn work_status_read(
     sessions: State<'_, AcpSessions>,
@@ -143,33 +162,21 @@ pub fn work_status_fingerprint(
     })
 }
 
-/// What each Claude Code session in the repository's worktrees says of itself (waiting for its
-/// person, working, or done replying) and how the last read of the list went. One
-/// `claude agents --json` every ten seconds, or a second after a Claude Code process appears or
-/// ends, with no network; `None` while one runs or while the person has the read switched off.
-/// `read_serial` is the serial of the answer the page holds, a plain integer and nothing else: an
-/// answer that has not changed since comes without rows. `steps` is true only from Running: with
-/// the steps read on, its rows carry each agent's steps, read every 5 s; any other ask drops them.
 #[tauri::command(async)]
-pub fn work_status_agent_sessions(
-    app: AppHandle,
-    sessions: State<'_, AcpSessions>,
+pub fn work_status_agent_sessions<R: Runtime>(
+    app: AppHandle<R>,
     repository_path: String,
     read_serial: Option<u64>,
     steps: bool,
 ) -> Option<agent_sessions::SessionsRead> {
-    crate::blocking::in_place(|| {
-        let root = granted_root(&repository_path).ok()?;
-        let working_folder = app.path().app_data_dir().ok()?;
-        let acp_pids = acp_pids(&sessions);
-        agent_sessions::sessions_read(
-            &root,
-            agent_processes::agent_processes(&acp_pids).rows(),
-            &working_folder,
+    fetched::<WorkStatusAgentSessions, R>(
+        &app,
+        WorkStatusAgentSessionsInput {
+            repository_path,
             read_serial,
             steps,
-        )
-    })
+        },
+    )
 }
 
 /// The person switched the session-list read on or off. Off holds in Rust, so no ask starts the

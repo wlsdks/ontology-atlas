@@ -478,6 +478,16 @@ pub(crate) fn status_with_no_session() -> ReadStatus {
     }
 }
 
+/// Keeps every later ask of this test process from starting the program.
+#[cfg(test)]
+pub(crate) fn start_no_program() {
+    let mut guard = READER.lock().expect("no test failed holding the reader");
+    let pace = &mut guard.get_or_insert_with(Reader::default).pace;
+    let now = Instant::now();
+    pace.take_turn(now, &[(1, None)]);
+    pace.read_ended(now + Duration::from_secs(3600));
+}
+
 /// The Claude Code programs the process read credits with work, one per pid, in pid order.
 pub(crate) fn claude_sessions(processes: &[AgentProcess]) -> Vec<SeenSession> {
     let mut sessions: Vec<SeenSession> = processes

@@ -1,0 +1,54 @@
+use std::convert::Infallible;
+
+use atlas_contract::{Fetch, Fetches, Operation};
+use serde::Deserialize;
+
+use crate::work_status::agent_sessions::{SessionsRead, sessions_read};
+use crate::work_status::running::Running;
+use crate::work_status::{agent_processes, granted_root};
+
+/// What each Claude Code session in the repository's worktrees says of itself (waiting for its
+/// person, working, or done replying) and how the last read of the list went. One
+/// `claude agents --json` every ten seconds, or a second after a Claude Code process appears or
+/// ends, with no network; `None` while one runs or while the person has the read switched off.
+pub(crate) struct WorkStatusAgentSessions;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkStatusAgentSessionsInput {
+    pub(crate) repository_path: String,
+    /// The serial of the answer the page holds, a plain integer and nothing else: an answer that
+    /// has not changed since comes without rows.
+    pub(crate) read_serial: Option<u64>,
+    /// True only from Running: with the steps read on, the rows carry each agent's steps, read
+    /// every 5 s; any other ask drops them.
+    pub(crate) steps: bool,
+}
+
+impl Operation for WorkStatusAgentSessions {
+    const NAME: &'static str = "work_status_agent_sessions";
+}
+
+impl Fetch for WorkStatusAgentSessions {
+    type Input = WorkStatusAgentSessionsInput;
+    type Output = Option<SessionsRead>;
+    type Failure = Infallible;
+}
+
+impl Fetches<WorkStatusAgentSessions> for Running {
+    fn fetch(
+        &self,
+        input: WorkStatusAgentSessionsInput,
+    ) -> Result<Option<SessionsRead>, Infallible> {
+        let read = || {
+            sessions_read(
+                &granted_root(&input.repository_path).ok()?,
+                agent_processes::agent_processes(&self.agent_pids()).rows(),
+                self.data_folder.as_deref()?,
+                input.read_serial,
+                input.steps,
+            )
+        };
+        Ok(read())
+    }
+}

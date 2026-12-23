@@ -1,11 +1,14 @@
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use act_door::{
     AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
 };
 use serde_json::Value;
-use tauri::Runtime;
 use tauri::ipc::{Invoke, InvokeBody, InvokeResolver, Response};
+use tauri::{AppHandle, Manager, Runtime};
+
+use crate::work_status;
+use crate::work_status::running::Running;
 
 #[cfg(test)]
 mod tests;
@@ -15,26 +18,39 @@ mod tests;
 pub(crate) fn handler<R: Runtime>(
     command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    Arc::new(PageTransport {
-        mint: PageMint::take().expect("the app installs one invoke handler"),
-        catalogue: app_catalogue().expect("every operation has a name of its own"),
-    })
-    .before(command_list)
+    let mint = PageMint::take().expect("the app installs one invoke handler");
+    PageTransport::new(Arc::new(mint), app_catalogue).before(command_list)
 }
 
-/// Every operation the app answers. A name used twice fails here, in a test before any launch.
-fn app_catalogue() -> Result<Catalogue, DuplicateOperation> {
-    CatalogueBuilder::default().build()
+/// Every operation the app answers, each bound to what it reads of `app`. A name used twice fails
+/// here, in a test before any launch.
+fn app_catalogue<R: Runtime>(app: &AppHandle<R>) -> Result<Catalogue, DuplicateOperation> {
+    let mut catalogue = CatalogueBuilder::default();
+    work_status::operations::register(&mut catalogue, &Running::of(app));
+    catalogue.build()
 }
 
-struct PageTransport {
-    mint: PageMint,
-    catalogue: Catalogue,
+type Declares<R> = fn(&AppHandle<R>) -> Result<Catalogue, DuplicateOperation>;
+
+/// The handler is installed before the app and its state exist, so the first call builds the
+/// catalogue: a call carries the app.
+struct PageTransport<R: Runtime> {
+    mint: Arc<PageMint>,
+    declares: Declares<R>,
+    catalogue: OnceLock<Catalogue>,
 }
 
-impl PageTransport {
-    fn before<R: Runtime>(
-        self: Arc<Self>,
+impl<R: Runtime> PageTransport<R> {
+    fn new(mint: Arc<PageMint>, declares: Declares<R>) -> Self {
+        Self {
+            mint,
+            declares,
+            catalogue: OnceLock::new(),
+        }
+    }
+
+    fn before(
+        self,
         command_list: impl Fn(Invoke<R>) -> bool + Send + Sync + 'static,
     ) -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
         move |invoke| match self.dispatch(&invoke) {
@@ -54,13 +70,19 @@ impl PageTransport {
         }
     }
 
-    fn dispatch<R: Runtime>(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
-        let input = match invoke.message.payload() {
+    fn dispatch(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {
+        let message = &invoke.message;
+        let input = match message.payload() {
             InvokeBody::Json(input) => input,
             InvokeBody::Raw(_) => &Value::Null,
         };
+        self.catalogue_of(message.webview_ref().app_handle())
+            .dispatch(&self.mint.caller(), message.command(), input)
+    }
+
+    fn catalogue_of(&self, app: &AppHandle<R>) -> &Catalogue {
         self.catalogue
-            .dispatch(&self.mint.caller(), invoke.message.command(), input)
+            .get_or_init(|| (self.declares)(app).expect("every operation has a name of its own"))
     }
 }
 

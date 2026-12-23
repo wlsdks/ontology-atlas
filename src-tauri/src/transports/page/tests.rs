@@ -1,30 +1,33 @@
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread;
 
-use act_door::{Catalogue, CatalogueBuilder, Failure, PageMint};
+use act_door::{Catalogue, CatalogueBuilder, DuplicateOperation, Failure, PageMint};
 use atlas_contract::{Answers, FailureCode, Fetch, Fetches, Operation, Query};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponseBody};
 use tauri::test::MockRuntime;
-use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{PageTransport, app_catalogue};
+use crate::acp::session::AcpSessions;
 
-/// The process has one page mint, so every test here asks one catalogue.
-static PAGE: LazyLock<Arc<PageTransport>> = LazyLock::new(|| {
+mod running_reads;
+
+/// The process has one page mint, so every transport here shares it.
+static MINT: LazyLock<Arc<PageMint>> =
+    LazyLock::new(|| Arc::new(PageMint::take().expect("no test installs the app's own handler")));
+
+/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
+const IN_BOTH: [&str; 1] = ["work_status_agent_sessions"];
+
+fn shelf_catalogue(_: &AppHandle<MockRuntime>) -> Result<Catalogue, DuplicateOperation> {
     let mut builder = CatalogueBuilder::default();
     builder.query::<ShelfBook>(Shelf);
     builder.query::<NamedTwice>(Shelf);
     builder.fetch::<ReaderThread>(Shelf);
-    Arc::new(PageTransport {
-        mint: PageMint::take().expect("no test installs the app's own handler"),
-        catalogue: builder.build().expect("three names, none twice"),
-    })
-});
-
-/// Names the catalogue and the command list both hold while a family moves. Only ever falls to none.
-const IN_BOTH: [&str; 0] = [];
+    builder.build()
+}
 
 struct Shelf;
 
@@ -154,7 +157,7 @@ impl From<InvokeResponseBody> for Body {
 struct Page {
     window: WebviewWindow<MockRuntime>,
     channel: Arc<Mutex<Vec<(CallbackFn, usize, Body)>>>,
-    _app: tauri::App<MockRuntime>,
+    app: tauri::App<MockRuntime>,
 }
 
 impl Page {
@@ -169,6 +172,7 @@ impl Page {
                 true
             })
             .invoke_handler(handler)
+            .manage(AcpSessions::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
@@ -177,7 +181,7 @@ impl Page {
         Self {
             window,
             channel,
-            _app: app,
+            app,
         }
     }
 
@@ -208,7 +212,8 @@ impl Page {
 }
 
 fn composed() -> Page {
-    Page::answered_by(Arc::clone(&PAGE).before(command_list()))
+    let transport = PageTransport::new(Arc::clone(&MINT), shelf_catalogue);
+    Page::answered_by(transport.before(command_list()))
 }
 
 fn json_text(text: &str) -> Body {
@@ -304,7 +309,7 @@ fn listed_commands() -> Vec<&'static str> {
 fn held_by<'a>(catalogue: &Catalogue, names: &[&'a str]) -> Vec<&'a str> {
     let is_held = |name: &&str| {
         !matches!(
-            catalogue.dispatch(&PAGE.mint.caller(), name, &Value::Null),
+            catalogue.dispatch(&MINT.caller(), name, &Value::Null),
             Err(Failure::UnknownOperation)
         )
     };
@@ -316,14 +321,17 @@ fn the_apps_catalogue_builds_and_shares_no_name_with_the_command_list() {
     let commands = listed_commands();
     assert!(commands.contains(&"read_vault_binary_file"));
     assert!(commands.len() > 250, "only {} read", commands.len());
-    let catalogue = app_catalogue().expect("every operation has a name of its own");
+    let page = composed();
+    let catalogue =
+        app_catalogue(page.app.handle()).expect("every operation has a name of its own");
     assert_eq!(
         held_by(&catalogue, &commands),
         IN_BOTH,
         "one name, two answers: take the command off the list, or name it in IN_BOTH"
     );
+    let shelf = shelf_catalogue(page.app.handle()).expect("three names, none twice");
     assert_eq!(
-        held_by(&PAGE.catalogue, &["named_twice", "no_such_command"]),
+        held_by(&shelf, &["named_twice", "no_such_command"]),
         ["named_twice"]
     );
 }
