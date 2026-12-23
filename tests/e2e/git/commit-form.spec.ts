@@ -171,7 +171,10 @@ test("a commit that ended while the person was elsewhere is told when they retur
   await commit(page).click();
   await page.getByTestId("app-nav-rail-item-map").click();
   await expect(page.getByTestId("git-commit-place")).toHaveCount(0);
-  await page.waitForTimeout(1_000);
+  // The folder holds the commit once Git has answered.
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __repository: { changes: { head: string | null }[] } }).__repository.changes[0]!.head))
+    .toBe(HASH);
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect(page.getByTestId("git-commit-made")).toContainText("Committed 3 files.");
   await expect(title(page)).toHaveValue("");
