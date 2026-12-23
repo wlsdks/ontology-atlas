@@ -34,7 +34,7 @@ pub const PASSES_ON: [&str; 67] = [
     "confined_files::write_plan::apply_all_or_nothing",
     "confined_files::write_plan::apply_with_rollback",
     "ontology_atlas::acp::install::node::download_with_progress",
-    "ontology_atlas::acp::install::setup::commands::AppEffects::download",
+    "ontology_atlas::acp::install::setup::effects::AppEffects::download",
     "ontology_atlas::acp::isolation::link_credentials",
     "ontology_atlas::agent_setup::stable_copy::fill_temp",
     "ontology_atlas::agent_setup::stable_copy::replace",

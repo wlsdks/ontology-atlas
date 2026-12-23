@@ -292,6 +292,13 @@ format_of = "Node.js"
 
 [[file]]
 place = "app-data"
+path = "managed-node/bin/.<program>.installing"
+owner = "ontology_atlas::acp::install::cli"
+written_by = ["AgentPackage::begin"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
 path = "agent-config/claude-acp/settings.json"
 owner = "ontology_atlas::acp::isolation"
 written_by = ["prepare_folder"]
