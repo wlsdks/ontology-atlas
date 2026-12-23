@@ -290,6 +290,26 @@ fn wait_offences(committed: &BTreeSet<String>, now: &BTreeSet<String>) -> Vec<St
     offences
 }
 
+fn spelling_offences(was: &BTreeSet<String>, is: &BTreeSet<String>) -> Vec<String> {
+    let mut offences: Vec<String> = is
+        .difference(was)
+        .map(|name| {
+            format!(
+                "[R-SER-1] `{name}` is new in `spelled_before_the_rules!`: write `#[wire(input)]` or \
+                 `#[wire(output)]` on it instead"
+            )
+        })
+        .collect();
+    let gone: Vec<&str> = was.difference(is).map(String::as_str).collect();
+    if !gone.is_empty() {
+        offences.push(format!(
+            "[R-SER-1] no longer spelled before the rules: {}: run {LOWER}",
+            gone.join(", ")
+        ));
+    }
+    offences
+}
+
 /// Each line of `now` the committed lists lack, and each committed line that is gone.
 pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
     let mut offences: Vec<String> = now
@@ -334,23 +354,10 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
             unused.join(", ")
         ));
     }
-    let (was, is) = (
+    offences.extend(spelling_offences(
         &committed.spelled_before_the_rules,
         &now.spelled_before_the_rules,
-    );
-    offences.extend(is.difference(was).map(|name| {
-        format!(
-            "[R-SER-1] `{name}` is new in `spelled_before_the_rules!`: write `#[wire(input)]` or \
-             `#[wire(output)]` on it instead"
-        )
-    }));
-    let spelled: Vec<&str> = was.difference(is).map(String::as_str).collect();
-    if !spelled.is_empty() {
-        offences.push(format!(
-            "[R-SER-1] no longer spelled before the rules: {}: run {LOWER}",
-            spelled.join(", ")
-        ));
-    }
+    ));
     offences.extend(now.modules.difference(&committed.modules).map(|name| {
         format!(
             "[T20] `{name}` is a new module of the app crate: a new domain starts as a crate: \
