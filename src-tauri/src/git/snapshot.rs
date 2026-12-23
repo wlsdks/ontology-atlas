@@ -133,7 +133,7 @@ fn send_commit(repo_root: &Path, head: &str, remote: &str, target: &str) -> Resu
     }
     let url = urls.stdout.trim_end_matches(['\r', '\n']);
     if receiving_folder::came_along(repo_root, url) {
-        return Err(coded("push-into-this-folder", url));
+        return Err(coded("push-into-this-folder", ""));
     }
     let mirror = format!("remote.{remote}.mirror=false");
     let refspec = format!("{head}:{target}");

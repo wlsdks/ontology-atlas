@@ -5,7 +5,8 @@ use crate::coded_error::coded;
 mod tests;
 
 /// A code the screen localizes through `failures`, plus git's own first line
-/// as detail, because only git knows what went wrong (see `coded_error.rs`).
+/// as detail, because only git knows what went wrong (see `coded_error.rs`). The line never holds the
+/// remote's address, which may hold a password.
 pub(super) struct GitErrorInfo {
     /// Also the prefix of the `Err(String)` payload.
     code: &'static str,
@@ -23,7 +24,7 @@ pub(super) struct GitErrorInfo {
 /// (`runner::untranslated`).
 pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     let text = raw.to_lowercase();
-    let first_line = first_nonempty_line(raw);
+    let first_line = first_line_without_address(raw);
 
     // `ssh` lists the ways it tried, `(publickey)`, and Git then adds that it could not read from the
     // remote. The remote was reached and refused the key. First, because an agent that does not use a
@@ -42,7 +43,8 @@ pub(super) fn classify_git_error(raw: &str, operation: &str) -> GitErrorInfo {
     {
         return GitErrorInfo {
             code: "push-non-fast-forward",
-            note: first_line,
+            // The code says all of it, and Git's lines after it are advice for a terminal.
+            note: None,
             guidance: Some("git pull".into()),
         };
     }
@@ -171,4 +173,51 @@ pub(super) fn first_nonempty_line(text: &str) -> Option<String> {
         .map(str::trim)
         .find(|l| !l.is_empty())
         .map(ToString::to_string)
+}
+
+/// The first line that says more than where Git was sending or reading, with `…` for each address.
+fn first_line_without_address(raw: &str) -> Option<String> {
+    let is_heading = |line: &&str| line.starts_with("To ") || line.starts_with("From ");
+    let mut lines = raw.lines().map(str::trim).filter(|line| !line.is_empty());
+    lines.find(|line| !is_heading(line)).map(without_addresses)
+}
+
+/// Git writes an address in quotes, where a folder's name may hold spaces, and `ssh` writes
+/// `<user>@<host>:` bare.
+fn without_addresses(line: &str) -> String {
+    let mut told = String::new();
+    let mut rest = line;
+    while let Some((before, quoted, after)) = next_quoted(rest) {
+        told.push_str(before);
+        told.push_str(if is_address(quoted) {
+            "'…'"
+        } else {
+            &rest[before.len()..rest.len() - after.len()]
+        });
+        rest = after;
+    }
+    told.push_str(rest);
+    let words = told.split(' ').map(|word| {
+        if word.contains("://") || word.contains('@') {
+            "…"
+        } else {
+            word
+        }
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// The next `'…'` of `text` with what stands before and after it. An apostrophe in a word opens none,
+/// and one in an address closes none.
+fn next_quoted(text: &str) -> Option<(&str, &str, &str)> {
+    let is_in_word = |next: Option<char>| next.is_some_and(char::is_alphanumeric);
+    let mut marks = text.match_indices('\'').map(|(at, _)| at);
+    let open = marks.find(|at| !is_in_word(text[..*at].chars().next_back()))?;
+    let close = marks.find(|at| !is_in_word(text[at + 1..].chars().next()))?;
+    Some((&text[..open], &text[open + 1..close], &text[close + 1..]))
+}
+
+fn is_address(quoted: &str) -> bool {
+    let is_place = quoted.contains(['/', '\\', '@']) || quoted.ends_with(".git");
+    is_place && !quoted.starts_with("refs/")
 }

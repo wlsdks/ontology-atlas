@@ -42,6 +42,30 @@ fn what_no_commit_holds_does_not_stop_a_push_and_stays_as_it_is() {
     assert!(state() == before, "a push changed the work under way");
 }
 
+/// The address of a remote may hold a password, so no answer of a push repeats it.
+#[test]
+fn a_refused_push_does_not_say_the_address() {
+    let scratch = Scratch::new("push-says-no-address");
+    scratch.add_origin();
+    scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    scratch.commit("two.md", "theirs");
+    scratch.git(&["push", "-q"]);
+    scratch.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    scratch.commit("two.md", "ours");
+    let told = |wanted: &str| {
+        let answer = push(&scratch, false).unwrap();
+        assert!(!answer.pushed);
+        let told = answer.message.unwrap();
+        assert!(told.starts_with(wanted), "{told}");
+        assert!(!told.contains("origin.git"), "{told}");
+        told
+    };
+    assert_eq!(told("push-non-fast-forward"), "push-non-fast-forward");
+
+    fs::remove_dir_all(scratch.git(&["config", "remote.origin.url"])).unwrap();
+    told("remote-unreachable");
+}
+
 /// Atlas starts no hook in a push, so what a repository would check there is not checked.
 #[cfg(unix)]
 #[test]
@@ -636,7 +660,7 @@ fn a_push_starts_no_hook_of_a_folder_that_came_with_the_repository() {
         let refused = push(&scratch, true);
         assert!(!mark.exists(), "{address}: a hook ran");
         let refused = refused.unwrap_err();
-        assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+        assert_eq!(refused, "push-into-this-folder");
     }
     // Named in full, a folder elsewhere is the person's own.
     scratch.git(&["config", "remote.origin.url", &beside.to_string_lossy()]);
@@ -657,7 +681,7 @@ fn a_push_from_a_linked_worktree_does_not_go_into_the_repository_either() {
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let vault = linked.to_string_lossy().into_owned();
     let refused = git_push_only(vault, "other".into(), head, None, true).unwrap_err();
-    assert!(refused.starts_with("push-into-this-folder: "), "{refused}");
+    assert_eq!(refused, "push-into-this-folder");
 }
 
 #[test]

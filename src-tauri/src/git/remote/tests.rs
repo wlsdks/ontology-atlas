@@ -519,7 +519,7 @@ fn a_refused_ssh_key_reads_as_a_refused_sign_in() {
 
     let refused = "git@git.example.invalid: Permission denied (publickey).";
     for error in ssh_says(refused) {
-        assert_eq!(error, format!("remote-auth: {refused}"));
+        assert_eq!(error, "remote-auth: … Permission denied (publickey).");
     }
     // Not a sign-in: nothing answered at that address, or nothing is kept there.
     for line in [

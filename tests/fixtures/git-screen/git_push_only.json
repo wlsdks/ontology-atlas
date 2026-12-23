@@ -42,7 +42,7 @@
   {
     "answer": {
       "guidance": "git pull",
-      "message": "push-non-fast-forward: To /work/origin.git",
+      "message": "push-non-fast-forward",
       "pushed": false,
       "upstreamSet": false
     },
@@ -61,7 +61,7 @@
       "expectedUpstream": "origin/main",
       "setUpstream": false
     },
-    "error": "push-into-this-folder: ./remote.git",
+    "error": "push-into-this-folder",
     "state": "the remote is a folder of the repository"
   },
   {

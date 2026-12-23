@@ -99,3 +99,54 @@ fn the_class_order_is_pinned() {
         assert_eq!(classify_git_error(text, operation).code, code, "{text}");
     }
 }
+
+/// Git prints the address of the remote on many lines, and one may hold a password.
+#[test]
+fn no_word_of_git_names_the_address_of_the_remote() {
+    let cases = [
+        (
+            "To https://ann:tok3n@host.example/shop.git\n ! [rejected] main -> main (fetch first)",
+            "push",
+            "push-non-fast-forward",
+        ),
+        (
+            "To https://ann:tok3n@host.example/shop.git\n ! [remote rejected] main -> main (pre-receive hook declined)",
+            "push",
+            "pre-commit-hook: ! [remote rejected] main -> main (pre-receive hook declined)",
+        ),
+        (
+            "fatal: unable to access 'https://ann:tok3n@host.example/shop.git/': Could not resolve host: host.example",
+            "push",
+            "git-command-failed: git push: fatal: unable to access '…': Could not resolve host: host.example",
+        ),
+        (
+            "fatal: Authentication failed for 'https://ann:to'k3n@host.example/shop.git/'",
+            "push",
+            "remote-auth: fatal: Authentication failed for '…'",
+        ),
+        (
+            "fatal: '/work/a b/shop.git' does not appear to be a git repository",
+            "push",
+            "remote-unreachable: fatal: '…' does not appear to be a git repository",
+        ),
+        (
+            "tok3n@host.example: Permission denied (publickey).",
+            "push",
+            "remote-auth: … Permission denied (publickey).",
+        ),
+        (
+            "error: failed to push some refs to '../shop.git'",
+            "push",
+            "git-command-failed: git push: error: failed to push some refs to '…'",
+        ),
+        (
+            "From https://ann:tok3n@host.example/shop\nfatal: couldn't find remote ref 'refs/heads/main'",
+            "fetch",
+            "no-upstream: fatal: couldn't find remote ref 'refs/heads/main'",
+        ),
+    ];
+    for (raw, operation, told) in cases {
+        let info = classify_git_error(raw, operation);
+        assert_eq!(classified_error_string(&info), told, "{raw}");
+    }
+}
