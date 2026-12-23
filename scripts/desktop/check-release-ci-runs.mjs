@@ -95,7 +95,7 @@ async function main() {
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, event: workflow.events.size === 1 ? [...workflow.events][0] : "", fields, fail }),
         workflow,
       }),
     })),

@@ -21,8 +21,15 @@ name: Windows x64 Beta Check
 # Each run tests and lints only the crates its change can affect (the `plan` job,
 # `scripts/ci/rust-impact.mjs`); a change of version fields alone, as a release bump is, runs no Rust
 # job. A push to `main` reuses the verdict of an earlier run (the train's or the pull request's) that
-# passed every job its own plan would run on the same tree. A manual run selects every crate, reuses
-# only a run that did too; there is no schedule, since a release asks for a manual run here.
+# passed every job its own plan would run on the same tree. A manual run selects every crate and
+# reuses only a run that did too; a release asks for one.
+#
+# **The macOS jobs run hourly on `main`, not on every pull request (2026-12-24).** Of 118 pull-request
+# runs with macOS jobs from 2026-12-20 to 23, GitHub gave no macOS runner to 48; the green ones took
+# 58 minutes at the 90th percentile against 15 without macOS, and one failure in the 118 was macOS's
+# alone. A pull request or push runs them when it changes a file only macOS compiles or reads, the
+# toolchain or this workflow (`MACOS_INPUTS` in `rust-impact.mjs`, `rust-macos-files.mjs`). The schedule tests and lints every crate on macOS
+# and nothing on the other systems, and reuses an earlier scheduled run of the same tree.
 # `release-macos.yml` reads this workflow's verdict on the tag's Git tree instead of testing again.
 #
 # Draft and merge group (2026-09-12). A draft pull request runs nothing here either: `pnpm pr:land`
@@ -53,6 +60,8 @@ on:
       - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
+      - "scripts/ci/rust-macos-files.mjs"
+      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -106,6 +115,8 @@ on:
       - "scripts/packaging/verify-mcp-binary.mjs"
       - "scripts/ci/rust-impact.mjs"
       - "scripts/ci/rust-impact.test.mjs"
+      - "scripts/ci/rust-macos-files.mjs"
+      - "scripts/ci/rust-macos-files.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
       - "scripts/mcp/server-build/**"
@@ -142,6 +153,9 @@ on:
       - "templates/**"
       - "tests/e2e/organization/fixture-map.json"
       - "tests/fixtures/**"
+  # GitHub starts a schedule best-effort; `pnpm pr:land` says so when none finished for six hours.
+  schedule:
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -150,10 +164,12 @@ permissions:
 # Each push to main keeps a group of its own, so the next merge never cancels the run that saves
 # main's Rust caches (run 48770872567 was cancelled by the push after it), and a push never cancels
 # a manual run on main (the scheduled run 48753989708 was cancelled by a push); pull requests and
-# manual runs still cancel their superseded runs.
+# manual runs still cancel their superseded runs. A running hourly run is never cancelled: when runners
+# are slow, each hour would cancel the last and main would get no macOS verdict. One still waiting
+# gives way to the next.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && format('push-{0}', github.run_id) || github.event_name == 'schedule' && 'hourly' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -240,6 +256,7 @@ jobs:
       crates: ${{ steps.impact.outputs.crates }}
       portable: ${{ steps.impact.outputs.portable }}
       platform: ${{ steps.impact.outputs.platform }}
+      macos: ${{ steps.impact.outputs.macos }}
       installed: ${{ steps.impact.outputs.installed }}
       windows: ${{ steps.impact.outputs.windows }}
       windowsLint: ${{ steps.impact.outputs.windowsLint }}
@@ -267,7 +284,7 @@ jobs:
       - name: Check which crates are portable and which a change selects
         env:
           RUSTUP_TOOLCHAIN: stable
-        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs
+        run: node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs
 
       - name: Plan which Rust crates to check
         id: impact
@@ -331,7 +348,8 @@ jobs:
   # job idle, used to skip that job, so nothing saved: on 2026-12-12 these jobs' newest entries held
   # the lock hash of 2026-12-11 07:30 while main's had moved twice, and pull requests restored them
   # by partial match (run 48881490403: Windows 13 min, macOS tests 8 min). So on every push each job
-  # below starts even when its plan output (`PLANNED`) is false. It then asks the cache service
+  # below but the macOS ones, whose hourly run saves theirs, starts even when its plan output
+  # (`PLANNED`) is false. It then asks the cache service
   # whether main holds its exact key (the lookup step downloads nothing) and stops there when it
   # does; when it does not, it restores the nearest entry, compiles what the job compiles without
   # running a test, and saves under the key. The steps before the lookup are the job's own, so the
@@ -757,12 +775,10 @@ jobs:
   lint-rust-macos:
     name: Lint Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.lint == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 300s (estimated: clippy took 1m48s after the release sidecar)
     timeout-minutes: 7
-    env:
-      PLANNED: ${{ needs.plan.outputs.lint }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -780,18 +796,7 @@ jobs:
           toolchain: 1.100.1
           components: clippy
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -801,30 +806,23 @@ jobs:
       # Tauri's build script requires the `externalBin` file to exist; clippy never runs it, so an
       # empty stand-in saves building the MCP program, as the Windows lint job does.
       - name: Place a stand-in MCP sidecar for cargo
-        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
+        if: needs.plan.outputs.app == 'true'
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Lint Rust with clippy
-        if: env.PLANNED == 'true' && (needs.plan.outputs.full == 'true')
+        if: needs.plan.outputs.full == 'true'
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets -- -D warnings
 
       - name: Lint the selected Rust crates with clippy
-        if: env.PLANNED == 'true' && (needs.plan.outputs.full != 'true')
+        if: needs.plan.outputs.full != 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=all) --all-targets -- -D warnings
 
-      # Not planned on this push, and main lacks this job's exact key: build what clippy builds.
-      - name: Refresh main's Rust cache with the macOS lint build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
-          cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets
-
   test-rust-macos:
     name: Test Rust on macOS
     needs: plan
-    if: ${{ needs.plan.outputs.platform == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.macos == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) }}
     runs-on: macos-15
     # budget: 600s (measured on main 2026-11-30: the job took 10m03s, the test build 4m33s and the
     # platform crates 3m35s; a slow macOS runner ran every crate 1.5 to 2.5 times slower and ran out
@@ -832,8 +830,6 @@ jobs:
     # 2,586: on 2026-12-22 a 15-minute limit cut one off twice, none failed, with 38 tests and
     # then 1 still to run (build 3m28s to 4m10s, tests about 10 minutes).
     timeout-minutes: 25
-    env:
-      PLANNED: ${{ needs.plan.outputs.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -850,18 +846,7 @@ jobs:
         with:
           toolchain: 1.100.1
 
-      # On a push that does not plan this job, only a missing exact key on main lets it go on.
-      - name: Look up this job's Rust cache on main
-        id: rust-cache-lookup
-        if: env.PLANNED != 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: src-tauri
-          lookup-only: true
-          save-if: false
-
       - name: Cache Rust build
-        if: env.PLANNED == 'true' || steps.rust-cache-lookup.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
@@ -871,22 +856,13 @@ jobs:
       # Tauri's build script requires the `externalBin` file to exist; no test starts it (the MCP
       # tests start the binary Cargo builds for them), so an empty stand-in replaces the program.
       - name: Place a stand-in MCP sidecar for cargo
-        if: env.PLANNED == 'true' && (needs.plan.outputs.app == 'true')
+        if: needs.plan.outputs.app == 'true'
         run: mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
 
       - name: Install cargo-nextest
-        if: env.PLANNED == 'true'
         uses: ./.github/actions/install-cargo-nextest
 
       - name: Rust tests of the app and platform crates on macOS
-        if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
-
-      # Not planned on this push, and main lacks this job's exact key: build what the tests build.
-      - name: Refresh main's Rust cache with the macOS test build
-        if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p src-tauri/binaries && touch src-tauri/binaries/ontology-atlas-mcp-aarch64-apple-darwin
-          cargo test --manifest-path src-tauri/Cargo.toml --locked --no-run $(node scripts/ci/rust-test-crates.mjs --set=platform)

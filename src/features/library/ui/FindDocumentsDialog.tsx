@@ -65,9 +65,10 @@ export function FindDocumentsDialog({
   }
 
   const candidates = useMemo(() => outcome?.candidates ?? [], [outcome]);
-  const needle = query.trim().toLowerCase();
+  // macOS hands over Hangul file names decomposed; a person types them composed.
+  const needle = query.trim().normalize('NFC').toLowerCase();
   const visible = useMemo(() => candidates.filter((candidate) =>
-    `${candidate.name}\n${candidate.relativePath}`.toLowerCase().includes(needle),
+    `${candidate.name}\n${candidate.relativePath}`.normalize('NFC').toLowerCase().includes(needle),
   ), [candidates, needle]);
   const byRoot = useMemo(() => {
     const groups = new Map<string, SourceCandidate[]>();
@@ -123,7 +124,7 @@ export function FindDocumentsDialog({
             ref={queryRef}
             type="search"
             label={t('searchLabel')}
-            hint={t('searchHint')}
+            hint={query.trim() ? t('searchHint') : undefined}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             disabled={busy}

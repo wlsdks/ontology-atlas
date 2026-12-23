@@ -6,7 +6,9 @@
  * contains `main` (as `pnpm pr:land` makes it) tests that tree.
  *
  *   node scripts/desktop/find-passing-run-of-tree.mjs --workflow=<file> --tree=<sha> [--repo=owner/name]
- *     [--exclude-run=<id>] [--exempt-job=<name>]...
+ *     [--exclude-run=<id>]  [--exempt-job=<name>]... [--event=<name>]
+ *
+ * `--event` counts only runs that event started.
  *
  * Prints `run=<id>`, or `run=` when no such run exists or GitHub cannot be read, which makes the
  * caller run its jobs; it appends the same line to `$GITHUB_OUTPUT` when that is set.
@@ -58,7 +60,7 @@ export function passingRunOfTree({ runs, tree, treeOf, jobsOf, exemptJobs = [], 
 }
 
 function parseArgs(argv) {
-  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], dispatchTitle: null };
+  const options = { repo: DEFAULT_REPO, workflow: "", tree: "", excludeRun: "", exemptJobs: [], dispatchTitle: null, event: "" };
   for (const arg of argv) {
     if (arg.startsWith("--repo=")) options.repo = arg.slice("--repo=".length);
     else if (arg.startsWith("--workflow=")) options.workflow = arg.slice("--workflow=".length);
@@ -66,6 +68,7 @@ function parseArgs(argv) {
     else if (arg.startsWith("--exclude-run=")) options.excludeRun = arg.slice("--exclude-run=".length);
     else if (arg.startsWith("--exempt-job=")) options.exemptJobs.push(arg.slice("--exempt-job=".length));
     else if (arg.startsWith("--dispatch-title=")) options.dispatchTitle = arg.slice("--dispatch-title=".length);
+    else if (arg.startsWith("--event=")) options.event = arg.slice("--event=".length);
     else throw new Error(`unknown argument: ${arg}`);
   }
   if (!/^[^/\s]+\/[^/\s]+$/.test(options.repo)) throw new Error("--repo must use owner/name format.");
@@ -93,6 +96,7 @@ function main() {
   try {
     const runs = JSON.parse(
       gh(["run", "list", "--repo", options.repo, "--workflow", options.workflow, "--status", "success",
+        ...(options.event ? ["--event", options.event] : []),
         "--limit", String(RUN_LIMIT), "--json", "databaseId,headSha,event,displayTitle"]),
     ).filter((run) => String(run.databaseId) !== options.excludeRun);
     const trees = new Map();
