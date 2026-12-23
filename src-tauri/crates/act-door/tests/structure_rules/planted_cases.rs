@@ -314,47 +314,113 @@ fn a_name_may_hold_a_number_and_ends_like_no_test_file() {
     only(&named("FailingTests", "failing_tests"), "[T4]");
 }
 
+/// The shelf's book with `type Input = A;` and what its file writes of `A`.
+fn asking(types: &str) -> String {
+    let book = GOOD.replace("for ShelfBook {}", "for ShelfBook { type Input = A; }");
+    format!("{book}{types}")
+}
+
+const CLOSED: &str =
+    "#[derive(Deserialize)] #[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
+
 #[test]
 fn an_input_refuses_what_it_does_not_know_at_every_depth() {
-    let with = |types: &str| found(LISTED, &format!("{GOOD}{types}"), &[]);
-    let closed = "#[derive(Deserialize)] #[serde(rename_all = \"camelCase\", deny_unknown_fields)]";
+    let with = |types: &str| found(LISTED, &asking(types), &[]);
     for fine in [
         "struct A { row: u32 }",
+        "struct A {}",
         "#[serde(tag = \"kind\")] enum A { All {}, One { row: u32 }, Held(Row) }",
     ] {
-        assert_eq!(with(&format!("{closed} {fine}")), Vec::<String>::new());
+        assert_eq!(with(&format!("{CLOSED} {fine}")), Vec::<String>::new());
     }
     for nothing_to_refuse in [
         "#[derive(Deserialize)] struct A(u32);",
         "#[derive(Deserialize)] enum A { All, One }",
-        "#[derive(Serialize)] struct A { row: u32 }",
-        "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
     ] {
         assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
     }
     for open in [
         "#[derive(Deserialize)] struct A { row: u32 }",
+        "#[derive(Deserialize)] struct A {}",
         "#[derive(serde::Deserialize)] #[serde(rename_all = \"camelCase\")] enum A { One { row: u32 } }",
     ] {
         only(&with(open), "[T6] `A`");
     }
     // serde takes any field beside the tag of a variant that has none of its own.
-    let bare = format!("{closed} #[serde(tag = \"kind\")] enum A {{ All, One {{ row: u32 }} }}");
+    let bare = format!("{CLOSED} #[serde(tag = \"kind\")] enum A {{ All, One {{ row: u32 }} }}");
     only(&with(&bare), "[T6] `A::All`");
 
-    let nested = format!("{closed} struct A {{ rows: Vec<Option<Row>> }}");
+    let nested = asking(&format!("{CLOSED} struct A {{ rows: Vec<Option<Row>> }}"));
     let row = "#[derive(Deserialize)] struct Row { at: u32 }";
-    let elsewhere = |path: &str| found(LISTED, &format!("{GOOD}{nested}"), &[(path, row)]);
-    only(&elsewhere("ontology_atlas::desk"), "[T6] `Row`");
-    assert!(elsewhere("another_crate::desk").is_empty());
+    for (line, place) in [
+        ("use crate::desk::Row;", "ontology_atlas::desk"),
+        ("use another_crate::desk::Row;", "another_crate::desk"),
+    ] {
+        let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
+        only(&offences, "[T6] `Row`");
+    }
+}
+
+#[test]
+fn an_input_is_judged_wherever_it_is_written() {
+    let open = "#[derive(Deserialize)] pub struct A { row: u32 }";
+    let brought =
+        |line: &str, more: &[(&str, &str)]| found(LISTED, &format!("{line}{}", asking("")), more);
+    let desk = ("ontology_atlas::desk", open);
+    only(
+        &brought("use crate::desk::A;", &[desk]),
+        "[T6] `A` of `ontology_atlas::desk`",
+    );
+    let passed_on = [("ontology_atlas::hall", "pub use crate::desk::A;"), desk];
+    only(
+        &brought("use crate::hall::A;", &passed_on),
+        "[T6] `A` of `ontology_atlas::desk`",
+    );
+    let elsewhere = [("another_crate::desk", open)];
+    only(
+        &brought("use another_crate::desk::A;", &elsewhere),
+        "[T6] `A` of `another_crate::desk`",
+    );
+}
+
+#[test]
+fn an_input_this_test_cannot_read_is_refused() {
+    let unread = "[T6] the input of `ShelfBook` is `A`, which this test cannot read";
+    for types in [
+        "use outside::A;",
+        "struct A; impl<'de> Deserialize<'de> for A {}",
+        "#[derive(Serialize)] struct A { row: u32 }",
+        "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
+    ] {
+        only(&found(LISTED, &asking(types), &[]), unread);
+    }
+}
+
+#[test]
+fn a_type_no_operation_takes_is_left_as_it_is() {
+    let input = asking(&format!(
+        "{CLOSED} struct A {{ rows: Vec<Row> }} {CLOSED} struct Row {{ at: u32 }}"
+    ));
+    let manifest = "#[derive(Deserialize)] struct PackageJson { name: String }";
+    let fine = Vec::<String>::new();
+    assert_eq!(found(LISTED, &format!("{input}{manifest}"), &[]), fine);
+}
+
+#[test]
+fn a_type_with_the_name_of_an_inputs_part_is_left_as_it_is() {
+    let input = asking(&format!(
+        "{CLOSED} struct A {{ rows: Vec<Row> }} {CLOSED} struct Row {{ at: u32 }}"
+    ));
+    let fine = Vec::<String>::new();
+    let of_the_same_name = "#[derive(Deserialize)] struct Row { name: String }";
+    let more = [("ontology_atlas::desk", of_the_same_name)];
+    assert_eq!(found(LISTED, &input, &more), fine);
 }
 
 #[test]
 fn an_input_has_no_field_that_says_who_calls() {
     for field in ["caller: u32", "#[serde(rename = \"caller\")] by: u32"] {
-        let input = format!(
-            "{GOOD}#[derive(Deserialize)] #[serde(deny_unknown_fields)] struct A {{ {field} }}"
-        );
+        let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
         only(&found(LISTED, &input, &[]), "[I3] `A`");
     }
 }

@@ -19,6 +19,8 @@
 mod app_crate;
 #[path = "structure_rules/inputs.rs"]
 mod inputs;
+#[path = "app_files_inventory/names_in_use.rs"]
+mod names_in_use;
 #[path = "structure_rules/operations.rs"]
 mod operations;
 #[path = "structure_rules/planted_cases.rs"]

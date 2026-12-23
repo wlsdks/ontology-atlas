@@ -1,16 +1,20 @@
-//! What an operation takes: T6 and I3 of every type under an `operations/` folder that is read from
-//! what a caller sent, and of the types of the same crate those are made of.
+//! What an operation takes: T6 and I3 of the type it declares as `type Input`, wherever that is
+//! written, and of the types that one is made of.
 //!
-//! A type is found by its name, so two of one name in one crate are both judged. A type of another
-//! crate and a hand-written `impl Deserialize` are not.
+//! An input this test cannot read is refused. A type further down is passed over when it reads itself
+//! (`impl Deserialize`), is behind an alias or belongs to a crate that is not ours.
+//!
+//! When S28a brings `#[wire(input)]`, which means both read and closed, this test must take it for
+//! `Deserialize` with `deny_unknown_fields`, with a planted case.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 use quote::ToTokens;
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
-use syn::{Attribute, Field, Fields, Item, Meta, Token};
+use syn::{Attribute, Field, Fields, ImplItem, Item, Meta, Token, Type};
 
+use crate::names_in_use::{Names, last_part};
 use crate::shipped_source::Module;
 
 struct Input<'a> {
@@ -26,49 +30,116 @@ enum Shape<'a> {
 }
 
 pub fn offences(modules: &[Module]) -> Vec<String> {
-    let inputs: Vec<Input> = modules.iter().flat_map(inputs_of).collect();
-    let mut by_name: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
-    for (at, input) in inputs.iter().enumerate() {
-        let key = (crate_of(input.module), input.name.as_str());
-        by_name.entry(key).or_default().push(at);
-    }
-    let mut waiting: Vec<usize> = (0..inputs.len())
-        .filter(|at| {
-            inputs[*at]
-                .module
-                .split("::")
-                .any(|part| part == "operations")
-        })
-        .collect();
-    let mut judged = BTreeSet::new();
+    let source = Source::of(modules);
     let mut offences = Vec::new();
-    while let Some(at) = waiting.pop() {
-        if !judged.insert(at) {
+    let mut waiting = Vec::new();
+    for module in modules {
+        for (operation, asked) in asked_in(module) {
+            match source.type_named(&module.path, &asked) {
+                Some(input) => waiting.push(input),
+                None => offences.push(format!(
+                    "[T6] the input of `{operation}` is `{}`, which this test cannot read: derive \
+                     `Deserialize` on a type of ours",
+                    asked.join("::")
+                )),
+            }
+        }
+    }
+    let mut judged = BTreeSet::new();
+    while let Some(input) = waiting.pop() {
+        if !judged.insert((input.module, &input.name)) {
             continue;
         }
-        let input = &inputs[at];
         offences.extend(input.offences());
-        let mut named = Named(BTreeSet::new());
-        input.fields().for_each(|field| named.visit_type(&field.ty));
-        for name in &named.0 {
-            let found = by_name.get(&(crate_of(input.module), name.as_str()));
-            waiting.extend(found.into_iter().flatten());
-        }
+        let mut paths = Paths(Vec::new());
+        input.fields().for_each(|field| paths.visit_type(&field.ty));
+        let parts = paths.0.iter();
+        waiting.extend(parts.filter_map(|path| source.type_named(input.module, path)));
     }
     offences.sort();
     offences
 }
 
-fn crate_of(module: &str) -> &str {
-    module.split("::").next().unwrap_or(module)
+/// The types that are read, by their whole path, and what each module's names lead to.
+struct Source<'a> {
+    inputs: BTreeMap<String, Input<'a>>,
+    names: BTreeMap<&'a str, Names>,
 }
 
-struct Named(BTreeSet<String>);
+impl<'a> Source<'a> {
+    fn of(modules: &'a [Module]) -> Self {
+        let known = modules.iter().map(|module| module.path.as_str()).collect();
+        let inputs = modules.iter().flat_map(inputs_of);
+        Self {
+            inputs: inputs
+                .map(|input| (format!("{}::{}", input.module, input.name), input))
+                .collect(),
+            names: modules
+                .iter()
+                .map(|module| (module.path.as_str(), Names::of(module, &known)))
+                .collect(),
+        }
+    }
 
-impl<'ast> Visit<'ast> for Named {
-    fn visit_path_segment(&mut self, part: &'ast syn::PathSegment) {
-        self.0.insert(part.ident.to_string());
-        visit::visit_path_segment(self, part);
+    /// The type `path` leads to from `module`, through the modules that pass it on.
+    fn type_named(&self, module: &str, path: &[String]) -> Option<&Input<'a>> {
+        let mut waiting = self.names.get(module)?.meanings(path);
+        let mut seen = BTreeSet::new();
+        while let Some(full) = waiting.pop() {
+            if let Some(input) = self.inputs.get(&full) {
+                return Some(input);
+            }
+            if let Some((above, _)) = full.rsplit_once("::")
+                && let Some(names) = self.names.get(above)
+            {
+                let passed_on = names.meanings(&[last_part(&full).to_string()]);
+                if seen.insert(full) {
+                    waiting.extend(passed_on);
+                }
+            }
+        }
+        None
+    }
+}
+
+/// Each operation of `module`, with the path of what it declares as its `Input`.
+fn asked_in(module: &Module) -> Vec<(String, Vec<String>)> {
+    let mut asked = Vec::new();
+    for item in &module.items {
+        let Item::Impl(block) = item else { continue };
+        let of_a_read = block
+            .trait_
+            .as_ref()
+            .and_then(|(_, of, _)| of.segments.last());
+        if !of_a_read.is_some_and(|name| name.ident == "Query" || name.ident == "Fetch") {
+            continue;
+        }
+        let operation = block.self_ty.to_token_stream().to_string();
+        asked.extend(block.items.iter().filter_map(|part| match part {
+            ImplItem::Type(one) if one.ident == "Input" => {
+                let input = match &one.ty {
+                    Type::Path(of) => parts_of(&of.path),
+                    other => vec![other.to_token_stream().to_string()],
+                };
+                Some((operation.clone(), input))
+            }
+            _ => None,
+        }));
+    }
+    asked
+}
+
+fn parts_of(path: &syn::Path) -> Vec<String> {
+    let parts = path.segments.iter();
+    parts.map(|part| part.ident.to_string()).collect()
+}
+
+struct Paths(Vec<Vec<String>>);
+
+impl<'ast> Visit<'ast> for Paths {
+    fn visit_path(&mut self, path: &'ast syn::Path) {
+        self.0.push(parts_of(path));
+        visit::visit_path(self, path);
     }
 }
 
@@ -129,7 +200,12 @@ impl Input<'_> {
     fn offences(&self) -> Vec<String> {
         let Self { module, name, .. } = self;
         let mut offences = Vec::new();
-        let has_named_fields = self.fields().any(|field| field.ident.is_some());
+        let has_named_fields = match &self.shape {
+            Shape::Struct(fields) => matches!(fields, Fields::Named(_)),
+            Shape::Enum(variants) => variants
+                .iter()
+                .any(|(_, fields)| matches!(fields, Fields::Named(_))),
+        };
         let is_tagged = self.says("tag");
         if (has_named_fields || is_tagged) && !self.says("deny_unknown_fields") {
             offences.push(format!(
