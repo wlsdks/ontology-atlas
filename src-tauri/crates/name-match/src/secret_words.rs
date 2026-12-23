@@ -3,8 +3,9 @@
 
 use crate::text::nfc;
 
-/// Written composed. `암호` stands only where the word ends: it also opens 암호화 (encryption) and
-/// 암호화폐 (cryptocurrency), which are ordinary documents. Must equal TS `SECRET_WORDS_ELSEWHERE`.
+/// Written composed. The two-syllable Korean word (`amho`) stands only where the word ends: it also
+/// opens the words for encryption and cryptocurrency, which name ordinary documents. Must equal TS
+/// `SECRET_WORDS_ELSEWHERE`.
 const SECRET_WORDS_ELSEWHERE: &[&str] = &[
     "비밀번호",
     "패스워드",
