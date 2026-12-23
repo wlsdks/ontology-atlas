@@ -329,7 +329,7 @@ pub(crate) fn run_fetch(
         std::thread::sleep(PROGRESS_INTERVAL);
     };
     if let Some(handle) = pump {
-        let _ = handle.join();
+        crate::child_process::join_reader(&handle);
     }
     if status.success() {
         // Success is npm's word, not the entry's shape: a cache root we guessed wrong

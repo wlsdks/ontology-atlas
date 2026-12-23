@@ -390,6 +390,24 @@ fn a_fetch_that_is_killed_ends_what_it_started_and_answers() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The same as an install's: a program that left npm's group holds the error stream.
+#[cfg(unix)]
+#[test]
+fn a_program_that_left_npm_with_its_error_stream_does_not_hold_the_fetch() {
+    let dir = crate::acp::test_support::scratch("adapter-fetch-left");
+    let left = crate::acp::test_support::LeftProgram::new();
+    let script = format!("{}\necho 'npm error code LEFT' >&2\nexit 1", left.script());
+    let started = Instant::now();
+    let outcome = run_fetch(&plan_for(fake_npx(&dir, &script), &dir), &|_| {}, &|_| {});
+    assert!(started.elapsed() < Duration::from_secs(15), "it waited");
+    assert_eq!(
+        outcome,
+        Err("adapter-fetch-failed:npm error code LEFT".to_string())
+    );
+    assert!(left.runs(), "the program was not the one that held it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[cfg(unix)]
 #[test]
 fn the_runner_reports_the_bytes_received_while_npm_runs() {
