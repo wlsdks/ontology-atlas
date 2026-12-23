@@ -34,6 +34,16 @@ export function verdictKey(kind: string): string {
 }
 
 /**
+ * The message key of a measure's word on its row. A target with no day to judge it on has no day
+ * to wait for, so its word says where the latest value stands instead.
+ */
+export function verdictWordKey(measure: Pick<OrganizationMeasure, 'target' | 'verdict'>): string {
+  const key = verdictKey(measure.verdict.kind);
+  if (key !== 'notYet' || !measure.target || measure.target.judged) return key;
+  return measure.verdict.gap === undefined ? 'notYetInside' : 'notYetOutside';
+}
+
+/**
  * A value with the measure's unit, as the language writes it: a percentage keeps its sign on the
  * number, and a unit in Latin letters stands a space apart in every language.
  */

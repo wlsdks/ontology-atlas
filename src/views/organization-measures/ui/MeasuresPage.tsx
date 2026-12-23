@@ -21,7 +21,7 @@ import { Button, controlClass, FeatureStage, PageHeaderBar, WaitStage } from '@/
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, useChatWidth } from '@/widgets/acp-chat-panel';
-import { FolderUnreadFilesNote, StartStage } from '@/widgets/organization-claim';
+import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 import { amountText, cautionLines, useMeasureFormat, verdictSentence, VerdictMark, type MeasuresTranslate } from '@/widgets/organization-measure';
 
 import { findMeasuresPlace } from '../model/find-arrival';
@@ -127,7 +127,8 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
   const [adding, setAdding] = useState<AddValueTarget | null>(null);
   // Setting a target by hand for a measure with none: the form's measure while it is open.
   const [targeting, setTargeting] = useState<SetTargetTarget | null>(null);
-  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale), [locale, vault.manifest]);
+  const problems = useFolderProblems(organizationFolder && !vaultLoading ? rootPath : null, vault.manifest);
+  const roles = useMemo(() => folderRoles(vault.manifest?.docs ?? [], locale, problems), [locale, problems, vault.manifest]);
   const showAdded = (answer: OrganizationMeasures | null, added: AddedValue) => {
     const key = measureKey(added.goal, added.name);
     const reading = answer?.goals.find((goal) => goal.slug === added.goal)?.measures.find((measure) => measure.name === added.name)?.readings.find((entry) => entry.source === added.note);
@@ -165,7 +166,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
       onPress={() => void find.press()}
     />
   ) : null;
-  const unreadNote = <FolderUnreadFilesNote rootPath={organizationFolder && !vaultLoading ? rootPath : null} folderStamp={vault.manifest} />;
+  const unreadNote = <UnreadFilesNote problems={problems} />;
   const arrivalLine = find.arrival && !find.finding ? <FindArrivalLine arrival={find.arrival} /> : null;
 
   return (
@@ -360,7 +361,7 @@ export function MeasuresPage({ search }: { search: MeasuresSearch }) {
                   {shown ? (
                     <div data-testid="measure-judgement" className="flex min-w-0 flex-col gap-2">
                       <p data-testid="measure-verdict" data-verdict={shown.measure.verdict.kind} className="flex min-w-0 items-start gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
-                        <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} word={false} /></span>
+                        <span className="flex h-[var(--leading-body-lg)] flex-none items-center"><VerdictMark kind={shown.measure.verdict.kind} size={16} /></span>
                         <span className="min-w-0">
                           {verdictSentence(tMeasures, format, shown.measure)}
                           {/* A target heard in a meeting need not wait for an agent: one quiet action beside "no target". */}

@@ -33,15 +33,15 @@ const VERDICT_INK: Readonly<Record<keyof typeof VERDICT_ICON, string>> = {
   unknown: 'text-[color:var(--color-text-quaternary)]',
 };
 
-/** A verdict's mark and its one word; without the word where a sentence beside it says the verdict. */
-export function VerdictMark({ kind, size = 14, word = true }: { kind: string; size?: number; word?: boolean }) {
+/** A verdict's mark, and with `word`, a key of `verdictWord.`, its one word; without it where a sentence beside it says the verdict. */
+export function VerdictMark({ kind, size = 14, word }: { kind: string; size?: number; word?: string }) {
   const t = useTranslations('organization.measures');
   const key = verdictKey(kind) as keyof typeof VERDICT_ICON;
   const Icon = VERDICT_ICON[key];
   return (
     <span data-testid="measure-verdict-mark" data-verdict={kind} className={cn('inline-flex min-w-0 flex-none items-center gap-1.5', VERDICT_INK[key])}>
       <Icon size={size} strokeWidth={1.75} aria-hidden className="flex-none" />
-      {word ? <span className="truncate">{t(`verdictWord.${key}`)}</span> : null}
+      {word ? <span className="truncate">{t(`verdictWord.${word}`)}</span> : null}
     </span>
   );
 }
