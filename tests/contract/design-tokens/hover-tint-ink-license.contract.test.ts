@@ -114,7 +114,15 @@ interface Offender {
   best: number;
 }
 
-function scan() {
+type SourceText = readonly [where: string, source: string];
+
+function sourceTexts(): SourceText[] {
+  return ["src", "app"].flatMap((dir) =>
+    walk(path.join(ROOT, dir)).map((file): SourceText => [path.relative(ROOT, file).split(path.sep).join("/"), readFileSync(file, "utf8")]),
+  );
+}
+
+function scan(texts: readonly SourceText[]) {
   const offenders: Offender[] = [];
   const seen = new Set<string>();
   const tones = toneInkMap();
@@ -143,26 +151,23 @@ function scan() {
     }
   };
 
-  for (const dir of ["src", "app"]) {
-    for (const file of walk(path.join(ROOT, dir))) {
-      const rel = path.relative(ROOT, file).split(path.sep).join("/");
-      const src = stripComments(readFileSync(file, "utf8"));
-      // ① Call blocks — covers places whose ink arrives through `tone:`.
-      for (const block of callBlocks(src)) {
-        const tone = /tone:\s*["']([a-zA-Z]+)["']/.exec(block)?.[1];
-        consider(rel, block, tone ? tones.get(tone) : undefined);
-      }
-      // ② Literals — covers what is outside a call (hoisted constants, native elements).
-      for (const literal of literals(src)) {
-        consider(rel, literal);
-      }
+  for (const [rel, text] of texts) {
+    const src = stripComments(text);
+    // ① Call blocks — covers places whose ink arrives through `tone:`.
+    for (const block of callBlocks(src)) {
+      const tone = /tone:\s*["']([a-zA-Z]+)["']/.exec(block)?.[1];
+      consider(rel, block, tone ? tones.get(tone) : undefined);
+    }
+    // ② Literals — covers what is outside a call (hoisted constants, native elements).
+    for (const literal of literals(src)) {
+      consider(rel, literal);
     }
   }
   return { offenders, facesSeen, judged };
 }
 
 describe("ink on hover tint faces — calculation judges", () => {
-  const census = scan();
+  const census = scan(sourceTexts());
 
   it("the detector does not idle — hosts exist and hover faces are really found", () => {
     expect(HOSTS.length, "could not read the host surface tokens").toBeGreaterThanOrEqual(3);
@@ -187,20 +192,7 @@ describe("ink on hover tint faces — calculation judges", () => {
   });
 
   it("the detector catches the planted violation and lets the proper pair go", () => {
-    const judge = (literal: string) => {
-      const out: string[] = [];
-      HOVER_FACE.lastIndex = 0;
-      for (const fm of literal.matchAll(HOVER_FACE)) {
-        const face = cssToken(fm[1]);
-        if (!face || face[3] >= 1) continue;
-        const inkName = (HOVER_INK.exec(literal) ?? REST_INK.exec(literal))?.[1];
-        if (!inkName) continue;
-        const ink = cssToken(inkName)!;
-        const best = Math.max(...HOSTS.map(([, h]) => ratio(ink, composite(face, h))));
-        if (best < AA) out.push(fm[1]);
-      }
-      return out;
-    };
+    const judge = (literal: string) => scan([["probe.tsx", `<b className="${literal}" />`]]).offenders.map((offender) => offender.face);
 
     expect(
       judge("text-[color:var(--color-danger-text)] hover:bg-[color:var(--color-danger-a32)]"),

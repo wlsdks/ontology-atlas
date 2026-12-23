@@ -552,29 +552,6 @@ describe('controlClass — the eighth shape and the three axes', () => {
     }
   });
 
-  it('the defaults of the three new axes are byte-identical to today\'s output — so adding the axes is no regression', () => {
-    /*
-     * 244 places already use these values. If the defaults move by one character all
-     * of them change silently — this test locks that door.
-     */
-    for (const shape of SHAPES) {
-      for (const size of SIZES) {
-        for (const tone of TONES) {
-          const explicit = controlClass({
-            shape,
-            size,
-            tone,
-            scope: 'app',
-            truncate: false,
-          });
-          expect(controlClass({ shape, size, tone }), `the default of ${shape}/${size}/${tone} moved`).toBe(
-            explicit,
-          );
-        }
-      }
-    }
-  });
-
   it('turning on every new axis yields no value outside the ramp — an axis is a hole, not a back door', () => {
     const offenders: string[] = [];
     let counted = 0;

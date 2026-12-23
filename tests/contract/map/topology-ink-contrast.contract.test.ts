@@ -53,7 +53,8 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const CANVAS = "#08090a";
+/** The ground the map paints on, never a copy of its value. */
+const CANVAS = readToken("color-map-ground");
 
 /** The ink ladder — its order is the hierarchy. The **order** is pinned, not the values. */
 const EDGE_LADDER = ["map-edge-contains-l2", "map-edge-contains", "map-edge-contains-l0"];
