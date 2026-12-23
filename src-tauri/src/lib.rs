@@ -343,6 +343,10 @@ pub fn run() {
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
+            } else {
+                log::error!(
+                    "the app data folder could not be named; no folder choice is restored or kept"
+                );
             }
 
             update_install::grant_in_place_install(
@@ -607,6 +611,7 @@ pub fn run() {
             library::reveal::reveal_sources_folder,
             library::dropped::arm_source_drop,
             vault::watch::start_vault_watch,
+            vault::history_stamp::vault_history_stamp,
             open_vault::listed_folder::read_listed_folder,
             open_vault::picked_folder::read_picked_folder,
             open_vault::picked_folder::read_project_outline,

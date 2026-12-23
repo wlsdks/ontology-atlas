@@ -42,12 +42,14 @@ export function isExperimentPost(repoPath) {
  */
 const FOLLOW_UP = /^Follow-up \((\d{4}-\d{2}-\d{2})\): .*\]\((?:\.\/)?(\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md)\)\.?$/;
 
+const DATE_LENGTH = 'YYYY-MM-DD'.length;
 const normalize = (text) => text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
 
 /**
  * Why `head` is not `base` plus appended follow-up lines, or null when it is. `postExists` answers
  * whether a linked post is present on the head side, so a follow-up cannot point at nothing; `self`
- * is the post's own path, whose file name a linked post must sort after (dated names sort by date).
+ * is the post's own path: a linked post is another one, of the same day or later. Two posts of one
+ * day carry no order, since their names sort by title.
  */
 export function appendOnlyProblem(base, head, { postExists = () => true, self = '' } = {}) {
   const before = normalize(base).trimEnd();
@@ -57,7 +59,9 @@ export function appendOnlyProblem(base, head, { postExists = () => true, self = 
   for (const line of added) {
     const match = FOLLOW_UP.exec(line.trim());
     if (!match) return `appended a line that is not a dated Follow-up linking a newer post: ${line.trim().slice(0, 80)}`;
-    if (match[2] <= path.posix.basename(self)) return `its follow-up links ${match[2]}, which is not newer than the post itself`;
+    const own = path.posix.basename(self);
+    if (match[2] === own) return 'its follow-up links the post itself';
+    if (match[2].slice(0, DATE_LENGTH) < own.slice(0, DATE_LENGTH)) return `its follow-up links ${match[2]}, which is older than the post itself`;
     if (!postExists(`${EXPERIMENTS_DIR}/${match[2]}`)) return `its follow-up links ${match[2]}, which does not exist`;
   }
   return null;

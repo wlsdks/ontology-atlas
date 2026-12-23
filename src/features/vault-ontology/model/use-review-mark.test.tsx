@@ -34,6 +34,8 @@ describe('useReviewMark', () => {
   let disk: string;
   let vault: FixedVault;
   let refuse: Error | null;
+  /** What the writer makes of a text before it saves it. */
+  let saved: (text: string) => string;
 
   const open = async (text: string) => {
     disk = text;
@@ -42,9 +44,10 @@ describe('useReviewMark', () => {
     const saveDoc = async (_slug: string, text: string, { expectedText }: { expectedText: string }) => {
       if (refuse) throw refuse;
       if (withoutByteOrderMark(disk) !== expectedText) throw new VaultConflictError(SLUG, 1, 2);
-      disk = text;
-      await folder.save({ [PATH]: text });
+      disk = saved(text);
+      await folder.save({ [PATH]: disk });
       Object.assign(vault, folder.vault());
+      return withoutByteOrderMark(disk);
     };
     vault = { ...folder.vault(), saveDoc: saveDoc as never };
   };
@@ -53,6 +56,7 @@ describe('useReviewMark', () => {
     clearArrivalMemory();
     api.show.mockReset();
     refuse = null;
+    saved = (text) => text;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await open(APPROVED);
   });
@@ -116,6 +120,18 @@ describe('useReviewMark', () => {
     expect(disk).not.toContain('Who decides');
     await pressUndo();
     await waitFor(() => expect(disk).toBe(ASKED));
+  });
+
+  it('keeps its Undo when the save gives the note its first uid and binds the review to it', async () => {
+    const uid = 'uid: 1f1e2d3c-4b5a-4678-9abc-def012345678\n---\n\nPays';
+    saved = (text) => text.replace('---\n\nPays', uid).replace(/^reviewed_digest: .*$/m, `reviewed_digest: ${'a'.repeat(32)}`);
+    const { result, rerender } = renderHook(() => useReviewMark(), { wrapper });
+    await act(() => result.current.confirm(doc(), { waited: true }));
+    rerender();
+    expect(result.current.undoable(doc())).toBe(true);
+    await pressUndo();
+    await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk, 'a uid once given stays').toBe(APPROVED.replace('---\n\nPays', uid));
   });
 
   it('leaves a file that changed after the press, and says so', async () => {
