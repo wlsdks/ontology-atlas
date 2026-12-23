@@ -6,4 +6,4 @@
  */
 export type Reading = { "kind": "known" } | { "kind": "unknown", why: Why, };
 
-export type Why = "no-source";
+export type Why = "no-source" | "refused";

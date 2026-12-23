@@ -30,6 +30,8 @@ pub struct Lists {
     pub modules: BTreeSet<String>,
     /// `from -> to`.
     pub edges: BTreeSet<String>,
+    /// R4: `<kind of read>: <module>`, of every shipped crate.
+    pub unowned_reads: BTreeSet<String>,
 }
 
 impl Lists {
@@ -50,6 +52,7 @@ impl Lists {
             spelled_before_the_rules: list("spelled_before_the_rules"),
             modules: list("modules"),
             edges: list("edges"),
+            unowned_reads: list("unowned_reads"),
         }
     }
 
@@ -62,6 +65,7 @@ impl Lists {
             ("spelled_before_the_rules", &self.spelled_before_the_rules),
             ("modules", &self.modules),
             ("edges", &self.edges),
+            ("unowned_reads", &self.unowned_reads),
         ] {
             let _ = writeln!(text, "\n{name} = [");
             for line in lines {
@@ -85,13 +89,15 @@ impl Lists {
             ),
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
+            unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
         }
     }
 
     pub fn counts(&self) -> String {
         format!(
-            "R1: {} commands; R11: {} modules, {} edges",
+            "R1: {} commands; R4: {} reads; R11: {} modules, {} edges",
             self.commands.len(),
+            self.unowned_reads.len(),
             self.modules.len(),
             self.edges.len()
         )
@@ -331,6 +337,30 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
              value in where the root calls, or put what both need in a crate"
         )
     }));
+    let new_reads: Vec<&String> = now
+        .unowned_reads
+        .difference(&committed.unowned_reads)
+        .collect();
+    offences.extend(new_reads.iter().map(|read| {
+        format!(
+            "[R4] files that run a process listing, `git status` or a session-file read outside \
+             their fact owner: {} listed, {} now: `{read}` is new: ask the module that reads it \
+             already",
+            committed.unowned_reads.len(),
+            now.unowned_reads.len()
+        )
+    }));
+    let read_no_more: Vec<&str> = committed
+        .unowned_reads
+        .difference(&now.unowned_reads)
+        .map(String::as_str)
+        .collect();
+    if !read_no_more.is_empty() {
+        offences.push(format!(
+            "[R4] no longer read: {}: run {LOWER}",
+            read_no_more.join(", ")
+        ));
+    }
     let gone: Vec<&str> = committed
         .modules
         .difference(&now.modules)

@@ -5,6 +5,8 @@ use crate::wire;
 pub enum Why {
     /// This system has nothing to read it from.
     NoSource,
+    /// The system was asked and did not answer this time; a later read may.
+    Refused,
 }
 
 /// Whether a fact could be read, or why Atlas cannot tell it.

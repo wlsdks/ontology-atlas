@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use super::attribute::ToolGroup;
+use machine_calls::processes::Unlisted;
+
 use crate::work_status::agent_processes::Listing;
 use crate::work_status::agent_sessions::plain_text::PlainText;
 
@@ -65,8 +67,8 @@ impl CpuTicks {
 }
 
 pub(crate) trait LoadSource {
-    /// One listing of the person's own processes; `None` when the kernel refuses it.
-    fn processes(&mut self) -> Option<Listing>;
+    /// One listing of the person's own processes; an error when the kernel refuses it.
+    fn processes(&mut self) -> Result<Listing, Unlisted>;
     /// `None` when the process ended since the listing.
     fn usage(&mut self, pid: u32) -> Option<Usage>;
     fn working_folder(&mut self, pid: u32) -> Option<PathBuf>;
@@ -100,15 +102,14 @@ mod mac {
 
     use super::super::script_name::script_name;
     use super::{CpuTicks, LoadSource, MacMemory, PlainText, Pressure, ToolGroup, Usage};
-    use crate::work_status::agent_processes::{
-        Listing, listed_processes, mac_executable, mac_working_folder,
-    };
+    use crate::work_status::agent_processes::{Listing, listed_processes};
 
-    use crate::system_calls::macos::host::{
+    use machine_calls::macos::host::{
         cpu_load_ticks, load_averages, sysctl_number, timebase, vm_statistics,
     };
-    use crate::system_calls::macos::processes::{listening_tcp_ports, resource_usage_v2};
-    use crate::system_calls::macos::program_arguments::program_arguments;
+    use machine_calls::macos::processes::{listening_tcp_ports, resource_usage_v2};
+    use machine_calls::macos::program_arguments::program_arguments;
+    use machine_calls::processes::{KernelProcesses, Processes as _, Unlisted};
 
     /// `kern.memorystatus_vm_pressure_level` in `<sys/kern_memorystatus.h>`.
     const PRESSURE_NORMAL: i32 = 1;
@@ -138,12 +139,12 @@ mod mac {
     }
 
     impl LoadSource for MacSource {
-        fn processes(&mut self) -> Option<Listing> {
-            listed_processes()
+        fn processes(&mut self) -> Result<Listing, Unlisted> {
+            listed_processes(&KernelProcesses)
         }
 
         fn usage(&mut self, pid: u32) -> Option<Usage> {
-            let info = resource_usage_v2(libc::c_int::try_from(pid).ok()?)?;
+            let info = resource_usage_v2(pid)?;
             let (numer, denom) = timebase();
             let nanoseconds = |user: u64, system: u64| {
                 let units = user.saturating_add(system);
@@ -158,19 +159,18 @@ mod mac {
         }
 
         fn working_folder(&mut self, pid: u32) -> Option<PathBuf> {
-            mac_working_folder(pid as libc::pid_t)
+            KernelProcesses.working_folder(pid)
         }
 
         fn listening_ports(&mut self, pid: u32) -> Option<Vec<u16>> {
-            listening_tcp_ports(libc::pid_t::try_from(pid).ok()?)
+            listening_tcp_ports(pid)
         }
 
         fn executable(&mut self, pid: u32) -> Option<PathBuf> {
-            mac_executable(libc::pid_t::try_from(pid).ok()?)
+            KernelProcesses.executable(pid)
         }
 
         fn script_name(&mut self, pid: u32, kind: ToolGroup) -> Option<PlainText> {
-            let pid = libc::pid_t::try_from(pid).ok()?;
             script_name(kind, |block| program_arguments(pid, block))
         }
 
@@ -222,7 +222,7 @@ mod mac {
         }
 
         fn gpu_percent(&mut self) -> Option<u8> {
-            crate::system_calls::macos::accelerator::device_utilization_percent()
+            machine_calls::macos::accelerator::device_utilization_percent()
         }
 
         fn load_average(&mut self) -> Option<f64> {

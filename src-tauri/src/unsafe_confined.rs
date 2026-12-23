@@ -1,4 +1,5 @@
-//! The crate's `unsafe` stays in `system_calls/` on every host. `#![deny(unsafe_code)]` in
+//! The crate's `unsafe` stays in `system_calls/` on every host, and that of `machine-calls` in its
+//! `macos` and `windows` modules. `#![deny(unsafe_code)]` in
 //! `lib.rs` is the compiler's half, but an inner `allow` reopens it, and code under
 //! `cfg(windows)` or `target_os = "linux"` is only compiled, so only linted, on its own lane.
 //! These tests read every `.rs` file under `src/`, whatever its `cfg`: the lint level is named
@@ -125,9 +126,13 @@ fn rust_files(folder: &Path, into: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every `.rs` file of the crate as its path below `src/` with `/` between names, and its code.
 fn crate_sources() -> Vec<(String, String)> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    sources_under("src")
+}
+
+/// Every `.rs` file of `folder` as its path below it with `/` between names, and its code.
+fn sources_under(folder: &str) -> Vec<(String, String)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(folder);
     let mut files = Vec::new();
     rust_files(&root, &mut files);
     files.sort();
@@ -223,6 +228,35 @@ fn unsafe_code_is_written_only_under_system_calls() {
     assert!(
         outside.is_empty(),
         "[R-DOC-4] unsafe code outside {CONFINED_FOLDER}: {outside:?}"
+    );
+}
+
+#[test]
+fn machine_calls_writes_unsafe_code_only_in_its_two_system_modules() {
+    let sources = sources_under("crates/machine-calls/src");
+    let is_confined = |file: &str| {
+        ["macos.rs", "windows.rs"].contains(&file)
+            || ["macos/", "windows/"]
+                .iter()
+                .any(|folder| file.starts_with(folder))
+    };
+    let (_, root) = sources.iter().find(|(file, _)| file == "lib.rs").unwrap();
+    let root = without_spaces(root);
+    assert!(root.contains("#![deny(unsafe_code)]"), "[R-DOC-4]");
+    assert!(root.contains("#[allow(unsafe_code)]pubmodmacos;"));
+    assert!(root.contains("#[allow(unsafe_code)]modwindows;"));
+    let file_of = |site: &String| site.split(':').next().unwrap().to_string();
+    let levels: Vec<String> = sites(&sources, "unsafe_code").iter().map(file_of).collect();
+    assert_eq!(levels, ["lib.rs"; 3], "[R-DOC-4] a module reopens the lint");
+    let written: Vec<String> = sites(&sources, "unsafe").iter().map(file_of).collect();
+    assert!(
+        written.iter().any(|file| is_confined(file)),
+        "the files are read"
+    );
+    let outside: Vec<&String> = written.iter().filter(|file| !is_confined(file)).collect();
+    assert!(
+        outside.is_empty(),
+        "[R-DOC-4] unsafe code outside machine-calls' system modules: {outside:?}"
     );
 }
 

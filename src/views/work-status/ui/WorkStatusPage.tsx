@@ -161,7 +161,7 @@ function unreadHere({ platform, address: { tab } }: Monitor): 'windows' | 'linux
   return platform === 'linux' && (tab === 'timeline' || tab === 'resources') ? 'linux' : null;
 }
 
-/** How old the board is, said while later reads of it are late. */
+/** How old the board is, said while later reads of it are late or come without the processes. */
 function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   const t = useTranslations('workStatus');
   const { words } = useAge(sinceMs, nowMs);
@@ -169,8 +169,9 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** The four tabs of one repository under one toolbar. */
-function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: MonitorRead & { conflicts: number; heldSinceMs: number | null; chooseButton: ReactNode }) {
+function MonitorScreen({ conflicts, chooseButton, ...read }: MonitorRead & { conflicts: number; chooseButton: ReactNode }) {
   const t = useTranslations('workStatus');
+  const { heldSinceMs = null } = read;
   const monitor = useMonitor(read);
   const cleanup = useCleanup();
   useScreenEscape(monitor.selected !== null, () => monitor.go.select(null));
@@ -209,7 +210,7 @@ function MonitorScreen({ conflicts, heldSinceMs, chooseButton, ...read }: Monito
                 key,
                 label: t(`tab.${key}`),
                 testId: `monitor-tab-${key}`,
-                count: key === 'sessions' && !monitor.reading ? running : undefined,
+                count: key === 'sessions' && !monitor.reading && !monitor.processesRefused ? running : undefined,
               }))}
             />
             {tab === 'sessions' ? null : <WaitingPill monitor={monitor} />}

@@ -320,7 +320,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Fails today | a test that only `machine-calls` lists or signals a process: two modules of the app list one today, through four implementations. A crate named `-utils` and a crate with a lint table of its own are refused (R-NAME-1, R-LINT-1); a source with no implementation answers unknown (R-STATE-6) |
 | Rollback | revert |
 | Deletes | two of the four listings |
-| On Linux, Windows | Linux: a `/proc` source. Windows: no process source, so every outside agent is `Unknown(NoSource)`, said once on Running, as since S26 |
+| On Linux, Windows | Linux: no new source; the `/proc` reading it had moves into the crate and answers what it did. Windows: no process source, so every outside agent is `Unknown(NoSource)`, said once on Running, as since S26 |
 | Size | M |
 
 | | **S05c. The process table has one owner** |
@@ -662,9 +662,8 @@ pass the door (S10).
   - R-CFG-3 meets decision a5248290 (Improve "on once a repository is connected, after a one-line
     notice") this way: the stored switch has no value until someone chooses, the first-check
     notice is the choice that writes it on, and nothing starts before it.
-  - The Windows job object lives in the app crate, `src-tauri/src/child_process/job.rs`, with its
-    system calls in `system_calls/windows.rs`, because `machine-calls` arrives only in S05; S05
-    moves it there. `hardened-git` takes a spawn hook and knows nothing of Windows.
+  - The Windows job object began in the app crate, because `machine-calls` arrived only in S05b,
+    which moved it there with its system calls (`machine-calls/src/{job,windows}.rs`). `hardened-git` takes a spawn hook and knows nothing of Windows.
   - S04's compile-fail tests are rustdoc `compile_fail` blocks in `atlas-contract`, not a new
     dependency. Generated TypeScript comes from the existing `ts-rs` into `src/shared/contract/`.
   - `app-files.toml` is `src-tauri/app-files.toml`. Operations inside the app crate follow

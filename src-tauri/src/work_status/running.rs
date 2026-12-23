@@ -4,7 +4,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::acp::session::AcpSessions;
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 
 use super::pids_of;
 

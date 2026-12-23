@@ -32,6 +32,16 @@ it('says the sessions were not read while the board is late, and shows who waits
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session', worktree: expect.anything() }] });
 });
 
+it('says the sessions were not read, not that none waits, while the system refuses its processes', async () => {
+  native.readWorkStatus.mockResolvedValue({ ...BOARD, agentProcessesRead: { kind: 'unknown', why: 'refused' } });
+  native.readAgentSessions.mockResolvedValueOnce({ status: 'refused', readSerial: 0 });
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current).toEqual({ read: { status: 'failed', refused: true }, working: null });
+  await settle(2000);
+  expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session' }] });
+});
+
 it('keeps the sessions it shows when a later list is late, and says that list was not read', async () => {
   const { result } = renderHook(() => useSessionRows('/repo'));
   await settle(0);
@@ -40,6 +50,18 @@ it('keeps the sessions it shows when a later list is late, and says that list wa
   native.readAgentSessions.mockImplementation(lateAfter(15_000));
   await settle(20_000);
   expect(result.current.read).toEqual({ ...shown, isLate: true });
+});
+
+it('keeps the sessions it shows when a later list is refused, and says why that list was not read', async () => {
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  const shown = result.current.read;
+  native.readAgentSessions.mockResolvedValue({ status: 'refused', readSerial: 0 });
+  await settle(3000);
+  expect(result.current.read).toEqual({ ...shown, isLate: true, refused: true });
+  native.readAgentSessions.mockResolvedValue(WAITING);
+  await settle(3000);
+  expect(result.current.read).toEqual(shown);
 });
 
 it('still reads a command whose first read was late, and never sends the person elsewhere for it', async () => {

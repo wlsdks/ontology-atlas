@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
-use crate::child_process::process_key::ProcessKey;
 use crate::git::{LocalReadFailure, Refusal};
+use machine_calls::process_key::ProcessKey;
 
 use super::agent_processes::{AgentProcess, AgentTool, TerminalProgram};
 use super::fingerprint::{modified, repository_stamp};

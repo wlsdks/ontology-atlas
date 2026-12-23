@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { readWorkStatus, readWorkStatusFingerprint, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { isHeld } from './held-worktree';
+import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
 import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats Git's worktree records right after a change; a change shows within one interval plus one read. */
@@ -14,9 +16,12 @@ export const WATCH_SLOWEST_MS = 4000;
  */
 const UNREAD_DIGEST = 'unread';
 
+/** How soon a read whose process list the system refused is asked for again, though its digest was taken. */
+const REFUSED_AGAIN_MS = 5000;
+
 export interface WorkStatusRead {
   snapshot: WorkStatusSnapshot | null;
-  /** The last read was late and is asked for again, with the board read before it still here, or it failed otherwise. */
+  /** The last read was late, or without the processes, and is asked for again, with the board read before it still here; or it failed otherwise. */
   failure: 'late' | 'failed' | null;
   /** When the shown snapshot was read, for relative times on the rows. */
   readAtMs: number;
@@ -27,7 +32,9 @@ export interface WorkStatusRead {
  * stat digest each interval, and a full read only when it changed. The interval doubles while
  * nothing changes, up to `WATCH_SLOWEST_MS`, and is back to a second after a change. A read that
  * was late, or came with a part missing, is asked for again in a minute, and so is one whose digest
- * could not be taken, since that hides every change; a digest that can be taken again reads at once.
+ * could not be taken, since that hides every change; a digest that can be taken again reads at once. A read whose
+ * process list was refused never replaces a board that names an agent: that board stays, with its age. One that
+ * names none would go on saying that nobody works, so the refusal is shown instead.
  * A hidden screen asks nothing. A new `attempt` reads again at once, as after a grant of the same
  * folder, and until it ends a reason why nothing was shown is gone.
  */
@@ -67,7 +74,13 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
           digest = await fingerprintOf(watchRoot);
         }
         fingerprint = digest;
-        if (snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
+        const refused = areProcessesRefused(snapshot);
+        if (refused && digest !== null) dueAtMs = Date.now() + REFUSED_AGAIN_MS;
+        else if (!refused && snapshot?.whole !== false && digest !== UNREAD_DIGEST) dueAtMs = null;
+        if (refused) {
+          setRead(held => (held.path === repositoryPath && held.snapshot?.status === 'ready' && !areProcessesRefused(held.snapshot) && held.snapshot.worktrees.some(isHeld) ? { ...held, attempt, failure: 'late' } : { path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() }));
+          return;
+        }
         setRead({ path: repositoryPath, attempt, snapshot, failure: null, readAtMs: Date.now() });
       } catch {
         if (!cancelled) setRead({ path: repositoryPath, attempt, snapshot: null, failure: 'failed', readAtMs: Date.now() });

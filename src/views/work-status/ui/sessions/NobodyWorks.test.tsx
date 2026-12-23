@@ -52,6 +52,13 @@ it('says no agent works, gives the command that starts one, and what the last co
   expect(screen.queryByTestId('monitor-session-list')).toBeNull();
 });
 
+it('says the agents were not read, never that none works, while the system refuses its processes', async () => {
+  open({ processesRefused: true, sessionList: 'pending' });
+  expect(await lead()).toHaveTextContent(words.idle.unreadTitle + words.sessions.fallback);
+  expect(screen.queryByText(words.idle.title)).toBeNull();
+  expect(screen.queryByTestId('monitor-start-command')).toBeNull();
+});
+
 it('claims only the agents it reads when another one is on this computer', async () => {
   detect.mockResolvedValue(found('codex-acp', 'gemini'));
   open({ sessionList: 'noSession' });

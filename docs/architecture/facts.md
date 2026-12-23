@@ -230,7 +230,7 @@ one renewal timer.
 
 | Today | Becomes | Slice |
 |---|---|---|
-| `work_status/agent_processes.rs`, `load.rs`, `system_calls/macos/processes.rs` | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
+| `work_status/agent_processes.rs`, `load.rs`; the system calls, in `machine-calls` since S05b | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
 | the page's timers as the thing that keeps a watcher alive | leases | S06 |
 | `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07 |
 | fourteen `work_status_*` commands (and four cleanup commands) | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |

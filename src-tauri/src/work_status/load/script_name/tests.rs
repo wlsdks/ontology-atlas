@@ -264,11 +264,11 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::system_calls::macos::program_arguments::program_arguments;
     use crate::work_status::load::offers::Offers;
     use crate::work_status::load::ports::PortRow;
     use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, LoadRead, sample};
+    use machine_calls::macos::program_arguments::program_arguments;
 
     /// Sleeps, after writing `TITLE` over its arguments as Node.js does when a program names itself.
     const STAND_IN: &str = r#"
@@ -436,7 +436,7 @@ mod on_this_mac {
             } else {
                 ToolGroup::Python
             };
-            let pid = libc::pid_t::try_from(stand_in.process.id()).expect("a pid");
+            let pid = stand_in.process.id();
             let name = name_in(&mut buffer, kind, |block| program_arguments(pid, block));
             assert_eq!(name.as_ref().map(PlainText::text), *script);
             assert!(buffer.iter().all(|byte| *byte == 0), "the block stayed");

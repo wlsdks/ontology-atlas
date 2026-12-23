@@ -4,10 +4,70 @@
 //! copied out of a buffer exactly the size the call is told, so nothing here reads past what the
 //! kernel wrote.
 
+use std::ffi::OsString;
 use std::mem::{MaybeUninit, size_of};
+use std::os::unix::ffi::OsStringExt;
+use std::path::PathBuf;
 
-/// Every pid the kernel lists now, `None` when it refuses the listing.
-pub(crate) fn all_process_ids() -> Option<Vec<libc::pid_t>> {
+use crate::process_key::{ProcessKey, StartTime};
+use crate::processes::{ProcessRecord, Unlisted};
+
+pub(crate) fn own_uid() -> u32 {
+    rustix::process::getuid().as_raw()
+}
+
+/// Every process the kernel lists now.
+pub(crate) fn process_ids() -> Result<Vec<u32>, Unlisted> {
+    let ids = all_process_ids().ok_or(Unlisted::Refused)?;
+    Ok(ids
+        .into_iter()
+        .filter_map(|pid| u32::try_from(pid).ok())
+        .filter(|pid| *pid > 0)
+        .collect())
+}
+
+/// The record of `pid` when `uid` runs it.
+pub(crate) fn record_of(pid: u32, uid: u32) -> Option<ProcessRecord> {
+    let info: libc::proc_bsdinfo = process_record(raw(pid)?, libc::PROC_PIDTBSDINFO, 0)?;
+    (info.pbi_uid == uid).then(|| ProcessRecord {
+        key: ProcessKey::of_record(pid, StartTime::of_bsd_info(&info)),
+        parent: info.pbi_ppid,
+        uid,
+        name: text_of(&info.pbi_comm),
+    })
+}
+
+/// The program file; none once it is deleted, though the program still runs.
+pub(crate) fn executable(pid: u32) -> Option<PathBuf> {
+    executable_path(raw(pid)?).map(|path| PathBuf::from(OsString::from_vec(path)))
+}
+
+pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
+    let info: libc::proc_vnodepathinfo = process_record(raw(pid)?, libc::PROC_PIDVNODEPATHINFO, 0)?;
+    let path: Vec<libc::c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();
+    let path = bytes_of(&path);
+    (!path.is_empty()).then(|| PathBuf::from(OsString::from_vec(path)))
+}
+
+fn raw(pid: u32) -> Option<libc::pid_t> {
+    libc::pid_t::try_from(pid).ok()
+}
+
+/// The bytes before the first NUL.
+fn bytes_of(field: &[libc::c_char]) -> Vec<u8> {
+    field
+        .iter()
+        .take_while(|byte| **byte != 0)
+        .map(|byte| byte.cast_unsigned())
+        .collect()
+}
+
+fn text_of(field: &[libc::c_char]) -> String {
+    String::from_utf8_lossy(&bytes_of(field)).into_owned()
+}
+
+/// `None` when the kernel refuses the listing.
+fn all_process_ids() -> Option<Vec<libc::pid_t>> {
     /// Room for processes that start between the count and the listing.
     const LISTING_SLACK: usize = 64;
 
@@ -39,49 +99,33 @@ fn process_record<T: Copy>(pid: libc::pid_t, flavor: libc::c_int, arg: u64) -> O
     (written == size).then(|| unsafe { info.assume_init() })
 }
 
-/// `PROC_PIDTBSDINFO`: owner, parent, name and start time.
-pub(crate) fn bsd_info(pid: libc::pid_t) -> Option<libc::proc_bsdinfo> {
-    process_record(pid, libc::PROC_PIDTBSDINFO, 0)
-}
-
 /// `PROC_PIDTBSDINFO` that also answers for an exited child not yet waited for, whose number
 /// is still its own: the record a process key's start time is read from.
-pub(crate) fn bsd_info_including_exited(pid: libc::pid_t) -> Option<libc::proc_bsdinfo> {
-    process_record(pid, libc::PROC_PIDTBSDINFO, INCLUDING_EXITED)
+pub(crate) fn bsd_info_including_exited(pid: u32) -> Option<libc::proc_bsdinfo> {
+    process_record(raw(pid)?, libc::PROC_PIDTBSDINFO, INCLUDING_EXITED)
 }
 
 /// What `PROC_PIDT_SHORTBSDINFO` says of a process that is kept: its parent, its real user and its
 /// kernel name (at most 16 bytes); its other fields are dropped here.
-pub(crate) struct ShortRecord {
-    pub(crate) parent: u32,
-    pub(crate) real_uid: libc::uid_t,
-    pub(crate) name: String,
+pub struct ShortRecord {
+    pub parent: u32,
+    pub real_uid: u32,
+    pub name: String,
 }
 
 /// `PROC_PIDT_SHORTBSDINFO`: answers also for a process running with another effective user, such
 /// as the setuid `login` a terminal starts a shell through, where `PROC_PIDTBSDINFO` is refused.
-pub(crate) fn short_record(pid: libc::pid_t) -> Option<ShortRecord> {
-    let info: libc::proc_bsdshortinfo = process_record(pid, libc::PROC_PIDT_SHORTBSDINFO, 0)?;
-    let name: Vec<u8> = info
-        .pbsi_comm
-        .iter()
-        .take_while(|byte| **byte != 0)
-        .map(|byte| byte.cast_unsigned())
-        .collect();
+pub fn short_record(pid: u32) -> Option<ShortRecord> {
+    let info: libc::proc_bsdshortinfo = process_record(raw(pid)?, libc::PROC_PIDT_SHORTBSDINFO, 0)?;
     Some(ShortRecord {
         parent: info.pbsi_ppid,
         real_uid: info.pbsi_ruid,
-        name: String::from_utf8_lossy(&name).into_owned(),
+        name: text_of(&info.pbsi_comm),
     })
 }
 
-/// `PROC_PIDVNODEPATHINFO`: the working folder and root folder.
-pub(crate) fn vnode_path_info(pid: libc::pid_t) -> Option<libc::proc_vnodepathinfo> {
-    process_record(pid, libc::PROC_PIDVNODEPATHINFO, 0)
-}
-
 /// The executable's path as the kernel stores it.
-pub(crate) fn executable_path(pid: libc::pid_t) -> Option<Vec<u8>> {
+fn executable_path(pid: libc::pid_t) -> Option<Vec<u8>> {
     /// `PROC_PIDPATHINFO_MAXSIZE` in `<libproc.h>`.
     const PATH_MAX_BYTES: u32 = 4 * 1024;
     let mut buffer = vec![0u8; PATH_MAX_BYTES as usize];
@@ -117,7 +161,8 @@ const _: () = {
 
 /// The TCP ports a process listens on, in order, each once however many addresses it has. `None`
 /// when the kernel lists no descriptor of it: it ended, or Atlas may not ask.
-pub(crate) fn listening_tcp_ports(pid: libc::pid_t) -> Option<Vec<u16>> {
+pub fn listening_tcp_ports(pid: u32) -> Option<Vec<u16>> {
+    let pid = raw(pid)?;
     let mut ports: Vec<u16> = descriptors(pid)?
         .iter()
         .filter(|descriptor| i32::try_from(descriptor.proc_fdtype) == Ok(libc::PROX_FDTYPE_SOCKET))
@@ -197,30 +242,20 @@ fn resource_usage<T: Copy>(pid: libc::pid_t, flavor: libc::c_int) -> Option<T> {
 }
 
 /// `RUSAGE_INFO_V2`: CPU time and physical footprint.
-pub(crate) fn resource_usage_v2(pid: libc::pid_t) -> Option<libc::rusage_info_v2> {
-    resource_usage(pid, libc::RUSAGE_INFO_V2)
+pub fn resource_usage_v2(pid: u32) -> Option<libc::rusage_info_v2> {
+    resource_usage(raw(pid)?, libc::RUSAGE_INFO_V2)
 }
 
-/// `RUSAGE_INFO_V4`: adds the lifetime-peak physical footprint.
-#[cfg(test)]
-pub(crate) fn resource_usage_v4(pid: libc::pid_t) -> Option<libc::rusage_info_v4> {
-    resource_usage(pid, libc::RUSAGE_INFO_V4)
-}
-
-/// A process's current and lifetime-peak physical footprint in MiB, as Activity Monitor counts
-/// it; NaN when the kernel does not answer.
-#[cfg(test)]
-pub(crate) fn footprint_mib(pid: u32) -> (f64, f64) {
-    let mib = |bytes: u64| answer_format::number::nearest(bytes) / 1_048_576.0;
-    libc::pid_t::try_from(pid)
-        .ok()
-        .and_then(resource_usage_v4)
-        .map_or((f64::NAN, f64::NAN), |info| {
-            (
-                mib(info.ri_phys_footprint),
-                mib(info.ri_lifetime_max_phys_footprint),
-            )
-        })
+/// `RUSAGE_INFO_V4`: a process's physical footprint now and at its highest, in MiB, as Activity
+/// Monitor counts it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn footprint_mib(pid: u32) -> Option<(f64, f64)> {
+    let mib = |bytes: u64| Some(f64::from(u32::try_from(bytes / 1024).ok()?) / 1024.0);
+    let info: libc::rusage_info_v4 = resource_usage(raw(pid)?, libc::RUSAGE_INFO_V4)?;
+    Some((
+        mib(info.ri_phys_footprint)?,
+        mib(info.ri_lifetime_max_phys_footprint)?,
+    ))
 }
 
 #[cfg(test)]
@@ -230,7 +265,7 @@ mod tests {
     /// The short record names this test's own process: its parent and its real user.
     #[test]
     fn the_short_record_names_the_parent_and_the_real_user() {
-        let own = libc::pid_t::try_from(std::process::id()).expect("a pid");
+        let own = std::process::id();
         let record = short_record(own).expect("its own record");
         assert_eq!(
             record.parent,
@@ -238,7 +273,7 @@ mod tests {
         );
         assert_eq!(record.real_uid, rustix::process::getuid().as_raw());
         assert!(!record.name.is_empty() && record.name.len() <= 16);
-        assert!(short_record(-1).is_none());
+        assert!(short_record(u32::MAX).is_none());
     }
 
     /// This process listens on two TCP ports, one of them on both address families, beside a
@@ -260,7 +295,7 @@ mod tests {
             .map(|_| std::fs::File::open("/dev/null").expect("a descriptor"))
             .collect();
 
-        let own = libc::pid_t::try_from(std::process::id()).expect("a pid");
+        let own = std::process::id();
         let told = listening_tcp_ports(own).expect("its own descriptors");
         let times = |wanted: u16| told.iter().filter(|port| **port == wanted).count();
         assert_eq!(times(port(&first)), 1);
@@ -272,6 +307,6 @@ mod tests {
         );
         assert_eq!(times(client.local_addr().expect("connected").port()), 0);
         assert_eq!(times(udp.local_addr().expect("bound").port()), 0);
-        assert!(listening_tcp_ports(-1).is_none());
+        assert!(listening_tcp_ports(u32::MAX).is_none());
     }
 }

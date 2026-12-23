@@ -1,13 +1,14 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, which
-//! types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1 and R11,
+//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, R-LIFE-6 of every shipped
+//! crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`.
 //!
 //! It does not see:
 //! - an operation's name in a test: a wrong one fails that test;
 //! - an edge that only a test makes, or one through a `*` the root passes on;
-//! - an edge spelled by a macro another module defines.
+//! - an edge spelled by a macro another module defines;
+//! - `Child::kill`: the standard library sends nothing once the child is collected.
 
 #![expect(
     clippy::disallowed_methods,
@@ -20,6 +21,8 @@
 mod app_crate;
 #[path = "structure_rules/inputs.rs"]
 mod inputs;
+#[path = "structure_rules/machine_reads.rs"]
+mod machine_reads;
 #[path = "app_files_inventory/names_in_use.rs"]
 mod names_in_use;
 #[path = "structure_rules/operations.rs"]
@@ -69,6 +72,12 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     app.now.spelled_before_the_rules = before_the_rules;
     offences.extend(unread);
     offences.extend(app.misplaced);
+    offences.extend(machine_reads::offences(&source.modules));
+    app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
+    assert!(
+        !app.now.unowned_reads.is_empty(),
+        "no read of the machine found"
+    );
     if std::env::var_os("ATLAS_LOWER_LISTS").is_some() {
         committed = committed.shared_with(&app.now);
         let head: String = text

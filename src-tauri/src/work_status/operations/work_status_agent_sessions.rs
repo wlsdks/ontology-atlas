@@ -49,9 +49,11 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         _: &Budget,
     ) -> Result<Option<SessionsRead>, Halt<Infallible>> {
         let read = || {
+            let root = input.repository_path.granted().ok()?;
+            let processes = agent_processes::agent_processes(&self.agent_pids());
             sessions_read(
-                &input.repository_path.granted().ok()?,
-                agent_processes::agent_processes(&self.agent_pids()).rows(),
+                &root,
+                processes.unless_refused(),
                 self.data_folder.as_deref()?,
                 input.read_serial,
                 input.steps,

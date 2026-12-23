@@ -4,7 +4,7 @@
 use super::AcpSessions;
 use super::agent_process::{end_tree, terminate_tree};
 use super::registry::{Holder, Turn};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 use std::process::Child;
 use tauri::{AppHandle, Manager, Runtime};
 

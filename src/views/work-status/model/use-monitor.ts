@@ -20,12 +20,14 @@ import {
   type RunningWait,
 } from '@/shared/lib/work-status/signals/running-board';
 import { EMPTY_SESSION_REGISTRY, forgetSessions, numbersOnly, registerSessions, withoutSessionNames, type SessionRegistry } from '@/shared/lib/work-status/signals/session-registry';
+import { areProcessesRefused } from '@/shared/lib/work-status/processes-refused';
 import type { WorkStatusSnapshot, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { useAgentSessions } from '@/shared/lib/work-status/use-agent-sessions';
 import { useStepsReadEnabled, useStepsReadSwitch } from '@/shared/lib/work-status/use-steps-read';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
 import { answersStillOpen } from './answers-still-open';
+import { isHeld } from './held-worktree';
 import { addressOf, addressOnTab, searchWith } from './monitor-address';
 import type { AskAnswer, MapOfRepository, Monitor, MonitorActions, MonitorAddress, MonitorGo, MonitorSession } from './monitor-view';
 import { useCommandReads } from './use-command-reads';
@@ -65,9 +67,9 @@ export function isInMainCheckout(vaultRoot: string | null, worktrees: readonly P
   return holding.sort((a, b) => b.path.length - a.path.length)[0]?.mainCheckout ?? false;
 }
 
-/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set. */
+/** The system, told by what it can read: Windows lists no program, Linux has no load source. Never by a switch the person set, or by a list the system refused this once. */
 export function platformOf(snapshot: Pick<WorkStatusSnapshot, 'agentProcessesRead' | 'loadRead'> | null): Monitor['platform'] {
-  if (snapshot?.agentProcessesRead.kind === 'unknown') return 'windows';
+  if (snapshot?.agentProcessesRead.kind === 'unknown' && snapshot.agentProcessesRead.why === 'no-source') return 'windows';
   return snapshot?.loadRead.kind === 'unknown' ? 'linux' : 'macos';
 }
 
@@ -89,16 +91,21 @@ const focusIsFree = () => {
 /** Kept beside the page, so numbers and colours survive leaving it; one repository's at a time. */
 let keptSessions: { root: string | null; registry: SessionRegistry } = { root: null, registry: EMPTY_SESSION_REGISTRY };
 
-/** Every session of the repository at `root` with the number and colour it keeps; nothing is numbered before a read. */
-function useSessionRegistry(root: string, agents: readonly RunningAgent[], read: boolean, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
+/**
+ * Every session of the repository at `root` with the number and colour it keeps; nothing is numbered before a read.
+ * A list the system `refused` ends no session, since it does not tell which still run: each keeps its number, and only
+ * those that `agents` names are given.
+ */
+function useSessionRegistry(root: string, agents: readonly RunningAgent[], { read, refused }: { read: boolean; refused: boolean }, nowMs: number, namesOn: boolean): readonly MonitorSession[] {
   const [registry, setRegistry] = useState(() => (keptSessions.root === root ? keptSessions.registry : forgetSessions(keptSessions.registry)));
   const held = namesOn ? registry : withoutSessionNames(registry);
-  const current = read ? registerSessions(held, agents, nowMs) : held;
+  const unseen = refused ? held.sessions.filter(session => session.endedAtMs === null && !agents.some(agent => agent.key === session.agent.key)).map(session => session.agent) : [];
+  const current = read ? registerSessions(held, [...agents, ...unseen], nowMs) : held;
   if (current !== registry) setRegistry(current);
   useEffect(() => {
     keptSessions = { root, registry: numbersOnly(current) };
   }, [root, current]);
-  return current.sessions;
+  return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
 /** Pushes on a tab change, replaces for everything within a tab. */
@@ -145,10 +152,12 @@ export interface MonitorRead {
   /** The code folder connected to its project, which may be this repository too. */
   codeFolder: string | null;
   search: MonitorSearch;
+  /** When the snapshot was read, while later reads of it are late or come without the processes. */
+  heldSinceMs?: number | null;
 }
 
 /** Every read, held answer and move of Monitor for one repository: what its four tabs draw from. */
-export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: MonitorRead): Monitor {
+export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, heldSinceMs = null }: MonitorRead): Monitor {
   const navigate = useNavigate({ from: '/$locale' });
   const address = useMemo(() => addressOf(search), [search]);
   const visible = usePageVisible();
@@ -174,7 +183,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
     [pulse.worktrees],
   );
   const heldWorktrees = useMemo(
-    () => new Set(worktrees.filter(worktree => worktree.agentProcesses.length > 0 || worktree.acpPids.length > 0).map(worktree => worktree.id)),
+    () => new Set(worktrees.filter(isHeld).map(worktree => worktree.id)),
     [worktrees],
   );
   const activity = useWorktreeActivity(readyRoot, snapshot?.baseBranch ?? null, worktreeIds, heldWorktrees, changedAt);
@@ -187,9 +196,11 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   const commands = useMemo(() => (commandsKey ? commandsKey.split('\0') : []), [commandsKey]);
   const commandReads = useCommandReads(commands, visible);
   const seen = useSyncExternalStore(runningSeen.subscribe, runningSeen.read, runningSeen.read);
+  // While no session is read, a board is judged at the time of its read: minutes that nobody read make no agent quiet.
+  const boardAtMs = sessionList.status === 'refused' && heldSinceMs !== null ? heldSinceMs : nowMs;
   const input = useMemo<RunningBoardInput>(
-    () => ({ nowMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
-    [nowMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
+    () => ({ nowMs: boardAtMs, worktrees, sessions: sessionList.rows, activity, pulse: pulseRecord, waits: chatAsks, commandReads, seen }),
+    [boardAtMs, worktrees, sessionList.rows, activity, pulseRecord, chatAsks, commandReads, seen],
   );
   const [loadMemory, setLoadMemory] = useState(EMPTY_RUNNING_MEMORY);
   const [held, setHeld] = useState(false);
@@ -197,7 +208,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   if (held && address.tab !== 'sessions') setHeld(false);
   const { board, fresh } = useRunningBoard(input, loadMemory.hands, held && visible, list && names);
   const agents = useMemo(() => boardAgents(fresh), [fresh]);
-  const sessions = useSessionRegistry(root, agents, snapshot !== null, nowMs, list && names);
+  const processesRefused = areProcessesRefused(snapshot);
+  const sessions = useSessionRegistry(root, agents, { read: snapshot !== null, refused: processesRefused }, nowMs, list && names);
   const waits = useMemo(() => waitingSessions(sessions), [sessions]);
 
   // A request drawn in the list is answered there: the work card asking the same steps aside.
@@ -240,10 +252,10 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
   const map = useMemo(() => mapOfRepository(vaultRoot, codeFolder, worktrees.map(worktree => worktree.path)), [vaultRoot, codeFolder, worktrees]);
   const gitOpensHere = useMemo(() => isInMainCheckout(vaultRoot, worktrees), [vaultRoot, worktrees]);
   const platform = platformOf(snapshot);
-  const reading = snapshot === null || sessionList.status === 'pending';
+  const reading = snapshot === null || (sessionList.status === 'pending' && !processesRefused);
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
-  useAddressCorrections(address, search, { reading, sessions, platform }, go);
+  useAddressCorrections(address, search, { reading: reading || processesRefused, sessions, platform }, go);
 
   return {
     nowMs,
@@ -255,6 +267,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search }: Mo
     map,
     gitOpensHere,
     platform,
+    processesRefused,
     switches: { list, names, steps, pulse: pulseOn, load: loadOn },
     sessionList: sessionList.status,
     board,

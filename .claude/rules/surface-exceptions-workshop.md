@@ -2,6 +2,7 @@
 paths:
   - "src-tauri/src/work_status/**"
   - "src-tauri/src/system_calls/**"
+  - "src-tauri/crates/machine-calls/**"
   - "src-tauri/src/child_process/**"
   - "src-tauri/src/child_process.rs"
   - "src-tauri/src/git/remote.rs"
@@ -34,7 +35,7 @@ The third, for Monitor (Work status) and, for its one count, the Git screen:
 | Never read | arguments or environment (`KERN_PROCARGS2`, `/proc/<pid>/environ`), of an agent program, an app or a runtime it brought, macOS's own or a program with no port at all, and of any other beyond the block above, open files (listening ports aside), another user's processes beyond that one `login`'s parent and name, a per-program GPU figure |
 | Platforms | macOS and Linux for the agent processes; the load read on macOS only; Windows reads none |
 | Kept by the page | 15 minutes of the returned load figures in memory (180 samples a series), gone on reload, a repository change or 15 minutes after its row left, never written; ports and outside names go 10 s after the page hides, while the totals stay and dim with their age |
-| Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/src/system_calls/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`, `ports`, `folders`, `programs`, `offers` and `script_name`; `one_place_asks_for_a_programs_arguments`); for the load history, `src/shared/lib/work-status/signals/load-history.test.ts`; for what a hide ends, `src/views/work-status/model/use-worktree-load.test.ts` and `src/views/work-status/ui/resources/ResourcesTab.test.tsx` |
+| Gate | `src-tauri/src/work_status/worktrees/tests.rs` (with its `terminal` tests); the short record's test in `src-tauri/crates/machine-calls/src/macos/processes.rs`; for load, the tests under `src-tauri/src/work_status/load/` (with `step_cpu`, `ports`, `folders`, `programs`, `offers` and `script_name`; `one_place_asks_for_a_programs_arguments`); for the load history, `src/shared/lib/work-status/signals/load-history.test.ts`; for what a hide ends, `src/views/work-status/model/use-worktree-load.test.ts` and `src/views/work-status/ui/resources/ResourcesTab.test.tsx` |
 | Record | `87d3ada9`; load: `43842310`; per session: `635500f0`; hosted session id: `d3de3e43`; ports: `01b5d13d`; any listed session, the hour: `80f8a6cb`; step CPU, terminal, 15 minutes: `236a2b21`; outside programs and ports: `e161d909`; folders, ports under other agents: `05d8f261`; script name: `f3b4bb8a` |
 
 A new field, a signal or a send needs a record.

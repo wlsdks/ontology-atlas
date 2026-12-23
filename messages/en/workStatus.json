@@ -27,7 +27,8 @@
       "timedOut": "{tool} did not answer within 5 seconds.",
       "late": "this folder did not answer in time.",
       "failed": "{tool} ended with an error.",
-      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it."
+      "unknownForm": "The list was in a form Atlas does not know; a newer {tool} may have changed it.",
+      "refused": "this computer did not tell Atlas which programs run."
     }
   },
   "reads": {
@@ -172,6 +173,7 @@
       "stopped": ":{port} stopped",
       "notStopped": "Nothing was stopped on :{port}. Try again.",
       "stillRunning": "Port :{port} is still in use. If the server still runs, stop it in the terminal of session {number}.",
+      "endedUnchecked": "The server on :{port} ended. Atlas could not check whether something it started still uses the port.",
       "memory": "About {memory} comes back.",
       "step": "Session {number} is running {command} now.",
       "stopping": "Stopping…",

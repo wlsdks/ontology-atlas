@@ -18,11 +18,11 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 58 enforced, 16 ratcheted, 185 planned, 14 withdrawn
+273 rows: 62 enforced, 17 ratcheted, 180 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
-| NAME | 6 | 0 | 13 | 0 | 19 |
+| NAME | 7 | 0 | 12 | 0 | 19 |
 | SIZE | 1 | 0 | 2 | 1 | 4 |
 | DOC | 2 | 0 | 1 | 2 | 5 |
 | LINT | 2 | 0 | 3 | 1 | 6 |
@@ -31,12 +31,12 @@ from its rows:
 | VAL | 3 | 0 | 2 | 1 | 6 |
 | SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
-| TEST | 3 | 1 | 8 | 3 | 15 |
+| TEST | 4 | 1 | 7 | 3 | 15 |
 | ERR | 4 | 2 | 7 | 0 | 13 |
-| LIFE | 1 | 1 | 6 | 0 | 8 |
+| LIFE | 2 | 1 | 5 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 3 | 2 | 5 | 0 | 10 |
-| STATE | 0 | 0 | 6 | 0 | 6 |
+| STATE | 1 | 0 | 5 | 0 | 6 |
 | PAGE | 0 | 6 | 15 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 0 | 0 | 11 | 0 | 11 |
@@ -47,7 +47,7 @@ from its rows:
 | invariant | 3 | 0 | 14 | 0 | 17 |
 | concurrency | 2 | 0 | 4 | 0 | 6 |
 | test | 11 | 0 | 11 | 0 | 22 |
-| ratchet | 0 | 3 | 11 | 2 | 16 |
+| ratchet | 0 | 4 | 10 | 2 | 16 |
 
 ---
 
@@ -105,7 +105,6 @@ column; a row that names two slices is listed under both.
 | Slice | Rows whose check lands with it |
 |---|---|
 | S03 | R-LIFE-6, I5 |
-| S05b | R-NAME-1, R-LINT-1, R-TEST-5, R-LIFE-6, R-STATE-6, R4 |
 | S05c | R-NAME-10, R-NAME-18, R-NAME-19, R-LINT-5, R-LINT-6, R-TEST-1, R-TEST-4, R-TEST-6, R-ERR-8, R-ERR-10, R-OBS-2, R-OBS-6, R-PERS-6, R-FACT-1, R-FACT-2, R-FACT-3, R-EVT-3, R-PROC-1, I1, I10, I17, C1, C4, C5, T19, R8 |
 | S05e | R-NAME-2, R-NAME-3, R-NAME-8, R-NAME-11, R-NAME-14, R-NAME-17, R-LINT-2, R-FLAG-1, R-FLAG-2, R-TEST-10, R-TEST-11 |
 | S06 | R-FACT-7, R-FACT-8, I9, I7 |
@@ -183,7 +182,7 @@ commit.
 
 | Id | Owner statement | Mechanism | Failure message | State | Binds |
 |---|---|---|---|---|---|
-| R-NAME-1 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | planned, S05b; 0 offenders today | all |
+| R-NAME-1 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-1] crate `x-utils` is named for a kind: name it for what it owns" | enforced (`confined-files/tests/family_boundary.rs`) | all |
 | R-NAME-2 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-2] `vault/vectors/types.rs` is named for a kind: name it for what its types describe" | planned, S05e; ratchet from 1 | all |
 | R-NAME-3 | [conventions.md 1.2](conventions.md) | architecture test | "[R-NAME-3] new `mod.rs`: write `name.rs` beside the folder" | planned, S05e; ratchet from 65 | new |
 | R-NAME-4 | [conventions.md 1.2](conventions.md) | generator test (T4) | "[R-NAME-4] `get_listening_ports` starts with a verb: a query is named for what it returns, `listening_ports`" | enforced (`act-door/tests/structure_rules.rs`); a moved command keeps its name, on `kept_names` of `src-tauri/shrinking-lists.toml` | new |
@@ -211,7 +210,7 @@ commit.
 | R-DOC-3 | [conventions.md 4](conventions.md) | review: a tool cannot tell a reason from a restatement of the code; the cited paths and the language are checked by `docs:comment-refs` and `source:language` | none: held by review (section 4) | enforced in part (`docs:comment-refs`, `source:language`) | all |
 | R-DOC-4 | [conventions.md 4](conventions.md) | lint (`undocumented_unsafe_blocks`), `unsafe_confined.rs`; the `forbid` line of a new crate is R-LINT-6 | the existing check's own message | enforced (`src-tauri/Cargo.toml:99-108`, `unsafe_confined.rs`) | all |
 | R-DOC-5 | [conventions.md 4](conventions.md) | withdrawn | withdrawn | withdrawn: stated by R-ERR-3 and R-ERR-12 | withdrawn |
-| R-LINT-1 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-1] crate `x` has its own `[lints]`: use `workspace = true`" | enforced for the shared file; the table check planned, S05b | all |
+| R-LINT-1 | [conventions.md 5.2](conventions.md) | `family_boundary.rs` | "[R-LINT-1] crate `x` has its own `[lints]`: use `workspace = true`" | enforced (`confined-files/tests/family_boundary.rs`) | all |
 | R-LINT-2 | [conventions.md 5.2](conventions.md) | clippy | "[R-LINT-2] use `#[expect(…, reason = \"…\")]`" | planned, S05e; ratchet from 93 | new, then touched |
 | R-LINT-3 | [conventions.md 5.2](conventions.md) | withdrawn | withdrawn | withdrawn: held by R-LINT-1 and R-ERR-7 | withdrawn |
 | R-LINT-4 | [conventions.md 5.2](conventions.md) | CI | the existing check's own message | enforced | all |
@@ -265,7 +264,7 @@ commit.
 | R-TEST-2 | [testing.md 2.2](testing.md) | the joint map's test | "[R-TEST-2] joint `turn socket to tool server` names no suite" | planned, S19; package contracts do it today (24 case tables run by both sides), and no check fails when one side stops running its table | new |
 | R-TEST-3 | [testing.md 3](testing.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-TEST-4 | [testing.md 4](testing.md) | architecture test | "[R-TEST-4] `struct FakeProcesses` in `x_tests.rs` implements the port `Processes`: use `ScriptedProcesses`, or extend it" | planned, S05c | new |
-| R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | planned, S05b | new |
+| R-TEST-5 | [testing.md 4](testing.md) | suite | "[R-TEST-5] `ScriptedProcesses` answered case `gone-between-list-and-read` differently from `KernelProcesses`" | enforced for the one port with a scripted source (`machine-calls/tests/one_table_for_both_sources.rs`) | new |
 | R-TEST-6 | [testing.md 5](testing.md); the product-code rule: [README.md 2](../README.md) (I17); the lint file that holds both: R-LINT-5 | service lint file; count ts-1 | "[R-TEST-6] `Instant::now()` in a service crate: ask the `Clock` port" | planned, S05c; ratcheted from 68 | new, then touched |
 | R-TEST-7 | [testing.md 5](testing.md) | family lint file (enforced outside tests); count ts-2 | "[R-TEST-7] test in `x_tests.rs` starts a real agent program: script the port with `ScriptedAgentLink`; a child process under test is the one stand-in, `test_program`" | ratcheted from 167 | new, then touched |
 | R-TEST-8 | [testing.md 5](testing.md) | `unsafe_confined.rs` | the existing check's own message | enforced | all |
@@ -304,7 +303,7 @@ commit.
 | R-LIFE-3 | [lifecycle.md 4](lifecycle.md) | suite (one planted leftover per row), generated-and-compared against `app-files.toml` | "[R-LIFE-3] this file kind has no row in the start-cleanup suite: add one" | planned, S10 | new |
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |
-| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | planned, S03, S05b | new |
+| R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `act-door/tests/structure_rules.rs`); `End` and the program that ignores TERM planned, S03 | new |
 | R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | planned, S28c | new |
 | R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_kill`" | planned, S16 |  |
 
@@ -343,7 +342,7 @@ commit.
 | R-STATE-3 | [crash-table.md 3](crash-table.md) | type (`Reservation` is not rebuilt from a ledger line; only `counters.reserve` makes one, and it returns only a new id), suite (the scripted run) | "[R-STATE-3] a reserved id is asked about, never sent again: read its receipt" | planned, S19 | new |
 | R-STATE-4 | [crash-table.md 4](crash-table.md) | type (the line constructor takes the id), suite (a ledger with another id's "started" line resumes nothing) | "[R-STATE-4] this ledger line has no installation id: build it with Line::new" | planned, S22 | new |
 | R-STATE-5 | [crash-table.md 4](crash-table.md) | suite (one case per row of section 4) | "[R-STATE-5] the fold shows less than the counters: pause the run, do not continue" | planned, S22 | new |
-| R-STATE-6 | [state-and-recovery.md 4](../state-and-recovery.md) | suite: a source's stand-in with no implementation for the platform, asked for every fact it feeds | "[R-STATE-6] source `session-list` has no implementation here and answered an empty list: answer `Unknown(NoSource)`" | planned, S05b | new |
+| R-STATE-6 | [state-and-recovery.md 4](../state-and-recovery.md) | type (a listing is a `Result`, and `Listed` has no default), suite: a source's stand-in with no implementation for the platform, asked for every fact it feeds | "[R-STATE-6] source `session-list` has no implementation here and answered an empty list: answer `Unknown(NoSource)`" | enforced for the process list (`machine-calls/tests/one_table_for_both_sources.rs`, `work_status/agent_processes.rs`) | new |
 
 ### The page joint ([page-joint.md](page-joint.md))
 
@@ -540,14 +539,14 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | R1 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new one: that of T16. "[R1] command names answered by the old handler list instead of the catalogue fell: take them off `src-tauri/shrinking-lists.toml`" | ratcheted from 291: `commands` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
 | R2 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R2] types written by hand of what crosses to Rust rose, `NoteRow`: declare what crosses in Rust as an operation (`pnpm operation:new`), whose types are generated" | ratcheted from 400: `tests/contract/architecture/wire-types.json` (`page-bridges.contract.test.ts`) | all |
 | R3 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R3] page timers that ask for facts rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S08; from 18 | all |
-| R4 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R4] files that run a process listing, `git status` or a session-file read outside their fact owner rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S05b; from counted by S05b | all |
+| R4 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R4] files that run a process listing, `git status` or a session-file read outside their fact owner: <listed> listed, <now> now: `<kind>: <module>` is new: ask the module that reads it already" | ratcheted from 21: `unowned_reads` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
 | R5 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R5] sites that signal a process or remove a worktree outside the act door rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S11; from counted by S10 from N11 | all |
 | R6 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R6] page files that decide a permission rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S16; from 13 | all |
 | R7 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R7] places that decide an agent's status rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S09; from 3 | all |
 | R8 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R8] `in_place` calls; thread spawns; static locks; unbounded channels rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S05c; from 132; 49; 78; 31 | all |
 | R9 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R9] app-crate files over 800 lines that are not on the committed list rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S15; from 16 | all |
 | R10 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R10] logs of acts rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S10; from 3 | all |
-| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 221: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
+| R11 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | a new module: that of T20. "[R11] `acp -> vault` is a new edge between two modules of the app crate: pass the value in where the root calls, or put what both need in a crate" | ratcheted from 45; 218: `modules` and `edges` of `src-tauri/shrinking-lists.toml` (`act-door/tests/structure_rules.rs`) | all |
 | R12 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R12] lists of agent programs outside `agent-programs` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S17; from about 29 | all |
 | R13 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R13] lists of model providers outside `model-providers` rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 12 | all |
 | R14 | [quality-and-budgets.md 4](../quality-and-budgets.md) | ratchet (a contract test that counts) | "[R14] places that state a tool's kind rose from <committed> to <now>: fix the new one, or lower the committed number when it falls" | planned, S23; from 5 | all |

@@ -498,7 +498,7 @@ impl FailedRun {
 /// Ends the process group `git` leads, so that it takes its locks away first.
 fn end_group(git: &mut std::process::Child) {
     #[cfg(unix)]
-    crate::child_process::signal::end_group(git, crate::child_process::signal::GROUP_END_WAIT);
+    machine_calls::signal::end_group(git, machine_calls::signal::GROUP_END_WAIT);
     #[cfg(not(unix))]
     let _ = git;
 }
@@ -507,7 +507,7 @@ fn end_group(git: &mut std::process::Child) {
 /// gets to end by itself.
 const ENDING: Duration = Duration::from_secs(6);
 #[cfg(unix)]
-const _: () = assert!(ENDING.as_secs() > crate::child_process::signal::GROUP_END_WAIT.as_secs());
+const _: () = assert!(ENDING.as_secs() > machine_calls::signal::GROUP_END_WAIT.as_secs());
 
 fn run_in_own_group(
     cwd: &Path,
@@ -554,7 +554,7 @@ fn answered_within<T: Send + 'static>(
 /// program in it, and any other run leaves what it started running, as the Unix group is left. A
 /// job ends at once, so there a `git` that held a lock leaves it on disk.
 ///
-/// [`TreeJob`]: crate::child_process::job::TreeJob
+/// [`TreeJob`]: machine_calls::job::TreeJob
 struct GroupRun {
     cwd: PathBuf,
     args: Vec<String>,
@@ -600,7 +600,7 @@ impl GroupRun {
         invocation.environment = Some(self.environment);
         #[cfg(windows)]
         let answer = {
-            use crate::child_process::job::TreeJob;
+            use machine_calls::job::TreeJob;
             let job = std::cell::OnceCell::new();
             let hold = |git: &std::process::Child| {
                 let _ = job.set(TreeJob::hold(git)?);

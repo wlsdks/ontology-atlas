@@ -27,7 +27,8 @@
       "timedOut": "{tool}가 5초 안에 답하지 않았어요.",
       "late": "이 폴더가 제때 답하지 않았어요.",
       "failed": "{tool}가 오류로 끝났어요.",
-      "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요."
+      "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요.",
+      "refused": "이 컴퓨터가 어떤 프로그램이 실행 중인지 알려 주지 않았어요."
     }
   },
   "reads": {
@@ -172,6 +173,7 @@
       "stopped": ":{port} 꺼졌어요",
       "notStopped": ":{port} 서버를 끄지 못했어요. 다시 시도해 주세요.",
       "stillRunning": ":{port} 포트가 아직 쓰이고 있어요. 서버가 켜져 있으면 세션 {number}번의 터미널에서 꺼 주세요.",
+      "endedUnchecked": ":{port} 서버는 꺼졌어요. 이 서버가 켠 프로그램이 포트를 아직 쓰는지는 확인하지 못했어요.",
       "memory": "약 {memory} 돌려받아요.",
       "step": "세션 {number}번이 지금 실행 중인 것: {command}",
       "stopping": "끄는 중…",

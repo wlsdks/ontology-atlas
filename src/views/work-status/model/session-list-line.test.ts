@@ -11,7 +11,7 @@ describe('sessionListLine', () => {
   });
 
   it('keeps each reason a list could not be read apart', () => {
-    for (const reason of ['timedOut', 'late', 'failed', 'unknownForm'] as const) {
+    for (const reason of ['timedOut', 'late', 'failed', 'unknownForm', 'refused'] as const) {
       expect(sessionListLine(reason)).toEqual({ kind: 'unreadable', reason });
       expect(en.workStatus.sessions.reason).toHaveProperty(reason);
     }

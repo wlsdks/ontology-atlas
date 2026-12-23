@@ -8,8 +8,8 @@ use super::source::{CpuTicks, Pressure};
 use super::{
     Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, SAMPLE_GAP, Sampler, sample,
 };
-use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::AgentTool;
+use machine_calls::process_key::ProcessKey;
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
 /// The agent of `agent_tree`.
@@ -539,7 +539,7 @@ fn a_folder_is_read_once_in_a_processs_life_and_held_no_longer_than_the_sample()
         assert_eq!(ask(&mut sampler, &mut mac, sample), expected);
     }
     let after_twenty = mac.folder_reads;
-    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    mac.births.get_mut(&40).expect("a birth").key = ProcessKey::fixture_started(40, 1);
     assert_eq!(
         ask(&mut sampler, &mut mac, 20),
         after_twenty + each_time + 1
@@ -595,7 +595,7 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
     for sample in 1..20 {
         assert_eq!(ask(&mut sampler, &mut mac, sample), [0; 0], "{sample}");
     }
-    mac.births.get_mut(&40).expect("a birth").started = StartTime::fixture(1);
+    mac.births.get_mut(&40).expect("a birth").key = ProcessKey::fixture_started(40, 1);
     assert_eq!(ask(&mut sampler, &mut mac, 20), [40]);
     sampler.switch(false);
     assert_eq!(ask(&mut sampler, &mut mac, 21), [0; 0]);
@@ -605,8 +605,8 @@ fn a_script_is_read_once_in_a_programs_life_and_only_of_node_and_python_with_a_p
 /// one place calls that function, for the file that takes a script's name.
 #[test]
 fn one_place_asks_for_a_programs_arguments() {
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut unread = vec![source.clone()];
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut unread = vec![source.join("src"), source.join("crates")];
     let mut files = 0;
     let (mut asking, mut calling) = (vec![], vec![]);
     while let Some(path) = unread.pop() {
@@ -620,7 +620,7 @@ fn one_place_asks_for_a_programs_arguments() {
         }
         files += 1;
         let text = std::fs::read_to_string(&path).expect("a source file");
-        let name = path.strip_prefix(&source).expect("below the source");
+        let name = path.strip_prefix(source).expect("below the source");
         let name = name.to_string_lossy().replace('\\', "/");
         if text.to_lowercase().contains(&["proc", "args"].concat()) {
             asking.push(name.clone());
@@ -630,10 +630,10 @@ fn one_place_asks_for_a_programs_arguments() {
         }
     }
     assert!(files > 200, "only {files} files were read");
-    let asks = "system_calls/macos/program_arguments.rs";
+    let asks = "crates/machine-calls/src/macos/program_arguments.rs";
     assert_eq!(asking, [asks]);
     calling.sort_unstable();
-    assert_eq!(calling, [asks, "work_status/load/source.rs"]);
+    assert_eq!(calling, [asks, "src/work_status/load/source.rs"]);
 }
 
 /// The real kernel reads on this Mac.
@@ -642,8 +642,8 @@ mod on_this_mac {
     use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, Stdio};
 
-    use crate::child_process::process_key::ProcessKey;
     use crate::work_status::lease::Lease;
+    use machine_calls::process_key::ProcessKey;
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
@@ -660,17 +660,12 @@ mod on_this_mac {
     impl Drop for Killed {
         fn drop(&mut self) {
             for child in &mut self.0 {
-                // The group `process_group(0)` made for this child, named by its pid.
-                let _ = crate::child_process::signal::signal_group(
-                    child.id(),
-                    crate::child_process::signal::Signal::KILL,
-                );
+                // The group `process_group(0)` made for this child.
+                machine_calls::signal::kill_group(child);
                 let _ = child.wait();
             }
             // The sleeper keeps the shell's group, and with it the group's number, alive.
-            let _ = self
-                .1
-                .signal_group(crate::child_process::signal::Signal::KILL);
+            let _ = self.1.signal_group(machine_calls::signal::Signal::KILL);
         }
     }
 

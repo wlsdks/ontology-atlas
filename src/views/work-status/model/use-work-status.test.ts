@@ -154,4 +154,42 @@ describe('useWorkStatus', () => {
     expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(8);
     expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(11);
   });
+
+  const refused = { status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'unknown', why: 'refused' }, worktrees: [] };
+
+  it('keeps the board with its agents while the system refuses its processes, says its age, and reads at once when it tells them', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }, { id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue(refused);
+    await settle(30_000);
+    expect(result.current).toEqual({ ...shown, failure: 'late' });
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+    bridge.readWorkStatusFingerprint.mockResolvedValue('same');
+    bridge.readWorkStatus.mockResolvedValue(shown.snapshot);
+    await settle(4000);
+    expect(result.current).toMatchObject({ snapshot: shown.snapshot, failure: null });
+  });
+
+  it('does not keep a board on which nobody worked, which would go on saying so', async () => {
+    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }] });
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    bridge.readWorkStatusFingerprint.mockResolvedValue(null);
+    bridge.readWorkStatus.mockResolvedValue(refused);
+    await settle(30_000);
+    expect(result.current).toMatchObject({ snapshot: refused, failure: null });
+  });
+
+  it('shows a first read whose processes were refused, and asks again within ten seconds though its digest stands', async () => {
+    bridge.readWorkStatus.mockResolvedValueOnce(refused);
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    expect(result.current).toMatchObject({ snapshot: refused, failure: null });
+    await settle(10_000);
+    expect(result.current.snapshot?.agentProcessesRead).toEqual({ kind: 'known' });
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
 });

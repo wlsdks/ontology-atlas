@@ -4,7 +4,7 @@
 use super::fix_scope;
 use super::requests::RequestId;
 use super::send::{QUEUED_LINES, QueuedLine, spawn_stdin_writer};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::PathBuf;

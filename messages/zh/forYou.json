@@ -240,6 +240,7 @@
   "answeredThere": "已在对话中回答。没有发送任何内容。",
   "notRead": {
     "sessions": "暂时无法读取 Claude Code 会话。原因见 <link>{place}</link>。",
+    "sessionsRefused": "这台电脑暂时没有告诉 Atlas 有哪些程序在运行，因此无法读取 Claude Code 会话。前往 <link>{place}</link>。",
     "harness": "暂时无法读取 Harness 提议。原因见 <link>{place}</link>。",
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },

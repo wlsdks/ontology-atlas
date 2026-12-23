@@ -14,6 +14,9 @@
 #              R-SER-1: types that crossed to the page before `#[wire(…)]`, each with its module and its old spelling
 #   modules    R11: the top-level modules, without `app_shell`, `transports` and `compositions`
 #   edges      R11: `a -> b` where the shipped code of module `a` names module `b`
+#   unowned_reads
+#              R4: the modules of every shipped crate that list processes, run `git status` or open an
+#              agent program's session folder, which one fact owner is to do for all
 
 commands = [
   "acp_command_verdict",
@@ -463,9 +466,7 @@ edges = [
   "automations -> git",
   "automations -> harness_improve",
   "automations -> open_vault",
-  "automations -> system_calls",
   "automations -> vault",
-  "child_process -> system_calls",
   "code_reader -> blocking",
   "code_reader -> gray_area",
   "code_reader -> harness_source",
@@ -628,7 +629,6 @@ edges = [
   "work_status -> git",
   "work_status -> home",
   "work_status -> rfc3339",
-  "work_status -> system_calls",
   "work_status -> terminal_profiles",
   "work_status -> vault",
   "work_status -> verbatim",
@@ -638,4 +638,28 @@ edges = [
   "workarounds -> directory_handles",
   "workarounds -> git",
   "workarounds -> lower_hex",
+]
+
+unowned_reads = [
+  "git status: hardened_git::replaced_filters",
+  "git status: hardened_git::repository",
+  "git status: ontology_atlas::git::changes",
+  "git status: ontology_atlas::git::recheck",
+  "git status: ontology_atlas::project_source::continuity",
+  "git status: ontology_atlas::work_status::activity",
+  "git status: ontology_atlas::work_status::cleanup::plan",
+  "git status: ontology_atlas::workarounds::fix_check::ground",
+  "git status: project_source::git_state",
+  "git status: worktree_conflicts::worktrees",
+  "process listing: ontology_atlas::acp::install::node::older",
+  "process listing: ontology_atlas::work_status::agent_processes",
+  "process listing: ontology_atlas::work_status::cleanup",
+  "process listing: ontology_atlas::work_status::load::source::mac",
+  "process listing: ontology_atlas::work_status::operations::work_status_agent_sessions",
+  "process listing: ontology_atlas::work_status::operations::work_status_fingerprint",
+  "process listing: ontology_atlas::work_status::operations::work_status_read",
+  "session files: ontology_atlas::harness_improve::memory::folders",
+  "session files: ontology_atlas::harness_improve::runtime::check",
+  "session files: ontology_atlas::work_status::agent_sessions",
+  "session files: ontology_atlas::work_status::agent_sessions::session_files::homes",
 ]
