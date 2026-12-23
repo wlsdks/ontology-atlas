@@ -483,7 +483,6 @@ export function TopologyCommandChrome({
                   labels={{
                     heading: t("footprint.heading"),
                     currentLabel: t("footprint.currentLabel"),
-                    justNowLabel: t("footprint.justNowLabel"),
                     stepsAgoLabel: (count) => t("footprint.stepsAgoLabel", { count }),
                     rowAriaLabel: (title) => t("footprint.rowAriaLabel", { title, josa: josa(title, "direction") }),
                     stepUnrelatedLabel: t("footprint.stepUnrelated"),

@@ -103,7 +103,7 @@ function measure(name: string, width: number, zoom: number): Count {
     model, scene, tokens: TOKENS, mapTokens: MAP, inks: INKS, labels: LABELS, evidence: null, attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: zoom, viewportWidth: width, viewportHeight: H, freeRect: free, nodeScreen, toScreen,
     appearOf: () => 1, measureText: text, elementLabel: (id) => labelOf.get(id) ?? null,
-    hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null, disclosure,
+    hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, disclosure,
   }, out);
   const domains = out.glyphs.filter((g) => g.kind === "domain").length;
   const capabilities = out.discs.length;

@@ -48,6 +48,11 @@ export interface UseTopologyLoopArgs {
   overviewFit?: "spine" | "full";
   fitViewToken: number;
   /** See the same name on `OntologyMapProps`. */
+  roomFitToken?: number;
+  indexExpanded?: boolean;
+  /** See the same name on `OntologyMapProps`. */
+  lensOpen?: boolean;
+  /** See the same name on `OntologyMapProps`. */
   heldCamera?: HeldMapCamera | null;
   /** See the same name on `OntologyMapProps`. */
   onFreeCameraMove?: OntologyMapProps["onFreeCameraMove"];

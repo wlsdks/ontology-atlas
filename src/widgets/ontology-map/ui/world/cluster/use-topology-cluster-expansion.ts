@@ -5,6 +5,7 @@ import {
 } from "react";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import type { DomeRuntime } from "../../../model/dome-view/runtime";
+import type { TopologyMapLensKind } from "../../../model/visibility/path-lens";
 import { rankEgoNeighborsByDOI } from "../../../model/visibility/focus-state";
 import { computeClusterFitTarget } from "../../camera/target/focus-fit";
 import { readOntologyMapTokensOrNull } from "../../../tokens/topology-read-tokens";
@@ -27,6 +28,7 @@ interface Dependencies {
   cameraAngularFreqRef: RefObject<number | null>;
   beginCameraTween: (target: CameraTarget, durationOverrideMs?: number) => void;
   domeRuntimeRef: RefObject<DomeRuntime | null>;
+  mapLensKindRef: RefObject<TopologyMapLensKind>;
 }
 
 /** Apply expansion changes to the visibility and appearance clocks. */
@@ -47,6 +49,7 @@ export function useTopologyClusterExpansion({
   cameraAngularFreqRef,
   beginCameraTween,
   domeRuntimeRef,
+  mapLensKindRef,
 }: Dependencies) {
 
   useEffect(() => {
@@ -73,6 +76,8 @@ export function useTopologyClusterExpansion({
      * nothing; a selection opening its ancestors must not move the 3D view.
      */
     if (domeRuntimeRef.current?.active) return;
+    // A path opens its own ancestors and frames itself: a dive into the first of them would leave its other end off the map.
+    if (mapLensKindRef.current === "path") return;
     const tokens = readOntologyMapTokensOrNull();
     const world = worldRef.current;
     const { width, height } = viewportRef.current;
@@ -120,6 +125,6 @@ export function useTopologyClusterExpansion({
     // with once the tween ends or is interrupted.
     cameraAngularFreqRef.current = tokens.cameraSpringAngFreqTransition;
     beginCameraTween(target);
-  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, expandPrefRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef]);
+  }, [expandedParents, beginCameraTween, cameraTokens, domeRuntimeRef, previousExpandedParentsRef, expandedParentsRef, lastActiveMsRef, worldRef, viewportRef, hasInitializedRef, overviewScaleRef, expandPrefRef, dampingRef, cameraTargetRef, userDrivenCameraRef, cameraAngularFreqRef, mapLensKindRef]);
 
 }

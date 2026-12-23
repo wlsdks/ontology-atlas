@@ -31,7 +31,7 @@ const LABELS: HexBoardLabels = {
   tooltip: ({ name, needs, users, elements }) => `${name} · ${t("tooltipFacts", { needs, users, elements })}`,
   domainMeta: ({ capabilities, elements }) => t("domainMeta", { capabilities, elements }),
   domainStale: () => null,
-  projectMeta: null,
+  projectMeta: () => null,
   relief: tRelief("toggle"),
   tileTrust: () => t("trustUnchecked"),
   dependents: (count) => tRelief("dependents", { count }),

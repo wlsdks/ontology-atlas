@@ -111,7 +111,7 @@ function frame({ model, labelOf }: ReturnType<typeof load>, options: FrameOption
     attention, inkAttention: attention, previous: null, inkMix: 1, chordPresence: 1,
     scale, zoomRatio: options.zoom ?? 1, viewportWidth: options.width, viewportHeight: VIEW_H, freeRect: free,
     nodeScreen, toScreen, appearOf: () => 1, measureText: measure, elementLabel: (id) => labelOf.get(id) ?? null,
-    focusedNodeId: focusId, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null, hubCount: null,
+    focusedNodeId: focusId, hoveredNodeId: null, agentFocusNodeId: null, selectionPulse: null,
     disclosure: resolveDialDisclosure(model, scene, { scale, viewportWidth: options.width, viewportHeight: VIEW_H, toScreen }, free, attention, TOKENS),
   }, marks);
   return { scene, flows: result.flows, picks: result.picks, lines: sampleStrips(marks.strips), texts: marks.texts, scale, fit, free };

@@ -54,7 +54,6 @@ export interface DialMarksInput {
   hoveredNodeId: string | null;
   agentFocusNodeId: string | null;
   selectionPulse: { nodeId: string; scaleFactor: number; alpha: number } | null;
-  hubCount: string | null;
   hubLines?: readonly (string | null)[];
   disclosure: DialDisclosureInput;
 }

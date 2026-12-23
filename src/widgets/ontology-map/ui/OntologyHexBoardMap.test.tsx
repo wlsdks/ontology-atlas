@@ -43,7 +43,7 @@ const labels: HexBoardLabels = {
   tooltip: ({ name }) => name,
   domainMeta: () => "meta",
   domainStale: () => null,
-  projectMeta: null,
+  projectMeta: () => null,
   relief: "relief",
   tileTrust: (trust) => trust,
   dependents: (count) => String(count),

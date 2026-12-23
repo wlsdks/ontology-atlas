@@ -33,7 +33,8 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const rowSidesOf = (id: string) => (restsBeside(input, id) ? ROW_SIDES : Infinity);
   const capCandidate = (c: { id: string; label: string }): Candidate => ({ id: c.id, element: false, tries: () => sideNames(input, c.id, "capability", c.label), rowSides: rowSidesOf(c.id) });
   const showElements = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
-  const elementIds = showElements ? [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId) : [];
+  const allElements = () => [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId);
+  const elementIds = showElements ? allElements() : input.asked?.length ? allElements().filter((id) => input.asked!.includes(id)) : [];
   const elementCandidate = (id: string): Candidate => ({ id, element: true, rowSides: Infinity, tries: () => {
     const label = input.elementLabel(id);
     const offset = fan?.offsets.get(id);
