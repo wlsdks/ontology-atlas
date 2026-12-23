@@ -6,6 +6,7 @@ import type { GraphMotion } from "../motion";
 import type { PlacedName } from "../names/placed-name";
 import type { OpenedElements } from "../open";
 import type { StarRoom } from "../open-star";
+import type { LineBows } from "./line-bows";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 
 export const CULL_PX = 80;
@@ -171,8 +172,8 @@ interface FrameState {
   orphans: ReadonlySet<string>;
   /** Each project's name and disc where this frame draws them, what the lines between domains pass beside. */
   hubs: readonly HubBlock[];
-  /** The least scale the camera reaches as a share of this frame's. */
-  floorShare: number;
+  /** The bows of the lines past those blocks, kept while neither moves about the other. */
+  bows: LineBows;
   dotAlpha: number;
   /** World distance between neighbouring elements of one fan. */
   elementPitch: number;

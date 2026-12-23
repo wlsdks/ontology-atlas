@@ -19,6 +19,7 @@ import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgentNames } from "../agent/agent-plan";
 import { planFanPushes } from "./fan-push";
+import { LineBows } from "./line-bows";
 import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames } from "./name-room";
 import { arrangeExitTags, endGone, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
@@ -55,14 +56,14 @@ function withLensTags(boxes: readonly Box[], lensTags: readonly Box[] | undefine
 }
 
 /** The projects' blocks, kept per model and written in place, so a still frame allocates nothing. */
-const hubsByModel = new WeakMap<DialModel, { family: string; layout: FlatGraphLayout; floor: number; blocks: HubBlock[]; radii: number[] }>();
+const hubsByModel = new WeakMap<DialModel, { family: string; layout: FlatGraphLayout; floor: number; blocks: HubBlock[]; radii: number[]; bows: LineBows }>();
 
-function hubBlocksNow(model: DialModel, labels: DialFrameInput["labels"], measureText: MeasureText, fontFamily: string, floor: number): readonly HubBlock[] {
+function hubBlocksNow(model: DialModel, labels: DialFrameInput["labels"], measureText: MeasureText, fontFamily: string, floor: number): { blocks: readonly HubBlock[]; bows: LineBows } {
   let held = hubsByModel.get(model);
   if (!held || held.family !== fontFamily || held.layout !== F.layout || held.floor !== floor) {
     const blocks = hubBlocksOf({ model, layout: F.layout, tokens: F.P, labels, measureText, fontFamily, discRadius, zoomFloorScale: floor });
     for (const block of blocks) block.at = { x: 0, y: 0 };
-    hubsByModel.set(model, (held = { family: fontFamily, layout: F.layout, floor, blocks, radii: blocks.map((block) => discRadius(block.id)) }));
+    hubsByModel.set(model, (held = { family: fontFamily, layout: F.layout, floor, blocks, radii: blocks.map((block) => discRadius(block.id)), bows: new LineBows() }));
   }
   for (let i = 0; i < held.blocks.length; i += 1) {
     const block = held.blocks[i]!;
@@ -75,7 +76,7 @@ function hubBlocksNow(model: DialModel, labels: DialFrameInput["labels"], measur
     block.at.x = at.x;
     block.at.y = at.y;
   }
-  return held.blocks;
+  return held;
 }
 
 export function forgetMeasuredNames(model: DialModel): void {
@@ -350,9 +351,10 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   // it (the floor rose past it) only climbs, so names need hold no lower than where it stands. Read
   // back from the zoom it carries noise, so it is rounded down to 1/4096 octave: names cached per floor keep it.
   const zoomFloorScale = input.zoomRatio > 0 ? 2 ** (Math.floor(Math.log2(input.scale / Math.max(1, input.zoomRatio)) * FLOOR_STEPS_PER_OCTAVE) / FLOOR_STEPS_PER_OCTAVE) : 0;
-  F.hubs = hubBlocksNow(model, input.labels, measureText, fontFamily, zoomFloorScale);
-  const floorShare = zoomFloorScale > 0 ? Math.min(1, zoomFloorScale / input.scale) : 1;
-  if (F.floorShare !== floorShare) F.floorShare = floorShare;
+  const projects = hubBlocksNow(model, input.labels, measureText, fontFamily, zoomFloorScale);
+  F.hubs = projects.blocks;
+  F.bows = projects.bows;
+  F.bows.see(F.hubs, P.lineBow, zoomFloorScale > 0 ? Math.min(1, zoomFloorScale / input.scale) : 1);
   if (!contextMode && restAlpha > DRAWN_INK) {
     const rest = restArcs(model, P.restBudget);
     for (let arcIndex = 0; arcIndex < rest.length; arcIndex += 1) {

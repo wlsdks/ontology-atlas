@@ -357,4 +357,39 @@ describe("a line past several projects", () => {
   it("keeps the usual bow where nothing stands in its way", () => {
     expect(bowPastHubs(from, to, 1, [block("a", 300, 300), block("b", 100, -200)], 0.1)).toBe(0.1);
   });
+
+  /** The bow of the gap that costs least, every block weighed against every other. */
+  function everyGap(a: Point, b: Point, hubs: readonly HubBlock[], bow: number): number {
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const square = dx * dx + dy * dy;
+    const blocks = hubs.flatMap((hub) => {
+      const [hx, hy] = [hub.at.x - a.x, hub.at.y - a.y];
+      const share = (hx * dx + hy * dy) / square;
+      if (!(share > 0 && share < 1)) return [];
+      const needed = [-1, 1].flatMap((sx) => [-hub.upPx - 6, hub.downPx + 6].map((oy) => {
+        const [x, y] = [hx + sx * (hub.halfWidthPx + 6), hy + oy];
+        const t = Math.min(0.88, Math.max(0.12, (x * dx + y * dy) / square));
+        return (y * dx - x * dy) / square / (2 * t * (1 - t));
+      }));
+      return [{ centre: (hy * dx - hx * dy) / square / (2 * share * (1 - share)), least: Math.min(...needed), most: Math.max(...needed) }];
+    });
+    const taken = [bow, ...blocks.flatMap(({ centre }) => [centre - 1e-6, centre + 1e-6])].map((side) => {
+      const low = Math.max(-Infinity, ...blocks.filter((o) => o.centre < side).map((o) => o.most));
+      const high = Math.min(Infinity, ...blocks.filter((o) => o.centre >= side).map((o) => o.least));
+      const at = low <= high ? Math.min(high, Math.max(low, bow)) : (low + high) / 2;
+      return { at, cost: Math.abs(at) > 3 * bow ? Infinity : low <= high ? Math.abs(at - bow) : 6 * bow + low - high };
+    });
+    const best = taken.reduce((one, other) => (other.cost < one.cost ? other : one));
+    return Math.max(-3 * bow, Math.min(3 * bow, best.at));
+  }
+
+  it("takes the bow weighing every pair of projects would, among as many as three hundred", () => {
+    let seed = 11;
+    const lot = (most: number) => { seed = (seed * 48271) % 2147483647; return (seed / 2147483647) * most; };
+    for (let n = 0; n < 400; n += 1) {
+      const hubs = Array.from({ length: 2 + Math.floor(lot(n % 4 === 0 ? 300 : 12)) }, (_, k) => block(String(k), lot(1200), lot(800)));
+      const [a, b] = [{ x: lot(1200), y: lot(800) }, { x: lot(1200), y: lot(800) }];
+      expect(bowPastHubs(a, b, 1, hubs, 0.1), `folder ${n}`).toBeCloseTo(everyGap(a, b, hubs, 0.1), 9);
+    }
+  });
 });

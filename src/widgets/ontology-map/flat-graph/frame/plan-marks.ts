@@ -1,7 +1,6 @@
 import type { DialChordLight, Point } from "../../dial/dial-shapes";
 import { FLAT_LINE_BITS } from "../attention";
 import { directItemId, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
-import { bowPastHubs } from "../line-bow";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
 import type { GraphMotion } from "../motion";
 import { endAtFar } from "./exit-tags";
@@ -398,7 +397,7 @@ export function focusLinks(motion: GraphMotion): void {
     const spoke = alongSpoke(line.from, line.to);
     const ring = spoke ? P.selectedRingGapPx + P.selectedRingPx : 0;
     const ownsFrom = spoke && F.model.capabilityById.has(line.from) && fanShare(line.to) > 0;
-    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? bowPastHubs(a, b, 1, F.hubs, P.lineBow, F.floorShare) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
+    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? F.bows.of(line.key, a, b) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
     if (!mark) continue;
     const { a: start, b: end } = mark.path;
     if (reach * Math.hypot(end.x - start.x, end.y - start.y) * devicePxPerCss < 1) continue;
@@ -432,7 +431,7 @@ export function restLine(arc: RestArc, share: number): Arc | null {
   if (!a || !b) return null;
   litLineTrimsInto(LINE_TRIMS, "needs", discRadius(arc.from), discRadius(arc.to), P);
   const width = Math.min(P.lineTaperMaxPx, P.lineTaperPx + P.lineTaperGainPx * (arc.count - 1));
-  const mark = arcMark(a, b, bowPastHubs(a, b, 1, F.hubs, P.lineBow, F.floorShare), LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
+  const mark = arcMark(a, b, F.bows.of(arc.lineKey, a, b), LINE_TRIMS[0]!, LINE_TRIMS[1]!, width, P.restLineAlpha * share, false, 0, REST_ARC);
   if (!mark) return null;
   mark.key = arc.lineKey;
   return mark;
