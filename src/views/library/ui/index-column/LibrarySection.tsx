@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, type useTranslations } from "use-intl";
 
-import { ArrowLeft, LayoutDashboard, X } from "lucide-react";
+import { ArrowLeft, LayoutDashboard, Undo2, X } from "lucide-react";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
-import type { LibraryUiModel, LintFinding } from "@/features/library";
+import type { LibraryUiModel, LintFinding, TakeBackImport } from "@/features/library";
 import { cn } from "@/shared/lib/cn";
 import { Chip, RowButton } from "@/shared/ui";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
@@ -110,6 +110,8 @@ export interface LibrarySectionProps {
   newAnswers?: ReadonlySet<string>;
   /** Sources that came in with the last Add, until the person leaves Sources. */
   justAdded?: ReadonlySet<string>;
+  /** Takes the last import back, while nothing was written from its copies. */
+  importUndo?: TakeBackImport | null;
   /** The state the band's press narrows the list to, or null for every source. */
   stateFilter?: LibrarySourceRow["state"] | null;
   /** The folder or file type picked on the Sources home, which narrows the list with a chip. */
@@ -145,6 +147,7 @@ export function LibrarySection({
   homeTellsSources = false,
   newAnswers = NONE,
   justAdded = NONE,
+  importUndo = null,
   stateFilter = null,
   groupFilter = null,
   t,
@@ -267,6 +270,21 @@ export function LibrarySection({
             onImportFromService={onImportFromService}
             t={t}
           />
+          {importUndo ? (
+            <div className={`flex flex-col ${INDEX_LIST_INSET}`}>
+              <RowButton
+                data-testid="library-import-undo"
+                onClick={importUndo.press}
+                disabled={busy}
+                hoverSurface="lift"
+                hoverInk="strong"
+                className={cn("motion-swap-in w-full justify-start", INDEX_ROW_INSET)}
+              >
+                <IndexGlyph><Undo2 size={ICON_SIZE.sm} className="opacity-60" aria-hidden /></IndexGlyph>
+                <span className="min-w-0 truncate">{t("sources.takeBackLast", { count: importUndo.count })}</span>
+              </RowButton>
+            </div>
+          ) : null}
         </div>
 
         {hasSources ? (

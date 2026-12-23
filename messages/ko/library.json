@@ -379,7 +379,21 @@
     "seeEarlier": "먼저 있던 자료 보기",
     "seeNamed": "{name} 보기",
     "rowChanged": "바뀜",
-    "gone": "{name} 파일이 sources/에 더 없어요. 자료 첫 화면으로 돌아왔어요."
+    "gone": "{name} 파일이 sources/에 더 없어요. 자료 첫 화면으로 돌아왔어요.",
+    "takeBack": "되돌리기",
+    "takeBackLast": "방금 넣은 {count, number}개 되돌리기",
+    "takenBack": "넣은 자료 {count, number}개를 되돌렸어요",
+    "takenBackExcept": "{count, number}개를 되돌리고 {kept, number}개는 그대로 뒀어요",
+    "takenBackNone": "되돌리지 않았어요. {count, number}개가 그대로 있어요",
+    "takeBackBusy": "다른 자료를 넣는 중이에요. 끝나면 다시 되돌려 주세요.",
+    "takeBackFailed": "되돌리지 못했어요. 파일은 그대로예요.",
+    "kept": {
+      "changed": "넣은 뒤에 내용이 바뀌었어요",
+      "gone": "넣은 자리에 없어요",
+      "originalGone": "원래 파일이 없어서 이것만 남아 있어요",
+      "replaced": "전에 넣은 것을 새 내용으로 바꾼 파일이에요",
+      "unremovable": "지울 수 없는 파일이에요"
+    }
   },
   "wiki": {
     "listAria": "이 폴더의 위키 문서",

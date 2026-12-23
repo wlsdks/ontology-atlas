@@ -9,6 +9,7 @@ import {
   answerHistoryUnreadable,
   type LibraryUiModel,
   type WikiTemplateProblem,
+  type TakeBackImport,
 } from "@/features/library";
 import { DocReadingPane, useBackToTop, shouldShowOutlineRail } from "@/widgets/doc-reading-pane";
 import {
@@ -51,7 +52,7 @@ export function LibraryDocumentColumn({
   t, locale, nativeVaultRootPath, selected, setHomeSurface, skipReaderFocusRef,
   turnRunning, lintRunning, choose, busy, model, knownOriginalPaths, agent,
   answerRefresh, answerReviews, onUseAnswer, compileSources, reader, sources, turns, agentDoor, templateProblems,
-  reducedMotion, landingRef, writing, onOpenLinkedPage, onOpenConcept, trailBack, addedBand, chatBeside,
+  reducedMotion, landingRef, writing, onOpenLinkedPage, onOpenConcept, trailBack, addedBand, importUndo, chatBeside,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   locale: string;
@@ -91,6 +92,7 @@ export function LibraryDocumentColumn({
   trailBack: { title: string; onPress: () => void } | null;
   /** What the last Add brought in, while its first source is the one open. */
   addedBand: readonly AddedSource[] | null;
+  importUndo: TakeBackImport | null;
   /** The conversation stands beside the page, with the Stop of what it runs. */
   chatBeside: boolean;
 }) {
@@ -473,7 +475,7 @@ export function LibraryDocumentColumn({
           asked={model.asked}
           writeUps={selectedSource.writeUps ?? EMPTY_WRITE_UPS}
           writing={writingOf([selectedSource])}
-          added={addedBand && { files: addedBand, waiting: addedToWrite(addedBand, model.sources), writing: writingOf(addedToWrite(addedBand, model.sources).slice(0, COMPILE_BATCH_SIZE)) }}
+          added={addedBand && { files: addedBand, undo: importUndo, waiting: addedToWrite(addedBand, model.sources), writing: writingOf(addedToWrite(addedBand, model.sources).slice(0, COMPILE_BATCH_SIZE)) }}
           earlierSources={knownOriginalPaths}
           onReveal={() => revealFile(selectedSource.path)}
           revealLabel={t("start.reveal", { fileManager })}

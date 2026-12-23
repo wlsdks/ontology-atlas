@@ -379,7 +379,21 @@
     "seeEarlier": "See the earlier one",
     "seeNamed": "See {name}",
     "rowChanged": "Changed",
-    "gone": "{name} is no longer in sources/. You are back at the Sources home."
+    "gone": "{name} is no longer in sources/. You are back at the Sources home.",
+    "takeBack": "Undo",
+    "takeBackLast": "{count, plural, one {Undo adding # source} other {Undo adding # sources}}",
+    "takenBack": "{count, plural, one {Took back # added source} other {Took back # added sources}}",
+    "takenBackExcept": "{count, plural, one {Took back # source} other {Took back # sources}}, kept {kept, number}",
+    "takenBackNone": "Nothing was taken back. {count, plural, one {# source stays} other {# sources stay}}",
+    "takeBackBusy": "Other sources are being added. Undo again when that is done.",
+    "takeBackFailed": "Could not undo. The files are as they were.",
+    "kept": {
+      "changed": "changed since it was added",
+      "gone": "no longer where it was added",
+      "originalGone": "the file it came from is gone, so this is the only one",
+      "replaced": "brought before, and updated this time",
+      "unremovable": "could not be removed"
+    }
   },
   "wiki": {
     "listAria": "Wiki pages in this folder",

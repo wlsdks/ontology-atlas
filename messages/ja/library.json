@@ -379,7 +379,21 @@
     "seeEarlier": "前からある資料を見る",
     "seeNamed": "{name}を見る",
     "rowChanged": "変更あり",
-    "gone": "{name}はsources/にもうありません。資料の最初の画面に戻りました。"
+    "gone": "{name}はsources/にもうありません。資料の最初の画面に戻りました。",
+    "takeBack": "元に戻す",
+    "takeBackLast": "追加した{count, number}件を元に戻す",
+    "takenBack": "追加した資料{count, number}件を元に戻しました",
+    "takenBackExcept": "{count, number}件を元に戻し、{kept, number}件はそのまま残しました",
+    "takenBackNone": "元に戻しませんでした。{count, number}件はそのままです",
+    "takeBackBusy": "ほかの資料を追加しています。終わってからもう一度戻してください。",
+    "takeBackFailed": "元に戻せませんでした。ファイルはそのままです。",
+    "kept": {
+      "changed": "追加したあとに内容が変わりました",
+      "gone": "追加した場所にありません",
+      "originalGone": "元のファイルがなく、これしか残っていません",
+      "replaced": "前に追加したものを新しい内容にしたファイルです",
+      "unremovable": "削除できないファイルです"
+    }
   },
   "wiki": {
     "listAria": "このフォルダのWikiページ",

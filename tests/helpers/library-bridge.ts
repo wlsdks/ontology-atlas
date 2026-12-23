@@ -300,6 +300,8 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   /* Source copies. */
   const externalFiles = new Map(Object.entries(options.externalFiles ?? {}));
   /** One copy as the native command answers it: bytes already in the folder are left out, and a taken name gets a number. */
+  /** What `undo_source_import` may take back; `src-tauri/src/library/import_undo.rs` owns the rules. */
+  let lastImport: { id: string; copies: { path: string; content: string }[] } | null = null;
   const importSource = (absolute: string, folder: string) => {
     const pickedName = absolute.split('/').pop() ?? absolute;
     const failed = (reason: string) => ({ pickedName, status: 'failed', relativePath: null, sha256: null, size: null, reason });
@@ -499,8 +501,22 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'read_library_collections': return text('.ontology-atlas/library-collections.json') ?? null;
       case 'import_source_files': case 'import_offered_sources': {
         const copied = (args.sourcePaths as string[]).map((absolute) => importSource(absolute, 'sources'));
+        const landed = copied.flatMap((row) => (row.status === 'added' || row.status === 'renamed' ? [row.relativePath!] : []));
+        if (landed.length > 0) lastImport = { id: String(args.importId), copies: landed.map((path) => ({ path, content: text(path)! })) };
         changed();
         return copied;
+      }
+      case 'undo_source_import': {
+        if (lastImport?.id !== args.importId) throw 'import-not-undoable';
+        const { copies } = lastImport!;
+        lastImport = null;
+        const isKept = ({ path, content }: { path: string; content: string }) => text(path) !== content;
+        for (const { path } of copies.filter((copy) => !isKept(copy))) files.delete(path);
+        changed();
+        return {
+          removed: copies.filter(({ path }) => !files.has(path)).map(({ path }) => path),
+          kept: copies.filter(({ path }) => files.has(path)).map(({ path }) => ({ relativePath: path, reason: 'changed' })),
+        };
       }
       case 'search_source_units': return openVault.searchSources(args, (path) => carried(relative(path)));
       case 'close_source_search': openVault.closeSourceSearch(args); return null;

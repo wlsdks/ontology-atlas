@@ -17,7 +17,7 @@ use crate::resolve_existing_inside;
     reason = "a 64 KiB read buffer fits the stack of every thread that runs it"
 )]
 /// 64 KiB chunks keep a 200 MB scan out of resident memory.
-pub(super) fn copy_hashing(
+pub(crate) fn copy_hashing(
     input: &mut impl std::io::Read,
     output: &mut impl std::io::Write,
 ) -> std::io::Result<(String, u64)> {

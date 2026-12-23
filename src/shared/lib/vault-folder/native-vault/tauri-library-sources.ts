@@ -29,10 +29,24 @@ export interface TauriSourceImportResult {
 export async function importTauriSourceFiles(
   rootPath: string,
   sourcePaths: readonly string[],
+  importId: string,
 ): Promise<TauriSourceImportResult[] | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
-  return invoke<TauriSourceImportResult[]>('import_source_files', { rootPath, sourcePaths: [...sourcePaths] });
+  return invoke<TauriSourceImportResult[]>('import_source_files', { rootPath, sourcePaths: [...sourcePaths], importId });
+}
+
+export interface SourceImportUndoReport {
+  removed: string[];
+  /** `replaced`: the import wrote over an earlier copy, whose text is gone. */
+  kept: { relativePath: string; reason: 'changed' | 'gone' | 'original-gone' | 'replaced' | 'unremovable' }[];
+}
+
+/** Removes the copies the folder's last import wrote, each only while it holds the bytes Atlas wrote. */
+export async function undoTauriSourceImport(rootPath: string, importId: string): Promise<SourceImportUndoReport | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<SourceImportUndoReport>('undo_source_import', { rootPath, importId });
 }
 
 export interface SourceImportProgress {

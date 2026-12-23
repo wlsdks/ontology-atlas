@@ -1,0 +1,171 @@
+use super::*;
+use crate::library::fixture_folder::{fixture_with_vault, offer_as_picked, plant_file};
+use crate::library::source_import::import_source_files;
+use crate::library::source_offer::{SourceOffer, remember_source_offer};
+
+fn import(vault: &str, id: &str, keys: Vec<String>) -> Vec<String> {
+    import_source_files(vault.to_string(), keys, id.to_string())
+        .unwrap()
+        .into_iter()
+        .map(|row| row.status)
+        .collect()
+}
+
+fn undo(vault: &str, id: &str) -> ImportUndoReport {
+    undo_source_import(vault.to_string(), id.to_string()).unwrap()
+}
+
+fn kept(report: &ImportUndoReport) -> Vec<(&str, &str)> {
+    report
+        .kept
+        .iter()
+        .map(|kept| (kept.relative_path.as_str(), kept.reason))
+        .collect()
+}
+
+#[test]
+fn an_import_is_taken_back_whole_twice_and_the_files_it_came_from_stay() {
+    let (fixture, vault) = fixture_with_vault("undo-import");
+    let root = Path::new(&vault);
+    for name in ["one.txt", "two.txt"] {
+        plant_file(&fixture.join(name), 90);
+    }
+    let picked = || {
+        ["one.txt", "two.txt"]
+            .map(|name| offer_as_picked(&fixture.join(name)))
+            .to_vec()
+    };
+    for id in ["first", "second"] {
+        assert_eq!(import(&vault, id, picked()), ["added", "added"]);
+        let report = undo(&vault, id);
+        assert_eq!(report.removed, ["sources/one.txt", "sources/two.txt"]);
+        assert!(report.kept.is_empty());
+        assert!(!root.join("sources").exists(), "the import made it");
+        assert!(fixture.join("one.txt").is_file() && fixture.join("two.txt").is_file());
+        assert_eq!(
+            undo_source_import(vault.clone(), id.into()).unwrap_err(),
+            "import-not-undoable"
+        );
+    }
+}
+
+#[test]
+fn a_copy_somebody_changed_moved_or_now_owns_alone_is_kept_and_named() {
+    let (fixture, vault) = fixture_with_vault("undo-kept");
+    let root = Path::new(&vault);
+    let names = ["alone.txt", "edited.txt", "moved.txt", "same.txt"];
+    for name in names {
+        plant_file(&fixture.join(name), 90);
+    }
+    let picked = names
+        .map(|name| offer_as_picked(&fixture.join(name)))
+        .to_vec();
+    import(&vault, "kept", picked);
+    fs::remove_file(fixture.join("alone.txt")).unwrap();
+    // The same length, so only the bytes tell.
+    let edited = root.join("sources/edited.txt");
+    let mut bytes = fs::read(&edited).unwrap();
+    bytes[0] ^= 1;
+    fs::write(&edited, &bytes).unwrap();
+    fs::rename(
+        root.join("sources/moved.txt"),
+        root.join("sources/elsewhere.txt"),
+    )
+    .unwrap();
+
+    let report = undo(&vault, "kept");
+
+    assert_eq!(report.removed, ["sources/same.txt"]);
+    assert_eq!(
+        kept(&report),
+        [
+            ("sources/alone.txt", "original-gone"),
+            ("sources/edited.txt", "changed"),
+            ("sources/moved.txt", "gone"),
+        ]
+    );
+    assert_eq!(fs::read(&edited).unwrap(), bytes);
+    assert!(root.join("sources/alone.txt").is_file());
+    assert!(root.join("sources/elsewhere.txt").is_file());
+}
+
+#[test]
+fn what_the_folder_held_before_stays_and_only_the_last_import_is_taken_back() {
+    let (fixture, vault) = fixture_with_vault("undo-last");
+    let root = Path::new(&vault);
+    fs::create_dir_all(root.join("sources")).unwrap();
+    for name in ["first.txt", "later.txt"] {
+        plant_file(&fixture.join(name), 90);
+    }
+    let first = offer_as_picked(&fixture.join("first.txt"));
+    import(&vault, "a", vec![first]);
+    let later = offer_as_picked(&fixture.join("later.txt"));
+    import(&vault, "b", vec![later]);
+    // Nothing new landed, so the offer of the import before it stands.
+    let again = offer_as_picked(&fixture.join("first.txt"));
+    assert_eq!(import(&vault, "c", vec![again]), ["duplicate"]);
+
+    undo_source_import(vault.clone(), "a".into()).unwrap_err();
+    undo_source_import(vault.clone(), "c".into()).unwrap_err();
+    assert_eq!(undo(&vault, "b").removed, ["sources/later.txt"]);
+    assert!(root.join("sources/first.txt").is_file());
+}
+
+/// `sources/` with nothing in it was the person's before the import.
+#[test]
+fn a_folder_the_import_did_not_make_stays_though_it_is_empty_again() {
+    let (fixture, vault) = fixture_with_vault("undo-folders");
+    let root = Path::new(&vault);
+    fs::create_dir_all(root.join("sources/theirs")).unwrap();
+    for name in ["theirs/a.txt", "ours/deep/b.txt", "ours/c.txt"] {
+        plant_file(&fixture.join("drop").join(name), 90);
+    }
+    let keys = ["theirs/a.txt", "ours/deep/b.txt", "ours/c.txt"]
+        .map(|name| {
+            let path = fixture.join("drop").join(name);
+            let key = path.to_string_lossy().into_owned();
+            let canonical = crate::verbatim::canonicalize(&path).unwrap();
+            let offer = SourceOffer::of_file(canonical, name.to_string()).unwrap();
+            remember_source_offer(key.clone(), offer);
+            key
+        })
+        .to_vec();
+    import(&vault, "folders", keys);
+    fs::write(root.join("sources/ours/mine.txt"), "a person's own").unwrap();
+
+    let report = undo(&vault, "folders");
+
+    assert_eq!(report.removed.len(), 3);
+    assert!(root.join("sources/theirs").is_dir());
+    assert!(!root.join("sources/ours/deep").exists());
+    assert!(root.join("sources/ours/mine.txt").is_file());
+}
+
+/// A link in a copy's place, or in the place of a folder above it, leads to somebody else's file.
+#[cfg(unix)]
+#[test]
+fn a_link_put_where_a_copy_or_its_folder_was_removes_nothing() {
+    use std::os::unix::fs::symlink;
+
+    let (fixture, vault) = fixture_with_vault("undo-link");
+    let root = Path::new(&vault);
+    plant_file(&fixture.join("one.txt"), 90);
+    let picked = offer_as_picked(&fixture.join("one.txt"));
+    import(&vault, "copy", vec![picked]);
+    fs::remove_file(root.join("sources/one.txt")).unwrap();
+    symlink(fixture.join("one.txt"), root.join("sources/one.txt")).unwrap();
+    assert_eq!(
+        kept(&undo(&vault, "copy")),
+        [("sources/one.txt", "changed")]
+    );
+    assert!(root.join("sources/one.txt").is_symlink());
+
+    fs::remove_dir_all(root.join("sources")).unwrap();
+    let picked = offer_as_picked(&fixture.join("one.txt"));
+    import(&vault, "folder", vec![picked]);
+    let outside = fixture.join("outside");
+    fs::rename(root.join("sources"), &outside).unwrap();
+    symlink(&outside, root.join("sources")).unwrap();
+    assert!(undo(&vault, "folder").removed.is_empty());
+    assert!(outside.join("one.txt").is_file());
+}

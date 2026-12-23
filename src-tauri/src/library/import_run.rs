@@ -10,6 +10,7 @@ use super::file_hashing::copy_hashing;
 use super::import_destination::{
     existing_file_hashes, name_taken, split_destination, split_stem_and_extension,
 };
+use super::import_undo::WrittenByImport;
 use super::note_vault::{BroughtCopies, NOTE_VAULT_SOURCES_FOLDER, NoteVaultCopy};
 use super::source_copy::{Placed, copy_source_into, place_source_at};
 use super::source_import::SourceImportResult;
@@ -28,6 +29,8 @@ pub(super) struct ImportRun<'a> {
     pub(super) folder_names: HashMap<PathBuf, HashMap<String, String>>,
     /// The note-vault copies this import placed, recorded when it ends.
     pub(super) brought: BroughtCopies,
+    /// What this import put on the disk, which its undo takes back.
+    pub(super) written: WrittenByImport,
 }
 
 impl ImportRun<'_> {
@@ -70,6 +73,9 @@ impl ImportRun<'_> {
         if let Landing::NoteVault(copy) = &offer.landing {
             let placed =
                 self.place_note_vault_copy(picked_name, &folders, &base_name, copy, &hash, source);
+            // As the disk names it, not as the listing does.
+            let relative = format!("{}/{}/{base_name}", self.folder, folders.join("/"));
+            self.written.brought(&placed, relative, canonical);
             if let Some(relative) = placed
                 .relative_path
                 .as_ref()
@@ -128,6 +134,8 @@ impl ImportRun<'_> {
         self.existing_hashes()
             .push((hash.clone(), relative.clone()));
         self.landed.insert(canonical.clone(), relative.clone());
+        self.written
+            .copied(relative.clone(), hash.clone(), canonical.clone());
         SourceImportResult {
             picked_name,
             status: if renamed { "renamed" } else { "added" }.into(),
@@ -237,6 +245,7 @@ impl ImportRun<'_> {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     fs::create_dir(&directory)
                         .map_err(|_| "import-destination-unwritable".to_string())?;
+                    self.written.made_folder(&self.root, &directory);
                 }
                 Err(_) => return Err("import-destination-unwritable".into()),
             }

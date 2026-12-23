@@ -443,6 +443,18 @@ copy, the files not copied are counted by reason (same as a source already added
 document, named like a password or key file, licence or notice file) and one press lists
 their names in a centred dialog.
 
+**The last import can be taken back**, whichever way it came in: Add files, the find dialog, Copy
+all, a drop or an Obsidian vault. **Undo** stands in the notice of a background copy, in the band
+over the first added file, and as a row under **Add sources** (*Undo adding 3 sources*) that stays
+after the notice is gone and after the person left the Library and came back. The notice holds one
+press, and Undo has it because it is the one that runs out; writing pages stays on the Sources home
+and in the band. Rust removes only the copies that import wrote, each only while it holds the bytes
+Atlas wrote (compared by sha256 right before the removal), then the folders the import made, where
+they are empty. The notice names what stayed and why: changed since, no longer there, the file it
+came from is gone so the copy is the only one, an earlier copy this import wrote over, or not
+removable. The files the person brought are never touched. The offer ends with the next import,
+while a page is being written, once a page cites one of the copies, and when the app quits.
+
 **With content, guidance is a compact stepper.** **What to do next** in the page header
 opens a 360px `transientSurface("anchored")` panel of three rows, each one head line
 (number, title, and the step's own word), one caption line, and one action row of reserved

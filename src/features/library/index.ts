@@ -2,11 +2,13 @@ export {
   addSources,
   copyNeedsConfirm,
   dismissSourceCopy,
+  importSources,
   startSourceCopy,
   stopSourceCopy,
 } from "./lib/sources/add-sources";
 export { useSourceImportFeedback } from './model/use-source-import-feedback';
 export { reportAddedSources, reportAddSourcesFailure, reportCopiedSources } from './model/report-added-sources';
+export { useTakeBackImport, type TakeBackImport } from './model/use-take-back-import';
 export { requestFromNoteVault, type CopyRequest } from './lib/sources/source-drop';
 export { useSourceCopy, useSourceDrop } from './model/use-source-drop';
 export { SourceCopyLine } from './ui/SourceCopyLine';

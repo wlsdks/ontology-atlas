@@ -13,7 +13,7 @@ pub(crate) mod map_analysis_record;
 pub(crate) mod note_texts;
 pub(crate) mod read;
 pub(crate) mod recorded_unknowns;
-mod remove_entry;
+pub(crate) mod remove_entry;
 pub(crate) mod save_over;
 pub(crate) mod scope;
 pub(crate) mod temporary_files;

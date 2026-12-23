@@ -6,7 +6,6 @@ import { isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/features/agent-attention";
 import { opensLocally } from "@/features/vault-agent";
 import {
-  COMPILE_BATCH_SIZE,
   dismissSourceCopy,
   FindDocumentsDialog,
   isReplacedAnswer,
@@ -17,6 +16,7 @@ import {
   useAnswerReviews,
   useLibraryModel,
   useSourceCopy,
+  useTakeBackImport,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
 import { SourcesOverview } from "@/widgets/library-sources-overview";
@@ -54,7 +54,7 @@ import { LibraryQuestionDesk } from "./questions/LibraryQuestionDesk";
 import { LibraryHomeStrip } from "./home/LibraryHomeStrip";
 import { useLibraryReader } from "../model/reader/use-library-reader";
 import { useLibrarySources } from "../model/sources/use-library-sources";
-import { addedToWrite, useJustAdded, type AddedSource } from "../model/sources/use-just-added";
+import { useJustAdded, type AddedSource } from "../model/sources/use-just-added";
 import { useLibraryWorkActivity } from "../model/turns/use-library-work-activity";
 import { useLibraryHome } from "../model/home/use-library-home";
 import { useLibraryTurns } from "../model/turns/use-library-turns";
@@ -214,10 +214,10 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     arrive(added);
     setSelected({ kind: "source", path: added[0]!.path }, "sources");
   }, [arrive, setSelected]);
-  const writeAddedRef = useRef<(added: AddedSource[]) => void>(() => {});
+  const takeBackRef = useRef(() => {});
   const sources = useLibrarySources({
     t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded: showAdded,
-    onCopied: mark, onWriteAdded: (added) => writeAddedRef.current(added),
+    onCopied: mark, onTakeBack: () => takeBackRef.current(),
   });
   const {
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
@@ -339,17 +339,21 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
     handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
   } = turns;
+  const { offer: importUndo, takeBack } = useTakeBackImport({
+    rootPath: nativeVaultRootPath, copyScope: sourceCopyScope, refresh: localVault.refresh, t, toast,
+    // A page written from a copy cites it, so from then on it is a source like any other.
+    canTakeBack: (paths) => {
+      const rows = model.sources.filter((row) => paths.includes(row.path));
+      return !compileRunning && rows.length > 0 && rows.every((row) => row.citedBy.length === 0);
+    },
+    onTaking: (paths) => {
+      const open = latestSelectedRef.current;
+      if (open?.kind === "source" && paths.includes(open.path)) setSelected(null, "sources");
+    },
+  });
   useEffect(() => {
-    writeAddedRef.current = (added) => {
-      const rows = addedToWrite(added, model.sources);
-      // What cannot be written now opens, where the reason and the way out stand beside it.
-      if (compileBlocked !== null || turnRunning || rows.length === 0) showAdded(added);
-      else {
-        showSourcesHome();
-        compileSources(rows.slice(0, COMPILE_BATCH_SIZE), true);
-      }
-    };
-  }, [compileBlocked, compileSources, model.sources, showAdded, showSourcesHome, turnRunning]);
+    takeBackRef.current = takeBack;
+  }, [takeBack]);
   const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
   const [, setDeskQuestion] = useKeptDeskState(workVaultScope, 'question', '');
   const askInside = (question: string) => {
@@ -541,6 +545,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 
         runningSources={runningSources} homeTellsSources={sourcesHomeShown && writingScreen !== null} newAnswers={newAnswers} justAdded={justAdded.marked}
+        importUndo={justAdded.band === null ? importUndo : null}
         lintRunning={lintRunning}
         reportUnseen={reportUnseen} choose={choose} busy={busy} model={model}
         openImport={openImport}
@@ -709,7 +714,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}
               reducedMotion={reducedMotion} landingRef={landingRef} onOpenLinkedPage={openLinkedPage}
-              addedBand={justAdded.band}
+              addedBand={justAdded.band} importUndo={importUndo}
               trailBack={activeTrail.length > 0 ? { title: activeTrail.at(-1)!.title, onPress: backAlongTrail } : null}
               onOpenConcept={openConcept}
             />

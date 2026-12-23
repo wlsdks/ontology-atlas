@@ -6,6 +6,7 @@ use super::*;
 use crate::library::dropped::{SourceDropEvent, answer_dropped_paths};
 use crate::library::file_hashing::hash_path;
 use crate::library::fixture_folder::{HANGUL_NOTE, note_vault_fixture, take_drop_turn};
+use crate::library::import_undo::undo_source_import;
 use crate::library::source_import::{ImportControl, SourceImportResult, import_sources};
 use crate::library::source_offer::take_source_offer;
 use crate::vault::grants::EnforcedScope;
@@ -292,6 +293,53 @@ fn bringing_again_replaces_changed_copies_and_keeps_gone_notes() {
     assert_eq!(numbered_copies(&root), Vec::<String>::new());
 }
 
+/// The record beside the copies still names what a bring taken back wrote, and must not make the
+/// next bring keep or replace anything on its word.
+#[test]
+fn a_bring_taken_back_leaves_nothing_and_the_vault_can_be_brought_again() {
+    let _turn = take_drop_turn();
+    let (_temp, vault, root) = note_vault_fixture("note-vault-undone");
+    let _scope = EnforcedScope::granting(&[PathBuf::from(&root)]);
+    let undo = || undo_source_import(root.clone(), String::new()).unwrap();
+    let everything = paths_where(&scan_for(&root, &vault), |_| true);
+    let first = bring(&root, &everything).len();
+    let before = tree_facts(&vault);
+
+    let undone = undo();
+    assert_eq!((undone.removed.len(), undone.kept.len()), (first, 0));
+    assert!(!Path::new(&root).join("sources").exists());
+    assert_eq!(tree_facts(&vault), before);
+
+    let alpha = vault.join("Projects/Project Alpha.md");
+    fs::write(&alpha, "# Changed in the vault\n").unwrap();
+    let again = scan_for(&root, &vault);
+    assert_eq!(count(&again, NoteVaultChange::New), first);
+    assert!(
+        bring(&root, &paths_where(&again, |_| true))
+            .iter()
+            .all(|result| result.status == "added")
+    );
+
+    // A copy a later bring wrote over held an earlier note, which nothing can bring back.
+    fs::write(&alpha, "# Changed once more\n").unwrap();
+    fs::write(vault.join("Projects/Project Gamma.md"), "# Gamma\n").unwrap();
+    let changed = scan_for(&root, &vault);
+    let written = paths_where(&changed, |file| file.change != NoteVaultChange::Same);
+    bring(&root, &written);
+    let undone = undo();
+    assert_eq!(
+        undone.removed,
+        [format!("{LANDING}/Projects/Project Gamma.md")]
+    );
+    assert_eq!(undone.kept.len(), 1);
+    assert_eq!(undone.kept[0].reason, "replaced");
+    assert!(
+        Path::new(&root)
+            .join(&undone.kept[0].relative_path)
+            .is_file()
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
@@ -307,6 +355,7 @@ fn a_stopped_bring_finishes_next_time_without_numbered_copies() {
         &root,
         &paths_where(&first, |_| true),
         &ImportControl {
+            id: "",
             stop: Some(&stop),
             progress: Some(&|done, _| {
                 if done == 3 {

@@ -379,7 +379,21 @@
     "seeEarlier": "查看原来的来源",
     "seeNamed": "查看 {name}",
     "rowChanged": "有改动",
-    "gone": "{name} 已不在 sources/ 中，已回到来源首页。"
+    "gone": "{name} 已不在 sources/ 中，已回到来源首页。",
+    "takeBack": "撤销",
+    "takeBackLast": "撤销刚添加的 {count, number} 个来源",
+    "takenBack": "已撤销添加的 {count, number} 个来源",
+    "takenBackExcept": "已撤销 {count, number} 个，保留了 {kept, number} 个",
+    "takenBackNone": "没有撤销，{count, number} 个来源保持原样",
+    "takeBackBusy": "正在添加其他来源，完成后请再撤销。",
+    "takeBackFailed": "未能撤销，文件保持原样。",
+    "kept": {
+      "changed": "添加后内容有改动",
+      "gone": "已不在添加的位置",
+      "originalGone": "原文件已不存在，这是唯一的一份",
+      "replaced": "是之前添加过、这次更新的文件",
+      "unremovable": "无法删除"
+    }
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",

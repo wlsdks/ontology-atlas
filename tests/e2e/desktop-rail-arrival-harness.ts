@@ -112,7 +112,8 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * reads it. `import_offered_sources` and `import_source_files` copy a proposed or dropped file
  * under the folders it was found in (`sources/<folder>/name`), as the native side does for a path
  * it offered; `options.refuseImportsNamed` makes a copy whose file name starts with it fail as an
- * unwritable destination. `arm_source_drop` is accepted. `dropOnApp(page, { files, folder })`
+ * unwritable destination. `undo_source_import` takes the folder's last import back, keeping a copy
+ * whose bytes changed. `arm_source_drop` is accepted. `dropOnApp(page, { files, folder })`
  * reports a window drop as the native side does: the pointer over the window, the walk, the offer.
  * It sends those through `emitNativeEvent(page, "source-drop", payload)`, which delivers any
  * native event (`source-drop`, `vault-changed`) to the handlers the app registered with `listen`.
@@ -881,6 +882,36 @@ export async function installDesktopRailRuntime(
         return results;
       };
 
+      /** What each folder's last import wrote, which `undo_source_import` takes back (`import_undo.rs`). */
+      const lastImports = new Map<string, { id: string; copies: { path: string; from: string; sha256: string }[] }>();
+      const rememberImport = async (args: Record<string, unknown>, results: Record<string, unknown>[]) => {
+        const from = (args.sourcePaths as string[]) ?? [];
+        const copies = results.flatMap((row, index) =>
+          row.status === "added" || row.status === "renamed" ? [{ path: row.relativePath as string, from: from[index], sha256: row.sha256 as string }] : [],
+        );
+        if (copies.length > 0) lastImports.set(folderRootOf(args), { id: String(args.importId), copies });
+        return slow(results);
+      };
+      const undoImport = async (args: Record<string, unknown>, target: Folder) => {
+        const root = folderRootOf(args);
+        const last = lastImports.get(root);
+        if (last?.id !== args.importId) throw "import-not-undoable";
+        lastImports.delete(root);
+        const removed: string[] = [];
+        const kept: { relativePath: string; reason: string }[] = [];
+        for (const { path, from, sha256 } of last!.copies) {
+          const held = bytesOf(target, path);
+          const reason = !external.has(from) ? "original-gone" : held === null ? "gone" : (await sha256Of(held)) !== sha256 ? "changed" : null;
+          if (reason) {
+            kept.push({ relativePath: path, reason });
+            continue;
+          }
+          dropEntry(root, target, path);
+          removed.push(path);
+        }
+        return slow({ removed, kept });
+      };
+
       /** `open_vault_layout` (`fake-layout-command.ts`), held with the paths and slowed as every answer is. */
       const layOut = (args: unknown): Promise<ArrayBuffer> =>
         (window as unknown as FakeLayoutWindow).__fakeLayoutCommand.layOut(args, (ask) =>
@@ -1097,7 +1128,7 @@ export async function installDesktopRailRuntime(
             return sourceFiles === undefined ? null : slow(sourceFiles);
           case "import_source_files": {
             if (!target) return gone();
-            return copyIntoFolder(folderRootOf(args), target, (args.sourcePaths as string[]) ?? []).then(slow);
+            return copyIntoFolder(folderRootOf(args), target, (args.sourcePaths as string[]) ?? []).then((results) => rememberImport(args, results));
           }
           case "import_offered_sources": {
             if (!target) return gone();
@@ -1105,8 +1136,10 @@ export async function installDesktopRailRuntime(
             const progress = args.progress as { onmessage?: (message: { done: number; total: number }) => void } | undefined;
             return copyIntoFolder(folderRootOf(args), target, paths, (done) =>
               progress?.onmessage?.({ done, total: paths.length }),
-            ).then(slow);
+            ).then((results) => rememberImport(args, results));
           }
+          case "undo_source_import":
+            return target ? undoImport(args, target) : gone();
           case "arm_source_drop":
             return Promise.resolve(null);
           case "pick_note_vault":
