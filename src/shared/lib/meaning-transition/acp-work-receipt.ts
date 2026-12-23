@@ -3,8 +3,8 @@ import { openVaultSidecar } from '../vault-folder/vault-sidecar';
 
 /**
  * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
- * write rules': request, reviewed shape, allow/reject, result. It excludes chat transcripts, thoughts, tool output and absolute paths;
- * execution facts stay in activity.jsonl.
+ * write rules': request, reviewed shape, allow/reject, result. The line excludes chat transcripts,
+ * thoughts, tool output and absolute paths; execution facts stay in activity.jsonl.
  */
 export const ACP_WORK_RECEIPT_FILE = 'acp-work.jsonl';
 const MAX_RECEIPTS = 50;
@@ -13,6 +13,7 @@ const MAX_SNAPSHOTS = 200;
 export type AcpWorkDecision = 'allowed' | 'rejected';
 export type AcpWorkResult = 'pending' | 'completed' | 'failed' | 'cancelled' | 'not-run';
 interface AcpWorkReceiptOrigin {
+  /** The open folder's absolute path. Held in memory only: the line lies in the folder it would name. */
   vaultId: string;
   sessionGeneration: number;
   sessionId: string;
@@ -59,6 +60,12 @@ export interface AcpWorkReceipt {
   appliedWithoutReview?: true;
 }
 
+/**
+ * A receipt as its line holds it: of the folder the file was read from, so without that folder's
+ * path. The missing field keeps it out of the meaning-transition check, which compares the folder.
+ */
+export type StoredAcpWorkReceipt = Omit<AcpWorkReceipt, 'origin'> & { origin?: Omit<AcpWorkReceiptOrigin, 'vaultId'> };
+
 /** Rows written before 2026-11-29 said `approvedBy: "auto-approve"` for the same fact. */
 const LEGACY_APPROVED_BY = 'auto-approve';
 
@@ -92,14 +99,15 @@ function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function readOrigin(value: unknown): AcpWorkReceiptOrigin | null {
+/** Rows written before 2026-12-24 name the folder's path in `vaultId`. It is checked and not carried. */
+function readOrigin(value: unknown): StoredAcpWorkReceipt['origin'] | null {
   const row = record(value);
-  if (!row || !nonblank(row.vaultId) || !Number.isInteger(row.sessionGeneration) || Number(row.sessionGeneration) < 0
+  if (!row || (row.vaultId !== undefined && !nonblank(row.vaultId)) || !Number.isInteger(row.sessionGeneration) || Number(row.sessionGeneration) < 0
     || !nonblank(row.sessionId) || !nonblank(row.userEventId)
     || (typeof row.requestId !== 'string' && typeof row.requestId !== 'number')
     || !Number.isFinite(typeof row.requestId === 'number' ? row.requestId : 0)
     || !nonblank(row.toolCallId)) return null;
-  return { vaultId: row.vaultId, sessionGeneration: row.sessionGeneration as number, sessionId: row.sessionId,
+  return { sessionGeneration: row.sessionGeneration as number, sessionId: row.sessionId,
     userEventId: row.userEventId, requestId: row.requestId, toolCallId: row.toolCallId };
 }
 
@@ -121,7 +129,7 @@ const RESULTS = new Set<AcpWorkResult>([
   'not-run',
 ]);
 
-function readReceipt(value: unknown): AcpWorkReceipt | null {
+function readReceipt(value: unknown): StoredAcpWorkReceipt | null {
   const row = record(value);
   if (
     !row
@@ -179,15 +187,15 @@ function readReceipt(value: unknown): AcpWorkReceipt | null {
 export function parseAcpWorkReceipts(
   raw: string,
   { limit = MAX_RECEIPTS }: { limit?: number } = {},
-): AcpWorkReceipt[] {
-  const latest = new Map<string, AcpWorkReceipt>();
+): StoredAcpWorkReceipt[] {
+  const latest = new Map<string, StoredAcpWorkReceipt>();
   for (const line of raw.split('\n')) {
     if (!line.trim()) continue;
     try {
       const receipt = readReceipt(JSON.parse(line));
       if (receipt) {
         const originKey = receipt.origin
-          ? JSON.stringify([receipt.origin.vaultId, receipt.origin.sessionGeneration, receipt.origin.sessionId,
+          ? JSON.stringify([receipt.origin.sessionGeneration, receipt.origin.sessionId,
               receipt.origin.userEventId, typeof receipt.origin.requestId, receipt.origin.requestId, receipt.origin.toolCallId])
           : 'legacy';
         latest.set(`${receipt.id}:${originKey}`, receipt);
@@ -199,6 +207,12 @@ export function parseAcpWorkReceipts(
   return [...latest.values()]
     .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
     .slice(-Math.max(0, limit));
+}
+
+function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt {
+  if (!origin) return receipt;
+  const { vaultId: _heldInMemory, ...kept } = origin;
+  return { ...receipt, origin: kept };
 }
 
 export interface AcpWorkReceiptStore {
@@ -220,7 +234,7 @@ export function createVaultAcpWorkReceiptStore(
         const directory = await openVaultSidecar(handle, { create: true });
         const file = await openToChange(directory, ACP_WORK_RECEIPT_FILE);
         const prior = (file.text ?? '').split('\n').filter((line) => line.trim()).slice(-(MAX_SNAPSHOTS - 1));
-        const next = [...prior, JSON.stringify(receipt)].join('\n') + '\n';
+        const next = [...prior, JSON.stringify(toStored(receipt))].join('\n') + '\n';
         await file.write(next);
       });
     },

@@ -56,7 +56,9 @@ routes: [/topology]
   reading surface stationary while the camera approaches the selected concept.
 - App ontology write allow/deny and final state remain in the vault as limited work receipts in
   `.ontology-atlas/acp-work.jsonl`. Full conversation/thought/
-  tool output/absolute paths are not saved. Recent receipts can be viewed collapsed in the activity popover,
+  tool output/absolute paths are not saved: a request that names a folder by its path keeps only
+  the folder's name, and the open folder's own path stays in memory. Rows written before
+  2026-12-24 still name that path until 200 newer rows push them out. Recent receipts can be viewed collapsed in the activity popover,
   allowing re-check of request/agent/tool/decision/result/typed change items.
 - `created_by` is queryable provenance data but not review status. Thus
   there is no human authorship INDEX lens or red review ring. `vault-readme` is read as Docs reader guide
