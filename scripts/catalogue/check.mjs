@@ -14,8 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { contractFiles } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-/** The tests of the built catalogue: T5 of each generated file, T6, I3 and that each domain is registered. */
-export const BUILT = 'test(the_committed_typescript_matches_the_rust_types) | test(the_page_can_ask_every_operation) | test(operation_inputs_tests::) | test(the_apps_catalogue)';
+/** The tests of the built catalogue: T5 of each generated file, and that each domain is registered. */
+export const BUILT = 'test(the_committed_typescript_matches_the_rust_types) | test(the_page_can_ask_every_operation) | test(the_apps_catalogue)';
 
 /** The commands to run, from the command each generated file names at its head. */
 export function commands(files, isWrite) {

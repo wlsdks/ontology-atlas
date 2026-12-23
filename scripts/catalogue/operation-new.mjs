@@ -4,18 +4,20 @@
 //
 //   pnpm operation:new -- --domain=work-status --kind=fetch --name=worktree_notes --summary='…'
 //   pnpm operation:new -- --domain=machine-facts --belongs-to=machine --kind=query --name=… --summary='…'
+//   pnpm operation:new -- --domain=running-board --composition --kind=fetch --name=… --summary='…'
 //   … --dry-run      # list what it would write, and write nothing
 //
-// `--domain` is a module of the app crate or a crate. One that is neither starts as a crate, once
-// `--belongs-to` says which domain of the architecture it serves. The templates are compiled with
-// `act-door` (`tests/operation_templates.rs`), so they follow the traits.
+// `--domain` is a service crate, or a module or a composition of the app crate. One that is none of
+// them starts as a crate, once `--belongs-to` says which domain of the architecture it serves, or as
+// a composition when it joins two domains. A run that fails puts back what it wrote. The templates
+// are compiled with `act-door` (`tests/operation_templates.rs`), so they follow the traits.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CONTRACT, domains, operationsOf } from './contract.mjs';
+import { CONTRACT, appModule, composition, domains, operationsOf, ownCrate } from './contract.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
@@ -23,6 +25,8 @@ const FAMILY = 'src-tauri/crates/confined-files/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
 const CLIENT = 'src/shared/lib/atlas-client/call.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
+const MANIFEST = 'src-tauri/Cargo.toml';
+const REGISTER = 'docs/ARCHITECTURE.md';
 /** Budget Q36, which test T4 holds. */
 const SUMMARY_BYTES = 160;
 
@@ -51,6 +55,7 @@ function checkAsk(root, { domain, kind, name, summary }) {
   if (!['query', 'fetch'].includes(kind)) throw new Error('--kind must be query (answered from memory at once) or fetch (may wait on a disk or a program, within its deadline)');
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(domain ?? '')) throw new Error('--domain must be lowercase-kebab, as `work-status`');
   if (!/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(name ?? '')) throw new Error('--name must be snake_case of two words or more, its subject first, as `worktree_notes`');
+  if (/_tests?$/.test(name)) throw new Error('--name must not end in _test or _tests, as the file of an operation\'s tests does');
   const lists = readFileSync(path.join(root, LISTS), 'utf8');
   const holds = (list) => (new RegExp(`^${list} = \\[([^\\]]*)\\]`, 'm').exec(lists)?.[1] ?? '').includes(`"${name}"`);
   if (/^(?:get|read|list|fetch)_/.test(name) && !holds('kept_names')) throw new Error(`--name must say what is returned: \`${name.replace(/^[a-z]+_/, '')}\`, not \`${name}\``);
@@ -68,18 +73,28 @@ function statedDomains(root) {
   return [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]).filter((domain) => domain !== 'shared');
 }
 
-/** Where the domain is, or will be: `isNew` when nothing lists its operations yet. */
-function place(root, domain, belongsTo) {
+/** Where the domain is, or will be: `first` says what its first operation needs, when nothing lists one yet. */
+function place(root, { domain, composition: isComposition, 'belongs-to': belongsTo }) {
+  const has = (file) => existsSync(path.join(root, file));
   const known = domains(root).find((one) => one.id === domain);
+  const module = appModule(domain);
+  const moduleFile = [`${module.folder}.rs`, `${module.folder}/mod.rs`].find(has);
+  const crate = ownCrate(domain);
+  const manifest = `src-tauri/crates/${domain}/Cargo.toml`;
+  if (isComposition && (known ? !known.folder.includes('/compositions/') : moduleFile || has(manifest))) throw new Error(`\`${domain}\` is a domain, not a composition: leave --composition out, or name what it joins`);
   if (known) return known;
-  const at = (crate, folder) => ({ id: domain, crate, folder, list: `${folder}/operations.rs`, operations: `${folder}/operations`, isNew: true });
-  const app = `${APP}/${snake(domain)}`;
-  const moduleFile = [`${app}.rs`, `${app}/mod.rs`].find((file) => existsSync(path.join(root, file)));
-  if (moduleFile) return { ...at('ontology-atlas', app), moduleFile };
-  if (existsSync(path.join(root, 'src-tauri/crates', domain))) throw new Error(`crate \`${domain}\` is there and lists no operation: it is no domain of the catalogue`);
+  if (moduleFile) return { ...module, first: firstOfModule(moduleFile) };
+  if (has(manifest)) {
+    const kind = /^kind = "([\w-]+)"/m.exec(readFileSync(path.join(root, manifest), 'utf8'))?.[1];
+    if (kind !== 'service') throw new Error(`crate \`${domain}\` is a ${kind} crate, and an operation is written in a service crate: name the domain that calls it`);
+    return { ...crate, first: firstOfService(manifest) };
+  }
+  if (isComposition) return { ...composition(domain), first: firstOfComposition };
   const stated = statedDomains(root);
-  if (!stated.includes(belongsTo)) throw new Error(`no domain is named \`${domain}\`: a new one starts as a crate. Add --belongs-to=<one of ${stated.join(', ')}>`);
-  return { ...at(domain, `src-tauri/crates/${domain}/src`), belongsTo };
+  if (!stated.includes(belongsTo)) throw new Error(`no domain is named \`${domain}\`: a new one starts as a crate. Add --belongs-to=<one of ${stated.join(', ')}>, or --composition when it joins two domains`);
+  const linked = new RegExp(`^(?:${domain}\\s*=|\\[(?:[^\\]]*\\.)?(?:dev-|build-)?dependencies\\.${domain}\\])`, 'm');
+  if (linked.test(readFileSync(path.join(root, MANIFEST), 'utf8'))) throw new Error(`\`${domain}\` is the name of a crate the app links already: name the domain otherwise`);
+  return { ...crate, first: firstOfCrate(belongsTo) };
 }
 
 /** The list of a domain with one more operation: its modules, its `use` line and its registration. */
@@ -90,53 +105,84 @@ function withOperation(list, modules, use, line) {
   return insideFunction(afterLast(used, /^mod \w+;$/gm, modules), 'fn register(', [line]);
 }
 
-/** What a domain with no operation yet needs once. */
-function firstOfDomain(root, at) {
-  const read = (file) => readFileSync(path.join(root, file), 'utf8');
-  const template = (file) => read(`${TEMPLATES}/new_domain/${file}`).replaceAll('the-crate', at.crate).replaceAll('the-domain', at.id).replaceAll('TheDomain', pascal(at.id)).replaceAll('belongs-to', at.belongsTo ?? '');
-  const crate = snake(at.id);
-  const isCrate = !at.moduleFile;
-  const own = (text) => (isCrate ? text : text.replaceAll(/^pub (fn|struct)/gm, 'pub(crate) $1'));
+const inRoot = (root) => (file) => readFileSync(path.join(root, file), 'utf8');
+
+/** A template of a new domain, with the domain's names in it. */
+const templateOf = (root, at, belongsTo = '') => (file) =>
+  inRoot(root)(`${TEMPLATES}/new_domain/${file}`).replaceAll('the-crate', at.crate).replaceAll('the-domain', at.id).replaceAll('TheDomain', pascal(at.id)).replaceAll('belongs-to', belongsTo);
+
+/** An edit that adds `lines` after the last `mod` line of a file, or after its `use` lines. */
+const modulesIn = (file, lines) => ({ path: file, lines, into: (text) => afterLast(text, /^(?:pub(?:\([a-z]+\))? )?mod \w+;$/gm, lines, /^use [^;]+;$/gm) });
+
+/** What every first operation needs: its list, its reader, its generator test, and the two places that join the domains. */
+function firstOfAny(root, at, { registered, isInApp }) {
+  const template = templateOf(root, at);
+  const own = (text) => (isInApp ? text.replaceAll(/^pub (fn|struct)/gm, 'pub(crate) $1') : text);
   const types = template('generated_types_tests.rs');
-  const creates = [
-    { path: at.list, text: own(template('operations.rs')) },
-    { path: `${at.folder}/reads.rs`, text: own(template('reads.rs')) },
-    {
-      path: `${at.operations}/generated_types_tests.rs`,
-      // The app crate may use the standard library's files, so there it has nothing to expect.
-      text: isCrate ? types : types.replace(/#!\[expect\([^]*?\)\]\n\n/, '').replace('.join("../../..")', '.join("..")'),
-    },
-  ];
-  const registration = isCrate ? `    ${crate}::register(catalogue, &${crate}::Reads);` : `    ${crate}::operations::register(catalogue, &${crate}::reads::Reads);`;
-  const edits = [
-    { path: `${APP}/lib.rs`, lines: [registration], into: (text) => insideFunction(text, 'fn register_operations', [registration]) },
-    {
-      path: CLIENT,
-      lines: [`import type { ${pascal(at.id)}Operations } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`, `type Operations = … & ${pascal(at.id)}Operations;`],
-      into: (text) =>
-        afterLast(text, /^import type .*$/gm, [`import type { ${pascal(at.id)}Operations } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`]).replace(/^type Operations = (.*);$/m, `type Operations = $1 & ${pascal(at.id)}Operations;`),
-    },
-  ];
-  if (!isCrate) {
-    const lines = ['pub(crate) mod operations;', 'pub(crate) mod reads;'];
-    edits.push({ path: at.moduleFile, lines, into: (text) => afterLast(text, /^(?:pub(?:\([a-z]+\))? )?mod \w+;$/gm, lines, /^use [^;]+;$/gm) });
-    return { creates, edits };
+  const type = `${pascal(at.id)}Operations`;
+  const imported = `import type { ${type} } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`;
+  return {
+    creates: [
+      { path: at.list, text: own(template('operations.rs')) },
+      { path: `${at.folder}/reads.rs`, text: own(template('reads.rs')) },
+      {
+        path: `${at.operations}/generated_types_tests.rs`,
+        // The app crate may use the standard library's files, so there it has nothing to expect.
+        text: isInApp ? types.replace(/#!\[expect\([^]*?\)\]\n\n/, '').replace('.join("../../..")', '.join("..")') : types,
+      },
+    ],
+    edits: [
+      { path: `${APP}/lib.rs`, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
+      {
+        path: CLIENT,
+        lines: [imported, `type Operations = … & ${type};`],
+        into: (text) => afterLast(text, /^import type .*$/gm, [imported]).replace(/^type Operations = (.*);$/m, `type Operations = $1 & ${type};`),
+      },
+    ],
+    generated: [],
+  };
+}
+
+const registeredInApp = (at) => ({ isInApp: true, registered: `    ${at.module.replace(/^crate::/, '')}operations::register(catalogue, &${at.module.replace(/^crate::/, '')}reads::Reads);` });
+const registeredByCrate = (at) => ({ isInApp: false, registered: `    ${snake(at.id)}::register(catalogue, &${snake(at.id)}::Reads);` });
+const APP_MODULES = ['pub(crate) mod operations;', 'pub(crate) mod reads;'];
+
+const firstOfModule = (moduleFile) => (root, at) => {
+  const first = firstOfAny(root, at, registeredInApp(at));
+  return { ...first, edits: [...first.edits, modulesIn(moduleFile, APP_MODULES)] };
+};
+
+function firstOfComposition(root, at) {
+  const first = firstOfAny(root, at, registeredInApp(at));
+  const list = `${APP}/compositions.rs`;
+  const line = `pub(crate) mod ${snake(at.id)};`;
+  first.creates.push({ path: `${at.folder}.rs`, text: `${APP_MODULES.join('\n')}\n` });
+  if (existsSync(path.join(root, list))) first.edits.push(modulesIn(list, [line]));
+  else {
+    first.creates.push({ path: list, text: `${line}\n` });
+    first.edits.push(modulesIn(`${APP}/lib.rs`, ['mod compositions;']));
   }
+  return first;
+}
+
+/** The app's line for a crate of its own. */
+const dependencyLine = (id) => `${id} = { path = "crates/${id}" }`;
+const withDependency = (id) => (text) => afterLast(text, /^[\w-]+ = \{ path = "crates\/[^}]*\}$/gm, [dependencyLine(id)]);
+const NEEDS = ['act-door', 'atlas-contract', 'serde'];
+
+const firstOfCrate = (belongsTo) => (root, at) => {
+  const first = firstOfAny(root, at, registeredByCrate(at));
+  const template = templateOf(root, at, belongsTo);
   const folder = `src-tauri/crates/${at.id}`;
-  creates.push(
+  first.creates.push(
     { path: `${folder}/Cargo.toml`, text: template('Cargo.toml.txt') },
-    { path: `${folder}/clippy.toml`, text: read('src-tauri/crates/confined-files/tests/family_clippy.toml') },
+    { path: `${folder}/clippy.toml`, text: inRoot(root)('src-tauri/crates/confined-files/tests/family_clippy.toml') },
     { path: `${at.folder}/lib.rs`, text: template('lib.rs') },
   );
   const member = `  "crates/${at.id}",`;
-  const dependency = `${at.id} = { path = "crates/${at.id}" }`;
-  const row = `    ("${at.id}", &["act-door", "atlas-contract", "serde"]),`;
-  edits.push(
-    {
-      path: 'src-tauri/Cargo.toml',
-      lines: [member, dependency],
-      into: (text) => afterLast(afterLast(text, /^ {2}"crates\/[\w-]+",$/gm, [member]), /^[\w-]+ = \{ path = "crates\/[^}]*\}$/gm, [dependency]),
-    },
+  const row = `    ("${at.id}", &[${NEEDS.map((name) => `"${name}"`).join(', ')}]),`;
+  first.edits.push(
+    { path: MANIFEST, lines: [member, dependencyLine(at.id)], into: (text) => withDependency(at.id)(afterLast(text, /^ {2}"crates\/[\w-]+",$/gm, [member])) },
     {
       path: FAMILY,
       lines: [`const FAMILY: [(&str, &[&str]); <one more>] = [`, row],
@@ -147,16 +193,47 @@ function firstOfDomain(root, at) {
       },
     },
   );
-  return { creates, edits };
+  return { ...first, generated: ['src-tauri/Cargo.lock', REGISTER], isNewCrate: true };
+};
+
+/** The lines of a TOML table, by the name each starts with. */
+const entriesOf = (toml, table) => new Map([...(new RegExp(`^\\[${table}\\]\\n((?:(?!\\[).*\\n?)*)`, 'm').exec(toml)?.[1] ?? '').matchAll(/^([\w-]+) = .*$/gm)].map((match) => [match[1], match[0]]));
+
+function withEntries(toml, table, lines) {
+  if (lines.length === 0) return toml;
+  const head = `[${table}]\n`;
+  const at = `\n${toml}`.indexOf(`\n${head}`);
+  if (at !== -1) return `${toml.slice(0, at + head.length)}${lines.join('\n')}\n${toml.slice(at + head.length)}`;
+  const lints = toml.search(/^\[lints/m);
+  const end = lints === -1 ? toml.length : lints;
+  return `${toml.slice(0, end).trimEnd()}\n\n${head}${lines.join('\n')}\n\n${toml.slice(end)}`;
 }
+
+/** A service crate that has an owner and no operation: what it says already stays as it is. */
+const firstOfService = (manifest) => (root, at) => {
+  const read = inRoot(root);
+  const first = firstOfAny(root, at, registeredByCrate(at));
+  const template = templateOf(root, at)('Cargo.toml.txt');
+  const lacks = (table) => [...entriesOf(template, table)].filter(([name]) => !entriesOf(read(manifest), table).has(name)).map(([, line]) => line);
+  const [needs, tests] = [lacks('dependencies'), lacks('dev-dependencies')];
+  if (needs.length + tests.length > 0) first.edits.push({ path: manifest, lines: [...needs, ...tests], into: (text) => withEntries(withEntries(text, 'dependencies', needs), 'dev-dependencies', tests) });
+  const lines = ['mod operations;', 'mod reads;', 'pub use operations::register;', 'pub use reads::Reads;'];
+  first.edits.push({ path: `${at.folder}/lib.rs`, lines, into: (text) => `${text.trimEnd()}\n\n${lines.slice(0, 2).join('\n')}\n\n${lines.slice(2).join('\n')}\n` });
+  if (!new RegExp(`^${at.id}\\s*=`, 'm').test(read(MANIFEST))) first.edits.push({ path: MANIFEST, lines: [dependencyLine(at.id)], into: withDependency(at.id) });
+  const row = new RegExp(`(\\(\\s*"${at.id}",\\s*&\\[)([^\\]]*)(\\])`);
+  const [, , listed] = row.exec(read(FAMILY)) ?? [];
+  if (listed === undefined) throw new Error(`${FAMILY} has no row for \`${at.id}\`: a service crate is on its FAMILY list`);
+  const allowed = NEEDS.filter((name) => !listed.includes(`"${name}"`)).map((name) => `"${name}"`);
+  if (allowed.length > 0) first.edits.push({ path: FAMILY, lines: [allowed.join(', ')], into: (text) => text.replace(row, (_, head, names, end) => `${head}${[names.trim().replace(/,$/, ''), ...allowed].filter(Boolean).join(', ')}${end}`) });
+  return { ...first, generated: ['src-tauri/Cargo.lock'] };
+};
 
 /** The type the domain's operations are answered by, its path from the crate's root and its name in `register`. */
 function readerOf(list, at) {
   const [, argument, type] = /fn register\(\s*catalogue: [^,]+,\s*(\w+): &(\w+)/.exec(list) ?? [];
   const from = type && new RegExp(`^use ((?:\\w+::)+)${type};$`, 'm').exec(list)?.[1];
   if (!from) throw new Error(`${at.list}: \`register\` takes no reader this can read: \`fn register(catalogue: &mut CatalogueBuilder, reads: &Reads)\` with a \`use\` line for its type`);
-  const module = at.crate === 'ontology-atlas' ? `crate::${snake(at.id)}::` : 'crate::';
-  return { argument, type, path: `${from.replace(/^super::/, module)}${type}` };
+  return { argument, type, path: `${from.replace(/^super::/, at.module)}${type}` };
 }
 
 const stub = (file, name) => `#[test]
@@ -167,15 +244,25 @@ fn ${name}() {
 }
 `;
 
+/** The edits with those of one file in one. */
+function byFile(edits) {
+  const files = new Map();
+  for (const edit of edits) {
+    const before = files.get(edit.path);
+    files.set(edit.path, before ? { path: edit.path, lines: [...before.lines, ...edit.lines], into: (text) => edit.into(before.into(text)) } : edit);
+  }
+  return [...files.values()];
+}
+
 /**
  * Everything `ask` writes: new files with their text, and the lines added to files that are there.
  * It reads the repository and changes nothing.
  */
 export function plan(ask, root = ROOT) {
   const { isMoved } = checkAsk(root, ask);
-  const { domain, kind, name, summary } = ask;
-  const at = place(root, domain, ask['belongs-to']);
-  const first = at.isNew ? firstOfDomain(root, at) : { creates: [], edits: [] };
+  const { kind, name, summary } = ask;
+  const at = place(root, ask);
+  const first = at.first?.(root, at) ?? { creates: [], edits: [], generated: [] };
   const listed = (file) => first.creates.find((one) => one.path === file)?.text ?? readFileSync(path.join(root, file), 'utf8');
   const reader = readerOf(listed(at.list), at);
   const type = pascal(name);
@@ -202,10 +289,11 @@ export function plan(ask, root = ROOT) {
   const isMade = (file) => made.some((one) => one.path === file);
   return {
     creates: [written, tests, ...made],
-    edits: [...edits.filter((edit) => !isMade(edit.path)), ...first.edits],
-    generated: [`${CONTRACT}/${at.id}.ts`, ...(at.belongsTo ? ['src-tauri/Cargo.lock', 'docs/ARCHITECTURE.md'] : [])],
+    edits: byFile([...edits.filter((edit) => !isMade(edit.path)), ...first.edits]),
+    generated: [`${CONTRACT}/${at.id}.ts`, ...first.generated],
     crate: at.crate,
-    isNewCrate: Boolean(at.belongsTo),
+    typesTest: `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`,
+    isNewCrate: Boolean(first.isNewCrate),
     isMoved,
     type,
   };
@@ -219,51 +307,85 @@ export function listed({ creates, edits, generated }) {
   ].join('\n');
 }
 
-export function write(made, root = ROOT) {
-  const edited = made.edits.map((edit) => ({ path: edit.path, text: edit.into(readFileSync(path.join(root, edit.path), 'utf8')) }));
-  const there = made.creates.find((file) => existsSync(path.join(root, file.path)));
+/**
+ * Writes what `made` holds and runs `finish`. When either fails, every file is put back as it was, the
+ * generated ones too, and the error says so.
+ */
+export function write(made, root = ROOT, finish = () => {}) {
+  const at = (file) => path.join(root, file);
+  const edited = made.edits.map((edit) => ({ path: edit.path, text: edit.into(readFileSync(at(edit.path), 'utf8')) }));
+  const there = made.creates.find((file) => existsSync(at(file.path)));
   if (there) throw new Error(`${there.path} is there already`);
-  for (const file of made.creates) {
-    mkdirSync(path.dirname(path.join(root, file.path)), { recursive: true });
-    writeFileSync(path.join(root, file.path), file.text, { flag: 'wx' });
+
+  const kept = [...made.edits.map((edit) => edit.path), ...made.generated].filter((file) => existsSync(at(file))).map((file) => ({ file, bytes: readFileSync(at(file)) }));
+  const keptFiles = new Set(kept.map(({ file }) => file));
+  const added = [...made.creates.map((file) => file.path), ...made.generated].filter((file) => !keptFiles.has(file));
+  const folders = [];
+  try {
+    for (const file of made.creates) {
+      const folder = path.dirname(at(file.path));
+      const topmost = mkdirSync(folder, { recursive: true });
+      for (let one = folder; topmost && one.length >= topmost.length; one = path.dirname(one)) folders.push(one);
+      writeFileSync(at(file.path), file.text, { flag: 'wx' });
+    }
+    for (const file of edited) writeFileSync(at(file.path), file.text);
+    finish();
+  } catch (error) {
+    for (const { file, bytes } of kept) if (!bytes.equals(readFileSync(at(file)))) writeFileSync(at(file), bytes);
+    for (const file of added) rmSync(at(file), { force: true });
+    for (const folder of folders.sort((one, other) => other.length - one.length)) rmdirSync(folder);
+    throw new Error(`${error.message}\nNothing is kept: every file is as it was before this run.`);
   }
-  for (const file of edited) writeFileSync(path.join(root, file.path), file.text);
 }
 
-const MANIFEST = ['--manifest-path', 'src-tauri/Cargo.toml'];
-
-/** The cargo runs that lay the files out and write what is generated from them. */
+/** The runs that lay the files out and write what is generated from them. */
 function generate(made) {
-  const run = (args, env = {}) => {
-    const ended = spawnSync('cargo', args, { cwd: ROOT, env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 26 });
-    if (ended.status !== 0) throw new Error(`the files are written, and \`cargo ${args.join(' ')}\` failed:\n${ended.error?.message ?? ended.stderr.split('\n').filter((line) => !/^\s*Compiling/.test(line)).join('\n')}${ended.stdout ?? ''}`);
+  const run = (program, args, { env = {}, input } = {}) => {
+    const ended = spawnSync(program, args, { cwd: ROOT, env: { ...process.env, ...env }, input, encoding: 'utf8', maxBuffer: 1 << 26 });
+    if (ended.status !== 0) throw new Error(`\`${program} ${args.join(' ')}\` failed:\n${ended.error?.message ?? ended.stderr.split('\n').filter((line) => !/^\s*Compiling/.test(line)).join('\n')}${ended.stdout ?? ''}`);
+    return ended.stdout;
   };
-  run(['fmt', ...MANIFEST, '-p', made.crate]);
-  run(['test', ...MANIFEST, '-p', made.crate, '--lib', 'generated_types'], { ATLAS_WRITE_CONTRACT: '1' });
-  if (made.isNewCrate) run(['test', ...MANIFEST, '-p', 'confined-files', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
+  const edition = /^edition = "(\d+)"/m.exec(readFileSync(path.join(ROOT, MANIFEST), 'utf8'))?.[1];
+  // One file at a time from its text: rustfmt given a path also writes the modules that file names.
+  for (const { path: file } of [...made.creates, ...made.edits].filter((one) => one.path.endsWith('.rs'))) {
+    writeFileSync(path.join(ROOT, file), run('rustfmt', ['--edition', edition], { input: readFileSync(path.join(ROOT, file)) }));
+  }
+  const manifest = ['--manifest-path', MANIFEST];
+  run('cargo', ['test', ...manifest, '-p', made.crate, '--lib', made.typesTest], { env: { ATLAS_WRITE_CONTRACT: '1' } });
+  if (made.isNewCrate) run('cargo', ['test', ...manifest, '-p', 'confined-files', '--test', 'family_boundary', 'the_register'], { env: { ATLAS_WRITE_REGISTER: '1' } });
+}
+
+/** What is left to do by hand, in an order in which each step can pass. */
+export function nextSteps(made, ask) {
+  const [operation, tests] = made.creates;
+  const moved = [
+    `${APP}/lib.rs: take \`${ask.name}\` off \`generate_handler!\`, and delete its \`#[tauri::command]\` function once its body is in the operation.`,
+    `src/: ask with \`call('${ask.name}', …)\` of @/shared/lib/atlas-client/call where \`invoke('${ask.name}', …)\` stands, and take its types from ${CONTRACT}/. Delete those the page wrote by hand; those an older test generates into a \`*-protocol.ts\`, take off that test.`,
+    `tests/contract/desktop/command-main-thread.contract.test.ts: delete the row of \`${ask.name}\`, as an operation names no thread.`,
+    'ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write takes the command off the lists that only shrink.',
+  ];
+  return [
+    `${operation.path}: the fields it takes, what it answers${ask.kind === 'fetch' ? ', its deadline' : ''} and its body. A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
+    `${tests.path}: two stubs that fail until you write them.`,
+    ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),
+    `pnpm rust:test -p ${made.crate} ${ask.name}`,
+  ].map((step, at) => `  ${at + 1}. ${step}`).join('\n');
 }
 
 function main(argv) {
   const ask = {};
   for (const arg of argv) {
-    const [, key, value] = /^--(domain|kind|name|summary|belongs-to|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
-    if (!key || (key === 'dry-run') !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch --name=<name> --summary='<one sentence.>' [--belongs-to=<domain of the architecture>] [--dry-run]`);
+    const [, key, value] = /^--(domain|kind|name|summary|belongs-to|composition|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
+    if (!key || ['composition', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch --name=<name> --summary='<one sentence.>' [--belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
     ask[key] = value ?? true;
   }
   const made = plan(ask);
-  if (!ask['dry-run']) {
-    write(made);
-    generate(made);
-  }
   console.log(listed(made));
   if (ask['dry-run']) return;
-  const [operation, tests] = made.creates;
-  console.log(`
-Next:
-  1. ${operation.path}: the fields it takes, what it answers${ask.kind === 'fetch' ? ', its deadline' : ''} and its body. A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.
-  2. ${tests.path}: two stubs that fail until you write them.
-  3. pnpm catalogue:check -- --write, then pnpm rust:test -p ${made.crate} ${ask.name}${made.isMoved ? `
-  4. \`${ask.name}\` is a command today: take it and its line off the handler list of ${APP}/lib.rs, and lower ${LISTS}.` : ''}`);
+  // An interrupt ends the running cargo, and with a listener here the run then fails and puts back.
+  process.on('SIGINT', () => {});
+  write(made, ROOT, () => generate(made));
+  console.log(`\nWritten. Next:\n${nextSteps(made, ask)}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
