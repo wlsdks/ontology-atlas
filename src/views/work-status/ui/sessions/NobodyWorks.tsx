@@ -216,12 +216,18 @@ function FilesLeft({ files, monitor }: { files: LeftFiles; monitor: Monitor }) {
   );
 }
 
-/** A path too long for its row gives way at its start, so the file's own name stays. */
+/**
+ * A path too long for its row gives way at its start, so the file's own name stays. Its box is a whole
+ * number of characters wide: a cut path then starts where the uncut ones do, with no part of a
+ * character left over before it.
+ */
 function FileRow({ file: { path, change } }: { file: LeftFile }) {
   const t = useTranslations('workStatus.idle');
   return (
     <li data-testid="monitor-file-left" data-change={change} className={cn(ROW, 'justify-between')}>
-      <span title={path} className="min-w-0 truncate text-left font-mono text-[color:var(--color-text-secondary)] [direction:rtl]"><bdi dir="ltr">{path}</bdi></span>
+      <span className="min-w-0 flex-1 font-mono text-[color:var(--color-text-secondary)]">
+        <span title={path} className="block w-[calc(round(down,100%,1ch)+0.5px)] truncate text-left [direction:rtl]"><bdi dir="ltr">{path}</bdi></span>
+      </span>
       <span className="flex-none text-label text-[color:var(--color-text-tertiary)]">{t(change)}</span>
     </li>
   );
