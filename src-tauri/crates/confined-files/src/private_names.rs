@@ -20,7 +20,7 @@ const KEY_EXTENSIONS: [&str; 6] = [".pem", ".key", ".p12", ".pfx", ".jks", ".key
 /// lower-cased in full. APFS and NTFS open `private_\u{212a}ey.txt` (a Kelvin sign) as
 /// `private_key.txt`, and macOS finds a decomposed name by its composed form; a rule that compares
 /// the typed letters would pass the lookalike while the disk opens the credential.
-pub(crate) fn folded_name(name: &str) -> String {
+pub fn folded_name(name: &str) -> String {
     if name.is_ascii() {
         return name.to_ascii_lowercase();
     }

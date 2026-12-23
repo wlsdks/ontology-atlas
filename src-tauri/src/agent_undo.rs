@@ -2,10 +2,12 @@
 //! every undo writes through the same confined writer a person's edit uses. The WebView names the
 //! vault and the conversation; only a granted vault is scanned or written.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter};
+use confined_files::folded_name;
 
 use crate::blocking::run_blocking;
 use crate::vault::save_over::Over;
@@ -87,6 +89,14 @@ pub(crate) fn end_open_turns_on_exit() {
 /// file had: a note saved in another encoding comes back as it was.
 struct PersonWriter {
     root_path: String,
+    /// Documents the page's editor holds unsaved words for, as `document_key` spells them.
+    unsaved: HashSet<String>,
+}
+
+/// A document as every spelling of it reads: without `.md`, and folded, since the disk may give a
+/// Korean name in parts where the editor has it whole.
+fn document_key(path: &str) -> String {
+    folded_name(path.strip_suffix(".md").unwrap_or(path))
 }
 
 impl VaultWriter for PersonWriter {
@@ -118,6 +128,10 @@ impl VaultWriter for PersonWriter {
             path.to_string(),
             Over::Bytes(replaces),
         )
+    }
+
+    fn holds_unsaved_words(&self, path: &str) -> bool {
+        self.unsaved.contains(&document_key(path))
     }
 }
 
@@ -228,16 +242,19 @@ pub(crate) async fn agent_undo_changes(
 }
 
 /// Puts back one write group, or with no `group_id` every group of the conversation still standing.
+/// `unsaved` names the documents the editor holds words for; a file a turn made stays under them.
 #[tauri::command]
 pub(crate) async fn agent_undo_undo(
     root_path: String,
     conversation_id: String,
     group_id: Option<String>,
+    unsaved: Vec<String>,
 ) -> Result<UndoOutcome, String> {
     run_blocking(move || {
         let (store, root) = store_of(&root_path)?;
         let writer = PersonWriter {
             root_path: root.to_string_lossy().into_owned(),
+            unsaved: unsaved.iter().map(|path| document_key(path)).collect(),
         };
         store
             .undo(&conversation_id, group_id.as_deref(), &writer)
@@ -270,6 +287,7 @@ mod tests {
 
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
         };
         let outcome = store.undo("writer", None, &writer).unwrap();
         assert_eq!(outcome.restored.len(), 1);
@@ -293,6 +311,7 @@ mod tests {
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
         };
         writer
             .write(
@@ -323,6 +342,7 @@ mod tests {
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         let writer = PersonWriter {
             root_path: vault.to_string_lossy().into_owned(),
+            unsaved: HashSet::new(),
         };
         for replaces in [Some(&b"the agent's\n"[..]), None] {
             writer
@@ -366,7 +386,10 @@ mod tests {
         .unwrap();
         std::fs::write(vault.join("b.md"), "the agent's\n").unwrap();
         store.end_turn("saving", &turn, false).unwrap();
-        let writer = PersonWriter { root_path };
+        let writer = PersonWriter {
+            root_path,
+            unsaved: HashSet::new(),
+        };
         store.undo("saving", None, &writer).unwrap();
         assert_eq!(
             std::fs::read_to_string(vault.join("a.md")).unwrap(),
@@ -417,7 +440,14 @@ mod tests {
         assert_eq!(created, Ok(false));
         store.end_turn("refusing", &turn, false).unwrap();
         store
-            .undo("refusing", None, &PersonWriter { root_path })
+            .undo(
+                "refusing",
+                None,
+                &PersonWriter {
+                    root_path,
+                    unsaved: HashSet::new(),
+                },
+            )
             .unwrap();
         let left = |name: &str| std::fs::read_to_string(vault.join(name)).ok();
         assert_eq!(left("saved.md").as_deref(), Some("before\n"));
@@ -444,5 +474,48 @@ mod tests {
         );
         assert_eq!(vault_relative(vault, root, elsewhere), None);
         assert_eq!(vault_relative(vault, root, "../a.md"), None);
+    }
+
+    /// The page lists what it was last told, and a turn whose last scan failed is on no list, so the
+    /// store asks once it has recorded that turn too.
+    #[test]
+    fn a_file_the_turn_made_stays_while_the_editor_holds_words_for_it() {
+        let base_temp = tempfile::tempdir().expect("a temporary folder");
+        let base = base_temp.path().join("atlas-agent-undo-unsaved");
+        let stores = base.join("stores");
+        std::fs::create_dir_all(base.join("vault")).unwrap();
+        let vault = crate::verbatim::canonicalize(base.join("vault")).unwrap();
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        let store = UndoStore::new(&stores, &vault);
+        let turn = store.begin_turn("writer", false).unwrap().turn_id;
+        // As some Mac tools write it: the syllables in parts.
+        let in_parts = "\u{1100}\u{1167}\u{11af}\u{110c}\u{1165}\u{11bc}.md";
+        std::fs::write(vault.join(in_parts), "made\n").unwrap();
+        std::fs::write(vault.join("other.md"), "made\n").unwrap();
+        store.end_turn("writer", &turn, false).unwrap();
+
+        let writer = |unsaved: &[&str]| PersonWriter {
+            root_path: vault.to_string_lossy().into_owned(),
+            unsaved: unsaved.iter().map(|path| document_key(path)).collect(),
+        };
+        let held = store
+            .undo("writer", None, &writer(&["\u{acb0}\u{c815}"]))
+            .unwrap();
+        assert!(held.restored.is_empty());
+        let reasons: Vec<agent_undo::HeldBack> = held
+            .refused
+            .iter()
+            .flat_map(|group| group.files.iter().map(|file| file.reason))
+            .collect();
+        assert_eq!(
+            reasons,
+            [agent_undo::HeldBack::Unsaved],
+            "no one edited the file itself"
+        );
+        assert!(vault.join(in_parts).exists() && vault.join("other.md").exists());
+
+        let done = store.undo("writer", None, &writer(&[])).unwrap();
+        assert_eq!(done.restored.len(), 1);
+        assert!(!vault.join(in_parts).exists());
     }
 }

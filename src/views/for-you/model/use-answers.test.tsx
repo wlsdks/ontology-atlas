@@ -2,13 +2,17 @@ import { act, renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { answerDraftKey, useAnswerDrafts } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import type { ForYouQuestionRow } from './for-you-row';
 import { questionKey } from './for-you-row';
 import { useAnswers } from './use-answers';
+import { useVaultRows } from './use-for-you-sources';
 
+const folder = vi.hoisted(() => ({ read: vi.fn() }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', () => ({ readForYouRows: folder.read }));
 const panel = vi.hoisted(() => ({ send: vi.fn(), forget: vi.fn(), show: vi.fn(), folder: 'free', turns: new Map<string, unknown>() }));
 vi.mock('@/widgets/acp-chat-panel', () => ({
   answerTurnKey: (_root: string, slug: string, statement: string) => `${slug}:${statement}`,
@@ -37,11 +41,70 @@ function answers(turn?: AnswerTurn) {
   panel.turns = turns;
   const onGone = vi.fn();
   const open = vi.fn();
-  const hook = renderHook(() => useAnswers({ rootPath: '/v', turns, selectedKey: questionKey(row), open, onGone }), {
+  const onInHand = vi.fn();
+  const hook = renderHook(() => useAnswers({ rootPath: '/v', turns, selectedKey: questionKey(row), open, onGone, onInHand }), {
     wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider>,
   });
-  return { ...hook, onGone, open };
+  return { ...hook, onGone, open, onInHand };
 }
+
+it('a question reworded under a half-written answer keeps its row until the words are discarded', async () => {
+  const asks = (statement: string) => ({ kept: [], documents: [], questions: [{ slug: 'q', line: 4, statement, name: 'Cache', domain: null }] });
+  const none = { turns: new Map(), sent: new Map(), answered: [], stamp: '' };
+  folder.read.mockResolvedValue(asks('Shared?'));
+  const hook = renderHook(({ stamp, inHand }: { stamp: number; inHand: { slug: string; statement: string } | null }) => ({ rows: useVaultRows('/v', stamp, 0, none, inHand), change: useAnswerDrafts()[1] }), {
+    initialProps: { stamp: 1, inHand: null as { slug: string; statement: string } | null },
+    wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider>,
+  });
+  const statements = () => {
+    const { rows } = hook.result.current;
+    return rows.status === 'ready' ? rows.rows.map((row) => ('statement' in row ? row.statement : '')) : null;
+  };
+  await vi.waitFor(() => expect(statements()).toEqual(['Shared?']));
+  const type = (text: string) => act(() => hook.result.current.change((drafts) => ({ ...drafts, [answerDraftKey('/v', { slug: 'q', statement: 'Shared?' })]: text })));
+  type('Yes, one for');
+  folder.read.mockResolvedValue(asks('Is it shared?'));
+  hook.rerender({ stamp: 2, inHand: null });
+  await vi.waitFor(() => expect(statements()).toEqual(['Is it shared?', 'Shared?']));
+  // Its document is read for it, though no question of its own may be left there.
+  expect(folder.read).toHaveBeenLastCalledWith('/v', 'en', ['q']);
+  // Clearing the field to write it anew leaves its item under the cursor, until the person leaves it.
+  hook.rerender({ stamp: 2, inHand: { slug: 'q', statement: 'Shared?' } });
+  type('');
+  expect(statements()).toEqual(['Is it shared?', 'Shared?']);
+  hook.rerender({ stamp: 2, inHand: null });
+  expect(statements()).toEqual(['Is it shared?']);
+});
+
+describe('words typed for a question that is gone', () => {
+  const goneRow: ForYouQuestionRow = { ...row, left: true, gone: 'words' };
+
+  it('move whole to another question, and come back after a discard without taking what was typed since', () => {
+    const { result: page } = answers();
+    act(() => page.current.onDraft(goneRow, 'Yes, one for all.'));
+    act(() => page.current.onMove(goneRow, other));
+    expect([page.current.draftOf(goneRow), page.current.draftOf(other)]).toEqual(['', 'Yes, one for all.']);
+    act(() => page.current.onDiscard(other));
+    expect(page.current.draftOf(other)).toBe('');
+    act(() => page.current.onRestore(other, 'Yes, one for all.'));
+    expect(page.current.draftOf(other)).toBe('Yes, one for all.');
+    act(() => page.current.onDraft(other, 'Newer words.'));
+    act(() => page.current.onRestore(other, 'Older words.'));
+    expect(page.current.draftOf(other)).toBe('Older words.\n\nNewer words.');
+    act(() => page.current.onDiscard(other));
+  });
+
+  it('are let go of with the hold on their item, which the field takes', () => {
+    const { result: page, onInHand } = answers();
+    act(() => page.current.onEnterField(row));
+    expect(onInHand).toHaveBeenLastCalledWith({ rootPath: '/v', question: { slug: row.slug, statement: row.statement } });
+    for (const step of [() => page.current.onDiscard(goneRow), () => page.current.onMove(goneRow, other), () => page.current.onSend(row), () => page.current.onDone(row)]) {
+      onInHand.mockClear();
+      act(step);
+      expect(onInHand).toHaveBeenCalledExactlyOnceWith(null);
+    }
+  });
+});
 
 describe('sending from Needs you', () => {
   it.each(['unread', 'working', 'stopped', 'noAgent'] as const)('keeps the reason when the answer did not go: %s', async (result) => {
@@ -88,7 +151,7 @@ describe('a result the person leaves on the page', () => {
     const turn = turnOf(next);
     panel.turns = new Map([[turn.key, turn]]);
     return renderHook(
-      ({ selected }: { selected: ForYouQuestionRow }) => useAnswers({ rootPath: '/v', turns: panel.turns as Map<string, AnswerTurn>, selectedKey: questionKey(selected), open: vi.fn(), onGone: vi.fn() }),
+      ({ selected }: { selected: ForYouQuestionRow }) => useAnswers({ rootPath: '/v', turns: panel.turns as Map<string, AnswerTurn>, selectedKey: questionKey(selected), open: vi.fn(), onGone: vi.fn(), onInHand: vi.fn() }),
       { initialProps: { selected: row }, wrapper: ({ children }) => <IntlProvider locale="en" messages={{}}>{children}</IntlProvider> },
     );
   };

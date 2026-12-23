@@ -10,6 +10,8 @@ export interface AnswerFieldProps {
   value: string;
   onChange: (text: string) => void;
   onSend: () => void;
+  /** The cursor came into the field. */
+  onEnter?: () => void;
   /** Escape: where the focus goes. Without it the field only gives the focus up. */
   onLeave?: () => void;
   canSend: boolean;
@@ -40,7 +42,7 @@ const onlyCommand = (event: KeyboardEvent) => event.metaKey && !event.ctrlKey &&
  * in when that is a flex column, up to 192px, then scrolls.
  */
 export function AnswerField({
-  value, onChange, onSend, onLeave, canSend, label, placeholder, size, focusOnMount = false, disabled = false, describedBy, ref,
+  value, onChange, onSend, onEnter, onLeave, canSend, label, placeholder, size, focusOnMount = false, disabled = false, describedBy, ref,
 }: AnswerFieldProps) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   // An Enter still held from the row that opened the field breaks no line in the answer.
@@ -88,6 +90,7 @@ export function AnswerField({
         value={value}
         readOnly={disabled}
         onChange={(event) => onChange(event.target.value)}
+        onFocus={onEnter}
         onKeyDown={onKeyDown}
         onBlur={() => {
           enterPressedHere.current = false;

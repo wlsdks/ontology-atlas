@@ -123,7 +123,12 @@ impl UndoStore {
         };
         let mut refused = Vec::new();
         for file in &group.files {
-            if let Some(reason) = held_back(&self.root, state.scan.as_deref(), record, index, file)?
+            let unsaved = || {
+                (file.before.is_none() && writer.holds_unsaved_words(&file.path))
+                    .then_some(HeldBack::Unsaved)
+            };
+            if let Some(reason) =
+                held_back(&self.root, state.scan.as_deref(), record, index, file)?.or_else(unsaved)
             {
                 refused.push(RefusedFile {
                     path: file.path.clone(),

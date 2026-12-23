@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toast } from 'sonner';
 
-import { ToastProvider } from './toast';
+import { ToastProvider, useToast, type ToastApi } from './toast';
 
 afterEach(() => toast.dismiss());
 
@@ -17,5 +17,21 @@ describe('notification keyboard ownership', () => {
     expect(control).toHaveFocus();
     fireEvent.keyDown(control, { key: 't', code: 'KeyT', altKey: true });
     expect(document.querySelector('[data-sonner-toaster]')).toHaveFocus();
+  });
+
+  it('leaves the focus where the action put it, not where it was before the toast was pressed', async () => {
+    let api!: ToastApi;
+    const Page = () => {
+      api = useToast();
+      return <><button type="button">Old row</button><button type="button">Restored row</button></>;
+    };
+    render(<ToastProvider><Page /></ToastProvider>);
+    const [old, restored] = [screen.getByRole('button', { name: 'Old row' }), screen.getByRole('button', { name: 'Restored row' })];
+    act(() => old.focus());
+    act(() => void api.show('Discarded', 'success', { label: 'Undo', onClick: () => restored.focus() }));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    act(() => undo.focus());
+    fireEvent.click(undo);
+    expect(restored).toHaveFocus();
   });
 });

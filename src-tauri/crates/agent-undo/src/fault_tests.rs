@@ -47,6 +47,10 @@ struct Place {
 struct CountedWriter(PathBuf);
 
 impl VaultWriter for CountedWriter {
+    fn holds_unsaved_words(&self, _: &str) -> bool {
+        false
+    }
+
     fn write(
         &self,
         path: &str,

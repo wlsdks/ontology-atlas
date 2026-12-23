@@ -32,7 +32,10 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const subject = row.command ?? row.path ?? row.target;
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
+  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : t('ask.folderUnsaid');
+  const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
+    ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),
     ...(row.request ? [{ id: 'task', label: t('fact.task'), value: row.request }] : []),
     ...(there
       ? [
@@ -77,7 +80,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
     >
       <StageAsk>{t(`decide.${row.action}`)}</StageAsk>
       {subject ? (
-        <StageInset className="mb-2" label={row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : undefined}>
+        <StageInset className="mb-2" label={runsIn}>
           <p className={cn('flex font-mono text-title leading-title', PRIMARY)}>
             {row.action === 'execute' ? <span aria-hidden className="mr-3 flex-none text-[color:var(--color-text-quaternary)]">$</span> : null}
             <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{subject}</span>

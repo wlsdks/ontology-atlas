@@ -91,6 +91,8 @@ export interface SourceCopyPlan {
   skippedUnlisted?: SkippedUnlisted;
   /** A folder drop listed only its first files; the line says so. */
   truncatedAt?: number;
+  /** The notes come from a vault the person chose, so what failed is brought again, not dropped. */
+  fromNoteVault?: boolean;
 }
 
 export interface SourceCopyJob {
@@ -105,6 +107,7 @@ export interface SourceCopyJob {
   /** The first failure's reason, as the import reported it. */
   failureReason: string | null;
   truncatedAt: number | null;
+  fromNoteVault: boolean;
 }
 
 /**
@@ -171,6 +174,7 @@ export async function startSourceCopy(scope: string, plan: SourceCopyPlan): Prom
   let job: SourceCopyJob = {
     id, phase: "copying", done: 0, total, added: 0, skipped: plan.skipped, skippedUnlisted: plan.skippedUnlisted ?? {},
     failed: [], failureReason: null, truncatedAt: plan.truncatedAt ?? null,
+    fromNoteVault: plan.fromNoteVault ?? false,
   };
   publish(scope, job);
   const onProgress = (done: number) => {

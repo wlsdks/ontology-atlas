@@ -11,6 +11,7 @@ import { answerTurnKey, answerTurns, folderAgents, useFolderAgents, useUnverifie
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import { followDraft } from './answer-draft-return';
+import type { InHand } from './answered-rows';
 import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
 import { conversationDoorOf } from './conversation-door';
@@ -20,14 +21,16 @@ import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 /**
  * What the page answers questions with: the folder's Unverified conversation, the half-written
  * answers, and the turns the page draws. `onGone` runs when a question left its document
- * before its answer went; `selectedKey` is the row the person has open.
+ * before its answer went; `selectedKey` is the row the person has open. `onInHand` names the
+ * question whose field took the cursor, and `null` once the person sent, moved or let go of its words.
  */
-export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
+export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHand }: {
   rootPath: string | null;
   turns: ReadonlyMap<string, AnswerTurn>;
   selectedKey: string | null;
   open: (address: AppAddress) => void;
   onGone: () => void;
+  onInHand: (inHand: InHand | null) => void;
 }): ForYouAnswers {
   const locale = useLocale();
   const conversation = useUnverifiedConversation(rootPath);
@@ -87,7 +90,22 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       setRefused(null);
       changeDrafts((held) => ({ ...held, [keyOf(row)]: text }));
     },
-    onSend: (row) => void send(row),
+    onEnterField: ({ slug, statement }) => onInHand({ rootPath, question: { slug, statement } }),
+    onDiscard: (row) => {
+      onInHand(null);
+      changeDrafts((held) => ({ ...held, [keyOf(row)]: '' }));
+    },
+    onRestore: (row, text) =>
+      // Words typed for it since the discard stay, after the restored ones.
+      changeDrafts((held) => ({ ...held, [keyOf(row)]: [text, held[keyOf(row)] ?? ''].filter((words) => words.trim() !== '').join('\n\n') })),
+    onMove: (from, to) => {
+      onInHand(null);
+      changeDrafts((held) => ({ ...held, [keyOf(from)]: '', [keyOf(to)]: held[keyOf(from)] ?? '' }));
+    },
+    onSend: (row) => {
+      onInHand(null);
+      void send(row);
+    },
     onMoveOn: (row) => {
       const turn = turns.get(keyOf(row));
       if (turn && !isUnderWay(turn)) movedOn.current.set(turn.key, turn.startedAt);
@@ -100,6 +118,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone }: {
       open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section) }));
     },
     onDone: (row) => {
+      onInHand(null);
       const turn = answerTurns.read().get(keyOf(row));
       if (turn && canLetGo(turn)) forgetAnswer(turn.key);
     },

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
@@ -61,7 +61,7 @@ function QueueBar({ row, batch }: { row: RecordedUnknown; batch: readonly Record
  * The selected unknown in full: its state, the line, its concept and domain with the ways out,
  * then what moves it on. A question or a run line takes the answer, shown as the change it makes
  * to the document as it is typed; a Not read yet line shows its files and its place in the
- * next turn. A reserved document has no field: no writer may change it.
+ * next turn. A reserved document has no field, unless words were typed for it before: no writer may change it.
  */
 export function UnknownDetail({
   row,
@@ -115,7 +115,11 @@ export function UnknownDetail({
   const figure = figureOf(row.state);
   const raised = row.state === 'raised';
   const reservedQuestion = reserved && row.state === 'question';
-  const subject: AnswerSubject | null = reserved ? null : row.state === 'needsRun' ? 'run' : row.state === 'question' ? 'question' : null;
+  // Words typed before the document was set aside stay readable where they were typed, and go nowhere.
+  const [wordsIn, setWordsIn] = useState<string | null>(null);
+  if (answer.trim() !== '' && wordsIn !== unknownKey(row)) setWordsIn(unknownKey(row));
+  const holdsWords = answer.trim() !== '' || wordsIn === unknownKey(row);
+  const subject: AnswerSubject | null = reserved && !holdsWords ? null : row.state === 'needsRun' ? 'run' : row.state === 'question' ? 'question' : null;
   const linkClass = controlClass({ shape: 'link', size: 'sm', tone: 'accent' });
   const shownSiblings = siblings.slice(0, SIBLINGS_SHOWN);
   const lastOpen = !siblings.some((sibling) => sibling.state !== 'raised');
@@ -167,9 +171,9 @@ export function UnknownDetail({
           lastOpen={lastOpen}
           answer={answer}
           onAnswerChange={onAnswerChange}
-          blockedReason={answerBlockedReason}
+          blockedReason={reserved ? t('raised') : answerBlockedReason}
           elsewhere={answerElsewhere}
-          unblock={answerUnblock}
+          unblock={reserved ? null : answerUnblock}
           focusOnMount={answerOnArrival}
           onAnswer={onAnswer}
         />
