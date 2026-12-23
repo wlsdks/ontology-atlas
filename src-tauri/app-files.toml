@@ -318,7 +318,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
 owner = "ontology_atlas::acp::isolation::sign_in"
-written_by = ["wait_within"]
+written_by = ["SignIn::wait_within"]
 kind = "record"
 
 [[file]]

@@ -75,7 +75,7 @@ pub const PASSES_ON: [&str; 67] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 25] = [
+pub const NO_APP_FILE: [(&str, &str); 26] = [
     (
         "confined_files::held_folder::delete_on_close",
         "nothing: it deletes",
@@ -95,6 +95,10 @@ pub const NO_APP_FILE: [(&str, &str); 25] = [
     (
         "mcp_server::write_checkpoint::Permit::apply",
         "notes, from an agent",
+    ),
+    (
+        "ontology_atlas::acp::isolation::current_login::ClaudeFolder::signed_in_everywhere",
+        "an empty folder, for one question and removed at once",
     ),
     (
         "ontology_atlas::agent_undo::PersonWriter::write",
