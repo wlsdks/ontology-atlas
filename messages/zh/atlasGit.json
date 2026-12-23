@@ -223,7 +223,7 @@
     "goesIn": "会进入合并",
     "leftOut": "未包含",
     "abort": "中止合并",
-    "abortBody": "你在 {count, number} 个冲突文件中解决或编辑的内容会丢失。",
+    "abortBody": "你在 {count, number} 个冲突文件中解决或编辑的内容会丢失，无法找回。",
     "deletedHere": "在此分支上已删除",
     "deletedThere": "在对方分支上已删除",
     "abortTitle": "中止合并？",

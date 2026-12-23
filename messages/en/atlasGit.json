@@ -223,7 +223,7 @@
     "goesIn": "Goes into the merge",
     "leftOut": "Left out",
     "abort": "Abort merge",
-    "abortBody": "Anything you resolved or edited in {count, plural, one {# conflicted file} other {# conflicted files}} goes.",
+    "abortBody": "Anything you resolved or edited in {count, plural, one {# conflicted file} other {# conflicted files}} goes, and cannot be recovered.",
     "deletedHere": "Deleted on this branch",
     "deletedThere": "Deleted on the other side",
     "abortTitle": "Abort this merge?",

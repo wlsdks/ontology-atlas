@@ -240,7 +240,12 @@ test.describe("Finish that makes no commit says why beside the press, and the me
 test("Abort names every file whose edits go, waits for a yes, and gives back what it could hold", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("all settled"), asks: abortAsks("an edit on top of the merge"), aborts: abortComesTo("an edit on top of the merge") });
   await abort(page).click();
-  await expect(question(page)).toContainText("These changes cannot be recovered.Anything you resolved or edited in 5 conflicted files goes.");
+  const lost = question(page).getByText("Anything you resolved or edited in 5 conflicted files goes, and cannot be recovered.", { exact: true });
+  await expect(lost).toBeVisible();
+  await expect(question(page).getByText(/cannot be recovered/)).toHaveCount(1);
+  const kept = question(page).getByText(/^In 1 file merged without conflicts/);
+  const inkOf = (at: Locator) => at.evaluate((element) => getComputedStyle(element).color);
+  expect(await inkOf(lost)).not.toBe(await inkOf(kept));
   // Everything the question is not about steps back, and comes forward again with the answer.
   const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-commit-row").first(), page.getByTestId("git-lines")];
   for (const each of beside) expect(await opacityOf(each)).toBeCloseTo(0.4);

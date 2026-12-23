@@ -223,7 +223,7 @@
     "goesIn": "머지에 들어감",
     "leftOut": "제외",
     "abort": "머지 중단",
-    "abortBody": "충돌 난 파일 {count, number}개에서 해결하거나 고친 내용은 사라져요.",
+    "abortBody": "충돌 난 파일 {count, number}개에서 해결하거나 고친 내용은 사라지고, 되찾을 수 없어요.",
     "deletedHere": "이 브랜치에서 지움",
     "deletedThere": "상대 쪽에서 지움",
     "abortTitle": "머지를 중단할까요?",

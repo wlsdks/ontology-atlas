@@ -223,7 +223,7 @@
     "goesIn": "マージに含まれます",
     "leftOut": "対象外",
     "abort": "マージを中止",
-    "abortBody": "コンフリクトしたファイル{count, number}件で解決または編集した内容は失われます。",
+    "abortBody": "コンフリクトしたファイル{count, number}件で解決または編集した内容は失われ、復元できません。",
     "deletedHere": "このブランチで削除",
     "deletedThere": "相手側で削除",
     "abortTitle": "マージを中止しますか？",
