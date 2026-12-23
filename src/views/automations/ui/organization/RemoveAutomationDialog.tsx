@@ -29,7 +29,7 @@ export function RemoveAutomationDialog({ title, path, onRemove, onClose }: {
   return (
     <Dialog open onClose={onClose} role="alertdialog" labelledBy={titleId} testId="automation-remove-dialog" initialFocus="first">
       <h2 id={titleId} className="break-words text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('removeTitle', { title })}</h2>
-      <p className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{t('removeBody', { path })}</p>
+      <p className="mb-4 mt-2 text-body leading-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{t('removeBody', { path })}</p>
       {failed ? <p role="alert" data-testid="automation-remove-failed" className="mt-3 text-label leading-label text-[color:var(--color-danger-text)]">{t('removeFailed')}</p> : null}
       <DialogFooter>
         <Button variant="ghost" size="sm" disabled={removing} onClick={onClose} data-testid="automation-remove-cancel">{t('cancel')}</Button>
