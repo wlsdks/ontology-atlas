@@ -275,7 +275,8 @@
     "where": "sources 폴더 밖에 있어서 복사해야 자료가 돼요. 원본은 그대로 둬요 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {자료로 복사} other {#개 모두 자료로 복사}}",
-    "choose": "골라서 복사"
+    "choose": "골라서 복사",
+    "copying": "복사하는 중…"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {파일 #개({size})를 sources 폴더로 복사할까요?}} 원래 파일은 그대로 남아요.",
@@ -603,7 +604,8 @@
         "do": "다시 저장해 보세요."
       }
     },
-    "newPagePathWaits": "제목이 파일 이름이 돼요."
+    "newPagePathWaits": "제목이 파일 이름이 돼요.",
+    "newPageCreating": "만드는 중…"
   },
   "home": {
     "guide": "사용 방법",
@@ -909,7 +911,6 @@
     "wikiCount": "위키 문서"
   },
   "collections": {
-    "eyebrow": "온톨로지 · 개념 묶음",
     "title": "개념 묶음",
     "description": "함께 볼 온톨로지 개념을 모아 두고, 문서로 읽거나 지도에서 한 번에 펼쳐 봐요.",
     "create": "개념 골라 묶기",
@@ -935,7 +936,7 @@
       "return": "다시 열기",
       "returnBody": "여기서 열면 개념 목록이, 지도에서 열면 그 범위만 보여요."
     },
-    "startingMore": "외 {count, number}개 · 지도에서 모두 보기",
+    "startingMore": "개념 모두 보기",
     "memberCount": "개념 {count, number}개",
     "referenceCount": "참고 항목 {count, number}개",
     "viewInMap": "지도에서 보기",
@@ -949,7 +950,9 @@
     "kind": {
       "sourceReference": "자료",
       "wikiReference": "위키 문서"
-    }
+    },
+    "editNamed": "{name} 편집",
+    "deleteNamed": "{name} 삭제"
   },
   "rounds": {
     "kind": {
@@ -1066,6 +1069,7 @@
     "dateBasis": "각 점은 위키 문서에 적힌 날짜예요.",
     "undated": "{count, number}개는 날짜 없음",
     "continue": "{count, plural, =1 {자료 1개로 위키 문서 만들기} other {다음 #개 위키 문서 만들기}}",
+    "writing": "위키 문서 쓰는 중…",
     "batchRest": "그 밖에 {count, number}개가 더 있어요.",
     "writer": "<name>{agent}</name>가 써요",
     "writerAnyAgent": "연결한 코딩 에이전트가 써요",

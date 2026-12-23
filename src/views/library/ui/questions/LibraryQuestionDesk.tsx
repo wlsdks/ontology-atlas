@@ -390,7 +390,7 @@ export function LibraryQuestionDesk({
               setReadCount(0);
             }} onFocus={meaningSearch.warm} className="min-w-0 flex-1" data-testid="question-desk-input" />
             {/* Pressing keeps focus in the field, so asking again goes on from the keyboard. */}
-            <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" disabled={!question.trim() || reading || jev.sending} data-testid="question-desk-search">{reading ? t('reading', { read: readCount }) : t('search')}</Button>
+            <Button type="submit" onMouseDown={(event) => event.preventDefault()} size="sm" variant={!question.trim() || (result && agentReady) ? 'outline' : 'primary'} className="flex-none" busy={reading} busyLabel={t('reading', { read: readCount })} disabled={!question.trim() || jev.sending} data-testid="question-desk-search">{t('search')}</Button>
           </div>
           <MeaningDeskLine rootPath={vaultRoot} markdownFiles={docs.length} offers={!isNoMatch} />
           {failed ? <p role="alert" data-testid="question-desk-failed" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t('failed')}</p> : null}

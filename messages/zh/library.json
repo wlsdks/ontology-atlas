@@ -275,7 +275,8 @@
     "where": "它们在 sources 文件夹之外，复制进来才会成为资料。原文件保持不变 · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {复制为资料} other {将全部 # 份复制为资料}}",
-    "choose": "选择后复制"
+    "choose": "选择后复制",
+    "copying": "正在复制…"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {要将 # 个文件（{size}）复制到 sources 文件夹吗？}}原文件保持不变。",
@@ -603,7 +604,8 @@
         "do": "请重新保存。"
       }
     },
-    "newPagePathWaits": "标题会成为文件名。"
+    "newPagePathWaits": "标题会成为文件名。",
+    "newPageCreating": "正在创建…"
   },
   "home": {
     "guide": "使用方法",
@@ -909,7 +911,6 @@
     "wikiCount": "全部 Wiki 页面"
   },
   "collections": {
-    "eyebrow": "本体 / 概念集",
     "title": "概念集",
     "description": "把相关的本体概念存在一起，之后可重新打开它们的文档，或在地图上聚焦。",
     "create": "选择概念成组",
@@ -935,7 +936,7 @@
       "return": "重新打开",
       "returnBody": "在这里打开显示概念列表，在地图上打开则只显示这个范围。"
     },
-    "startingMore": "另有 {count, number} 个 · 在地图上查看全部",
+    "startingMore": "查看全部概念",
     "memberCount": "{count} 个概念",
     "referenceCount": "{count} 条引用",
     "viewInMap": "在地图上查看",
@@ -949,7 +950,9 @@
     "kind": {
       "sourceReference": "来源引用",
       "wikiReference": "Wiki 引用"
-    }
+    },
+    "editNamed": "编辑 {name}",
+    "deleteNamed": "删除 {name}"
   },
   "rounds": {
     "kind": {
@@ -1066,6 +1069,7 @@
     "dateBasis": "每个点使用其 Wiki 页面记录的日期。",
     "undated": "{count, number} 份没有日期",
     "continue": "{count, plural, =1 {用 1 份来源写 Wiki 页面} other {为接下来的 # 份生成 Wiki 页面}}",
+    "writing": "正在写入 Wiki 页面…",
     "batchRest": "此外还有 {count, number} 份。",
     "writer": "由 <name>{agent}</name> 撰写",
     "writerAnyAgent": "由你连接的编码代理撰写",

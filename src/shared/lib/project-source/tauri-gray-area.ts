@@ -30,6 +30,11 @@ interface GrayAreaBasis {
   bodyDigest: string;
   bindingDigest: string;
 }
+/** A document the check could not tell apart by its `uid`, and the fault the ontology's reader names. */
+export interface GrayAreaLeftOut {
+  slug: string;
+  reason: 'missing-uid' | 'invalid-uid' | 'duplicate-uid' | 'invalid-merged-uids' | 'invalid-merged-uid' | 'duplicate-merged-uid' | 'primary-merged-uid-collision';
+}
 export interface GrayAreaSnapshot {
   contract: 'grayAreaEvidence:v1';
   snapshotId: string;
@@ -41,6 +46,8 @@ export interface GrayAreaSnapshot {
   drift: { slug: string; path: string; documentChangedAt: string; sourceChangedAt: string }[];
   recordedReads: { slug: string; kind: string; statement: string; paths: string[]; ranges: { path: string; from: number; to: number }[] }[];
   witnesses: GrayAreaWitness[];
+  /** Absent on a check made before documents could be left out. */
+  leftOut?: GrayAreaLeftOut[];
   coverage: {
     filesScanned: number;
     maxFiles: number;

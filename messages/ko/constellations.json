@@ -1,7 +1,6 @@
 {
   "openTooltip": "저장한 개념 묶음 열기",
   "openLabel": "개념 묶음",
-  "eyebrow": "개념 묶음",
   "listTitle": "개념 묶음",
   "create": "개념 골라 묶기",
   "createNeedsConcepts": "지도에 개념이 있어야 개념 묶음을 만들 수 있어요.",
@@ -52,8 +51,12 @@
   "applyDraft": "이 초안 적용",
   "saveDraftAsNew": "새 개념 묶음으로 저장",
   "delete": "삭제",
-  "confirmDelete": "이 개념 묶음을 삭제할까요?",
   "cancel": "취소",
   "saving": "저장 중…",
-  "save": "개념 묶음 저장"
+  "save": "개념 묶음 저장",
+  "deleted": "“{name}” 삭제했어요",
+  "undo": "되돌리기",
+  "undone": "“{name}” 삭제를 되돌렸어요.",
+  "undoFailed": "“{name}” 삭제를 되돌리지 못했어요. 저장한 파일은 그대로예요.",
+  "deleteError": "삭제하지 못했어요. 개념 묶음은 그대로 있어요."
 }

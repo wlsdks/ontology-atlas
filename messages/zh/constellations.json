@@ -1,7 +1,6 @@
 {
   "openTooltip": "打开已保存的概念集",
   "openLabel": "概念集",
-  "eyebrow": "概念集",
   "listTitle": "概念集",
   "create": "选择概念成组",
   "createNeedsConcepts": "请先在地图中添加概念。概念集由概念组成。",
@@ -52,8 +51,12 @@
   "applyDraft": "应用此草稿",
   "saveDraftAsNew": "另存为新概念集",
   "delete": "删除",
-  "confirmDelete": "删除此概念集？",
   "cancel": "取消",
   "saving": "正在保存…",
-  "save": "保存概念集"
+  "save": "保存概念集",
+  "deleted": "已删除“{name}”",
+  "undo": "撤销",
+  "undone": "已恢复“{name}”。",
+  "undoFailed": "无法恢复“{name}”。已保存的文件没有改动。",
+  "deleteError": "删除失败。概念集仍在这里。"
 }

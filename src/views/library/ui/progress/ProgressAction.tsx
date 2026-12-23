@@ -47,7 +47,9 @@ export function ProgressAction({ complete, blocked, batch, running, agentName, w
             onPointerLeave={() => onAimChange(false)}
             onFocus={() => onAimChange(true)}
             onBlur={() => onAimChange(false)}
-            disabled={blocked !== null || running}
+            busy={running && blocked === null}
+            busyLabel={t("progress.writing")}
+            disabled={blocked !== null}
             aria-describedby={blocked ? BLOCKED_ID : undefined}
             className="max-w-full"
           >

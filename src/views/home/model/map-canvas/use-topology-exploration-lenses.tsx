@@ -2,8 +2,7 @@ import type { useTopologyGraphProjection } from "./use-topology-graph-projection
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
-import { resolveNodeDocument } from "@/entities/knowledge-graph";
-import { type ConstellationCandidate } from "@/features/saved-constellations";
+import { constellationCandidates } from "@/features/saved-constellations";
 import { resolveContainsParents } from "@/widgets/ontology-map";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deriveDeeplinkAncestorExpansion } from "../route-state/url-state";
@@ -22,41 +21,12 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
   const { ontologyMapGraph, spotlightIds, canvasSelectedSlug } = topologyGraphProjection;
   const { expandedParentSet, selectedProject } = topologyRouteControls;
 
-  const constellationCandidates = useMemo<ConstellationCandidate[]>(() => {
-    if (vault.status !== 'loaded' || !vault.manifest || !ontologyInsight) return [];
-    const insightById = new Map(ontologyInsight.nodes.map((node) => [node.id, node]));
-    const docsBySlug = new Map(vault.manifest.docs.map((document) => [document.slug, document]));
-    const parents = resolveContainsParents(ontologyMapGraph.edges);
-    const mapNodes = new Map(ontologyMapGraph.nodes.map((node) => [node.id, node]));
-    const domainOf = (id: string): string | undefined => {
-      const seen = new Set([id]);
-      for (let at = parents.get(id); at !== undefined && !seen.has(at); at = parents.get(at)) {
-        const holder = mapNodes.get(at);
-        if (holder?.kind === 'domain') return holder.label;
-        seen.add(at);
-      }
-      return undefined;
-    };
-    return ontologyMapGraph.nodes.flatMap((mapNode) => {
-      const insightNode = insightById.get(mapNode.id);
-      const ownSlug = insightNode ? resolveNodeDocument(insightNode).ownSlug : null;
-      const document = ownSlug ? docsBySlug.get(ownSlug) : null;
-      if (!document || typeof document.frontmatter.uid !== 'string') return [];
-      const uid = document.frontmatter.uid;
-      const mergedUids = Array.isArray(document.frontmatter.merged_uids)
-        ? document.frontmatter.merged_uids.filter((value): value is string => typeof value === 'string')
-        : [];
-      return [{
-        uid,
-        mergedUids,
-        mapId: mapNode.id,
-        lastKnownPath: document.path,
-        label: mapNode.label,
-        kind: mapNode.kind,
-        domain: mapNode.kind === 'domain' ? undefined : domainOf(mapNode.id),
-      }];
-    });
-  }, [ontologyInsight, ontologyMapGraph.edges, ontologyMapGraph.nodes, vault]);
+  const candidates = useMemo(
+    () => vault.status === 'loaded' && vault.manifest && ontologyInsight
+      ? constellationCandidates(ontologyInsight, vault.manifest.docs)
+      : [],
+    [ontologyInsight, vault],
+  );
   const [activeConstellation, setActiveConstellation] = useState<{
     id: string;
     memberSlugs: ReadonlySet<string>;
@@ -105,7 +75,7 @@ export function useTopologyExplorationLenses({ routeState, setRouteState, topolo
     }, { replace: true });
   }, [canvasSelectedSlug, ontologyMapGraph, setRouteState, foldsApply]);
   return {
-    routedConstellation, setActiveConstellation, drawerProject, constellationCandidates,
+    routedConstellation, setActiveConstellation, drawerProject, constellationCandidates: candidates,
     setConstellationFitToken, constellationFitToken, spotlightExpandedParents, spotlightLitIds
   };
 }

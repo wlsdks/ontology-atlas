@@ -171,15 +171,18 @@ export function TopologyTrailChip({
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || (opener === "view" && viewSegmentRef.current?.contains(target))) return;
-      close(false);
+      if (!rootRef.current?.contains(event.target as Node)) close(false);
     };
+    // The View segment opens its own menu in the same place, from the keyboard too.
+    const view = viewSegmentRef.current;
+    const handleViewPress = () => close(false);
     document.addEventListener("mousedown", handlePointerDown);
+    view?.addEventListener("click", handleViewPress);
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
+      view?.removeEventListener("click", handleViewPress);
     };
-  }, [open, opener, close, viewSegmentRef]);
+  }, [open, close, viewSegmentRef]);
 
   return (
     <div

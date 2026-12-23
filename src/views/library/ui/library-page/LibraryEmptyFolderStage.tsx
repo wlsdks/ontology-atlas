@@ -104,7 +104,8 @@ export function LibraryEmptyFolderStage({
           <FoundInFolder
             found={found.inFolderSummary}
             folderName={handle.name}
-            busy={busy || copying}
+            busy={busy}
+            copying={copying}
             onCopyAll={() => {
               const next = copyAllRequest();
               if (next) request(next);

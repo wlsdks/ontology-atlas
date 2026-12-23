@@ -97,7 +97,7 @@ interface TopologyCommandChromeProps {
     | "copyPathPacket"
     | "handleClearPath"
   >;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "openVaultAgent" | "agentDockOpen" | "closeVaultAgent">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "openVaultAgent" | "agentDockOpen" | "closeVaultAgent" | "agentChatUsesRuntime" | "directProvider">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "resolvedRealmSlug" | "realmTitle">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
@@ -165,7 +165,7 @@ export function TopologyCommandChrome({
     spotlightNeedsVault, changedSlugs, ontologyInsight
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
-  const { openVaultAgent, agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
+  const { openVaultAgent, agentDockOpen, closeVaultAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
   const { topologyOverlayState, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
@@ -397,7 +397,7 @@ export function TopologyCommandChrome({
                   setActiveConstellation(null);
                   setRouteState({ constellationIntent: null });
                 }}
-                onPrepare={(saved) => {
+                onPrepare={agentChatUsesRuntime || directProvider ? (saved) => {
                   setVaultAgentPrefill({
                     text: buildConstellationAgentPrompt(saved, {
                       vaultPath: vault.handle
@@ -407,7 +407,7 @@ export function TopologyCommandChrome({
                     nonce: Date.now(),
                   });
                   openVaultAgent();
-                }}
+                } : undefined}
               />
               {routedConstellation && grayAreaAction ? <ChromeChip className="pointer-events-auto" onClick={grayAreaAction.onOpen} icon={<ScanSearch size={14}/>} data-testid="gray-area-set-entry">{grayAreaAction.label}</ChromeChip> : null}
               </>

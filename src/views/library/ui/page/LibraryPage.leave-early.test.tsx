@@ -54,7 +54,7 @@ describe('a request pressed after coming back to a turn', () => {
     await page.away();
     await page.goTo(SOURCES);
     page.bridge.agent.answer('No page changes were needed.');
-    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
     await pressCompile();
     await waitFor(() => expect(prompts(page)).toHaveLength(2));
   });
@@ -533,7 +533,7 @@ describe('the sources a press named', () => {
   const beingWritten = () => screen.queryByText(en.library.sourcesHome.panel.leadRunning);
   const waitAgain = async () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
-    expect(screen.getByTestId('library-progress-continue')).toBeEnabled();
+    await waitFor(() => expect(screen.getByTestId('library-progress-continue')).not.toHaveAttribute('aria-busy'));
   };
   const closeDock = async () => press(await screen.findByTestId('acp-dock-close'));
 

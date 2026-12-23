@@ -23,6 +23,12 @@ the map, and from the full detail without its concept). `/library/?tab=ontology`
 `?tab=collections` replace themselves with `/docs/`, keeping every other key and the fragment.
 No node click opens it: the map's compact panel stays the first read.
 
+Concept sets are made, edited and deleted on this page, in the editor the map's list opens
+(2026-12-23). A folder without a set lists six of its concepts, each a button that starts a set from
+it. Delete takes one press and its notice offers Undo for ten seconds, on the map too; Undo returns
+the set to its place in `.ontology-atlas/library-collections.json` and leaves every set changed
+since as it is.
+
 The reader, editor, and palette serve the five explicitly authored schema kinds: `project`,
 `domain`, `capability`, `element`, and `document`. Paths, `describes`, README metadata, and
 architecture-profile metadata do not make an ordinary file an ontology node. A file whose

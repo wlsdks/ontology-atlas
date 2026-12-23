@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyLibraryCollections, type LibraryCollectionsSnapshot } from '@/entities/library-collection';
-import { useSavedConstellations } from './use-saved-constellations';
+import { emptyLibraryCollections, LibraryCollectionsConflictError, type LibraryCollections, type LibraryCollectionsSnapshot } from '@/entities/library-collection';
+import { restoreConstellation, useSavedConstellations } from './use-saved-constellations';
 
 const mocks = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn() }));
 vi.mock('@/entities/library-collection', async (importOriginal) => {
@@ -80,5 +80,60 @@ describe('useSavedConstellations vault scope', () => {
     });
     expect(result.current.status).toBe('ready');
     expect(result.current.error).toBeNull();
+  });
+});
+
+const instant = '2026-09-15T00:00:00.000Z';
+const set = (id: string, name: string, order: number) => ({
+  id, name, parentId: null, order, presentation: 'constellation' as const, createdAt: instant, updatedAt: instant,
+});
+const FIRST = '11111111-1111-4111-8111-111111111111';
+const SECOND = '22222222-2222-4222-8222-222222222222';
+
+describe('useSavedConstellations deletion', () => {
+  /** The file on disk, compared before it is replaced, as the app's writer does. */
+  let disk: LibraryCollections;
+  beforeEach(() => {
+    disk = { ...emptyLibraryCollections(), folders: [set(FIRST, 'First', 0), set(SECOND, 'Second', 1)] };
+    mocks.load.mockReset().mockImplementation(async () => ({ parsed: { status: 'ready', value: disk }, expectedContent: JSON.stringify(disk) }));
+    mocks.save.mockReset().mockImplementation(async (_handle, read: LibraryCollectionsSnapshot, value: LibraryCollections) => {
+      if (read.expectedContent !== JSON.stringify(disk)) throw new LibraryCollectionsConflictError(JSON.stringify(disk));
+      disk = value;
+      return { parsed: { status: 'ready', value }, expectedContent: JSON.stringify(value) };
+    });
+  });
+  const names = (state: { constellations: readonly { folder: { name: string } }[] }) => state.constellations.map(({ folder }) => folder.name);
+
+  it('is put back beside what changed since, and every open screen shows it', async () => {
+    const before = JSON.stringify(disk);
+    const folder = handle('vault');
+    const map = renderHook(() => useSavedConstellations(folder));
+    const page = renderHook(() => useSavedConstellations(folder));
+    await waitFor(() => expect([map.result.current.status, page.result.current.status]).toEqual(['ready', 'ready']));
+
+    for (const round of [1, 2]) {
+      let removed!: Awaited<ReturnType<typeof page.result.current.deleteConstellation>>;
+      await act(async () => { removed = await page.result.current.deleteConstellation(FIRST); });
+      expect([names(map.result.current), names(page.result.current)], `round ${round}`).toEqual([['Second'], ['Second']]);
+      await act(async () => { await restoreConstellation(folder, removed!); });
+      expect(JSON.stringify(disk), `round ${round}`).toBe(before);
+      expect([names(map.result.current), names(page.result.current)]).toEqual([['First', 'Second'], ['First', 'Second']]);
+    }
+
+    let removed!: Awaited<ReturnType<typeof page.result.current.deleteConstellation>>;
+    await act(async () => { removed = await page.result.current.deleteConstellation(FIRST); });
+    disk = { ...disk, folders: [set(SECOND, 'Renamed since', 1)] };
+    await act(async () => { await restoreConstellation(folder, removed!); });
+    expect(names(page.result.current)).toEqual(['First', 'Renamed since']);
+  });
+
+  it('deletes from the latest file when it changed outside, and says nothing left when the set is already gone', async () => {
+    const folder = handle('vault');
+    const { result } = renderHook(() => useSavedConstellations(folder));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    disk = { ...disk, folders: [set(FIRST, 'First', 0), set(SECOND, 'Renamed outside', 1)] };
+    await act(async () => { await result.current.deleteConstellation(FIRST); });
+    expect(disk.folders.map((folder) => folder.name)).toEqual(['Renamed outside']);
+    await act(async () => { expect(await result.current.deleteConstellation(FIRST)).toBeNull(); });
   });
 });

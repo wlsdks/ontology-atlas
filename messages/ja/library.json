@@ -275,7 +275,8 @@
     "where": "sourcesフォルダの外にあるので、コピーすると資料になります。元のファイルはそのままです · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, =1 {資料としてコピー} other {#件すべて資料としてコピー}}",
-    "choose": "選んでコピー"
+    "choose": "選んでコピー",
+    "copying": "コピー中…"
   },
   "drop": {
     "confirmLarge": "{count, plural, other {#件のファイル（{size}）をsourcesフォルダにコピーしますか？}}元のファイルはそのまま残ります。",
@@ -603,7 +604,8 @@
         "do": "もう一度保存してください。"
       }
     },
-    "newPagePathWaits": "タイトルがファイル名になります。"
+    "newPagePathWaits": "タイトルがファイル名になります。",
+    "newPageCreating": "作成中…"
   },
   "home": {
     "guide": "使い方",
@@ -909,7 +911,6 @@
     "wikiCount": "Wikiページ"
   },
   "collections": {
-    "eyebrow": "オントロジー / 概念セット",
     "title": "概念セット",
     "description": "関連するオントロジーの概念をまとめて保存し、あとで文書を開き直したり、マップで絞り込んだりできます。",
     "create": "概念を選んでまとめる",
@@ -935,7 +936,7 @@
       "return": "もう一度開く",
       "returnBody": "ここで開くと概念の一覧が、マップで開くとその範囲だけが表示されます。"
     },
-    "startingMore": "ほか{count, number}件 · すべてマップで見る",
+    "startingMore": "すべての概念を見る",
     "memberCount": "概念{count, number}件",
     "referenceCount": "参照{count, number}件",
     "viewInMap": "マップで見る",
@@ -949,7 +950,9 @@
     "kind": {
       "sourceReference": "資料の参照",
       "wikiReference": "Wikiの参照"
-    }
+    },
+    "editNamed": "{name}を編集",
+    "deleteNamed": "{name}を削除"
   },
   "rounds": {
     "kind": {
@@ -1066,6 +1069,7 @@
     "dateBasis": "各点はWikiページに記された日付です。",
     "undated": "日付なし{count, number}件",
     "continue": "{count, plural, =1 {資料1件からWikiページを作成} other {次の#件のWikiページを作成}}",
+    "writing": "Wikiページを書き込み中…",
     "batchRest": "ほかに{count, number}件あります。",
     "writer": "<name>{agent}</name>が書きます",
     "writerAnyAgent": "接続したコーディングエージェントが書きます",

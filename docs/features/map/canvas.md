@@ -342,6 +342,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
+  The list and the View menu hang from the same segment, so opening one closes the
+  other. A set offers **Ask agent** only while a coding agent, a key or a local
+  model could answer in the chat.
   The set is durable task context, not a new graph kind or relation.
 - **Growth replay** — **Replay how it was built** in Settings › Map shows the
   ontology appearing in containment order: the project, then each domain followed

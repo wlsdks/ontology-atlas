@@ -275,7 +275,8 @@
     "where": "They sit outside the sources folder; copy them in to use them. The originals stay put · {folderCounts}",
     "folderCount": "{folder} {count, number}",
     "copyAll": "{count, plural, one {Copy it in as a source} other {Copy all # in as sources}}",
-    "choose": "Choose which to copy"
+    "choose": "Choose which to copy",
+    "copying": "Copying…"
   },
   "drop": {
     "confirmLarge": "{count, plural, one {Copy # file ({size}) into the sources folder?} other {Copy # files ({size}) into the sources folder?}} The original files stay where they are.",
@@ -603,7 +604,8 @@
         "do": "Save it again."
       }
     },
-    "newPagePathWaits": "The file is named after the title."
+    "newPagePathWaits": "The file is named after the title.",
+    "newPageCreating": "Creating…"
   },
   "home": {
     "guide": "How to use",
@@ -909,7 +911,6 @@
     "wikiCount": "Wiki pages"
   },
   "collections": {
-    "eyebrow": "ONTOLOGY / CONCEPT SETS",
     "title": "Concept sets",
     "description": "Save related ontology concepts together, then reopen their documents or focus them on the map.",
     "create": "Choose concepts to group",
@@ -935,7 +936,7 @@
       "return": "Reopen",
       "returnBody": "Open it here for its concepts, or open it on the map to see only that scope."
     },
-    "startingMore": "{count, number} more · see them all on the map",
+    "startingMore": "See every concept",
     "memberCount": "{count, plural, one {# concept} other {# concepts}}",
     "referenceCount": "{count, plural, one {# reference} other {# references}}",
     "viewInMap": "View on the map",
@@ -949,7 +950,9 @@
     "kind": {
       "sourceReference": "Source reference",
       "wikiReference": "Wiki reference"
-    }
+    },
+    "editNamed": "Edit {name}",
+    "deleteNamed": "Delete {name}"
   },
   "rounds": {
     "kind": {
@@ -1066,6 +1069,7 @@
     "dateBasis": "Each point uses the date its wiki page records.",
     "undated": "{count, plural, one {# has no date} other {# have no date}}",
     "continue": "{count, plural, =1 {Write a wiki page from 1 source} other {Write wiki pages for the next #}}",
+    "writing": "Writing wiki pages…",
     "batchRest": "{count, number} more besides these.",
     "writer": "<name>{agent}</name> writes the pages",
     "writerAnyAgent": "The coding agent you connected writes the pages",
