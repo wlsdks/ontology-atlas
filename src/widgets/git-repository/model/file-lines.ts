@@ -24,11 +24,20 @@ function isOld(file: PaneFile, held: HeldLines, listReadAtMs: number): boolean {
   return held.answer.stamp !== null && held.answer.stamp !== file.stamp && listReadAtMs > held.landedAtMs;
 }
 
-/** The person read it in another state than the list, or lines that landed since, say it is in: that stands until *Read again*. */
+/** An answer about an uncommitted file that says of no state what it holds: the lines could not be read. */
+export const isUnread = (answer: GitFileLines): boolean => answer.stamp === null;
+
+/**
+ * The person read it in another state than the list, or lines that landed since, say it is in: that stands
+ * until *Read again*. So does one whose lines could not be read, for nobody was shown the state it is in.
+ */
 export function isStale(file: PaneFile, { held, seen, listReadAtMs }: LinesState): boolean {
+  if (file.stamp === null) return false;
+  const answer = held.get(file.path)?.answer;
+  if (answer && isUnread(answer)) return true;
   const read = seen.get(file.path);
-  if (read === undefined || file.stamp === null) return false;
-  const stamp = held.get(file.path)?.answer.stamp ?? read.stamp;
+  if (read === undefined) return false;
+  const stamp = answer?.stamp ?? read.stamp;
   return stamp !== read.stamp || (file.stamp !== read.stamp && listReadAtMs > read.landedAtMs);
 }
 

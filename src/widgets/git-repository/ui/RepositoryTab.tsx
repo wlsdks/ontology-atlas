@@ -173,7 +173,7 @@ export function RepositoryTab({ ref, vaultPath, status, readBar, onActed, onPull
 
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
   const stalePaths = useMemo(
-    () => new Set(rows.filter((row) => lines.state.seen.has(row.path) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
+    () => new Set(rows.filter((row) => (lines.state.seen.has(row.path) || lines.state.held.has(row.path)) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
     [rows, lines.state],
   );
   const { keepListed: keepLines } = lines;

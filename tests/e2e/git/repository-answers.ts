@@ -147,6 +147,8 @@ export async function answerRepository(page: Page, answers: RepositoryAnswers): 
             return asked.map((path) => {
               const own = repository.lines.filter((each) => each.path === path);
               const row = listed.find((each) => each.path === path);
+              // As Rust answers for a file that is not changed, or no longer.
+              if (!row && args.commit === null) return { path, stamp: null, changed: null, shown: 0, content: { form: "none", why: "unreadable" } };
               const answer = own.find((each) => (each.content.form === "lines") === opens.includes(path))
                 ?? own[0]
                 ?? recordedLines.find((each) => each.path === path)

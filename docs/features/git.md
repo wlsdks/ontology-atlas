@@ -143,7 +143,8 @@ A subject is needed; a description is optional. *Commit and push* sends the
 branch afterwards.
 
 - If a ticked file or the branch changed after it was shown, nothing is
-  committed and the page says which.
+  committed and the page says which. A file whose lines Atlas could not read
+  counts as changed until they are read; that is tried again by itself.
 - What was staged and not ticked stays staged.
 - The repository's commit hooks run, with the time they have taken and *Stop*.
   They have no time limit.

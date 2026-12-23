@@ -105,6 +105,30 @@ test("commits the ticked files as they were shown, and begins the next one", asy
   expect(await gitActs(page)).toEqual([]);
 });
 
+for (const [left, over] of [["others are left", [rows[1]!]], ["nothing is left", []]] as const) {
+  test(`a file edited again after its commit stands with its new lines, when ${left}`, async ({ page }) => {
+    const committed = PATHS.filter((path) => !over.some((row) => row.path === path));
+    const after = changesWith([...over], { branch: "main", head: HASH });
+    await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: committed.length }), then: after }] });
+    const pane = page.locator('[data-pane-file="src/a.ts"]');
+    const lines = pane.getByTestId("changed-lines");
+    await expect(lines).toBeVisible();
+    for (const row of over) await tickOf(page, row.path).click();
+    await title(page).fill("fix(shop): count refunds");
+    await commit(page).click();
+    await expect(page.getByTestId("git-commit-made")).toBeVisible();
+    await expect(pane).toHaveCount(0);
+
+    await nowAnswers(page, { ...after, ...changesWith([{ ...rows[0]!, stamp: "edited again" }, ...over], { branch: "main", head: HASH }) });
+    await comeBackFromTerminal(page);
+    await expect(lines).toBeVisible();
+    await expect(pane).not.toContainText("Could not read");
+    await title(page).fill("fix(shop): round them too");
+    await commit(page).click();
+    await expect.poll(async () => (await sent(page)).at(-1)?.files).toEqual([{ path: "src/a.ts", oldPath: null, stamp: "edited again" }]);
+  });
+}
+
 test("with nothing left the form goes, and what was committed stands over the past", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
   await title(page).fill("fix(shop): count refunds");
