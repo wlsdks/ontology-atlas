@@ -228,16 +228,20 @@ function goneTests(waits, checks) {
   });
 }
 
-/** R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. */
+/**
+ * R-CHECK-1's other half: each enforced rule is named by the check or the lint that holds it. A row
+ * whose message is "that of X" is held by the check that prints X.
+ */
 export function enforcedRowProblems(rows, checks, lints, waiting = ID_NOT_PRINTED_YET) {
   const held = new Set([...Object.values(checks).flatMap((text) => printedIds(text).map(({ id }) => id)), ...lints.filter((lint) => !lint.off).map(({ id }) => id)]);
   const known = new Set(rows.map((row) => row.id));
+  const printsFor = (row) => new RegExp(`^that of (${ID})\\b`).exec(row.message)?.[1] ?? row.id;
   return [
     ...lints.filter((lint) => lint.off).map((lint) => `[R-CHECK-1] ${lint.id} is named beside a lint that holds nothing: ${lint.off} (${lint.at})`),
     ...lints.filter((lint) => !known.has(lint.id)).map((lint) => `[R-CHECK-1] a lint names \`[${lint.id}]\`, which the rulebook does not hold: ${lint.at}`),
     ...rows
-      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !Object.hasOwn(waiting, row.id))
-      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${row.id}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
+      .filter((row) => row.state === 'enforced' && !held.has(row.id) && !held.has(printsFor(row)) && !Object.hasOwn(waiting, row.id))
+      .map((row) => `[R-CHECK-1] ${row.id} is enforced and no check prints its id: start the failure message of the check that holds it with \`[${printsFor(row)}] \`, or correct the row's state (${RULEBOOK}:${row.line})`),
     ...Object.keys(waiting)
       .filter((id) => held.has(id) || rows.find((row) => row.id === id)?.state !== 'enforced')
       .map((id) => `[R-CHECK-1] ${id} is in ID_NOT_PRINTED_YET and waits for nothing: remove its entry`),

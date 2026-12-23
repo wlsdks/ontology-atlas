@@ -148,6 +148,12 @@ test('R-CHECK-1: an enforced rule is named by a check that prints it or a lint t
   only(enforcedRowProblems(rows.filter(({ id }) => id !== 'R-ERR-2'), printed, lints('"warn"'), {}), /a lint names `\[R-ERR-2\]`, which the rulebook does not hold/);
 });
 
+test('a row whose message is that of another rule is held by the check that prints that one', () => {
+  const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced').replace('"[I1] a \\| b"', 'that of T1: "a line is missing"')));
+  assert.deepEqual(enforcedRowProblems(rows, { 'a.rs': says('T1') }, [], {}), []);
+  only(enforcedRowProblems(rows, { 'a.rs': says('T2') }, [], {}), /I1 is enforced and no check prints its id: .* with `\[T1\] `/);
+});
+
 test('an id that waits for its tests leaves the list once it is printed or its rule is not enforced', () => {
   const rows = rulebookRows(rulebook(row('I1', 'errors.md', 'enforced'), row('I2', 'errors.md')));
   const waits = { file: 'a.rs', tests: ['quit_ends'] };
