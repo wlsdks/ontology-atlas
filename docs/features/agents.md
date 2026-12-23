@@ -126,19 +126,20 @@ reopened panel or the agent doctor shows where it stands, and a second start
 waits on it instead of downloading again. Only starting a conversation starts
 it, never app launch, and only for the agents a conversation may use
 (`docs/records/decisions/2026-11-24-acp-adapter-download-app-owned-d4b27660-5946-4463-a9d1-71f4f65a17da.md`).
-Three steps follow with the
-current one marked: download (only while one runs), connect, send. A request
-waiting for the session is listed under the send step: an opening request a
-button started, or one the person pressed Send or Enter on while the agent was
-starting. A pressed request is held, one at a time (a second press replaces
+While it downloads,
+three steps stand under the progress bar with the current one marked: download,
+connect, send. A start with no download has no steps, only a line that says the
+agent is starting. A request waiting for the session is listed under the send
+step, or stands in the conversation as the message it will be: an opening
+request a button started, or one the person pressed Send or Enter on while the
+agent was starting. A pressed request is held, one at a time (a second press replaces
 it), and sent once when the session is ready; **Edit** puts it back in the
 box. It is never sent to an agent or folder it was not written for: a runtime
 or folder change, Stop, a failed start or an opening request taking the first
 turn puts it back in the box unsent. A seated suggestion still needs a press.
-While a turn runs, the work stage's count line says what the turn has written
+While a turn runs, a line above the composer says what the turn has written
 (concepts and relations its finished Atlas writes report as written; deletions
-and removals are not counted) in place of the call count, beside the reported
-plan; the turn's elapsed time stays in the composer's status words.
+and removals are not counted) beside the reported plan; the turn's elapsed time stays in the composer's status words.
 
 The agent's own usage reports, ACP `usage_update`, are the only source of the
 usage figures (`src/features/acp-session/model/session-updates/usage-update.ts`).

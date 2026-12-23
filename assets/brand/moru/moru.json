@@ -4250,7 +4250,6 @@
   "runtime": {
     "greeting": "wave",
     "waiting": "blink",
-    "connect": "connect",
     "compile": "source-read",
     "walk": "wave",
     "read": "source-read",

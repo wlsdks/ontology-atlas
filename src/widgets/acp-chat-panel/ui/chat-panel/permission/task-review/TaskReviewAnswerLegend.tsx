@@ -31,7 +31,7 @@ export function TaskReviewAnswerLegend({
         </>
       ) : null}
       <dt className="text-[color:var(--color-text-tertiary)]">{t('allowOnce')}</dt>
-      <dd id={`${legendId}-allow`} data-testid="task-review-allow-scope" className="min-w-0 text-[color:var(--color-text-secondary)]">{allowEffect}</dd>
+      <dd id={`${legendId}-allow`} data-testid="task-review-allow-scope" className="min-w-0 wrap-anywhere text-[color:var(--color-text-secondary)]">{allowEffect}</dd>
     </dl>
   );
 }

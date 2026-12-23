@@ -17,7 +17,7 @@
     "starting": "연결 중",
     "downloading": "내려받는 중",
     "ready": "준비됨",
-    "thinking": "생각 중",
+    "thinking": "작업 중",
     "awaiting": "승인 대기 중",
     "error": "문제 있음",
     "exited": "끝남",
@@ -268,11 +268,7 @@
   },
   "work": {
     "thinking": "생각하는 중",
-    "answering": "답을 쓰는 중",
-    "steps": "작업 {count}번",
-    "plan": "할 일 {done}/{total}",
-    "done": "끝났어요",
-    "progressLabel": "에이전트 작업 진행",
+    "took": "{elapsed} 걸렸어요",
     "wrote": {
       "both": "개념 {concepts}개 · 관계 {relations}개 씀",
       "concepts": "개념 {concepts}개 씀",
@@ -286,7 +282,6 @@
       "finish": "점검하고 마무리하는 중"
     }
   },
-  "workGroup": "생각 과정",
   "resize": "대화 칸 너비 조절",
   "resizeHint": "끌어서 넓히거나 좁혀요. 화살표 키로도 돼요.",
   "closeHistory": "지난 대화 목록 닫기",

@@ -17,7 +17,7 @@
     "starting": "Connecting",
     "downloading": "Downloading",
     "ready": "Ready",
-    "thinking": "Thinking",
+    "thinking": "Working",
     "awaiting": "Waiting for approval",
     "error": "Problem",
     "exited": "Ended",
@@ -268,11 +268,7 @@
   },
   "work": {
     "thinking": "Thinking",
-    "answering": "Writing the answer",
-    "steps": "{count, plural, one {# action} other {# actions}}",
-    "plan": "{done} of {total, plural, one {# task} other {# tasks}}",
-    "done": "Done",
-    "progressLabel": "Agent work progress",
+    "took": "Took {elapsed}",
     "wrote": {
       "both": "Wrote {concepts, plural, one {# concept} other {# concepts}} · {relations, plural, one {# relation} other {# relations}}",
       "concepts": "Wrote {concepts, plural, one {# concept} other {# concepts}}",
@@ -286,7 +282,6 @@
       "finish": "Checking and finishing"
     }
   },
-  "workGroup": "Thought process",
   "resize": "Resize the chat panel",
   "resizeHint": "Drag to widen or narrow. Arrow keys work too.",
   "closeHistory": "Close the past chats list",

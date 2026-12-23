@@ -72,7 +72,7 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
   "motion-run-orbit":
     "A light circling the rail ring of a counted run. Reduced motion stops it in place; the ring's arc and head still show how far the run is.",
   "motion-work-hop":
-    "Infinite node-to-node signal shown only while a WorkTrail of unknown length runs, or on the one step in progress of a known plan. Reduced motion holds every such part evenly half lit, claiming no position; the consumer's label and count carry the fact.",
+    "The light along an automation's connectors while it runs. Reduced motion holds every joined connector evenly half lit, claiming no position; the chain's own run state says it runs.",
   "overlay-spring-surface":
     "When reduced, the consumer swaps the class to `.overlay-fade-only` (measured in GlobalSearch), so it is already covered by another path rather than a CSS carve-out.",
 };

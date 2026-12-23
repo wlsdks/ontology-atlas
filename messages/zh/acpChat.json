@@ -17,7 +17,7 @@
     "starting": "连接中",
     "downloading": "下载中",
     "ready": "就绪",
-    "thinking": "思考中",
+    "thinking": "工作中",
     "awaiting": "等待批准",
     "error": "出错",
     "exited": "已结束",
@@ -268,11 +268,7 @@
   },
   "work": {
     "thinking": "正在思考",
-    "answering": "正在写回答",
-    "steps": "操作 {count} 次",
-    "plan": "任务 {done}/{total}",
-    "done": "已完成",
-    "progressLabel": "代理工作进度",
+    "took": "用时 {elapsed}",
     "wrote": {
       "both": "已写入 {concepts} 个概念 · {relations} 条关系",
       "concepts": "已写入 {concepts} 个概念",
@@ -286,7 +282,6 @@
       "finish": "正在检查并收尾"
     }
   },
-  "workGroup": "思考过程",
   "resize": "调整对话面板大小",
   "resizeHint": "拖动可调宽或调窄，也可使用方向键。",
   "closeHistory": "关闭历史对话列表",
