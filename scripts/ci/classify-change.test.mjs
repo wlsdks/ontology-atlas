@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import '../lib/test-git/own-git-config.mjs';
 import { suggestFocusedChecks } from '../lib/ci/focused-check-suggestions.mjs';
-import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
+import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 import { commandsForLane } from './run-ci-lane.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { siteDataProgramPath } from '../packaging/build-site-data.mjs';
@@ -386,7 +386,7 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
       }
     }
   }
-  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND]);
+  assert.deepEqual(NATIVE_TOOLCHAIN_COMMANDS, [RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, CATALOGUE_CHECK_COMMAND]);
   assert.ok(
     !suggestFocusedChecks(['src/features/ontology-change-review/ui/OntologyChangeReview.tsx']).commands.some(
       (row) => row.command === RUST_LINT_COMMAND,

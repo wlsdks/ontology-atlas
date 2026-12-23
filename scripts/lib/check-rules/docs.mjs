@@ -99,6 +99,20 @@ export const rules = [
     ],
   },
   {
+    order: 239,
+    command: 'pnpm test:catalogue',
+    reason: 'the scaffold of an operation, a file it writes into or its budget changed — it writes what Q24 allows, registered and typed',
+    matches: [
+      /^scripts\/catalogue\//,
+      /^docs\/architecture\/quality-and-budgets\.md$/,
+      /^src-tauri\/crates\/act-door\/tests\/operation_templates\//,
+      /^src-tauri\/crates\/confined-files\/tests\/family_(?:boundary\.rs|clippy\.toml)$/,
+      /^src-tauri\/(?:Cargo|shrinking-lists)\.toml$/,
+      /^src-tauri\/src\/(?:lib|connectors|work_status\/operations(?:\/.+)?)\.rs$/,
+      /^src\/shared\/(?:contract\/|lib\/atlas-client\/call\.ts$)/,
+    ],
+  },
+  {
     order: 240,
     command: 'pnpm test:guide-examples',
     reason: 'public guide ontology examples and the external judgment probe must satisfy their contracts',
