@@ -300,6 +300,12 @@
     "partOfItself": "業務は自分自身のステップにはなれないので、part_ofが上位の業務を指すようにしてください",
     "ifNotOnThen": "ifはthenにだけ書けるので、条件をそのthenに移してください",
     "badIf": "ifは1〜80文字の1行なので、短くするか書き入れてください",
+    "rulingChanged": "答えの除外とその取り消しは、人だけができます",
+    "readingChanged": "My readingの下には人だけが書けます",
+    "mineChanged": "Mineの下には人だけが書けます",
+    "currentUnreadable": "今あるファイルを読めないため、人が書いた内容が失われるかどうかを確認できません",
+    "outsideOrganization": "エージェントは種類ごとのフォルダ内の文書だけを書けます",
+    "deliverableKindKey": "成果物の種類はkindではなくtypeに書きます",
     "other": "形に合っていません"
   },
   "sourceQuote": {

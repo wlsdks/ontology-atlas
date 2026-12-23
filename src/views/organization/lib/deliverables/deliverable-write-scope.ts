@@ -6,8 +6,6 @@ import type { OrganizationTurnWrite } from '@/widgets/acp-chat-panel';
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);
 
-export const OUTSIDE_DELIVERABLES = 'This turn writes only deliverables/<date>-<kind>.md, or with -2, -3 when that name is taken.';
-
 /** The names the screen gives a deliverable: `<YYYY-MM-DD>-<kind>.md`, then `-2`, `-3` when taken. */
 const DELIVERABLE_NAME = new RegExp(`^\\d{4}-\\d{2}-\\d{2}-(?:${DELIVERABLE_KINDS.join('|')})(?:-(?:[2-9]|[1-9]\\d+))?\\.md$`);
 
@@ -34,9 +32,10 @@ export function deliverableWriteScope(
   if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
   const segments = segmentsBelow(vaultRoot, request.filePath);
   if (segments === null) return null;
-  if (segments.length !== 2 || segments[0]!.normalize('NFC').toLowerCase() !== 'deliverables') return { reject: OUTSIDE_DELIVERABLES };
+  const refusal: AcpAutoDecision = { reject: segments.join('/'), because: { only: 'deliverables' } };
+  if (segments.length !== 2 || segments[0]!.normalize('NFC').toLowerCase() !== 'deliverables') return refusal;
   const name = segments[1]!;
   if (isDeliverableName(name)) return null;
   if (target === `deliverables/${name}` && name.endsWith('.md') && name.length > 3 && !/^[_.]/.test(name)) return null;
-  return { reject: OUTSIDE_DELIVERABLES };
+  return refusal;
 }

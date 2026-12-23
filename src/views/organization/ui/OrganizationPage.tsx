@@ -47,6 +47,7 @@ import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared
 import {
   ORGANIZATION_TURN_SILENCE_MS,
   OrganizationAgentDock,
+  OrganizationConversationDoor,
   organizationDocumentSlug,
   organizationDocumentWritten,
   organizationKeepKey,
@@ -99,7 +100,7 @@ import { OrganizationList } from './OrganizationList';
 import { OrganizationMeeting } from './OrganizationMeeting';
 import { ORGANIZATION_LIST_HEADING_ID, OrganizationListHeading } from './OrganizationListHeading';
 import { OrganizationRow } from './OrganizationRow';
-import { problemReasonCounts, problemReasonKey } from './problem-reason';
+import { problemReasonCounts, problemReasonKey } from '@/shared/lib/organization/problem-reason';
 import { OrganizationTypeGlyph } from '@/shared/ui/marks/organization-type-glyph';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -107,6 +108,8 @@ const NO_DOCUMENTS: ReadonlyMap<string, OverviewDocument> = new Map();
 const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 /** Below this width of the page the header's second acts keep their marks only, so the view switch keeps its line. */
 const HEADER_LABEL = '@max-[72rem]/organization-page:sr-only';
+/** Below this one, as beside the open conversation, the first act keeps its mark only too. */
+const HEADER_FIRST_LABEL = '@max-[52rem]/organization-page:sr-only';
 const NOTHING_WAITING: readonly string[] = [];
 
 /** The destination's mark on the open-a-folder and empty stages. */
@@ -650,10 +653,11 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
       disabled={!rootPath}
       aria-haspopup="dialog"
       onClick={openAdding}
+      title={size === 'sm' ? t('addSources') : undefined}
       className="gap-2"
     >
       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
-      {t('addSources')}
+      <span className={size === 'sm' ? HEADER_FIRST_LABEL : undefined}>{t('addSources')}</span>
     </Button>
   );
   const unreadNote = overview ? <UnreadFilesNote problems={overview.problems} className="pb-4" /> : null;
@@ -684,6 +688,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
         <PageHeaderBar
           frame="page"
           title={t('title')}
+          door={dockReady ? <OrganizationConversationDoor screen="organization" agent={agent} onClose={closeDock} /> : null}
           tabsTestId="organization-view-switch-slot"
           tabs={hasRows && rootPath ? (
             <SegmentedControl<OrganizationView>

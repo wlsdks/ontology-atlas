@@ -300,6 +300,12 @@
     "partOfItself": "A work cannot be a step of itself; point part_of at its process",
     "ifNotOnThen": "Only a then carries an if; move the condition to the then it chooses",
     "badIf": "An if is one line of 1 to 80 characters; shorten it or write it",
+    "rulingChanged": "Only a person rules an answer out or takes that back",
+    "readingChanged": "Only a person writes under My reading",
+    "mineChanged": "Only a person writes under Mine",
+    "currentUnreadable": "The file on disk cannot be read, so Atlas cannot tell whether the person’s own words would be lost",
+    "outsideOrganization": "An agent writes only documents inside the folder of their type",
+    "deliverableKindKey": "A deliverable names its kind under type, never under kind",
     "other": "It does not fit the shape"
   },
   "sourceQuote": {
