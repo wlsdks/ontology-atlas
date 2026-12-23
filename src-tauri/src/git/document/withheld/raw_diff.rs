@@ -29,6 +29,7 @@ pub(in super::super::super) struct DiffedFile {
     /// Git's status letter, with a likeness for a rename and for a file it read as rewritten.
     pub(super) code: String,
     pub(super) old_mode: String,
+    pub(super) new_mode: String,
     pub(super) old_id: String,
     pub(super) new_id: String,
     pub(super) names: Vec<String>,
@@ -59,6 +60,18 @@ impl DiffedFile {
     pub(super) fn name_left(&self) -> Option<&str> {
         let is_gone = self.code.starts_with(['D', 'R', 'M', 'T']) && self.old_mode != SUBMODULE;
         self.names.first().filter(|_| is_gone).map(String::as_str)
+    }
+
+    /// The ids of its texts, before and after; another repository's commit is none.
+    pub(super) fn texts(&self) -> impl Iterator<Item = &str> {
+        let sides = [
+            (&self.old_mode, &self.old_id),
+            (&self.new_mode, &self.new_id),
+        ];
+        let is_text = |(mode, id): &(&String, &String)| {
+            *mode != SUBMODULE && id.bytes().any(|digit| digit != b'0')
+        };
+        sides.into_iter().filter(is_text).map(|(_, id)| id.as_str())
     }
 
     /// Read by Git as the old file gone and a new one written in its place.
@@ -166,13 +179,14 @@ fn changes_in(stdout: &str) -> Vec<Change> {
             continue;
         };
         let fields: Vec<&str> = entry.split(' ').collect();
-        let &[old_mode, _, old_id, new_id, code] = fields.as_slice() else {
+        let &[old_mode, new_mode, old_id, new_id, code] = fields.as_slice() else {
             continue;
         };
         let count = if code.starts_with(['R', 'C']) { 2 } else { 1 };
         let file = DiffedFile {
             code: code.to_string(),
             old_mode: old_mode.to_string(),
+            new_mode: new_mode.to_string(),
             old_id: old_id.to_string(),
             new_id: new_id.to_string(),
             names: tokens.by_ref().take(count).map(str::to_string).collect(),

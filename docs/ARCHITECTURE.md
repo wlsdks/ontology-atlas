@@ -827,8 +827,9 @@ from the document's commit or, when the code is another repository, from what it
 held at the document's time. They pass the guard of the scheduled recheck
 (`git_recheck_diffs`): the reader follows the file back through the commits to any
 secret-named file its text came from, and searches the diff for the secret files' own
-lines. The answer is lines, none, or `withheld`; of a withheld file the panel shows and
-sends nothing.
+lines. Where the way back cannot tell (a name Git does not find as it was given, a text
+missing from this computer), every secret is followed forwards instead. The answer is
+lines, none, or `withheld`; of a withheld file the panel shows and sends nothing.
 
 `features/gray-area` owns candidate interpretation and the panel; Home owns selection,
 the map path and the conversation. **Send** in the panel sends the exact text on screen

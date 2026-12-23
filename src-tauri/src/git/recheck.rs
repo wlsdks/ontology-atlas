@@ -333,8 +333,9 @@ impl CodeSince {
         let (root, commit) = (&*root, &cited.commit);
         std::thread::scope(|scope| {
             let lines = secrets.entry(commit.clone());
-            scope.spawn(|| {
-                lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
+            let all_here = scope.spawn(|| {
+                let lines = lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
+                lines.as_ref().is_some_and(|lines| lines.are_all_here)
             });
             let change = changes
                 .entry(commit.clone())
@@ -351,7 +352,10 @@ impl CodeSince {
                 return false;
             }
             let range = format!("{commit}..{head}");
-            came_from_secret(root, &range, &path).unwrap_or_else(|| {
+            let origin = came_from_secret(root, &range, &path);
+            let all_here = all_here.join().unwrap_or_default();
+            // Read from the file, a text that is missing elsewhere would go unsaid.
+            origin.filter(|_| all_here).unwrap_or_else(|| {
                 change.follow_secrets(root, &range);
                 followed.insert(commit.clone());
                 change.would_print(&path)

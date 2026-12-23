@@ -15,13 +15,17 @@ use super::raw_diff::{
 use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
 use crate::coded_error::coded;
 
+#[cfg(test)]
+mod tests;
+
 /// Past this many commits to pair, following the secrets forwards is the shorter way.
 const MOST_PAIRED: usize = 200;
 /// Edits whose two texts one reader holds at a time.
 const EDITS_PER_RUN: usize = 16;
 
 /// Whether `path`, or a file its text came from in a commit of `range`, has a secret name. `None`
-/// when this way cannot tell: a folder, a text that is not on this computer, or too much to pair.
+/// when this way cannot tell: a folder, a text that is not on this computer, a name Git does not
+/// find again when it is asked for it, or too much to pair.
 pub(in super::super::super) fn came_from_secret(
     repo_root: &Path,
     range: &str,
@@ -55,6 +59,17 @@ fn sources_of(
     touched.retain(|change| !change.files.is_empty());
     let files = || touched.iter().flat_map(|change| &change.files);
     if files().any(|file| !file.names.iter().any(|name| names.contains(&name.as_str()))) {
+        return Ok(None);
+    }
+    // Git composes a name it is given on macOS, and one that is no UTF-8 is not known here: asked
+    // for such a file, it says nothing of it.
+    let found: BTreeSet<&str> = files()
+        .flat_map(|file| &file.names)
+        .map(String::as_str)
+        .collect();
+    let is_found =
+        |name: &&str| found.contains(name) && !name.contains(char::REPLACEMENT_CHARACTER);
+    if !names.iter().all(is_found) {
         return Ok(None);
     }
     let rewritten = maybe_rewritten(repo_root, files().filter(|file| is_edit(file)))?;
