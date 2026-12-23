@@ -211,7 +211,12 @@ fn changed_parts(diff: &str, now: &str) -> Vec<ChangedPart> {
             added: sign == '+',
             text: text.to_string(),
         };
-        let within = hunk.within(&file, text);
+        // A line that is new itself already stands there, above what it opens.
+        let is_new = |opener: &String| {
+            let lines = parts.last().filter(|_| hunk.begun).map(|part| &part.lines);
+            lines.is_some_and(|lines| lines.iter().any(|line| line.added && line.text == *opener))
+        };
+        let within = hunk.within(&file, text).filter(|opener| !is_new(opener));
         if changed.added {
             hunk.shown.push(text);
             hunk.next += 1;

@@ -59,6 +59,7 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
   concept?: string | null;
   files?: Record<string, string>;
   snapshot?: GrayAreaSnapshot;
+  change?: GrayAreaChange;
   sourcePath?: string;
 }
 
@@ -68,7 +69,7 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
  * answered, and holds no longer once a document changed after it was read.
  */
 export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnessOptions = {}): Promise<LibraryWorkHarness> {
-  const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, sourcePath = CONNECTED_CODE, ...runtimes } = options;
+  const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, change = CHANGE, sourcePath = CONNECTED_CODE, ...runtimes } = options;
   const work = await installLibraryWorkHarness(page, { files, writesNow: true, ...runtimes });
   await page.addInitScript(({ snapshot, change, sourcePath }) => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -147,7 +148,7 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     let internals = host.__TAURI_INTERNALS__;
     if (internals) internals = wrap(internals);
     Object.defineProperty(host, '__TAURI_INTERNALS__', { configurable: true, get: () => internals, set: (value) => { internals = wrap(value); } });
-  }, { snapshot, change: CHANGE, sourcePath });
+  }, { snapshot, change, sourcePath });
   await openFolderFromFirstRun(page, locale);
   if (concept === null) return work;
   await page.goto(`/${locale}/topology/?p=${concept}&guides=off&e2e=1`);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { buildGrayAreaCandidates, dependentsOf, findingKey, joinedTo } from './candidates';
+import { buildGrayAreaInvestigation } from './investigation';
 
 function snapshot(): GrayAreaSnapshot {
   return {
@@ -102,6 +103,24 @@ describe('bounded gray-area candidates', () => {
     const s = snapshot(); const first = buildGrayAreaCandidates(s).map(findingKey);
     s.snapshotId = 'sha256:next'; s.drift[0].sourceChangedAt = '2026-09-21';
     expect(buildGrayAreaCandidates(s).map(findingKey)).toEqual(first);
+  });
+  it('takes the elements of a chosen capability for its own, not for something it is joined to', () => {
+    const s = snapshot(); s.edges = [{ from: 'capabilities/a', to: 'elements/b', via: 'elements' }];
+    const changed = buildGrayAreaCandidates(s).find(r => r.kind === 'changed-source')!;
+    expect(changed).toMatchObject({ slug: 'elements/b', path: ['elements/b'] });
+    expect(joinedTo(changed)).toBeNull();
+  });
+  it('gives the sentence of the capability an element belongs to before what depends on it', () => {
+    const s = snapshot(); s.nodes[0]!.definition = 'A gives the coupon back.';
+    s.edges.push({ from: 'capabilities/a', to: 'elements/b', via: 'elements' }, { from: 'elements/c', to: 'elements/b', via: 'dependencies', rationale: 'C reads B.' }, { from: 'domains/d', to: 'elements/b', via: 'elements' });
+    expect(dependentsOf(s, 'elements/b')).toEqual([{ slug: 'capabilities/a', reason: 'A gives the coupon back.' }, { slug: 'elements/c', reason: 'C reads B.' }]);
+  });
+  it('sends that capability with a question about the changed element, and with no other', () => {
+    const s = snapshot(); s.basis.selectedUids = ['b']; s.nodes[0]!.body = 'A gives the coupon back.';
+    s.edges = [{ from: 'capabilities/a', to: 'elements/b', via: 'elements' }];
+    const sent = (kind: string) => buildGrayAreaInvestigation(s, buildGrayAreaCandidates(s).find(r => r.kind === kind)!);
+    expect(sent('changed-source')).toContain('A gives the coupon back.');
+    expect(sent('recorded-gap')).not.toContain('A gives the coupon back.');
   });
   it('gives each concept that depends on one once, those that say why first', () => {
     const s = snapshot();

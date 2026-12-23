@@ -96,12 +96,12 @@ export function CheckFailed({ check, onNarrowScope }: { check: GrayAreaCheck; on
   const t = useTranslations('grayArea');
   if (check.access) return <SourceAccess check={check} sourcePath={check.access.sourcePath} />;
   const { failure, leftOut } = checkFailure(check.error);
-  const sentence = failure === 'scope' ? t('continuation.narrowScope') : failure === 'documents' ? null : t(`failure.${failure}`);
+  const sentence = failure === 'documents' ? null : t(`failure.${failure}`);
   const hint = failure === 'code' || failure === 'changed' ? t(`failure.${failure}Hint`) : undefined;
   return (
     <State testId="gray-area-unavailable" failure={failure} note={hint} lead={sentence ?? <LeftOutDocuments documents={leftOut} sentence={t('leftBlocked')} />}>
       {sentence && leftOut.length > 0 ? <LeftOutDocuments documents={leftOut} /> : null}
-      {failure === 'scope' ? <Button variant="outline" size="sm" onClick={onNarrowScope}>{t('continuation.chooseScopeAction')}</Button>
+      {failure === 'scope' || failure === 'scopeTooLarge' ? <Button variant="outline" size="sm" onClick={onNarrowScope}>{t('continuation.chooseScopeAction')}</Button>
         : failure === 'platform' ? null
           : <Button variant="outline" size="sm" busy={check.checking} busyLabel={t('checking')} onClick={() => void check.checkAgain()}>{t('retry')}</Button>}
     </State>

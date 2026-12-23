@@ -19,10 +19,83 @@ fn oversized_scopes_can_be_recovered_with_a_narrower_selection() {
     let oversized: Vec<_> = (0..13).map(|index| format!("member-{index}")).collect();
     assert_eq!(
         selected_scope(&nodes, &edges, "project", &oversized).unwrap_err(),
-        "scope_invalid"
+        "scope_limit"
     );
     let (scope, _) = selected_scope(&nodes, &edges, "project", &["member-0".into()]).unwrap();
     assert_eq!(scope, vec!["elements/member-0"]);
+}
+
+/// A store as most folders write it: the capability says what is done and its element where.
+fn store() -> (Vec<Value>, Vec<Value>) {
+    let node = |slug: &str, kind: &str, path: Option<&str>| json!({"uid":format!("uid-{slug}"),"slug":slug,"kind":kind,"path":path});
+    let edge = |from: &str, via: &str, to: &str| json!({"from":from,"to":to,"via":via});
+    let nodes = vec![
+        node("store", "project", None),
+        node("marketing", "domain", None),
+        node("redeem", "capability", None),
+        node("issue", "capability", Some("src/issue.ts")),
+        node("review", "capability", None),
+        node("wallet", "element", Some("src/wallet/wallet.ts")),
+        node("page", "element", Some("../page.ts")),
+        node("elsewhere", "element", Some("src/elsewhere.ts")),
+    ];
+    let edges = vec![
+        edge("store", "domains", "marketing"),
+        edge("redeem", "domain", "marketing"),
+        edge("issue", "domain", "marketing"),
+        edge("review", "domain", "marketing"),
+        edge("redeem", "elements", "wallet"),
+        edge("issue", "elements", "wallet"),
+        edge("review", "elements", "page"),
+    ];
+    (nodes, edges)
+}
+fn chosen(slugs: &[&str]) -> Vec<String> {
+    slugs.iter().map(|slug| format!("uid-{slug}")).collect()
+}
+
+#[test]
+fn a_capability_is_checked_with_the_elements_it_contains() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["redeem"])).unwrap();
+    assert_eq!(scope, ["redeem", "wallet"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["marketing"])).unwrap();
+    assert_eq!(
+        scope,
+        ["issue", "marketing", "page", "redeem", "review", "wallet"]
+    );
+    let outside = selected_scope(&nodes, &edges, "store", &chosen(&["elsewhere"]));
+    assert_eq!(outside.unwrap_err(), "scope_invalid");
+}
+
+#[test]
+fn an_elements_capabilities_are_read_beside_it_and_their_code_is_not_checked() {
+    let (nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["wallet"])).unwrap();
+    assert_eq!(scope, ["wallet"]);
+    assert_eq!(
+        capabilities_around(&nodes, &edges, &scope),
+        ["issue", "redeem"]
+    );
+    assert_eq!(source_folders(&nodes, &scope).unwrap(), ["src/wallet"]);
+    let mut full = scope;
+    full.extend((2..MOST_DOCUMENTS).map(|n| format!("other-{n}")));
+    assert_eq!(capabilities_around(&nodes, &edges, &full), ["issue"]);
+}
+
+/// A folder to compare that is missing is not one too many, and a path out of the code folder is none.
+#[test]
+fn a_scope_without_code_is_told_from_one_that_is_too_large() {
+    let (mut nodes, edges) = store();
+    let (scope, _) = selected_scope(&nodes, &edges, "store", &chosen(&["review"])).unwrap();
+    assert_eq!(scope, ["page", "review"]);
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_no_code");
+    let many =
+        (0..=MOST_FOLDERS).map(|n| json!({"slug":format!("n{n}"),"path":format!("src/{n}/a.ts")}));
+    nodes.extend(many);
+    let scope: Vec<String> = (0..=MOST_FOLDERS).map(|n| format!("n{n}")).collect();
+    assert_eq!(source_folders(&nodes, &scope).unwrap_err(), "scope_limit");
 }
 
 struct Fixture {

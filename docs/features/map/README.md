@@ -97,6 +97,10 @@ A selected concept's **More** menu and the chip beside a routed concept set
 offer the check. Nothing is offered without a selection. Opening the map scans
 no source and starts no model call.
 
+Choosing a project, a domain or a capability also checks what it contains, so a
+capability that names no code is checked through its elements. Where no document
+of the choice names a code location, the panel says so and what to write.
+
 The first step names the concepts and the connected code folder, and **Check**
 reads both on this computer. Choosing the code folder again grants local read
 access and no write. The panel then lists what is worth another look:
@@ -114,9 +118,10 @@ check cannot see: calls decided at run time, unsupported languages and callers
 outside the folder.
 
 A row opens the page of one finding: the sentence beside the lines that changed
-since it, and the sentences that lean on it. Lines are read when the page opens,
-under the sentence and the file's name, which stand there at once; **Still
-right** waits for them. Git's reader withholds them when they may hold a secret,
+since it, and the sentences that lean on it: first the capabilities a changed
+element belongs to, which a question to the agent carries too. Lines are read
+when the page opens, under the sentence and the file's name, which stand there
+at once; **Still right** waits for them. Git's reader withholds them when they may hold a secret,
 and then nothing of that file is shown or sent. A change without lines to show,
 such as one of spaces alone, leaves the code as it is now.
 

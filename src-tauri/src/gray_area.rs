@@ -18,7 +18,7 @@ use scope::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 
 const MAX_FILES: usize = 2000;
@@ -45,6 +45,11 @@ fn rows(value: &Value, key: &str) -> Vec<Value> {
         .cloned()
         .unwrap_or_default()
 }
+/// The most concepts one check chooses, and the most documents and code folders it reads for them.
+const MOST_CHOSEN: usize = 12;
+const MOST_DOCUMENTS: usize = 40;
+const MOST_FOLDERS: usize = 16;
+
 fn dependency(edge: &Value) -> bool {
     matches!(string(edge, "via"), "dependencies" | "depends_on")
 }
@@ -55,8 +60,10 @@ fn selected_scope(
     project: &str,
     uids: &[String],
 ) -> Result<(Vec<String>, HashSet<String>), String> {
+    if uids.len() > MOST_CHOSEN {
+        return Err("scope_limit".into());
+    }
     if uids.is_empty()
-        || uids.len() > 12
         || !nodes
             .iter()
             .any(|n| string(n, "slug") == project && string(n, "kind") == "project")
@@ -99,7 +106,7 @@ fn selected_scope(
         .iter()
         .filter(|n| {
             uids.iter().any(|uid| uid == string(n, "uid"))
-                && matches!(string(n, "kind"), "project" | "domain")
+                && matches!(string(n, "kind"), "project" | "domain" | "capability")
         })
         .map(|n| string(n, "slug").into())
         .collect();
@@ -141,10 +148,60 @@ fn selected_scope(
     }
     let mut result: Vec<_> = scope.into_iter().collect();
     result.sort();
-    if result.len() > 40 {
+    if result.len() > MOST_DOCUMENTS {
         return Err("scope_limit".into());
     }
     Ok((result, contained))
+}
+
+/// The capabilities outside `scope` that an element of it belongs to, as many as there is room for.
+/// Their sentences say what the element is for, so its finding shows them; the code of these
+/// capabilities is not checked.
+fn capabilities_around(nodes: &[Value], edges: &[Value], scope: &[String]) -> Vec<String> {
+    let kind_of = |slug: &str, kind: &str| {
+        nodes
+            .iter()
+            .any(|node| string(node, "slug") == slug && string(node, "kind") == kind)
+    };
+    let holders: BTreeSet<&str> = edges
+        .iter()
+        .filter(|edge| matches!(string(edge, "via"), "elements" | "contains"))
+        .filter(|edge| {
+            let to = string(edge, "to");
+            scope.iter().any(|slug| slug == to) && kind_of(to, "element")
+        })
+        .map(|edge| string(edge, "from"))
+        .filter(|from| !scope.iter().any(|slug| slug == from) && kind_of(from, "capability"))
+        .collect();
+    let room = MOST_DOCUMENTS.saturating_sub(scope.len());
+    holders.into_iter().take(room).map(str::to_string).collect()
+}
+
+/// The folders of the code that the documents of `scope` name, inside the code folder.
+fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, String> {
+    let folders: BTreeSet<String> = nodes
+        .iter()
+        .filter(|node| scope.iter().any(|slug| slug == string(node, "slug")))
+        .map(|node| string(node, "path"))
+        .filter(|path| !path.is_empty())
+        .map(Path::new)
+        .filter(|path| safe_source_path(path))
+        .filter_map(|path| {
+            let parent = path.parent()?.to_string_lossy();
+            Some(if parent.is_empty() {
+                ".".into()
+            } else {
+                parent.into_owned()
+            })
+        })
+        .collect();
+    if folders.is_empty() {
+        return Err("scope_no_code".into());
+    }
+    if folders.len() > MOST_FOLDERS {
+        return Err("scope_limit".into());
+    }
+    Ok(folders.into_iter().collect())
 }
 
 #[expect(
@@ -178,27 +235,7 @@ fn read_evidence(
     let nodes = rows(&graph, "nodes");
     let edges = rows(&graph, "edges");
     let (mut scope, contained) = selected_scope(&nodes, &edges, &project_slug, &selected_uids)?;
-    let mut source_folders: Vec<_> = nodes
-        .iter()
-        .filter(|n| scope.iter().any(|s| s == string(n, "slug")))
-        .filter_map(|n| {
-            let path = Path::new(string(n, "path"));
-            if string(n, "path").is_empty() || !safe_source_path(path) {
-                return None;
-            }
-            let parent = path.parent()?.to_string_lossy();
-            Some(if parent.is_empty() {
-                ".".into()
-            } else {
-                parent.into_owned()
-            })
-        })
-        .collect();
-    source_folders.sort();
-    source_folders.dedup();
-    if source_folders.is_empty() || source_folders.len() > 16 {
-        return Err("scope_limit".into());
-    }
+    let source_folders = source_folders(&nodes, &scope)?;
     drop(reader);
     let source = observe_scoped_source(&binding.root, &source_folders)?;
     let imports_available = !source.limited;
@@ -243,11 +280,13 @@ fn read_evidence(
     }
     scope.sort();
     scope.dedup();
-    if scope.len() > 40 {
+    if scope.len() > MOST_DOCUMENTS {
         return Err("scope_limit".into());
     }
+    let around = capabilities_around(&nodes, &edges, &scope);
+    let read: Vec<&String> = scope.iter().chain(&around).collect();
     let mut documents = Vec::new();
-    for chunk in scope.chunks(20) {
+    for chunk in read.chunks(20) {
         let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
         for row in rows(&result, "concepts") {
             if row.get("ok").and_then(Value::as_bool) == Some(false)
@@ -262,6 +301,7 @@ fn read_evidence(
             )?);
         }
     }
+    let beside = documents.split_off(scope.len().min(documents.len()));
     let growth = reader.call(
         "query_ontology",
         json!({"operation":"growth_plan","limit":100}),
@@ -288,7 +328,11 @@ fn read_evidence(
         .map(|path| source_witness(&binding.root, &source, path))
         .collect();
     let drift = read_drift(vault_path, &binding.root, &documents);
-    let documents: Vec<Value> = documents.into_iter().map(|read| read.row).collect();
+    let documents: Vec<Value> = documents
+        .into_iter()
+        .chain(beside)
+        .map(|read| read.row)
+        .collect();
     let basis = EvidenceBasis {
         project_slug,
         selected_uids,

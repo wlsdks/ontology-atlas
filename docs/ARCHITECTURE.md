@@ -811,6 +811,12 @@ in fault, starts that program on a private copy of the Markdown without them
 (`gray_area/left_out.rs`, removed when the check ends). The answer, or the refusal,
 names each document left out, and the inspector opens it.
 
+A chosen project, domain or capability brings in what it contains, so a capability that
+names no code is checked through its elements. The capabilities a changed element belongs
+to are read beside it for their sentence, not for their code. A choice whose documents name
+no code is refused as `scope_no_code`, one with too many documents or folders as
+`scope_limit`.
+
 Native excerpt selectors preserve literal path components (no normalization of
 repeated or dot separators) and retain the source-evidence reader's sensitive-name,
 source-type and binary refusal policy. Resolver-only inputs may be bound for

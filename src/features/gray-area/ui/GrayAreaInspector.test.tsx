@@ -357,6 +357,15 @@ it.each(['scope_limit', 'scope_invalid'])('offers a narrower choice after %s', a
   expect(onNarrowScope).toHaveBeenCalledOnce();
   expect(calls('read_gray_area_evidence')).toHaveLength(1);
 });
+it.each(Object.entries({ en, ko }))('says that no document names a code location, and checks again once one does, in %s', async (locale, copy) => {
+  native({ read_gray_area_evidence: refuse('scope_no_code') });
+  render(panel({}, locale));
+  fireEvent.click(await screen.findByRole('button', { name: copy.check }));
+  expect(await screen.findByText(copy.failure.noCode)).toBeVisible();
+  native();
+  fireEvent.click(screen.getByRole('button', { name: copy.retry }));
+  expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
+});
 const broken = [{ slug: 'capabilities/broken', reason: 'missing-uid' as const }];
 it('names a document the check left out under its findings, with the way to open it', async () => {
   native({ read_gray_area_evidence: () => ({ ...snapshot, leftOut: broken }) });

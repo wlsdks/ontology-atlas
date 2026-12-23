@@ -237,3 +237,13 @@ fn a_changed_line_stands_under_the_line_that_opens_it_and_a_closed_one_opens_not
     assert_eq!(within, [Some("fn first() {"), None]);
     assert_eq!(parts[0].lines.len(), 2);
 }
+
+#[test]
+fn a_new_function_is_one_place_and_its_first_line_is_said_once() {
+    let diff = "@@ -1,2 +1,5 @@\n const wallet = new Map();\n \n+export function fail() {\n+  keep();\n+}\n";
+    let file = "const wallet = new Map();\n\nexport function fail() {\n  keep();\n}\n";
+    let parts = changed_parts(diff, file);
+    assert_eq!(parts.len(), 1);
+    assert_eq!(parts[0].within, None);
+    assert_eq!(parts[0].lines.len(), 3);
+}

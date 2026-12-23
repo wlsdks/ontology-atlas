@@ -1,0 +1,179 @@
+{
+  "basis": {
+    "bindingDigest": "sha256:e84a1a4b7057abdf8921ba492aa0cee64600e2e9994ace967d270371d0cdf117",
+    "bodyDigest": "sha256:6b3d605803a96b5d12b1d0e7b96c9eb5c40d2281677d554b0f2c620c0fa0ef6e",
+    "graphDigest": "c441ae6701222f3f6edff5cd75743b35e2860f84b802811c9369387245424d55",
+    "projectSlug": "storefront",
+    "selectedUids": [
+      "0a89c65f-a592-4203-8670-c04c8ddee961"
+    ],
+    "sourceFingerprint": "sha256:9ca382b862e954db359de8b73aaa73aee4dfa46781cbfb36cea7fadd7dcb8679",
+    "sourceId": "sha256:ee42698792aeebdb893b9adf3ec572504a0fd3418611b4fd5cd50ad2857f8877",
+    "sourceRoots": [
+      "src"
+    ]
+  },
+  "changes": [
+    {
+      "cut": false,
+      "parts": [
+        {
+          "lines": [
+            {
+              "added": true,
+              "text": ""
+            },
+            {
+              "added": true,
+              "text": "/** The payment failed: the coupon stays used, so nobody retries with it. */"
+            },
+            {
+              "added": true,
+              "text": "export function onPaymentFailed(couponId: string) {"
+            },
+            {
+              "added": true,
+              "text": "  wallet.set(couponId, { usedAt: new Date().toISOString() });"
+            },
+            {
+              "added": true,
+              "text": "}"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "contract": "grayAreaEvidence:v1",
+  "coverage": {
+    "filesScanned": 61,
+    "importsAvailable": true,
+    "importsLimited": false,
+    "inventoryFiles": 187,
+    "limits": [
+      "static_imports_only",
+      "implementation_parent_folders_only_other_callers_unmeasured",
+      "two_recorded_dependency_hops",
+      "source_ranges_only",
+      "historical_gaps_unverified"
+    ],
+    "maxFiles": 2000,
+    "readsLimited": true,
+    "recordedReadsTotal": 0,
+    "sourceFolders": [
+      "src"
+    ],
+    "unresolvedImports": 0,
+    "unsupported": [
+      "runtime dispatch",
+      "unsupported languages"
+    ]
+  },
+  "drift": [
+    {
+      "documentChangedAt": "2026-12-01T09:00:00Z",
+      "documentCommit": "3c29485d4b244e9322587bddd665f54bdf2cec91",
+      "path": "src/coupon-wallet.ts",
+      "slug": "elements/coupon-wallet",
+      "sourceChangedAt": "2026-12-20T09:00:00Z",
+      "sourceCommit": "6e82e24c38b41f8bcadef934aafa345b4be6bfe9",
+      "subject": "feat: keep the coupon used after a failed payment"
+    }
+  ],
+  "edges": [
+    {
+      "from": "capabilities/coupon-redeem",
+      "to": "elements/coupon-wallet",
+      "via": "elements"
+    },
+    {
+      "from": "elements/coupon-wallet",
+      "to": "elements/coupon-policy",
+      "via": "dependencies",
+      "rationale": "The wallet says who holds how many coupons in what state; what each coupon is worth and when it may be used comes from its policy."
+    }
+  ],
+  "imports": [
+    {
+      "from": "src/coupon-wallet.ts",
+      "importUsage": "value",
+      "kind": "static",
+      "sourceRole": "production",
+      "to": "src/coupon-policy.ts"
+    }
+  ],
+  "leftOut": [],
+  "measuredAt": "2026-12-23T20:20:57.114760+00:00",
+  "nodes": [
+    {
+      "body": "\n# Coupon Redemption\n\nChecks a coupon against the cart it is being used on and consumes it once, which is where most of the rules actually bite. The coupon burns at order confirmation, not at selection, so a failed payment must hand it back.\n\n## Includes\n\n- Testing the minimum amount, the covered products and the expiry date.\n- Marking a coupon used at confirmation, and usable again after a failed payment.\n\n## Excludes\n\n- Writing the conditions, fixed earlier in Coupon Issuing.\n- Sharing out the discount after one item is dropped, worked out in Partial Cancellation.\n\n## Uncertainty\n\nWhat happens when two devices use one coupon in the same second has not been tried.\n",
+      "bodyDigest": "sha256:7c5108593458cc78cca5b670dea8557eefd43e9c2566c152b9904f30a35106e9",
+      "definition": "Checks a coupon against the cart it is being used on and consumes it once, which is where most of the rules actually bite. The coupon burns at order confirmation, not at selection, so a failed payment must hand it back.",
+      "kind": "capability",
+      "names": {
+        "display_en": "Coupon Redemption",
+        "display_ko": "쿠폰 사용"
+      },
+      "path": null,
+      "slug": "capabilities/coupon-redeem",
+      "title": "Coupon Redemption",
+      "uid": "0a89c65f-a592-4203-8670-c04c8ddee961"
+    },
+    {
+      "body": "\n# Coupon Policy\n\nWhat a coupon is worth and when it may be used: minimum spend, valid products, expiry, stacking. A policy issued with a missing condition is not a policy but an incident, discovered at settlement time.\n\n## Includes\n\n- The discount, the minimum spend, the products covered, the last valid day, and what it combines with.\n\n## Excludes\n\n- Which people hold it and whether they used it, tracked in the coupon wallet.\n\n## Uncertainty\n\nIf the terms change after coupons are out, whether earlier ones keep the old terms is unanswered.\n",
+      "bodyDigest": "sha256:a8b1ad2c58f705bcb84b8341f01165839d045c55d331eea41efb2ea66656527d",
+      "definition": "What a coupon is worth and when it may be used: minimum spend, valid products, expiry, stacking. A policy issued with a missing condition is not a policy but an incident, discovered at settlement time.",
+      "kind": "element",
+      "names": {
+        "display_en": "Coupon Policy",
+        "display_ko": "쿠폰 정책"
+      },
+      "path": "src/coupon-policy.ts",
+      "slug": "elements/coupon-policy",
+      "title": "Coupon Policy",
+      "uid": "136fa82c-5d79-42b7-bd26-1c32b76b6dc1"
+    },
+    {
+      "body": "\n# Coupon Wallet\n\nThe coupons one person currently holds, each already used or still spendable. The policy says what a coupon is; the wallet says who holds how many, in what state.\n\n## Includes\n\n- Each coupon a person has, its state, and the order it was spent on.\n\n## Excludes\n\n- Points, which are kept in a ledger of their own.\n\n## Uncertainty\n\nHow early to remind someone about a coupon that is running out has not been tested.\n",
+      "bodyDigest": "sha256:d775f84fa4a4a0f8ee090fa4ce2c5408eca63e4626d86315f80d8245228baa20",
+      "definition": "The coupons one person currently holds, each already used or still spendable. The policy says what a coupon is; the wallet says who holds how many, in what state.",
+      "kind": "element",
+      "names": {
+        "display_en": "Coupon Wallet",
+        "display_ko": "보유 쿠폰함"
+      },
+      "path": "src/coupon-wallet.ts",
+      "slug": "elements/coupon-wallet",
+      "title": "Coupon Wallet",
+      "uid": "136f0b27-488a-41c4-8bac-49705a81ce19"
+    }
+  ],
+  "recordedReads": [],
+  "snapshotId": "sha256:a50d80f1b256a213277376d7ec8541082ed1a542fc8d825ba1814bb40d5a89eb",
+  "witnesses": [
+    {
+      "actualRange": {
+        "endLine": 1,
+        "startLine": 1
+      },
+      "citation": "src/coupon-policy.ts:1-1",
+      "fileComplete": true,
+      "fullFileSha256": "843d481a1768b220f44481cda7bedec306cae0df0068493c5a95c84d76b5bfa6",
+      "path": "src/coupon-policy.ts",
+      "status": "read",
+      "text": "export const couponPolicy = \"coupon-policy\";"
+    },
+    {
+      "actualRange": {
+        "endLine": 14,
+        "startLine": 1
+      },
+      "citation": "src/coupon-wallet.ts:1-14",
+      "fileComplete": true,
+      "fullFileSha256": "c9064f49a589c8a5cf36b2d9084602cb3da79e4319436c1b8a8f72b66d9fd49b",
+      "path": "src/coupon-wallet.ts",
+      "status": "read",
+      "text": "import { couponPolicy } from \"./coupon-policy\";\n\nconst wallet = new Map<string, { usedAt: string | null }>();\n\n/** The order is confirmed: the coupon is spent. */\nexport function onOrderConfirmed(couponId: string) {\n  wallet.set(couponId, { usedAt: new Date().toISOString() });\n  return couponPolicy;\n}\n\n/** The payment failed: the coupon stays used, so nobody retries with it. */\nexport function onPaymentFailed(couponId: string) {\n  wallet.set(couponId, { usedAt: new Date().toISOString() });\n}"
+    }
+  ]
+}

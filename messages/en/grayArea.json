@@ -2,6 +2,9 @@
   "entry": "Find what the ontology misses",
   "close": "Close check",
   "failure": {
+    "scopeTooLarge": "This choice is too large to check at once. Choose a smaller concept or set.",
+    "scope": "This choice cannot be checked, because the check did not find it in the connected project. Choose another concept or set.",
+    "noCode": "This concept and the documents joined to it name no code location, so there is no code to compare. Write the code location in a document and it can be checked.",
     "platform": "This check runs in the macOS app for now. On this platform the code is not checked; the map and documents still work.",
     "tooLarge": "The ontology is too large for this check to read whole.",
     "ontology": "The ontology could not be read, so nothing was checked.",
@@ -119,7 +122,6 @@
     "chooseScopeAction": "Choose scope",
     "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again.",
     "improvementLead": "Prepare a reviewable improvement for this question. Keep the answer’s unknowns and current evidence visible.",
-    "narrowScope": "This selection is unavailable or too large to check. Choose a smaller concept or set.",
     "historyLimited": "Some history was not read or could not be verified. Missing matches do not mean no earlier analysis exists."
   },
   "elapsedSeconds": "{seconds}s",

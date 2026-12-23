@@ -1,4 +1,4 @@
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaNode, GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 
 export interface GrayAreaCandidate {
@@ -12,12 +12,14 @@ export interface GrayAreaCandidate {
   currency: 'observed' | 'recorded-unverified';
 }
 const DEPENDENCIES = new Set(['dependencies', 'depends_on']);
+/** Choosing one of these chooses what it contains. */
+const GROUPS = new Set(['project', 'domain', 'capability']);
 const STATIC_IMPORTS = new Set(['static', 'require', 'reexport', 'side']);
 
 function selectedPaths(snapshot: GrayAreaSnapshot): Map<string, string[]> {
   const selected = new Set(snapshot.basis.selectedUids);
   const paths = new Map(snapshot.nodes.filter(n => selected.has(n.uid)).map(n => [n.slug, [n.slug]]));
-  const groupScope = new Set(snapshot.nodes.filter(n => selected.has(n.uid) && (n.kind === 'project' || n.kind === 'domain')).map(n=>n.slug));
+  const groupScope = new Set(snapshot.nodes.filter(n => selected.has(n.uid) && (GROUPS.has(n.kind))).map(n=>n.slug));
   let grew = true;
   while (grew) {
     grew = false;
@@ -98,15 +100,28 @@ export function joinedTo(candidate: GrayAreaCandidate): string | null {
   return candidate.path.length > 1 ? candidate.path.at(-2) ?? null : null;
 }
 
-/** The recorded concepts that depend on `slug`, each once, with the reason its document gives. O(edges). */
+/** The capabilities the element `slug` belongs to, whose sentences say what it is for. O(edges + nodes). */
+export function capabilitiesOf(snapshot: GrayAreaSnapshot, slug: string): GrayAreaNode[] {
+  if (snapshot.nodes.find(node => node.slug === slug)?.kind !== 'element') return [];
+  const holders = new Set(snapshot.edges.filter(edge => (edge.via === 'elements' || edge.via === 'contains') && edge.to === slug).map(edge => edge.from));
+  return snapshot.nodes.filter(node => node.kind === 'capability' && holders.has(node.slug)).sort((a, b) => compareText(a.slug, b.slug));
+}
+
+/**
+ * The recorded concepts that lean on `slug`, each once: the capabilities it belongs to with the
+ * sentence that defines each, then what depends on it with the reason its document gives. O(edges + nodes).
+ */
 export function dependentsOf(snapshot: GrayAreaSnapshot, slug: string): { slug: string; reason: string | null }[] {
+  const holders = capabilitiesOf(snapshot, slug);
+  const held = new Set(holders.map(node => node.slug));
   const found = new Map<string, string | null>();
   for (const edge of snapshot.edges) {
-    if (!DEPENDENCIES.has(edge.via) || edge.to !== slug || edge.from === slug) continue;
+    if (!DEPENDENCIES.has(edge.via) || edge.to !== slug || edge.from === slug || held.has(edge.from)) continue;
     found.set(edge.from, found.get(edge.from) ?? edge.rationale ?? null);
   }
-  return [...found].map(([from, reason]) => ({ slug: from, reason }))
+  const dependents = [...found].map(([from, reason]) => ({ slug: from, reason }))
     .sort((a, b) => Number(b.reason !== null) - Number(a.reason !== null) || compareText(a.slug, b.slug));
+  return [...holders.map(node => ({ slug: node.slug, reason: node.definition ?? null })), ...dependents];
 }
 
 /** What the document of `slug` already names as its dependencies. O(edges). */
