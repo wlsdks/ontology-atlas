@@ -77,14 +77,14 @@ describe("a save while the map is being laid out", () => {
     const reply = await asked[0]!.answer();
     await expect.poll(() => asked.length, { message: "the newest graph asks once, the overtaken one never" }).toBe(2);
     const { pins } = asked[1]!.request;
-    for (const id of ["b", "b0", "c", "c3"]) expect(pins?.positions.get(id), id).toEqual(reply.positions.get(id));
-    expect(pins?.positions.has("a"), "the domain the save touched is laid out again").toBe(false);
-    expect(pins?.seeds.get("a")).toEqual(reply.positions.get("a"));
+    const shown = ["a", "a0", "a3", "b", "b0", "c", "c3"];
+    for (const id of shown) expect(pins?.positions.get(id), id).toEqual(reply.positions.get(id));
+    expect(pins?.positions.has("a4"), "only the saved concept looks for a place").toBe(false);
 
     await asked[1]!.answer();
     const world = await newest.world;
     expect(world.nodeById.has("a4")).toBe(true);
-    for (const id of ["b", "b0", "c", "c3"]) expect({ x: world.nodeById.get(id)!.x, y: world.nodeById.get(id)!.y }, id).toEqual(reply.positions.get(id));
+    for (const id of shown) expect({ x: world.nodeById.get(id)!.x, y: world.nodeById.get(id)!.y }, id).toEqual(reply.positions.get(id));
   });
 
   it("gives the running layout's answer to a build that changed nothing a layout reads", async () => {

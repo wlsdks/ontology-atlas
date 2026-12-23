@@ -122,6 +122,8 @@ struct ReferrerOutcome {
 #[serde(rename_all = "camelCase")]
 struct EditReply {
     written: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<String>,
     referrers: Vec<ReferrerOutcome>,
 }
 
@@ -142,6 +144,7 @@ fn previewed(mut saved: Saved, preview: bool) -> Saved {
         saved.texts.clear();
         saved.removed = None;
         saved.reply.written.clear();
+        saved.reply.text = None;
     }
     saved
 }
@@ -353,6 +356,7 @@ pub(super) fn frontmatter(asked: &FrontmatterAsked) -> Result<Saved, String> {
         .move_referrers
         .then(|| editor_kind_change(&asked.text, &changes))
         .flatten();
+    saved.reply.text = Some(after.clone());
     saved.texts.insert(asked.slug.clone(), after);
     saved.reply.written.push(asked.slug.clone());
     if let Some(kind) = kind {
@@ -401,6 +405,7 @@ pub(super) fn body(asked: BodyAsked) -> Result<Saved, String> {
             &SentUid(&asked.uid),
             || documents_of(&asked.files).map(|(_folder, documents)| documents),
         )?;
+        saved.reply.text = Some(after.clone());
         saved.texts.insert(asked.slug.clone(), after);
         saved.reply.written.push(asked.slug);
     }
@@ -699,6 +704,7 @@ mod tests {
             "---\nuid: 0f1e2d3c-4b5a-4678-9abc-def012345678\nkind: element\ntitle: B\n---\n"
         );
         assert_eq!(saved.reply.written, ["elements/a"]);
+        assert_eq!(saved.reply.text.as_ref(), saved.texts.get("elements/a"));
         let refused = frontmatter(&line(
             r#"{"slug":"elements/a","text":"---\nkind: element\n---\n","modifiedMs":5,"updates":[],"expectedModifiedMs":4}"#,
         ))

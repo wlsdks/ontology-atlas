@@ -363,7 +363,7 @@ export function useVaultDocWrites(
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions & { rewriteBacklinks?: boolean },
-    ): Promise<{ report: ReferrerRewriteReport; wrote: boolean }> => {
+    ): Promise<{ report: ReferrerRewriteReport; text: string | false }> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
@@ -379,21 +379,24 @@ export function useVaultDocWrites(
           }),
         );
       });
-      const wrote = reply.written.length > 0;
-      if (wrote && !options.skipRefresh) await reloadIfOpen(live);
-      return { report: referrerReportOf(reply), wrote };
+      if (reply.written.length > 0 && !options.skipRefresh) await reloadIfOpen(live);
+      return { report: referrerReportOf(reply), text: reply.text ?? false };
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );
 
-  /** Whether the save wrote anything: a relation already there, or keys already set, write nothing. */
+  /**
+   * The exact text the save wrote, or `false` when it wrote nothing: a relation already there, or keys
+   * already set. An Undo is checked against this text, never against a later read of the file, which
+   * can hold what an agent wrote since.
+   */
   const updateFrontmatter = useCallback(
     async (
       slug: string,
       updates: Record<string, FrontmatterUpdateValue>,
       options: FrontmatterWriteOptions,
-    ): Promise<boolean> => {
-      return (await writeFrontmatterPatch(slug, updates, options)).wrote;
+    ): Promise<string | false> => {
+      return (await writeFrontmatterPatch(slug, updates, options)).text;
     },
     [writeFrontmatterPatch],
   );
@@ -414,10 +417,11 @@ export function useVaultDocWrites(
 
   /**
    * Replaces the body below the frontmatter. `seen.expectedText` is the text the person edited:
-   * a file that no longer holds exactly it is refused and nothing is written.
+   * a file that no longer holds exactly it is refused and nothing is written. Answers as
+   * `updateFrontmatter` does.
    */
   const saveDocBody = useCallback(
-    async (slug: string, body: string, seen: EditedText) => {
+    async (slug: string, body: string, seen: EditedText): Promise<string | false> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
@@ -427,6 +431,7 @@ export function useVaultDocWrites(
         return runEdit(slug, () => editBody(rootPath, slug, body, seen.expectedText));
       });
       if (reply.written.length > 0) await reloadIfOpen(live);
+      return reply.text ?? false;
     },
     [openState, reloadIfOpen, requireWritePermission, nativeRootOrRefuse, runEdit],
   );

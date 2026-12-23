@@ -67,7 +67,6 @@ export interface NeuralGlInks {
   strong: GlInk;
   arc: GlInk;
   reach: GlInk;
-  project: GlInk;
   warning: GlInk;
   ground: GlInk;
   /** A cluster shell's rim at full strength. */
@@ -219,7 +218,7 @@ function fillCells(buffers: NeuralGlBuffers, f: NeuralFrame, inks: NeuralGlInks,
     const u = f.cellU[i];
     const kind = f.cellKind[i];
     const stale = f.cellStale[i] === 1;
-    const body = kind === NEURAL_CELL.project ? inks.project : stale ? inks.warning : inks.strong;
+    const body = stale ? inks.warning : inks.strong;
     const capability = kind === NEURAL_CELL.capability;
     const target = f.sets !== null && alpha < f.cellRestAlpha[i] * OCCLUDING_SHARE ? buffers.veiledCells : buffers.cells;
     const d = target.data;

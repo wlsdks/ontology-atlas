@@ -136,7 +136,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const localGraphRoot =
     localGraphStack.length > 0 ? localGraphStack[localGraphStack.length - 1] : null;
   const [fitViewToken, setFitViewToken] = useState(0);
-  const [growthReplayToken, setGrowthReplayToken] = useState(0);
   const [growthReplaying, setGrowthReplaying] = useState(false);
   const [topologyVisibleCount, setTopologyVisibleCount] = useState<number | null>(null);
   const [topologyGraphStats, setTopologyGraphStats] = useState<{
@@ -587,7 +586,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             setVaultAgentPrefill={setVaultAgentPrefill}
             setOntologySearchOpen={setOntologySearchOpen}
             setTopologyRelayoutToken={setTopologyRelayoutToken}
-            setGrowthReplayToken={setGrowthReplayToken}
             growthReplaying={growthReplaying}
             toast={toast}
             expandAllActive={expandAllActive}
@@ -654,7 +652,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           expandAllActive={expandAllActive}
           mapAssemblesOnOpen={!isDeeplinkRouteState(routeState)}
           combinedFitToken={combinedFitToken}
-          growthReplayToken={growthReplayToken}
           setGrowthReplaying={setGrowthReplaying}
           topologyRelayoutToken={topologyRelayoutToken}
           setTopologyVisibleCount={setTopologyVisibleCount}

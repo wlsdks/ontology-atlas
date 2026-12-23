@@ -118,6 +118,11 @@ function litHue(id: string, domainId: string, domainHue: string): string {
   return lit <= tint ? domainHue : sunk(F.tokens.inks.project, F.tokens.inks.name, lit);
 }
 
+/** The state a disc other than a domain's capability draws: to review, else plain, since only a capability is compared with code. O(1). */
+export function titleState(id: string): Disc["state"] {
+  return F.evidence?.stateOf(id) === "stale" ? "stale" : "current";
+}
+
 /** One domain's disc, its capability discs and links, and any element fan that draws. O(members). */
 export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projectInk: number): void {
   const { P, attention, contextMode } = F;
@@ -135,7 +140,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
     L.segments.add(s);
   }
   if (!domainHidden && onScreen(at)) {
-    const d = discAt(c.domainId, at, hue, c.domainId === attention.focusId, "current");
+    const d = discAt(c.domainId, at, hue, c.domainId === attention.focusId, titleState(c.domainId));
     const r = discRadius(c.domainId);
     if (d.r !== r) d.r = r;
     const discInk = ink * ownerInkShare(c.domainId);

@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { Box, ListChecks, Type } from "lucide-react";
 import { cn } from "@/shared/lib/cn";
 import { Chip } from "@/shared/ui/controls/controls";
 import type { HexBoardLabels } from "./hex-board-labels";
@@ -15,7 +16,6 @@ export function HexBoardFooter({
   labels,
   evidenceMeasured,
   staleOnly,
-  staleTotal,
   regionsOnly,
   relief,
   onToggleStale,
@@ -28,7 +28,6 @@ export function HexBoardFooter({
   labels: Pick<HexBoardLabels, "staleOnly" | "regionsOnly" | "relief">;
   evidenceMeasured: boolean;
   staleOnly: boolean;
-  staleTotal: number;
   regionsOnly: boolean;
   relief: boolean;
   onToggleStale: () => void;
@@ -57,7 +56,8 @@ export function HexBoardFooter({
             aria-pressed={staleOnly}
             onClick={onToggleStale}
           >
-            {labels.staleOnly(staleTotal)}
+            <ListChecks aria-hidden className="size-3.5" />
+            {labels.staleOnly}
           </Chip>
         ) : null}
         <Chip
@@ -69,6 +69,7 @@ export function HexBoardFooter({
           aria-pressed={regionsOnly}
           onClick={onToggleRegions}
         >
+          <Type aria-hidden className="size-3.5" />
           {labels.regionsOnly}
         </Chip>
         <Chip
@@ -80,6 +81,7 @@ export function HexBoardFooter({
           aria-pressed={relief}
           onClick={onToggleRelief}
         >
+          <Box aria-hidden className="size-3.5" />
           {labels.relief}
         </Chip>
       </div>

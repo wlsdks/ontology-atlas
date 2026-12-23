@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use folder_answers::evidence::{
-    self, AROUND, CitingNotes, CodeFacts, CodeSource, DocDatesQuestion, DocDatesReply,
-    EvidenceQuestion, EvidenceReply, EvidenceRows, GitFacts, SourceChoice, cited_by,
+    self, AROUND, CitingNotes, CodeFacts, CodeFolders, CodeSource, DocDatesQuestion, DocDatesReply,
+    EvidenceQuestion, EvidenceReply, EvidenceRows, FileConcepts, GitFacts, SourceChoice, cited_by,
 };
 use serde::Deserialize;
 use vault_validation::{PathChange, is_same_code};
@@ -141,6 +141,16 @@ pub(super) fn evidence_states(
     let citing = match question {
         EvidenceQuestion::CitedBy { paths, project } => {
             return cited_by(rows, paths, project.as_deref());
+        }
+        EvidenceQuestion::ConceptsOf { paths, from } => {
+            let mut folders = CodeFolders::default();
+            folders.add(REPOSITORY, AROUND);
+            folders.set_ontology(REPOSITORY);
+            return FileConcepts::of(rows, &SourceChoice::default()).answer(
+                &folders,
+                paths,
+                from.as_deref(),
+            );
         }
         EvidenceQuestion::States => CitingNotes::of_concepts(rows, &SourceChoice::default()),
         EvidenceQuestion::StaleNotes => CitingNotes::of_rechecked(rows, &SourceChoice::default()),

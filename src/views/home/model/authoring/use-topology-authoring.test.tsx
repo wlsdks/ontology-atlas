@@ -105,9 +105,9 @@ function renderAuthoring(
       vault: {
         manifest,
         fileHandles: new Map([["capabilities/doctor", fileHandle]]),
-        saveDoc: writes.saveDoc ?? vi.fn(async () => {}),
-        saveDocBody: writes.saveDocBody ?? vi.fn(async () => {}),
-        updateFrontmatter: writes.updateFrontmatter ?? vi.fn(async () => true),
+        saveDoc: writes.saveDoc ?? vi.fn(async () => "saved"),
+        saveDocBody: writes.saveDocBody ?? vi.fn(async () => "saved"),
+        updateFrontmatter: writes.updateFrontmatter ?? vi.fn(async () => "linked"),
         deleteDoc: writes.deleteDoc ?? vi.fn(async () => {}),
         createNodeDoc: writes.createNodeDoc ?? vi.fn(async () => ({ slug: "capabilities/billing", text: "" })),
         status: "loaded",
@@ -142,7 +142,7 @@ describe("useTopologyAuthoring — a concept only other documents name", () => {
   });
 
   it("makes its document from the first description and leaves the naming document alone", async () => {
-    const saveDoc = vi.fn(async () => {});
+    const saveDoc = vi.fn(async () => "saved");
     const createNodeDoc = vi.fn(async () => ({ slug: "domains/billing", text: "" }));
     const { result } = renderAuthoring({ saveDoc, createNodeDoc }, undefined, unwritten);
     expect(result.current.nodeEditTarget).toBeNull();
@@ -201,8 +201,8 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   });
 
   it("saves the explanation and a concept edit checked against the text each was made from", async () => {
-    const saveDoc = vi.fn(async () => {});
-    const saveDocBody = vi.fn(async () => {});
+    const saveDoc = vi.fn(async () => "saved");
+    const saveDocBody = vi.fn(async () => "saved");
     const { result, toast } = renderAuthoring({ saveDoc, saveDocBody });
     await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
 
@@ -219,7 +219,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   });
 
   it("rejects and says so when the text it was made from could not be read", async () => {
-    const saveDocBody = vi.fn(async () => {});
+    const saveDocBody = vi.fn(async () => "saved");
     const { result, toast } = renderAuthoring({ saveDocBody });
     expect(result.current.nodeBody).toBeNull();
     await expect(result.current.saveNodeExplanation("My draft.")).rejects.toThrow("document-unread");
@@ -229,7 +229,7 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
   });
 
   it("rejects, says so and names the file when a concept edit cannot read its document", async () => {
-    const saveDoc = vi.fn(async () => {});
+    const saveDoc = vi.fn(async () => "saved");
     const readDoc = async () => { throw new Error("No such file or directory (os error 2)"); };
     const { result, toast } = renderAuthoring({ saveDoc, readDoc });
     await expect(result.current.saveConceptDescription("A doctor.")).rejects.toThrow("No such file");
@@ -290,7 +290,7 @@ describe("useTopologyAuthoring — a domain made inside a project", () => {
   const project = node({ id: "project:shop", kind: "project", title: "Shop", evidenceIds: ["capabilities/doctor"] });
 
   it("is written into the project's own list, checked against the text that was read", async () => {
-    const updateFrontmatter = vi.fn(async () => true);
+    const updateFrontmatter = vi.fn(async () => "linked");
     const createNodeDoc = vi.fn(async () => ({ slug: "domains/billing", text: "made" }));
     const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
     await act(async () => void (await result.current.addConceptInGroup(project, "domain", "Billing")));
@@ -317,7 +317,7 @@ describe("useTopologyAuthoring — a component made inside a capability", () => 
   const made = () => vi.fn(async (..._: unknown[]) => ({ slug: "elements/token-signer", text: "made" }));
 
   it("goes into the capability's own list from its row, and keeps the capability's domain", async () => {
-    const updateFrontmatter = vi.fn(async () => true);
+    const updateFrontmatter = vi.fn(async () => "linked");
     const createNodeDoc = made();
     const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
     await act(async () => void (await result.current.addConceptInGroup(node({}), "element", "Token signer")));
@@ -326,7 +326,7 @@ describe("useTopologyAuthoring — a component made inside a capability", () => 
   });
 
   it("goes there from the card too, when the card says that capability", async () => {
-    const updateFrontmatter = vi.fn(async () => true);
+    const updateFrontmatter = vi.fn(async () => "linked");
     const createNodeDoc = made();
     const { result } = renderAuthoring({ createNodeDoc, updateFrontmatter });
     await act(async () => void (await result.current.createNode({ title: "Token signer", kind: "element", domain: "capabilities/doctor" })));

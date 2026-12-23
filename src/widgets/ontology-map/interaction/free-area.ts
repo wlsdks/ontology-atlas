@@ -89,6 +89,16 @@ function isTooltip(domElement: Element): boolean {
 }
 
 /**
+ * A menu or popover floats over the map until it closes, and nothing measures again when it does:
+ * counted once, its box held names off a side of the map that was already free. The inspector is a
+ * popover too, but declares itself a side panel.
+ */
+function floatsOverMap(domElement: Element): boolean {
+  const surface = domElement.closest('[data-transient-surface="menu"], [data-transient-surface="anchored"]');
+  return surface !== null && surface.closest('[data-topology-camera-obstacle="side-panel"]') === null;
+}
+
+/**
  * Hidden while the canvas is not. The shell prepares the next screen whole in a slot hidden from
  * readers, so a map measuring there counts the panels it will arrive with.
  */
@@ -100,7 +110,7 @@ function isHiddenBeside(canvas: Element, domElement: Element): boolean {
 /**
  * Measures from the DOM what covers the canvas. Hidden, zero-size, near-transparent, collapsed
  * or `aria-hidden` boxes are skipped, as are the canvas's ancestors and descendants. A modal is
- * not a panel, nor is a tooltip; `data-topology-camera-obstacle="none"` opts a non-modal
+ * not a panel, nor is a tooltip, a menu or a popover; `data-topology-camera-obstacle="none"` opts a non-modal
  * transient surface out.
  */
 export function collectCanvasObstacles(
@@ -123,7 +133,7 @@ export function collectCanvasObstacles(
     if (domElement.closest('.sr-only')) continue;
     if (isHiddenBeside(canvas, domElement)) continue;
     if (domElement.closest('[aria-modal="true"], [data-topology-camera-obstacle="none"]')) continue;
-    if (isTooltip(domElement)) continue;
+    if (isTooltip(domElement) || floatsOverMap(domElement)) continue;
     const style = getComputedStyle(domElement);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     if (Number(style.opacity) < 0.05) continue;

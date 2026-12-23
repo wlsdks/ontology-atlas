@@ -14,7 +14,8 @@ export type WorldFlatSource = (...request: Parameters<FlatLayoutSource>) => Prom
 
 /**
  * The Flat graph of the map's concepts, on the model `mapModelSource` answers for them, laid out by
- * `flatLayoutSource`, the steps waiting for each reply; null for a map without a domain.
+ * `flatLayoutSource`, the steps waiting for each reply; null for a map of concepts without a domain. A map of only a
+ * project is one disc and its name.
  */
 export function* buildDialWorld(
   nodes: readonly OntologyMapNode[],
@@ -23,7 +24,7 @@ export function* buildDialWorld(
   placeDial: ((model: DialModel) => DialModel) | null,
   flatLayoutSource: WorldFlatSource,
   mapModelSource: MapModelSource): LayoutSteps<DialWorld | null> {
-  if (!nodes.some((n) => n.kind === "domain")) return null;
+  if (!nodes.some((n) => n.kind === "domain") && !(nodes.length > 0 && nodes.every((n) => n.kind === "project"))) return null;
   const answered = mapModelSource(nodes, edges);
   const built = answered instanceof Promise ? yield* awaitStep(answered) : answered;
   yield;

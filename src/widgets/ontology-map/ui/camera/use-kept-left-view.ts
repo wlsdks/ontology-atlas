@@ -19,6 +19,7 @@ interface Dependencies {
   viewportRef: RefObject<{ width: number; height: number }>;
   worldRef: RefObject<TopologyWorld | null>;
   cameraTargetRef: RefObject<CameraTarget>;
+  overviewScaleRef: RefObject<number>;
   userDrivenCameraRef: RefObject<boolean>;
   selectionCameraRef: RefObject<SelectionCamera | null>;
   cameraGestureRevisionRef: RefObject<number>;
@@ -52,6 +53,7 @@ export function useKeptLeftView(dependencies: Dependencies): void {
         slug: d.focusedSlugRef.current,
         fitted: { ...d.viewportRef.current, concepts: d.worldRef.current.nodes.length },
         camera,
+        overviewScale: d.overviewScaleRef.current,
         userDriven: d.userDrivenCameraRef.current,
         selection: memory && { memory, untouched: untouched(memory, camera, d.cameraGestureRevisionRef.current) },
         leash: d.focusLeashPxRef.current,

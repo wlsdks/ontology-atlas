@@ -5,15 +5,18 @@ import { describe, expect, it, vi } from "vitest";
 import messages from "../../../../../messages/en.json";
 
 const board = vi.hoisted(() => ({ unplaced: 0, selectedUnplaced: null as string | null }));
+const tiles = vi.hoisted(() => ({ evidence: null as ReadonlyMap<string, string> | null, measured: false, due: null as { total: number; due: ReadonlySet<string> } | null }));
 
 vi.mock("@/widgets/ontology-map", () => ({
-  OntologyHexBoardMap: ({ legend }: { legend: (state: object) => ReactNode }) =>
-    legend({ focused: false, relief: false, dependentsMax: 0, tally: { matches: 0, changed: 0, unchecked: 0 }, checkFirst: null, ...board }),
+  OntologyHexBoardMap: ({ legend, evidence, evidenceMeasured }: { legend: (state: object) => ReactNode; evidence: ReadonlyMap<string, string>; evidenceMeasured: boolean }) => {
+    Object.assign(tiles, { evidence, measured: evidenceMeasured });
+    return legend({ focused: false, relief: false, dependentsMax: 0, tally: { matches: 0, changed: 0, unchecked: 0 }, checkFirst: null, ...board });
+  },
 }));
 vi.mock("@/features/vault-ontology", () => ({
   useMapEvidenceStates: () => ({ availability: "app-only", states: new Map(), movedPaths: new Map() }),
   useRecheckedConcepts: () => new Set(),
-  useToReviewCounts: () => null,
+  useToReviewCounts: () => tiles.due,
 }));
 vi.mock("../../model/map-canvas/hex-board-placement-store", () => ({ useHexPlacement: () => ({ placement: null, onPlacement: () => {} }) }));
 
@@ -36,10 +39,36 @@ function legendWith(state: typeof board) {
   return said;
 }
 
+describe("the Hex key", () => {
+  it("says each state only while a tile is in it, and why nothing was compared", () => {
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId("hex-board-legend")).toHaveTextContent(new RegExp(`^${messages.topology.hexBoard.evidenceNeedsFolder}$`));
+  });
+});
+
+describe("the Hex tiles", () => {
+  it("mark a concept the toolbar counts as to review though its code was not compared, and nothing else", () => {
+    tiles.due = { total: 1, due: new Set(["refund"]) };
+    const { unmount } = render(
+      <IntlProvider locale="en" messages={messages}>
+        <TopologyHexBoardSurface {...surface} />
+      </IntlProvider>,
+    );
+    unmount();
+    tiles.due = null;
+    expect([...tiles.evidence!]).toEqual([["refund", "stale"]]);
+    expect(tiles.measured).toBe(true);
+  });
+});
+
 describe("the Hex legend's word on concepts it has no tile for", () => {
   it("counts them, names the chosen one, and is silent when there is none", () => {
     expect(legendWith({ unplaced: 0, selectedUnplaced: null })).toBeNull();
-    expect(legendWith({ unplaced: 1, selectedUnplaced: null })).toBe("1 concept belongs to no domain, so this view has no tile for it.");
+    expect(legendWith({ unplaced: 1, selectedUnplaced: null })).toBe("1 without a domain, so without a tile");
     expect(legendWith({ unplaced: 2, selectedUnplaced: "Refunds" })).toBe("“Refunds” belongs to no domain, so this view has no tile for it.");
   });
 });

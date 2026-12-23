@@ -5,7 +5,7 @@ import { face, FRONT_SIDES, prismPolygons, wall, type PaintedFace } from "./boar
 import type { TileRects } from "./board-plates";
 import type { BoardScene } from "./board-scene";
 import { trustOf } from "../model/board/trust-board";
-import { hatch, tileMaterial, trustRim } from "./board-tones";
+import { hatch, PROJECT_INNER_RING_ALPHA, tileMaterial, trustRim } from "./board-tones";
 
 interface FloorsFrame {
   pivot: number;
@@ -84,7 +84,7 @@ function buildRow(tiles: readonly HexTile[], state: HexDrawState, T: HexBoardTok
           ? [T.rimSelected, 2, false, 1]
           : [T.rimDomain, 1.5, false, 1]
         : t.kind === "project"
-          ? [T.hub, 1.4, false, 1]
+          ? [T.rimDomain, 1.4, false, 1]
           : isSel
             ? [T.rimSelected, 2, false, 1]
             : isHov
@@ -94,7 +94,7 @@ function buildRow(tiles: readonly HexTile[], state: HexDrawState, T: HexBoardTok
                 : [resting.color, resting.width, resting.dashed, resting.alpha];
     face(at(3, "stroke", alpha * rimAlpha, color, width, dash), x, yt, RI, c);
     if (R >= 20 && t.kind === "domain") face(at(4, "stroke", alpha * 0.35, T.rimDomain, 1), x, yt, RI - 5, c);
-    if (R >= 20 && t.kind === "project") face(at(4, "stroke", alpha, T.hubHairline, 1), x, yt, RI - 6, c);
+    if (R >= 20 && t.kind === "project") face(at(4, "stroke", alpha * PROJECT_INNER_RING_ALPHA, T.rimDomain, 1), x, yt, RI - 6, c);
     if ((isSel || isHov) && trust === "changed") face(at(4, "stroke", alpha * 0.9, T.stale, 1.2), x, yt, RI - 4, c);
     if (f.usedBy.has(t.id)) face(at(4, "stroke", 0.8 * state.dimT, T.usedBy, 1.4), x, yt, RI - 3.5, c);
   }

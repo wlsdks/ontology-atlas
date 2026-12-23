@@ -1,3 +1,4 @@
+import { vaultScopeKey } from "@/entities/docs-vault";
 import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
@@ -37,7 +38,7 @@ interface Options {
     | "createNodeOpen"
     | "edgePanelOpen"
   >;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "handoffSource" | "selectedOntologyNode" | "changedSlugs" | "vault">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "handoffSource" | "selectedOntologyNode" | "changedSlugs" | "vault" | "documentLost">;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
     | "interactionSelectedSlugRef"
@@ -62,7 +63,7 @@ export function useTopologyInspectorState({
     fullDetailSlug, selectedRelationActive, nodePopoverDismissed, detailKeyboardTargetRef,
     detailCloseButtonRef
   } = topologyCanvasFocus;
-  const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault } = topologyVaultReadModel;
+  const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault, documentLost } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
   const { acpDockFrameOpen } = homeWorkbenchController;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
@@ -155,6 +156,8 @@ export function useTopologyInspectorState({
     changedSlugs,
     nodeBody,
     nodeEditTarget,
+    vaultScope: vaultScopeKey({ isLocalLoaded: vault.manifest !== null, handleName: vault.handle?.name }),
+    documentLost,
     bodyWritable: vault.manifest !== null && !vault.example,
     onSaveExplanation: saveNodeExplanation,
     datasheet: datasheetModel,

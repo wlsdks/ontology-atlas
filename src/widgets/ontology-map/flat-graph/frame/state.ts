@@ -230,9 +230,10 @@ export interface DrawnTag { far: string; placeEdge: "left" | "right" | "top" | "
 /**
  * One name's drawn ink and offset from its mark on one side of the mark, the frame it last drew, the
  * frame it was last admitted in, the last it was admitted off screen, the last it drew on its way
- * out, its ink running down to nothing, and the last it drew on its plate.
+ * out, its ink running down to nothing, and the last it drew on its plate. `shown` is the ink painted
+ * of it in frame `handed`, less than its own while another row of the same name still shows.
  */
-export interface DrawnName { name: PlacedName; wasFocus: boolean; alpha: number; dx: number; dy: number; at: number; frame: number; admitted: number; offScreen: number; stepped: number; glided: number; glidedAt: number; leaving: number; plated: number }
+export interface DrawnName { name: PlacedName; wasFocus: boolean; alpha: number; dx: number; dy: number; at: number; frame: number; admitted: number; offScreen: number; stepped: number; glided: number; glidedAt: number; leaving: number; plated: number; handed: number; shown: number; shownOf: number; shownAt: number }
 
 /** Two frames at 60 Hz: a stalled frame, or the first frame after an idle loop, steps a radius no further. */
 export const MARK_STEP_MAX_MS = 34;

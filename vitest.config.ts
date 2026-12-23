@@ -19,6 +19,7 @@ const domContracts = [
 const domUnitFiles = [
   'src/app/library-workspace/panel-arrival.test.ts',
   'src/entities/knowledge-graph/lib/ontology-tree/changes/change-baseline-store.test.ts',
+  'src/entities/docs-vault/lib/editor-draft.test.ts',
   'src/entities/local-fs-handle/api/store.test.ts',
   'src/entities/vault-session/model/local-vault/use-local-vault.test.ts',
   'src/entities/vault-session/model/vault-opening/use-vault-create-flow.test.ts',
@@ -165,7 +166,6 @@ const domUnitFiles = [
   'src/widgets/app-settings-menu/ui/model-connections/use-panel-state.test.ts',
   'src/widgets/doc-reading-pane/lib/use-back-to-top.test.ts',
   'src/widgets/docs-quick-drawer/lib/pinned-docs-storage.test.ts',
-  'src/widgets/docs-vault/lib/editor/editor-draft.test.ts',
   'src/widgets/docs-vault/lib/use-vault-text-search.test.ts',
   'src/widgets/global-search/lib/use-global-search-hotkey.test.ts',
   'src/widgets/global-search/model/use-ontology-search-page.test.ts',
@@ -249,6 +249,7 @@ const isolatedUnitFiles = [
   'src/shared/lib/locale-text/format-date.test.ts',
   'src/shared/lib/navigation/map-navigation-pending.test.ts',
   'src/shared/lib/open-vault/flat-layout-client.test.ts',
+  'src/shared/lib/open-vault/tauri-open-vault-evidence.test.ts',
   'src/shared/lib/open-vault/tauri-open-vault-library.test.ts',
   'src/shared/lib/open-vault/tauri-open-vault.test.ts',
   'src/shared/lib/open-vault/view-layout/map-model-client.test.ts',

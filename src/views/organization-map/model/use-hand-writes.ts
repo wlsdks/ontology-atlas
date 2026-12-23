@@ -201,20 +201,16 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
   const describe = useCallback(async (slug: string, title: string, text: string): Promise<void> => {
     if (!rootPath || !handle) return;
     const path = `${slug}.md`;
-    const read = async () => {
-      const file = await (await fileAt(handle, path)).getFile();
-      const seen = await versionOf(file);
-      if (!('text' in seen)) throw new Error(`${path} is not UTF-8 text`);
-      return { text: seen.text, at: file.lastModified };
-    };
     try {
       // A document made a moment ago may not be in the open folder's list yet.
       await refresh();
-      const before = await read();
-      await updateFrontmatter(slug, { summary: text.replace(/\s+/gu, ' ').trim() || title }, { expectedMtime: before.at });
-      const after = await read();
+      const file = await (await fileAt(handle, path)).getFile();
+      const before = await versionOf(file);
+      if (!('text' in before)) throw new Error(`${path} is not UTF-8 text`);
+      const after = await updateFrontmatter(slug, { summary: text.replace(/\s+/gu, ' ').trim() || title }, { expectedMtime: file.lastModified });
       await reread();
-      offerUndo(t('map.hand.description.saved'), { touched: new Set([slug]), receipt: { slug, before: before.text, after: after.text } });
+      if (after === false) return;
+      offerUndo(t('map.hand.description.saved'), { touched: new Set([slug]), receipt: { slug, before: before.text, after } });
     } catch (error) {
       toast.show(t('map.hand.description.failed'), 'error', undefined, { description: knownFailure(error) ?? t('map.hand.mayHaveChanged') });
       throw error;

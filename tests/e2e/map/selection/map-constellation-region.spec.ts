@@ -11,7 +11,7 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
  * The saved concept sets open from the View menu as a named region beside the map, never a
  * dialog: nothing about it is modal.
  */
-test("Manage concept sets in the View menu opens a named region, not a dialog", async ({ page }) => {
+test("The concept sets row in the View menu opens a named region, not a dialog", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1512, height: 900 });
   await installDesktopRailRuntime(page, storefrontSampleFiles(), undefined, { replaceFixture: true });

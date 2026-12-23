@@ -11,9 +11,9 @@ export interface HexBoardTokens {
   faceHover: string;
   faceChanged: string;
   faceChangedHover: string;
+  /** The project's and a domain's tile: neutral, as Flat and Neural draw them. */
   faceDomain: readonly [string, string];
   faceSelected: readonly [string, string];
-  faceProject: readonly [string, string];
   riser: string;
   rim: string;
   rimDomain: string;
@@ -33,12 +33,10 @@ export interface HexBoardTokens {
   /** Borrowed: the product's one warning hue marks changed code; its text step writes those words. */
   stale: string;
   staleInk: string;
-  /** Borrowed: pale indigo for used-by, the brand indigo for halos, the hub's warm rim. */
+  /** Borrowed: pale indigo for used-by, the brand indigo for halos. */
   usedBy: string;
   indigo: string;
   indigoBright: string;
-  hub: string;
-  hubHairline: string;
   ink: string;
   inkHi: string;
   inkDim: string;
@@ -54,7 +52,6 @@ const VARS = {
   faceChangedHover: "--map-hex-face-changed-hover",
   faceDomain: ["--map-hex-face-domain-top", "--map-hex-face-domain-bottom"],
   faceSelected: ["--map-hex-face-selected-top", "--map-hex-face-selected-bottom"],
-  faceProject: ["--map-hex-face-project-top", "--map-hex-face-project-bottom"],
   riser: "--map-hex-riser",
   rim: "--map-hex-rim",
   rimDomain: "--map-hex-rim-domain",
@@ -76,8 +73,6 @@ const VARS = {
   usedBy: "--map-edge-selected",
   indigo: "--map-indigo",
   indigoBright: "--map-indigo-bright",
-  hub: "--map-amber-hub",
-  hubHairline: "--map-project-hairline-inner",
   ink: "--color-text-secondary",
   inkHi: "--color-text-primary",
   inkDim: "--color-text-quaternary",
@@ -110,7 +105,6 @@ function resolveHexBoardTokens(get: (cssVar: string) => string): HexBoardTokens 
     faceChangedHover: one(VARS.faceChangedHover),
     faceDomain: many(VARS.faceDomain) as unknown as [string, string],
     faceSelected: many(VARS.faceSelected) as unknown as [string, string],
-    faceProject: many(VARS.faceProject) as unknown as [string, string],
     riser: one(VARS.riser),
     rim: one(VARS.rim),
     rimDomain: one(VARS.rimDomain),
@@ -132,8 +126,6 @@ function resolveHexBoardTokens(get: (cssVar: string) => string): HexBoardTokens 
     usedBy: one(VARS.usedBy),
     indigo: one(VARS.indigo),
     indigoBright: one(VARS.indigoBright),
-    hub: one(VARS.hub),
-    hubHairline: one(VARS.hubHairline),
     ink: one(VARS.ink),
     inkHi: one(VARS.inkHi),
     inkDim: one(VARS.inkDim),

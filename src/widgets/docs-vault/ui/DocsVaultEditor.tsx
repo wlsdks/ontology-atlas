@@ -6,18 +6,19 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { FailureCopy } from '@/shared/lib/failures/use-failure-sentence';
-import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
-import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
 import {
   clearEditorDraft,
+  holdEditorText,
   readEditorDraft,
   resolveLoadedContent,
   writeEditorDraft,
   type EditorDraft,
-} from '../lib/editor/editor-draft';
+  type VaultDoc,
+} from '@/entities/docs-vault';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
 import { keepEditorPlace, keptEditorPlace } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,

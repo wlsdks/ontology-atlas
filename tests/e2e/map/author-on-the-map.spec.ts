@@ -210,6 +210,36 @@ test('full detail shows a long concept\'s code and relations without a scroll, a
   await expect.poll(() => activeTestId(page)).toBe('node-explanation-edit-button');
 });
 
+test('half-written words in full detail stay as the draft Documents keeps, and one press throws them away', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Pay API');
+  const detail = page.getByTestId('full-detail');
+  const open = async () => {
+    await page.getByTestId('map-detail-panel-open-full-detail').click();
+    await waitForAnimationsDone(detail);
+  };
+  await open();
+  await detail.getByTestId('node-explanation-edit-button').click();
+  await page.keyboard.type('Half a thought. ');
+  // Escape closes the editor alone, and nothing asks.
+  await page.keyboard.press('Escape');
+  await expect(detail.getByTestId('node-explanation-waiting')).toBeVisible();
+  await detail.getByTestId('node-explanation-edit-button').click();
+  await page.keyboard.type('And more. ');
+  await detail.getByTestId('full-detail-close').click();
+  await expect(detail).toBeHidden();
+  await expect(page.getByText('Your text is kept.')).toBeVisible();
+
+  await open();
+  await expect(detail.getByTestId('node-explanation-rendered')).toContainText('Half a thought.');
+  await detail.getByTestId('node-explanation-discard').click();
+  await expect(detail.getByTestId('node-explanation-waiting')).toBeHidden();
+  await expect(detail.getByTestId('node-explanation-rendered')).not.toContainText('Half a thought.');
+  expect(await readDesktopFile(page, 'elements/pay-api.md')).not.toContain('Half a thought.');
+});
+
 test('a change made outside says so and opens; the person\'s own save does not', async ({ page }) => {
   test.setTimeout(90_000);
   await openFolder(page, SHOP);

@@ -79,6 +79,19 @@ describe("coming back to Flat", () => {
   });
 });
 
+describe("coming back to a chosen concept in a narrow window, which folds the index for it", () => {
+  it.each(["capability:construction-guidance", DOMAIN])("draws %s at the zoom it was left at, from the first frame until the map rests", async (id) => {
+    map = await openSimulatedMap({ room: ROOM });
+    // The map of a 1040 by 720 window.
+    map.resizeWindow({ x: -370, y: -120 });
+    map.settle();
+    map.press(id);
+    map.settle();
+    const left = stand();
+    expect(strayed(await map.awayAndBack(), left)).toEqual([]);
+  });
+});
+
 describe("coming back to Neural", () => {
   /** Where each concept is drawn on screen, how large, and the cloud's turn and tilt. */
   const picture = () => {

@@ -1,4 +1,4 @@
-import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 import { afterEach, expect, it } from 'vitest';
 
@@ -68,4 +68,23 @@ it('leaves a sentence to the notice that stands, and says it again once that is 
   rerender(shell(null));
   act(() => void api.show('The folder is gone', 'error', undefined, { description: 'order.md' }));
   expect(await screen.findByText('The folder is gone')).toBeTruthy();
+});
+
+it.each([
+  ['it was dismissed', (api: ReturnType<typeof useToast>, id: string) => api.dismiss(id)],
+  ['every notice was dismissed', (api: ReturnType<typeof useToast>) => api.dismiss()],
+  ['its Close was pressed', () => fireEvent.click(screen.getByRole('button', { name: 'Close notification' }))],
+  ['its action was pressed', () => fireEvent.click(screen.getByRole('button', { name: 'Undo' }))],
+])('shows a notice said again while the last one is leaving because %s', async (_why, leave) => {
+  render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  const say = () => api.show('Marked as decided', 'success', { label: 'Undo', onClick: () => {} });
+  let id = '';
+  act(() => void (id = say()));
+  const last = (await screen.findByText('Marked as decided')).closest<HTMLElement>('[data-sonner-toast]')!;
+  act(() => void leave(api, id));
+  await waitFor(() => expect(last.dataset.removed).toBe('true'));
+  act(() => void say());
+  await waitFor(() => expect(last.isConnected).toBe(false));
+  expect(await screen.findByText('Marked as decided')).toBeTruthy();
 });

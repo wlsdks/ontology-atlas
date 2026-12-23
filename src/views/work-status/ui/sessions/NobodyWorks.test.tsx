@@ -102,6 +102,7 @@ it('offers no door to Git when the Git screen reads another repository, and says
   await lead();
   expect(screen.getByTestId('monitor-nothing-left')).toHaveTextContent(words.idle.noFiles);
   open({ gitOpensHere: false, activity: new Map([['main', read({ uncommitted: 1, removedFiles: ['gone.ts'] })]]) });
-  expect(await screen.findByTestId('monitor-file-left')).toHaveTextContent('gone.tsDeleted');
+  expect(await screen.findByTestId('monitor-file-left')).toHaveTextContent(/Deleted$/);
+  expect(screen.getByTestId('monitor-file-name')).toHaveTextContent('gone.ts');
   expect(screen.queryByTestId('monitor-files-in-git')).toBeNull();
 });

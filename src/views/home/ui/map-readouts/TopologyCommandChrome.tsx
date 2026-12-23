@@ -68,8 +68,6 @@ interface TopologyCommandChromeProps {
   setVaultAgentPrefill: React.Dispatch<React.SetStateAction<{ text: string; nonce: number; } | null>>;
   setOntologySearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setTopologyRelayoutToken: React.Dispatch<React.SetStateAction<number>>;
-  /** The growth replay the View menu starts and stops. */
-  setGrowthReplayToken: React.Dispatch<React.SetStateAction<number>>;
   growthReplaying: boolean;
   toast: ReturnType<typeof useToast>;
   expandAllActive: boolean;
@@ -141,7 +139,7 @@ interface TopologyCommandChromeProps {
 export function TopologyCommandChrome({
   projectSourceReadiness, mapAnalysis, coverageHidden, grayAreaAction, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
-  setGrowthReplayToken, growthReplaying, toast,
+  growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
   footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
   handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
@@ -200,18 +198,6 @@ export function TopologyCommandChrome({
     }));
     setConstellationFitToken((current) => current + 1);
   };
-  const spotlightTooltip =
-    vault.status !== 'loaded'
-      ? t('controls.spotlightNeedsFolderTooltip')
-      : spotlightOn || recentChanges.recentNodeIds.size > 0 || recentChanges.reading
-        ? t('controls.spotlightTooltip', { days: recentChanges.windowDays })
-        : t('controls.spotlightEmptyTooltip');
-  const spotlightSummary = recentChanges.reading
-    ? undefined
-    : t('controls.spotlightWindowSummary', {
-        days: recentChanges.windowDays,
-        count: recentChanges.recentNodeIds.size,
-      });
   const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useMapToolbarTopReserve(toolbarElement);
@@ -369,16 +355,15 @@ export function TopologyCommandChrome({
               conceptSets: recentSets.map(({ saved, memberSlugs }) => ({
                 id: saved.folder.id,
                 name: saved.folder.name,
+                count: memberSlugs.size,
                 countLabel: tSets('memberCount', { count: memberSlugs.size }),
                 onSelect: () => focusConceptSet(saved.folder.id, memberSlugs),
               })),
               onManageConceptSets: () => setConceptSetListOpen(true),
-              onReplayGrowth: () => setGrowthReplayToken((current) => current + 1),
-              growthReplaying,
               recentChanges: {
-                hint: spotlightOn ? spotlightSummary : spotlightTooltip,
+                days: recentChanges.windowDays,
                 pressed: spotlightOn,
-                disabled: recentDisabled,
+                blockedReason: recentDisabled ? t('controls.spotlightEmptyTooltip') : undefined,
                 onToggle: handleToggleSpotlight,
               },
               history: footprintTrailEntries.length > 0 ? {
@@ -391,6 +376,7 @@ export function TopologyCommandChrome({
                 via: canvasSelectedSlug ? buildTopologyReturnMarker(canvasSelectedSlug) : null,
               })),
             }}
+            growthReplaying={growthReplaying}
             // No auto margin: from `md` this lane holds the free map's left edge and the activity
             // group's `ml-auto` the right, and it stays put while the inspector owns the right rail.
             density={topologyUtilityChromeCompact || searchLaneCrowded ? "compact-focus" : "default"}

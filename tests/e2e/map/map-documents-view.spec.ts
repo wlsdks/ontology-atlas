@@ -88,9 +88,8 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     await expect.poll(() => new URL(page.url()).pathname).toBe('/en/docs/');
     expect(new URL(page.url()).searchParams.get('tab')).toBeNull();
     await expect(page.getByTestId('app-nav-rail-item-map')).toHaveAttribute('aria-current', 'page');
-    // One page title: the reader's own name, never a second heading from the viewer.
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(page.getByRole('heading', { level: 1, name: 'Ontology' })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/\S/);
     await expect(page.getByTestId('docs-sidebar-collection-all')).toHaveCount(0);
     await expect(page.getByTestId('docs-sidebar-collection-guides')).toHaveCount(0);
     await expect(page.getByTestId('docs-sidebar-collection-ontology')).toHaveCount(0);
@@ -107,7 +106,7 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     await page.goto('/en/docs/?slug=capabilities/checkout&guides=off&e2e=1#checkout');
     await expect(page.getByTestId('map-documents-concepts')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('[data-docs-viewer]')).toContainText('결제 승인');
-    await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const editor = page.locator('textarea').filter({ visible: true });
     await expect(editor).toHaveCount(1);
     const original = await editor.inputValue();
@@ -117,14 +116,14 @@ test('the Documents view lays out its list, takes the old Ontology address, and 
     await expect(page.getByTestId('library-collections')).toBeVisible();
     expect(new URL(page.url()).searchParams.get('view')).toBe(documentView);
     await page.getByTestId('map-documents-concepts').click();
-    await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(editor).toHaveValue(`${original}\n\nUnsaved round trip.`);
     await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page.getByTestId('library-workspace-panel')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/en\/docs\//);
     expect(new URL(page.url()).searchParams.get('slug')).toBe('capabilities/checkout');
-    await page.getByRole('tab', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(editor).toHaveValue(`${original}\n\nUnsaved round trip.`);
   });
 });

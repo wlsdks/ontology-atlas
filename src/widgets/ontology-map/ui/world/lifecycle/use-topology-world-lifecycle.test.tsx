@@ -259,6 +259,32 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
     expect(fixed.cameraTargetRef.current).toEqual(overviewOf(grown));
   });
 
+  it("keeps the camera while a concept that comes or goes leaves the whole map in view, and follows once one would not or little of the map is left", () => {
+    const wide = (minX: number) => ({ minX, maxX: 100, minY: -80, maxY: 80 });
+    const spans = [wide(-100), { ...wide(-100), maxX: 104 }, { ...wide(-100), minY: -60 }, wide(-1900), wide(-1100), wide(-700)];
+    const lists = spans.map(() => ownConcept());
+    const worlds = spans.map((bounds) => worldSpanning(bounds));
+    lists.forEach((list, k) => builds.worlds.set(list, worlds[k]));
+    const fixed = { ...fixedRefs(ref<TopologyWorld | null>(null)), viewportRef: ref(VIEWPORT), cameraTargetRef: ref<CameraTarget | null>(null) };
+    const hook = renderHook((live: { nodes: never[] }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-one-comes", flatPlacedStore: storeOf(), edges: [] } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: lists[0]! } });
+    turn();
+    const cameraAfter = (k: number) => {
+      hook.rerender({ nodes: lists[k]! });
+      turn();
+      return fixed.cameraTargetRef.current;
+    };
+    const rest = overviewOf(worlds[0]!);
+    expect(overviewOf(worlds[1]!), "a fit would move it").not.toEqual(rest);
+    expect(cameraAfter(1)).toEqual(rest);
+    expect(cameraAfter(2)).toEqual(rest);
+    expect(cameraAfter(3), "a map that left the window is framed again").toEqual(overviewOf(worlds[3]!));
+    expect(cameraAfter(4), "three fifths of it are left").toEqual(overviewOf(worlds[3]!));
+    expect(cameraAfter(5), "two fifths of it are left").toEqual(overviewOf(worlds[5]!));
+    hook.unmount();
+  });
+
   it("leaves a camera that was framed elsewhere where it is", () => {
     const framed = { tx: 40, ty: -20, tscale: 1.2 };
     const { fixed } = growFolder((cameraTargetRef) => {
@@ -684,6 +710,28 @@ describe("useTopologyWorldLifecycle when the open folder is saved", () => {
     expect(isWorldBuilding(worldRef)).toBe(false);
     expect([...(fixed.homeSpringsRef.current as Map<string, unknown>).keys()]).toEqual(["a"]);
     expect(worldRef.current!.nodes[0]).toMatchObject({ x: 40, y: 30, homeX: 0, homeY: 0 });
+    hook.unmount();
+  });
+
+  it("lets the concepts a save moved travel from where they were last drawn, and stirs no other", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => concept(id));
+    const { hook, fixed, worldRef } = openFolder(graphOf([a!, b!]).nodes);
+    const springs = () => fixed.homeSpringsRef.current as Map<string, { x: { value: number; velocity: number } }>;
+    const places = () => Object.fromEntries(worldRef.current!.nodes.map((node) => [node.id, [node.x, node.homeX]]));
+
+    hook.rerender({ nodes: graphOf([a!, c!, b!]).nodes });
+    turn();
+    expect([...springs().keys()], "only the moved one").toEqual(["b"]);
+    expect(places(), "a stays, the new c stands at its own place").toEqual({ a: [0, 0], b: [100, 200], c: [100, 100] });
+    expect(fixed.homingActiveRef.current).toBe(true);
+
+    // Half way there, at speed, the next save asks for a place further on.
+    springs().set("b", { x: { value: 150, velocity: 300 }, y: { value: 0, velocity: 0 } } as never);
+    worldRef.current!.nodeById.get("b")!.x = 150;
+    hook.rerender({ nodes: graphOf([a!, c!, d!, b!]).nodes });
+    turn();
+    expect(places()).toEqual({ a: [0, 0], b: [150, 300], c: [100, 100], d: [200, 200] });
+    expect(springs().get("b")!.x).toEqual({ value: 150, velocity: 300 });
     hook.unmount();
   });
 

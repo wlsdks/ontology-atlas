@@ -18,6 +18,8 @@ export interface LeftCanvasView {
   /** What the picture was fitted to: a camera no hand moved fits only the same room and the same folder. */
   fitted: { width: number; height: number; concepts: number };
   camera: CameraTarget;
+  /** The overview's scale the zoom was held to. A chosen concept folds the index in a narrow window, so one measured on the way back is larger and would push the camera in. */
+  overviewScale: number;
   /** The person moved the camera, so it stands whatever the room is by now. */
   userDriven: boolean;
   /** The view the selection moved from and settled on; `untouched` while the person had not moved it since. */
