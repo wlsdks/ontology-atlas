@@ -39,7 +39,7 @@ import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { ArrowLeft } from "lucide-react";
 import { PAGE_COLUMN_STAGE } from "@/shared/ui/tokens/page-frame";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
-import { HeaderDoor, useToast, useToastAnchor } from "@/shared/ui";
+import { useToast, useToastAnchor } from "@/shared/ui";
 import { useLeaveLibraryRequest } from "../lib/agent/use-leave-library-request";
 import { answerRefreshLine } from "../lib/agent/request-lines";
 import { useLibraryAgent, type LibraryRequest } from "../lib/agent/use-library-agent";

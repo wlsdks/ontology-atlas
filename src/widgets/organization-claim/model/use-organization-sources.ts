@@ -38,7 +38,6 @@ interface OrganizationSourcesOptions {
  * copied until the person ticks its folders and presses Copy, and then only those notes go.
  */
 export function useOrganizationSources(rootPath: string | null, readNow: () => Promise<unknown>, { onAdded, onTaking, drops = true }: OrganizationSourcesOptions = {}) {
-  const t = useTranslations('organization');
   const tLibrary = useTranslations('library');
   const toast = useToast();
   const scope = useVaultIdentityScope();
