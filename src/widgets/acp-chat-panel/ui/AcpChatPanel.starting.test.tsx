@@ -768,4 +768,13 @@ describe('chat panel: the presentation over a finished answer', () => {
     fireEvent.click(await screen.findByTestId('acp-presentation-ask'));
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus());
   });
+
+  it('gives focus back to its opener after it was read long enough for the opener to leave', async () => {
+    const presentation = await openPresentation();
+    await waitFor(() => expect(presentation).toHaveFocus());
+    await waitFor(() => expect(screen.queryByTestId('acp-presentation-open')).toBeNull());
+
+    fireEvent.keyDown(presentation, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('acp-presentation-open')).toHaveFocus(), { timeout: 3000 });
+  });
 });

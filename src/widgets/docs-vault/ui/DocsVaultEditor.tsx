@@ -116,6 +116,9 @@ export function DocsVaultEditor({
   /** Texts of their own, not in the file and not on screen; the first is the next to come back. */
   const [aside, setAside] = useState<readonly string[]>([]);
   const [saving, setSaving] = useState(false);
+  /** Saved as a new document that the folder does not list yet, so the screen still counts it as gone. */
+  const [isAwaitingList, setAwaitingList] = useState(false);
+  if (isAwaitingList && !isGone) setAwaitingList(false);
   /** What Discard would drop: the text on screen with the editor, or the one that Show would bring back. */
   const [discardOpen, setDiscardOpen] = useState<'close' | 'aside' | null>(null);
   const discardAsked = useHeldValue(discardOpen);
@@ -358,6 +361,7 @@ export function DocsVaultEditor({
         ? await onSaveAsNew(doc.slug, content)
         : await onSave(doc.slug, content, overwrite ? await getDocContent(doc.slug) : baseTextRef.current);
       const shown = inLineFeeds(written);
+      setAwaitingList(isGone);
       setConflict(false);
       // A text put aside is in no file yet: it outlives this save, unless it is the text just saved.
       const left = aside.filter((text) => text !== content);
@@ -511,8 +515,10 @@ export function DocsVaultEditor({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [dirty]);
 
-  // An Undo pressed elsewhere must not take the file from under these words.
-  useEffect(() => (holdsWords ? holdEditorText(vaultScope, doc.slug) : undefined), [holdsWords, doc.slug, vaultScope]);
+  // An Undo pressed elsewhere must not take the file from under these words. A document made anew stays
+  // held until the folder lists it, or the screen would close it as gone right after its save.
+  const holdsDocument = holdsWords || isAwaitingList;
+  useEffect(() => (holdsDocument ? holdEditorText(vaultScope, doc.slug) : undefined), [holdsDocument, doc.slug, vaultScope]);
 
   // Leaving for another Library tab keeps the last keystroke before the draft debounce elapses;
   // disk writes still need Save.
@@ -603,7 +609,7 @@ export function DocsVaultEditor({
 
   const loading = loadedSlug !== doc.slug;
   // The app moving the document itself takes it away for a moment too.
-  const showGone = useDelayedVisible(isGone);
+  const showGone = useDelayedVisible(isGone && !isAwaitingList);
   /* Deferred like the viewer's skeleton so switching documents does not flash it for a frame. */
   const showSkeleton = useDelayedVisible(loading || content === null);
   if (!loading && error && content === null) {

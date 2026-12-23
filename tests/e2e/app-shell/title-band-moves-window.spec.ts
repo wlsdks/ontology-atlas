@@ -125,6 +125,9 @@ async function readBand(page: Page, ground: string | null): Promise<BandReading>
 }
 
 async function expectBandMovesWindow(page: Page, ground: string | null) {
+  // The hand comes to the band first, as a press there needs. One still on the concept it pressed keeps the
+  // panels that press opened out of the way of a double click for a moment, and the strip stands among them.
+  await page.mouse.move(page.viewportSize()!.width / 2, 2);
   const reading = await readBand(page, ground);
   expect(reading.stray, "a press on the band lands where it neither moves the window nor reaches a control").toEqual([]);
   expect(reading.unreachable, "a region that moves the window covers a control in the band").toEqual([]);

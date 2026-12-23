@@ -37,6 +37,10 @@ No comparison was recorded.
 A new function that remembers a folder in a way the rule does not know. The measurement after four
 changes is the one that shows it; a single change looks normal.
 
+In December 2026 the measurement showed it again: the list of what agents touch kept every concept
+name of each folder left (2,002 for the test folder) until the app closed. It now lets them go
+when another folder opens, unless an agent still works in the folder left.
+
 ## Where the idea came from
 
 Our own heap recordings.
