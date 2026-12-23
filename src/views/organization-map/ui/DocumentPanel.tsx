@@ -1,7 +1,8 @@
 import { Route, Spline, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type Ref } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import type { FileLook } from '@/entities/vault-session';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import type { Basis, OverviewDocument } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -11,6 +12,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Link } from '@/shared/ui/routing/link';
 import { BasisStrokeSample, DiffersMark, TypeGlyphSvg, type OrganizationMapDocument } from '@/widgets/organization-map';
 
+import type { AnswerRef } from '../model/use-hand-writes';
+import { isAsked, NotSoButton, NotSoQuestion, type NotSo } from './NotSoQuestion';
 import { RemoveConfirm } from './RemoveConfirm';
 import { DOCUMENT_PANEL_INSET_REM, DOCUMENT_PANEL_WIDTH_REM } from '../model/use-map-room';
 import { documentPanelModel, readableQuote, type Connection, type PanelAnswer, type PanelRow } from '../model/document-panel';
@@ -47,6 +50,7 @@ export function DocumentPanel({
   onDescribe,
   writeBlocked = null,
   removal,
+  onRuleOut,
   handUndo,
 }: {
   mapDocument: OrganizationMapDocument;
@@ -72,8 +76,13 @@ export function DocumentPanel({
   onDescribe?: (text: string) => Promise<void>;
   /** Why the description cannot be written, nor the document removed, now, or `null`. */
   writeBlocked?: string | null;
-  /** Takes the document away once confirmed, and the documents that name it; absent outside the app. */
-  removal?: { namedBy: readonly { slug: string; title: string }[]; onRemove: () => Promise<void> };
+  /**
+   * Takes the document away once confirmed, and the documents that name it; absent outside the app.
+   * `look` reads the file when the question opens; `onRemove` removes only what that read held.
+   */
+  removal?: { namedBy: readonly { slug: string; title: string }[]; look: () => Promise<FileLook>; onRemove: (seen: Promise<FileLook>) => Promise<void> };
+  /** Says one answer is not so; `true` once it is ruled out. Absent outside the app. */
+  onRuleOut?: (answer: AnswerRef) => Promise<boolean>;
   /** The last hand write of this session touched this document: its Undo. */
   handUndo?: (() => void) | null;
 }) {
@@ -82,7 +91,26 @@ export function DocumentPanel({
   const intent = useFocusIntent();
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const removeRef = useRef<HTMLButtonElement | null>(null);
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState<Promise<FileLook> | null>(null);
+  const [asked, setAsked] = useState<AnswerRef | null>(null);
+  const askedFrom = useRef<HTMLButtonElement | null>(null);
+  const notSo: NotSo | null = onRuleOut ? {
+    asked: writeBlocked === null ? asked : null,
+    blocked: writeBlocked,
+    onAsk: (answer, from) => {
+      askedFrom.current = from;
+      setAsked(answer);
+    },
+    onCancel: () => {
+      setAsked(null);
+      intent.focus(askedFrom, { preventScroll: true });
+    },
+    onRuleOut: async (answer) => {
+      if (!(await onRuleOut(answer))) return;
+      setAsked(null);
+      intent.focus(titleRef, { preventScroll: true });
+    },
+  } : null;
   const arrivingId = useId();
   const sourcesId = useId();
   useEffect(() => {
@@ -121,8 +149,8 @@ export function DocumentPanel({
               size="sm"
               hoverInk="strong"
               hoverSurface="lift"
-              disabled={writeBlocked !== null || removing}
-              onClick={() => setRemoving(true)}
+              disabled={writeBlocked !== null || removing !== null}
+              onClick={() => setRemoving(removal.look())}
               data-testid="organization-map-remove"
             >
               <Trash2 size={ICON_SIZE.sm} aria-hidden />
@@ -136,9 +164,17 @@ export function DocumentPanel({
           title={mapDocument.title}
           path={`${mapDocument.slug}.md`}
           namedBy={removal.namedBy}
-          onRemove={removal.onRemove}
+          onRemove={async () => {
+            try {
+              await removal.onRemove(removing);
+            } catch (error) {
+              // Confirming again is about what stands now.
+              setRemoving(removal.look());
+              throw error;
+            }
+          }}
           onCancel={() => {
-            setRemoving(false);
+            setRemoving(null);
             intent.focus(removeRef, { preventScroll: true });
           }}
         />
@@ -169,7 +205,7 @@ export function DocumentPanel({
             {model.rows.length > 0 ? (
               <dl data-testid="organization-map-panel-table" className="flex flex-col gap-1">
                 {model.rows.map((row) => (
-                  <RelationRow key={row.says} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
+                  <RelationRow key={row.says} slug={mapDocument.slug} notSo={notSo} row={row} label={relationLabel(row.says)} basisWord={basisWord} onSelect={onSelect} />
                 ))}
               </dl>
             ) : null}
@@ -188,30 +224,17 @@ export function DocumentPanel({
           <section aria-labelledby={arrivingId} data-testid="organization-map-arriving" className="flex flex-col gap-1">
             <h3 id={arrivingId} className={HEADING}>{t('map.arrivesHere')}</h3>
             <ul className="flex flex-col">
-              {model.arriving.map(({ link, neighbour }, index) => {
-                const relation = relationLabel(link.says);
-                // A run of one relation says its name on its first row only.
-                const repeated = index > 0 && model.arriving[index - 1].link.says === link.says;
-                return (
-                  <li key={`${link.from}-${link.says}-${index}`}>
-                    <button
-                      type="button"
-                      className={cn(NEIGHBOUR_ROW, '-mx-2 w-[calc(100%+1rem)]')}
-                      data-testid="organization-map-connection"
-                      data-direction="in"
-                      data-neighbour={neighbour.slug}
-                      aria-label={t('map.linkIn', { relation, title: neighbour.title })}
-                      onClick={() => onSelect(neighbour.slug)}
-                    >
-                      <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
-                        {repeated ? null : relation}
-                      </span>
-                      <Neighbour document={neighbour} />
-                      <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
-                    </button>
-                  </li>
-                );
-              })}
+              {model.arriving.map((connection, index) => (
+                <ArrivingRow
+                  key={`${connection.link.from}-${connection.link.says}-${index}`}
+                  connection={connection}
+                  relation={relationLabel(connection.link.says)}
+                  // A run of one relation says its name on its first row only.
+                  repeated={index > 0 && model.arriving[index - 1].link.says === connection.link.says}
+                  onSelect={onSelect}
+                  notSo={notSo}
+                />
+              ))}
             </ul>
           </section>
         ) : null}
@@ -286,17 +309,49 @@ export function DocumentPanel({
   );
 }
 
+/** A line arriving here: the relation, the document that says it, and its mark to say it is not so. */
+function ArrivingRow({ connection: { link, neighbour }, relation, repeated, onSelect, notSo }: { connection: Connection; relation: string; repeated: boolean; onSelect: (slug: string) => void; notSo: NotSo | null }) {
+  const t = useTranslations('organization');
+  const answer = { slug: link.from, says: link.says, answer: link.to };
+  const askLabel = t('map.hand.notSo.label', { relation, answer: neighbour.title });
+  return (
+    <li>
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          className={cn(NEIGHBOUR_ROW, '-mx-2 flex-1')}
+          data-testid="organization-map-connection"
+          data-direction="in"
+          data-neighbour={neighbour.slug}
+          aria-label={t('map.linkIn', { relation, title: neighbour.title })}
+          onClick={() => onSelect(neighbour.slug)}
+        >
+          <span aria-hidden={repeated || undefined} className={cn('w-28 flex-none truncate text-label leading-label', link.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>
+            {repeated ? null : relation}
+          </span>
+          <Neighbour document={neighbour} />
+          <BasisStrokeSample basis={link.bases[0] ?? 'seen'} />
+        </button>
+        {notSo ? <NotSoButton notSo={notSo} answer={answer} label={askLabel} /> : null}
+      </div>
+      {notSo && isAsked(notSo, answer) ? <NotSoQuestion notSo={notSo} answer={answer} label={askLabel} /> : null}
+    </li>
+  );
+}
+
 /**
  * One relation: its name in a fixed quiet column, under it whether the accounts differ and how many
  * earlier answers Organization keeps, and its standing answers beside it, one line each.
  */
-function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
+function RelationRow({ slug, row, label, basisWord, onSelect, notSo }: { slug: string; notSo: NotSo | null; row: PanelRow; label: string; basisWord: (basis: Basis) => string; onSelect: (slug: string) => void }) {
   const t = useTranslations('organization');
-  const earlier = row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
+  const earlier = row.ruledOut ? t('ruledOut', { date: row.ruledOut }) : row.earlier > 0 ? t('map.earlier', { count: row.earlier }) : null;
   const several = row.answers.length > 1;
+  const refs = row.answers.map((answer) => ({ slug, says: row.says, answer: answer.answer }));
+  const askedAt = refs.findIndex((ref) => isAsked(notSo, ref));
   return (
     <div data-testid="organization-map-panel-row" data-says={row.says} data-differs={row.differs || undefined} className="grid grid-cols-[7rem_minmax(0,1fr)] content-start gap-x-3">
-      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length)}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
+      <dt title={label} style={{ gridRow: `1 / span ${Math.max(1, row.answers.length + (askedAt < 0 ? 0 : 1))}` }} className="col-start-1 flex min-w-0 flex-col py-1.5">
         <span className={cn('truncate text-label leading-label', row.differs ? 'text-[color:var(--organization-map-differs)]' : 'text-[color:var(--color-text-tertiary)]')}>{label}</span>
         {row.differs ? (
           <span className="flex items-center gap-1 text-caption leading-caption text-[color:var(--organization-map-differs)]">
@@ -309,8 +364,11 @@ function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label
       {row.answers.length === 0 ? (
         <dd className={cn('col-start-2', ANSWER_LINE, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{earlier}</dd>
       ) : (
-        row.answers.map((answer, index) => (
-          <dd key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`} data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
+        row.answers.map((answer, index) => {
+          const askLabel = t('map.hand.notSo.label', { relation: label, answer: answer.text });
+          return (
+          <Fragment key={`${answer.neighbour?.slug ?? answer.text}\u0000${index}`}>
+          <dd data-testid="organization-map-panel-answer" className={cn('col-start-2', ANSWER_LINE)}>
             {answer.neighbour ? (
               <button
                 type="button"
@@ -331,8 +389,12 @@ function RelationRow({ row, label, basisWord, onSelect }: { row: PanelRow; label
                 <span className="sr-only">{basisWord(answer.basis)}</span>
               </>
             )}
+            {notSo ? <NotSoButton notSo={notSo} answer={refs[index]} label={askLabel} /> : null}
           </dd>
-        ))
+          {notSo && index === askedAt ? <dd className="col-start-2 min-w-0"><NotSoQuestion notSo={notSo} answer={refs[index]} label={askLabel} /></dd> : null}
+          </Fragment>
+          );
+        })
       )}
     </div>
   );

@@ -17,7 +17,7 @@ it('removes a document only after a question that names what points at it; Escap
   render(
     <IntlProvider locale="en" messages={en}>
       <DocumentPanel mapDocument={UNIT} document={null} connections={[]} relationLabel={(says) => says} takeFocus={false} onSelect={() => undefined} onClose={onClose}
-        removal={{ namedBy: [{ slug: 'organization/roles/lead', title: 'Claims team lead' }], onRemove }} />
+        removal={{ namedBy: [{ slug: 'organization/roles/lead', title: 'Claims team lead' }], look: () => Promise.resolve({ text: 'as it stood' }), onRemove }} />
     </IntlProvider>,
   );
   fireEvent.click(screen.getByTestId('organization-map-remove'));
@@ -30,4 +30,26 @@ it('removes a document only after a question that names what points at it; Escap
   fireEvent.click(screen.getByTestId('organization-map-remove'));
   fireEvent.click(screen.getByTestId('organization-map-remove-confirm-button'));
   await waitFor(() => expect(onRemove).toHaveBeenCalledTimes(1));
+  await expect(onRemove.mock.calls[0][0]).resolves.toEqual({ text: 'as it stood' });
+});
+
+it('keeps the question open while the file is being removed, and asks again about what stands after a refusal', async () => {
+  let refuse: (error: Error) => void = () => undefined;
+  const texts = ['first', 'second'];
+  const onRemove = vi.fn(() => new Promise<void>((_, reject) => { refuse = reject; }));
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <DocumentPanel mapDocument={UNIT} document={null} connections={[]} relationLabel={(says) => says} takeFocus={false} onSelect={() => undefined} onClose={() => undefined}
+        removal={{ namedBy: [], look: () => Promise.resolve({ text: texts.shift()! }), onRemove }} />
+    </IntlProvider>,
+  );
+  fireEvent.click(screen.getByTestId('organization-map-remove'));
+  fireEvent.click(screen.getByTestId('organization-map-remove-confirm-button'));
+  fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  refuse(new Error('changed'));
+  await waitFor(() => expect(screen.getByTestId('organization-map-remove-confirm-button')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('organization-map-remove-confirm-button'));
+  const seen = (onRemove.mock.calls as unknown as [Promise<{ text: string }>][]).map(([text]) => text);
+  expect(await Promise.all(seen)).toEqual([{ text: 'first' }, { text: 'second' }]);
 });

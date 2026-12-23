@@ -607,7 +607,7 @@
         "action": "删除",
         "title": "删除“{title}”？",
         "file": "将删除文件 {path}。",
-        "named": "有 {count} 个文档提到此文档。删除后，相关记录会指向不存在的文档，因此会被另放。",
+        "named": "有 {count} 个文档提到此文档。删除后，相关内容会指向不存在的文档。",
         "notNamed": "没有其他文档提到此文档。",
         "more": "还有 {count} 个",
         "done": "已删除 {title}",
@@ -671,6 +671,12 @@
         "placeholder": "用一两句话写下这是什么",
         "saved": "已保存说明",
         "failed": "未能保存说明。"
+      },
+      "notSo": {
+        "action": "事实并非如此",
+        "label": "事实并非如此：{relation}，{answer}",
+        "hint": "它会作为已排除的内容保留在文档中。",
+        "done": "已排除"
       }
     },
     "find": {

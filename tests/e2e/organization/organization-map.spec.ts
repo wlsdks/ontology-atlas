@@ -192,8 +192,9 @@ test.describe("organization map", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByTestId("organization-map-panel-title")).toBeFocused();
       const openInOrganization = page.getByTestId("organization-map-open-in-organization");
-      // Close, the description, one stop per line, Draw relation, Find the way, then the link: no more presses than the panel has controls.
-      for (let press = 0; press < lines.length + 5; press += 1) {
+      // Close, the description, each line and its mark that says it is not so, Draw relation, Find the way, then the link: no more presses than the panel has controls.
+      const stops = await panel.locator("button:enabled, a[href], [tabindex='0']").count();
+      for (let press = 0; press < stops; press += 1) {
         await page.keyboard.press("Tab");
         if (await openInOrganization.evaluate((link) => link === document.activeElement)) break;
       }
@@ -424,6 +425,27 @@ test.describe("organization map", () => {
       await expect(documents.filter({ hasText: /^Refund threshold,/ })).toBeFocused();
     });
   });
+});
+
+test("An answer said not to be so leaves the map until Undo", async ({ page }) => {
+  await installDesktopRailRuntime(page, FOLDER_WITH_DOCUMENTS, { fast: [AGENT_RUNTIME], probed: [AGENT_RUNTIME] }, { replaceFixture: true });
+  await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
+  await mountDesktopVault(page);
+  await page.goto("/en/organization-map/");
+  const work = page.getByTestId("organization-map-document").filter({ hasText: /^Refund approval,/ });
+  await expect(work).toHaveCount(1, { timeout: 30_000 });
+  await work.focus();
+  await page.keyboard.press("Enter");
+  const line = page.getByTestId("organization-map-panel-table").locator(`[data-testid="organization-map-connection"][data-neighbour="${LEAD}"]`);
+  await expect(line).toHaveCount(1);
+  const drawn = () => page.evaluate(() => (window as unknown as { __organization: { mapGraph: { links: unknown[] } } }).__organization.mapGraph.links.length);
+  const before = await drawn();
+  await page.getByTestId("organization-map-panel-answer").filter({ has: page.locator(`[data-neighbour="${LEAD}"]`) }).getByTestId("organization-map-not-so").click();
+  await page.getByTestId("organization-map-not-so-confirm").click();
+  await expect(line).toHaveCount(0);
+  expect(await drawn()).toBe(before - 1);
+  await page.getByTestId("organization-map-hand-undo").click();
+  await expect(line).toHaveCount(1);
 });
 
 test("Flow names each lane whole in the smallest window with larger text", async ({ page }) => {

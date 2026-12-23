@@ -607,7 +607,7 @@
         "action": "Remove",
         "title": "Remove “{title}”?",
         "file": "The file {path} is deleted.",
-        "named": "{count, plural, one {This document names it. What it says of this one is then set aside as pointing at a document that does not exist.} other {These # documents name it. What they say of this one is then set aside as pointing at a document that does not exist.}}",
+        "named": "{count, plural, one {This document names it. What it says of this one then points at a document that does not exist.} other {These # documents name it. What they say of this one then points at a document that does not exist.}}",
         "notNamed": "No other document names it.",
         "more": "and {count} more",
         "done": "{title} removed",
@@ -671,6 +671,12 @@
         "placeholder": "Say what this is in a sentence or two",
         "saved": "Description saved",
         "failed": "The description was not saved."
+      },
+      "notSo": {
+        "action": "This is not so",
+        "label": "This is not so: {relation}, {answer}",
+        "hint": "It stays in the document as ruled out.",
+        "done": "Ruled out"
       }
     },
     "find": {

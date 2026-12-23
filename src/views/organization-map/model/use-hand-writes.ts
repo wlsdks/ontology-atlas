@@ -1,19 +1,24 @@
 import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { fileAt, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
+import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
+import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
 import { replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { withOneRetry } from '@/shared/lib/organization/hand-write-failure';
 import {
   nativeOrganizationAddDocument,
   nativeOrganizationAddRelation,
+  nativeOrganizationRestore,
+  nativeOrganizationRuleOut,
   nativeOrganizationUndoHandWrite,
   type HandBasis,
   type HandReceipt,
+  type OrganizationRuling,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
+import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
 import type { OrganizationMapDocumentType } from '@/widgets/organization-map';
 
@@ -30,18 +35,32 @@ interface DescriptionReceipt {
   after: string;
 }
 
-/** A document taken away by hand: its text and the place it stood at, so Undo puts both back. */
+/** A document taken away by hand: its title, its text and the place it stood at, so Undo puts it back as it was. */
 interface RemovalReceipt {
   removed: string;
+  title: string;
   text: string;
   place: { slug: string; x: number; y: number } | null;
+}
+
+/** An answer ruled out by hand on the document `ruledOn`: the claims it marked, so Undo restores exactly those. */
+interface RulingReceipt {
+  ruledOn: string;
+  ruling: OrganizationRuling;
+}
+
+/** One answer a document gives: the link's slug, or the literal. */
+export interface AnswerRef {
+  slug: string;
+  says: string;
+  answer: string;
 }
 
 /** The last hand write of this session in a folder: memory only, never stored. */
 export interface LastHandWrite {
   /** The documents whose panels offer its Undo. */
   touched: ReadonlySet<string>;
-  receipt: HandReceipt | DescriptionReceipt | RemovalReceipt;
+  receipt: HandReceipt | DescriptionReceipt | RemovalReceipt | RulingReceipt;
 }
 
 const slugOfPath = (path: string) => path.replace(/\.md$/u, '');
@@ -50,13 +69,15 @@ const slugOfPath = (path: string) => path.replace(/\.md$/u, '');
 function receiptSlugs(receipt: LastHandWrite['receipt']): string[] {
   if ('slug' in receipt) return [receipt.slug];
   if ('removed' in receipt) return [receipt.removed];
+  if ('ruledOn' in receipt) return [receipt.ruledOn];
   return [...receipt.created, ...receipt.changed].map((file) => slugOfPath(file.path));
 }
 
 const outsideTheApp = (): HandRefusal => ({ sentence: 'general', field: 'general', code: null, taken: null });
 
 /**
- * The map's hand writes: a document, its description, a relation, a document's removal, and Undo of the last. Each write is marked as
+ * The map's hand writes: a document, its description, a relation, an answer ruled out, a document's
+ * removal, and Undo of the last. Each write is marked as
  * the app's own so the folder's change toasts stay quiet, re-reads the map, and offers Undo in a
  * toast; the last one stays undoable from its documents' panels, also after the map was left, until
  * another write replaces it. A refusal comes back in plain words for the form to show; the folder changing under a
@@ -69,46 +90,59 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
   const { handle } = useLocalVaultState('handle');
   const { createDoc, deleteDoc, markSelfWrite, refresh, unmarkSelfWrite, updateFrontmatter } = useLocalVaultActions();
   const lastKey = rootPath && `${rootPath}:organization-map-last-write`;
-  const [last, setLast] = useArrivalMemory<LastHandWrite | null>(lastKey, null);
+  const last = useLastWrite<LastHandWrite>(lastKey);
 
-  const undo = useCallback(async (receipt: LastHandWrite['receipt']) => {
-    if (!rootPath) return;
-    const marked = receiptSlugs(receipt);
+  /** Whether a refused Undo of `receipt` can never succeed: its file is no longer what the write left. */
+  const spent = useCallback(async (receipt: LastHandWrite['receipt'], error: unknown): Promise<boolean> => {
+    if ('removed' in receipt) return !(await isStillAsLeft(handle, `${receipt.removed}.md`, null));
+    if ('slug' in receipt) return !(await isStillAsLeft(handle, `${receipt.slug}.md`, receipt.after));
+    const { sentence } = readHandRefusal(error, { undo: true });
+    return sentence !== 'undoGeneral' && sentence !== 'fileChanged';
+  }, [handle]);
+
+  const undo = useCallback((receipt: LastHandWrite['receipt']) => undoOnce(receipt, async () => {
+    if (!rootPath || !lastKey) return false;
+    const marked = 'ruledOn' in receipt ? [] : receiptSlugs(receipt);
     for (const slug of marked) markSelfWrite(slug);
     const forget = () => {
-      if (lastKey && readArrivalMemory<LastHandWrite>(lastKey)?.receipt === receipt) setLast(null);
+      if (lastWriteKept<LastHandWrite>(lastKey)?.receipt === receipt) keepLastWrite(lastKey, null);
     };
     try {
       if ('removed' in receipt) {
         await createDoc(receipt.removed, receipt.text);
         if (receipt.place) holdPositions(rootPath, [...heldPositionsOf(rootPath).filter(({ slug }) => slug !== receipt.removed), receipt.place]);
+      } else if ('ruledOn' in receipt) {
+        const restored = await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRestore(rootPath, receipt.ruledOn, receipt.ruling)), receipt.ruledOn);
+        if (restored === 0) throw new Error('organization-hand-changed-since');
       } else if (!('slug' in receipt)) await nativeOrganizationUndoHandWrite(rootPath, receipt);
       else if (handle) await replaceFile(await fileAt(handle, `${receipt.slug}.md`), receipt.before, { text: receipt.after });
     } catch (error) {
-      // Refused, nothing was taken back: the marks go, or the ledger would swallow the next
-      // outside change to these files; and this receipt can no longer be undone, so its line goes.
+      // Refused, nothing was taken back: the marks go, or the ledger would swallow the next outside
+      // change to these files. The line goes only when no later try could succeed.
       for (const slug of marked) unmarkSelfWrite(slug);
-      forget();
+      const over = await spent(receipt, error);
+      if (over) forget();
       const refusal = readHandRefusal(error, { undo: true });
       const words = t(`map.hand.refusal.${refusal.sentence}`);
       toast.show(words, 'error', undefined, refusal.code ? { description: knownFailure(error) ?? t('map.hand.codeLabel', { code: refusal.code }) } : undefined);
-      return;
+      return over;
     }
     forget();
     await reread();
     toast.show(t('map.hand.undone'), 'success');
-  }, [createDoc, handle, knownFailure, lastKey, markSelfWrite, reread, rootPath, setLast, t, toast, unmarkSelfWrite]);
+    return true;
+  }), [createDoc, handle, knownFailure, lastKey, markSelfWrite, reread, rootPath, spent, t, toast, unmarkSelfWrite]);
 
   // Only the last hand write is undoable: a new one takes the earlier toast, and its Undo, away.
   const offeredRef = useRef<string | null>(null);
   const offerUndo = useCallback((message: string, write: LastHandWrite) => {
-    setLast(write);
+    if (lastKey) keepLastWrite(lastKey, write);
     const earlier = offeredRef.current;
     const id = toast.show(message, 'success', { label: t('undo'), onClick: () => void undo(write.receipt) });
     // A toast of the same words is the same toast, already showing the new Undo.
     if (earlier !== null && earlier !== id) toast.dismiss(earlier);
     offeredRef.current = id;
-  }, [setLast, t, toast, undo]);
+  }, [lastKey, t, toast, undo]);
 
   /** Writes a document of `type` titled `title`, held at `world`; its slug, or the refusal. */
   const addDocument = useCallback(async (type: OrganizationMapDocumentType, title: string, world: { x: number; y: number }): Promise<{ slug: string } | HandRefusal> => {
@@ -183,21 +217,53 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
     }
   }, [handle, knownFailure, offerUndo, refresh, reread, rootPath, t, toast, updateFrontmatter]);
 
-  /** Removes the document's file, only while it still is what is read here. Throws after saying why. */
-  const remove = useCallback(async (slug: string, title: string): Promise<void> => {
+  /** The document's file as it stands when its removal is asked about, so confirming removes only what stood then. */
+  const lookAt = useCallback((slug: string) => lookAtFile(handle, `${slug}.md`), [handle]);
+
+  /** Removes the document's file, only while it still holds `seen` (`lookAt`). Throws after saying why. */
+  const remove = useCallback(async (slug: string, title: string, seen: Promise<FileLook>): Promise<void> => {
     if (!rootPath || !handle) return;
     try {
-      const seen = await versionOf(await (await fileAt(handle, `${slug}.md`)).getFile());
-      if (!('text' in seen)) throw new Error(`${slug}.md is not UTF-8 text`);
+      const text = textLookedAt(await seen);
       const place = heldPositionsOf(rootPath).find((position) => position.slug === slug) ?? null;
-      await deleteDoc(slug, { expectedText: seen.text });
+      await deleteDoc(slug, { expectedText: withoutByteOrderMark(text) });
       await reread();
-      offerUndo(t('map.hand.remove.done', { title }), { touched: new Set(), receipt: { removed: slug, text: seen.text, place } });
+      offerUndo(t('map.hand.remove.done', { title }), { touched: new Set(), receipt: { removed: slug, title, text, place } });
     } catch (error) {
       toast.show(t('map.hand.remove.failed'), 'error', undefined, { description: knownFailure(error) ?? t('map.hand.mayHaveChanged') });
+      // The panel shows what stands now before the removal is confirmed again.
+      await reread();
       throw error;
     }
   }, [deleteDoc, handle, knownFailure, offerUndo, reread, rootPath, t, toast]);
 
-  return { addDocument, addRelation, describe, remove, undo, last };
+  // One ruling at a time: a second press while the first is being written changes nothing.
+  const rulingRef = useRef(false);
+  /** Says one answer is not so: it is ruled out and stays in its document. `true` once written; a refusal is said here. */
+  const ruleOut = useCallback(async ({ slug, says, answer }: AnswerRef): Promise<boolean> => {
+    if (!rootPath || rulingRef.current) return false;
+    rulingRef.current = true;
+    try {
+      const ruling = await withinAppWriteWindow(rootPath, () => withOneRetry(() => nativeOrganizationRuleOut(rootPath, { slug, says, answer, today: todayStamp() })), slug);
+      if (!ruling) return false;
+      await reread();
+      offerUndo(t('map.hand.notSo.done'), { touched: new Set([slug, answer]), receipt: { ruledOn: slug, ruling } });
+      return true;
+    } catch (error) {
+      await reread();
+      const failure = rulingFailure(error);
+      const reason = failure === 'failed' ? knownFailure(error) : undefined;
+      toast.show(t(`errors.${failure}`), 'error', undefined, reason ? { description: reason } : undefined);
+      return false;
+    } finally {
+      rulingRef.current = false;
+    }
+  }, [knownFailure, offerUndo, reread, rootPath, t, toast]);
+
+  /** Gives the last write's Undo up, so its line leaves the screen. */
+  const letGoOfLast = useCallback(() => {
+    if (lastKey) keepLastWrite(lastKey, null);
+  }, [lastKey]);
+
+  return { addDocument, addRelation, describe, letGoOfLast, lookAt, remove, ruleOut, undo, last };
 }

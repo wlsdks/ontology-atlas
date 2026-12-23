@@ -3,13 +3,20 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fileAt } from '@/entities/vault-session/model/local-vault/copy-into-sources';
+import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
+import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { openAppDisk } from '@/tests/helpers/app-disk';
+import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import enMessages from '../../../../messages/en.json';
 
 const native = vi.hoisted(() => ({
   nativeOrganizationAddDocument: vi.fn(),
   nativeOrganizationAddRelation: vi.fn(),
   nativeOrganizationUndoHandWrite: vi.fn(),
+  nativeOrganizationRuleOut: vi.fn(),
+  nativeOrganizationRestore: vi.fn(),
+  organizationErrorCode: (error: unknown) => (String(error).startsWith('organization-ruling-refused') ? 'organization-ruling-refused' : null),
 }));
 const shown = vi.hoisted(() => [] as Array<{ message: string; tone?: string; action?: { label: string; onClick: () => void }; metadata?: { description?: string } }>);
 const marked = vi.hoisted(() => [] as string[]);
@@ -28,7 +35,7 @@ vi.mock('@/shared/ui', () => ({
 // The ledger as the folder's change toasts read it: marked once, removed by an unmark.
 const vault = vi.hoisted(() => ({ handle: null as FileSystemDirectoryHandle | null, updateFrontmatter: vi.fn(), deleteDoc: vi.fn(), createDoc: vi.fn() }));
 vi.mock('@/entities/vault-session', async (original) => ({
-  fileAt: (await original<typeof import('@/entities/vault-session')>()).fileAt,
+  ...(({ fileAt, isStillAsLeft, lookAtFile, textLookedAt }) => ({ fileAt, isStillAsLeft, lookAtFile, textLookedAt }))(await original<typeof import('@/entities/vault-session')>()),
   useLocalVaultState: () => ({ handle: vault.handle }),
   useLocalVaultActions: () => ({
     refresh: async () => undefined,
@@ -49,13 +56,16 @@ const { heldPositionsOf, holdPositions } = await import('./use-organization-map-
 const wrapper = ({ children }: { children: ReactNode }) => (
   <IntlProvider locale="en" messages={enMessages} timeZone="UTC">{children}</IntlProvider>
 );
-const RECEIPT = {
+/** A new one for each test: an Undo runs once per receipt. */
+let RECEIPT: HandReceipt;
+const receipt = (): HandReceipt => ({
   created: [{ path: 'sources/notes/2026-12-05-1.md', version: 'v1' }],
   changed: [{ path: 'organization/roles/agent.md', version: 'v2', at: 10, written: 'x', replaced: '' }],
-};
+});
 const RELATION = { from: 'organization/roles/agent', says: 'reports_to', to: 'organization/roles/lead', basis: 'seen' as const, by: null, when: '2026-12-05', sentence: 'I saw her report to the lead.' };
 
 beforeEach(() => {
+  RECEIPT = receipt();
   shown.length = 0;
   marked.length = 0;
   dismissed.length = 0;
@@ -231,7 +241,7 @@ describe('a document removed by hand', () => {
     reread.mockImplementation(async () => {
       if (vault.createDoc.mock.calls.length === 0) holdPositions('/folder', []);
     });
-    await act(async () => view.result.current.remove(SLUG, 'Claims'));
+    await act(async () => view.result.current.remove(SLUG, 'Claims', view.result.current.lookAt(SLUG)));
     expect(vault.deleteDoc).toHaveBeenCalledWith(SLUG, { expectedText: TEXT });
     expect(shown.at(-1)).toMatchObject({ message: 'Claims removed', action: { label: 'Undo' } });
     await act(async () => shown.at(-1)!.action!.onClick());
@@ -245,8 +255,169 @@ describe('a document removed by hand', () => {
     vault.deleteDoc.mockRejectedValue(new Error('changed'));
     const { view } = hands();
     await act(async () => {
-      await expect(view.result.current.remove(SLUG, 'Claims')).rejects.toThrow('changed');
+      await expect(view.result.current.remove(SLUG, 'Claims', view.result.current.lookAt(SLUG))).rejects.toThrow('changed');
     });
     expect(shown).toEqual([expect.objectContaining({ tone: 'error', action: undefined })]);
+  });
+});
+
+describe('a removal on the real file', () => {
+  const SLUG = 'organization/units/claims';
+  const PATH = `${SLUG}.md`;
+  const TEXT = '---\ntype: unit\ntitle: Claims\nsummary: Claims\nclaims: []\n---\n';
+  /** The open folder's own deleteDoc and createDoc, as far as they decide what is kept. */
+  const openFolder = (text: string) => {
+    const disk = openAppDisk({ [PATH]: text });
+    vault.handle = disk.folder;
+    vault.deleteDoc.mockImplementation(async (_slug: string, { expectedText }: { expectedText: string }) => {
+      const file = await (await fileAt(disk.folder, PATH)).getFile();
+      if (await readStrictUtf8Text(file, PATH) !== expectedText) throw new Error('conflict');
+      disk.remove(PATH);
+    });
+    vault.createDoc.mockImplementation(async (_slug: string, restored: string) => {
+      if (disk.text(PATH) !== undefined) throw new Error('Document already exists');
+      disk.write(PATH, restored);
+    });
+    return disk;
+  };
+  const removeOnce = async (view: ReturnType<typeof hands>['view']) => {
+    await act(async () => view.result.current.remove(SLUG, 'Claims', view.result.current.lookAt(SLUG)));
+  };
+  const press = (times = 1) => act(async () => {
+    const { onClick } = shown.at(-1)!.action!;
+    for (let n = 0; n < times; n += 1) onClick();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  afterEach(() => {
+    vault.handle = null;
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps a document that changed while the question stood', async () => {
+    const disk = openFolder(TEXT);
+    const { view } = hands();
+    const seen = view.result.current.lookAt(SLUG);
+    await seen;
+    disk.write(PATH, `${TEXT}written by an agent`);
+    await act(async () => {
+      await expect(view.result.current.remove(SLUG, 'Claims', seen)).rejects.toThrow('conflict');
+    });
+    expect(disk.text(PATH)).toBe(`${TEXT}written by an agent`);
+  });
+
+  it('removes a file with a byte order mark, and Undo puts the mark back', async () => {
+    const disk = openFolder(`\uFEFF${TEXT}`);
+    const { view } = hands();
+    await removeOnce(view);
+    expect(disk.text(PATH)).toBeUndefined();
+    await press();
+    expect([...disk.bytes(PATH)!.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  });
+
+  it('keeps its Undo after leaving and through a failed try, until the file is back', async () => {
+    const disk = openFolder(TEXT);
+    const first = hands().view;
+    await removeOnce(first);
+    first.unmount();
+    const { view } = hands();
+    vault.createDoc.mockRejectedValueOnce(new Error('Too many open files'));
+    await act(async () => view.result.current.undo(view.result.current.last!.receipt));
+    expect(shown.at(-1)!.tone).toBe('error');
+    expect(view.result.current.last).not.toBeNull();
+    await act(async () => view.result.current.undo(view.result.current.last!.receipt));
+    expect(disk.text(PATH)).toBe(TEXT);
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('gives its Undo up once another file stands at the path', async () => {
+    const disk = openFolder(TEXT);
+    const { view } = hands();
+    await removeOnce(view);
+    disk.write(PATH, 'made by an agent');
+    await press();
+    expect(disk.text(PATH)).toBe('made by an agent');
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('is undone once, and said once, however often Undo is pressed', async () => {
+    openFolder(TEXT);
+    const { view } = hands();
+    await removeOnce(view);
+    await press(2);
+    expect(vault.createDoc).toHaveBeenCalledTimes(1);
+    expect(shown.map(({ message }) => message)).toEqual(['Claims removed', 'Undone']);
+  });
+});
+
+describe('the last hand write belongs to its folder and its receipt', () => {
+  it("ends the panel's line when Undo is pressed in a toast that outlived the screen", async () => {
+    native.nativeOrganizationAddRelation.mockResolvedValue({ note: 'sources/notes/2026-12-05-1.md', receipt: RECEIPT });
+    native.nativeOrganizationUndoHandWrite.mockResolvedValue(undefined);
+    const first = hands().view;
+    await act(async () => {
+      await first.result.current.addRelation(RELATION);
+    });
+    const { onClick } = shown.at(-1)!.action!;
+    first.unmount();
+    const { view } = hands();
+    await act(async () => onClick());
+    expect(shown.at(-1)!.message).toBe('Undone');
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('stays with the folder it was made in when another opens before it ends', async () => {
+    let finish: (value: object) => void = () => undefined;
+    native.nativeOrganizationAddDocument.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const view = renderHook(({ root }) => useHandWrites({ rootPath: root, reread: async () => undefined }), { wrapper, initialProps: { root: '/a' } });
+    let adding: Promise<unknown> = Promise.resolve();
+    act(() => { adding = view.result.current.addDocument('role', 'Lead', { x: 0, y: 0 }); });
+    view.rerender({ root: '/b' });
+    await act(async () => {
+      finish({ slug: 'organization/roles/lead', receipt: { created: [], changed: [] } });
+      await adding;
+    });
+    expect(view.result.current.last).toBeNull();
+    view.rerender({ root: '/a' });
+    expect(view.result.current.last).not.toBeNull();
+  });
+});
+
+describe('an answer that is not so', () => {
+  const ANSWER = { slug: 'organization/roles/agent', says: 'reports_to', answer: 'organization/roles/lead' };
+  const RULING = { claims: [2], on: '2026-12-23' };
+
+  it('is ruled out once for a double press, as the app own write of that document, and Undo restores exactly it', async () => {
+    let own: boolean[] = [];
+    native.nativeOrganizationRuleOut.mockImplementation(async () => {
+      own = [wroteInApp('/folder', Date.now(), ANSWER.slug), wroteInApp('/folder', Date.now(), 'organization/roles/other')];
+      return RULING;
+    });
+    native.nativeOrganizationRestore.mockResolvedValue(1);
+    const { reread, view } = hands();
+    await act(async () => {
+      await Promise.all([view.result.current.ruleOut(ANSWER), view.result.current.ruleOut(ANSWER)]);
+    });
+    expect(native.nativeOrganizationRuleOut).toHaveBeenCalledTimes(1);
+    expect(native.nativeOrganizationRuleOut).toHaveBeenCalledWith('/folder', { ...ANSWER, today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(own).toEqual([true, false]);
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(shown.at(-1)).toMatchObject({ message: 'Ruled out', action: { label: 'Undo' } });
+    expect([...view.result.current.last!.touched]).toEqual([ANSWER.slug, ANSWER.answer]);
+    const { onClick } = shown.at(-1)!.action!;
+    await act(async () => { onClick(); onClick(); });
+    expect(native.nativeOrganizationRestore.mock.calls).toEqual([['/folder', ANSWER.slug, RULING]]);
+    expect(shown.map(({ message }) => message)).toEqual(['Ruled out', 'Undone']);
+    expect(view.result.current.last).toBeNull();
+  });
+
+  it('says why when it no longer stands, reads again, and offers nothing to undo', async () => {
+    native.nativeOrganizationRuleOut.mockRejectedValue('organization-ruling-refused: x');
+    const { reread, view } = hands();
+    await act(async () => {
+      expect(await view.result.current.ruleOut(ANSWER)).toBe(false);
+    });
+    expect(shown).toEqual([expect.objectContaining({ message: 'That answer no longer stands. The folder was read again.', tone: 'error' })]);
+    expect(reread).toHaveBeenCalledTimes(1);
+    expect(view.result.current.last).toBeNull();
   });
 });

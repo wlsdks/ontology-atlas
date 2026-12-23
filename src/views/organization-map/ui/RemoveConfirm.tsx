@@ -35,7 +35,8 @@ export function RemoveConfirm({ title, path, namedBy, onRemove, onCancel }: {
         if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
-        onCancel();
+        // While the file is being removed the question stays, so a refusal is said here too.
+        if (!removing) onCancel();
       }}
       className="mx-4 mb-3 flex flex-col gap-2 rounded-chip border border-[color:var(--color-divider)] p-3"
     >

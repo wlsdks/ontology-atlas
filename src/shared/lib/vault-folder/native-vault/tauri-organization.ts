@@ -1102,6 +1102,16 @@ export async function nativeOrganizationRule(
   return invoke<OrganizationRuling>('organization_rule', { rootPath, ...ruling });
 }
 
+/** Says `answer` (a link's slug, or the literal) is not so: its claims stay in the file as ruled out. `null` outside the app. */
+export async function nativeOrganizationRuleOut(
+  rootPath: string,
+  ruling: { slug: string; says: string; answer: string; today: string },
+): Promise<OrganizationRuling | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return invoke<OrganizationRuling>('organization_rule_out', { rootPath, ...ruling });
+}
+
 /** Undoes one ruling: the `claims` it ruled out on `on`. Answers how many claims were restored. */
 export async function nativeOrganizationRestore(rootPath: string, slug: string, ruling: OrganizationRuling): Promise<number> {
   const invoke = getTauriInvoke();

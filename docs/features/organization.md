@@ -417,9 +417,11 @@ nearest each side as two buttons; the map keeps the two ends and those two at
 full ink. The card's close button or Escape (once no panel is open) ends the
 ways.
 
-### Making by hand
+### Making, changing and removing by hand
 
-Two forms on the map write by hand, through the commands below
+A person can change any document on the map here, whoever wrote it: a document an
+agent made carries the same Remove and the same marks as one made by hand. Two
+forms make something new, through the commands below
 (`organization-documents` `hand_write.rs`, `src-tauri/src/organization/hand.rs`);
 a third, on Measures, adds a measure's value the same way ("Adding a value
 by hand").
@@ -456,21 +458,41 @@ by hand").
   line appears, the starting node stays selected
   with the new answer in its panel's table, and a toast says so with Undo.
 - **Remove** (the bin beside the panel's close button) deletes the document's
-  file after a question in the panel, as the code map's Delete does. The
-  question names the documents whose claims name this one: those claims stay
-  and are then set aside as pointing at a document that does not exist. A
-  toast offers Undo, which puts the same text back where it stood. A file
-  changed since it was read is kept, and while an agent turn runs in the
-  folder the bin waits and says why. A relation made by hand has no Remove of
-  its own: Undo takes back the last one.
+  file after a question in the panel, as the code map's Delete does, for every
+  document, also one an agent wrote. The
+  question names the documents whose claims name this one, and every other
+  file of the folder that links to it, such as a deliverable citing it
+  (`[[slug]]` or `[[slug#says]]`): what they say then points at a document
+  that does not exist. A
+  toast offers Undo, which puts the same text back where it stood. Confirming
+  removes only what stood when the question opened: a file changed since is
+  kept, the map is read again, and confirming once more is about what stands
+  then. While an agent turn runs in the folder the bin waits and says why.
+- **This is not so** (the struck circle at the end of each standing answer and of
+  each line under Arrives here) says one relation or answer does not hold. It
+  asks under the line, saying that it stays in the document as ruled out, and
+  `organization_rule_out` then marks every standing claim that gives that
+  answer with today's `ruled_out`, in the document that says it, and with them
+  an older claim of the same answer that would otherwise stand again. Other
+  answers are left, so an older different answer may stand again. The line leaves the
+  map and Flow. An answer that no longer stands, or a file that changed while
+  it was written, is refused and nothing is written. Undo hands those claims
+  to `organization_restore`. Where nothing stands any more, the panel's row,
+  Not known yet and its copied checklist say Ruled out and the day instead of
+  Nobody has said. No agent and no MCP tool reaches this command, and the
+  write judge refuses an agent that adds or removes `ruled_out` itself.
 - **Undo** sits in the toast of the last hand write; a new hand write
   dismisses the earlier toast. The last hand write also stays undoable from
   the panels of the documents it touched (Your last change by hand · Undo)
   until another hand write replaces it or it is undone, also after the Map was
   left and opened again; receipts live in memory only, so closing the app
-  ends it. A refused Undo says why (the file changed since, or another
-  document links to the one it would remove) and that nothing was undone,
-  and removes the panel line.
+  ends it. A removed document has no panel, so its line stands on the map
+  itself, with a close button that gives the Undo up. A write belongs to the folder it was
+  made in, also when another opened before it ended. A press while an Undo
+  runs, or after it ended, does nothing. A refused Undo says why (the file changed since, or another
+  document links to the one it would remove) and that nothing was undone. The
+  line leaves only when no later try could succeed: another file stands at the
+  path, or the file is no longer what the write left.
 - **Refusals** read as sentences beside the field they are about, and the
   form keeps what was typed; a taken title names the document carrying it
   and offers Show it. The judge's refusal and any code the map does not know

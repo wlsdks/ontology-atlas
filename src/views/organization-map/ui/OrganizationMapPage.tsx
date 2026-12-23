@@ -3,7 +3,7 @@ import { PanelLeftOpen, PenLine, Plus } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useDataSourceMode, useLocalVaultState, useVaultSessionIdentityScope, type FileLook } from '@/entities/vault-session';
 import { useActiveTurn } from '@/features/work-run';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -41,6 +41,7 @@ import { MapKey, KEY_INSET_PX } from './MapKey';
 import { LIST_PANEL_INSET_PX, LIST_PANEL_WIDTH_PX, MapListPanel } from './MapListPanel';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFolderCrumb } from '@/shared/ui/layout/folder-crumb';
+import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { TitleBarDragStrip } from '@/shared/ui/layout/title-bar-drag-strip';
 
 type MapState = 'loading' | 'failed' | 'empty' | 'ready';
@@ -130,11 +131,11 @@ export function OrganizationMapPage() {
   }, [select, selectedSlug]);
 
   const turnRunning = useActiveTurn(useVaultSessionIdentityScope()) !== null;
-  const { addDocument, addRelation, describe, remove, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
+  const { addDocument, addRelation, describe, lookAt, letGoOfLast, remove, ruleOut, undo: undoHandWrite, last: lastHandWrite } = useHandWrites({ rootPath, reread: read.reread });
   const canWrite = rootPath !== null;
-  const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details) : []), [read.value, selectedSlug]);
-  const removeDocument = async (document: OrganizationMapDocument) => {
-    await remove(document.slug, document.title);
+  const namedBy = useMemo(() => (selectedSlug && read.value ? documentsNaming(selectedSlug, read.value.details, vault.manifest) : []), [read.value, selectedSlug, vault.manifest]);
+  const removeDocument = async (document: OrganizationMapDocument, seen: Promise<FileLook>) => {
+    await remove(document.slug, document.title, seen);
     controls.current?.focusDocument(null);
     select(null);
   };
@@ -403,6 +404,7 @@ export function OrganizationMapPage() {
     </Button>
   );
   // The last hand write stays undoable from the panel of a document it touched.
+  const removed = lastHandWrite && 'removed' in lastHandWrite.receipt ? lastHandWrite.receipt : null;
   const undoHere = lastHandWrite && selectedSlug && lastHandWrite.touched.has(selectedSlug) ? lastHandWrite.receipt : null;
 
   return (
@@ -468,7 +470,7 @@ export function OrganizationMapPage() {
             <div className="pointer-events-auto">{addButton('organization-map-add')}</div>
           </div>
           {unreadFiles(read.value.problems).length > 0 && !wayCard ? (
-            <div className="pointer-events-none absolute top-14 z-10 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
+            <div className={`pointer-events-none absolute z-10 flex ${removed ? 'top-24' : 'top-14'}`} style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
               <UnreadFilesNote problems={read.value.problems} className="pointer-events-auto max-w-[26rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2" />
             </div>
           ) : null}
@@ -555,7 +557,8 @@ export function OrganizationMapPage() {
               findingWay={way.pickingFrom === selectedDocument.slug}
               onDescribe={canWrite ? (text) => describe(selectedDocument.slug, selectedDocument.title, text) : undefined}
               writeBlocked={turnRunning ? t('turnRunning') : null}
-              removal={canWrite ? { namedBy, onRemove: () => removeDocument(selectedDocument) } : undefined}
+              removal={canWrite ? { namedBy, look: () => lookAt(selectedDocument.slug), onRemove: (seen) => removeDocument(selectedDocument, seen) } : undefined}
+              onRuleOut={canWrite ? ruleOut : undefined}
               handUndo={undoHere ? () => void undoHandWrite(undoHere) : null}
             />
           ) : null}
@@ -583,6 +586,20 @@ export function OrganizationMapPage() {
       {folderChip ? (
         <div data-testid="organization-map-folder-chip" className="pointer-events-auto absolute top-4 z-20" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX }}>
           {folderChip}
+        </div>
+      ) : null}
+      {/* A removed document has no panel to offer its Undo, so the stage does. */}
+      {removed && !wayCard && state !== 'loading' ? (
+        <div className="pointer-events-none absolute top-14 z-10 flex" style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}>
+          <LastHandWriteLine
+            label={t('map.hand.handLine')}
+            what={t('map.hand.remove.done', { title: removed.title })}
+            undoLabel={t('undo')}
+            closeLabel={t('close')}
+            onUndo={() => void undoHandWrite(removed)}
+            onLetGo={letGoOfLast}
+            className="pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-3 pr-1"
+          />
         </div>
       ) : null}
       {adding ? (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { OverviewAnswer, OverviewClaim, OverviewDocument, OverviewRelation } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import type { VaultManifest } from '@/entities/docs-vault';
 import type { OrganizationMapDocument, OrganizationMapLink } from '@/widgets/organization-map';
 
 import { connectionsOf, documentPanelModel, documentsNaming, readableQuote } from './document-panel';
@@ -90,7 +91,7 @@ describe('the map panel of one document', () => {
 
   it('shows a leaving line the overview does not name yet as a row of its own', () => {
     const model = documentPanelModel(null, connectionsOf(ENGINEER, [link(ENGINEER, 'reports_to', FINANCE_LEAD)], drawn));
-    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', neighbour: drawn.get(FINANCE_LEAD), basis: 'said' }], differs: false, earlier: 0 }]);
+    expect(model.rows).toEqual([{ says: 'reports_to', answers: [{ text: 'Finance lead', answer: FINANCE_LEAD, neighbour: drawn.get(FINANCE_LEAD), basis: 'said' }], differs: false, earlier: 0, ruledOut: null }]);
   });
 
   it('keeps the three newest of four sentences and counts the one more', () => {
@@ -129,6 +130,11 @@ it('names the documents a removal would leave pointing at nothing: those that an
     [LEDGER, { ...overview([relation('state', [answer('shared', [said])])]), slug: LEDGER }],
     [FINANCE_LEAD, { ...overview([]), slug: FINANCE_LEAD }],
   ]);
-  expect(documentsNaming(FINANCE_LEAD, details).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER]);
-  expect(documentsNaming(COMMITMENT, details)).toEqual([]);
+  expect(documentsNaming(FINANCE_LEAD, details, null).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER]);
+  expect(documentsNaming(COMMITMENT, details, null)).toEqual([]);
+  // A deliverable that cites it is named too, and a document that does both is counted once.
+  const weekly = { slug: 'deliverables/2026-11-25-weekly', title: 'Weekly' } as VaultManifest['docs'][number];
+  const folder = { docs: [weekly], backlinkSources: { [COMMITMENT]: [weekly.slug], [FINANCE_LEAD]: [weekly.slug, LEDGER] } };
+  expect(documentsNaming(COMMITMENT, details, folder)).toEqual([{ slug: weekly.slug, title: 'Weekly' }]);
+  expect(documentsNaming(FINANCE_LEAD, details, folder).map((document) => document.slug)).toEqual([COMMITMENT, LEDGER, weekly.slug]);
 });

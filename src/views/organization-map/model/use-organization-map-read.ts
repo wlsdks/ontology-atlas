@@ -113,7 +113,8 @@ export function useOrganizationMapRead(rootPath: string | null, folderStamp: unk
   const shown = read && read.rootPath === rootPath ? read : null;
   /** Reads now, as after the page's own write; settles once this read's answer is on screen. */
   const reread = useCallback(async () => {
-    if (rootPath) await readNow(rootPath);
+    // A write that ends after another folder opened must not replace that folder's read.
+    if (rootPath && readRootRef.current === rootPath) await readNow(rootPath);
   }, [readNow, rootPath]);
   return { value: shown?.value ?? null, failed: shown !== null && shown.value === null, retry: reread, reread };
 }

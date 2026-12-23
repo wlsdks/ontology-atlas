@@ -304,6 +304,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       return rows;
     };
     const differed = new Map<string, OrganizationOverviewJson["accountsDiffer"][number]>();
+    /** Per document, the lines its last ruled-out answer drew. */
+    const undrawn = new Map<string, MapLinkJson[]>();
     const internals = target.__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
     const later = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 40));
@@ -602,6 +604,24 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
         state.logged.push({ sources: args.sources as string[], writer: String(args.writer) });
         return later(null);
       }
+      if (command === "organization_rule_out") {
+        // The claims that give the answer are marked, and the map draws no line for them until they are restored.
+        const { slug, says, answer, today } = args as Record<string, string>;
+        const next = structuredClone(state.overview);
+        const document = next.documents.find((candidate) => candidate.slug === slug);
+        const given = (document ? numbered(document) : []).filter((row) => row.says === says && row.answer.standing && (row.answer.to ?? row.answer.answer) === answer);
+        if (given.length === 0) return refuse(`organization-ruling-refused: ${answer} is not a standing answer to ${says}`);
+        for (const row of given) {
+          row.claim.ruledOut = today;
+          row.answer.standing = false;
+          row.answer.retired = "ruledOut";
+        }
+        const drawn = (link: MapLinkJson) => link.from === slug && link.says === says && link.to === answer;
+        undrawn.set(slug, state.mapGraph.links.filter(drawn));
+        state.mapGraph = { ...state.mapGraph, links: state.mapGraph.links.filter((link) => !drawn(link)) };
+        state.overview = next;
+        return later({ claims: given.map((row) => row.index), on: today });
+      }
       if (command === "organization_rule") {
         const { slug, says, answer, today } = args as Record<string, string>;
         const next = structuredClone(state.overview);
@@ -629,6 +649,8 @@ export async function stubOrganizationBridge(page: Page, overview: OrganizationO
       if (command === "organization_restore") {
         const { slug, claims, on } = args as { slug: string; claims: number[]; on: string };
         state.restored.push({ slug, claims, on });
+        state.mapGraph = { ...state.mapGraph, links: [...state.mapGraph.links, ...(undrawn.get(slug) ?? [])] };
+        undrawn.delete(slug);
         const next = structuredClone(state.overview);
         const document = next.documents.find((candidate) => candidate.slug === slug);
         let restored = 0;
