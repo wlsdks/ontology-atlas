@@ -6,7 +6,8 @@ use std::path::Path;
 
 use folder_answers::evidence::{
     ChangedConcept, CodeSource, DatedNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion,
-    EvidenceReply, MovedCode, RecentConcept, StaleNote,
+    EvidenceReply, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileConcept, FileFit, MovedCode,
+    RecentConcept, StaleNote,
 };
 use ts_rs::{Config, TS};
 
@@ -29,6 +30,14 @@ fn generated_bindings() -> String {
         ),
         declaration::<EvidenceQuestion>(&config),
         declaration::<EvidenceReply>(&config),
+        declaration::<FileConcept>(&config),
+        declaration::<FileFit>(&config),
+        format!(
+            "/** The most files one `concepts-of` question may name. */\nexport const FILES_PER_QUESTION_MAX = {FILES_PER_QUESTION_MAX};\n"
+        ),
+        format!(
+            "/** The most bytes of UTF-8 a path in one may have. */\nexport const FILE_PATH_BYTES_MAX = {FILE_PATH_BYTES_MAX};\n"
+        ),
         declaration::<CodeSource>(&config),
         declaration::<ChangedConcept>(&config),
         declaration::<StaleNote>(&config),
