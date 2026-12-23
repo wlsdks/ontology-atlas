@@ -129,6 +129,20 @@ test.describe("organization read-the-sources turn", () => {
     expect((await bridgeState(page)).logged).toEqual([{ sources: [STANDUP], writer: expect.stringMatching(/^agent:/) }]);
   });
 
+  test("Stop on the card of a read left running reaches the agent", async ({ page }) => {
+    const before = structuredClone(FIXTURE_OVERVIEW);
+    before.sourcesUnread = [STANDUP];
+    const harness = await openWithAgent(page, before);
+    await page.getByTestId("organization-read-sources").click();
+    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
+    await page.getByTestId("app-nav-rail-item-flow").click();
+    await expect(page.getByTestId("organization")).toHaveCount(0);
+    const card = page.locator('[data-testid="work-run-card"][data-state="open"]');
+    await card.getByTestId("work-run-stop").click();
+    await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "session/cancel").length).toBe(1);
+    await expect(card).toHaveCount(0);
+  });
+
   test("a read cut off by picking another agent is read by that one, and the sentence follows it", async ({ page }) => {
     const before = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] };
     const harness = await openWithAgent(page, before, {}, undefined, { runtimeIds: ["claude-acp", "codex-acp"] });

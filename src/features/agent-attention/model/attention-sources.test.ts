@@ -19,7 +19,7 @@ afterEach(() => workRuns.reset());
 describe('observeHostedRuns over the real run store', () => {
   it('reads a turn waiting on a permission, then finished', () => {
     const id = workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: `${ROOT}:claude-acp`, runtimeId: 'claude-acp', agent: 'Claude Agent', door: 'compile', request: '', startedAt: 1_000,
+      folder: FOLDER, folderName: 'launch', owner: `${ROOT}:claude-acp`, runtimeId: 'claude-acp', agent: 'Claude Agent', door: 'compile', request: '', startedAt: 1_000, stop: null,
     });
     workRuns.observeTurnWork(id, asking, 1_500);
     expect(states()).toEqual([['waiting', 'Claude Agent', 'launch']]);
@@ -30,11 +30,11 @@ describe('observeHostedRuns over the real run store', () => {
 
   it('reads a failed turn as failed and a stopped one as quiet', () => {
     const failed = workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: 'a', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000,
+      folder: FOLDER, folderName: 'launch', owner: 'a', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000, stop: null,
     });
     workRuns.finishTurn(failed, { outcome: 'failed', events: [], vaultRoot: ROOT }, 2_000);
     const stopped = workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: 'b', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000,
+      folder: FOLDER, folderName: 'launch', owner: 'b', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000, stop: null,
     });
     workRuns.finishTurn(stopped, { outcome: 'cancelled', events: [], vaultRoot: ROOT }, 2_000);
     expect(states()).toEqual([['failed', 'Codex', 'launch'], ['quiet', 'Codex', 'launch']]);
@@ -59,7 +59,7 @@ describe('observeHostedRuns over the real run store', () => {
       told.push(...next.alerts.map((alert) => alert.moment));
     };
     const id = workRuns.beginTurn({
-      folder: FOLDER, folderName: 'launch', owner: 'a', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000,
+      folder: FOLDER, folderName: 'launch', owner: 'a', runtimeId: 'codex-acp', agent: 'Codex', door: 'settle', request: '', startedAt: 1_000, stop: null,
     });
     read(false);
     workRuns.observeTurnWork(id, asking, 1_500);
