@@ -13,6 +13,8 @@ import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { AgentSetupCard } from '../ui/AgentSetupCard';
 import { signInForTheApp, type RemovedSetup, type SetupError, type SetupPlan, type SetupProgressEvent, type SignInState } from './agent-setup';
 import { setRemoveError } from './remove-error';
+import { useSetupUnderWay } from './setup-under-way';
+import { forgetSheetRequest, requestSetupSheet } from './sheet-request';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
 /** The app's command channel, for what the card asks Rust when nothing stands in for it. */
@@ -275,6 +277,59 @@ describe('useAgentSetup', () => {
       'says it starts for %s', async (_, progress) => {
         expect((await found(progress)).step()).toBeNull();
       });
+  });
+
+  /** The dock takes the card with it when it shuts; the map beside it must still know, and hear the end. */
+  it('stays under way after the card has gone, through the install and through the sign-in', async () => {
+    const { deps } = fakeComputer(fromNothing);
+    let installed!: () => void;
+    let signedIn!: (worked: boolean) => void;
+    vi.mocked(deps.run).mockReturnValue(new Promise((resolve) => { installed = resolve; }));
+    vi.mocked(deps.signIn).mockReturnValue(new Promise((resolve) => { signedIn = resolve; }));
+    const changed = vi.fn();
+    const stopListening = onAcpRuntimesChanged(changed);
+    const map = renderHook(() => useSetupUnderWay('claude-gone'));
+    expect(map.result.current).toBeNull();
+
+    const installing = renderHook(() => useAgentSetup('claude-gone', { deps }));
+    await settle();
+    act(() => installing.result.current.install());
+    installing.unmount();
+    expect(map.result.current).toBe('installing');
+    installed();
+    await settle();
+    expect(map.result.current).toBeNull();
+    expect(changed).toHaveBeenLastCalledWith(null);
+
+    const signing = renderHook(() => useAgentSetup('claude-gone', { deps: { ...deps, plan: async () => signInOnly } }));
+    await settle();
+    act(() => signing.result.current.signIn());
+    signing.unmount();
+    expect(map.result.current).toBe('signingIn');
+    signedIn(true);
+    await settle();
+    expect(map.result.current).toBeNull();
+    expect(changed).toHaveBeenLastCalledWith('claude-gone');
+    stopListening();
+  });
+
+  it('is still under way when the page opened again and only the first press ended', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    let endFirst!: () => void;
+    vi.mocked(deps.signIn).mockReturnValueOnce(new Promise((_, reject) => { endFirst = () => reject(new Error('repair-failed:sign-in')); }));
+    let endSecond!: () => void;
+    vi.mocked(deps.signIn).mockReturnValueOnce(new Promise((_, reject) => { endSecond = () => reject(new Error('repair-failed:sign-in')); }));
+    const map = renderHook(() => useSetupUnderWay('claude-gone'));
+    const { result } = renderHook(() => useAgentSetup('claude-gone', { deps }));
+    await settle();
+    act(() => result.current.signIn());
+    act(() => result.current.signIn());
+    endFirst();
+    await settle();
+    expect(map.result.current).toBe('signingIn');
+    endSecond();
+    await settle();
+    expect(map.result.current).toBeNull();
   });
 
   describe('Try again', () => {
@@ -547,6 +602,54 @@ describe('AgentSetupCard, stopped', () => {
     await settle();
     expect(deps.run).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  describe('the sheet the map asked for', () => {
+    afterEach(forgetSheetRequest);
+    const showDock = (deps: AgentSetupDeps, opensOnRequest = true) =>
+      render(
+        <IntlProvider locale="en" messages={en}>
+          <AgentSetupCard runtimeId="claude-acp" opensOnRequest={opensOnRequest} deps={deps} />
+        </IntlProvider>,
+      );
+
+    it('opens once the card knows what to install, and once only', async () => {
+      const { deps } = fakeComputer(fromNothing);
+      requestSetupSheet('claude-acp');
+      const first = showDock(deps);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await settle();
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      first.unmount();
+      showDock(deps);
+      await settle();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it.each<[string, SetupPlan]>([
+      ['an install runs', { ...fromNothing, running: true }],
+      ['the last install failed', { ...fromNothing, lastFailure: { code: 'installFailed', detail: null } }],
+      ['only the sign-in is left', signInOnly],
+    ])('stays shut when %s, then and later', async (_, plan) => {
+      const { state, deps } = fakeComputer(plan);
+      vi.mocked(deps.run).mockReturnValue(new Promise(() => undefined));
+      requestSetupSheet('claude-acp');
+      const first = showDock(deps);
+      await settle();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      first.unmount();
+      state.plan = fromNothing;
+      showDock(deps);
+      await settle();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('is not for a card on another page', async () => {
+      requestSetupSheet('claude-acp');
+      showDock(fakeComputer(fromNothing).deps, false);
+      await settle();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   /** Rust keeps the reason until the next Install, so it is still in the plan after a Remove that did not finish. */

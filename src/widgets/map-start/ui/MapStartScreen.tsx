@@ -17,7 +17,10 @@ export type MapStartHolds = { kind: 'code' } | { kind: 'notes'; count: number } 
 export type MapStartStage =
   | { kind: 'checking' }
   | { kind: 'no-agent' }
+  /** The dock beside the map shows the setup. */
   | { kind: 'setting-up' }
+  /** The same with the dock shut. */
+  | { kind: 'under-way'; what: 'installing' | 'signingIn' }
   | { kind: 'ready'; agent: string }
   | { kind: 'connecting'; agent: string }
   | { kind: 'queued' }
@@ -134,16 +137,18 @@ function Column({ title, body, note, children }: { title: ReactNode; body: React
   </>;
 }
 
-function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreateByHand, onOpenDocuments, onOpenMcp, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
+function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onOpenConversation, onCreateByHand, onOpenDocuments, onOpenMcp, onUseAsOrganization, organizationBusy }: MapStartScreenProps) {
   const t = useTranslations('mapStart');
   const { state: copyState, copy } = useCopyFeedback();
   const checkingShown = useDelayedVisible(stage.kind === 'checking');
   const notes = holds.kind === 'notes';
   const title = holds.kind === 'notes' ? t('titleNotes', { count: holds.count }) : t('titleCode');
-  const noAgent = stage.kind === 'no-agent' || stage.kind === 'setting-up';
+  const noAgent = stage.kind === 'no-agent' || stage.kind === 'setting-up' || stage.kind === 'under-way';
   const agent = stage.kind === 'ready' || stage.kind === 'connecting' ? stage.agent : null;
   const body = stage.kind === 'setting-up'
     ? t('settingUp')
+    : stage.kind === 'under-way'
+    ? t(stage.what === 'installing' ? 'underWay.installing' : 'underWay.signIn')
     : noAgent
       ? t(notes ? 'noAgent.bodyNotes' : 'noAgent.bodyCode')
       : agent === null
@@ -175,6 +180,8 @@ function Offer({ holds, stage, mapPlace, prompt, onBuild, onSetUpAgent, onCreate
         </Button>
       ) : stage.kind === 'no-agent' ? (
         <Button size="lg" data-testid="map-start-set-up" onClick={onSetUpAgent}>{t('noAgent.action')}</Button>
+      ) : stage.kind === 'under-way' ? (
+        <Button size="lg" data-testid="map-start-show-setup" onClick={onOpenConversation}>{t('underWay.action')}</Button>
       ) : stage.kind === 'ready' ? (
         <Button size="lg" data-testid="map-start-build" onClick={onBuild}>{t('build')}</Button>
       ) : null}

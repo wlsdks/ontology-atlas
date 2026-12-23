@@ -7,6 +7,7 @@ import type { useTopologyAgentOrchestration } from "../../model/agent/use-topolo
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 import { useOrganizationOffer } from "../../model/use-organization-offer";
 
+import { forgetSheetRequest, requestSetupSheet, useSetupUnderWay } from "@/features/agent-setup";
 import { isBuildFromCodePrompt } from "@/features/first-run-starter";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tree-facts";
@@ -16,6 +17,8 @@ import { firstMapSource, mapsCode } from "@/shared/lib/vault-folder/project-vaul
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
 const NO_FOLDERS: readonly OutlineFolder[] = [];
+/** The agent the start page offers to set up. */
+const CLAUDE = "claude-acp";
 const NONE_READ: ReadonlySet<string> = new Set();
 
 /**
@@ -60,6 +63,14 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const organizationOffer = useOrganizationOffer(isCode ? null : contents?.shape ?? null, placeRoot);
   const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen } = orchestration;
 
+  const underWay = useSetupUnderWay(CLAUDE);
+  // Shutting the dock, or leaving, takes back a sheet it had not opened yet.
+  useEffect(() => (agentDockOpen ? forgetSheetRequest : undefined), [agentDockOpen]);
+  const setUpAgent = () => {
+    requestSetupSheet(CLAUDE);
+    openVaultAgent();
+  };
+
   const agent = agentChatUsesRuntime ? acpRuntime?.label ?? null : null;
   const isAsked = agentOpeningRequest !== null && isBuildFromCodePrompt(agentOpeningRequest.text);
   const stage: MapStartStage = run?.turn?.asking && agent !== null
@@ -72,7 +83,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
           ? { kind: "ended", stopped: run.ended === "stopped" }
           : agent !== null
             ? { kind: "ready", agent }
-            : acpRuntimesPending ? { kind: "checking" } : agentDockOpen ? { kind: "setting-up" } : { kind: "no-agent" };
+            : acpRuntimesPending ? { kind: "checking" } : agentDockOpen ? { kind: "setting-up" } : underWay ? { kind: "under-way", what: underWay } : { kind: "no-agent" };
 
   // The picture arrives once, whole; the words above it never wait for a disk.
   return (
@@ -86,7 +97,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       read={run?.read ?? NONE_READ}
       prompt={analyzePrompt}
       onBuild={sendAnalyzeToAgent}
-      onSetUpAgent={openVaultAgent}
+      onSetUpAgent={setUpAgent}
       onOpenConversation={openVaultAgent}
       onStop={run?.stop ?? null}
       onCreateByHand={onCreateByHand}

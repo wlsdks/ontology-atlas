@@ -35,6 +35,8 @@ describe('the Map before its first concept', () => {
   const STAGES: [MapStartStage, string[]][] = [
     [{ kind: 'no-agent' }, ['Set up Claude', 'Copy prompt for your agent', 'Build it yourself']],
     [{ kind: 'setting-up' }, ['Build it yourself']],
+    [{ kind: 'under-way', what: 'installing' }, ['Show the setup', 'Build it yourself']],
+    [{ kind: 'under-way', what: 'signingIn' }, ['Show the setup', 'Build it yourself']],
     [{ kind: 'ready', agent: 'Codex' }, ['Build the map', 'Build it yourself']],
     [{ kind: 'connecting', agent: 'Codex' }, ['Connecting to Codex…', 'Build it yourself']],
     [{ kind: 'drawing', startedAt: 0, reading: null, stopping: false }, ['Stop']],

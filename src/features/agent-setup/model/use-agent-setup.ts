@@ -25,6 +25,7 @@ import {
   type SignInState,
 } from './agent-setup';
 import { forgetRefusal, setRemoveError, useRemoveError } from './remove-error';
+import { whileUnderWay } from './setup-under-way';
 
 /** A plan read: the plan (null outside the app), or the failure the card words. */
 type PlanRead = { plan: SetupPlan | null; error: SetupError | null };
@@ -173,13 +174,15 @@ export function useAgentSetup(
     setPhase({ kind: 'waiting', attempt: mine });
     const gone = () => mine !== attempt.current || !live.current;
     const over = async (signedIn: boolean) => {
+      // The card went with its dock; the lists on other screens still have to hear.
+      if (signedIn && !live.current) announceAcpRuntimesChanged(runtimeId);
       if (gone()) return;
       const state = signedIn ? 'signedIn' : await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
       if (state === 'signedIn') becomeReady();
       // Another window's press took this one's place.
       else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
     };
-    void depsRef.current.signIn(runtimeId).then(over, () => over(false));
+    void whileUnderWay(runtimeId, 'signingIn', depsRef.current.signIn(runtimeId)).then(over, () => over(false));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
@@ -189,7 +192,7 @@ export function useAgentSetup(
       if (!joined) heard.current = null;
       setPhase({ kind: 'installing', progress: heard.current ?? progressOf(joined?.progress) });
       try {
-        await depsRef.current.run(runtimeId, shown);
+        await whileUnderWay(runtimeId, 'installing', depsRef.current.run(runtimeId, shown));
       } catch (raw) {
         if (!live.current) return;
         const error = setupErrorOf(raw);
@@ -204,7 +207,10 @@ export function useAgentSetup(
         }
         return;
       }
-      if (!live.current) return;
+      if (!live.current) {
+        announceAcpRuntimesChanged();
+        return;
+      }
       const read = await refresh();
       const next = read.plan;
       if (read.error || (next && installs(next))) setPhase(phaseOf(read));
@@ -221,6 +227,7 @@ export function useAgentSetup(
   /* Listens before it asks, so no step can pass between the answer and the first event heard. */
   useEffect(() => {
     live.current = true;
+    const mine = attempt.current;
     let left = false;
     let unlisten: (() => void) | null = null;
     const listening = depsRef.current.listen(runtimeId, (event) => {
@@ -233,7 +240,6 @@ export function useAgentSetup(
       else unlisten = stop;
     });
     const ask = async () => {
-      const mine = attempt.current;
       const first = await refresh();
       // A press made meanwhile is newer than this answer.
       if (left || mine !== attempt.current) return;

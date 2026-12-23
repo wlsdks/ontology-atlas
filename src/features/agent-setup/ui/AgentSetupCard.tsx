@@ -11,6 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { sizeLabel, type RemovedSetup, type SetupError, type SetupPlan } from '../model/agent-setup';
 import { useAgentSetup, type AgentSetupDeps, type SetupPhase, type SetupProgress } from '../model/use-agent-setup';
+import { forgetSheetRequest, useSheetRequested } from '../model/sheet-request';
 import { AgentRemoval } from './AgentRemoval';
 import { AgentSetupSheet } from './AgentSetupSheet';
 
@@ -31,6 +32,7 @@ export function AgentSetupCard({
   removed = null,
   onRemoved,
   onFacts,
+  opensOnRequest = false,
   deps,
   className,
 }: {
@@ -49,6 +51,8 @@ export function AgentSetupCard({
   onRemoved?: (removed: RemovedSetup | null) => void;
   /** The plan's facts, for what the page says beside this card. */
   onFacts?: (facts: SetupPlan['facts']) => void;
+  /** The map's own press for this setup opens the sheet here. */
+  opensOnRequest?: boolean;
   deps?: AgentSetupDeps;
   className?: string;
 }) {
@@ -62,6 +66,13 @@ export function AgentSetupCard({
   useEffect(() => {
     if (plan) onFacts?.(plan.facts);
   }, [plan, onFacts]);
+  const sheetRequested = useSheetRequested(runtimeId) && opensOnRequest;
+  const { openSheet } = setup;
+  useEffect(() => {
+    if (!sheetRequested || phase.kind === 'checking') return;
+    forgetSheetRequest();
+    if (phase.kind === 'offer') openSheet();
+  }, [sheetRequested, phase.kind, openSheet]);
   const removing = phase.kind === 'removing';
   /* Nothing to remove yet, or a sign-in under way that Remove would end. */
   const underWay = phase.kind === 'checking' || phase.kind === 'installing' || phase.kind === 'waiting';
