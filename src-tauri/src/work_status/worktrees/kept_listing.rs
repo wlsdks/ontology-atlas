@@ -24,8 +24,6 @@ pub(super) struct Listing {
     /// another repository.
     pub(super) pointers: Vec<(PathBuf, Option<SystemTime>)>,
     pub(super) read_at: Instant,
-    /// No part was late; a listing with an unknown part is asked for again.
-    pub(super) is_whole: bool,
     pub(super) read: RepositoryRead,
 }
 

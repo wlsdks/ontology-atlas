@@ -11,6 +11,8 @@ const env = vi.hoisted(() => ({
   /** The folder the page last asked to read. */
   root: undefined as string | null | undefined,
   stage: null as { goneProject: string | null; ungrantedRoot?: string } | null,
+  /** The page's one read has not ended in time. */
+  isLate: false,
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
@@ -44,7 +46,8 @@ vi.mock('../model/use-work-status', () => ({
   useWorkStatus: (root: string | null) => {
     env.root = root;
     // A read that ends on a stage, so no tab is drawn: the folder asked for is what counts here.
-    return { snapshot: root === null ? null : { status: 'git-missing', root }, failed: false, readAtMs: null };
+    if (env.isLate) return { snapshot: null, failure: 'late', readAtMs: 0 };
+    return { snapshot: root === null ? null : { status: 'git-missing', root }, failure: null, readAtMs: null };
   },
 }));
 vi.mock('./WorkshopPreviewStage', () => ({
@@ -61,7 +64,16 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, stage: null, isLate: false });
+  });
+
+  it('says a first read was late and offers to read again, not to choose the folder again', async () => {
+    env.isLate = true;
+    mount();
+    const stage = await screen.findByTestId('work-status-stage');
+    expect(stage).toHaveTextContent(en.workStatus.lateBody);
+    expect(screen.getByTestId('work-status-read-again')).toBeInTheDocument();
+    expect(screen.queryByTestId('work-status-choose')).toBeNull();
   });
 
   it('offers a folder and reads none in place of a connected one that is gone', async () => {

@@ -110,6 +110,8 @@ pub(super) struct RepositoryRead {
     pub(super) host: Option<String>,
     pub(super) base_branch: Option<String>,
     pub(super) rows: Vec<WorktreeRow>,
+    /// Git was late for no part of it.
+    pub(super) is_whole: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -210,7 +212,7 @@ pub(super) fn read_repository(
         listing
     } else {
         let listing = Arc::new(list_repository(chosen, budget)?);
-        if listing.is_whole {
+        if listing.read.is_whole {
             kept_listing::keep(Arc::clone(&listing));
         }
         listing
@@ -307,13 +309,13 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
         stamp,
         pointers,
         read_at,
-        is_whole,
         read: RepositoryRead {
             root,
             repository,
             host,
             base_branch,
             rows,
+            is_whole,
         },
     })
 }

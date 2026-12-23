@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { readActivityStamps, readWorktreeActivity, type WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import { DEADLINE_PASSED } from '@/shared/lib/atlas-client/call';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { LATE, LATE_AGAIN_MS, inTime } from '@/shared/lib/work-status/late-read';
 
 /** How often the visible screen stats each worktree's `HEAD`, `index` and reflog right after a read. */
 export const STAMP_INTERVAL_MS = 1000;
@@ -33,7 +33,7 @@ interface Visit {
   stamp: string | null;
   /**
    * When to read again though nothing changed and no agent runs there: on the beat after no answer
-   * (it failed, or Rust was busy with another), in a minute after Git ran out of time or left the files out.
+   * (it failed, or Rust was busy with another), in a minute after Git ran out of time or left a part out.
    */
   again: 'onBeat' | 'inAMinute' | null;
 }
@@ -43,6 +43,10 @@ interface Visit {
  * `git status` fail, so the room says its files were not read instead of reading forever.
  */
 export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null });
+
+/** Whether Git left a question unanswered: the files, or one about the commits beside a known base. */
+const missesPart = (read: WorktreeActivity, base: string | null) =>
+  read.uncommitted === null || (base !== null && [read.commits, read.behind, read.unpushed, read.committedCount].includes(null));
 
 type ActivityDue = 'changed' | 'beat';
 
@@ -136,7 +140,7 @@ export function useWorktreeActivity(
           const beatMs = beatFor(live.size);
           const dueOf = (candidate: string, visit: Visit) => {
             const onBeat = live.has(candidate) || visit.again === 'onBeat';
-            const dueEveryMs = visit.again === 'inAMinute' ? Math.max(beatMs, MINUTE_MS) : onBeat ? beatMs : null;
+            const dueEveryMs = visit.again === 'inAMinute' ? Math.max(beatMs, LATE_AGAIN_MS) : onBeat ? beatMs : null;
             return activityDue(visit, stamps?.[candidate], dueEveryMs, nowMs, changed.get(candidate) ?? null);
           };
           const key = nextToRead(order, visits, readsAtMs, dueOf, nowMs);
@@ -144,19 +148,21 @@ export function useWorktreeActivity(
           didRead = true;
           visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'onBeat' });
           readsAtMs = [...readsAtMs.filter(atMs => nowMs - atMs < MINUTE_MS), nowMs];
-          const read = await readWorktreeActivity(root, key, base).catch((code: unknown): WorktreeActivity => {
-            if (code === DEADLINE_PASSED) visits.set(key, { atMs: nowMs, stamp: stamps?.[key] ?? null, again: 'inAMinute' });
-            return ACTIVITY_NOT_READ;
-          });
+          const read = await inTime(readWorktreeActivity(root, key, base)).catch(() => ACTIVITY_NOT_READ);
           if (cancelled) return;
           if (read === null) continue;
           if (read !== ACTIVITY_NOT_READ) {
-            visits.set(key, { atMs: nowMs, stamp: read.stamp, again: read.uncommitted === null ? 'inAMinute' : null });
-            listsHeldAtMs = Date.now();
+            const endedAtMs = Date.now();
+            const isMissingPart = read === LATE || missesPart(read, base);
+            visits.set(key, { atMs: isMissingPart ? endedAtMs : nowMs, stamp: read === LATE ? stamps?.[key] ?? null : read.stamp, again: isMissingPart ? 'inAMinute' : null });
+            // A late read was an ask too: Rust renews its lists as it ends.
+            listsHeldAtMs = endedAtMs;
           }
           setState(current => {
-            const activity = new Map(current.root === root ? current.activity : []);
-            activity.set(key, read);
+            const held = current.root === root ? current.activity : EMPTY;
+            if (read === LATE && held.has(key)) return current;
+            const activity = new Map(held);
+            activity.set(key, read === LATE ? ACTIVITY_NOT_READ : read);
             return { root, activity };
           });
         }

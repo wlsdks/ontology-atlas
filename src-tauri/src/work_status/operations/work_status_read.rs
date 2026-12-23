@@ -47,6 +47,9 @@ pub struct WorkStatusSnapshot {
     /// Whether this system has a load source, told whether or not load is switched on.
     load_read: Reading,
     worktrees: Vec<WorktreeRow>,
+    /// `false` when Git was late for a part, which its rows leave unknown: the next ask reads that
+    /// part alone.
+    whole: bool,
 }
 
 impl WorkStatusSnapshot {
@@ -60,6 +63,7 @@ impl WorkStatusSnapshot {
             agent_processes_read: agent_processes::source_reading(),
             load_read: load::source_reading(),
             worktrees: vec![],
+            whole: true,
         }
     }
 }
@@ -100,6 +104,7 @@ impl Fetches<WorkStatusRead> for Running {
                 agent_processes_read: processes.reading(),
                 load_read: load::source_reading(),
                 worktrees: read.rows,
+                whole: read.is_whole,
             })
         };
         match read() {

@@ -119,6 +119,7 @@ fn unread(status: &str) -> Value {
         "agentProcessesRead": known_on(cfg!(any(target_os = "macos", target_os = "linux"))),
         "loadRead": known_on(cfg!(target_os = "macos")),
         "worktrees": [],
+        "whole": true,
     })
 }
 
@@ -130,6 +131,7 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     let read = ask(folder.path());
     assert_eq!(read["status"], "ready");
     assert_eq!(read["baseBranch"], "main");
+    assert_eq!(read["whole"], true);
     assert_eq!(read["worktrees"][0]["branch"], "main");
     assert_eq!(read["worktrees"][0]["acpPids"], json!([]));
 

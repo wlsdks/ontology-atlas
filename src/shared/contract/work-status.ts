@@ -626,7 +626,12 @@ agentProcessesRead: Reading,
 /**
  * Whether this system has a load source, told whether or not load is switched on.
  */
-loadRead: Reading, worktrees: Array<WorktreeRow>, };
+loadRead: Reading, worktrees: Array<WorktreeRow>,
+/**
+ * `false` when Git was late for a part, which its rows leave unknown: the next ask reads that
+ * part alone.
+ */
+whole: boolean, };
 
 export type WorkStatusStepTrailInput = { repositoryPath: AskedRepository,
 /**

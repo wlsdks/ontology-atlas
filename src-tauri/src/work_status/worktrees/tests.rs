@@ -17,8 +17,8 @@ use super::lock::{
 };
 use super::remote::host_and_slug;
 use super::{
-    Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
-    measure_heads, parse_porcelain, read_repository, standing_of,
+    Base, KnownHeads, Listing, RepositoryRead, Standing, WorktreeRow, ZeroAheadEvidence,
+    list_repository, measure_heads, parse_porcelain, read_repository, standing_of,
 };
 use crate::work_status::agent_processes::{
     AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
@@ -842,10 +842,9 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
 }
 
 #[cfg(unix)]
-fn read_within(repo: &Repo, limit: Duration) -> Vec<WorktreeRow> {
+fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
     read_repository(&repo.main, &[], &[], &Budget::of(limit))
         .expect("the rest of the board is answered in time")
-        .rows
 }
 
 /// The board without the head Git cannot read, and the next ask reads that one alone.
@@ -859,14 +858,18 @@ fn a_head_git_cannot_read_costs_its_own_row_and_the_next_read_asks_only_about_it
         repo.git(&path, &["rev-parse", "HEAD"])
     });
     let pipe = PlantedPipe::over(&repo.main, &stuck);
-    let rows = read_within(&repo, Duration::from_secs(3));
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(!read.is_whole);
+    let rows = read.rows;
     assert_eq!(row(&rows, "feat/stuck").standing, Standing::Unknown);
     assert_eq!(row(&rows, "feat/other").ahead, Some(1));
     assert!(row(&rows, "feat/other").last_commit_at.is_some());
 
     pipe.lift();
     let _answered_before = PlantedPipe::over(&repo.main, &other);
-    let rows = read_within(&repo, Duration::from_secs(3));
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
     assert_eq!(
         row(&rows, "feat/stuck").ahead,
         Some(1),
@@ -899,13 +902,13 @@ fn heads_git_cannot_read_go_last_in_the_next_read() {
         let found = rows.into_iter().find(|row| row.head.as_ref() == Some(last));
         found.expect("its row").ahead
     };
-    let behind_them = last_row(read_within(&repo, Duration::from_secs(2)));
+    let behind_them = last_row(read_within(&repo, Duration::from_secs(2)).rows);
     assert_eq!(
         behind_them, None,
         "every turn was held, or this proves nothing"
     );
     assert_eq!(
-        last_row(read_within(&repo, Duration::from_secs(2))),
+        last_row(read_within(&repo, Duration::from_secs(2)).rows),
         Some(1)
     );
 }
@@ -933,17 +936,21 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
     };
     let no_base = without("refs/heads/main").expect("the rows are answered");
     assert_eq!(no_base.base_branch, None);
+    assert!(!no_base.is_whole);
     assert_eq!(row(&no_base.rows, "feat/ahead").standing, Standing::Unknown);
     assert!(row(&no_base.rows, "feat/ahead").last_commit_at.is_some());
 
     let no_line = without("--first-parent").expect("the rows are answered");
+    assert!(!no_line.is_whole);
     assert_eq!(row(&no_line.rows, "feat/ahead").standing, Standing::Ahead);
     assert_eq!(row(&no_line.rows, "feat/fresh").standing, Standing::Unknown);
 
     assert_eq!(without("list").err(), Some(Halt::Late));
 
     let _counted_before = PlantedPipe::over(&repo.main, &head);
-    let rows = read_within(&repo, Duration::from_secs(3));
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
     assert_eq!(row(&rows, "feat/ahead").standing, Standing::Ahead);
     assert_eq!(row(&rows, "feat/fresh").standing, Standing::NoCommits);
 }

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { lateAfter } from '@/tests/helpers/late-read';
 import { WATCH_INTERVAL_MS, useWorkStatus } from './use-work-status';
 
 const bridge = vi.hoisted(() => ({
@@ -83,5 +84,46 @@ describe('useWorkStatus', () => {
       await vi.advanceTimersByTimeAsync(WATCH_INTERVAL_MS);
     });
     expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
+  const DEADLINE_MS = 30_000;
+  const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('keeps the board on screen through late reads and asks again a minute after each ended', async () => {
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    const shown = result.current;
+    bridge.readWorkStatusFingerprint.mockImplementation(async () => `moved-${Date.now()}`);
+    bridge.readWorkStatus.mockImplementation(lateAfter(DEADLINE_MS));
+    await settle(10 * 60_000);
+    expect(result.current).toBe(shown);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(8);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('says a first read was late, no other failure, and shows the board once one ends in time', async () => {
+    bridge.readWorkStatus.mockImplementationOnce(lateAfter(DEADLINE_MS));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await settle(DEADLINE_MS);
+    expect(result.current).toMatchObject({ snapshot: null, failure: 'late' });
+    await settle(65_000);
+    expect(result.current).toMatchObject({ snapshot: { root: '/repo' }, failure: null });
+  });
+
+  it('asks for the rest of a board with a late part within a minute, and no more once it is whole', async () => {
+    bridge.readWorkStatus.mockResolvedValueOnce({ status: 'ready', root: '/repo', whole: false, worktrees: [] });
+    renderHook(() => useWorkStatus('/repo'));
+    await settle(65_000);
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+    await settle(5 * 60_000);
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the board every minute while its digest cannot be taken, which hides every change', async () => {
+    bridge.readWorkStatusFingerprint.mockImplementation(lateAfter(5000));
+    renderHook(() => useWorkStatus('/repo'));
+    await settle(10 * 60_000);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeGreaterThanOrEqual(8);
+    expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(11);
   });
 });

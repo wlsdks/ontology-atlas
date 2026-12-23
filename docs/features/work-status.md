@@ -74,10 +74,12 @@ at once.
 ## What it reads
 
 Every read goes through the hardened Git runner in `src-tauri/src/git/runner.rs`
-(no hooks, no fsmonitor, no lazy fetch, no transport). A read that has not
-finished in 10 seconds is ended with the program it started. A fact it was
-reading shows as unknown; if it was one of the three reads that find the
-repository, the folder shows as not read. A cleanup plan that cannot read the
+(no hooks, no fsmonitor, no lazy fetch, no transport). Each part of a read has
+a share of its deadline and is ended there with the program it started. A fact
+it was reading shows as unknown, and the page asks for the rest within about a
+minute; what Git did answer is kept, so a slow repository gets further each time.
+Only when Git does not list the worktrees within 30 seconds is the repository not
+read: a board already shown stays, and a first read says it was late. A cleanup plan that cannot read the
 repository's branches or origin's refs lists nothing to remove. A read that
 stalls or panics holds no place against the worktree reads that follow:
 
@@ -510,6 +512,7 @@ took 1.6 s on this Mac. Spec:
 | No repository, or the open folder is in none and no code folder is connected | the preview stage with the Connect code folder offer; no toolbar |
 | Not a repository | the shared failure stage (`ReadFailedStage`): `workStatus.notRepository` naming the folder, `workStatus.notRepositoryBody`, and Choose another folder; only for a folder a person picked or connected |
 | Git refuses the repository (damaged, or owned by another user) | the shared failure stage: `workStatus.gitRefused` naming the repository, `workStatus.gitRefusedBody`, which names `git status`, and Read again |
+| A first read that Git did not finish in 30 seconds | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.lateBody`, and Read again; Atlas asks again a minute after each late read |
 | Git missing | `atlasGit.install.*` |
 | Unreadable or not granted | the shared failure stage: `workStatus.unreadable` naming the repository, `workStatus.unreadableBody`, and Choose another folder; no native error text |
 | Reading | the tabs and labels without a figure, rows without words, and **Listing file names** on the field |

@@ -10,6 +10,7 @@ import { useSessionListReadEnabled, useSessionNamesEnabled } from '@/shared/lib/
 import { readForYouRows, type ForYouVaultRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@/shared/lib/work-status/tauri-work-status';
+import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 
@@ -192,6 +193,7 @@ export function sessionReadOf(status: SessionListStatus): 'none' | 'failed' | 'p
     case 'notFound':
       return 'none';
     case 'timedOut':
+    case 'late':
     case 'failed':
     case 'unknownForm':
       return 'failed';
@@ -244,21 +246,15 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
 export function useSessionRows(rootPath: string | null): { read: SourceRead<ForYouSessionRow>; working: readonly string[] | null } {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
-  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isLate: boolean } | null>(null);
   useEffect(() => {
     if (!rootPath || !listOn) return undefined;
-    let current = true;
-    readWorkStatus(rootPath).then(
-      (answer) => {
-        if (current) setSnapshot({ rootPath, snapshot: answer });
-      },
-      () => {
-        if (current) setSnapshot({ rootPath, snapshot: null });
-      },
-    );
-    return () => {
-      current = false;
-    };
+    return readUntilInTime({
+      read: () => readWorkStatus(rootPath),
+      answered: (answer) => setSnapshot({ rootPath, snapshot: answer, isLate: false }),
+      late: () => setSnapshot({ rootPath, snapshot: null, isLate: true }),
+      failed: () => setSnapshot({ rootPath, snapshot: null, isLate: false }),
+    });
   }, [rootPath, listOn]);
   const held = snapshot && snapshot.rootPath === rootPath ? snapshot.snapshot : null;
   const repository = held?.status === 'ready' ? held.root : null;
@@ -266,8 +262,10 @@ export function useSessionRows(rootPath: string | null): { read: SourceRead<ForY
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
   const rows = useMemo(() => (worktrees ? sessionRowsOf(list.rows, worktrees, list.readAtMs) : []), [list.rows, list.readAtMs, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
-  const listRead = sessionReadOf(list.status);
+  // A late list leaves the sessions shown as they were.
+  const listRead = list.status === 'late' && list.readAtMs > 0 ? 'read' : sessionReadOf(list.status);
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
+  if (snapshot?.rootPath === rootPath && snapshot.isLate) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed' }, working: null };
