@@ -1,7 +1,8 @@
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
+import { showDocument } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentDetail } from '@/features/document-detail';
 import { recentVaultRowKey } from '@/features/vault-switch';
@@ -143,6 +144,8 @@ function DocsVaultContent({
   } = vault;
   const access = useDocAccess({ isLocalSourceLoaded, selectedSlug, vaultScope: src.recentKey });
   const { getDocContent, resolveImage, canEditCurrent, editResolver, editing, setEditing } = access;
+  const shownSlug = selectedDoc?.slug ?? null;
+  useEffect(() => (shownSlug === null ? undefined : showDocument(shownSlug)), [shownSlug]);
   const selectedDetail = useDocumentDetail(selectedDoc);
   const tabs = useDocTabs({ address, vault, src });
   const { openDocTabs } = tabs;
@@ -287,13 +290,12 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const paintedDoc = selectedDoc?.slug ?? null;
   const reportPaintedBody = useCallback((doc: string, body: { titled: boolean } | null) => {
     const titled = body?.titled ?? false;
     setPaintedBody((previous) => (previous?.doc === doc && previous.titled === titled ? previous : { doc, titled }));
   }, []);
   const titledBeforeBodyPaints = selectedDetail?.headings.some((heading) => heading.depth === 1);
-  const bodyTitled = paintedBody?.doc === paintedDoc ? paintedBody.titled : titledBeforeBodyPaints;
+  const bodyTitled = paintedBody?.doc === shownSlug ? paintedBody.titled : titledBeforeBodyPaints;
   const columnTitle = selectedDoc && !showDesktopWelcome && bodyTitled === false ? selectedDocDisplayTitle : null;
   // With nothing to list, find or order, only the way to a first document is drawn.
   const emptyFolder = localVault.status === 'loaded' && selectedDoc === null && scopedDocs.length === 0;

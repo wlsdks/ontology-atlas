@@ -1,9 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { docsVaultAddress } from '@/entities/docs-vault';
+import { docsVaultAddress, isDocumentShown } from '@/entities/docs-vault';
 import { useOntologyKindLabel } from '@/entities/ontology-class';
-import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
+import { wroteInApp, wroteInAppSince } from '@/shared/lib/edit-provenance/app-write-windows';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useToast } from '@/shared/ui/toast/toast';
 import {
@@ -11,6 +11,7 @@ import {
   planVaultDiffToasts,
   toVaultDiffNode,
   type VaultDiffActionCount,
+  type VaultDiffNode,
   type VaultDiffToast,
 } from '../../lib/diff-manifest';
 import { useLocalVaultActions, useLocalVaultState } from './local-vault-context';
@@ -28,7 +29,8 @@ const APP_BOOKKEEPING_SLUGS: ReadonlySet<string> = new Set(['wiki/_log', 'organi
  * reads as the person's own success; one that names a document opens it. The first load of each folder records a baseline only, so a switch
  * never reports the next folder's files as added. Kind is never invented:
  * when unknown, text uses the plain event and the digest counts it as other.
- * Deletions are not detected here; `delete_concept` raises its own toast.
+ * A deletion is told where it takes back what a standing notice says; any other is counted from
+ * the agents' `delete_concept` entries.
  */
 export function VaultDiffToaster() {
   const { status, manifest, handle, agentActivityLog } = useLocalVaultState('status', 'manifest', 'handle', 'agentActivityLog');
@@ -40,6 +42,8 @@ export function VaultDiffToaster() {
   const navigate = useNavigate({ from: '/$locale' });
   const prevMapRef = useRef<Map<string, number | null> | null>(null);
   const prevHandleRef = useRef<typeof handle>(null);
+  /** The last notice about each document, while the disk may still take back what it says. */
+  const standingRef = useRef(new Map<string, StandingNotice>());
   /** Only `delete_concept` entries inside the window since the previous diff belong to this burst; filled inside the effect because `Date.now()` during render is impure (`react-hooks/purity`). */
   const prevSeenAtRef = useRef<number | null>(null);
 
@@ -61,6 +65,7 @@ export function VaultDiffToaster() {
       prevMapRef.current = currentMap;
       prevHandleRef.current = handle;
       prevSeenAtRef.current = Date.now();
+      standingRef.current.clear();
       return;
     }
 
@@ -96,6 +101,33 @@ export function VaultDiffToaster() {
     const removed = countRecentDeletes(outsideEntries, prevSeenAtRef.current ?? 0);
     prevSeenAtRef.current = Date.now();
 
+    const standing = standingRef.current;
+    const withdraw = (slug: string) => {
+      const notice = standing.get(slug);
+      if (!notice) return;
+      toast.dismiss(notice.toastId);
+      standing.delete(slug);
+    };
+    const tell = (planned: VaultDiffToast) => {
+      const { node } = planned;
+      const offersOpen = node && planned.kind !== 'removed' && !isDocumentShown(node.slug);
+      if (node) withdraw(node.slug);
+      const toastId = toast.show(
+        formatVaultDiffToastMessage(planned, t, kindLabel),
+        'info',
+        offersOpen ? { label: t('open'), onClick: () => void navigate(docsVaultAddress({ slug: node.slug })) } : undefined,
+      );
+      if (node) standing.set(node.slug, { toastId, node, atMs: Date.now(), isRemoval: planned.kind === 'removed' });
+    };
+    for (const slug of added) withdraw(slug);
+    for (const [slug, notice] of [...standing]) {
+      if (notice.isRemoval || currentMap.has(slug)) continue;
+      withdraw(slug);
+      // Beside an addition it may have moved, an entry of the log says it below, and the app's own removal says itself.
+      const isTold = added.length > 0 || removed > 0 || (rootPath !== null && wroteInAppSince(rootPath, notice.atMs, slug));
+      if (!isTold) tell({ kind: 'removed', node: notice.node, variant: 'info' });
+    }
+
     if (externalAdded.length === 0 && externalModified.length === 0 && removed === 0) return;
 
     // Converting to a manifest row (kind plus display_*/title) lets the screen say "Capability · Payment authorization", not a folder path.
@@ -107,16 +139,18 @@ export function VaultDiffToaster() {
       modified: externalModified.map(toNode),
       removed,
     })) {
-      const { node } = planned;
-      toast.show(
-        formatVaultDiffToastMessage(planned, t, kindLabel),
-        'info',
-        node && { label: t('open'), onClick: () => void navigate(docsVaultAddress({ slug: node.slug })) },
-      );
+      tell(planned);
     }
   }, [status, manifest, handle, toast, t, kindLabel, locale, navigate, consumeSelfWrittenSlugs, consumeReportedConflicts, agentActivityLog]);
 
   return null;
+}
+
+interface StandingNotice {
+  toastId: string;
+  node: VaultDiffNode;
+  atMs: number;
+  isRemoval: boolean;
 }
 
 /** The activity log is appended right after a successful MCP write, so the tool name is the intent; unlike a slug diff it never misreads a rename as a deletion. */
@@ -144,12 +178,13 @@ function formatVaultDiffToastMessage(
 ): string {
   switch (planned.kind) {
     case 'added':
-    case 'edited': {
+    case 'edited':
+    case 'removed': {
       const node = planned.node;
       if (!node) return '';
       // The kind is stated only when it is known; otherwise it ends at "Added — name".
       return node.kind
-        ? t(planned.kind === 'added' ? 'addedKind' : 'editedKind', {
+        ? t(`${planned.kind}Kind`, {
             kind: kindLabel(node.kind),
             name: node.name,
           })

@@ -32,7 +32,8 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => navigate }));
 
 const toastMocks = vi.hoisted(() => ({
-  show: vi.fn(),
+  show: vi.fn((message: string) => `id of ${message}`),
+  dismiss: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({
@@ -41,7 +42,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
 }));
 
 vi.mock('@/shared/ui/toast/toast', () => ({
-  useToast: () => ({ show: toastMocks.show }),
+  useToast: () => ({ show: toastMocks.show, dismiss: toastMocks.dismiss }),
 }));
 
 // `VaultDiffToaster` assembles its text from `featuresMisc.vaultDiffToaster.*` (diff-manifest.ts
@@ -53,6 +54,8 @@ const KO_MESSAGES: Record<string, string> = {
   'vaultDiffToaster.addedKind': '밖에서 추가된 {kind}: {name}',
   'vaultDiffToaster.edited': '밖에서 바뀜: {name}',
   'vaultDiffToaster.editedKind': '밖에서 바뀐 {kind}: {name}',
+  'vaultDiffToaster.removed': '밖에서 삭제됨: {name}',
+  'vaultDiffToaster.removedKind': '밖에서 삭제된 {kind}: {name}',
   'vaultDiffToaster.outside': '밖에서 바뀜: {changes}',
   'vaultDiffToaster.open': '문서 열기',
   'vaultDiffToaster.digestAdded': '{breakdown} 추가',
@@ -81,6 +84,7 @@ vi.mock('use-intl', () => ({
   },
 }));
 
+import { showDocument } from '@/entities/docs-vault';
 import { openAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 
 import { VaultDiffToaster } from './VaultDiffToaster';
@@ -483,6 +487,74 @@ describe('VaultDiffToaster', () => {
     rerender(<VaultDiffToaster />);
     expect(toastMocks.show).toHaveBeenCalledTimes(2);
     expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀜: native-create', 'info', OPENS);
+  });
+
+  describe('a notice follows the disk', () => {
+    const handle = { rootPath: '/followed-folder' };
+    const seed = { slug: 'seed', mtime: 1 };
+    const pay = (mtime: number) => ({ slug: 'capabilities/pay', mtime, title: 'Pay', frontmatter: { kind: 'capability' } });
+    function follow(first: TestDoc[]) {
+      const hold = (docs: TestDoc[], entries: { at: string; tool: string }[] = []) => localVaultMocks.useLocalVault.mockReturnValue({
+        status: 'loaded', handle, manifest: manifestWith(docs), consumeSelfWrittenSlugs: () => new Set(),
+        agentActivityLog: { kind: 'read', entries },
+      });
+      hold(first);
+      const { rerender } = render(<VaultDiffToaster />);
+      return (docs: TestDoc[], entries?: { at: string; tool: string }[]) => {
+        hold(docs, entries);
+        rerender(<VaultDiffToaster />);
+      };
+    }
+
+    it('says a document added outside is gone again, and no longer offers to open it', () => {
+      const read = follow([seed]);
+      read([seed, pay(5)]);
+      expect(lastMessage()).toBe('밖에서 추가된 역량: Pay');
+      read([seed]);
+      expect(toastMocks.dismiss).toHaveBeenCalledWith('id of 밖에서 추가된 역량: Pay');
+      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 삭제된 역량: Pay', 'info', undefined);
+    });
+
+    it('says the same of a document changed outside', () => {
+      const read = follow([seed, pay(5)]);
+      read([seed, pay(9)]);
+      read([seed]);
+      expect(toastMocks.dismiss).toHaveBeenCalledWith('id of 밖에서 바뀐 역량: Pay');
+      expect(lastMessage()).toBe('밖에서 삭제된 역량: Pay');
+    });
+
+    it('withdraws the removal once the document is back', () => {
+      const read = follow([seed, pay(5)]);
+      read([seed, pay(9)]);
+      read([seed]);
+      read([seed, pay(12)]);
+      expect(toastMocks.dismiss).toHaveBeenLastCalledWith('id of 밖에서 삭제된 역량: Pay');
+      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 추가된 역량: Pay', 'info', OPENS);
+    });
+
+    it('only withdraws where the app removed it, or it may have moved', () => {
+      const read = follow([seed]);
+      read([seed, pay(5)]);
+      openAppWriteWindow('/followed-folder', 'capabilities/pay')();
+      read([seed]);
+      expect(toastMocks.dismiss).toHaveBeenCalledTimes(1);
+      expect(toastMocks.show).toHaveBeenCalledTimes(1);
+
+      const moved = follow([seed]);
+      moved([seed, { slug: 'a', mtime: 5 }]);
+      moved([seed, { slug: 'b', mtime: 5 }]);
+      expect(lastMessage()).toBe('밖에서 추가됨: b');
+    });
+
+    it('offers no opening of the document already on screen', () => {
+      const leave = showDocument('capabilities/pay');
+      const read = follow([seed, pay(5)]);
+      read([seed, pay(9)]);
+      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀐 역량: Pay', 'info', undefined);
+      leave();
+      read([seed, pay(12)]);
+      expect(toastMocks.show).toHaveBeenLastCalledWith('밖에서 바뀐 역량: Pay', 'info', OPENS);
+    });
   });
 
   describe('contract for the wording: kind plus a human name, not the slug', () => {

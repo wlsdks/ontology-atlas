@@ -6,6 +6,7 @@ import { verifyHandlePermission } from '@/entities/local-fs-handle';
 import { readStrictUtf8Text } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
+import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
   checkNoteText,
@@ -326,7 +327,9 @@ export function useVaultDocWrites(
       if (!resolved) throw new Error('Vault is not open');
       const { parent, fileName } = resolved;
       const version = await readSeen(slug, await parent.getFileHandle(fileName), seen);
-      await writingOver(slug, () => removeFile(parent, fileName, version));
+      const rootPath = live.handle ? getTauriVaultRootPath(live.handle) : undefined;
+      const remove = () => writingOver(slug, () => removeFile(parent, fileName, version));
+      await (rootPath ? withinAppWriteWindow(rootPath, remove, slug) : remove());
       await reloadIfOpen(live);
     },
     [openState, getParentAndName, reloadIfOpen, readSeen, writingOver],
