@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { LibraryWorkHarness } from "../library-work-harness";
+import { FIXTURE_FLOW, FIXTURE_OVERVIEW } from "./organization-bridge";
+import { openWithAgent } from "./organization-screen-harness";
+
+/**
+ * A question typed beside Organization, Measures, Flow or Deliverables ends while the person is
+ * elsewhere: its card says so and leads back to the screen it was asked on.
+ */
+
+const STANDUP = "sources/2026-11-25-standup.md";
+const QUESTION = "Who decides a refund above 500?";
+const ANSWER = "The claims team lead does.";
+const WORKS = (FIXTURE_FLOW as unknown as { processes: Array<{ slug: string; title: string }> }).processes
+  .filter(({ slug }) => !FIXTURE_OVERVIEW.documents.some((document) => document.slug === slug))
+  .map(({ slug, title }) => ({ ...FIXTURE_OVERVIEW.documents[0]!, slug, type: "work", title, relations: [] }));
+const OVERVIEW = { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP], documents: [...FIXTURE_OVERVIEW.documents, ...WORKS] };
+
+const chat = (page: Page) => page.getByTestId("organization-agent-dock").getByTestId("acp-chat-panel");
+const card = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
+const sent = async (page: Page, harness: LibraryWorkHarness, method: string) =>
+  (await harness.snapshot(page)).calls.filter((call) => call.method === method).length;
+
+async function go(page: Page, screen: string) {
+  await page.getByTestId(`app-nav-rail-item-${screen}`).click();
+  await expect(page).toHaveURL(new RegExp(`/en/${screen}/`));
+}
+
+async function ask(page: Page, harness: LibraryWorkHarness, question: string) {
+  const before = await sent(page, harness, "session/prompt");
+  await chat(page).getByRole("textbox").fill(question);
+  await page.getByTestId("acp-chat-send").click();
+  await expect.poll(() => sent(page, harness, "session/prompt")).toBe(before + 1);
+}
+
+/** Opens the screen's conversation the only way there is, its button, and lets that request end. */
+async function openConversation(page: Page, harness: LibraryWorkHarness, press: (page: Page) => Promise<void>) {
+  await press(page);
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await harness.answer(page, "Done.");
+  await expect(chat(page)).toHaveAttribute("data-acp-status", "ready");
+}
+
+const readSources = (page: Page) => page.getByTestId("organization-read-sources").click();
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 982 });
+});
+
+for (const [name, screen, elsewhere, press] of [
+  ["Organization", "organization", "flow", readSources],
+  ["Measures", "measures", "organization", (page: Page) => page.getByTestId("measures-find-more").click()],
+  ["Flow", "flow", "measures", (page: Page) => page.getByTestId("flow-find").click()],
+  ["Deliverables", "deliverables", "flow", async (page: Page) => {
+    await page.getByTestId("deliverables-write").first().click();
+    await page.getByTestId("deliverables-write-kind").first().click();
+  }],
+] as const) {
+  test(`a question typed beside ${name} has a card while the person is away, for its answer and for its Stop`, async ({ page }) => {
+    const harness = await openWithAgent(page, OVERVIEW);
+    if (screen !== "organization") await go(page, screen);
+    await openConversation(page, harness, press);
+
+    await ask(page, harness, QUESTION);
+    await expect(card(page)).toHaveCount(0);
+    await go(page, elsewhere);
+    await expect(card(page)).toContainText(QUESTION);
+    await harness.answer(page, ANSWER);
+    await expect(card(page).getByTestId("work-run-title")).toHaveText("The answer is ready");
+    await card(page).getByTestId("work-run-open-conversation").click();
+    await expect(page).toHaveURL(new RegExp(`/en/${screen}/`));
+    await expect(chat(page).getByText(ANSWER)).toBeInViewport();
+    await expect(card(page)).toHaveCount(0);
+
+    await ask(page, harness, "And who should know of it?");
+    await go(page, elsewhere);
+    await card(page).getByTestId("work-run-stop").click();
+    await expect.poll(() => sent(page, harness, "session/cancel"), { message: "Stop on the card reaches the agent" }).toBe(1);
+    await expect(card(page)).toHaveCount(0);
+  });
+}
+
+test("an empty screen says the sources are being read only while they are, not while a question runs", async ({ page }) => {
+  const harness = await openWithAgent(page, OVERVIEW, { flow: { ...FIXTURE_FLOW, processes: [], withoutSteps: [] } });
+  const reading = page.locator("[data-organization-reading]");
+  await readSources(page);
+  await expect.poll(() => sent(page, harness, "session/prompt"), { timeout: 30_000 }).toBe(1);
+  await go(page, "flow");
+  await expect(reading).toBeVisible();
+  await harness.answer(page, "Done.");
+  await expect(reading).toHaveCount(0);
+
+  await card(page).getByTestId("work-run-open-conversation").click();
+  await ask(page, harness, QUESTION);
+  await go(page, "flow");
+  await expect(card(page)).toContainText(QUESTION);
+  await expect(page.getByTestId("flow-none")).toBeVisible();
+  await expect(reading).toHaveCount(0);
+});
