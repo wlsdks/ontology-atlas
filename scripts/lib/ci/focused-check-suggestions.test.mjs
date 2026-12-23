@@ -1306,6 +1306,7 @@ describe('agent-file surface', () => {
       '.githooks/commit-msg',
       '.githooks/commit-msg-language.mjs',
       '.codex/hooks/block-secret-read.sh',
+      'scripts/lib/guards/git-verdict.mjs',
       '.gitignore',
     ]) {
       assert.ok(

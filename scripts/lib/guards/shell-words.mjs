@@ -9,6 +9,19 @@ export const QUOTED = '\0';
 /** In `live`: a `$` inside double quotes, which is replaced but not split into words. */
 export const QUOTED_DOLLAR = '"';
 
+export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+export const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
+
+/** The program a word starts: `/usr/bin/git` and `npm@10` by their plain names. */
+export const programName = (word) => word.split('/').at(-1).replace(/@.*$/, '').toLowerCase();
+
+/** The words of a command from its program on, without leading assignments and shell keywords. */
+export function fromProgram(words) {
+  let at = 0;
+  while (at < words.length && (ASSIGNMENT.test(words[at]) || /^(?:do|then|else|elif|if|while|until|!|\{|coproc)$/.test(words[at]))) at += 1;
+  return words.slice(at);
+}
+
 /** The text of a `$(...)` or `<(...)` that opens just before `from`, and where it ends; quotes and here-documents hide a bracket. */
 function enclosed(text, from) {
   let depth = 1;
@@ -39,8 +52,10 @@ function enclosed(text, from) {
  * long as its word and shows what the shell still acts on: the character itself where it stood
  * unquoted, else one of the two marks above. The commands inside `$(...)`, backticks and `<(...)`
  * follow as commands of their own; `substitutions` counts them on the command that holds them.
+ * `document` reads the text as the body of a here-document the shell still expands: only the commands
+ * inside its substitutions run.
  */
-export function simpleCommands(text) {
+export function simpleCommands(text, { document = false } = {}) {
   const commands = [];
   const inner = [];
   const fresh = (before) => ({ words: [], live: [], redirects: [], input: '', expandsInput: false, substitutions: 0, before, after: '' });
@@ -66,7 +81,7 @@ export function simpleCommands(text) {
   const endWord = () => {
     if (word === null) return;
     if (redirect?.startsWith('<<') && redirect !== '<<<') {
-      waiting.push({ end: word, dash: redirect === '<<-', command });
+      waiting.push({ end: word, dash: redirect === '<<-', expands: !quoted, command });
       if (!quoted) command.expandsInput = true;
     } else if (redirect) command.redirects.push({ operator: redirect, target: word, live });
     else {
@@ -108,6 +123,22 @@ export function simpleCommands(text) {
     }
     return false;
   };
+  const expandUntil = (end) => {
+    while (i < text.length && text[i] !== end) {
+      if (text[i] === '\\') {
+        // Inside double quotes a backslash stays unless it escapes one of these.
+        addQuoted(text[i + 1] === '\n' ? '' : /[$`"\\]/.test(text[i + 1] ?? '') ? text[i + 1] : text.slice(i, i + 2));
+        i += 2;
+      } else if (!expansion()) {
+        add(text[i], text[i] === '$' ? QUOTED_DOLLAR : QUOTED);
+        i += 1;
+      }
+    }
+  };
+  if (document) {
+    expandUntil(null);
+    return inner;
+  }
   while (i < text.length) {
     const char = text[i];
     if (char === '\\') {
@@ -127,16 +158,7 @@ export function simpleCommands(text) {
     } else if (char === '"') {
       addQuoted('');
       i += 1;
-      while (i < text.length && text[i] !== '"') {
-        if (text[i] === '\\') {
-          // Inside double quotes a backslash stays unless it escapes one of these.
-          addQuoted(text[i + 1] === '\n' ? '' : /[$`"\\]/.test(text[i + 1] ?? '') ? text[i + 1] : text.slice(i, i + 2));
-          i += 2;
-        } else if (!expansion()) {
-          add(text[i], text[i] === '$' ? QUOTED_DOLLAR : QUOTED);
-          i += 1;
-        }
-      }
+      expandUntil('"');
       i += 1;
     } else if (expansion()) {
       // Read above.
@@ -165,7 +187,8 @@ export function simpleCommands(text) {
       }
       endCommand(operator);
       if (operator !== '\n') continue;
-      for (const { end, dash, command: owner } of waiting.splice(0)) {
+      for (const { end, dash, expands, command: owner } of waiting.splice(0)) {
+        const from = owner.input.length;
         while (i < text.length) {
           const stop = text.indexOf('\n', i);
           const line = text.slice(i, stop === -1 ? undefined : stop);
@@ -173,6 +196,7 @@ export function simpleCommands(text) {
           if ((dash ? line.replace(/^\t+/, '') : line) === end) break;
           owner.input += `${line}\n`;
         }
+        if (expands) inner.push(...simpleCommands(owner.input.slice(from), { document: true }));
       }
     } else {
       add(char);

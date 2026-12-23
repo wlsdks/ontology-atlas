@@ -127,7 +127,7 @@ export const rules = [
       /^scripts\/docs\/check-doc-links\.(?:mjs|test\.mjs)$/,
       /^scripts\/docs\/(?:architecture-check|check-comment-refs|check-doc-meta|docs-move|new-doc|doc-history|improvements-index)\.(?:mjs|test\.mjs)$/,
       /^scripts\/lib\/docs\/(?:docs-surface|doc-links|doc-types)\.mjs$/,
-      /^scripts\/(?:lib\/)?research\/.+\.mjs$/,
+      /^scripts\/(?:(?:lib\/)?research|lib\/guards)\/.+\.mjs$/,
       /^scripts\/data\/research-sources\.json$/,
     ],
   },

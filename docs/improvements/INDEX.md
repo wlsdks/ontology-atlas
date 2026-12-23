@@ -157,6 +157,7 @@ What these files are and how to write one: [README.md](README.md).
 ## Reliability
 
 - [A commit made in a terminal shows on the map within three seconds](reliability/a-commit-made-elsewhere-shows-at-once.md): 2.1 and 3.0 seconds in two tries; it was up to 60 seconds before (2026-12-24)
+- [A guard reads an agent's command as the shell does](reliability/a-guard-reads-a-command-as-the-shell-does.md): 20 of 20 hidden spellings are refused; before it was none, and each guard starts in 45 ms, not 150 (2026-12-24)
 - [A change the system did not report is found within a minute](reliability/a-missed-change-is-still-found.md): not measured; changes missed by the folder watcher no longer stay hidden (2026-12-18)
 - [A password file is recognised by its Korean, Japanese or Chinese name too](reliability/a-password-file-is-known-in-the-readers-language.md): a file named with the Korean word for password is no longer offered as a source or read by an agent without asking (2026-12-24)
 - [An agent that stops reading can no longer freeze the app](reliability/a-silent-agent-cannot-stop-the-window.md): a frozen window became a message after at most 45 s (2026-12-15)

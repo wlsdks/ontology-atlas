@@ -53,14 +53,18 @@ implementation in `.claude/hooks/` that reads both hosts' payloads (Claude's
 `file_path` and `command`, Codex's `cmd` and `apply_patch` envelope); its
 `.codex/hooks/` file of the same name is a thin entry that unsets
 `CLAUDE_PROJECT_DIR` and runs it, so `.codex/hooks.json` and its trust stay
-unchanged. Exceptions: Codex-only `block-secret-read.sh` (Claude uses
+unchanged. The Git, landing and publish guards run one program,
+`scripts/lib/guards/judge-shell-call.mjs`: it reads a command into the words each
+program gets, as the source guard does, and refuses every call it cannot read.
+Exceptions: Codex-only `block-secret-read.sh` (Claude uses
 `permissions.deny`) and Claude-only `session-length.sh` (it reads Claude's
 transcript). One guard also judges by agent: Claude sends `agent_type` with
 every tool call, so `block-refused-source.sh` holds the web-researcher's shell to
 reading commands from the one settings entry; `reading-commands.mjs` names each
 program's options, and whatever it does not name is refused. A `hooks:` block in
 the agent file would need a separate trust and does not run under `claude -p`.
-`pnpm test:claude:hooks` runs every case through both entries.
+`pnpm test:claude:hooks` runs every case through the shared script and a
+refusal and a pass through each Codex entry.
 
 ## Skills and host adapters
 
