@@ -15,6 +15,12 @@ describe('reading the conversations of one folder from session/list', () => {
     ]);
   });
 
+  it('takes neither a parent, a subfolder nor a folder whose name starts the same for this folder', () => {
+    const from = (cwd: string) => ({ sessionId: cwd, cwd });
+    const result = { sessions: ['/home/vault', '/home/vault-2', '/home/vault/docs', '/home'].map(from) };
+    expect(readSessionSummaries(result, '/home/vault').map((session) => session.sessionId)).toEqual(['/home/vault']);
+  });
+
   it('drops a row with no id or no folder instead of guessing it belongs here', () => {
     const result = { sessions: [{ cwd: '/vault' }, { sessionId: 'x' }, { sessionId: 'y', cwd: '/vault' }] };
     expect(readSessionSummaries(result, '/vault').map((session) => session.sessionId)).toEqual(['y']);
