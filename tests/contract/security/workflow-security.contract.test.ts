@@ -1354,12 +1354,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     const checks = all.find((w) => w.name === "checks.yml")!.source;
     expect(checks).toMatch(/^permissions:\n  contents: read\n/m);
     const permissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, "plan"))?.[1] ?? "";
-    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual([
-      "actions: read",
-      "checks: read",
-      "contents: read",
-      "pull-requests: read",
-    ]);
+    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual(["actions: read", "contents: read"]);
     // Besides the plan, only a lane that waits for a program another job builds reads the run, and only that.
     const widened = [...checks.matchAll(/^  ([A-Za-z0-9_-]+):\n(?:    .*\n)*?    permissions:\n/gm)].map((match) => match[1]);
     expect(widened.sort(), "a job other than the plan and the waiting lanes widens the token").toEqual(["gates", "mcp", "perf", "plan", "unit"]);
