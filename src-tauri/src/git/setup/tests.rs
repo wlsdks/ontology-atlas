@@ -45,7 +45,7 @@ fn tells_the_page(folder: &Path) -> bool {
     let status = git_status(folder.to_string_lossy().into_owned()).unwrap();
     let status = serde_json::to_value(status).unwrap();
     assert_eq!(status["initialized"], false);
-    status["holdsGitData"].as_bool().unwrap()
+    status["holdsGitData"] == true
 }
 
 #[test]

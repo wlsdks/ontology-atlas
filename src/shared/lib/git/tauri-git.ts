@@ -59,7 +59,7 @@ export interface GitChangeEntry {
 /** Rust `GitStatusResult`. */
 export interface GitStatusResult {
   initialized: boolean;
-  /** The folder is a bare repository, a `.git` folder or inside one: no repository is offered there. */
+  /** The folder is a bare repository, a `.git` folder or inside one: no repository is offered there. Absent otherwise. */
   holdsGitData?: boolean;
   repoRoot: string | null;
   branch: string | null;

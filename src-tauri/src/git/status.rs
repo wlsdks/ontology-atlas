@@ -26,7 +26,8 @@ mod tests;
 pub struct GitStatusResult {
     initialized: bool,
     /// Not in a repository's work tree because the folder is Git's own (`repo::holds_git_data`): the
-    /// page then offers another folder, and no new repository.
+    /// page then offers another folder, and no new repository. Sent only when it is so.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
     holds_git_data: bool,
     repo_root: Option<String>,
     pub(super) branch: Option<String>,
