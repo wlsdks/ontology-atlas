@@ -90,8 +90,11 @@ Codex sits beside Claude on the card.
 1. When the dock or Agents opens with no chat agent ready, Atlas runs its existing detection
    without a press and shows one card: **Claude can answer here**, three facts (program, Node.js,
    sign-in) found or not, the account line, and **Set up Claude**.
-2. When Claude Code is already here and signed in in the terminal, there is no card: the app
-   links that login as today, and the chat opens.
+2. When Claude Code is already here and signed in in the terminal, there is no card, and the chat
+   opens with no press. Opening a screen copies and changes nothing itself; it asks `claude` whether
+   it is signed in, and `claude` may refresh its own files when asked. Starting the chat copies the
+   login into the app's folder. A sign-in of the whole computer (a Console profile, an organization's
+   managed settings) counts as well and needs no copy. Claude's page says which one is used.
 3. When they press **Set up Claude**, one consent sheet lists only the missing steps, in order:
    Node.js (version, source, size, fingerprint check), Claude Code (pinned version, npm), the
    connector, then sign-in. It also gives what leaves and where it lands, with **Show the exact
@@ -130,7 +133,7 @@ Every website cell: "Out of scope — the website runs no agent" (its account li
 | Claude Code missing, Node found | card, one fact missing · **Set up Claude** (sheet lists 2 steps) |
 | Signed out | card, facts found, sign-in `missing` · **Sign in to Claude** |
 | Installing | `agentSetup.progress.*`, step n of m, MB · **Stop** (removes what this run added) |
-| Waiting for browser sign-in | `agentSetup.signIn.waiting` · **Open the sign-in page again** |
+| Waiting for browser sign-in | `agentSetup.signIn.waiting` · **Open the sign-in page again**, and a small **Cancel sign-in** |
 | Sign-in not finished (closed, 10 min) | `agentSetup.signIn.notFinished` · **Sign in to Claude** |
 | Fingerprint mismatch | `agentSetup.error.hashMismatch` · **Try again** |
 | Download stopped / offline | `agentSetup.error.network` or `.offline` · **Try again** |
@@ -139,42 +142,22 @@ Every website cell: "Out of scope — the website runs no agent" (its account li
 | Account without Claude Code | `agentSetup.error.noAccess` · **Open claude.ai** (external, ↗) |
 | Unsupported computer | `agentSetup.error.unsupported` · **Other ways** |
 | Codex, probe not passed | `agentSetup.codex.terminal` · none in the app |
-| Remove | `agentSetup.remove.body` · **Remove what Atlas installed** (existing `reset_connection`) |
+| Remove, whenever the app holds something it would delete | one of `agentSetup.remove.held*` · **Remove…**, which asks first |
+| Remove runs, over 2 s, on a Mac | `agentSetup.remove.waitingKeychain` · none |
+| Removed | `agentSetup.remove.done`, with `.doneNode` or `.doneOwn` · none |
+| Remove refused, a chat works, starts or waits for the person | `agentSetup.remove.busy` with its folder · **Remove…** |
+| Remove refused, an agent is being installed | `agentSetup.remove.installing` with its name · **Remove…** |
+| Remove stopped part-way | `agentSetup.remove.failed*`, one per place it stopped, Rust's words under Details · **Remove…** |
 
 ## Copy
 
-Namespace `agentSetup`, written with the build (Korean in the planner's scratch). The registry's
-English line moves under Details; the list counts only programs found.
+Namespace `agentSetup`; `messages/en/agentSetup.json` holds the words. The registry's English line
+moves under Details; the list counts only programs found. Not built yet:
 
 | Key | English |
 |---|---|
-| `card.title` | Claude can answer here |
-| `card.factFound` / `.factMissing`; things `.program` `.runtime` `.signIn` | {thing}: on this computer / {thing}: not yet; Claude Code / Node.js, which Claude Code runs on / Sign-in |
-| `card.account` | You need a Claude Pro, Max, Ultra, Team, Enterprise or Console account. The free plan does not include Claude Code. |
-| `card.setUp` | Set up Claude |
-| `sheet.title` | Set up Claude in Atlas |
-| `sheet.lede` | Atlas installs these into its own folder. Your system and your terminal are not changed, and removing Atlas removes them. |
-| `sheet.stepNode` | Download Node.js {version} from nodejs.org ({size}) and check that it matches the published file |
-| `sheet.stepCli` | Install Claude Code {version} from the npm registry |
-| `sheet.stepConnector` | Download the connector that lets Claude Code answer in Atlas ({size}) |
-| `sheet.stepSignIn` | Then sign in to Claude in your browser |
-| `sheet.leaves` | Sends only download requests to nodejs.org and the npm registry. Nothing from your folders. |
-| `sheet.commands` | Show the exact commands |
-| `sheet.install` / `sheet.cancel` · `card.other` | Install / Cancel · Other ways to answer |
-| `progress.step` | Step {n} of {total}: {step} · {done} of {all} MB |
-| `checking` | Looking for Claude on this computer… |
-| `signIn.action` / `signIn.again` | Sign in to Claude / Open the sign-in page again |
-| `signIn.waiting` | Finish signing in in your browser. This moves on by itself when you are done. |
-| `signIn.notFinished` | Sign-in did not finish. Claude is installed; sign in when you are ready. |
-| `error.hashMismatch` | The Node.js download did not match the published file, so Atlas deleted it. Nothing was installed. Try again. |
-| `error.network` | The download stopped when the connection dropped. Nothing was installed. Try again when you are online. |
-| `error.offline` | This computer is offline. Setting up Claude downloads about {size}. Try again when you are online. |
-| `error.disk` | Setting up needs {size}, and {free} is free on this disk. Free some space, then try again. |
-| `error.installFailed` | Claude Code did not install: {reason}. Atlas removed what it had added. Try again. |
-| `error.noAccess` | This Claude account does not include Claude Code. It needs a Pro, Max, Ultra, Team, Enterprise or Console account; change the plan on claude.ai, then sign in again. |
-| `error.unsupported` | Atlas cannot set up Claude on this kind of computer yet. Other ways to answer still work. |
+| `error.noAccess` | This Claude account does not include Claude Code. It needs a Pro, Max, Ultra, Team or Enterprise account; change the plan on claude.ai, then sign in again. |
 | `codex.terminal` | Codex signs in from the terminal for now. Sign in there once, and Atlas uses that sign-in. |
-| `remove.action` · `remove.body` | Remove what Atlas installed · Deletes the Node.js, Claude Code and sign-in Atlas set up. A Claude Code you installed yourself is not touched. |
 
 ## Edge cases
 
@@ -216,7 +199,9 @@ English line moves under Details; the list counts only programs found.
    chat opens within 5 s with no press. Checked by a Vitest with a faked status probe, and the walk.
 5. **Given** a tampered Node archive or a dropped connection, **then** the matching error shows,
    nothing remains in the app's install folders, and Try again succeeds after the fix. Remove
-   deletes the app's folders and leaves a terminal `claude` unchanged. Checked by Rust tests, walk.
+   deletes the app's programs and sign-in, keeps past chats and a Node.js another agent runs on,
+   and leaves a terminal `claude` unchanged; what it could not delete it says. Checked by Rust
+   tests, walk.
 6. **Given** Agents on a Mac without the Claude program, **then** no count claims a program the
    detail says is missing, and no English registry text shows in Korean. Checked by a Vitest.
 7. **Ten seconds:** a person new to the card, looking for ten seconds on the installed app, can say
@@ -260,3 +245,27 @@ record. To reverse, put the guide link back as the main action.
   folder and keeps the connection tool's npx cache and any other package in the
   app's npm prefix. `error.noAccess` waits for Risk 2's probe, since the failure
   it names is not yet known.
+- 2026-12-23: Remove and Reconnect keep past chats (they deleted them), delete the
+  sign-in first, and stop there when it may still be stored; the reason stays on
+  screen. Remove is refused while a chat works, starts or waits, ends idle chats and
+  a waiting sign-in itself, keeps a Node.js another agent runs on, and is offered for
+  a copied sign-in too. Opening a screen no longer copies the terminal's login; a
+  chat start does, except while a sign-in runs, and after a sign-in press only the
+  app's folder is asked. The Copy table drops Console and says what deleting the app
+  leaves, where the connector goes and that signing in reaches Anthropic.
+- 2026-12-23: a sign-in of the whole computer counts as signed in. Remove became one
+  row with a question before it, names what it takes, waits up to two minutes for a
+  keychain password and says so, and says afterwards what stayed. It and Reconnect
+  share one step that holds installs, chats and the sign-in while they delete, and
+  one list of failures. A sign-in that waits can be cancelled, is found again by a
+  card that comes back, and is replaced by a new press. The Copy table gave way to
+  the messages file, which had already moved on from it.
+- 2026-12-23: one press on the map's start page opens the question; the page says
+  what runs while the chat panel is shut, and sends a person who answers with a key
+  or a local model to Agent setup, which has the card. A card that comes back shows
+  the step the install is at. A sign-in counts from its press, so Cancel, Remove and
+  a quit end it before the browser opens; the chat's error card has the same Cancel,
+  since a sign-in given up in the browser would hold up every chat for ten minutes. No
+  answer from `claude` is no longer read as signed out. A folder moved forward for
+  its Node.js never brings an older `claude` along. Remove names only what Atlas
+  holds.

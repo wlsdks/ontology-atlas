@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
@@ -6,6 +6,11 @@ import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react'
 import { Chip, IconButton } from '@/shared/ui/controls/controls';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { beganDeleting, clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
+import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { FailureDetails } from '@/shared/ui/status/failure-details';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
 import {
   type AcpCheck,
@@ -20,11 +25,21 @@ import {
   nodeInstallPlan,
   repairAgentCheck,
   resetAgentConnection,
+  stopSignIn,
 } from '../model/acp-doctor';
 
 /** Unknown is never drawn as ok, and a fix shows the re-measured value rather than a claim. An all-clear folds to one line; only blocked checks unfold. */
 /** An id absent here has no copy, and asking for it would print the key. */
 const NEXT_STEP = new Set(['cli', 'launcher', 'login', 'gate']);
+
+/** How a browser sign-in ended. A cancel is the person's own answer, so nothing calls it a failure. */
+export type SignInEnd = 'signedIn' | 'cancelled' | 'notFinished';
+
+/** What an install pressed here rejected with, whole: the program's own words, for Details only. */
+interface InstallFailure {
+  code: 'install';
+  detail: string;
+}
 
 /** The button sits in the row and the results go full width beneath it. */
 export function useAgentDoctor(
@@ -32,12 +47,20 @@ export function useAgentDoctor(
   /** Without it the badge above and the diagnosis below would disagree. */
   onChanged?: () => void,
   /** Check and Reconnect as named icon buttons, for a row whose lane has no room for their words. */
-  { iconOnly = false }: { iconOnly?: boolean } = {},
+  { iconOnly = false, pressSignIn, onChecked }: {
+    iconOnly?: boolean;
+    /** The press the Sign in of the check makes, where a card beside it follows the sign-in to its end; null leaves it to the check. */
+    pressSignIn?: RefObject<(() => void) | null>;
+    /** What a check the person asked for found. */
+    onChecked?: (checks: readonly AcpCheck[]) => void;
+  } = {},
 ) {
   const t = useTranslations('acpChat.doctor');
+  const tRemove = useTranslations('agentSetup.remove');
+  const tSignIn = useTranslations('agentSetup.signIn');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'check' | InstallFailure | ClearingError | null>(null);
   /* `null` draws nothing: no 0% bar for work that has not started. */
   const [progress, setProgress] = useState<AcpInstallProgress | null>(null);
 
@@ -64,29 +87,56 @@ export function useAgentDoctor(
     };
   }, [runtimeId]);
 
+  /** Counts the times the check was forgotten: an answer asked for before that is about how things were. */
+  const forgotten = useRef(0);
+  const onCheckedRef = useLatestRef(onChecked);
   const run = useCallback(async () => {
+    const mine = forgotten.current;
     setBusy('scan');
-    setFailed(false);
+    setFailed(null);
     // A new check clears the previous install result so it does not look just finished.
     setProgress(null);
     try {
-      setChecks(await diagnoseAgent(runtimeId));
+      const found = await diagnoseAgent(runtimeId);
+      if (mine === forgotten.current) {
+        setChecks(found);
+        onCheckedRef.current?.(found);
+      }
     } catch {
-      setFailed(true);
+      if (mine === forgotten.current) setFailed('check');
     } finally {
-      setBusy(null);
+      if (mine === forgotten.current) setBusy(null);
     }
-  }, [runtimeId]);
+  }, [runtimeId, onCheckedRef]);
+
+  const cancelled = useRef(false);
+  const [ending, setEnding] = useState(false);
+  const cancelSignIn = useCallback(async () => {
+    cancelled.current = true;
+    setEnding(true);
+    try {
+      await stopSignIn();
+    } catch (error) {
+      cancelled.current = false;
+      setEnding(false);
+      reportWebviewError('unhandledrejection', error);
+    }
+  }, []);
 
   const applyChange = useCallback(
-    async (busyKey: string, change: () => Promise<AcpCheck[]>) => {
+    async (busyKey: string, change: () => Promise<AcpCheck[]>, failureOf: (raw: unknown) => 'check' | InstallFailure = () => 'check') => {
       setBusy(busyKey);
-      setFailed(false);
+      setFailed(null);
       try {
-        setChecks(await change());
+        const after = await change();
+        setChecks(after);
         onChanged?.();
-      } catch {
-        setFailed(true);
+        return after;
+      } catch (raw) {
+        if (!(busyKey === 'login' && cancelled.current)) setFailed(failureOf(raw));
+        // It may have changed something before it stopped.
+        onChanged?.();
+        return null;
       } finally {
         setBusy(null);
       }
@@ -95,13 +145,42 @@ export function useAgentDoctor(
   );
 
   const fix = useCallback(
-    (checkId: string) => applyChange(checkId, () => repairAgentCheck(runtimeId, checkId)),
+    (checkId: string) => {
+      cancelled.current = false;
+      setEnding(false);
+      return applyChange(checkId, () => repairAgentCheck(runtimeId, checkId));
+    },
     [applyChange, runtimeId],
   );
-  const reset = useCallback(
-    () => applyChange('reset', () => resetAgentConnection(runtimeId)),
-    [applyChange, runtimeId],
-  );
+  const reset = useCallback(async () => {
+    setBusy('reset');
+    setFailed(null);
+    try {
+      setChecks(await resetAgentConnection(runtimeId));
+    } catch (raw) {
+      const error = clearingErrorOf(raw);
+      if (beganDeleting(error)) setChecks(null);
+      setFailed(error);
+    } finally {
+      setBusy(null);
+      onChanged?.();
+    }
+  }, [runtimeId, onChanged]);
+  const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
+
+  const signIn = useCallback(async (): Promise<SignInEnd> => {
+    const login = (await fix('login'))?.find((check) => check.id === 'login');
+    if (login && login.state !== 'problem') return 'signedIn';
+    return cancelled.current ? 'cancelled' : 'notFinished';
+  }, [fix]);
+
+  const forget = useCallback(() => {
+    forgotten.current += 1;
+    setChecks(null);
+    setFailed(null);
+    setProgress(null);
+    setBusy((current) => (current === 'scan' ? null : current));
+  }, []);
 
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */
   const [installPlan, setInstallPlan] = useState<string | null>(null);
@@ -139,11 +218,11 @@ export function useAgentDoctor(
   }, [launcherMissing]);
 
   const getNode = useCallback(
-    () => applyChange('node', () => installManagedNode(runtimeId)),
+    () => applyChange('node', () => installManagedNode(runtimeId), installFailureOf),
     [applyChange, runtimeId],
   );
   const install = useCallback(
-    () => applyChange('install', () => installAgentCli(runtimeId)),
+    () => applyChange('install', () => installAgentCli(runtimeId), installFailureOf),
     [applyChange, runtimeId],
   );
 
@@ -152,6 +231,10 @@ export function useAgentDoctor(
     () => (checks ?? []).some((check) => check.blocked),
     [checks],
   );
+
+  /** One cut off partway leaves no check to stand on, and its sentence asks for this press again. */
+  const reconnectCutOff = failed !== null && failed !== 'check' && failed.code !== 'install' && beganDeleting(failed);
+  const reconnectOffered = reconnectCutOff || (checks !== null && !prerequisiteBlocked);
 
   const blocked = useMemo(
     () => (checks ?? []).filter((check) => check.state !== 'ok'),
@@ -171,7 +254,7 @@ export function useAgentDoctor(
       >
         <Stethoscope size={ICON_SIZE.sm} aria-hidden />
       </IconButton>
-      {checks && !prerequisiteBlocked ? (
+      {reconnectOffered ? (
         <IconButton
           size="sm"
           tone="secondary"
@@ -201,7 +284,7 @@ export function useAgentDoctor(
       {busy === 'scan' ? t('scanning') : t('scan')}
     </Chip>
     {/* Reconnect, not log out of the terminal: it rebuilds only what the app made. Offered only after check results, or it reads as a sign of trouble. */}
-    {checks && !prerequisiteBlocked ? (
+    {reconnectOffered ? (
       <Chip
         size="lg"
         tone="default"
@@ -228,7 +311,9 @@ export function useAgentDoctor(
       ? formatDownloadProgress(progress.received, progress.total)
       : null;
   const doneNow = progress?.stage === 'done';
-  const progressRow = progress ? (
+  const installFailure = failed !== null && failed !== 'check' && failed.code === 'install' ? failed : null;
+  // The sentence below says the same end once, with its reason.
+  const progressRow = progress && !(installFailure && progress.stage === 'failed') ? (
     <div
       data-testid="agent-doctor-progress"
       data-job={progress.job}
@@ -294,21 +379,30 @@ export function useAgentDoctor(
   ) : null;
 
   const result =
-    failed || checks || progress ? (
+    failed || checks || progress || waitsForKeychain ? (
       <div
         data-testid="agent-doctor"
         data-blocked={blocked.length}
         className="mt-1.5 min-w-0 border-t border-[color:var(--color-divider)] pt-2"
       >
         {progressRow}
+        {waitsForKeychain ? (
+          <p role="status" data-testid="agent-doctor-reset-waiting" className="mb-2 break-keep text-label leading-prose text-[color:var(--color-text-secondary)]">
+            {tRemove('waitingKeychain')}
+          </p>
+        ) : null}
         {/* No `checks` means not measured, not fine: progress alone would render "no problems". */}
-        {failed ? (
+        {failed === 'check' ? (
           <p
             data-testid="agent-doctor-failure"
             className="break-keep text-label leading-prose text-[color:var(--color-status-danger)]"
           >
             {t('failed')}
           </p>
+        ) : failed?.code === 'install' ? (
+          <Failure sentence={t('installFailed')} detail={failed.detail} />
+        ) : failed ? (
+          <ResetFailure error={failed} agent={installedProgramName(runtimeId)} />
         ) : !checks ? null : blocked.length === 0 ? (
           /* All-clear is one plain sentence with no count (the check count differs per tool). */
           <details data-testid="agent-doctor-all-clear" className="group">
@@ -374,11 +468,14 @@ export function useAgentDoctor(
                     tone="accent"
                     data-testid={`agent-doctor-fix-${check.id}`}
                     disabled={busy !== null}
-                    onClick={() => void fix(check.id)}
+                    onClick={() => {
+                      if (check.id === 'login' && pressSignIn?.current) pressSignIn.current();
+                      else void fix(check.id);
+                    }}
                     className="shrink-0 border-[color:var(--color-indigo-a46)] bg-[color:var(--color-indigo-a16)] hover:bg-[color:var(--color-indigo-a24)]"
                   >
                     {check.id === 'login'
-                      ? busy === check.id
+                      ? busy === check.id && !ending
                         ? t('signingIn')
                         : t('signIn')
                       : busy === check.id
@@ -386,12 +483,26 @@ export function useAgentDoctor(
                         : t('fix')}
                   </Chip>
                 ) : null}
+                {check.id === 'login' && busy === 'login' ? (
+                  <Chip
+                    size="sm"
+                    tone="default"
+                    hoverInk="strong"
+                    hoverBorder="strong"
+                    data-testid="agent-doctor-cancel-sign-in"
+                    disabled={ending}
+                    onClick={() => void cancelSignIn()}
+                    className="shrink-0 border-[color:var(--color-border-soft)]"
+                  >
+                    {tSignIn(ending ? 'stopping' : 'stop')}
+                  </Chip>
+                ) : null}
                 {check.id === 'login' && check.state === 'problem' && check.fixable ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
                     className="w-full basis-full break-keep pl-3.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"
                   >
-                    {t('signInHint')}
+                    {t(check.detail === 'terminal-none' ? 'signInHintNobody' : 'signInHint')}
                   </span>
                 ) : null}
                 {check.id === 'cli' && check.state === 'problem' && toolMissing && installPlan ? (
@@ -484,11 +595,64 @@ export function useAgentDoctor(
 
   return {
     scanButton,
+    /** What Reconnect ends, to stand beside it; null while it is not on screen. */
+    resetNote:
+      !reconnectOffered
+        ? null
+        : t(checks?.some((check) => check.id === 'login' && check.detail === 'app') ? 'resetNote' : 'resetNoteChats'),
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. */
-    signIn: () => fix('login'),
+    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers how it ended. */
+    signIn,
+    /** Drops the last check, once what it found may no longer hold. */
+    forget,
     signingIn: busy === 'login',
+    /** Ends the sign-in that waits, wherever it was started; only a press may, never an automatic start. */
+    cancelSignIn,
+    endingSignIn: ending && busy === 'login',
+    reconnecting: busy === 'reset',
   };
+}
+
+function installFailureOf(raw: unknown): InstallFailure {
+  return { code: 'install', detail: raw instanceof Error ? raw.message : String(raw) };
+}
+
+function ResetFailure({ error, agent }: { error: ClearingError; agent: string }) {
+  const t = useTranslations('acpChat.doctor');
+  const sentence = () => {
+    switch (error.code) {
+      case 'busy':
+        return t('resetBusy', { agent, folder: error.folder });
+      case 'installing':
+        return t('resetInstalling', { agent: installedProgramName(error.runtimeId) });
+      case 'chatStillRunning':
+        return t('resetFailedChat');
+      case 'signInKept':
+        return t(error.by === 'keychain' ? 'resetFailedKeychain' : 'resetFailed');
+      case 'leftBehind':
+      case 'failed':
+      case 'unsupported':
+        return t('resetFailed');
+    }
+  };
+  return <Failure sentence={sentence()} detail={'detail' in error ? error.detail : null} code={error.code} refused={isRefusal(error)} />;
+}
+
+function Failure({ sentence, detail, code, refused = false }: { sentence: string; detail: string | null; code?: ClearingError['code']; refused?: boolean }) {
+  const t = useTranslations('acpChat.trouble');
+  return (
+    <div className="grid min-w-0 gap-1">
+      <p
+        role="alert"
+        data-testid="agent-doctor-failure"
+        data-reset-error={code}
+        className={`break-keep [overflow-wrap:anywhere] text-label leading-prose ${refused ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-status-danger)]'}`}
+      >
+        {sentence}
+      </p>
+      <FailureDetails label={t('details')} raw={detail} />
+    </div>
+  );
 }

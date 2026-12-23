@@ -274,7 +274,7 @@ pub fn run() {
         .manage(app_shell::quit::QuitQuestion::default())
         .manage(AcpInstallProgressState::default())
         .manage(acp::install::adapter::AdapterFetches::default())
-        .manage(acp::install::setup::commands::SetupJobs::default())
+        .manage(acp::install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
         .manage(open_vault::OpenVaults::default())
         .manage(open_vault::session::HeldFolders::default())
@@ -330,6 +330,13 @@ pub fn run() {
                 );
                 vault::last_place::initialize(store.join("last-places.json"));
                 agent_undo::initialize(store.join("agent-undo"));
+                if let Some(home) = crate::home::home_folder() {
+                    acp::launch::npx_cache::place::load(&store, &home);
+                }
+                let app_data = store.clone();
+                std::thread::spawn(move || {
+                    acp::install::setup::commands::delete_replaced_node(&app_data);
+                });
                 harness_improve::runtime::commands::install(app.handle(), store);
             }
 
@@ -422,6 +429,7 @@ pub fn run() {
             acp::install::setup::commands::acp_setup_plan,
             acp::install::setup::commands::acp_setup_run,
             acp::install::setup::commands::acp_setup_stop,
+            acp::install::setup::commands::acp_setup_signed_in,
             acp::install::setup::commands::acp_setup_stop_sign_in,
             acp::install::setup::commands::acp_setup_remove,
             acp::session::acp_start,
@@ -726,12 +734,13 @@ pub fn run() {
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
-            acp::isolation::stop_sign_in();
+            if acp::isolation::stop_sign_in().is_err() {
+                log::warn!("acp sign-in: still running at exit");
+            }
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }
-            if let Some(setups) = app_handle.try_state::<acp::install::setup::commands::SetupJobs>()
-            {
+            if let Some(setups) = app_handle.try_state::<acp::install::setup::jobs::SetupJobs>() {
                 setups.stop_all();
             }
             // After the agents, so the last scan sees what they left.
@@ -893,6 +902,40 @@ mod shutdown_tests {
         );
         assert!(!stopped);
         assert!(!crate::blocking::is_closing());
+    }
+
+    /// The three commands that install need the running app, so their hold on a quit is pinned in
+    /// the code; `blocking`'s own test proves what the hold does.
+    #[test]
+    fn a_quit_waits_for_the_clean_up_of_every_install() {
+        let commands = include_str!("acp/install/setup/commands.rs");
+        let runtime = include_str!("acp/runtime.rs");
+        for (file, name) in [
+            (commands, "acp_setup_run"),
+            (runtime, "acp_install_node"),
+            (runtime, "acp_install_cli"),
+        ] {
+            let (_, body) = file
+                .split_once(&format!("fn {name}("))
+                .expect("the command is in this file");
+            let body = body.split("#[tauri::command").next().unwrap_or(body);
+            assert!(
+                body.contains("blocking::in_place_to_the_end("),
+                "quitting cuts {name} off before it takes away what it added"
+            );
+        }
+    }
+
+    /// The person who is asked and stays has quit nothing: the question comes before the window
+    /// closes and before `exit`, and from `ExitRequested` on, where agents and installs end for
+    /// good, nothing in the app turns back.
+    #[test]
+    fn what_ends_for_good_at_a_quit_waits_for_an_exit_nothing_cancels() {
+        let (code, _) = include_str!("lib.rs")
+            .split_once("mod shutdown_tests {")
+            .expect("the shutdown tests follow the code they pin");
+        assert!(!code.contains("prevent_exit"));
+        assert_eq!(code.matches("setups.stop_all()").count(), 1);
     }
 
     /// `run` needs a live event loop, so its call is pinned in the code above this module only;

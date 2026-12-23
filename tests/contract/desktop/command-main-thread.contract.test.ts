@@ -22,10 +22,13 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'acp/runtime.rs', fn: 'acp_detect_runtimes', because: 'launches each installed CLI behind a 5s probe' },
   { file: 'acp/runtime.rs', fn: 'acp_diagnose', because: 'runs the login and keychain probes' },
   { file: 'acp/runtime.rs', fn: 'acp_repair', because: 'runs the doctor context, then repairs' },
-  { file: 'acp/runtime.rs', fn: 'acp_reset_connection', because: 'runs the doctor context twice around a keychain delete' },
+  { file: 'acp/runtime.rs', fn: 'acp_reset_connection', because: 'waits up to two minutes for a keychain password between two doctor contexts' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_plan', because: 'resolves programs on disk and runs the sign-in probe' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_signed_in', because: 'runs the sign-in probe on the app folder' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop', because: 'waits up to a second for the install\'s processes to end' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop_sign_in', because: 'waits up to three seconds for the sign-in\'s processes to end' },
   { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_run', because: 'downloads Node, runs npm and fetches the adapter, about 300 MB' },
-  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_remove', because: 'deletes the app\'s Node, Claude Code and sign-in folders' },
+  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_remove', because: 'waits up to two minutes for a keychain password, then deletes the app\'s folders' },
   { file: 'agent_files/mod.rs', fn: 'scan_agent_files', because: 'lists and reads a repository\'s agent files, each up to 4 MiB' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_state', because: 'reads the ledger, findings and state files of a repository' },
   { file: 'harness_improve/runtime/commands.rs', fn: 'harness_improve_notice_shown', because: 'writes and syncs the state file of a repository' },
@@ -222,8 +225,6 @@ const NEVER_WAIT_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string
   { file: 'agent_attention.rs', fn: 'attention_window_focused', because: 'reads the window focus, which the main thread serves' },
   { file: 'vault/map_analysis_record.rs', fn: 'widest_mapped_share', because: 'divides the few counts it is given' },
   { file: 'automations/map_check.rs', fn: 'stop_map_check', because: 'sets the stop flag of a map check' },
-  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop', because: 'sets the stop flag of a setup and signals its process' },
-  { file: 'acp/install/setup/commands.rs', fn: 'acp_setup_stop_sign_in', because: 'signals the waiting sign-in process to end' },
   { file: 'open_vault/session.rs', fn: 'open_vault_resync', because: 'hands a resync to the open folder\'s own worker without waiting for it' },
   { file: 'open_vault/parts_in_flight.rs', fn: 'open_vault_part_taken', because: 'counts down the open\'s parts in flight under one lock' },
   { file: 'library/dropped.rs', fn: 'arm_source_drop', because: 'sets one flag' },
@@ -251,10 +252,13 @@ const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
 ];
 const MAIN_THREAD_DEBT_BASELINE = 5;
 
+/** Both hand the worker on; the second also makes a quit wait for the body. */
+const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
+
 /**
  * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
- * worker as they are. Any other hands the worker on with `crate::blocking::in_place` before it
- * waits: once as many commands wait as the runtime has workers, nothing else on it moves.
+ * worker as they are. Any other hands the worker on with `crate::blocking::in_place`, or with
+ * `in_place_to_the_end` where a quit has to wait for it, before it waits: once as many commands wait as the runtime has workers, nothing else on it moves.
  * This file sees a wait only in the command's own file, one call deep. A wait in another file, or
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
@@ -386,7 +390,7 @@ function onlyAnswersAConstant(own: string, fn: string): boolean {
 function bodiesHoldingAWorker(body: string, fn: string): { waits: string[] }[] {
   const bodies = functionBodies(body, fn);
   return bodies
-    .filter((own) => !/\bin_place\(/.test(codeOnly(own)) && !onlyAnswersAConstant(own, fn))
+    .filter((own) => !HANDS_ON.test(codeOnly(own)) && !onlyAnswersAConstant(own, fn))
     .map((own) => {
       const withoutItsTwins = bodies.filter((twin) => twin !== own).reduce((text, twin) => text.replace(twin, ''), body);
       return { waits: blockingCallsOf(withoutItsTwins, fn) };
@@ -509,7 +513,7 @@ describe('a command that waits hands its async worker on', () => {
     );
 
     const handsOnElsewhere = NEVER_WAIT_ON_A_WORKER.filter(({ file, fn }) =>
-      functionBodies(source(file), fn).some((own) => /\bin_place\(/.test(codeOnly(own))),
+      functionBodies(source(file), fn).some((own) => HANDS_ON.test(codeOnly(own))),
     ).map(({ file, fn }) => `${file}::${fn}`);
 
     expect(stale, 'these hand the worker on, or are no `(async)` command on a plain fn; drop them from the list').toEqual([]);
@@ -536,6 +540,7 @@ describe('a command that waits hands its async worker on', () => {
     ].join('\n');
 
     expect(bodiesHoldingAWorker(handsOn, 'read')).toEqual([]);
+    expect(bodiesHoldingAWorker(handsOn.replace('in_place(', 'in_place_to_the_end('), 'read')).toEqual([]);
     expect(bodiesHoldingAWorker(holds, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
     expect(bodiesHoldingAWorker(builtPerPlatform, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
   });

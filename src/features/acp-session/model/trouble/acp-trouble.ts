@@ -1,6 +1,9 @@
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'unknown';
+type AcpTroubleKind = 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'unknown';
+
+/** The error of a session whose process ended in the middle of an answer. */
+export const AGENT_EXITED = 'agent-exited';
 
 export interface AcpTrouble {
   kind: AcpTroubleKind;
@@ -27,7 +30,9 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
   const stderrClues = diagnostics.join('\n');
   // The order is the contract: the more specific comes first (an authentication message containing "network" is still
   // authentication). Install precedes launch: for the same ENOENT their next steps differ.
-  const kind: AcpTroubleKind = LIMIT.test(detail)
+  const kind: AcpTroubleKind = detail === AGENT_EXITED
+    ? 'exited'
+    : LIMIT.test(detail)
     ? 'limit'
     : AUTH.test(detail)
     ? 'auth'
@@ -41,6 +46,12 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
             ? 'network'
             : 'unknown';
   return { kind, detail };
+}
+
+/** Whether a retry met the trouble it was meant to end; two unknown ones are the same only in the same words. */
+export function isSameTrouble(before: string, after: string): boolean {
+  const [first, second] = [readAcpTrouble(before), readAcpTrouble(after)];
+  return first.kind === second.kind && (first.kind !== 'unknown' || first.detail === second.detail);
 }
 
 // The adapter runs through `npx`, so warnings appear every time; noise is never collected.
