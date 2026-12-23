@@ -5,6 +5,8 @@ use open_folder::{Cancellation, OpenFolder};
 
 use super::*;
 
+mod reviews;
+
 const EMPTY: SourcesByState = SourcesByState {
     not_compiled: 0,
     compiled: 0,

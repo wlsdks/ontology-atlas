@@ -7,6 +7,7 @@ mod claims;
 mod fusion;
 mod js_log;
 mod meaning;
+mod reach;
 mod sentence;
 mod terms;
 
@@ -19,6 +20,7 @@ use crate::Stopped;
 pub use claims::{PageClaim, PageClaims};
 pub use fusion::{FusedItem, ScoredItem, fuse_scored_lists};
 pub use meaning::PassageHit;
+pub use reach::{AskedTerms, SourceReach, SourceTally};
 use terms::{Term, searchable_words};
 pub use terms::{matched_pieces, matched_term_piece, question_terms};
 
@@ -196,20 +198,25 @@ fn by_line(a: f64, b: f64) -> Ordering {
 }
 
 /// BM25's inverse document frequency of each term's first `length` UTF-16 units among the
-/// `scanned` passages, at `[term][length]`, from the matches of those that hold any term. A passage
-/// holding a longer piece holds every shorter one. O(M × T + T × K).
-fn term_weights(matches: &[Vec<usize>], terms: &[Term], scanned: usize) -> Vec<Vec<f64>> {
+/// `scanned` passages, at `[term][length]`, from the matches of those that hold any term and how
+/// many passages matched just so. A passage holding a longer piece holds every shorter one.
+/// O(M × T + T × K).
+fn term_weights<'a>(
+    matches: &(impl Iterator<Item = (&'a [usize], usize)> + Clone),
+    terms: &[Term],
+    scanned: usize,
+) -> Vec<Vec<f64>> {
     terms
         .iter()
         .enumerate()
         .map(|(index, term)| {
             let mut holding = vec![0_usize; term.length() + 1];
-            for passage in matches {
+            for (passage, times) in matches.clone() {
                 if let Some(count) = passage
                     .get(index)
                     .and_then(|&length| holding.get_mut(length))
                 {
-                    *count += 1;
+                    *count += times;
                 }
             }
             for length in (0..term.length()).rev() {
@@ -327,7 +334,11 @@ fn word_leads(
         }
         found_units.push(found);
     }
-    let weights = term_weights(&matching, terms, scanned);
+    let weights = term_weights(
+        &matching.iter().map(|matched| (matched.as_slice(), 1)),
+        terms,
+        scanned,
+    );
     let score_of = |at: usize| {
         matching
             .get(at)

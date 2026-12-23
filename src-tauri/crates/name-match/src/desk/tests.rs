@@ -191,3 +191,55 @@ fn a_score_or_line_that_is_not_a_number_leaves_the_others_in_order() {
     lines.sort_by(|a, b| by_line(*a, *b));
     assert_eq!(finite(lines), [1.0, 9.0]);
 }
+
+/// The desk's own score of a source's best passage, for every source and not only the first few.
+#[test]
+fn a_source_s_reach_is_the_score_the_desk_gives_its_best_passage() {
+    let question = "환불은 며칠 안에 끝나나요?";
+    let texts = [
+        vec!["환불은 영업일 3일 안에 돌려준다.", "환불 문의는 매장으로."],
+        vec!["환불 담당 010-0000-1103"],
+        vec!["원두는 서늘한 곳에 둔다."],
+    ];
+    let sources: Vec<Vec<SourcePassage>> = texts
+        .iter()
+        .map(|lines| {
+            let lines = lines.iter().enumerate();
+            lines
+                .map(|(at, line)| SourcePassage::new(format!("l{at}"), (*line).to_string(), false))
+                .collect()
+        })
+        .collect();
+    let paths = ["sources/a.md", "sources/b.md", "sources/c.md"];
+    let given: Vec<DeskSource<'_>> = paths
+        .iter()
+        .zip(&sources)
+        .map(|(path, passages)| DeskSource { path, passages })
+        .collect();
+    let found = search_desk(
+        &DeskQuestion {
+            question,
+            pages: &[],
+            searched_sources: &paths,
+            sources: &given,
+            meaning: None,
+        },
+        || false,
+    )
+    .unwrap();
+    let best = |source: usize| {
+        let leads = found.leads.iter().filter_map(|lead| match lead.item {
+            LeadItem::Source(lead) if lead.source == source => Some(lead.score),
+            _ => None,
+        });
+        leads.fold(0.0, f64::max)
+    };
+    let terms = AskedTerms::of(question);
+    let tallies: Vec<SourceTally> = sources.iter().map(|source| terms.tally(source)).collect();
+    let reach = terms.reach(&tallies.iter().collect::<Vec<_>>());
+    let scores: Vec<f64> = reach.iter().map(|source| source.best).collect();
+    assert_eq!(scores, [best(0), best(1), best(2)]);
+    let holding: Vec<usize> = reach.iter().map(|source| source.passages).collect();
+    assert_eq!(holding, [2, 1, 0]);
+    assert!(AskedTerms::of("왜?").is_empty());
+}

@@ -142,6 +142,12 @@ impl PageChecks {
         read
     }
 
+    /// The pages the last text read of a page links; none before it is read.
+    pub fn links_of(&self, slug: &str) -> impl Iterator<Item = &str> {
+        let read = self.read.get(slug).into_iter();
+        read.flat_map(|read| read.facts.links.iter().map(|(target, _)| target.as_str()))
+    }
+
     /// Where the pages read so far cite `source`: each anchor with the pages that name it, pages in
     /// the folder's order. O(cited paths of the pages read + citations of `source`).
     pub fn cited_places(&self, pages: &[Arc<LibraryPage>], source: &str) -> Vec<CitedPlace> {

@@ -140,7 +140,7 @@ pub(super) struct Measurements(HashMap<Box<str>, (i64, Option<Box<str>>)>);
 
 /// What is known of the bytes of a file as it is now.
 #[derive(Debug, Clone, Copy)]
-enum Bytes<'a> {
+pub(super) enum Bytes<'a> {
     Unmeasured,
     Unreadable,
     Hashed(&'a str),
@@ -175,7 +175,7 @@ impl Measurements {
             .retain(|path, (mtime, _)| held.get(&**path) == Some(mtime));
     }
 
-    fn bytes_of(&self, file: &SourceFileRow) -> Bytes<'_> {
+    pub fn bytes_of(&self, file: &SourceFileRow) -> Bytes<'_> {
         match self.0.get(&*file.path) {
             Some((mtime, hash)) if *mtime == file.mtime => {
                 hash.as_deref().map_or(Bytes::Unreadable, Bytes::Hashed)
