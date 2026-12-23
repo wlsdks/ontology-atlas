@@ -264,13 +264,13 @@ fn on_windows_the_program_of_an_ended_agent_can_be_deleted_at_once() {
     std::fs::copy(
         std::path::Path::new(&system)
             .join("System32")
-            .join("ping.exe"),
+            .join("cmd.exe"),
         &program,
     )
     .expect("a program that runs for a while");
     let mut command = std::process::Command::new(&program);
     command
-        .args(["-n", "60", "127.0.0.1"])
+        .args(["/C", "ping -n 60 127.0.0.1"])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null());
     let (mut child, key) = start(&mut command).expect("the agent starts");
