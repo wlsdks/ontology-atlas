@@ -437,8 +437,9 @@ describe("before a folder can be recorded", () => {
     const setup = screen.getByTestId("atlas-git-setup");
     // What is made and how to undo it, before the press.
     expect(setup).toHaveTextContent("이 폴더는 아직 Git 저장소가 아니에요");
-    expect(setup).toHaveTextContent(".git");
-    expect(setup).toHaveTextContent("나중에 되돌리려면");
+    expect(setup).toHaveTextContent("커밋할 때마다 무엇을 언제 누가 바꿨는지 기록으로 남아요.");
+    expect(setup).toHaveTextContent("이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 푸시하기 전까지 이 컴퓨터에만 있어요.");
+    expect(setup).toHaveTextContent("나중에 되돌리려면 .git 폴더를 지우세요. 파일은 남지만 그 안의 커밋은 사라져요.");
     const steps = [...screen.getByTestId("atlas-git-ladder").querySelectorAll("li")];
     expect(steps.map((step) => step.getAttribute("data-step-state"))).toEqual(["done", "done", "current"]);
     expect(called("git_init")).toHaveLength(0);
