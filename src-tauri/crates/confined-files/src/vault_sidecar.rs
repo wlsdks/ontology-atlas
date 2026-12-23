@@ -365,6 +365,24 @@ impl VaultSidecar {
         }))
     }
 
+    /// What `read` makes of the file as it was when it was opened: a line appended since is not given
+    /// to it. `None` when there is no file. Refused as changed only when the file was cut shorter
+    /// meanwhile; one renamed over it leaves this read the file it opened.
+    pub fn read_with<T>(
+        &self,
+        filename: &str,
+        read: impl FnOnce(&mut dyn Read) -> io::Result<T>,
+    ) -> Result<Option<T>, SidecarError> {
+        let Some((file, opened)) = self.open_for_reading(filename)? else {
+            return Ok(None);
+        };
+        let made = read(&mut (&file).take(opened.size))?;
+        if plain_file::facts_of(&file)?.size < opened.size {
+            return Err(SidecarError::Changed(filename.to_string()));
+        }
+        Ok(Some(made))
+    }
+
     /// How many non-empty lines the file holds, counted without holding it in memory.
     pub fn count_lines(&self, filename: &str) -> Result<usize, SidecarError> {
         let Some((mut file, _)) = self.open_for_reading(filename)? else {
@@ -595,6 +613,48 @@ mod tests {
             let parsed: serde_json::Value = serde_json::from_str(line).expect("a whole line");
             assert_eq!(parsed["pad"].as_str().map(str::len), Some(3000));
         }
+    }
+
+    #[test]
+    fn a_read_is_given_the_file_as_it_was_opened_and_refused_only_when_that_was_cut() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        let path = vault.path().join(SIDECAR_FOLDER).join("log.jsonl");
+        let read_after = |meanwhile: &dyn Fn()| {
+            sidecar.read_with("log.jsonl", |from| {
+                meanwhile();
+                let mut text = String::new();
+                from.read_to_string(&mut text).map(|_| text)
+            })
+        };
+        assert!(matches!(read_after(&|| {}), Ok(None)), "no file");
+
+        sidecar.append_line("log.jsonl", "one").expect("appends");
+        let read = read_after(&|| sidecar.append_line("log.jsonl", "two").expect("appends"));
+        assert_eq!(read.expect("reads").as_deref(), Some("one\n"));
+
+        let cut = read_after(&|| std::fs::write(&path, "o").expect("cuts"));
+        assert!(matches!(cut, Err(SidecarError::Changed(_))), "{cut:?}");
+        let failed = sidecar.read_with::<()>("log.jsonl", |_| Err(io::ErrorKind::Other.into()));
+        assert!(matches!(failed, Err(SidecarError::Io(_))), "{failed:?}");
+    }
+
+    /// The server drops a log's older half by a rename over it, which Windows refuses while the log is
+    /// open here.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_renamed_over_the_one_being_read_leaves_that_read_whole() {
+        let vault = vault();
+        let sidecar = sidecar(&vault);
+        sidecar.append_line("log.jsonl", "one").expect("appends");
+        let read = sidecar.read_with("log.jsonl", |from| {
+            sidecar
+                .replace_text("log.jsonl", "", Replaces::Unreadable)
+                .expect("replaces");
+            let mut text = String::new();
+            from.read_to_string(&mut text).map(|_| text)
+        });
+        assert_eq!(read.expect("reads").as_deref(), Some("one\n"));
     }
 
     #[test]
