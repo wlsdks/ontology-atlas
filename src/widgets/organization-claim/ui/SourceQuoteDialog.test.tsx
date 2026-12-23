@@ -99,6 +99,37 @@ describe('SourceQuoteDialog', () => {
     expect((await screen.findByRole('status')).textContent).toBe(koMessages.library.source.passage.unreadableUnknown);
   });
 
+  describe('a quote that is not in the text Atlas read', () => {
+    const LONG = Array.from({ length: 2_000 }, (_, index) => `${index}번째 줄`);
+    const missingOn = async (texts: string[], quote: string, read: { format?: string; stopped?: boolean } = {}) => {
+      client.readSourceUnits.mockResolvedValue({ units: texts.map((text, index) => ({ anchor: `l${index + 1}`, kind: 'line', text })), format: 'text', stopped: false, ...read });
+      render(<Opener source="sources/log.txt" quote={quote} />);
+      fireEvent.click(screen.getByRole('button', { name: 'sources/log.txt' }));
+      await screen.findByTestId('organization-source-quote-text');
+      return screen.queryByTestId('organization-source-quote-missing');
+    };
+
+    it('is said first, above the line that only part of a long file is shown', async () => {
+      const missing = await missingOn(LONG, '보상팀장이 승인해요');
+      expect(missing).toHaveTextContent(koMessages.organization.sourceQuote.missing);
+      expect(missing!.compareDocumentPosition(screen.getByTestId('organization-source-quote-part'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('is said only of the part read when Atlas could not read the whole file', async () => {
+      const missing = await missingOn(['첫 줄'], '보상팀장이 승인해요', { format: 'docx', stopped: true });
+      expect(missing).toHaveTextContent(koMessages.organization.sourceQuote.missingInPart);
+      expect(missing).not.toHaveTextContent(koMessages.organization.sourceQuote.missing);
+    });
+
+    it.each([
+      ['the quote is there', LONG, '7번째 줄', {}],
+      ['the quote differs only by its spaces', ['승인은 10만 원을', '넘으면 해요.'], '10만원을넘으면', {}],
+      ['no quote was given', LONG, ' ', {}],
+    ])('is not said when %s', async (_when, texts, quote, read) => {
+      expect(await missingOn(texts, quote, read)).toBeNull();
+    });
+  });
+
   describe('a source with more text than the dialog draws', () => {
     const QUOTE = '보상팀장이 승인해요';
     /** What the dialog shows of `units`, once the read has landed. */

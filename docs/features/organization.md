@@ -657,7 +657,12 @@ of the folder. A source file's name opens the
 file where the person stands: a centred dialog titled with its name, showing
 its text with the quote marked and scrolled into view, and Show in Finder. The
 quote is found as the quote check finds it (NFC, whitespace runs as one
-space), so a quote across a line break is marked on each line. The dialog holds
+space), so a quote across a line break is marked on each line. Failing that it is
+found by its letters alone: with whitespace anywhere or nowhere between them, in a
+workbook with or without empty cells, and in an HTML file with its tags and
+references (`&amp;`), as the quote check reads that file. A quote that is still
+not there is said first, above the text: it is not in the file's text, or, when
+Atlas could read only part of the file, not in the part it read. The dialog holds
 at most 800 lines and 100,000 characters of a file, starting up to 200 lines
 and 25,000 characters above the quote, or at the file's first line when there
 is no quote to show; a line that goes on past the part shown ends or starts in

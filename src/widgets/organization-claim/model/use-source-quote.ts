@@ -28,7 +28,7 @@ export function useSourceQuote(rootPath: string | null, source: string, quote: s
     let live = true;
     readSourceUnits(rootPath, source).then(
       ({ units, format, stopped }) => {
-        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', stopped, ...drawnQuote(quoteInSource(units, quote)) } : { phase: 'no-text', format, stopped } });
+        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', stopped, ...drawnQuote(quoteInSource(units, quote, format)) } : { phase: 'no-text', format, stopped } });
       },
       (error: unknown) => {
         if (live) setRead({ key: wanted, state: { phase: 'failed', error } });

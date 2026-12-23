@@ -52,7 +52,8 @@ function useTextlessSentence(state: SourceQuoteState): string | null {
 /**
  * A quote's source, opened where the person stands: the file's name, its text with the quote
  * marked and scrolled into view, and the file manager's reveal. Text that is not the whole file
- * says so, and how much of it is shown. A file that is still being read, has no text here or could
+ * says so, and how much of it is shown. A quote that is not in the text read is said first, since
+ * the person came to check it, and only of the part read when that is not all. A file that is still being read, has no text here or could
  * not be read says that instead. Closing returns focus to the link that opened it.
  */
 export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
@@ -72,6 +73,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   const shown = state.phase === 'text' ? state : null;
   const hasMark = shown?.found ?? false;
   const part = shown && partSentence(shown);
+  const missing = shown && !shown.found && quote.trim() !== '' ? (shown.stopped ? 'sourceQuote.missingInPart' : 'sourceQuote.missing') : null;
 
   useEffect(() => {
     if (!open || !hasMark) return;
@@ -100,6 +102,11 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
         </div>
         <CloseButton label={t('sourceQuote.close')} onClick={onClose} data-testid="organization-source-quote-close" className="-mr-1 -mt-1 flex-none" />
       </div>
+      {missing ? (
+        <p role="status" data-testid="organization-source-quote-missing" className="shrink-0 text-body leading-body text-[color:var(--color-status-warning)] [word-break:keep-all]">
+          {t(missing)}
+        </p>
+      ) : null}
       {shown && part ? (
         <p data-testid="organization-source-quote-part" className="shrink-0 text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
           {t(part, { shown: shown.shown, total: shown.total })}

@@ -10,7 +10,7 @@ export interface HighlightSegment {
   match: boolean;
 }
 
-function escapeRegExpToken(token: string): string {
+export function escapeRegExpToken(token: string): string {
   return token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
