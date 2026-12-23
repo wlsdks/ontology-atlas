@@ -23,7 +23,10 @@ export interface UseFullDetailModelArgs {
   insight: { nodes: readonly KnowledgeGraphNode[]; edges: readonly KnowledgeGraphEdge[] } | null;
   changedSlugs: ReadonlySet<string>;
   nodeBody: { slug: string; raw: string; body: string } | null;
-  nodeEditTarget: { vaultSlug: string } | null;
+  nodeEditTarget: { vaultSlug: string; mtime?: number } | null;
+  vaultScope: string;
+  /** The concept's document left the folder while words for it were being typed. */
+  documentLost: boolean;
   /** Off for a folder that is not loaded and for the read-only example. */
   bodyWritable: boolean;
   onSaveExplanation: (next: string) => void | Promise<void>;
@@ -38,6 +41,8 @@ export function useFullDetailModel({
   changedSlugs,
   nodeBody,
   nodeEditTarget,
+  vaultScope,
+  documentLost,
   bodyWritable,
   onSaveExplanation,
   datasheet,
@@ -86,7 +91,10 @@ export function useFullDetailModel({
       bodyWritable &&
       nodeBody &&
       nodeBody.slug === nodeEditTarget.vaultSlug
-        ? { onSave: onSaveExplanation }
+        ? {
+            onSave: onSaveExplanation,
+            document: { vaultScope, slug: nodeBody.slug, raw: nodeBody.raw, body: nodeBody.body, mtime: nodeEditTarget.mtime, isGone: documentLost },
+          }
         : null;
     return {
       node: {
@@ -136,6 +144,8 @@ export function useFullDetailModel({
     nodeBody,
     codeEntry,
     nodeEditTarget,
+    vaultScope,
+    documentLost,
     bodyWritable,
     onSaveExplanation,
     datasheet,

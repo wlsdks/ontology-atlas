@@ -441,6 +441,71 @@ describe('a door behind a running turn', () => {
   });
 });
 
+describe('a summary asked for while the person switches agent', () => {
+  const ANSWER = 'We launch in May. [[src:sources/plan.md#p1]]';
+  async function askSummary() {
+    const page = await openLibrary({ files: FILES, address: WIKI, runtimes: ['claude-acp', 'codex-acp'] });
+    await pressReport();
+    await prompted(page.bridge);
+    return page;
+  }
+
+  it('is sent once by the agent they pick, whose answer is the summary', async () => {
+    const page = await askSummary();
+    await pick('Codex');
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
+    page.bridge.agent.answer(ANSWER);
+    expect(await screen.findByTestId('question-desk-report')).toHaveTextContent(QUESTION);
+    await settle();
+    expect(prompts(page)).toHaveLength(2);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('is not sent to an agent whose conversation they only open, and is said not to have finished', async () => {
+    const page = await openLibrary({ files: FILES, address: SOURCES, runtimes: ['claude-acp', 'codex-acp'] });
+    await pressCompile();
+    await prompted(page.bridge);
+    const turnId = Number([...workRuns.read().runs.keys()][0]!.replace('turn:', ''));
+    page.bridge.agent.answer('No page changes were needed.');
+    await waitFor(() => expect(running()).toEqual([]));
+    await pick('Codex');
+    await ready();
+    await page.goTo(WIKI);
+    await pressReport();
+    await waitFor(() => expect(prompts(page)).toHaveLength(2));
+    act(() => workRuns.openTurnDoor({ turnId, kind: 'conversation' }));
+    expect(await notSent(QUESTION)).toHaveTextContent(en.acpChat.requestNotSent.cutOff);
+    await ready();
+    await settle();
+    expect(prompts(page)).toHaveLength(2);
+  });
+
+  it('is given back by its question when they leave before that agent starts', async () => {
+    const page = await askSummary();
+    const agent = holdStarts(page);
+    await pick('Codex');
+    await screen.findByTestId('acp-starting-opening');
+    await page.away();
+    await notSent(QUESTION);
+    await agent.connect();
+    await settle();
+    expect(prompts(page)).toHaveLength(1);
+  });
+
+  it.each([
+    ['was answered', async (page: LibraryPage) => { page.bridge.agent.answer(ANSWER); await screen.findByTestId('question-desk-report'); }],
+    ['was stopped', async () => press(screen.getByTestId('acp-chat-stop'))],
+  ] as const)('is not sent again once it %s', async (_how, end) => {
+    const page = await askSummary();
+    await end(page);
+    await pick('Codex');
+    await ready();
+    await settle();
+    expect(prompts(page)).toHaveLength(1);
+  });
+});
+
 describe('typed words that were not sent', () => {
   it.each([
     ['the agent does not start', async (agent: ReturnType<typeof holdStarts>) => {

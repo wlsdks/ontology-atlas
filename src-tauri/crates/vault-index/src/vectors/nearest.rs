@@ -104,6 +104,7 @@ impl Searcher {
             held_changes_at_load: 0,
         };
         searcher.reload()?;
+        searcher.conn.execute_batch("COMMIT;")?;
         Ok(searcher)
     }
 

@@ -211,11 +211,15 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   segments, plus one fact drawn as ink:
   - the **command bar** at the free map's top left (`map-command-bar`): the
     folder (or **Open ontology folder ⌘O** before one is open; hidden below
-    `lg`), **Search ⌘K**, **View**, which also holds the **View mode**
-    (Developer or General, kept per folder, named as in Settings), the concept
-    sets, **Keep recent changes bright** (the recent-changes lens, which marks the View segment with a dot while on),
-    **History**, layout (Auto-arrange, Replay) and the Documents door (a menu
-    taller than the window scrolls inside it), and the **recheck
+    `lg`), **Search ⌘K**, **View**, which holds only what is about the
+    view, in seven rows: the three map views, **Brighten the last 7 days** (the
+    recent-changes lens, which marks the View segment with a dot while on),
+    **Concept sets…** (the last two saved sets stand above it by name and
+    count), **Arrange again** and the Documents door. The workarounds and
+    History each have a row there only while their chip is folded away (a menu
+    taller than the window scrolls inside it). View mode is in Settings ›
+    General and the replay in Settings › Map. In an open folder with no concept
+    yet the menu is the three views alone, and Search is hidden. Then the **recheck
     line** (`MapRecheckLine`), which sits where the Recent toggle sat. The line
     counts the concepts to review ("3 to review", each concept once; how many
     changed after review and how many need a decision are in its tooltip), the
@@ -228,8 +232,8 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   - the toolbar keeps **one row at every width** (2026-12-22,
     `use-toolbar-fold.ts`): it measures its pieces and folds only as many as
     the room asks for, in one order: the word History, the change after the
-    workarounds count, that chip's word, the recheck line's words, the word
-    Search, its ⌘K, the word View, the History chip, the workarounds chip, and
+    workarounds count, that chip's word, ⌘K, the word Search, the word View,
+    the recheck line's words, the History chip, the workarounds chip, and
     last, once the folder's name is at its narrowest, the map shape's name and
     the folder's. A folded word stays in the tooltip, which also says what a
     workaround, a review and History are. With a panel open at the right the
@@ -247,7 +251,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
     concept count: **Fit 0** and **Shortcuts ?**.
   No new keys; ⌘K, ⌘O, 0 and ? keep their jobs and their segments teach them.
 - **Map views, chosen in one picker** — the **View** segment of the command bar
-  (`View Flat`) opens the View menu, whose first section offers **Flat** (the
+  (`View Flat`) opens the View menu, whose first three rows are **Flat** (the
   ordinary 2D map, default: how it is built and what leans on what), **Hex**
   (which parts still match the code) and **Neural** (what would shake if this
   changes), each row naming its question under its title; one tab stop whose
@@ -263,25 +267,28 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   three things: its code matches its description (neutral grey), the code changed
   after the description (amber), or it was not compared (hatched, dashed rim), by
   the same rule and Git walk as the MCP server's `validate_vault`; a capability
-  whose agent recheck still stands reads as matching. The legend counts the three
-  states, which sum to the capability tiles, and says how many of the folder's concepts to
-  review those capabilities are. The five changed tiles with the most
+  whose agent recheck still stands reads as matching. The key is one row: it counts
+  each state a tile is in, which sum to the capability tiles, and says how many of the folder's
+  concepts to review those capabilities are. The five changed tiles with the most
   direct dependents (ties by name) carry the numbers 1 to 5, "check first", and a
   full amber rim; the legend names number 1, or, with none changed, says every code
   feature matches its code. Hex alone rests coloured, in amber for that one fact
   (decision 0b5c2103). Where the evidence was not read (a folder without Git
-  history) every tile is not compared, none is numbered, and one line under the
-  legend says why. Placement is append-only per folder: a new capability takes a free
+  history) every tile is not compared, none is numbered, and the
+  key says why. The project and the domains share one neutral ink in Flat, Hex and Neural, so
+  amber only ever asks for a review and indigo only marks what is chosen or lit. Placement is append-only per folder: a new capability takes a free
   cell of its region and a new domain the next free slot, so nothing already placed
   moves; only a region that outgrows its room re-seeds the board, and the board says
   so. Nothing is drawn between regions at rest. Hovering a tile shows a one-line summary; hovering or selecting a capability
   routes what it needs and what uses it, and selecting a region routes what it
   needs. Selecting opens the flat map's inspector with those routes kept. Routes run only in the
-  gaps between tiles, never across one. "◐ Only capabilities to review" keeps the changed tiles, naming the
+  gaps between tiles, never across one. "Only capabilities to review" keeps the changed tiles, naming the
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
   the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
-  names from 28 px, and below that each region is one nameplate; "⬡ Region names
+  names from 28 px, and below that each region is one nameplate, with its count of capabilities
+  or, when some are to review, that many of them ("3/7"), since the board has no tile for an element
+  or a document Flat's captions also count; "Domain names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
   from where the old view drew it to where the new one draws it on the canvas
@@ -312,15 +319,19 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   would without them. Their stored values are never read and go on the next
   pick.
 
+  An opened constellation dims the rest of the map to the ink a chosen concept leaves it, so the set reads as one.
   In Map, **My constellations** saves a named set of current ontology concepts
   with its purpose. Opening a saved constellation focuses that whole set through
   `?constellation=<folder UUID>`; `?constellation=new` opens the creation editor.
   The set is durable task context, not a new graph kind or relation.
-- **Growth replay** — the View menu's **Replay how it was built** row shows the
+- **Growth replay** — **Replay how it was built** in Settings › Map shows the
   ontology appearing in containment order: the project, then each domain followed
   by its capabilities and their elements. It runs on the Flat map, the one view
   that draws a concept's appear ramp; in Hex and Neural the row is disabled and
-  says so. On the Flat map the replay covers every mark
+  says so. Settings › Map has the same row with Play: from any screen or view it closes
+  Settings, shows Flat and starts there, waiting up to 15 s for the map's first frame
+  (`src/shared/lib/map-canvas/growth-replay-request.ts`); under Reduced motion that row says it
+  does not play. On the Flat map the replay covers every mark
   the map is drawing, so an opened star's elements take part. The map first
   leaves over 320 ms, then grows; a second press, Escape or a press on the
   canvas stops it, the tile rests at once and every mark not yet shown rises
@@ -338,7 +349,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project its own ink, named beside it at rest. In the app the cell of a concept to review is
+  its cluster and the project the same neutral ink, named at rest on a side of it no cell covers. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`
@@ -414,7 +425,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   it at once. A hovered, selected or path
   dependency is lit the same way with both ends named, and the pointer presses
   exactly the cell Neural paints. One signal travels each lit axon once over `--motion-expressive`;
-  reduced motion shows none and the fly-to arrives at once. Auto-arrange, Fit Map
+  reduced motion shows none and the fly-to arrives at once. Arrange again, Fit Map
   and `0` glide a turned cloud back to its rest pose and fit it; under reduced
   motion it arrives at once. The legend
   at the bottom centre names capability, element and to review, the two arc keys

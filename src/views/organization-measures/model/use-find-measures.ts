@@ -87,7 +87,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
 
   // A find turn's card opens this screen; its conversation stands in the dock.
   const snapshot = useWorkRunSnapshot();
-  const { setOpen: setDockOpen, start, withdraw } = agent;
+  const { setOpen: setDockOpen, start, withdraw, goesOn } = agent;
   useEffect(() => {
     const door = snapshot.turnDoor;
     const entry = door ? snapshot.runs.get(`turn:${door.turnId}`) : null;
@@ -155,6 +155,11 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
         // A turn that ends after the folder was switched says nothing about the folder now open.
         if (!startedIn || openRootRef.current !== startedIn) return;
         reread();
+        if (pending && goesOn(openingNonce)) {
+          startingRef.current = pending;
+          setStarting(pending);
+          return;
+        }
         if (!pending || completion.outcome !== 'completed') return;
         const today = todayStamp();
         const [after, overview] = await Promise.all([
@@ -168,7 +173,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
         changeOwnTurn((current) => (current === startedIn ? null : current));
       }
     };
-  }, [agent.runtime?.label, changeOwnTurn, folder, folderName, owner, reread]);
+  }, [agent.runtime?.label, changeOwnTurn, folder, folderName, goesOn, openingNonce, owner, reread]);
 
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);

@@ -10,7 +10,7 @@
   "runsTitle": "Runs",
   "runsDescription": "Each one keeps going wherever you are in the app.",
   "scheduled": {
-    "title": "{name} · scheduled check",
+    "title": "{name} · automation",
     "figures": "{checked, plural, =0 {No document checked yet} other {<count>#</count> {checked, plural, one {document} other {documents}} checked}} · {elapsed}",
     "checking": "Reading the folder",
     "agent": "The agent is working",

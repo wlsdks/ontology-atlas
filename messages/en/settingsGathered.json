@@ -13,7 +13,12 @@
     "viewKeywords": "view mode layout flat hex neural picker",
     "reliefLabel": "Hex relief",
     "reliefCaption": "In the Hex view, each tile rises by how many concepts declare a dependency on it.",
-    "reliefKeywords": "relief height tilt tiles dependents hex 3d"
+    "reliefKeywords": "relief height tilt tiles dependents hex 3d",
+    "replayLabel": "Replay how it was built",
+    "replayCaption": "Redraws concepts in the order they appeared",
+    "replayReducedMotion": "It does not play while Reduce motion is on for this computer.",
+    "replayAction": "Play",
+    "replayKeywords": "replay growth order history play"
   },
   "workshop": {
     "openLabel": "Open Monitor",

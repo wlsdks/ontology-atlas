@@ -1,16 +1,25 @@
+import { calendarDaysBetween } from "@/shared/lib/locale-text/calendar-days";
+
+/** Days a change is told by how long ago it was; past them its date says more. */
+const AGO_DAYS = 7;
+
+/** The newest of the times given, `null` when none is readable. O(n). */
+export function latestChangeMs(times: Iterable<string | Date | null | undefined>): number | null {
+  let latest: number | null = null;
+  for (const time of times) {
+    const at = time ? new Date(time).getTime() : Number.NaN;
+    if (!Number.isNaN(at) && (latest === null || at > latest)) latest = at;
+  }
+  return latest;
+}
+
 /**
- * The header's short update date: Korean as `MM.DD`, other locales by `Intl` ("Dec 9" in English),
+ * When something last changed, in words: `ageOf` for the last week, then the day ("Dec 9"),
  * with the year only when it is not this year's.
  */
-export function formatUpdatedDate(input: Date | string | null | undefined, locale: string, now: Date): string {
-  if (input === null || input === undefined) return "";
-  const date = input instanceof Date ? input : new Date(input);
-  if (Number.isNaN(date.getTime())) return "";
-  const thisYear = date.getFullYear() === now.getFullYear();
-  if (locale === "ko") {
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return thisYear ? `${month}.${day}` : `${date.getFullYear()}.${month}.${day}`;
-  }
-  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) }).format(date);
+export function changedWords(atMs: number, locale: string, nowMs: number, ageOf: (days: number) => string): string {
+  const days = Math.max(0, calendarDaysBetween(atMs, nowMs));
+  if (days < AGO_DAYS) return ageOf(days);
+  const thisYear = new Date(atMs).getFullYear() === new Date(nowMs).getFullYear();
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }) }).format(atMs);
 }

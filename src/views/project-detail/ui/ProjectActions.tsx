@@ -25,8 +25,8 @@ interface Props {
     explanation: string;
     startAgent: ((prompt: string) => void) | null;
   };
-  /** The page's doors to other screens, placed after the project's own actions. */
-  destinations: readonly ProjectMenuItem[];
+  /** Other projects this one is connected to, last in the menu. */
+  connected: readonly ProjectMenuItem[];
 }
 
 export function ProjectActions({
@@ -39,7 +39,7 @@ export function ProjectActions({
   filePath,
   handoffSnippet,
   brief,
-  destinations,
+  connected,
 }: Props) {
   const t = useTranslations("projectPages.detail");
   const tPath = useTranslations("copyFilePath");
@@ -68,15 +68,8 @@ export function ProjectActions({
     showToast(tPath(copied ? "copied" : "failed"), copied ? "success" : "error");
   };
 
+  /* What changes this project, what copies from it, then the other projects: a rule between each. */
   const items: ProjectMenuItem[] = [
-    {
-      label: t("handoffHumanCaption"),
-      icon: <Eye size={ICON_SIZE.md} aria-hidden />,
-      testId: "project-detail-handoff-preview",
-      onSelect: () => setDialog("handoff"),
-    },
-    { label: tPath("label"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-path", onSelect: () => void copyFilePath() },
-    { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", address: documentAddress },
     ...(canManage
       ? [{
           label: tEdit("openLabel"),
@@ -86,6 +79,7 @@ export function ProjectActions({
           onSelect: () => quickEditRef.current?.querySelector<HTMLButtonElement>(":scope > button")?.click(),
         }]
       : []),
+    { label: t("topBarDocsVault"), icon: <BookOpen size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-docs-vault-link", address: documentAddress },
     {
       label: brief.startAgent ? t("briefAskOpen") : t("briefAskCopy"),
       icon: <NotebookPen size={ICON_SIZE.md} aria-hidden />,
@@ -93,16 +87,26 @@ export function ProjectActions({
       onSelect: () => setDialog("brief"),
     },
     {
+      label: t("handoffHumanCaption"),
+      icon: <Eye size={ICON_SIZE.md} aria-hidden />,
+      testId: "project-detail-handoff-preview",
+      startsGroup: true,
+      onSelect: () => setDialog("handoff"),
+    },
+    { label: tPath("label"), icon: <Link2 size={ICON_SIZE.md} aria-hidden />, testId: "project-detail-copy-path", onSelect: () => void copyFilePath() },
+    {
       label: t("addProject"),
       icon: <FilePlus2 size={ICON_SIZE.md} aria-hidden />,
       testId: "project-detail-new-project",
+      startsGroup: true,
       address: { to: "/$locale/project/new/", search: { returnTo: projectReturnTo } },
     },
-    ...destinations,
+    ...connected,
   ];
 
   return (
-    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 shrink-0 items-center gap-2">
+    <div data-testid="project-detail-actions" data-agent-route={brief.startAgent ? "agent" : "copy"} className="flex min-w-0 shrink-0 flex-col items-end gap-2">
+      <div className="flex items-center gap-2">
       <Link
         {...topologyProjectNodeAddress(project.slug)}
         data-testid="project-detail-topology-link"
@@ -123,6 +127,7 @@ export function ProjectActions({
         {handoffCopy.state === "idle" ? "" : handoffLabel}
       </span>
       <ProjectMoreMenu label={t("moreActions")} items={items} />
+      </div>
 
       {canManage ? (
         <div ref={quickEditRef} className="contents [&>button]:hidden">

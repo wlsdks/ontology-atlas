@@ -40,7 +40,7 @@ terminal (MCP).
 **Chat agents** is a list beside a detail. The list has a name search and three groups: the
 agents on this computer that can hold a conversation here (ready, signed out, login unknown, or missing Node.js or uv, counted only
 when detection found the program itself), then the ACP registry's agents to install, Claude Code and Codex first, then the popular ones (Gemini,
-GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, under Not available for chat here yet, the agents whose runtime the app cannot
+GitHub Copilot, Grok, Muse, Qwen, opencode, goose, Amp, Kimi), then registry order, and last, folded behind one line that counts them ("Show 44 agents you cannot chat with yet"; a search finds them without unfolding), the agents whose runtime the app cannot
 guard, installed or not (`chats` in `chat-agents.ts`): their detail shows no steps toward a chat,
 only what the agent is and its MCP path. An agent Atlas
 also writes MCP config for carries that tool's name, so Claude Agent (ACP) reads "Claude Code".
@@ -62,32 +62,103 @@ never a link to a download page. Install, where the registry launch is its own n
 shows the pinned command first, then installs into the app's folder. The chat error card's
 Agents door lands here.
 
-**Claude from nothing.** When Claude Code, the Node.js it runs on or its sign-in is missing, the
+**Claude from nothing.** With no agent listed at all, the chat tab leads with "Set up Claude", which
+opens this setup in place, and offers looking again second. When Claude Code, the Node.js it runs on or its sign-in is missing, the
 setup card takes the next-step card's place (`src/features/agent-setup/`). It says what is on
 this computer and what is not, which Claude accounts include Claude Code, and offers Set up
 Claude. The sheet that opens lists the steps in order (Node.js with its size and hash check,
-Claude Code, the connection tool with its size, then the browser sign-in), says only download
-requests leave, and folds the exact commands under Show the commands. Install runs those same
+Claude Code, the connection tool with its size, then the browser sign-in), says that downloads
+come from nodejs.org and the person's npm registry and that signing in goes to Anthropic, and folds the exact commands under Show the commands. Install runs those same
 lines: Rust builds one plan (`src-tauri/src/acp/install/setup.rs`) that both the sheet's lines
 and the installer come from, refuses a command that differs from its line, and refuses the run
-when the plan changed since the sheet. Everything lands in the app's folder, pinned and
-hash-checked (decisions 88 and 89). The card follows the run as step n of m with the megabytes of
-the whole download and a Stop. When it ends it starts the browser sign-in itself, so Install is
+when the plan changed since the sheet. Node.js and Claude Code land in the app's folder, pinned,
+Node.js hash-checked (decisions 88 and 89); the connection tool lands in npm's cache. The card follows the run as step n of m with that
+step's own size, a bar that fills while Node.js arrives and only moves while npm works, since npm
+reports no bytes, and a Stop. When it ends it starts the browser sign-in itself, so Install is
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
-sign-in landed, and opens the chat when it did. Offline or short of disk is said before the
-first byte; a failed or stopped run removes everything it added and names what failed, with Try
-again. Once something Atlas installed is there, Remove deletes the app's Node.js, Claude Code
-and sign-in folder and leaves a Claude Code installed in the terminal alone. Codex keeps its
-guide, because its sign-in still needs the terminal.
+sign-in landed, and opens the chat when it did. The card can open the sign-in page again, which
+takes the place of the one that waits, or cancel the sign-in, which it says is ending until it has. A
+person who leaves during the install comes back to the step that runs, and during the sign-in
+finds the card still waiting; when that sign-in lands the page refreshes where it is. A card that finds
+the agent ready by reading the plan tells the page to look again, and no chat opens by itself. When
+`claude` gives no answer about the sign-in it is asked again before the sign-in counts as not
+finished; an agent left unconfirmed has **Sign in** beside **Open chat**. Short of disk is said before the first byte, for
+the disk of Atlas's folder and the disk of npm's cache apart; offline is said by the download
+itself, so a proxy or a private registry works. Codex keeps its guide, because its sign-in still
+needs the terminal.
+
+**When an install fails.** A failed, stopped or cut-off run takes away what it added: its own
+package and programs, and the Node.js it installed unless another agent has come to use it.
+Nothing of another agent goes, and quitting waits up to 3 seconds for this. A run that never ended
+leaves a note beside its program, so the next start does not count that program as installed and
+the next Install starts clean. The card then says what happened, what is on the computer and the
+one thing to do, with the program's own words under Details: no room, a disk that filled up,
+offline, refused with its HTTP status, not found, too slow, dropped, a certificate, a proxy, a
+closed folder, a file that differs from the published one, or a program that does not start. The
+reason stays with the card until the next Install or until nothing is left to install, so a person
+who was away reads it; it is kept in memory only, and gives way to what a Remove just said. Codes: `src-tauri/src/acp/install/failure.rs`.
+
+**What counts as installed.** `claude` counts when `claude --version` answers, and `node` when its
+version is at least the one the pinned Claude Code and connector state in `engines.node`. A
+program that gives no answer in 15 seconds still counts and is asked again after 5 minutes; a
+usable one is asked again only when its file changes. An unusable Node.js gives its place on the
+search path to the first usable one, Atlas's own included; a folder that also holds an agent
+program an earlier folder already has does not move, so an older `claude` never answers for the
+person's own. When the pin moved and only Atlas's
+older Node.js is here, the card says that Node.js needs a security update; the older copies are
+deleted once the new one answers, one a program still runs from at a later start of the app.
+Remove takes them too, also where the Node.js itself stays for another agent; a copy a program
+still runs from stays, and the card says so. When the person has a Node.js the agents cannot use, the card does not
+mention Node.js and the sheet names the one Atlas installs. The connector counts where npm keeps
+its cache: a place the person's `~/.npmrc` names goes first; otherwise a fetch asks npm for it
+once (`npm config get cache`) and Atlas keeps the answer. One Node.js install runs at a time, from the setup or from Check connection, and the second finds the first's.
+
+**Whose sign-in.** Opening a screen copies and changes nothing itself; it asks `claude` whether it
+is signed in, and `claude` may refresh its own files when asked. Claude counts as signed in when
+Atlas's own folder is, when the terminal has a login that starting a chat would copy (the start
+copies it), or when the sign-in is this computer's: a Console profile in the home folder, or an
+organization's managed settings, answers in an empty folder too, so nothing is copied. Claude's
+page names which one its chats use. A `claude` that gives no answer in time is not read as signed
+out, and Agent setup still offers the chat. After a sign-in press only Atlas's folder is asked. A copy the
+keychain refused stops the terminal's login from counting for a minute; a file that could not be
+linked, until Atlas restarts. While a sign-in runs no start copies the terminal's login over it. On
+the Mac the sign-in is an item in the login keychain, named `Claude Code-credentials-` and a hash
+of the folder's path; on Windows and Linux it is a file in the folder.
+
+**Remove** is one row that names what Atlas holds of this agent: programs, a sign-in (a copied one
+included), or a file an earlier press left. It is not offered because a keychain is silent, when
+nothing else of Atlas's is there. Its press asks once, in a dialog whose first Enter or Space
+deletes nothing; the question names only what goes, so Node.js only when it is Atlas's own. It deletes the sign-in first, keychain item included, then the rest of Claude's folder
+except past chats, then Claude Code, then Node.js. If the sign-in may still be stored it stops
+there and says so, and the reason stays on screen. macOS may ask for the password first: the press
+waits up to two minutes for it, and after two seconds the row says what it may be waiting for. It
+leaves the connection tool in npm's cache,
+a Claude Code installed in the terminal and its sign-in, and a Node.js another agent runs on (its
+package is in Atlas's npm folder, or it starts through npx and this computer has no other
+Node.js). While a Claude chat works, starts or waits for an answer it deletes nothing and names
+the folder by its last two names; while any agent is being installed it deletes nothing and names
+that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
+sign-in started, waits for a chat that is just looking for its programs, and no install, chat or
+sign-in begins until it is over
+(`src-tauri/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
+place until the person leaves the agent, and the connection check made before it goes, also when Remove stopped partway. Deleting the app deletes none of this, except on Windows
+when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 
 **MCP** opens with this folder's server band: the folder path, whether the app carries the
 server, when the folder was last read ("just now" under a minute) and how many agents are
 connected, with Check again, which reads the files again and says so, How to check (the restart step, the connection status those files add up to and the first-contact
 proof packet, in one dialog) and Copy a question that tests the connection. Below it, the four config targets (Claude
 Code, Codex, Cursor, Antigravity) list beside the chosen one's detail, drawn as its file: the
-path, what Atlas does with it, the exact entry (launching the app's bundled server) and one press: Connect (which writes the folder's MCP entry into Claude Code's
+path, what Atlas does with it, one press and under it the exact entry (launching the app's bundled server). The press is Connect (which writes the folder's MCP entry into Claude Code's
 `.mcp.json` or Codex's `.codex/config.toml`), Copy the corrected config when the file is
-invalid, or Copy config. A target reads connected only when the file read back from disk holds
+invalid, or Copy config. A `.mcp.json` that holds this folder's entry shows it as the file has it, `env` by
+name only, and offers Disconnect: one press takes out that entry, leaves every other byte (a file with
+nothing else in it is removed, which the sentence above the button says) and offers Undo, refused once
+anything else wrote the file or another folder is open. An entry unlike the one Atlas writes says so
+before the button. An entry named twice and a file that is a link are left alone, in words. Codex's file
+has no Disconnect yet. A `.mcp.json` that names only other servers says it has no entry for this folder
+and hands over the one member to add inside `mcpServers`; Connect writes one that holds nothing (`{}`).
+A target reads connected only when the file read back from disk holds
 the entry **and** the agent is detected on this computer; a file written for an agent that is
 absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
 `.cursor/mcp.json` or Antigravity's `.agents/mcp_config.json`, so those show the path and Copy
@@ -117,7 +188,7 @@ conversation.
 
 While the agent starts, the conversation's centre says what happens next.
 A first-run download is its own stage: the title says the agent is being
-downloaded and that this happens once, a bar sweeps without a percentage
+downloaded and that this happens once for each new version, a bar sweeps without a percentage
 (Rust reports only the megabytes on disk), the megabytes received sit under
 it, and one sentence says the panel may close while the app stays open. The
 app, not the panel, owns that download: Rust fetches the pinned adapter into
@@ -153,14 +224,14 @@ The latest figures per agent live in memory (`src/entities/agent-usage/`) and
 change only when an update arrives: no timer, no file, no request of Atlas's
 own. The rail tile, the composer's limit note and the mapping row read them.
 
-- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in: the app runs Claude Code's own `auth login --claudeai` for its folder and the person signs in in their browser; Codex keeps the terminal hint, because its folder links the terminal's login file. Before a Claude session the app copies the terminal's login, including one kept in a terminal profile folder (`~/Library/Application Support/orca/claude-profiles/<id>/home`); the most recently refreshed login wins.
+- **Connection check** — Re-evaluate eight steps (does tool exist · can it launch · does it ask outside folder · is downloaded item intact · app-side settings · credential link · old login records · login). **Fixable things are fixed right there.** For unfixable ones, write what the human needs to do. A signed-out Claude folder offers Sign in: the app runs Claude Code's own `auth login --claudeai` for its folder and the person signs in in their browser, or presses Cancel sign-in; when the terminal has no sign-in either, the hint says so and names Sign in alone. An install that fails says so once, with the program's own words under Details. Codex keeps the terminal hint, because its folder links the terminal's login file. Before a Claude session the app copies the terminal's login, including one kept in a terminal profile folder (`~/Library/Application Support/orca/claude-profiles/<id>/home`); the most recently refreshed login wins.
   CLI and Keychain probes drain stdout while the command runs, accept at most
   1 MiB of complete UTF-8 output, and apply their existing deadline to both the
   output pipe and process exit. Expired, oversized or unreadable output remains
   unknown; a partial response cannot authorize deleting working credential links.
 - In-app chat opens only for runtimes whose permission gate was measured.
 - **App-specific installation** — Downloads Node and tools only inside the app folder. Fixes versions, and after downloading Node, **compares hashes** (if mismatched, delete and stop). Shows the original text before executing anything. Progress and completion remain on screen — even if you close and reopen the window.
-- **Reconnection** — Deletes only what the app created and recreates it. This is not "logout" of the terminal: it deletes the app's own keychain item, a sign-in made in the app included, and relinks the login the user did in the terminal.
+- **Reconnection** — Deletes only what the app created, past chats excepted, and recreates it: Claude keeps `projects/`, Codex `sessions/`, `archived_sessions/` and `session_index.jsonl`. This is not "logout" of the terminal: it deletes the app's own keychain item first, a sign-in made in the app included, and relinks the login the user did in the terminal. If that item may still be stored, nothing else is deleted and the press fails. It is refused, waits and ends idle chats as Remove does, and says beside its press that open chats end and, where the sign-in was made in Atlas, that it goes. One that stopped partway takes the check back and keeps its own press.
 
 **Why it came out of settings**: Settings is **where you choose values**, and this is **an operational task with progress state**. A modal blocks the background and owns Esc, preventing you from seeing the map while receiving 52MB. **The ontology folder remains in settings** (the axis a folder answers is different). API keys live in the Models tab below.
 

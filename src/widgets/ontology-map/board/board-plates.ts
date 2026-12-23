@@ -43,13 +43,47 @@ export class TileRects {
 export interface PlateSpec {
   id: string;
   name: string;
-  sub: string;
+  /** What stands after the name, each fact in its own ink; `keep` marks the ones that stay when the plate has no room. */
+  parts: readonly PlatePart[];
   cx: number;
   top: number;
   bottom: number;
-  warm: boolean;
   alpha: number;
-  keep?: string;
+}
+
+export interface PlatePart {
+  /** The drawn sign before the text: the changed tile the key shows, or a raised tile's height. */
+  mark?: "review" | "height";
+  text: string;
+  keep?: boolean;
+}
+
+const PLATE_MARK_PX = 9;
+const PLATE_MARK_GAP_PX = 4;
+const PLATE_PART_GAP_PX = 9;
+
+const partWidth = (ctx: CanvasRenderingContext2D, part: PlatePart) => ctx.measureText(part.text).width + (part.mark ? PLATE_MARK_PX + PLATE_MARK_GAP_PX : 0);
+const partsWidth = (ctx: CanvasRenderingContext2D, parts: readonly PlatePart[]) => parts.reduce((sum, part) => sum + partWidth(ctx, part) + PLATE_PART_GAP_PX, 0);
+
+/** The tile to review in small, or the triangle that stands for a tile's height, `PLATE_MARK_PX` wide about (`x`, `y`). */
+function plateMark(ctx: CanvasRenderingContext2D, T: HexBoardTokens, mark: "review" | "height", x: number, y: number) {
+  const r = PLATE_MARK_PX / 2;
+  ctx.beginPath();
+  if (mark === "review") {
+    face(ctx, x, y, r, 1);
+    ctx.fillStyle = T.faceChanged;
+    ctx.fill();
+    ctx.strokeStyle = T.stale;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    return;
+  }
+  ctx.moveTo(x, y - r + 0.5);
+  ctx.lineTo(x + r, y + r - 0.5);
+  ctx.lineTo(x - r, y + r - 0.5);
+  ctx.closePath();
+  ctx.fillStyle = T.ink;
+  ctx.fill();
 }
 
 export function drawPlate(ctx: CanvasRenderingContext2D, T: HexBoardTokens, p: PlateSpec, tiles: TileRects, plates: HexTextBox[], strokeCss: string) {
@@ -59,20 +93,23 @@ export function drawPlate(ctx: CanvasRenderingContext2D, T: HexBoardTokens, p: P
   const h = 24;
   const overPlate = (b: Box) => plates.some((q) => q.x < b.x1 && b.x0 < q.x + q.w && q.y < b.y1 && b.y0 < q.y + q.h);
   const place = (w: number, clash = (b: Box) => tiles.hits(b) || overPlate(b)) => {
-    for (const dx of [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8]) {
-      for (const y of [p.top - 16, p.bottom + 16, p.top - 30, p.bottom + 30, p.top - 46, p.bottom + 46]) {
-        const x = p.cx + dx * w;
-        if (!clash({ x0: x - w / 2 - 3, y0: y - h / 2 - 3, x1: x + w / 2 + 3, y1: y + h / 2 + 3 })) return { x, y };
+    // Every place above the region comes before any below it, so the names of a board stand on one side.
+    for (const rows of [[p.top - 16, p.top - 30, p.top - 46], [p.bottom + 16, p.bottom + 30, p.bottom + 46]]) {
+      for (const dx of [0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8]) {
+        for (const y of rows) {
+          const x = p.cx + dx * w;
+          if (!clash({ x0: x - w / 2 - 3, y0: y - h / 2 - 3, x1: x + w / 2 + 3, y1: y + h / 2 + 3 })) return { x, y };
+        }
       }
     }
     return null;
   };
-  let sub = p.sub;
-  let w = nw + (sub ? ctx.measureText(sub).width + 10 : 0) + 24;
+  let parts = p.parts;
+  let w = nw + partsWidth(ctx, parts) + 24;
   let pick = place(w);
-  if (!pick && sub) {
-    sub = p.keep ?? "";
-    w = nw + (sub ? ctx.measureText(sub).width + 10 : 0) + 24;
+  if (!pick && parts.length > 0) {
+    parts = parts.filter((part) => part.keep);
+    w = nw + partsWidth(ctx, parts) + 24;
     pick = place(w);
   }
   pick ??= place(w, overPlate) ?? { x: p.cx, y: p.top - 16 };
@@ -84,19 +121,22 @@ export function drawPlate(ctx: CanvasRenderingContext2D, T: HexBoardTokens, p: P
   ctx.roundRect(x0, y0, w, h, h / 2);
   ctx.fillStyle = T.ground;
   ctx.fill();
-  ctx.strokeStyle = p.warm ? T.hub : strokeCss;
+  ctx.strokeStyle = strokeCss;
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.font = hexFonts().plate;
-  ctx.fillStyle = p.warm ? T.hub : T.inkHi;
+  ctx.fillStyle = T.inkHi;
   ctx.fillText(p.name, x0 + 12, pick.y + 4.5);
-  if (sub) {
-    ctx.font = hexFonts().plateMeta;
-    ctx.fillStyle = sub.includes("◐") ? T.staleInk : T.ink;
-    ctx.textAlign = "right";
-    ctx.fillText(sub, x0 + w - 12, pick.y + 4.5);
+  ctx.font = hexFonts().plateMeta;
+  let x = x0 + 12 + nw;
+  for (const part of parts) {
+    x += PLATE_PART_GAP_PX;
+    if (part.mark) plateMark(ctx, T, part.mark, x + PLATE_MARK_PX / 2, pick.y);
+    ctx.fillStyle = part.mark === "review" ? T.staleInk : T.ink;
+    ctx.fillText(part.text, x + (part.mark ? PLATE_MARK_PX + PLATE_MARK_GAP_PX : 0), pick.y + 4.5);
+    x += partWidth(ctx, part);
   }
   ctx.restore();
   plates.push({ id: p.id, x: x0, y: y0, w, h });

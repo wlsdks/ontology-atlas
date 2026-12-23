@@ -10,8 +10,8 @@ import {
  */
 
 export interface VaultWritePort {
-  createDoc(slug: string, content: string): Promise<void>;
-  saveDoc(slug: string, content: string, seen: { expectedText: string }): Promise<void>;
+  createDoc(slug: string, content: string): Promise<unknown>;
+  saveDoc(slug: string, content: string, seen: { expectedText: string }): Promise<unknown>;
   /** The current mtime on disk. Undefined when unknown. */
   currentMtime(slug: string): number | undefined;
   refresh(): Promise<void>;

@@ -63,7 +63,12 @@ export type EditReply = {
 /**
  * Every note this save wrote, the saved one first; empty when nothing changed.
  */
-written: Array<string>, referrers: Array<ReferrerOutcome>, };
+written: Array<string>,
+/**
+ * The exact text the saved note was given; absent when a key or body save wrote nothing, and
+ * after a rename.
+ */
+text?: string, referrers: Array<ReferrerOutcome>, };
 
 /**
  * A note's display name in one locale.
@@ -116,4 +121,4 @@ export type HeadingRename = { previous: string, next: string, };
 /**
  * Why a save was refused, as the code a screen branches on; the words follow after `: `.
  */
-export type EditErrorCode = "identity-uid" | "identity-history" | "already-exists" | "case-only-rename" | "invalid-title" | "edit-refused";
+export type EditErrorCode = "identity-uid" | "identity-history" | "identity-kind" | "already-exists" | "case-only-rename" | "invalid-title" | "edit-refused";

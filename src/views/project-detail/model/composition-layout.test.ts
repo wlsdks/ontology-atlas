@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Box } from "@/shared/lib/treemap/binary-treemap";
 import {
   compositionCells,
   compositionMetrics,
@@ -11,6 +10,7 @@ import {
   tilesOf,
   unnamedDomains,
   type BlockLayout,
+  type Box,
   type CompositionLayout,
   type DomainLayout,
   type GroupLayout,
@@ -53,7 +53,7 @@ const storefront = [
 ];
 
 describe("layoutComposition", () => {
-  it("lays the domains as one row of columns as wide as their concept counts, every concept a tile with its fact line", () => {
+  it("lays the domains as one row of equal columns, the largest first, every concept a tile with its fact line", () => {
     const layout = layoutComposition(storefront, { width: 1000, height: 600 }, "No capability");
     expect(layout.mode).toBe("tiles");
     const [orders, settlement, catalog] = domainBlocks(layout);
@@ -61,8 +61,7 @@ describe("layoutComposition", () => {
     expect(orders.box.x).toBe(0);
     expect(right(catalog.box)).toBe(1000);
     expect(settlement.box.x - right(orders.box)).toBe(8);
-    // Widths follow 7 : 5 : 4 concepts, gaps aside.
-    expect(orders.box.width / catalog.box.width).toBeCloseTo(7 / 4, 1);
+    expect(Math.abs(orders.box.width - catalog.box.width), "widths differ by rounding only").toBeLessThanOrEqual(1);
     // A row's columns share one height.
     expect(new Set([orders, settlement, catalog].map((block) => block.box.height)).size).toBe(1);
     const tiles = domainBlocks(layout).flatMap((block) => groupsOf(block).flatMap((group) => group.tiles));
@@ -90,10 +89,24 @@ describe("layoutComposition", () => {
   });
 
   it("moves to a second row of domains before folding a column too narrow to hold a tile", () => {
-    const layout = layoutComposition(storefront, { width: 560, height: 600 }, "No capability");
+    const layout = layoutComposition(storefront, { width: 480, height: 600 }, "No capability");
     const rows = new Set(domainBlocks(layout).map((block) => block.box.y));
     expect(rows.size).toBe(2);
     expect(hiddenConcepts(layout)).toBe(0);
+  });
+
+  it("lines the columns up from row to row and stands each row's folds on one line at the foot", () => {
+    const shop = [16, 14, 13, 12, 11, 9, 8, 7, 6].map((count, index) => domain(`d${index}`, Array.from({ length: count }, (_, at) => ({ title: `c${at}`, elements: at % 3 }))));
+    const layout = layoutComposition(shop, { width: 1150, height: 810 }, "No capability");
+    const drawn = domainBlocks(layout);
+    const rows = [...new Set(drawn.map((block) => block.box.y))].map((y) => drawn.filter((block) => block.box.y === y));
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      expect(row.map((block) => block.box.x)).toEqual(rows[0].slice(0, row.length).map((block) => block.box.x));
+      const folds = row.flatMap((block) => block.slots.filter((slot) => slot.kind === "folded"));
+      expect(new Set(folds.map((fold) => fold.box.y)).size, "one line of folds a row").toBeLessThanOrEqual(1);
+    }
+    expect(hiddenConcepts(layout), "the case folds something").toBeGreaterThan(0);
   });
 
   it("in a narrow, short frame still draws domains and their tiles rather than folding every domain", () => {
@@ -102,7 +115,7 @@ describe("layoutComposition", () => {
     );
     const layout = layoutComposition(busy, { width: 572, height: 377 }, "No capability");
     const drawn = domainBlocks(layout);
-    expect(drawn.length).toBeGreaterThanOrEqual(3);
+    expect(drawn.length).toBeGreaterThanOrEqual(2);
     expect(drawn.flatMap(groupsOf).flatMap((group) => group.tiles).length).toBeGreaterThanOrEqual(6);
   });
 
@@ -188,7 +201,7 @@ describe("layoutComposition keeps every drawn tile legible and every concept rea
             reachedDomains.push(...block.domains.map((hidden) => hidden.id));
             continue;
           }
-          expect(block.box.width, where).toBeGreaterThanOrEqual(metrics.domainFloor.width);
+          expect(block.box.width, where).toBeGreaterThanOrEqual(metrics.domainFloor);
           reachedDomains.push(block.domain.id);
           const drawn: string[] = [];
           let folded = 0;

@@ -433,9 +433,7 @@ describe('FirstRunStarterModule yields to INDEX when a lens is active', () => {
       fireEvent.click(door);
     });
 
-    expect(screen.getByTestId('build-from-code-path')).toHaveTextContent(
-      '/Users/dana/my-product/atlas',
-    );
+    expect(screen.getByTestId('build-from-code-path')).toHaveTextContent('~/my-product/atlas');
     expect(
       mocks.ensureChildDir,
       'created a folder at the path preview step',

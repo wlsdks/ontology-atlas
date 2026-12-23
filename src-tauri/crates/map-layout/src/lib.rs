@@ -32,6 +32,7 @@ mod force_atlas2;
 pub mod hex;
 pub mod neural;
 pub mod radial;
+mod room;
 mod seed;
 mod seeded;
 mod separate;
@@ -164,6 +165,8 @@ pub struct FittedScales {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pins {
     pub positions: HashMap<String, Point>,
+    /// Where a domain laid out again starts, and where a member with more elements than it was
+    /// placed with stands while it still has the room.
     pub seeds: HashMap<String, Point>,
     pub compact_titles: bool,
     pub fitted_at: Option<FittedScales>,

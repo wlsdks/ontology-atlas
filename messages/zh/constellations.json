@@ -2,7 +2,7 @@
   "openTooltip": "打开已保存的概念集",
   "openLabel": "概念集",
   "eyebrow": "概念集",
-  "listTitle": "已保存的概念集",
+  "listTitle": "概念集",
   "create": "选择概念成组",
   "createNeedsConcepts": "请先在地图中添加概念。概念集由概念组成。",
   "loading": "正在读取此本体文件夹中已保存的概念集…",

@@ -1,8 +1,10 @@
 {
   "keyProjectDomain": "프로젝트 · 도메인",
-  "keyCapability": "기능",
+  "keyCapability": "기능 · 클수록 컴포넌트 많음",
   "keyElement": "컴포넌트",
   "keyStale": "리뷰할 것",
+  "keyUnmarked": "그중 {count, number}개는 여기 표시 없음",
+  "keyUncompared": "비교 못 함",
   "keySelection": "밝은 개념 · 선택한 개념과 직접 관계",
   "units": "기능 {capabilities, number} · 컴포넌트 {elements, number}",
   "stale": "리뷰할 것 {count, number}",
@@ -28,5 +30,5 @@
   "reachNeeds": "의존 {count, number}개",
   "reachNeededBy": "사용처 {count, number}개",
   "reachNone": "다른 도메인과의 의존 없음",
-  "keyDomainLines": "의존 · 굵을수록 의존이 많음"
+  "keyDomainLines": "의존 · 굵을수록 많음"
 }

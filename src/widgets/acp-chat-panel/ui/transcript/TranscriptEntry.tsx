@@ -297,7 +297,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.undoNotReady')
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
-                : t(event.text === 'died-mid-turn' ? 'notice.diedMidTurn' : 'notice.gateOff')}
+                : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}
       {event.text === 'auto-allowed' && noticeActions && event.detail ? (
         <span className="ml-2 inline-flex flex-wrap items-center gap-x-2 align-baseline">
           <button

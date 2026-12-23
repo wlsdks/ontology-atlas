@@ -1,7 +1,10 @@
 use super::*;
 use crate::acp::registry::registry_agent;
 #[cfg(target_os = "macos")]
-use keychain::test_support::KeychainStandIn;
+use keychain::{
+    DELETE_ITEM, FIND_ITEM,
+    test_support::{Deletion, KeychainStandIn},
+};
 
 /// One keychain call on the app folder's own item, as the stand-in logs it.
 #[cfg(target_os = "macos")]
@@ -11,6 +14,16 @@ fn app_item_call(verb: &str, config_dir: &Path) -> Vec<String> {
         "-s".to_owned(),
         claude_credentials_service(config_dir),
     ]
+}
+
+/// The calls that ask about or delete the app folder's item as a whole, apart from the copy of the
+/// terminal's login, which names an account.
+#[cfg(target_os = "macos")]
+fn app_item_calls(keychain: &KeychainStandIn, config_dir: &Path) -> Vec<Vec<String>> {
+    let service = claude_credentials_service(config_dir);
+    let mut calls = keychain.calls();
+    calls.retain(|call| call.len() == 3 && call[2] == service);
+    calls
 }
 
 /// A stand-in keychain holding the app folder's own item: a lookup prints its attributes, as
@@ -50,6 +63,14 @@ fn isolated_config_never_inherits_a_permissive_allow_list() {
             .all(|rule| rule.as_str().is_some_and(|r| r.starts_with("Read(//**/"))),
         "deny holds only read rules for secret files"
     );
+}
+
+/// Claude Code deletes a chat untouched for 30 days unless the settings say otherwise, and a chat
+/// Remove promised to keep must still be there after that.
+#[test]
+fn the_settings_keep_a_chat_nobody_opens_for_ten_years() {
+    let settings: serde_json::Value = serde_json::from_str(&isolated_claude_settings()).unwrap();
+    assert_eq!(settings["cleanupPeriodDays"], 3650);
 }
 
 /// Claude Code turns a read deny into a sandbox read deny: one on `.git` makes `git status` fail
@@ -283,7 +304,7 @@ fn prepare_isolated_config_writes_our_settings_and_links_credentials() {
     #[cfg(target_os = "macos")]
     {
         let find = app_item_call(FIND_ITEM, &dir);
-        assert_eq!(keychain.calls(), [find.clone(), find]);
+        assert_eq!(app_item_calls(&keychain, &dir), [find.clone(), find]);
     }
 }
 
@@ -391,37 +412,6 @@ fn the_app_folder_status_check_ignores_an_inherited_environment() {
     assert_eq!(logged_out, Some(true));
 }
 
-#[test]
-fn clearing_the_app_item_returns_a_signed_in_folder_to_the_terminal() {
-    let dir_temp = tempfile::tempdir().expect("a temporary folder");
-    let dir = dir_temp.path().join("atlas-acp-forget");
-    std::fs::create_dir_all(&dir).expect("folder");
-    std::fs::write(dir.join(".atlas-signed-in-here"), b"").expect("mark");
-    #[cfg(target_os = "macos")]
-    let keychain = keychain_holding_the_app_item(&dir);
-    remove_shadow_credentials(&dir);
-    assert!(!signed_in_here(&dir));
-    #[cfg(target_os = "macos")]
-    assert_eq!(
-        keychain.calls(),
-        [
-            app_item_call(FIND_ITEM, &dir),
-            app_item_call(DELETE_ITEM, &dir),
-        ],
-        "the app's own item is looked up, then deleted"
-    );
-}
-
-/// Deleting a missing item can raise a macOS approval dialog, so reconnect only looks.
-#[cfg(target_os = "macos")]
-#[test]
-fn reconnect_leaves_a_missing_app_item_alone() {
-    let dir = crate::test_folder::TestFolder::new("acp-forget-none");
-    let keychain = KeychainStandIn::install(&[]);
-    remove_shadow_credentials(&dir);
-    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
-}
-
 /// The doctor's shadow check reads the item's presence from the lookup alone.
 #[cfg(target_os = "macos")]
 #[test]
@@ -432,9 +422,60 @@ fn the_doctor_learns_whether_the_app_item_exists() {
         assert_eq!(shadow_credentials_present(&dir), Some(true));
         assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
     }
-    let keychain = KeychainStandIn::install(&[]);
-    assert_eq!(shadow_credentials_present(&dir), Some(false));
-    assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+    {
+        let keychain = KeychainStandIn::install(&[]);
+        assert_eq!(shadow_credentials_present(&dir), Some(false));
+        assert_eq!(keychain.calls(), [app_item_call(FIND_ITEM, &dir)]);
+    }
+    let _locked = KeychainStandIn::locked();
+    assert_eq!(
+        shadow_credentials_present(&dir),
+        None,
+        "a keychain that does not answer read as one without the item"
+    );
+}
+
+/// A start copies the terminal's login. Were it to do so while Remove deletes, the sign-in would be
+/// back after Remove said it was gone.
+#[test]
+fn a_start_prepares_its_folder_only_once_the_sign_in_is_free() {
+    let base = crate::test_folder::TestFolder::new("start-waits");
+    let app_data = base.join("appdata");
+    let deleting = hold_login("claude-acp");
+    std::thread::scope(|scope| {
+        let start =
+            scope.spawn(|| prepare_runtime_isolation("claude-acp", &app_data, None, None, "/bin"));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let waited = !start.is_finished() && !app_data.exists();
+        drop(deleting);
+        assert!(waited, "the start went ahead during a deletion");
+        assert!(start.join().unwrap().is_ok());
+    });
+}
+
+/// The deletion of a dead item can raise a dialog nobody answers. The conversation starts without it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_deletion_that_never_ends_does_not_hold_a_start() {
+    let base = crate::test_folder::TestFolder::new("acp-shadow-stuck");
+    let home = base.join("home");
+    std::fs::create_dir_all(home.join(".claude")).expect("home");
+    std::fs::write(home.join(".claude").join(".credentials.json"), "{}").expect("file");
+    let app_data = base.join("appdata");
+    let service = claude_credentials_service(&app_data.join("agent-config").join("claude-acp"));
+    let cli = base.join("claude");
+    crate::test_program::write_stand_in(&cli, r#"echo '{"loggedIn": false}'"#);
+    let keychain = KeychainStandIn::holding(&service, 1, Deletion::NeverEnds);
+    let started = std::time::Instant::now();
+
+    prepare_isolated_config("claude-acp", &app_data, Some(&home), Some(&cli), "/bin")
+        .expect("prepared");
+
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(30),
+        "the start waited for the deletion"
+    );
+    assert!(keychain.calls().iter().any(|call| call[0] == DELETE_ITEM));
 }
 
 /// An app item shadowing the linked terminal login is deleted only when the folder's own status
@@ -469,6 +510,10 @@ fn a_shadowing_item_is_deleted_only_once_the_folder_says_it_is_signed_out() {
         if deleted {
             expected.push(app_item_call(DELETE_ITEM, &dir));
         }
-        assert_eq!(keychain.calls(), expected, "status {status:?}");
+        assert_eq!(
+            app_item_calls(&keychain, &dir),
+            expected,
+            "status {status:?}"
+        );
     }
 }

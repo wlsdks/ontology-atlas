@@ -126,14 +126,16 @@ describe('useVaultDocWrites in the installed app', () => {
     installInvokeCalls(tauriApiMock, ({ command, args }) => {
       if (command === 'vault_edit_body') {
         expect(args).toMatchObject({ slug: 'elements/a', body: 'New.\n', expectedText: 'old' });
-        return { written: ['elements/a'], referrers: [] };
+        return { written: ['elements/a'], text: 'New.\n', referrers: [] };
       }
+      if (command === 'vault_edit_frontmatter') return { written: [], referrers: [] };
       if (command === 'vault_edit_new_file') return { slug: 'elements/b', text: '---\nkind: element\n---\n' };
       throw new Error(`unexpected command: ${command}`);
     });
     const { result, load } = renderWrites();
     await act(async () => {
-      await result.current.saveDocBody('elements/a', 'New.\n', { expectedText: 'old' });
+      expect(await result.current.saveDocBody('elements/a', 'New.\n', { expectedText: 'old' })).toBe('New.\n');
+      expect(await result.current.updateFrontmatter('elements/a', { title: 'A' }, { expectedMtime: 3 })).toBe(false);
       await result.current.createNodeDoc({ kind: 'element', title: 'B', displayNames: [] });
     });
     expect(load).toHaveBeenCalledTimes(2);

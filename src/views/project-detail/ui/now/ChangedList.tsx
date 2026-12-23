@@ -11,7 +11,7 @@ import { SectionHeader, useAgeWords } from "./now-parts";
 const ROWS_SHOWN = 8;
 
 /**
- * What changed in the recent lens's window, newest first; a day is written once, on its first row.
+ * What changed in the recent lens's window, newest first, each row with its day.
  * The map beside it draws no second mark for them, and pointing a row lights its tile.
  */
 export function ChangedList({
@@ -59,7 +59,7 @@ export function ChangedList({
         </p>
       ) : visible.length > 0 ? (
         <ul data-testid="project-detail-changed-rows" className="mt-2 flex flex-col">
-          {visible.map((row, index) => (
+          {visible.map((row) => (
             <li key={row.id} className="min-w-0">
               <Link
                 {...topologyFocusAddress(row.id)}
@@ -78,11 +78,9 @@ export function ChangedList({
               >
                 <OntologyMapKindGlyph kind={row.kind} size={row.kind === "element" ? 11 : 12} tone="recent" />
                 <span className="min-w-0 flex-1 truncate text-[color:var(--color-text-primary)]">{row.name}</span>{" "}
-                {row.agoDays !== visible[index - 1]?.agoDays ? (
-                  <span data-testid="project-detail-changed-age" className="shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
-                    {ageOf(row.agoDays)}
-                  </span>
-                ) : null}
+                <span data-testid="project-detail-changed-age" className="shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
+                  {ageOf(row.agoDays)}
+                </span>
               </Link>
             </li>
           ))}

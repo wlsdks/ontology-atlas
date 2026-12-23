@@ -117,16 +117,16 @@ export function SettingsNav({
                   className={controlClass({
                     shape: 'row',
                     size: 'md',
-                    tone: active ? 'accent' : 'default',
+                    tone: active ? 'strong' : 'default',
                     className: `shrink-0 gap-2 rounded-card px-3 py-2 w-full whitespace-normal ${
-                      active ? 'bg-[color:var(--color-indigo-line-a13)]' : NAV_ROW_HOVER
+                      active ? 'bg-[color:var(--color-overlay-3)]' : NAV_ROW_HOVER
                     }`,
                   })}
                 >
                   {typeof Icon === 'string' ? (
-                    <AtlasIcon name={Icon} size={16} className="shrink-0" />
+                    <AtlasIcon name={Icon} size={16} className="size-4 shrink-0" />
                   ) : (
-                    <Icon size={16} aria-hidden className="shrink-0" />
+                    <Icon size={16} aria-hidden className="size-4 shrink-0" />
                   )}
                   <span className="min-w-0 text-left">{t(`section.${item}`)}</span>
                   {changedSections.has(item) ? (

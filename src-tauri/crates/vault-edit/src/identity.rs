@@ -33,6 +33,8 @@ pub enum IdentityRefusal {
         "UID collision: {uid} already belongs to \"{slug}\". Create a new node with a fresh UID, or use merge_concepts to absorb an existing identity."
     )]
     Collision { uid: String, slug: String },
+    #[error("`kind:` is gone from a node with a `uid:`. Restore the frontmatter block at its top.")]
+    KindGone,
     #[error("Both merge_concepts nodes must have valid lowercase UUIDv4 identities.")]
     MergeNeedsIdentities,
     #[error("UID collision during merge: {0} is already claimed by both nodes.")]
@@ -147,6 +149,21 @@ pub fn check_node_identity(
         MergedUids::Canonical => {}
     }
     let claims = identity_claims(Some(uid), &merged_of(fields));
+    match held_elsewhere(documents, slug, &claims) {
+        Some((uid, holder)) => Err(IdentityRefusal::Collision {
+            uid,
+            slug: holder.to_string(),
+        }),
+        None => Ok(()),
+    }
+}
+
+/// The first of `claims` a node other than `slug` claims too, with that node's slug.
+pub(crate) fn held_elsewhere<'a>(
+    documents: &'a [LoadedDocument],
+    slug: &str,
+    claims: &[String],
+) -> Option<(String, &'a str)> {
     for document in documents {
         if document.slug() == slug {
             continue;
@@ -157,14 +174,11 @@ pub fn check_node_identity(
             .map_or_default(<[String]>::to_vec);
         for claimed in identity_claims(document.frontmatter().text("uid"), &held_merged) {
             if claims.contains(&claimed) {
-                return Err(IdentityRefusal::Collision {
-                    uid: claimed,
-                    slug: document.slug().to_string(),
-                });
+                return Some((claimed, document.slug()));
             }
         }
     }
-    Ok(())
+    None
 }
 
 /// What a merge keeps of two identities.

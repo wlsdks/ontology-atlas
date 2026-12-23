@@ -202,7 +202,7 @@ describe("dome frame stage: a Neural cloud on its way from Rust", () => {
     const world = neuralWorld();
     const dome = await stage(world).enter();
     const left: LeftCanvasView = {
-      view: "neural", slug: null, fitted: { width: 1400, height: 860, concepts: world.nodes.length }, camera, userDriven: true, selection: null, leash: null,
+      view: "neural", slug: null, overviewScale: 1, fitted: { width: 1400, height: 860, concepts: world.nodes.length }, camera, userDriven: true, selection: null, leash: null,
       dome: leftDomeOf(dome, { yaw: 2, pitch: 0.5 }),
     };
     const back = stage(world);

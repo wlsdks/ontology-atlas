@@ -1,5 +1,12 @@
-import { compareTreemapItems, fitTreemap, type Box, type TreemapFloor, type TreemapItem } from "@/shared/lib/treemap/binary-treemap";
 import type { DomainCompositionRow, DomainElement } from "./domain-composition";
+
+/** A rectangle in the map's own CSS pixels. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 /**
  * Geometry of the composition map at a 16px root, each mirroring a rem spacing the map is drawn
@@ -42,7 +49,7 @@ export interface CompositionMetrics {
   tileHeight: Record<TileMode, number>;
   tileMinWidth: number;
   /** The narrowest domain column: its pads, one group's pads and one tile. */
-  domainFloor: TreemapFloor;
+  domainFloor: number;
   /** The shortest row of domains: header, pads and one group of one chip. */
   rowFloor: number;
 }
@@ -64,7 +71,7 @@ export function compositionMetrics(remScale = 1): CompositionMetrics {
   };
   return {
     ...metrics,
-    domainFloor: { width: Math.ceil(2 * metrics.domainPadX + 2 * metrics.groupPad + metrics.tileMinWidth) + ROUNDING_PX, height: 0 },
+    domainFloor: Math.ceil(2 * metrics.domainPadX + 2 * metrics.groupPad + metrics.tileMinWidth) + ROUNDING_PX,
     rowFloor: Math.ceil(metrics.domainTop + metrics.domainBottom + 2 * metrics.groupPad + metrics.tileHeight.chips),
   };
 }
@@ -171,27 +178,28 @@ export function tilesOf(cell: CompositionCell): number {
   return (cell.capabilityId === null ? 0 : 1) + cell.elements.length;
 }
 
-type DomainEntry = { domain: DomainCompositionRow } | { folded: DomainCompositionRow[] };
+type DomainEntry = { domain: DomainCompositionRow } | { folded: DomainCompositionRow[]; id: string };
 interface Column {
-  item: TreemapItem<DomainEntry>;
+  entry: DomainEntry;
   x: number;
   width: number;
 }
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
-const domainWeight = (domain: DomainCompositionRow) => Math.max(1, domain.total);
+const domainConcepts = (domain: DomainCompositionRow) => Math.max(1, domain.total);
 const groupHeight = (rows: number, mode: TileMode, metrics: CompositionMetrics) =>
   2 * metrics.groupPad + rows * metrics.tileHeight[mode] + Math.max(0, rows - 1) * metrics.tileGap;
 
 /**
- * The project's map: domains as columns, as wide as their share of the concepts, in up to four rows,
- * every concept one tile of one size, so counting tiles counts concepts. A capability's tile spans
+ * The project's map: domains as equal columns that line up from row to row, the largest first, in up
+ * to four rows, every concept one tile of one size, so counting tiles counts concepts; a width that
+ * followed the concept count missed the row above by a few pixels and read as a mistake. A capability's tile spans
  * its group, its elements' tiles sit under it. When the window is short, tiles first drop their fact
- * line (chips); then each domain folds what it cannot draw into one chip, and a row folds domains
- * narrower than the floor into "+N domains" (`fitTreemap` on a one-row strip). The arrangement
+ * line (chips); then each domain folds what it cannot draw into one chip at its foot, and the last
+ * row folds the domains no column is left for into "+N domains". The arrangement
  * leaving the fewest domains under `NAMED_AT_LEAST` names wins, then the one drawing the most
  * concepts (a domain's own header counting as one), then tiles over chips, then fewer rows.
- * O(R · (D log² D + T·k·log T)) for R ≤ 4 row counts, D domains, T tiles and k columns per domain.
+ * O(R · (D log D + T·k·log T)) for R ≤ 4 row counts, D domains, T tiles and k columns per domain.
  */
 export function layoutComposition(
   domains: readonly DomainCompositionRow[],
@@ -208,6 +216,7 @@ export function layoutComposition(
     const room = area.height - (rowCount - 1) * metrics.domainGap;
     if (rowCount > 1 && room < rowCount * metrics.rowFloor) break;
     const rows = domainRows(sorted, rowCount, area.width, metrics);
+    if (rows.length < rowCount) continue;
     for (const [modeRank, mode] of MODES.entries()) {
       const needs = rowNeeds(rows, cellsById, mode, metrics);
       const fits = sum(needs) <= room;
@@ -237,7 +246,8 @@ export function namingHeight(domains: readonly DomainCompositionRow[], width: nu
   let best: { folded: number; height: number } | null = null;
   for (let rowCount = 1; rowCount <= Math.min(MAX_ROWS, sorted.length); rowCount += 1) {
     const rows = domainRows(sorted, rowCount, width, metrics);
-    const folded = sum(rows.flat().map((column) => ("folded" in column.item.data ? column.item.data.folded.length : 0)));
+    if (rows.length < rowCount) continue;
+    const folded = sum(rows.flat().map((column) => ("folded" in column.entry ? column.entry.folded.length : 0)));
     const height = sum(rowNeeds(rows, cellsById, "chips", metrics, NAMED_AT_LEAST)) + (rowCount - 1) * metrics.domainGap;
     if (!best || (folded - best.folded || height - best.height) < 0) best = { folded, height };
   }
@@ -258,14 +268,28 @@ export function unnamedDomains(layout: CompositionLayout): number {
   return unnamed;
 }
 
-const sortedDomains = (domains: readonly DomainCompositionRow[]) =>
-  domains
-    .map((domain): TreemapItem<DomainEntry> => ({ value: domainWeight(domain), key: `${domain.title}\u0000${domain.id}`, data: { domain } }))
-    .sort(compareTreemapItems);
+const byTitle = new Intl.Collator("en");
 
-function domainRows(sorted: readonly TreemapItem<DomainEntry>[], rowCount: number, width: number, metrics: CompositionMetrics): Column[][] {
-  const perRow = Math.max(1, Math.floor((width + metrics.domainGap) / (metrics.domainFloor.width + metrics.domainGap)));
-  return chunkRows(sorted, rowCount, perRow).map((row, index) => stripColumns(row, width, index, metrics));
+/** Largest first, then by title, so equal domains keep one order on every read. */
+const sortedDomains = (domains: readonly DomainCompositionRow[]) =>
+  [...domains].sort((a, b) => domainConcepts(b) - domainConcepts(a) || byTitle.compare(a.title, b.title) || byTitle.compare(a.id, b.id));
+
+/**
+ * The sorted domains as at most `rowCount` rows of equal columns, every row but the last full. When
+ * more domains wait than the rows have columns, the last column holds the rest, two or more.
+ */
+function domainRows(sorted: readonly DomainCompositionRow[], rowCount: number, width: number, metrics: CompositionMetrics): Column[][] {
+  const perRow = Math.max(1, Math.floor((width + metrics.domainGap) / (metrics.domainFloor + metrics.domainGap)));
+  const columns = Math.min(perRow, Math.ceil(sorted.length / rowCount));
+  const places = rowCount * columns;
+  const entries: DomainEntry[] =
+    sorted.length > places
+      ? [...sorted.slice(0, places - 1).map((domain) => ({ domain })), { folded: sorted.slice(places - 1), id: foldedDomainsId(rowCount - 1) }]
+      : sorted.map((domain) => ({ domain }));
+  const edge = (column: number) => Math.round((column * (width + metrics.domainGap)) / columns);
+  return Array.from({ length: Math.ceil(entries.length / columns) }, (_, row) =>
+    entries.slice(row * columns, (row + 1) * columns).map((entry, column) => ({ entry, x: edge(column), width: edge(column + 1) - metrics.domainGap - edge(column) })),
+  );
 }
 
 /** Each row's height with every concept drawn, or with `named` per domain and the rest in its fold. */
@@ -282,41 +306,10 @@ export function hiddenConcepts(layout: CompositionLayout): number {
   return hidden;
 }
 
-/**
- * `rowCount` contiguous runs of the sorted domains, as even in count as they divide; when more
- * domains wait than the rows hold at `perRow` each, the rows above fill up and the last row takes
- * the rest, which its strip folds.
- */
-function chunkRows<T>(sorted: readonly T[], rowCount: number, perRow: number): T[][] {
-  if (sorted.length > rowCount * perRow) {
-    return Array.from({ length: rowCount }, (_, row) => sorted.slice(row * perRow, row === rowCount - 1 ? sorted.length : (row + 1) * perRow));
-  }
-  return Array.from({ length: rowCount }, (_, row) =>
-    sorted.slice(Math.floor((row * sorted.length) / rowCount), Math.floor(((row + 1) * sorted.length) / rowCount)),
-  );
-}
-
-/**
- * Domain columns across one row, each as wide as its share of the row's concepts: a treemap of a
- * strip one pixel tall cuts only across its width. A column under the floor folds with the rest.
- */
-function stripColumns(row: readonly TreemapItem<DomainEntry>[], width: number, rowIndex: number, metrics: CompositionMetrics): Column[] {
-  const fitted = fitTreemap<DomainEntry>(row, { x: 0, y: 0, width, height: 1 }, {
-    floor: metrics.domainFloor,
-    gapPx: metrics.domainGap,
-    fold: (hidden) => ({
-      value: sum(hidden.map((item) => item.value)),
-      key: foldedDomainsId(rowIndex),
-      data: { folded: hidden.flatMap((item) => ("folded" in item.data ? item.data.folded : [item.data.domain])) },
-    }),
-  });
-  return fitted.rects.map(({ item, box }) => ({ item, x: box.x, width: box.width }));
-}
-
 function columnNeed(column: Column, cellsById: ReadonlyMap<string, CompositionCell[]>, mode: TileMode, metrics: CompositionMetrics, named: number): number {
-  if ("folded" in column.item.data) return metrics.rowFloor;
+  if ("folded" in column.entry) return metrics.rowFloor;
   const inner = innerWidth(column.width, metrics);
-  const height = packedHeight(cellsById.get(column.item.data.domain.id)!, inner, mode, metrics, named);
+  const height = packedHeight(cellsById.get(column.entry.domain.id)!, inner, mode, metrics, named);
   return Math.max(metrics.rowFloor, Math.ceil(metrics.domainTop + height + metrics.domainBottom));
 }
 
@@ -351,11 +344,12 @@ function buildLayout(
     const height = heights[rowIndex];
     for (const column of row) {
       const box: Box = { x: column.x, y, width: column.width, height };
-      if ("folded" in column.item.data) {
-        blocks.push({ kind: "folded-domains", id: column.item.key, box, domains: column.item.data.folded, concepts: column.item.value });
+      if ("folded" in column.entry) {
+        const { id, folded } = column.entry;
+        blocks.push({ kind: "folded-domains", id, box, domains: folded, concepts: sum(folded.map(domainConcepts)) });
         continue;
       }
-      const { domain } = column.item.data;
+      const { domain } = column.entry;
       const inner: { x: number; y: number; width: number } = { x: box.x + metrics.domainPadX, y: box.y + metrics.domainTop, width: innerWidth(box.width, metrics) };
       const limit = height - metrics.domainTop - metrics.domainBottom;
       const packed = packDomain(cellsById.get(domain.id)!, inner, limit, mode, metrics, foldedCellsId(domain.id));
@@ -387,7 +381,7 @@ function packDomain(
   metrics: CompositionMetrics,
   foldId: string,
 ): Packed {
-  const { total, attempt } = domainPacking(cells, inner, mode, metrics, foldId);
+  const { total, attempt } = domainPacking(cells, inner, mode, metrics, foldId, limit);
   const fits = (packed: Packed) => packed.height <= limit + 0.5;
   const whole = attempt(total);
   if (total < 2 || fits(whole)) return whole;
@@ -420,6 +414,8 @@ function domainPacking(
   mode: TileMode,
   metrics: CompositionMetrics,
   foldId: string,
+  /** The height the domain gives its groups; a fold stands at its end. */
+  limit = Number.POSITIVE_INFINITY,
 ): { total: number; attempt: (budget: number) => Packed } {
   const columnUnit = metrics.tileMinWidth + 2 * metrics.groupPad + ROUNDING_PX;
   const k = Math.max(1, Math.floor((inner.width + metrics.columnGap) / (columnUnit + metrics.columnGap)));
@@ -453,15 +449,12 @@ function domainPacking(
     }
     let height = Math.max(0, Math.max(...skyline) - metrics.groupGap);
     if (budget < total) {
-      const { offset, top } = lowestRun(skyline, 1);
-      const box: Box = {
-        x: inner.x + offset * (columnWidth + metrics.columnGap) + metrics.groupPad,
-        y: inner.y + top + metrics.groupPad,
-        width: columnWidth - 2 * metrics.groupPad,
-        height: metrics.tileHeight[mode],
-      };
+      // Across the domain's foot, so the folds of one row of domains stand on one line.
+      const top = Math.max(metrics.groupPad, ...skyline);
+      height = top + metrics.tileHeight.chips + metrics.groupPad;
+      const y = inner.y + (Number.isFinite(limit) ? Math.max(height, limit) : height) - metrics.groupPad - metrics.tileHeight.chips;
+      const box: Box = { x: inner.x + metrics.groupPad, y, width: inner.width - 2 * metrics.groupPad, height: metrics.tileHeight.chips };
       slots.push({ kind: "folded", id: foldId, box: snap(box), cells: hiddenCells, concepts: total - budget });
-      height = Math.max(height, top + groupHeight(1, mode, metrics));
     }
     return { slots, height };
   };

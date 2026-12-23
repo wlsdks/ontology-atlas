@@ -105,6 +105,22 @@ export function computeOverviewCameraTarget(
   return { ...centerForInsets(centerX, centerY, insets, tscale), tscale };
 }
 
+/** Whether a camera shows all of `bounds` inside the viewport less its chrome, the fit's pad and entry margin left as slack. O(1). */
+export function overviewStaysInView(
+  bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  camera: CameraTarget,
+  viewportWidth: number,
+  viewportHeight: number,
+  tokens: SafeInsetTokens,
+  fit?: Pick<OverviewFitOptions, "labelBottomAllowance">,
+): boolean {
+  const insets = readSafeInsets(tokens, viewportWidth, viewportHeight, undefined, fit?.labelBottomAllowance);
+  const screenX = (x: number) => (x - camera.tx) * camera.tscale + viewportWidth / 2;
+  const screenY = (y: number) => (y - camera.ty) * camera.tscale + viewportHeight / 2;
+  return screenX(bounds.minX) >= insets.left && screenX(bounds.maxX) <= viewportWidth - insets.right
+    && screenY(bounds.minY) >= insets.top && screenY(bounds.maxY) <= viewportHeight - insets.bottom;
+}
+
 /** The top and bottom bands, in screen px, a lens fit keeps its bounds out of. */
 export interface LensFitBand {
   top: number;

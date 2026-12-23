@@ -353,6 +353,7 @@ export function VaultAgentPanel({
           >
             <div key={stage.kind} className="agent-panel-stage-swap flex grow flex-col gap-3">
             <AgentStageBody
+              open={open}
               stage={stage}
               agent={agent}
               vaultPath={readableVaultPath}

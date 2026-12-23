@@ -38,8 +38,11 @@ export {
   buildClaudeMcpAddCommand,
   buildCodexMcpAddCommandTemplate,
   buildMcpConfigJson,
+  buildVaultMcpEntry,
   shellQuote,
+  shownVaultMcpEntry,
 } from './lib/agent-mcp-config';
+export type { McpEntryOnDisk } from './lib/mcp-json-entry';
 export { useVaultCreateFlow, type CreationReport } from './model/vault-opening/use-vault-create-flow';
 export { heldFolderOf } from './model/held-folder/held-open';
 export { ontologyOfManifest, projectNoteOfManifest, projectsOfManifest } from './model/held-folder/read-held';

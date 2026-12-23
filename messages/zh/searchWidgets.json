@@ -235,7 +235,7 @@
     "scrollRegionLabel": "快捷键列表"
   },
   "hint": {
-    "relayoutLabel": "自动排列",
+    "relayoutLabel": "重新排列",
     "expandAllAriaLabel": "展开所有概念",
     "expandAllTitle": "展开所有已收起的概念，并适配到屏幕内",
     "expandAllLabel": "全部展开",
@@ -258,14 +258,7 @@
     "searchTitle": "概念搜索",
     "searchLabel": "搜索",
     "viewLabel": "视图",
-    "viewMenuShape": "地图形状",
-    "viewMenuSets": "概念集",
-    "viewMenuRecent": "让最近变更的概念保持高亮",
-    "viewMenuLayout": "布局",
-    "replayLabel": "按创建顺序回放",
-    "replayStopLabel": "停止回放",
-    "replayHint": "按概念出现的顺序重新绘制",
-    "replayUnavailableHint": "在平面地图上可以回放",
-    "manageSetsLabel": "管理概念集…"
+    "viewMenuRecent": "高亮最近 {days, number} 天的变更",
+    "manageSetsLabel": "概念集…"
   }
 }

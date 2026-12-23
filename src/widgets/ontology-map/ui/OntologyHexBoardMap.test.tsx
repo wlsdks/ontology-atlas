@@ -37,14 +37,13 @@ const edges = [
 ] as unknown as OntologyMapEdge[];
 
 const labels: HexBoardLabels = {
-  staleOnly: () => "stale",
+  staleOnly: "stale",
   regionsOnly: "regions",
   widened: "widened",
   tooltip: ({ name }) => name,
   domainMeta: () => "meta",
   domainStale: () => null,
   projectMeta: null,
-  plateSub: () => "sub",
   relief: "relief",
   tileTrust: (trust) => trust,
   dependents: (count) => String(count),

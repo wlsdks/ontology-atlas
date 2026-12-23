@@ -71,7 +71,7 @@ export function beginFrame(params: FrameDrawParams): FrameInputs {
   const pathLensActive = spotlightLensActive && mapLensKind === "path";
   const constellationLensActive = spotlightLensActive && mapLensKind === "constellation";
   const recentSpotlightActive = spotlightLensActive && mapLensKind === "recent";
-  const lensRestAlpha = pathLensActive ? tokens.pathRestAlpha : tokens.spotlightRestAlpha;
+  const lensRestAlpha = pathLensActive ? tokens.pathRestAlpha : constellationLensActive ? tokens.groupRestAlpha : tokens.spotlightRestAlpha;
   const spotlightSink = (inSpotlight: boolean): number => spotlightLensActive && !inSpotlight ? 1 - spotlightRamp * (1 - lensRestAlpha) : 1;
   const trailLensKeepIds = trailLensIds !== null && trailLensIds.size > 0 ? trailLensIds : null;
   const trailLensActive = trailLensKeepIds !== null;

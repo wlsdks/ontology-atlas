@@ -191,7 +191,7 @@ function inksOf(tokens: NeuralTokens, glTokens: NeuralGlTokens, doc: Document): 
   const ctx = doc.createElement("canvas").getContext("2d", { willReadFrequently: true });
   const ink = (css: string): GlInk => (ctx ? resolveInk(ctx, css) : [1, 1, 1, 1]);
   const t = tokens.inks;
-  inks = { strong: ink(t.strong), arc: ink(t.arc), reach: ink(t.reach), project: ink(t.project), warning: ink(t.warning), ground: ink(t.ground), ...glTokens };
+  inks = { strong: ink(t.strong), arc: ink(t.arc), reach: ink(t.reach), warning: ink(t.warning), ground: ink(t.ground), ...glTokens };
   inkCache.set(tokens, inks);
   return inks;
 }

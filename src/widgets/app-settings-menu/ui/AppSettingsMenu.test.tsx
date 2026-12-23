@@ -5,7 +5,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
-import { writeMapView } from '@/shared/lib/preferences/map-view-preferences';
+import { readMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 import { AppSettingsMenu } from './AppSettingsMenu';
 
@@ -44,6 +44,9 @@ function reportTriggerLayout() {
   });
 }
 
+const replay = vi.hoisted(() => ({ asked: vi.fn() }));
+vi.mock('@/shared/lib/map-canvas/growth-replay-request', () => ({ requestGrowthReplay: replay.asked }));
+
 const mocks = vi.hoisted(() => ({
   vaultRootPath: null as string | null,
   vaultStatus: 'idle' as string,
@@ -55,6 +58,7 @@ const mocks = vi.hoisted(() => ({
   locale: 'en',
   rememberRouteFocusIntent: vi.fn(),
   updatePendingVersion: null as string | null,
+  manifest: null as { contents: { conceptCount: number } } | null,
 }));
 
 vi.mock('@/features/app-update', async (importOriginal) => {
@@ -114,7 +118,7 @@ vi.mock('@/features/app-update', async (importOriginal) => {
     const readVault = () => ({
       status: mocks.vaultStatus,
       handle: mocks.vaultHandleName ? { name: mocks.vaultHandleName } : null,
-      manifest: null,
+      manifest: mocks.manifest,
       agentConfigStatus: null,
       errorMessage: mocks.vaultErrorMessage,
       errorCode: mocks.vaultErrorCode,
@@ -1063,6 +1067,28 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     expect(counts()).toEqual(['0', '0', '0']);
     expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('settingsSheet.changedEmpty');
     expect(screen.queryByTestId('app-settings-reset-all')).toBeNull();
+  });
+
+  it('offers every setting when the words match no changed one', () => {
+    window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');
+    openSheet();
+    fireEvent.click(screen.getByTestId('app-settings-changed-only'));
+    fireEvent.change(screen.getByTestId('app-settings-search'), { target: { value: 'settingsScreen.languageLabel' } });
+    expect(screen.getByTestId('app-settings-changed-empty')).toHaveTextContent('settingsSheet.changedEmptyQuery');
+    fireEvent.click(screen.getByTestId('app-settings-search-all'));
+    expect(screen.getByTestId('app-settings-search')).toHaveValue('settingsScreen.languageLabel');
+    expect(document.querySelector('[data-setting-result="language"]')).not.toBeNull();
+  });
+
+  it('closes, shows Flat and asks the map for the replay from the Map section', () => {
+    writeMapView('hex');
+    mocks.manifest = { contents: { conceptCount: 3 } };
+    openSheet();
+    fireEvent.click(screen.getByTestId('app-settings-nav-map'));
+    fireEvent.click(screen.getByTestId('app-settings-replay-growth'));
+    expect(readMapView()).toBe('flat');
+    expect(replay.asked).toHaveBeenCalledTimes(1);
+    mocks.manifest = null;
   });
 
   it('lists changed settings across panes, opens one on its row, and empties after reset all', async () => {

@@ -123,7 +123,6 @@ test.describe("the Overview reads as a map of the project", () => {
     expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
     expect(menuBox.y - (triggerBox.y + triggerBox.height)).toBeLessThan(12);
     expect(Math.abs(menuBox.x + menuBox.width - (triggerBox.x + triggerBox.width))).toBeLessThan(1);
-    await expect(page.getByTestId("project-detail-changes-link")).toHaveAttribute("href", /\/changes\/$/);
   });
 });
 

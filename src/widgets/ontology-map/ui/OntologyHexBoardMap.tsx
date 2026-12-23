@@ -250,21 +250,23 @@ export function OntologyHexBoardMap({
     return m;
   }, [layout, labels, staleByDomain]);
 
-  const plateSub = useMemo(() => {
-    const m = new Map<string, string>();
+  const plateFacts = useMemo(() => {
+    const m = new Map<string, { capabilities: string; toReview: string | null }>();
     if (!layout) return m;
-    for (const region of layout.regions)
-      m.set(region.domainId, labels.plateSub({ capabilities: region.capabilityCount, stale: staleByDomain ? (staleByDomain.get(region.domainId) ?? 0) : null }));
+    for (const region of layout.regions) {
+      const toReview = staleByDomain?.get(region.domainId) ?? 0;
+      m.set(region.domainId, { capabilities: String(region.capabilityCount), toReview: toReview > 0 ? String(toReview) : null });
+    }
     return m;
-  }, [layout, labels, staleByDomain]);
+  }, [layout, staleByDomain]);
 
   /**
    * Names are drawn from the smallest cell size at which every name fits its face. A title
    * tile's counts are not part of that floor: they join the name when there is room.
    */
   const boardText = useMemo(
-    () => [...drawnNodes.map((n) => n.label), ...[...domainMeta.values()].flatMap((m) => [m.meta, m.stale ?? ""]), ...plateSub.values()].join(" "),
-    [drawnNodes, domainMeta, plateSub],
+    () => [...drawnNodes.map((n) => n.label), ...[...domainMeta.values()].flatMap((m) => [m.meta, m.stale ?? ""])].join(" "),
+    [drawnNodes, domainMeta],
   );
   const measure = useHexMeasure(boardText);
   const namesFrom = useMemo(() => (layout ? (minNamesRadius(layout, measure) ?? HEX_BAND_NAMES) : HEX_BAND_NAMES), [layout, measure]);
@@ -542,7 +544,7 @@ export function OntologyHexBoardMap({
           staleByDomain,
           domainMeta,
           projectMeta: labels.projectMeta,
-          plateSub,
+          plateFacts,
           routes,
           arrivalMs,
           reducedMotion,
@@ -577,7 +579,7 @@ export function OntologyHexBoardMap({
       if (hoverRef.current) placeTipRef.current(hoverRef.current);
       return again;
     },
-    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateSub, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose, viewOf],
+    [size, layout, scene, lattice, blocked, selectedId, hoverId, focus, staleOnly, regionsOnly, trust, checkFirst, staleFiles, staleByDomain, domainMeta, labels.projectMeta, plateFacts, namesFrom, measure, reducedMotion, arrivedByMorph, arrivalKey, band, drawnR, writeMirror, clampCamera, pose, viewOf],
   );
 
   const paintRef = useRef(paint);
@@ -1216,7 +1218,6 @@ export function OntologyHexBoardMap({
         labels={labels}
         evidenceMeasured={evidenceMeasured}
         staleOnly={staleOnly}
-        staleTotal={staleTotal}
         regionsOnly={regionsOnly}
         relief={relief}
         onToggleStale={toggleStale}

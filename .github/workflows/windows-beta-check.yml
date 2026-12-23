@@ -399,7 +399,10 @@ jobs:
         if: env.PLANNED == 'true'
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
-        run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=portable)
+        # A change can select only a portable crate that has no test, so that alone does not fail it.
+        run: >-
+          cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci --no-tests=warn
+          $(node scripts/ci/rust-test-crates.mjs --set=portable)
 
       # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
       - name: Doc-tests, the additions that must not compile

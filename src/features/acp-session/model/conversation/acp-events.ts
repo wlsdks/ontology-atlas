@@ -1,9 +1,13 @@
+import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =
-  /** `shown` is the one line the transcript shows for a request the app wrote; the agent receives `text`. */
-  | { kind: 'user'; id: string; text: string; shown?: string }
+  /**
+   * `shown` is the one line the transcript shows for a request the app wrote; the agent receives `text`.
+   * `fromPerson` marks one sent in the person's name; a conversation told again marks none.
+   */
+  | { kind: 'user'; id: string; text: string; shown?: string; fromPerson?: true }
   | { kind: 'agent'; id: string; text: string }
   | { kind: 'thought'; id: string; text: string }
   | {
@@ -13,6 +17,8 @@ export type AcpEvent =
       toolKind: string;
       status: string;
       rawInput?: unknown;
+      /** The files the call says it touches; absent when it names none. */
+      locations?: readonly ToolLocation[];
       /** The only record of how much came back (`tool-outcome.ts`); large ones are previews. */
       rawOutput?: unknown;
       /** A trimmed answer's analysis rows, held only until its turn is captured. */

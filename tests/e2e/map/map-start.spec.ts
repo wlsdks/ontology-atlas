@@ -13,7 +13,7 @@ async function openCodeAsItIs(page: Page): Promise<LibraryWorkHarness> {
   const harness = await installLibraryWorkHarness(page, { files: SHOP });
   await page.goto('/en/?guides=off');
   await page.getByTestId('first-run-open').click();
-  await page.getByRole('button', { name: 'Open as it is' }).click();
+  await page.getByRole('button', { name: 'Open launch as it is' }).click();
   await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready', { timeout: 30_000 });
   return harness;
 }
@@ -28,6 +28,12 @@ test('a code folder shows its own folders, and the agent\'s reading and its stop
   await expect(start).toHaveAttribute('data-holds', 'code');
   await expect(page.getByTestId('map-start-organization')).toHaveCount(0);
   for (const path of ['src', 'src/orders', 'src/payments', 'src/catalog', 'tests']) await expect(folder(page, path)).toHaveCount(1);
+
+  await page.getByTestId('topology-view-3d').click();
+  const menu = page.getByTestId('topology-view-3d-menu');
+  await expect(menu.getByRole('radio')).toHaveCount(3);
+  await expect(menu.getByRole('button'), 'nothing to brighten, group or arrange yet').toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   await page.getByTestId('map-start-build').click();
   await expect(start).toHaveAttribute('data-stage', 'drawing');

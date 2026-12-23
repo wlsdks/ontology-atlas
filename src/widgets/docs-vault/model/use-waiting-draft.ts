@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { readEditorDraft, subscribeEditorDrafts } from '../lib/editor/editor-draft';
+import { readEditorDraft, subscribeEditorDrafts } from '@/entities/docs-vault';
 
 const none = () => null;
 

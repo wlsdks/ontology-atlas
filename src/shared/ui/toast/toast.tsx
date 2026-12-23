@@ -237,16 +237,51 @@ export function ToastProvider({
 }
 
 /**
+ * The box each notice stands in, by what the notice says or offers. sonner takes a box's id away with
+ * it as it fades, so a notice said again while its last box leaves gets a box of its own.
+ */
+const standing = new Map<string, string>();
+let boxes = 0;
+
+/** A box that starts to leave no longer stands for its notice. */
+function left(box: string): void {
+  for (const [notice, id] of standing) if (id === box) standing.delete(notice);
+}
+
+function takeDown(box: string): void {
+  left(box);
+  sonnerToast.dismiss(box);
+}
+
+/**
  * An offer in a notice (Undo, Open document) belongs to the folder it was made in, so it leaves when
  * another one opens. What the next folder's own arrival says is newer than `scope` and stays.
  */
 export function useOffersLeaveWith(scope: string | null): void {
   const { toasts } = useSonner();
-  const stood = useRef<{ scope: string | null; offers: (string | number)[] }>({ scope, offers: [] });
+  const stood = useRef<{ scope: string | null; offers: string[] }>({ scope, offers: [] });
   useEffect(() => {
-    if (stood.current.scope !== scope) for (const id of stood.current.offers) sonnerToast.dismiss(id);
-    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => shown.id) };
+    if (stood.current.scope !== scope) for (const id of stood.current.offers) takeDown(id);
+    stood.current = { scope, offers: toasts.filter((shown) => shown.action).map((shown) => String(shown.id)) };
   }, [scope, toasts]);
+}
+
+/** What another notice says while it stands; one shell mounts one such notice. */
+let saidElsewhere: string | null = null;
+
+/**
+ * While a notice that stays says why nothing works, no toast says `sentence` beside it: one standing
+ * leaves, and one that only names it as its reason comes without it.
+ */
+export function useSaidElsewhere(sentence: string | null): void {
+  useEffect(() => {
+    if (sentence === null) return undefined;
+    saidElsewhere = sentence;
+    for (const shown of sonnerToast.getToasts()) if ('title' in shown && shown.title === sentence) takeDown(String(shown.id));
+    return () => {
+      saidElsewhere = null;
+    };
+  }, [sentence]);
 }
 
 /**
@@ -270,25 +305,33 @@ export function useToast(): ToastApi {
     ) => {
       // A repeat of the same tone, message and description refreshes the visible toast; a
       // description keeps two documents' toasts (and their Undo actions) apart.
-      const id =
+      const notice =
         metadata?.offer ??
         (metadata?.description ? JSON.stringify([tone, message, metadata.description]) : `${tone}:${message}`);
+      if (message === saidElsewhere) return notice;
+      const description = metadata?.description === saidElsewhere ? undefined : metadata?.description;
       // Measured before the box mounts, so it arrives where it will stay.
       publishToastLane();
       forgetToastMove();
+      const id = standing.get(notice) ?? `notice-${(boxes += 1)}`;
+      standing.set(notice, id);
       const options = {
         id,
+        onDismiss: () => left(id),
+        onAutoClose: () => left(id),
         ...(action ? {
           action: {
             label: action.label,
             onClick: (event: MouseEvent<HTMLButtonElement>) => {
               returnFocus(event.currentTarget);
+              // The press takes the box away, so what the action says next needs another one.
+              left(id);
               action.onClick();
             },
           },
         } : {}),
         ...(action || tone === 'error' ? { duration: LONG_TOAST_STAY_MS } : {}),
-        ...(metadata?.description ? { description: metadata.description } : {}),
+        ...(description ? { description } : {}),
       };
       switch (tone) {
         case 'error':
@@ -306,6 +349,10 @@ export function useToast(): ToastApi {
       }
       return id;
     },
-    dismiss: (id?: string) => sonnerToast.dismiss(id),
+    dismiss: (id?: string) => {
+      if (id !== undefined) return takeDown(standing.get(id) ?? id);
+      standing.clear();
+      sonnerToast.dismiss();
+    },
   };
 }

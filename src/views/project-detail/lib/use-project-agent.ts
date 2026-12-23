@@ -10,6 +10,7 @@ export interface ProjectAgentOpeningRequest {
   kind: "brief" | "build";
   text: string;
   nonce: number;
+  followsTool: true;
 }
 
 export function useProjectAgent(vaultRoot: string | null) {
@@ -19,7 +20,7 @@ export function useProjectAgent(vaultRoot: string | null) {
   const [request, setRequest] = useState<(ProjectAgentOpeningRequest & { vaultRoot: string | null }) | null>(null);
 
   const start = useCallback((text: string, kind: ProjectAgentOpeningRequest["kind"] = "brief") => {
-    setRequest({ kind, text, nonce: nextRequestNonce(), vaultRoot });
+    setRequest({ kind, text, nonce: nextRequestNonce(), followsTool: true, vaultRoot });
     setOpen(true);
   }, [vaultRoot]);
   // Another folder never sends a request pressed in this one.

@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { dotUnder, homeOf, nearestDot, plateNames, pointOf } from './field-geometry';
-import { dotAt, twoFolders } from './field.fixture';
+import { dotUnder, homeOf, nearestDot, openGeometry, plateNames, pointOf } from './field-geometry';
+import { dotAt, readOfTwoFolders, twoFolders } from './field.fixture';
 
 describe('openGeometry', () => {
   it('reads each dot in px and the folder it stands in', () => {
     const field = twoFolders();
     expect(pointOf(field, dotAt(2, 3))).toEqual({ x: 36, y: 54 });
     expect(homeOf(field, dotAt(2, 3, 1))).toMatchObject({ x: 300, w: 300 });
+  });
+
+  it('gives every dot one radius, the one its closest neighbours leave room for', () => {
+    const read = readOfTwoFolders();
+    const grids = [{ firstDot: 0, dots: 600, pitch: 40 }, { firstDot: 600, dots: 600, pitch: 5 }];
+    expect(openGeometry({ ...read, leaves: grids }).dotRadius).toBeCloseTo(1.1);
+    expect(openGeometry({ ...read, leaves: grids.slice(0, 1) }).dotRadius).toBe(1.8);
   });
 });
 

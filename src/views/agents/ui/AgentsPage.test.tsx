@@ -1,11 +1,15 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
+import { forgetSheetRequest, requestSetupSheet } from '@/features/agent-setup';
+import { useSheetRequested } from '@/features/agent-setup/model/sheet-request';
+import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
+import { waitFor } from '@/tests/helpers/wait-for';
 import type { McpFacts } from '../model/agent-paths';
 import { AgentsPage } from './AgentsPage';
 
@@ -48,11 +52,19 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+/** The app's command channel: absent, as in a browser, unless a test stands one in. */
+const native = vi.hoisted(() => ({ invoke: null as null | ((command: string) => Promise<unknown>) }));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/desktop-shell/native-invoke')>()),
+  nativeInvoke: () => native.invoke,
+}));
+
 /** Where a plain `/agents/` lands: the hook reads the open folder's config files, which this page test has none of. */
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
 vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
 
-const folder = vi.hoisted(() => ({ file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined) }));
+const ENTRY = vi.hoisted(() => ({ shown: '"ontology-atlas": { "command": "/mine" }', alone: false, blocked: null as 'mcp-entry-twice' | 'mcp-file-linked' | null, edited: false }));
+const folder = vi.hoisted(() => ({ entry: null as typeof ENTRY | null, file: {} as Record<string, McpFacts['file']>, lastReadAt: null as number | null, readAgain: vi.fn(async () => undefined), disconnect: vi.fn(async () => undefined) }));
 vi.mock('../model/use-folder-mcp', () => ({
   useFolderMcp: () => ({
     mcpFactsOf: (client: { id: string; files: readonly string[] }): Omit<McpFacts, 'agentPresent'> => ({
@@ -64,9 +76,11 @@ vi.mock('../model/use-folder-mcp', () => ({
     }),
     feedback: {},
     connect: vi.fn(),
+    disconnect: folder.disconnect,
     copyFix: vi.fn(),
     copyConfig: vi.fn(),
     configTextOf: () => "{}",
+    entryOnDisk: folder.entry,
     folderName: 'atlas-vault',
     handle: { name: 'atlas-vault' },
     lastReadAt: folder.lastReadAt,
@@ -107,10 +121,12 @@ beforeEach(() => {
     runtime('goose', 'goose', 'cli-missing', { isolated: false }),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
+  folder.entry = ENTRY;
   folder.lastReadAt = null;
   folder.readAgain.mockClear();
   landing.tab = 'agents';
   detection.calls = 0;
+  native.invoke = null;
   doctor.scan.mockClear();
 });
 
@@ -132,6 +148,9 @@ describe('chat agents tab', () => {
       'agents-chat-row-cursor',
       'agents-chat-row-gemini',
     ]);
+    // The ones it cannot chat with wait behind one line that counts them.
+    expect(screen.queryByTestId('agents-not-here')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '아직 대화할 수 없는 에이전트 1개 보기' }));
     expect(within(screen.getByTestId('agents-not-here')).getAllByRole('button').map((row) => row.getAttribute('data-testid'))).toEqual(['agents-chat-row-goose']);
     // A product wears its own name: Claude Agent's adapter is listed as Claude Code.
     expect(within(here).getByText('Claude Code')).toBeInTheDocument();
@@ -147,6 +166,22 @@ describe('chat agents tab', () => {
     const calls = detection.calls;
     fireEvent.click(find);
     expect(detection.calls).toBe(calls + 1);
+  });
+
+  it('with no agent found, leads to the Claude setup, whose sheet opens at one press', async () => {
+    detection.list = [];
+    native.invoke = async (command) =>
+      command === 'acp_setup_plan' ? { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }] } : null;
+    try {
+      await renderPage();
+      const stage = await screen.findByTestId('agents-chat-empty');
+      expect(within(stage).getAllByRole('button').map((button) => button.textContent)).toEqual([ko.agentSetup.card.setUp, ko.agents.board.findAgain]);
+      fireEvent.click(within(stage).getByTestId('agents-set-up-claude'));
+      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
+      expect(screen.getAllByTestId('agents-find-again')).toHaveLength(1);
+    } finally {
+      native.invoke = null;
+    }
   });
 
   it('keeps Find agents again in the bar while any agent is listed', async () => {
@@ -225,6 +260,97 @@ describe('chat agents tab', () => {
     expect(screen.getByTestId('agents-row-claude-code')).toHaveAttribute('aria-current', 'true');
   });
 
+  const claudePlan = (steps: 'signIn' | 'none') => ({
+    runtimeId: 'claude-acp',
+    facts: {
+      program: true, runtime: 'found', signIn: steps === 'none' ? 'app' : 'signed-out', atlasInstalled: true,
+      removes: { program: true, node: true, signIn: 'app' }, pastChats: false,
+    },
+    steps: steps === 'none' ? [] : [{ kind: 'sign-in', version: null, size: null, commands: ['claude auth login'] }],
+    downloadBytes: 0, diskBytes: 0, running: false, signingIn: false, lastFailure: null,
+  });
+
+  it('with no answer about the sign-in, keeps Remove and puts Sign in beside Open chat', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-unknown')];
+    let endSignIn: () => void = () => undefined;
+    native.invoke = async (command) => {
+      if (command === 'acp_setup_plan') return claudePlan('signIn');
+      if (command === 'acp_setup_signed_in') return 'ended';
+      if (command === 'acp_repair') return new Promise((_, reject) => { endSignIn = () => reject(new Error('repair-failed:sign-in')); });
+      return null;
+    };
+    await renderPage();
+    const next = await screen.findByTestId('agents-chat-next');
+    const signIn = await within(next).findByTestId('agents-chat-sign-in');
+    expect(within(next).getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+    expect(await screen.findByTestId('agent-setup-remove')).toBeTruthy();
+
+    fireEvent.click(signIn);
+    expect(await screen.findByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'waiting');
+    endSignIn();
+    expect(await screen.findByText(ko.agentSetup.signIn.notFinished)).toBeTruthy();
+    expect(screen.getByTestId('agents-chat-sign-in')).toBeTruthy();
+    expect(screen.getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+  });
+
+  it('looks again when the setup card finds Claude ready, and then offers Open chat', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
+    native.invoke = async (command) => {
+      if (command !== 'acp_setup_plan') return null;
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
+      return claudePlan('none');
+    };
+    await renderPage();
+    expect(await screen.findByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+    expect(screen.queryByTestId('agent-setup-card')).toBeNull();
+  });
+
+  describe('a setup the map asked for', () => {
+    const toInstall = { ...claudePlan('signIn'), steps: [{ kind: 'cli', version: '2.1.237', size: null, commands: ['npm install'] }] };
+    const plans = (answer: () => unknown) => { native.invoke = async (command) => (command === 'acp_setup_plan' ? answer() : null); };
+    beforeEach(() => {
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'ready')];
+      selectOnAgentsPage('claude-acp');
+      requestSetupSheet('claude-acp');
+      plans(() => toInstall);
+    });
+    afterEach(() => {
+      forgetSheetRequest();
+      native.invoke = null;
+    });
+
+    it('opens the sheet on Claude, once', async () => {
+      const first = await renderPage();
+      expect(await screen.findByTestId('agent-setup-sheet')).toBeTruthy();
+      first.unmount();
+      await renderPage();
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
+      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
+    });
+
+    it.each(['the page', 'Claude'] as const)('forgets it when the person left %s before the sheet opened', async (left) => {
+      plans(() => new Promise(() => undefined));
+      const first = await renderPage();
+      await screen.findByTestId('agent-setup-card');
+      if (left === 'the page') first.unmount();
+      else fireEvent.click(screen.getByTestId('agents-chat-row-codex-acp'));
+      await act(async () => undefined);
+      plans(() => toInstall);
+      if (left === 'the page') await renderPage();
+      else fireEvent.click(screen.getByTestId('agents-chat-row-claude-acp'));
+      await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
+      expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
+    });
+
+    it('forgets it when Claude needs no setup after all', async () => {
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
+      plans(() => claudePlan('none'));
+      await renderPage();
+      await screen.findByTestId('app-settings-runtime-chat-claude-acp');
+      expect(renderHook(() => useSheetRequested('claude-acp')).result.current).toBe(false);
+    });
+  });
+
   it('says what starting a chat makes on disk only where a chat can start', async () => {
     detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing')];
     await renderPage();
@@ -265,6 +391,46 @@ describe('MCP tab', () => {
     await renderPage();
     const mcp = await openMcpTab();
     expect(within(mcp).getByTestId('agents-row-claude-code')).toHaveTextContent('적어 둠 · Claude Code 설치하면 연결돼요');
+  });
+
+  it("offers Disconnect only for the .mcp.json that holds this folder's entry", async () => {
+    folder.file = { codex: 'ready', 'claude-code': 'ready' };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    fireEvent.click(screen.getByRole('button', { name: '연결 끊기' }));
+    expect(folder.disconnect).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('agents-row-codex'));
+    expect(screen.queryByRole('button', { name: '연결 끊기' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['other servers', { alone: false }, '그 항목만 빼고', true],
+    ['nothing else', { alone: true }, '파일도 지워요', true],
+    ['an entry edited by hand', { edited: true }, '직접 고쳤거나', true],
+    ['the entry twice', { blocked: 'mcp-entry-twice' as const }, '두 번 적혀', false],
+    ['the text of another file, as a link', { blocked: 'mcp-file-linked' as const }, '링크', false],
+  ])('shows the entry on disk and what a press takes when the file holds %s', async (_what, change, said, offered) => {
+    folder.file = { 'claude-code': 'ready' };
+    folder.entry = { ...ENTRY, ...change };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    const lane = screen.getByTestId('agents-lane-mcp-claude-code');
+    expect(within(lane).getByTestId('agents-mcp-entry')).toHaveTextContent(ENTRY.shown);
+    expect(lane).toHaveTextContent(said);
+    expect(within(lane).queryAllByRole('button', { name: '연결 끊기' })).toHaveLength(offered ? 1 : 0);
+  });
+
+  it('says a config with only other servers lacks this entry, and never offers to write over it', async () => {
+    folder.file = { 'claude-code': 'noEntry' };
+    await renderPage();
+    await openMcpTab();
+    fireEvent.click(screen.getByTestId('agents-row-claude-code'));
+    const lane = screen.getByTestId('agents-lane-mcp-claude-code');
+    expect(lane).toHaveTextContent('이 폴더의 항목 없음');
+    expect(lane).toHaveTextContent('덮어쓰지 않아요');
+    expect(within(lane).queryByRole('button', { name: /^Claude Code 연결/ })).not.toBeInTheDocument();
   });
 
   it('never dates a read ahead of its own clock, and reads again when asked', async () => {

@@ -3,17 +3,22 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { folderNameOnDisk } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button } from '@/shared/ui';
+import { useSaidElsewhere } from '@/shared/ui/toast/toast';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 /**
  * Stands under every screen while the open folder is not where it was. In the shell's column, not over
- * it, so it covers no control; it stays until the folder is back or another one is open.
+ * it, so it covers no control; it stays until the folder is back or another one is open. A write that
+ * failed for the same reason brings no toast beside it, which would tell the person something else to do.
  */
 export function FolderGoneNotice() {
   const t = useTranslations('featuresMisc.folderGone');
   const { folderGone, handle } = useLocalVaultState('folderGone', 'handle');
+  const reason = useFailureLookup()('vault-path-missing');
+  useSaidElsewhere(folderGone && handle ? (reason ?? null) : null);
   return (
     <div role="status">
       {folderGone && handle ? <Notice says={t('says', { folder: folderNameOnDisk(handle) })} /> : null}

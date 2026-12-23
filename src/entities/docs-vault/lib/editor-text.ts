@@ -14,12 +14,31 @@ export function draftStorageKey(vaultScope: string, slug: string): string {
 
 /** Open editors with text their file does not hold: a draft is stored only after a pause, and never in a full storage. */
 const typing = new Set<string>();
+const holdListeners = new Set<() => void>();
+
+function holdsChanged() {
+  for (const listener of [...holdListeners]) listener();
+}
+
+export function subscribeEditorHolds(listener: () => void): () => void {
+  holdListeners.add(listener);
+  return () => void holdListeners.delete(listener);
+}
+
+/** Whether an editor open now holds words for this document; a stored draft alone does not count. */
+export function isEditorHolding(vaultScope: string, slug: string): boolean {
+  return typing.has(draftStorageKey(vaultScope, slug));
+}
 
 /** Says an open editor holds text its file does not; the returned call ends that. */
 export function holdEditorText(vaultScope: string, slug: string): () => void {
   const key = draftStorageKey(vaultScope, slug);
   typing.add(key);
-  return () => void typing.delete(key);
+  holdsChanged();
+  return () => {
+    typing.delete(key);
+    holdsChanged();
+  };
 }
 
 /**

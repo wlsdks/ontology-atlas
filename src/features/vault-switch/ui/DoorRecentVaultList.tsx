@@ -11,7 +11,6 @@ import { IconButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import {
   buildRecentVaultRows,
-  displayFolderPath,
   partitionRecentVaultRows,
   recentVaultPlace,
   type RecentVaultPlace,
@@ -22,6 +21,7 @@ import { useRecentVaultReachability } from '../model/use-recent-vault-reachabili
 import { useIdleFolderPictures } from '../model/use-idle-folder-pictures';
 import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { FolderPathLine } from './FolderPathLine';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';

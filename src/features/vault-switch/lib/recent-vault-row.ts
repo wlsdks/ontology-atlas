@@ -1,3 +1,4 @@
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { computeEditAge, type EditAge } from '@/shared/lib/edit-provenance/edit-age';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 
@@ -79,11 +80,6 @@ export function buildRecentVaultRows({
       kind: record.folderKind ?? null,
     };
   });
-}
-
-/** A folder path as a list shows it: the user's own home folder reads `~`, as Finder and shells write it. */
-export function displayFolderPath(path: string): string {
-  return path.replace(/^\/(?:Users\/(?!Shared(?:\/|$))[^/]+|home\/[^/]+)(?=\/|$)/, '~');
 }
 
 /**

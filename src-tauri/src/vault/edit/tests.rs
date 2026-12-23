@@ -83,6 +83,11 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     .expect("saves");
     assert_eq!(reply.written, ["elements/a"]);
     assert_eq!(
+        reply.text.as_deref(),
+        Some(folder.text("elements/a.md").as_str()),
+        "an Undo is checked against the text this save wrote"
+    );
+    assert_eq!(
         folder.text("elements/a.md"),
         format!("---\nuid: {UID_A}\nslug: elements/a\nkind: element\ntitle: A one\n---\n\nBody\n")
     );
@@ -98,6 +103,7 @@ fn a_patch_writes_the_editor_s_bytes_and_names_the_note_written() {
     ))
     .expect("answers");
     assert!(unchanged.written.is_empty());
+    assert_eq!(unchanged.text, None);
 }
 
 /// The open folder's rows follow an editor save before the save answers, so a window never shows
@@ -269,6 +275,71 @@ fn an_identity_change_is_refused_by_its_code() {
     ))
     .expect_err("another note holds it");
     assert!(collision.contains("UID collision"), "{collision}");
+}
+
+/// The uid line a save gave `text`, with `text` as it was without it.
+fn given(text: &str) -> (String, String) {
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("uid: "))
+        .expect("a uid line");
+    let uid = line.trim_start_matches("uid: ").to_string();
+    (uid, text.replacen(&format!("{line}\n"), "", 1))
+}
+
+#[test]
+fn a_note_written_by_hand_saves_from_every_door_with_a_uid_of_its_own() {
+    const BARE: &str = "---\nkind: element\ntitle: Bare\nslug: elements/bare\n---\n\nWords\n";
+    let folder = Folder::with(&[
+        ("elements/a.md", &node("a", "element")),
+        ("elements/bare.md", BARE),
+        ("elements/plain.md", BARE),
+    ]);
+    let check = |text: &str, before: Option<&str>| {
+        block_on(vault_edit_check_text(
+            folder.path(),
+            "elements/bare".into(),
+            text.into(),
+            before.map(Into::into),
+        ))
+    };
+    let mine = BARE.replace("Words", "More words");
+    let (uid, without) = given(&check(&mine, Some(BARE)).expect("a whole text"));
+    assert!(vault_document::schema::is_node_uid(&uid), "{uid}");
+    assert_eq!(without, mine);
+    block_on(save_body(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/plain".into(),
+        "New words\n".into(),
+        BARE.into(),
+    ))
+    .expect("a body edit");
+    let (_, without) = given(&folder.text("elements/plain.md"));
+    assert_eq!(without, BARE.replace("Words", "New words"));
+    let taken = mine.replace("kind:", &format!("uid: {UID_A}\nkind:"));
+    let refused = check(&taken, Some(BARE)).expect_err("another note holds it");
+    assert!(refused.contains("UID collision"), "{refused}");
+
+    block_on(save_frontmatter(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/bare".into(),
+        vec![text("title", "Named")],
+        folder.seen("elements/bare"),
+        None,
+        None,
+        None,
+    ))
+    .expect("a key edit");
+    let (kept, without) = given(&folder.text("elements/bare.md"));
+    assert_eq!(without, BARE.replace("title: Bare", "title: Named"));
+    let (again, _) =
+        given(&check(&mine, Some(&folder.text("elements/bare.md"))).expect("an older draft"));
+    assert_eq!(
+        again, kept,
+        "a draft from before the line keeps the note's uid"
+    );
 }
 
 #[test]

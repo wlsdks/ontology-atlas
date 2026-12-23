@@ -85,8 +85,8 @@ describe('Privacy · data says what can leave and what this computer remembers',
     mount();
     const rows = screen.getAllByTestId('app-settings-allowances-folder');
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringContaining('1 MCP server · 1 scheduled check'),
-      expect.stringContaining('1 scheduled check'),
+      expect.stringContaining('1 MCP server · 1 automation'),
+      expect.stringContaining('1 automation'),
     ]);
     expect(screen.getByTestId('app-settings-privacy-allowances').textContent).not.toContain('definition-value');
     const forget = screen.getAllByTestId('app-settings-allowances-forget')[0]!;
@@ -106,7 +106,7 @@ describe('Privacy · data says what can leave and what this computer remembers',
     ] }));
     mount();
     expect(screen.getAllByTestId('app-settings-allowances-folder').map((row) => row.textContent)).toEqual([
-      expect.stringContaining('/Users/probe/gamma · 1 scheduled check'),
+      expect.stringContaining('/Users/probe/gamma · 1 automation'),
     ]);
   });
 

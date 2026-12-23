@@ -292,9 +292,25 @@ format_of = "Node.js"
 
 [[file]]
 place = "app-data"
+path = "npx-cache-place/1/place.json"
+owner = "ontology_atlas::acp::launch::npx_cache::place"
+written_by = ["remember"]
+kind = "derived"
+format = 1
+newer_case = "a_newer_npx_cache_place_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "managed-node/bin/.<program>.installing"
+owner = "ontology_atlas::acp::install::cli"
+written_by = ["AgentPackage::begin"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
 path = "agent-config/claude-acp/settings.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -302,7 +318,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.credentials.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["bring_terminal_login"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -310,7 +326,7 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.claude.json"
 owner = "ontology_atlas::acp::isolation::credential_mirror"
-written_by = ["mirror_terminal_login"]
+written_by = ["carry_account_name"]
 kind = "derived"
 format_of = "Claude Code"
 
@@ -318,14 +334,14 @@ format_of = "Claude Code"
 place = "app-data"
 path = "agent-config/claude-acp/.atlas-signed-in-here"
 owner = "ontology_atlas::acp::isolation::sign_in"
-written_by = ["sign_in_isolated"]
+written_by = ["SignIn::wait_within"]
 kind = "record"
 
 [[file]]
 place = "app-data"
 path = "agent-config/codex-acp/config.toml"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["prepare_folder"]
 kind = "derived"
 format_of = "Codex"
 
@@ -333,7 +349,7 @@ format_of = "Codex"
 place = "app-data"
 path = "agent-config/codex-acp/auth.json"
 owner = "ontology_atlas::acp::isolation"
-written_by = ["prepare_isolated_config"]
+written_by = ["bring_terminal_login"]
 kind = "derived"
 format_of = "Codex"
 
@@ -552,7 +568,7 @@ written_by = [
   "delete_locked",
   "empty_in_place",
   "open_existing",
-  "open_store_reader",
+  "open_store_snapshot",
   "retire_file",
   "retire_for_open",
   "set_aside",
@@ -571,7 +587,7 @@ written_by = [
   "create",
   "delete_locked",
   "open_existing",
-  "open_store_reader",
+  "open_store_snapshot",
   "retire_file",
   "retire_for_open",
 ]
@@ -591,7 +607,7 @@ also_written_by = [
   "vault_index::lifecycle::create",
   "vault_index::lifecycle::delete_locked",
   "vault_index::lifecycle::open_existing",
-  "vault_index::lifecycle::open_store_reader",
+  "vault_index::lifecycle::open_store_snapshot",
   "vault_index::lifecycle::retire_file",
   "vault_index::lifecycle::retire_for_open",
 ]

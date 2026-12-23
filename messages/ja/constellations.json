@@ -2,7 +2,7 @@
   "openTooltip": "保存した概念セットを開く",
   "openLabel": "概念セット",
   "eyebrow": "概念セット",
-  "listTitle": "保存した概念セット",
+  "listTitle": "概念セット",
   "create": "概念を選んでまとめる",
   "createNeedsConcepts": "先にマップへ概念を追加してください。概念セットは概念でできています。",
   "loading": "このオントロジーフォルダの保存済み概念セットを読み取っています…",

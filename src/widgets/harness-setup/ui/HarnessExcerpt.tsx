@@ -66,7 +66,7 @@ export function ExcerptFooter({
   return (
     <div data-harness-excerpt-footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="text-label tabular-nums text-[color:var(--color-text-tertiary)]">
-        {whole || window.start > 0
+        {whole || window.start > 0 || window.end === 0
           ? t('preview.allLines', { total })
           : t('preview.firstLines', { shown: window.end - window.start, total })}
       </span>

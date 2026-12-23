@@ -30,6 +30,7 @@ function LegacyFile({
   showVendorMark,
   whole = false,
   fill = false,
+  named = false,
   t,
 }: {
   path: string;
@@ -41,6 +42,8 @@ function LegacyFile({
   whole?: boolean;
   /** Draws as many lines as the height it is given holds, and counts those under it. */
   fill?: boolean;
+  /** Whatever stands above already names the file by this path. */
+  named?: boolean;
   t: TranslateFn;
 }) {
   const drawn = whole ? { start: 0, end: lines.length } : fill ? { start: 0, end: Math.min(lines.length, FILL_ROWS_MAX) } : excerptWindow(lines.length);
@@ -63,7 +66,7 @@ function LegacyFile({
           pinned={false}
           showVendorMark={showVendorMark}
         />
-      ) : (
+      ) : named ? null : (
         <p className="shrink-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]" title={path}>
           {path}
         </p>
@@ -73,18 +76,16 @@ function LegacyFile({
         role="group"
         aria-label={path}
         className={cn(
-          'mt-1 rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)]',
-          /* Under the docked width it holds an excerpt's eight lines; docked, the height it is given,
-             one file line per row so the count of lines shown is the count of rows that fit. */
-          fill
-            ? 'min-h-0 shrink overflow-hidden whitespace-pre'
-            : 'flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
+          'mt-1 whitespace-pre-wrap rounded-chip bg-[color:var(--color-overlay-1)] py-3 font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]',
+          /* A long line wraps: half a rule is a different rule. Filling, a file line is shown once it
+             stands whole in the height given, so the count under it is of lines read to their end. */
+          fill ? 'min-h-0 shrink overflow-hidden' : 'flex-1',
         )}
       >
         {lines.slice(drawn.start, drawn.end).map((line, offset) => {
           const only = other !== null && !other.has(line);
           /* A row past the last whole one keeps its place for measuring and is not shown or read. */
-          const past = drawn.start + offset >= window.end;
+          const past = offset > 0 && drawn.start + offset >= window.end;
           return (
             <span
               key={drawn.start + offset}
@@ -103,7 +104,7 @@ function LegacyFile({
           total={lines.length}
           title={path}
           renderWhole={() => (
-            <LegacyFile path={path} lines={lines} other={other} tool={null} otherTool={null} showVendorMark={false} whole t={t} />
+            <LegacyFile path={path} lines={lines} other={other} tool={null} otherTool={null} showVendorMark={false} whole named t={t} />
           )}
           t={t}
         />
@@ -275,6 +276,7 @@ export function HarnessDriftDiff({
   showVendorMarks = true,
   whole = false,
   fill = false,
+  named = false,
   t,
 }: {
   paths: readonly string[];
@@ -285,6 +287,8 @@ export function HarnessDriftDiff({
   whole?: boolean;
   /** One file's lines fill the height the inspector leaves them; a pair keeps its excerpt. */
   fill?: boolean;
+  /** The inspector's head already names the one file by this path. */
+  named?: boolean;
   t: TranslateFn;
 }) {
   const twin = paths.length === 2;
@@ -329,6 +333,7 @@ export function HarnessDriftDiff({
             showVendorMark={showVendorMarks}
             whole={whole}
             fill={fill && !twin && !whole}
+            named={named && !twin}
             t={t}
           />
         ))}
