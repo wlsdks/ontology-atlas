@@ -1,0 +1,25 @@
+[package]
+name = "actor-kit"
+version = "0.1.0"
+description = "What long-lived and waiting work is built from: today the slots that bound how much of it runs at once"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The blocking pool, the semaphore and the timer of the runtime Tauri already starts.
+tokio = { version = "1.53.3", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true

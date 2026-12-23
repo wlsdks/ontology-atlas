@@ -53,6 +53,7 @@ members = [
   "crates/workaround-count",
   "crates/atlas-contract",
   "crates/act-door",
+  "crates/actor-kit",
   "crates/test-git-settings",
 ]
 
