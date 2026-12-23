@@ -59,7 +59,8 @@
     "again": "Open the sign-in page again",
     "waiting": "When you finish there, this moves on by itself.",
     "notFinished": "Sign-in did not finish. Claude is installed; sign in when you are ready.",
-    "stop": "Cancel sign-in"
+    "stop": "Cancel sign-in",
+    "stopping": "Ending the sign-in…"
   },
   "error": {
     "servers": {

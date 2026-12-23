@@ -894,7 +894,8 @@ export function AcpChatPanelBody({
           claudeSignIn={claudeSignIn}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
-            tryAgain();
+            if (claudeSignIn) claudeSignIn.tryAgain();
+            else tryAgain();
             requestComposerFocus();
           }}
           showDoctor={showDoctor}

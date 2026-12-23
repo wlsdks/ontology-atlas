@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { LogIn, RotateCcw } from 'lucide-react';
+import { LogIn, RotateCcw, X } from 'lucide-react';
+import { useTranslations } from 'use-intl';
 
 import { Link } from '@/shared/ui/routing/link';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
@@ -59,7 +60,7 @@ export function ErrorCard({
       size="lg"
       tone="accent"
       data-testid="acp-chat-error-retry"
-      disabled={retryDisabled}
+      disabled={retryDisabled || claudeSignIn?.startingAgain}
       onClick={onRetry}
       className={RETRY_CHIP_CLASS}
     >
@@ -111,6 +112,7 @@ export function ErrorCard({
               {t('trouble.launch.door')}
             </Link>
           ) : signInHolder === 'atlas' ? [signInChip, retryChip] : [retryChip, signInChip]}
+          {claudeSignIn?.running ? <CancelSignIn ending={claudeSignIn.ending} onCancel={claudeSignIn.cancel} /> : null}
 
           {showDoctor ? doctor.scanButton : null}
         </div>
@@ -123,7 +125,7 @@ export function ErrorCard({
           <p role="status" data-testid="acp-chat-sign-in-failed" className="text-label leading-prose text-[color:var(--color-text-secondary)]">
             {t('trouble.auth.signInFailed')}
           </p>
-        ) : showDoctor ? <div className="min-w-0">{doctor.result}</div> : null}
+        ) : showDoctor && !claudeSignIn?.running ? <div className="min-w-0">{doctor.result}</div> : null}
         <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
           {trouble?.kind === 'auth' && authRepair.command ? (
             <p
@@ -147,5 +149,24 @@ export function ErrorCard({
         </ChatErrorDetails>
       </ChatErrorCard>
     </div>
+  );
+}
+
+function CancelSignIn({ ending, onCancel }: { ending: boolean; onCancel: () => void }) {
+  const t = useTranslations('agentSetup.signIn');
+  return (
+    <Chip
+      size="lg"
+      tone="default"
+      hoverInk="strong"
+      hoverBorder="strong"
+      data-testid="acp-chat-error-cancel-sign-in"
+      disabled={ending}
+      onClick={onCancel}
+      className="shrink-0 border-[color:var(--color-border-soft)]"
+    >
+      <X size={ICON_SIZE.md} aria-hidden />
+      {t(ending ? 'stopping' : 'stop')}
+    </Chip>
   );
 }

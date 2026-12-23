@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { CheckCircle2, ChevronDown, RotateCcw, Stethoscope } from 'lucide-react';
@@ -9,6 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { clearingErrorOf, installedProgramName, isRefusal, type ClearingError } from '@/shared/lib/agent-chat/clearing-error';
 import { useKeychainWait } from '@/shared/lib/agent-chat/use-keychain-wait';
 import { FailureDetails } from '@/shared/ui/status/failure-details';
+import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { formatDownloadProgress } from '@/shared/lib/locale-text/progress-format';
 import {
   type AcpCheck,
@@ -23,11 +24,15 @@ import {
   nodeInstallPlan,
   repairAgentCheck,
   resetAgentConnection,
+  stopSignIn,
 } from '../model/acp-doctor';
 
 /** Unknown is never drawn as ok, and a fix shows the re-measured value rather than a claim. An all-clear folds to one line; only blocked checks unfold. */
 /** An id absent here has no copy, and asking for it would print the key. */
 const NEXT_STEP = new Set(['cli', 'launcher', 'login', 'gate']);
+
+/** How a browser sign-in ended. A cancel is the person's own answer, so nothing calls it a failure. */
+export type SignInEnd = 'signedIn' | 'cancelled' | 'notFinished';
 
 /** The button sits in the row and the results go full width beneath it. */
 export function useAgentDoctor(
@@ -39,6 +44,7 @@ export function useAgentDoctor(
 ) {
   const t = useTranslations('acpChat.doctor');
   const tRemove = useTranslations('agentSetup.remove');
+  const tSignIn = useTranslations('agentSetup.signIn');
   const [checks, setChecks] = useState<AcpCheck[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<'check' | ClearingError | null>(null);
@@ -82,6 +88,20 @@ export function useAgentDoctor(
     }
   }, [runtimeId]);
 
+  const cancelled = useRef(false);
+  const [ending, setEnding] = useState(false);
+  const cancelSignIn = useCallback(async () => {
+    cancelled.current = true;
+    setEnding(true);
+    try {
+      await stopSignIn();
+    } catch (error) {
+      cancelled.current = false;
+      setEnding(false);
+      reportWebviewError('unhandledrejection', error);
+    }
+  }, []);
+
   const applyChange = useCallback(
     async (busyKey: string, change: () => Promise<AcpCheck[]>) => {
       setBusy(busyKey);
@@ -92,7 +112,7 @@ export function useAgentDoctor(
         onChanged?.();
         return after;
       } catch {
-        setFailed('check');
+        if (!(busyKey === 'login' && cancelled.current)) setFailed('check');
         // It may have changed something before it stopped.
         onChanged?.();
         return null;
@@ -104,7 +124,11 @@ export function useAgentDoctor(
   );
 
   const fix = useCallback(
-    (checkId: string) => applyChange(checkId, () => repairAgentCheck(runtimeId, checkId)),
+    (checkId: string) => {
+      cancelled.current = false;
+      setEnding(false);
+      return applyChange(checkId, () => repairAgentCheck(runtimeId, checkId));
+    },
     [applyChange, runtimeId],
   );
   const reset = useCallback(async () => {
@@ -121,9 +145,10 @@ export function useAgentDoctor(
   }, [runtimeId, onChanged]);
   const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(async (): Promise<SignInEnd> => {
     const login = (await fix('login'))?.find((check) => check.id === 'login');
-    return login !== undefined && login.state !== 'problem';
+    if (login && login.state !== 'problem') return 'signedIn';
+    return cancelled.current ? 'cancelled' : 'notFinished';
   }, [fix]);
 
   const forget = useCallback(() => {
@@ -421,6 +446,20 @@ export function useAgentDoctor(
                         : t('fix')}
                   </Chip>
                 ) : null}
+                {check.id === 'login' && busy === 'login' ? (
+                  <Chip
+                    size="sm"
+                    tone="default"
+                    hoverInk="strong"
+                    hoverBorder="strong"
+                    data-testid="agent-doctor-cancel-sign-in"
+                    disabled={ending}
+                    onClick={() => void cancelSignIn()}
+                    className="shrink-0 border-[color:var(--color-border-soft)]"
+                  >
+                    {tSignIn(ending ? 'stopping' : 'stop')}
+                  </Chip>
+                ) : null}
                 {check.id === 'login' && check.state === 'problem' && check.fixable ? (
                   <span
                     data-testid="agent-doctor-next-login-sign-in"
@@ -527,11 +566,14 @@ export function useAgentDoctor(
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers whether it worked. */
+    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers how it ended. */
     signIn,
     /** Drops the last check, once what it found may no longer hold. */
     forget,
     signingIn: busy === 'login',
+    /** Ends the sign-in that waits, wherever it was started; only a press may, never an automatic start. */
+    cancelSignIn,
+    endingSignIn: ending && busy === 'login',
     reconnecting: busy === 'reset',
   };
 }

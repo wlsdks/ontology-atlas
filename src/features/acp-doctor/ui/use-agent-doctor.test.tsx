@@ -18,6 +18,7 @@ const resetAgentConnection = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>()
 const agentInstallPlan = vi.fn<(runtimeId: string) => Promise<string | null>>();
 const installAgentCli = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
 const nodeInstallPlan = vi.fn<() => Promise<string | null>>();
+const stopSignIn = vi.fn<() => Promise<void>>();
 const installManagedNode = vi.fn<(runtimeId: string) => Promise<AcpCheck[]>>();
 let emitProgress: ((progress: unknown) => void) | null = null;
 const lastInstallProgress = vi.fn<(runtimeId: string) => Promise<unknown>>();
@@ -31,6 +32,7 @@ vi.mock('../model/acp-doctor', async () => {
     resetAgentConnection: (runtimeId: string) => resetAgentConnection(runtimeId),
     agentInstallPlan: (runtimeId: string) => agentInstallPlan(runtimeId),
     installAgentCli: (runtimeId: string) => installAgentCli(runtimeId),
+    stopSignIn: () => stopSignIn(),
     nodeInstallPlan: () => nodeInstallPlan(),
     installManagedNode: (runtimeId: string) => installManagedNode(runtimeId),
     lastInstallProgress: (runtimeId: string) => lastInstallProgress(runtimeId),
@@ -83,6 +85,7 @@ beforeEach(() => {
   nodeInstallPlan.mockReset();
   nodeInstallPlan.mockResolvedValue(null);
   installManagedNode.mockReset();
+  stopSignIn.mockReset();
   emitProgress = null;
   lastInstallProgress.mockReset();
   lastInstallProgress.mockResolvedValue(null);
@@ -112,19 +115,58 @@ describe('signing in without a scan', () => {
   );
   const pressed = async () => {
     const { result } = renderHook(() => useAgentDoctor('claude-acp'), { wrapper });
-    let worked: boolean | undefined;
+    let worked: string | undefined;
     await act(async () => { worked = await result.current.signIn(); });
     return worked;
   };
 
   it('answers whether the folder is signed in now', async () => {
     repairAgentCheck.mockResolvedValueOnce([ok('login')]);
-    expect(await pressed()).toBe(true);
+    expect(await pressed()).toBe('signedIn');
     repairAgentCheck.mockResolvedValueOnce([{ ...ok('login'), state: 'problem' }]);
-    expect(await pressed()).toBe(false);
+    expect(await pressed()).toBe('notFinished');
     repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in');
-    expect(await pressed()).toBe(false);
+    expect(await pressed()).toBe('notFinished');
     expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login');
+  });
+});
+
+describe('a sign-in started from the check', () => {
+  const signedOut: AcpCheck = { ...ok('login'), state: 'problem', fixable: true };
+
+  it('can be cancelled, says at once that it ends, and calls the cancel no failure', async () => {
+    diagnoseAgent.mockResolvedValue([signedOut]);
+    let end!: () => void;
+    repairAgentCheck.mockReturnValueOnce(new Promise((_, reject) => { end = () => reject(new Error('repair-failed:sign-in')); }));
+    stopSignIn.mockResolvedValue(undefined);
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    const cancel = await screen.findByTestId('agent-doctor-cancel-sign-in');
+    expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stop);
+    fireEvent.click(cancel);
+    expect(cancel).toBeDisabled();
+    expect(cancel).toHaveTextContent(ko.agentSetup.signIn.stopping);
+    expect(stopSignIn).toHaveBeenCalledOnce();
+    await act(async () => end());
+    expect(screen.queryByTestId('agent-doctor-cancel-sign-in')).toBeNull();
+    expect(screen.queryByTestId('agent-doctor-failure')).toBeNull();
+    expect(screen.getByTestId('agent-doctor-fix-login')).toBeEnabled();
+
+    repairAgentCheck.mockRejectedValueOnce(new Error('repair-failed:sign-in'));
+    fireEvent.click(screen.getByTestId('agent-doctor-fix-login'));
+    expect(await screen.findByTestId('agent-doctor-failure')).toBeVisible();
+  });
+
+  it('can be cancelled again when the first cancel did not reach it', async () => {
+    diagnoseAgent.mockResolvedValue([signedOut]);
+    repairAgentCheck.mockReturnValueOnce(new Promise(() => undefined));
+    stopSignIn.mockRejectedValueOnce('sign-in-still-running');
+    renderHarness();
+    fireEvent.click(screen.getByTestId('agent-doctor-scan'));
+    fireEvent.click(await screen.findByTestId('agent-doctor-fix-login'));
+    await act(async () => fireEvent.click(screen.getByTestId('agent-doctor-cancel-sign-in')));
+    expect(screen.getByTestId('agent-doctor-cancel-sign-in')).toBeEnabled();
   });
 });
 

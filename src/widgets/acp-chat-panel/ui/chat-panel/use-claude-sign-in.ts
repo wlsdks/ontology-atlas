@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { signInHolder, type SignInHolder, type useAgentDoctor } from '@/features/acp-doctor';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
@@ -7,28 +7,48 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 export interface ClaudeSignIn {
   press: () => void;
   running: boolean;
+  cancel: () => void;
+  /** The cancel was pressed and the sign-in has not ended yet. */
+  ending: boolean;
   failed: boolean;
+  /** Ends a sign-in that waits, here or on another screen, and starts the chat on the sign-in there is: while one waits no chat can use the terminal's. */
+  tryAgain: () => void;
+  startingAgain: boolean;
 }
 
 /** Signs in to Claude from the error card, then tries again by itself while the card still asks for a sign-in. */
 export function useClaudeSignIn({ needed, doctor, retry }: {
   needed: boolean;
-  doctor: Pick<ReturnType<typeof useAgentDoctor>, 'signIn' | 'signingIn' | 'scanning' | 'reconnecting'>;
+  doctor: Pick<ReturnType<typeof useAgentDoctor>, 'signIn' | 'signingIn' | 'cancelSignIn' | 'endingSignIn' | 'scanning' | 'reconnecting'>;
   retry: () => void;
 }): ClaudeSignIn | null {
   const [failed, setFailed] = useState(false);
   if (failed && (!needed || doctor.scanning || doctor.reconnecting)) setFailed(false);
   const live = useLatestRef({ needed, retry });
-  const { signIn } = doctor;
+  const latest = useRef(0);
+  const [startingAgain, setStartingAgain] = useState(false);
+  const { signIn, cancelSignIn } = doctor;
   const press = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
     setFailed(false);
-    void signIn().then((signedIn) => {
-      if (!live.current.needed) return;
-      if (signedIn) live.current.retry();
-      else setFailed(true);
+    void signIn().then((end) => {
+      if (mine !== latest.current || !live.current.needed) return;
+      if (end === 'signedIn') live.current.retry();
+      else setFailed(end === 'notFinished');
     });
   }, [live, signIn]);
-  return needed ? { press, running: doctor.signingIn, failed } : null;
+  const tryAgain = useCallback(() => {
+    latest.current += 1;
+    setFailed(false);
+    setStartingAgain(true);
+    void cancelSignIn().then(() => {
+      setStartingAgain(false);
+      if (live.current.needed) live.current.retry();
+    });
+  }, [live, cancelSignIn]);
+  const cancel = useCallback(() => void cancelSignIn(), [cancelSignIn]);
+  return needed ? { press, running: doctor.signingIn, cancel, ending: doctor.endingSignIn, failed, tryAgain, startingAgain } : null;
 }
 
 /**

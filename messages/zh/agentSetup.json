@@ -59,7 +59,8 @@
     "again": "重新打开登录页面",
     "waiting": "登录完成后，这里会自动继续。",
     "notFinished": "登录没有完成。Claude 已安装，准备好后再登录。",
-    "stop": "取消登录"
+    "stop": "取消登录",
+    "stopping": "正在取消登录…"
   },
   "error": {
     "servers": {
