@@ -493,7 +493,6 @@ pub fn run() {
             source_search::close_source_search,
             source_text::read_source_units,
             source_text::read_source_passage,
-            source_text::read_source_outline,
             vault::recorded_unknowns::recorded_unknowns,
             vault::recorded_unknowns::recorded_unknown_counts,
             vault::recorded_unknowns::recorded_unknowns_in_texts,

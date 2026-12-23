@@ -8,7 +8,6 @@
 //! ```text
 //! {"command":"read_source_units","relativePath":"sources/notes.md","mtimeMs":978307200123,"bytes":"IyBGZWVzCg=="}
 //! {"command":"read_source_passage","relativePath":…,"mtimeMs":…,"bytes":…,"anchor":"l3"}
-//! {"command":"read_source_outline","relativePath":…,"mtimeMs":…,"bytes":…}
 //! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
@@ -68,7 +67,7 @@ use folder_answers::library::HeldNotes;
 use folder_answers::tree_facts;
 use folder_answers::validation::{self, FolderAsked};
 use map_analysis_record::{MapAnalysisShare, widest_share};
-use raw_source_text::{read_source_outline, read_source_passage, read_whole_source};
+use raw_source_text::{read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
 
 use self::after_turn::{Pool, Pools, Reply, Written};
@@ -117,8 +116,6 @@ enum Request {
         file: SentFile,
         anchor: String,
     },
-    #[serde(rename = "read_source_outline")]
-    Outline(SentFile),
     #[serde(rename = "search_source_units")]
     SourceSearch {
         #[serde(flatten)]
@@ -415,7 +412,6 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
                 read_source_passage(bytes, extension, &anchor)
             }))
         }
-        Ok(Request::Outline(file)) => Reply::Now(answer_read(&file, read_source_outline)),
         Ok(Request::SourceSearch { file, needle }) => Reply::Now(answer_search(&file, &needle)),
         Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
         Ok(Request::WidestMappedShare { lines }) => answered::<_, &str>(Ok(widest_share(&lines))),

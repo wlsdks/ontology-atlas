@@ -97,7 +97,6 @@ const MUST_NOT_BLOCK_THE_MAIN_THREAD: { file: string; fn: string; because: strin
   { file: 'source_search.rs', fn: 'close_source_search', because: 'frees up to 64 MiB of kept text' },
   { file: 'source_text.rs', fn: 'read_source_units', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'source_text.rs', fn: 'read_source_passage', because: 'reads and unpacks a source up to 100 MiB' },
-  { file: 'source_text.rs', fn: 'read_source_outline', because: 'reads and unpacks a source up to 100 MiB' },
   { file: 'library/file_hashing.rs', fn: 'hash_vault_files', because: 'hashes whole scans' },
   { file: 'library/source_import.rs', fn: 'import_source_files', because: 'copies and hashes whole documents' },
   { file: 'library/source_discovery.rs', fn: 'discover_source_candidates', because: 'walks granted roots' },

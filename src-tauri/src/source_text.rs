@@ -1,11 +1,10 @@
-//! The text of one raw source as a screen asks for it: every citable unit, the passage a citation
-//! names, or the file's outline. The rules are `raw-source-text`'s; this module reads the bytes,
+//! The text of one raw source as a screen asks for it: every citable unit, or the passage a
+//! citation names. The rules are `raw-source-text`'s; this module reads the bytes,
 //! through the same granted-root and containment checks as `vault::read`.
 
 use raw_source_text::{
-    SourceFile, SourceFormat, SourceOutline, SourcePassage, SourceReply, UnitsError, WholeSource,
-    read_source_outline as outline_of, read_source_passage as passage_of,
-    read_whole_source as units_of, refuse_past_limit, reply_for,
+    SourceFile, SourceFormat, SourcePassage, SourceReply, UnitsError, WholeSource,
+    read_source_passage as passage_of, read_whole_source as units_of, refuse_past_limit, reply_for,
 };
 
 use crate::blocking::run_blocking;
@@ -36,15 +35,6 @@ pub(crate) async fn read_source_passage(
         })
     })
     .await
-}
-
-/// The source's headings and sheets.
-#[tauri::command]
-pub(crate) async fn read_source_outline(
-    root_path: String,
-    relative_path: String,
-) -> Result<SourceReply<SourceOutline>, String> {
-    run_blocking(move || read_source(&root_path, &relative_path, outline_of)).await
 }
 
 /// The bytes at each end of a PDF that are looked at: its header stands in the first kilobyte, and
@@ -236,7 +226,6 @@ mod tests {
         let replies = [
             vault.units(relative).unwrap(),
             serde_json::to_value(passage.unwrap()).unwrap(),
-            serde_json::to_value(read_source(&root, relative, outline_of).unwrap()).unwrap(),
         ];
         // `printf '# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n' | shasum -a 256`
         let sha256 = "af48913f7cc36994a47c9b1d1f4f7db8bf1a261d7f29c872f153b1dfcf2d95f7";
@@ -246,7 +235,7 @@ mod tests {
             assert_eq!(reply["mtimeMs"], 978_307_200_123_i64);
             assert_eq!(reply["format"], "text");
         }
-        let [units, passage, outline] = &replies;
+        let [units, passage] = &replies;
         assert_eq!(
             units["units"][1],
             json!({ "anchor": "l3", "text": "Cards settle on T+2.", "kind": "line" })
@@ -255,11 +244,6 @@ mod tests {
         assert_eq!(passage["cited"][0]["text"], "Cards settle on T+2.");
         assert_eq!(passage["after"][0]["anchor"], "l4");
         assert_eq!(passage["unitCount"], 3);
-        assert_eq!(
-            outline["headings"],
-            json!([{ "anchor": "l1", "title": "Fees" }])
-        );
-        assert_eq!(outline["unreadable"], false);
     }
 
     #[test]

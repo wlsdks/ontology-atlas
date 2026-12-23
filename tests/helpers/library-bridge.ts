@@ -476,7 +476,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         stamped.set(body, 8);
         return stamped.buffer;
       }
-      case 'read_source_units': case 'read_source_passage': case 'read_source_outline':
+      case 'read_source_units': case 'read_source_passage':
         return answerSourceCommand(command, args);
       case 'wiki_judge_page_write': return judgePageWrite(args);
       case 'create_vault_text_file': {
