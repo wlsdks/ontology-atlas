@@ -154,10 +154,9 @@ mod tests {
         let (app, artifact, old) = folder("node-older-runs");
         let program = bin_dir_of(&old.join(artifact.platform)).join(NODE_FILE);
         std::fs::copy("/bin/sleep", &program).unwrap();
-        let mut running = std::process::Command::new(&program)
-            .arg("60")
-            .spawn()
-            .unwrap();
+        let mut command = std::process::Command::new(&program);
+        crate::child_process::no_console::hide_console(&mut command);
+        let mut running = command.arg("60").spawn().unwrap();
         let stays = delete_unused(&app);
         running.kill().unwrap();
         running.wait().unwrap();
