@@ -7,7 +7,8 @@ import { drawnQuote, quoteInSource, type DrawnQuote } from '../lib/quote-in-sour
 /** What the dialog draws: the text around the marked quote, or only the file's name. */
 export type SourceQuoteState =
   | { phase: 'reading' }
-  | ({ phase: 'text' } & DrawnQuote)
+  /** `stopped`: reading ended partway, so the text is of the part before that. */
+  | ({ phase: 'text'; stopped: boolean } & DrawnQuote)
   | { phase: 'not-text' }
   /** `error` is the read's rejection; `useSourceFailureReason` says it in words. */
   | { phase: 'failed'; error: unknown };
@@ -24,8 +25,8 @@ export function useSourceQuote(rootPath: string | null, source: string, quote: s
     if (!wanted || !rootPath) return;
     let live = true;
     readSourceUnits(rootPath, source).then(
-      ({ units }) => {
-        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', ...drawnQuote(quoteInSource(units, quote)) } : { phase: 'not-text' } });
+      ({ units, stopped }) => {
+        if (live) setRead({ key: wanted, state: units.length > 0 ? { phase: 'text', stopped, ...drawnQuote(quoteInSource(units, quote)) } : { phase: 'not-text' } });
       },
       (error: unknown) => {
         if (live) setRead({ key: wanted, state: { phase: 'failed', error } });

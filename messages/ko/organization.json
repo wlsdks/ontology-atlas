@@ -293,7 +293,10 @@
     "other": "모양에 맞지 않아요"
   },
   "sourceQuote": {
-    "close": "닫기"
+    "close": "닫기",
+    "partAround": "파일이 길어서 인용한 부분 주변만 보여요. 전체 {total, number}자 중 {shown, number}자예요. 나머지는 파일을 직접 열어 보세요.",
+    "partStart": "파일이 길어서 앞부분만 보여요. 전체 {total, number}자 중 {shown, number}자예요. 나머지는 파일을 직접 열어 보세요.",
+    "partRead": "Atlas가 이 파일을 일부만 읽었어요. 나머지는 파일을 직접 열어 보세요."
   },
   "measures": {
     "title": "지표",

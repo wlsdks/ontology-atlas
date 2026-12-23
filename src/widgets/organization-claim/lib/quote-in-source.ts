@@ -49,6 +49,9 @@ export function quoteInSource(units: readonly { text: string }[], quote: string)
 export interface DrawnQuote {
   lines: SourceLine[];
   found: boolean;
+  /** Characters drawn, and in the whole text. */
+  shown: number;
+  total: number;
 }
 
 /** `source` cut to what a screen may hold, each mark moved with its text. */
@@ -57,6 +60,8 @@ export function drawnQuote({ lines, first }: QuoteInSource): DrawnQuote {
   const part = drawnPart(lines.map((line) => line.text), around);
   return {
     found: first !== null,
+    shown: part.shown,
+    total: part.total,
     lines: part.pieces.map(({ index, from, to }) => {
       const { text, mark } = lines[index]!;
       const moved = (at: number) => Math.min(Math.max(at, from), to) - from + (from > 0 ? 1 : 0);

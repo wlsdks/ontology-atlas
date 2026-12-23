@@ -661,7 +661,9 @@ space), so a quote across a line break is marked on each line. The dialog holds
 at most 800 lines and 100,000 characters of a file, starting up to 200 lines
 and 25,000 characters above the quote, or at the file's first line when there
 is no quote to show; a line that goes on past the part shown ends or starts in
-`…`. A file with no text reader here (a PDF, an image) shows its name and Show
+`…`. When that is not the whole file, one line above the text says so, with the
+characters shown out of all of them, and sends the person to the file itself; a
+file Atlas could read only in part says that instead. A file with no text reader here (a PDF, an image) shows its name and Show
 in Finder only, and one that cannot be read says why when the reason is known.
 Escape and Close return focus to the file's name.
 

@@ -7,7 +7,7 @@ import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tau
 import { useRevealFailure } from '@/shared/lib/failures/reveal-failure';
 import { CloseButton, controlClass, Dialog, DialogBody, useToast } from '@/shared/ui';
 
-import type { SourceLine } from '../lib/quote-in-source';
+import type { DrawnQuote, SourceLine } from '../lib/quote-in-source';
 import { useSourceQuote } from '../model/use-source-quote';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
 
@@ -27,9 +27,17 @@ function Line({ line }: { line: SourceLine }) {
   );
 }
 
+/** The sentence for text that is not the whole file; null when all of it is shown. */
+function partSentence({ stopped, found, shown, total }: DrawnQuote & { stopped: boolean }) {
+  if (stopped) return 'sourceQuote.partRead';
+  if (shown === total) return null;
+  return found ? 'sourceQuote.partAround' : 'sourceQuote.partStart';
+}
+
 /**
  * A quote's source, opened where the person stands: the file's name, its text with the quote
- * marked and scrolled into view, and the file manager's reveal. A file with no text here shows
+ * marked and scrolled into view, and the file manager's reveal. Text that is not the whole file
+ * says so, and how much of it is shown. A file with no text here shows
  * its name and the reveal only, and one that could not be read says why when the reason is known. Closing returns focus to the link that opened it.
  */
 export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
@@ -48,6 +56,7 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const shown = state.phase === 'text' ? state : null;
   const hasMark = shown?.found ?? false;
+  const part = shown && partSentence(shown);
 
   useEffect(() => {
     if (!open || !hasMark) return;
@@ -76,6 +85,11 @@ export function SourceQuoteDialog({ open, onClose, rootPath, source, quote }: {
         </div>
         <CloseButton label={t('sourceQuote.close')} onClick={onClose} data-testid="organization-source-quote-close" className="-mr-1 -mt-1 flex-none" />
       </div>
+      {shown && part ? (
+        <p data-testid="organization-source-quote-part" className="shrink-0 text-label leading-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">
+          {t(part, { shown: shown.shown, total: shown.total })}
+        </p>
+      ) : null}
       {shown ? (
         <DialogBody>
           <div

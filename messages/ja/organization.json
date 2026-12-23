@@ -293,7 +293,10 @@
     "other": "形に合っていません"
   },
   "sourceQuote": {
-    "close": "閉じる"
+    "close": "閉じる",
+    "partAround": "ファイルが長いため、引用の前後だけを表示しています（全{total, number}文字中{shown, number}文字）。残りはファイル自体を開いて確認してください。",
+    "partStart": "ファイルが長いため、先頭の部分だけを表示しています（全{total, number}文字中{shown, number}文字）。残りはファイル自体を開いて確認してください。",
+    "partRead": "Atlasはこのファイルの一部しか読み取れませんでした。残りはファイル自体を開いて確認してください。"
   },
   "measures": {
     "title": "指標",

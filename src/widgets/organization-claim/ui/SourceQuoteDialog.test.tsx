@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
-import { DRAWN_CHARS } from '@/shared/lib/library/drawn-part';
+import { DRAWN_CHARS, DRAWN_LINES } from '@/shared/lib/library/drawn-part';
 
 import koMessages from '../../../../messages/ko.json';
 import { SourceQuoteDialog } from './SourceQuoteDialog';
@@ -72,26 +72,47 @@ describe('SourceQuoteDialog', () => {
   describe('a source with more text than the dialog draws', () => {
     const QUOTE = '보상팀장이 승인해요';
     /** What the dialog shows of `units`, once the read has landed. */
-    const openOn = async (units: Array<{ text: string }>, quote = QUOTE) => {
-      client.readSourceUnits.mockResolvedValue({ units: units.map((unit, index) => ({ anchor: `l${index + 1}`, kind: 'line', ...unit })) });
+    const openOn = async (units: Array<{ text: string }>, quote = QUOTE, read: { stopped?: boolean } = {}) => {
+      client.readSourceUnits.mockResolvedValue({ units: units.map((unit, index) => ({ anchor: `l${index + 1}`, kind: 'line', ...unit })), ...read });
       render(<Opener source="sources/log.txt" quote={quote} />);
       fireEvent.click(screen.getByRole('button', { name: 'sources/log.txt' }));
       const text = await screen.findByTestId('organization-source-quote-text');
-      return { text, drawn: text.textContent! };
+      return { text, drawn: text.textContent!, part: screen.queryByTestId('organization-source-quote-part')?.textContent ?? null };
     };
 
     it.each([
       ['start', 0],
       ['middle', 1_000_000],
       ['end', 2_000_000],
-    ])('draws a bounded stretch of one endless line around a quote at its %s', async (_where, before) => {
+    ])('draws a bounded stretch of one endless line around a quote at its %s, and says how much', async (_where, before) => {
       const line = `${'가'.repeat(before)}${QUOTE}${'나'.repeat(2_000_000 - before)}`;
-      const { text, drawn } = await openOn([{ text: line }]);
+      const { text, drawn, part } = await openOn([{ text: line }]);
       expect(drawn.length).toBeLessThanOrEqual(DRAWN_CHARS + 2);
       expect(text.querySelector('mark')).toHaveTextContent(QUOTE);
       const [above, below] = drawn.split(QUOTE);
       if (before > 0) expect(above).toMatch(/^…가{20000,}$/);
       if (before < 2_000_000) expect(below).toMatch(/^나{20000,}…$/);
+      expect(part).toContain('2,000,010자');
+      expect(part).toContain(`${(drawn.match(/[^…]/g) ?? []).length.toLocaleString('ko')}자`);
+    });
+
+    it('says a file of many lines is cut, around the quote or, without one, at its start', async () => {
+      const units = Array.from({ length: 5_000 }, (_, index) => ({ text: index === 4_000 ? QUOTE : `${index}번째 줄` }));
+      const around = await openOn(units);
+      expect(around.text.childElementCount).toBeLessThanOrEqual(DRAWN_LINES);
+      expect(around.drawn).toContain('3999번째 줄');
+      expect(around.part).toContain('인용한 부분');
+      cleanup();
+      const start = await openOn(units, '');
+      expect(start.drawn).toContain('0번째 줄');
+      expect(start.part).toContain('앞부분');
+    });
+
+    it('says when Atlas could read only part of the file, and nothing when all of it is shown', async () => {
+      const units = [{ text: '첫 줄' }, { text: QUOTE }];
+      expect((await openOn(units, QUOTE, { stopped: true })).part).toBe(koMessages.organization.sourceQuote.partRead);
+      cleanup();
+      expect((await openOn(units)).part).toBeNull();
     });
   });
 
