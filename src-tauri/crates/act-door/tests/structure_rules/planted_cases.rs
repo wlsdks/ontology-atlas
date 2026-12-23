@@ -457,7 +457,15 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
     assert_eq!(unread, Vec::<String>::new());
     assert_eq!(
         names,
-        BTreeSet::from(["Asked", "B", "Row"].map(String::from))
+        BTreeSet::from(
+            [
+                "shelf::operations::Row",
+                "shelf::operations::shelf_book::B",
+                "shelf::operations::shelf_book::a::Asked",
+            ]
+            .map(String::from)
+        ),
+        "a second type of the same name is another one"
     );
     let (_, unread) =
         wire_types::before_the_rules(&planted(BOOK, &list.replace("input:", "input")));
@@ -485,6 +493,27 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
             &wire_types::offences(&planted(BOOK, by_hand)),
             "[R-SER-1] `Row` implements",
         );
+    }
+    for (hidden, wanted) in [
+        (
+            "use atlas_contract::{Reading, WireOutput as W}; impl W for Row {}",
+            "[R-SER-1] `WireOutput` goes by the name `W`",
+        ),
+        (
+            "macro_rules! cross { ($row:ty) => { impl $crate::WireOutput for $row {} } }",
+            "[R-SER-1] a macro implements `WireOutput`",
+        ),
+        (
+            "cross! { impl Definite for Row {} }",
+            "[R-SER-1] a macro implements `Definite`",
+        ),
+    ] {
+        only(&wire_types::offences(&planted(BOOK, hidden)), wanted);
+    }
+    let bound =
+        "fn told<T: WireOutput>(row: T) {} const _: () = { told::<Row>(row!(WireOutput)) };";
+    assert!(wire_types::offences(&planted(BOOK, bound)).is_empty());
+    for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
         for place in [
             "atlas_contract::wire",
             "ontology_atlas::work_status::asked_repository",

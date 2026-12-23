@@ -163,6 +163,8 @@ impl CatalogueBuilder {
     }
 }
 
+/// serde also reads a record from an array of its fields in order, which no page sends. Should a
+/// second kind of caller arrive, a top-level array is refused here, for every door.
 fn decode<Input: DeserializeOwned>(input: &Value) -> Result<Input, Failure> {
     caught(|| Input::deserialize(input).map_err(Failure::InvalidInput))
 }

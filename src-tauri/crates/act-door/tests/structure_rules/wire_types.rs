@@ -3,10 +3,11 @@
 
 use std::collections::BTreeSet;
 
+use proc_macro2::{TokenStream, TokenTree};
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::visit::{self, Visit};
-use syn::{Ident, ItemImpl, Token, TypePath};
+use syn::{Ident, ItemImpl, Macro, Token, TypePath, UseRename};
 
 use crate::names_in_use::last_part;
 use crate::shipped_source::Module;
@@ -14,13 +15,15 @@ use crate::words;
 
 const LIST: &str = "spelled_before_the_rules";
 const TRAITS: [&str; 3] = ["WireInput", "WireOutput", "Definite"];
-/// What the wire's own values and the folder a caller names are, no attribute can say.
-const BY_HAND: [&str; 2] = [
+/// The attribute itself, and what no attribute can say: the wire's own values and the folder a
+/// caller names.
+const BY_HAND: [&str; 3] = [
+    "wire_shape",
     "atlas_contract",
     "ontology_atlas::work_status::asked_repository",
 ];
 
-/// The names in each `spelled_before_the_rules!` of `modules`, and an offence for one this cannot
+/// The types in each `spelled_before_the_rules!` of `modules`, each with the module it stands in, and an offence for one this cannot
 /// read.
 pub fn before_the_rules(modules: &[Module]) -> (BTreeSet<String>, Vec<String>) {
     let mut names = BTreeSet::new();
@@ -28,7 +31,9 @@ pub fn before_the_rules(modules: &[Module]) -> (BTreeSet<String>, Vec<String>) {
     for module in modules.iter().filter(|module| !is_by_hand(module)) {
         for (_, list) in words::of(module).macros.iter().filter(|(of, _)| of == LIST) {
             match syn::parse2::<Listed>(list.clone()) {
-                Ok(Listed(listed)) => names.extend(listed),
+                Ok(Listed(listed)) => {
+                    names.extend(listed.iter().map(|path| full_name(&module.path, path)));
+                }
                 Err(error) => offences.push(format!(
                     "[R-SER-1] `{LIST}!` of `{}` cannot be read: {error}",
                     module.path
@@ -47,13 +52,33 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
         module.items.iter().for_each(|item| found.visit_item(item));
         for offence in found.0.iter_mut().skip(before) {
             *offence = format!(
-                "[R-SER-1] {offence} by hand in `{}`: write `#[wire(input)]` or `#[wire(output)]` \
+                "[R-SER-1] {offence} in `{}`: write `#[wire(input)]` or `#[wire(output)]` \
                  on the type, so its spelling is held",
                 module.path
             );
         }
     }
     found.0
+}
+
+/// The trait of the wire that `tokens` implement, at any depth.
+fn implemented_in(tokens: TokenStream) -> Option<&'static str> {
+    let trees: Vec<TokenTree> = tokens.into_iter().collect();
+    let is = |tree: &TokenTree, name: &str| matches!(tree, TokenTree::Ident(word) if word == name);
+    trees
+        .windows(2)
+        .find_map(|pair| {
+            let [of, then] = pair else { return None };
+            TRAITS
+                .into_iter()
+                .find(|name| is(of, name) && is(then, "for"))
+        })
+        .or_else(|| {
+            trees.into_iter().find_map(|tree| match tree {
+                TokenTree::Group(group) => implemented_in(group.stream()),
+                _ => None,
+            })
+        })
 }
 
 fn is_by_hand(module: &Module) -> bool {
@@ -63,8 +88,29 @@ fn is_by_hand(module: &Module) -> bool {
     })
 }
 
-/// `input: a::A, b::B; output: c::C`, as the last name of each.
-struct Listed(Vec<String>);
+/// `path` as `module` writes it, from the root of the app.
+fn full_name(module: &str, path: &TypePath) -> String {
+    let mut place: Vec<String> = module.split("::").map(String::from).collect();
+    for segment in &path.path.segments {
+        let name = segment.ident.to_string();
+        match name.as_str() {
+            "crate" => place.truncate(1),
+            "super" => {
+                place.pop();
+            }
+            "self" => {}
+            _ => place.push(name),
+        }
+    }
+    let name = place.join("::");
+    match name.strip_prefix("ontology_atlas::") {
+        Some(below_the_app) => below_the_app.to_string(),
+        None => name,
+    }
+}
+
+/// `input: a::A, b::B; output: c::C`.
+struct Listed(Vec<TypePath>);
 
 impl Parse for Listed {
     fn parse(input: ParseStream) -> syn::Result<Self> {
@@ -80,10 +126,7 @@ impl Parse for Listed {
                 }
             }
             input.parse::<Option<Token![;]>>()?;
-            names.extend(types.iter().filter_map(|one| {
-                let last = one.path.segments.last()?;
-                Some(last.ident.to_string())
-            }));
+            names.extend(types);
         }
         Ok(Self(names))
     }
@@ -99,10 +142,23 @@ impl<'ast> Visit<'ast> for ByHand {
         {
             let ty = quote::ToTokens::to_token_stream(&block.self_ty).to_string();
             self.0.push(format!(
-                "`{}` implements `{name}`",
+                "`{}` implements `{name}` by hand",
                 last_part(&ty.replace(' ', ""))
             ));
         }
         visit::visit_item_impl(self, block);
+    }
+
+    fn visit_macro(&mut self, called: &'ast Macro) {
+        if let Some(name) = implemented_in(called.tokens.clone()) {
+            self.0.push(format!("a macro implements `{name}`"));
+        }
+    }
+
+    fn visit_use_rename(&mut self, renamed: &'ast UseRename) {
+        if let Some(name) = TRAITS.iter().find(|known| renamed.ident == **known) {
+            self.0
+                .push(format!("`{name}` goes by the name `{}`", renamed.rename));
+        }
     }
 }
