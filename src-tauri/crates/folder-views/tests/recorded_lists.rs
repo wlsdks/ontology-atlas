@@ -335,17 +335,6 @@ fn the_tree_is_in_every_recorded_order() {
     }
 }
 
-fn group_text(group: &WikiGroup) -> String {
-    match group {
-        WikiGroup::Attention => "attention".to_string(),
-        WikiGroup::Answers => "answers".to_string(),
-        WikiGroup::Folder(folder) => format!("folder:{folder}"),
-        WikiGroup::SeveralSources => "several".to_string(),
-        WikiGroup::OneSource => "one".to_string(),
-        WikiGroup::NoSource => "none".to_string(),
-    }
-}
-
 fn wiki_reason_text(reason: WikiReason) -> &'static str {
     match reason {
         WikiReason::Disagreement => "disagreement",
@@ -381,7 +370,6 @@ fn the_wiki_index_is_the_recorded_one() {
                 slug: &page.0,
                 title: &page.1,
                 compiled_at: page.2.as_deref(),
-                sources: page.3,
                 checks: &page.4,
                 agent: agent.get(&page.0).copied().unwrap_or_default(),
                 doubt: doubts.get(page.0.as_str()).copied(),
@@ -397,17 +385,36 @@ fn the_wiki_index_is_the_recorded_one() {
         for language in LANGUAGES {
             let names = name_order(language);
             let index = WikiIndex::new(names, clock, pages());
-            let groups: Vec<_> = index
-                .groups()
-                .iter()
-                .map(|view| {
-                    let whole = index.group(view.group).iter();
-                    let whole: Vec<_> = whole.map(|entry| at[&*entry.slug]).collect();
-                    json!([group_text(view.group), view.count, view.shown.len(), whole])
-                })
-                .collect();
-            let what = format!("{name}, groups in {language}");
-            assert_recorded(&what, &json!(groups), &wiki["groups"][language]);
+            // The recording lists a page under what it is as well as under attention; the column
+            // lists it once, so each recorded group is read as the order of its own pages.
+            let whole = |group| -> Vec<usize> {
+                let entries = index.group(group).iter();
+                entries.map(|entry| at[&*entry.slug]).collect()
+            };
+            let attention = whole(WikiGroup::Attention);
+            let documents = whole(WikiGroup::Documents);
+            let needs_look: HashSet<usize> = attention.iter().copied().collect();
+            let mut placed = 0;
+            for group in wiki["groups"][language].as_array().expect("groups") {
+                let pages: Vec<usize> =
+                    serde_json::from_value(group[3].clone()).expect("places of pages");
+                if group[0] == "attention" {
+                    assert_eq!(attention, pages, "{name}, attention in {language}");
+                    continue;
+                }
+                let of_group: HashSet<usize> = pages.iter().copied().collect();
+                let expected = pages.into_iter().filter(|page| !needs_look.contains(page));
+                let expected: Vec<usize> = expected.collect();
+                let listed = documents.iter().filter(|page| of_group.contains(page));
+                let listed: Vec<usize> = listed.copied().collect();
+                assert_eq!(listed, expected, "{name}, {} in {language}", group[0]);
+                placed += listed.len();
+            }
+            assert_eq!(
+                (placed, placed + attention.len()),
+                (documents.len(), input.wiki.len()),
+                "{name}, every page once in {language}"
+            );
             let reasons = input.wiki.iter().map(|page| {
                 let entry = index.entry(&page.0).expect("every page is placed");
                 let reasons = entry.reasons.iter().copied().map(wiki_reason_text);

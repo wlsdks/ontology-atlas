@@ -215,7 +215,6 @@ fn library(input: &HeldFolder, names: folder_views::NameOrder) {
             slug: &page.0,
             title: &page.1,
             compiled_at: page.2.as_deref(),
-            sources: page.3,
             checks: &page.4,
             agent: AgentFindings::default(),
             doubt: None,

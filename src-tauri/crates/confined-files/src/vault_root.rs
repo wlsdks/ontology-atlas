@@ -20,7 +20,7 @@ use crate::slug_rules::{
     UnwritableReason, VAULT_SOURCES_DIR, device_name_reason, unwritable_slug_reason,
 };
 use crate::source_probes::SourceProbes;
-use crate::stable_read::{FileHash, FileSnapshot, FileStamp, StableReadError};
+use crate::stable_read::{FileEnds, FileHash, FileSnapshot, FileStamp, StableReadError};
 use crate::vault_walk::{ListedName, WalkNotice, WalkOutcome, WalkedFile};
 
 /// The most bytes of a top-level declarative file that is read: a few hundred lines of patterns.
@@ -102,6 +102,14 @@ impl ConfinedPath {
     /// What [`ConfinedPath::read_snapshot`] would read, hashed and not held, for a file of any size.
     pub fn hash_snapshot(&self) -> Result<Option<FileHash>, StableReadError> {
         crate::stable_read::hash_stable(&self.path)
+    }
+
+    /// [`ConfinedPath::hash_snapshot`], and up to `length` bytes of each end of the same version.
+    pub fn hash_snapshot_with_ends(
+        &self,
+        length: usize,
+    ) -> Result<Option<(FileHash, FileEnds)>, StableReadError> {
+        crate::stable_read::hash_stable_with_ends(&self.path, length)
     }
 
     /// [`ConfinedPath::read_snapshot`], calling `after_read` with the attempt between the read and

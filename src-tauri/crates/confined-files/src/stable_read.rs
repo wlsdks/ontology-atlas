@@ -11,7 +11,7 @@
 //! read that lists the vault.
 
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::memory_folder::{HeldFile, held_at, held_file};
@@ -93,6 +93,13 @@ pub struct FileHash {
     /// In lower-case hexadecimal, as [`crate::sha256_hex`] gives it.
     pub sha256: String,
     pub stamp: FileStamp,
+}
+
+/// The first and the last bytes of a file, which overlap when it is short.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileEnds {
+    pub start: Vec<u8>,
+    pub end: Vec<u8>,
 }
 
 /// Why a file could not be read as a snapshot.
@@ -182,6 +189,51 @@ pub(crate) fn hash_stable(path: &Path) -> Result<Option<FileHash>, StableReadErr
     Ok(read.map(|(digest, stamp)| FileHash {
         sha256: hex_digest(&digest),
         stamp,
+    }))
+}
+
+/// [`hash_stable`], and up to `length` bytes of each end of the same version.
+pub(crate) fn hash_stable_with_ends(
+    path: &Path,
+    length: usize,
+) -> Result<Option<(FileHash, FileEnds)>, StableReadError> {
+    match held_file(path) {
+        HeldFile::OnDisk => {}
+        HeldFile::Missing => return Ok(None),
+        HeldFile::File(file) => {
+            let hash = FileHash {
+                sha256: crate::source_snapshot::sha256_hex(&file.bytes),
+                stamp: file.stamp,
+            };
+            let kept = length.min(file.bytes.len());
+            let ends = FileEnds {
+                start: file.bytes.iter().take(kept).copied().collect(),
+                end: file
+                    .bytes
+                    .iter()
+                    .skip(file.bytes.len() - kept)
+                    .copied()
+                    .collect(),
+            };
+            return Ok(Some((hash, ends)));
+        }
+    }
+    let read = read_one_version(path, &|_| {}, |file, size| {
+        let (digest, hashed) = sha256_of_stream(&mut (&mut *file).take(size.saturating_add(1)))?;
+        let kept = size.min(length as u64);
+        let mut ends = FileEnds {
+            start: Vec::new(),
+            end: Vec::new(),
+        };
+        file.seek(SeekFrom::Start(0))?;
+        (&mut *file).take(kept).read_to_end(&mut ends.start)?;
+        file.seek(SeekFrom::Start(size - kept))?;
+        file.take(kept).read_to_end(&mut ends.end)?;
+        Ok(((digest, ends), hashed))
+    })?;
+    Ok(read.map(|((digest, ends), stamp)| {
+        let sha256 = hex_digest(&digest);
+        (FileHash { sha256, stamp }, ends)
     }))
 }
 

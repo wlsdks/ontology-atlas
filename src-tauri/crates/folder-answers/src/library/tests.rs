@@ -423,12 +423,13 @@ fn the_newest_page_is_by_its_own_date_and_then_by_slug() {
 }
 
 #[test]
-fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
+fn the_column_lists_each_page_once_the_ones_to_look_at_first() {
     let stale = citing("plan", "").replace(&sha256_hex(b"plan"), &"f".repeat(64));
     let folder = Opened::new(&[
         ("sources/plan.md", "plan"),
         ("wiki/plan.md", &stale),
         ("wiki/notes/one.md", "---\ntitle: One\n---\n"),
+        ("wiki/plain.md", &citing("plan", "")),
     ]);
     folder.rows(None, folder.measured(&[]));
     let asked = LibraryQuestion::WikiColumn {
@@ -436,7 +437,7 @@ fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
             code: CheckFindingCode::Superseded,
             pages: vec!["notes/one".to_string()],
         }],
-        whole: Some("folder:notes".to_string()),
+        whole: Some("attention".to_string()),
         named: vec!["wiki/plan".to_string(), "wiki/gone".to_string()],
     };
     let LibraryReply::WikiColumn(column) = folder.ask(asked) else {
@@ -445,17 +446,16 @@ fn the_column_lists_a_page_behind_its_source_under_what_needs_a_look() {
     let groups: Vec<_> = column
         .groups
         .iter()
-        .map(|group| (group.key.as_str(), group.count))
+        .map(|group| (group.key, group.count))
         .collect();
-    assert_eq!(groups, [("attention", 2), ("folder:notes", 1), ("one", 1)]);
-    assert_eq!(
-        column.whole.unwrap().rows[0].reasons,
-        [WikiRowReason::Superseded]
-    );
+    assert_eq!(groups, [("attention", 2), ("documents", 1)]);
+    let whole = column.whole.unwrap().rows;
+    let one = whole.iter().find(|row| &*row.slug == "wiki/notes/one");
+    assert_eq!(one.unwrap().reasons, [WikiRowReason::Superseded]);
     let [plan] = column.named.as_slice() else {
         panic!("the one page there is");
     };
-    assert_eq!((&*plan.slug, plan.home.as_str()), ("wiki/plan", "one"));
+    assert_eq!((&*plan.slug, plan.group), ("wiki/plan", "attention"));
     assert_eq!(plan.reasons, [WikiRowReason::Stale]);
 }
 
@@ -567,4 +567,44 @@ fn a_round_judges_the_pages_it_watches_from_its_own_hashes() {
         ..whole
     });
     assert_eq!(names(&check.stale_pages), ["wiki/plan"]);
+}
+
+#[test]
+fn a_source_tells_each_cited_place_with_the_pages_that_name_it() {
+    let citing = |title: &str, text: &str| {
+        format!("---\ntitle: {title}\nsources: [sources/plan.md]\n---\n\n{text}\n")
+    };
+    let first = citing(
+        "First",
+        "- A. [[src:sources/plan.md#l3]] [[src:sources/other.md#l9]]\n- B. [[src:sources/plan.md#l3]]",
+    );
+    let second = citing(
+        "Second",
+        "- C. [[src:sources/plan.md#l3]] [[src:sources/plan.md#l5]]",
+    );
+    let folder = Opened::new(&[
+        ("sources/plan.md", "plan"),
+        ("wiki/a.md", &first),
+        ("wiki/b.md", &second),
+        ("wiki/_log.md", "[[src:sources/plan.md#l7]]"),
+    ]);
+    folder.settled();
+    let source = "sources/plan.md".to_string();
+    let LibraryReply::CitedPlaces { places } = folder.ask(LibraryQuestion::CitedPlaces { source })
+    else {
+        panic!("places");
+    };
+    let told: Vec<(&str, Vec<&str>)> = places
+        .iter()
+        .map(|place| {
+            (
+                &*place.anchor,
+                place.pages.iter().map(|page| &*page.title).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [("l3", vec!["First", "Second"]), ("l5", vec!["Second"])]
+    );
 }

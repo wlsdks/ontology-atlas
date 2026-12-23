@@ -3,7 +3,7 @@
 //! and (when the folder's sources are known) present. Pure and linear: one parse, one pass per
 //! section, one lookup per citation.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use answer_format::whitespace::trim;
 use icu_normalizer::ComposingNormalizerBorrowed;
@@ -14,9 +14,39 @@ use crate::concept_index::{ConceptIndex, Named};
 use crate::page_links::page_links;
 use crate::problem::Problem;
 use crate::wiki_template::{
-    REQUIRED_FIELDS, SECTION_ORDER, WIKI_SOURCES_DIR, citation_shaped, cited_sources, has_citation,
+    REQUIRED_FIELDS, SECTION_ORDER, WIKI_SOURCES_DIR, citation_shaped, cited_places, has_citation,
     is_whole_citation,
 };
+
+/// One source a page's body cites, and where in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CitedSource {
+    pub path: String,
+    /// The distinct anchors, in the order the body cites them.
+    pub anchors: Vec<String>,
+}
+
+/// O(citations).
+fn cited_in(body: &str) -> Vec<CitedSource> {
+    let mut cited: Vec<CitedSource> = Vec::new();
+    let mut at: HashMap<&str, usize> = HashMap::new();
+    let mut seen: HashSet<(&str, &str)> = HashSet::new();
+    for (path, anchor) in cited_places(body) {
+        let index = *at.entry(path).or_insert_with(|| {
+            cited.push(CitedSource {
+                path: path.to_string(),
+                anchors: Vec::new(),
+            });
+            cited.len() - 1
+        });
+        if seen.insert((path, anchor))
+            && let Some(source) = cited.get_mut(index)
+        {
+            source.anchors.push(anchor.to_string());
+        }
+    }
+    cited
+}
 
 /// What judging one page found, and the facts the folder is judged from.
 pub struct PageCheck {
@@ -272,8 +302,8 @@ pub struct PageFacts {
     /// The entries under `describes:`, empty when it is no list.
     pub describes: Vec<String>,
     tail: Vec<Problem>,
-    /// The distinct cited paths in the order the body cites them.
-    cited: Vec<String>,
+    /// Each distinct cited path in the order the body cites them.
+    pub cited: Vec<CitedSource>,
     /// The distinct declared sources, the first being the primary.
     pub sources: Vec<String>,
     /// Each distinct link target with the file line it first appears on.
@@ -309,7 +339,7 @@ impl PageFacts {
         known_sources: Option<&'a HashSet<String>>,
     ) -> impl Iterator<Item = Problem> + 'a {
         let declared: HashSet<&str> = self.sources.iter().map(String::as_str).collect();
-        self.cited.iter().filter_map(move |path| {
+        self.cited.iter().filter_map(move |CitedSource { path, .. }| {
             let absent = known_sources.is_some_and(|known| !known.contains(path));
             if !absent && declared.contains(path.as_str()) {
                 return None;
@@ -452,7 +482,7 @@ fn read_page(raw: &str) -> PageFacts {
         head,
         describes,
         tail: problems,
-        cited: distinct(&cited_sources(body)),
+        cited: cited_in(body),
         sources: distinct(&declared_list),
         links: page_links(body, frontmatter_lines),
     }
@@ -470,6 +500,28 @@ mod tests {
             .into_iter()
             .map(|problem| problem.code)
             .collect()
+    }
+
+    #[test]
+    fn each_cited_source_carries_its_distinct_places_in_the_order_cited() {
+        let raw = "A [[src:sources/a.md#l3]] b [[src:sources/b.md#p1]] c [[src:sources/a.md#l3]] d [[src:sources/a.md#h:fees]] e [[src:sources/a.md]]";
+        let cited = PageFacts::read(raw).cited;
+        let told: Vec<(&str, Vec<&str>)> = cited
+            .iter()
+            .map(|one| {
+                (
+                    &*one.path,
+                    one.anchors.iter().map(|anchor| &**anchor).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            told,
+            [
+                ("sources/a.md", vec!["l3", "h:fees"]),
+                ("sources/b.md", vec!["p1"])
+            ]
+        );
     }
 
     #[test]

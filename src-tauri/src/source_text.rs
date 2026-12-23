@@ -47,6 +47,18 @@ pub(crate) async fn read_source_outline(
     run_blocking(move || read_source(&root_path, &relative_path, outline_of)).await
 }
 
+/// The bytes at each end of a PDF that are looked at: its header stands in the first kilobyte, and
+/// the last few hold the end mark even after a mail program or a site appended some of its own.
+const PDF_END_BYTES: usize = 8 * 1024;
+const PDF_DAMAGED: &str = "source-damaged-pdf: it has no PDF header or no end";
+
+/// Whether a file named `.pdf` starts as a PDF and was written to its end; a download cut short has
+/// no end mark. Nothing else of the file is judged.
+fn is_whole_pdf(ends: &::confined_files::FileEnds) -> bool {
+    let holds = |bytes: &[u8], mark: &[u8]| bytes.windows(mark.len()).any(|at| at == mark);
+    holds(&ends.start, b"%PDF-") && (holds(&ends.end, b"%%EOF") || holds(&ends.end, b"startxref"))
+}
+
 fn read_source<T>(
     root_path: &str,
     relative_path: &str,
@@ -139,12 +151,16 @@ fn read_failure(error: ::confined_files::StableReadError) -> String {
 /// One version of the file at `relative_path` below the granted `root_path`.
 fn read_version(root_path: &str, relative_path: &str) -> Result<SourceVersion, String> {
     let folder = SourceFolder::open(root_path)?;
-    if !SourceFormat::of_file(relative_path).has_reader() {
-        let hash = folder
+    let format = SourceFormat::of_file(relative_path);
+    if !format.has_reader() {
+        let (hash, ends) = folder
             .file(relative_path)?
-            .hash_snapshot()
+            .hash_snapshot_with_ends(PDF_END_BYTES)
             .map_err(read_failure)?
             .ok_or_else(missing)?;
+        if format == SourceFormat::Pdf && !is_whole_pdf(&ends) {
+            return Err(PDF_DAMAGED.to_string());
+        }
         return Ok(SourceVersion {
             bytes: Vec::new(),
             sha256: hash.sha256,
@@ -303,23 +319,53 @@ mod tests {
     #[test]
     fn source_text_of_a_format_with_no_reader_is_answered_at_any_size() {
         let vault = Vault::new();
-        let path = vault.folder.join("vault/sources/scan.pdf");
+        let path = vault.folder.join("vault/sources/scan.raw");
         std::fs::File::create(path)
             .unwrap()
             .set_len(SOURCE_MAX_BYTES + 1)
             .unwrap();
         let root = vault.root();
-        let reply = read_source(&root, "sources/scan.pdf", |bytes, extension| {
+        let reply = read_source(&root, "sources/scan.raw", |bytes, extension| {
             assert!(bytes.is_empty(), "the file was held in memory");
             passage_of(bytes, extension, "p2")
         });
         let reply = serde_json::to_value(reply.unwrap()).unwrap();
-        assert_eq!(reply["format"], "pdf");
+        assert_eq!(reply["format"], "binary");
         assert_eq!(reply["state"], "no-text");
         assert_eq!(reply["byteLength"], SOURCE_MAX_BYTES + 1);
         // `head -c 104857601 /dev/zero | shasum -a 256`
         let sha256 = "7f12a2ac8cc123711b92c20e22583eaa49582c52a8c1f3050f81dd1aa6591007";
         assert_eq!(reply["sha256"], sha256);
+    }
+
+    #[test]
+    fn a_pdf_without_its_header_or_its_end_is_named_damaged() {
+        let vault = Vault::new();
+        let file = vault.folder.join("vault/sources/plan.pdf");
+        let whole = [
+            &b"%PDF-1.7\n"[..],
+            &[b'x'; 20_000],
+            b"\nstartxref\n9\n%%EOF\n",
+        ]
+        .concat();
+        let cut_short = &whole[..15_000];
+        for (bytes, is_whole) in [
+            (&whole[..], true),
+            (b"%PDF-1.4 %%EOF", true),
+            (cut_short, false),
+            (b"<html>Sign in</html>", false),
+            (b"", false),
+        ] {
+            std::fs::write(&file, bytes).unwrap();
+            let read = vault.units("sources/plan.pdf");
+            let expected = if is_whole {
+                Ok("pdf")
+            } else {
+                Err(PDF_DAMAGED)
+            };
+            let told = read.as_ref().map(|reply| reply["format"].as_str().unwrap());
+            assert_eq!(told.map_err(|refused| &**refused), expected);
+        }
     }
 
     #[test]

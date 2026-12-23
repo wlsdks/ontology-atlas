@@ -96,6 +96,13 @@ pub fn cited_sources(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// The path and the anchor of each well-formed citation in `text`, in order, repeats included.
+pub(crate) fn cited_places(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    CITATION
+        .captures_iter(text)
+        .filter_map(|found| Some((found.get(1)?.as_str(), found.get(2)?.as_str())))
+}
+
 pub(crate) fn has_citation(text: &str) -> bool {
     CITATION.is_match(text)
 }
