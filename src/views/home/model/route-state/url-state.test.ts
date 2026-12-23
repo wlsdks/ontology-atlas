@@ -928,6 +928,7 @@ describe("clearVaultScopedRouteState", () => {
    */
   const SELECTION_SEARCH =
     "p=capability:alpha&c=cat&hub=domain:h&open=domain:x,domain:y&realm=domain:r" +
+    "&workbench=edit&edit=domain:h&constellation=11111111-1111-4111-8111-111111111111" +
     "&impact=upstream&pulse=7d&recent=7";
   const PATH_SEARCH = "mode=path&pathFrom=capability:a&pathTo=domain:b&from=capability:a&to=domain:b";
 

@@ -52,12 +52,14 @@ afterEach(async () => {
 });
 
 let shutDock: () => void;
+let openDock: () => void;
 let opened = 0;
 /** `answering`: a key answers in the dock, which then shows its chat and no setup card. */
 function MapWithDock({ answering = null, open = false }: { answering?: 'anthropic' | null; open?: boolean }) {
   const [dock, setDock] = useState(open);
   // eslint-disable-next-line react-hooks/globals -- the test presses from outside React
   shutDock = () => setDock(false);
+  openDock = () => setDock(true);
   const props = {
     vault: { manifest: null, handle: { name: 'shop' } }, placeRoot: '/work/shop/atlas', firstMapRun: null, agentOpeningRequest: null,
     acpRuntime: null, acpRuntimesPending: false, inAppTurnRunning: false, onCreateByHand: () => undefined, onChooseFolder: () => undefined,
@@ -79,6 +81,10 @@ it('opens the sheet with the first press, and not again when the dock is opened 
   fireEvent.click(screen.getByTestId('agent-setup-cancel'));
   act(() => shutDock());
   expect(screen.getByTestId('map-start')).toHaveAttribute('data-stage', 'no-agent');
+  act(() => openDock());
+  await settle();
+  expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer');
+  expect(screen.queryByTestId('agent-setup-sheet')).toBeNull();
 });
 
 it('takes the asked-for sheet back when the dock shuts before the card could open it', async () => {

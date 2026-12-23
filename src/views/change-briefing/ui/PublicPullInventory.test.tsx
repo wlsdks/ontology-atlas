@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
@@ -109,9 +109,9 @@ it('does not render a late response after the source or period scope changes', a
   fireEvent.click(button);
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   view.rerender(<PublicPullInventory data={{ ...data, snapshot: 'next-period' }} memory="test" />);
-  finish(page([version(1, 'a')]));
+  await act(async () => finish(page([version(1, 'a')])));
   expect(await screen.findByRole('button', { name: 'readPrs' })).toBeVisible();
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull());
+  expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull();
 });
 
 it('does not cancel an active read when the same receipt is rendered again', async () => {
@@ -141,8 +141,8 @@ it('retires the previous read when the chosen GitHub remote changes', async () =
   fireEvent.click(select);
   fireEvent.click(await screen.findByRole('option', { name: 'c/d' }));
   expect(signal.aborted).toBe(true);
-  finish(page([version(1, 'a')]));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull());
+  await act(async () => finish(page([version(1, 'a')])));
+  expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull();
 });
 
 it('keeps conflicting versions distinguishable and surfaces omitted originals', async () => {
@@ -178,12 +178,16 @@ it('keeps originals but requests a new scan when navigation interrupts a continu
   fireEvent.click(await screen.findByRole('button', { name: 'prMore' }));
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   first.unmount();
-  render(<PublicPullInventory data={data} memory="test" />);
+  const back = render(<PublicPullInventory data={data} memory="test" />);
   expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
   expect(screen.getByText('restartRead')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'prMore' })).toBeNull();
-  finish(page([version(2, 'b')]));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 2/ })).toBeNull());
+  await act(async () => finish(page([version(2, 'b')])));
+  // A mounted list holds its own copy; what was kept shows on the next visit.
+  back.unmount();
+  render(<PublicPullInventory data={data} memory="test" />);
+  expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /PR 2/ })).toBeNull();
 });
 
 it('lets the person explicitly clear session copies after hitting the shared limit', async () => {
