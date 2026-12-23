@@ -36,7 +36,7 @@ function notFound(path: string): DOMException {
 
 function memoryVault(
   seed: Record<string, string>,
-  options: { failWrite?: string; failRemove?: string } = {},
+  options: { failWrite?: string; failRemove?: string; goneAnyway?: boolean } = {},
 ): MemoryVault {
   const files = new Map(Object.entries(seed));
   const folders = new Set<string>(['']);
@@ -99,7 +99,10 @@ function memoryVault(
       },
       removeEntry: async (name: string) => {
         const path = join(base, name);
-        if (options.failRemove === path) throw new Error(`remove failed: ${path}`);
+        if (options.failRemove === path) {
+          if (options.goneAnyway) files.delete(path);
+          throw new Error(`remove failed: ${path}`);
+        }
         if (!files.delete(path)) throw notFound(path);
         calls.push(`remove ${path}`);
       },
@@ -182,6 +185,14 @@ describe('moveConceptDocuments', () => {
     expect(outcome.failure).toBeInstanceOf(Error);
     expect(vault.files.get('a.md')).toBe('A');
     expect(vault.files.has(`${KEPT}/a.md`)).toBe(false);
+  });
+
+  it('keeps the copy when the removal failed after the document was gone', async () => {
+    const vault = memoryVault({ 'a.md': note('A') }, { failRemove: 'a.md', goneAnyway: true });
+    const outcome = await moveConceptDocuments(vault.root, ['a.md'], STAMP);
+    expect(outcome.failure).toBeInstanceOf(Error);
+    expect(vault.files.has('a.md')).toBe(false);
+    expect(vault.files.get(`${KEPT}/a.md`)).toBe(note('A'));
   });
 });
 

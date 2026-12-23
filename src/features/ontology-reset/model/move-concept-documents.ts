@@ -107,10 +107,10 @@ export async function moveConceptDocuments(
       await createFile(kept.folder, kept.name, text);
       try {
         await removeFile(folder, name, { text });
-      } catch (stays) {
-        // The document stayed, so its copy goes: a second try can use the same folder.
-        await removeFile(kept.folder, kept.name, { text }).catch(logged);
-        throw stays;
+      } catch (failure) {
+        // The copy goes only while the document is there: a removal can fail after it took the file.
+        if (await fileExists(root, path).catch(() => false)) await removeFile(kept.folder, kept.name, { text }).catch(logged);
+        throw failure;
       }
       moved.push(path);
     }
