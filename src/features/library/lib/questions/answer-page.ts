@@ -128,6 +128,7 @@ function parseAnswerSections(answer: string): ParsedAnswerSections | null {
 
 export function answerSlug(question: string, now: Date): string {
   const words = Array.from(question
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .trim()

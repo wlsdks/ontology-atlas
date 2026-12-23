@@ -51,7 +51,7 @@ impl ImportRun<'_> {
         let failure = |reason: &str| failed_import_result(&picked_name, reason);
 
         if let Some(relative) = self.landed.get(canonical) {
-            return duplicate_import_result(picked_name.clone(), relative.clone(), None, None);
+            return duplicate_import_result(picked_name.clone(), relative, None, None);
         }
 
         let Some((folders, base_name)) = split_destination(&offer.relative) else {
@@ -84,12 +84,7 @@ impl ImportRun<'_> {
             .iter()
             .find(|(existing_hash, _)| *existing_hash == hash)
         {
-            return duplicate_import_result(
-                picked_name,
-                relative.clone(),
-                Some(hash),
-                Some(length),
-            );
+            return duplicate_import_result(picked_name, relative, Some(hash), Some(length));
         }
 
         let (directory, folders) = match self.prepare_destination_folders(&folders, true) {
@@ -136,7 +131,7 @@ impl ImportRun<'_> {
         SourceImportResult {
             picked_name,
             status: if renamed { "renamed" } else { "added" }.into(),
-            relative_path: Some(relative),
+            relative_path: Some(as_listed(&relative)),
             sha256: Some(hash),
             size: Some(length),
             reason: None,
@@ -195,7 +190,7 @@ impl ImportRun<'_> {
             existing.push((hash_now.clone(), relative.clone()));
         }
         if placed == Placed::Same {
-            return duplicate_import_result(picked_name, relative, Some(hash_now), Some(length));
+            return duplicate_import_result(picked_name, &relative, Some(hash_now), Some(length));
         }
         SourceImportResult {
             picked_name,
@@ -205,7 +200,7 @@ impl ImportRun<'_> {
                 "added"
             }
             .into(),
-            relative_path: Some(relative),
+            relative_path: Some(as_listed(&relative)),
             sha256: Some(hash_now),
             size: Some(length),
             reason: None,
@@ -282,6 +277,12 @@ fn hash_offered(source: &mut impl Read, offered_length: u64) -> Result<String, &
     }
 }
 
+/// The path as the folder's listing names the file: composed, however the disk stores the name. The
+/// page opens what this answers, and the listing knows no other form.
+fn as_listed(relative: &str) -> String {
+    vault_document::nfc(relative).into_owned()
+}
+
 fn failed_import_result(picked_name: &str, reason: &str) -> SourceImportResult {
     SourceImportResult {
         picked_name: picked_name.to_string(),
@@ -295,14 +296,14 @@ fn failed_import_result(picked_name: &str, reason: &str) -> SourceImportResult {
 
 fn duplicate_import_result(
     picked_name: String,
-    relative: String,
+    relative: &str,
     sha256: Option<String>,
     size: Option<u64>,
 ) -> SourceImportResult {
     SourceImportResult {
         picked_name,
         status: "duplicate".into(),
-        relative_path: Some(relative),
+        relative_path: Some(as_listed(relative)),
         sha256,
         size,
         reason: None,
