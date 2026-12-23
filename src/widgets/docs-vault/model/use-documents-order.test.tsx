@@ -25,13 +25,19 @@ const FILES = {
 
 const rows = () => screen.queryAllByRole('button').map((row) => row.textContent!.replace(/\d+$/, '')).join(' ');
 
-function Tree({ sort, group }: { sort?: DocsTreeSort; group?: DocsTreeGroup }) {
-  const manifest = useOpenFolderManifest()!;
-  const docsBySlug = new Map(manifest.docs.map((doc) => [doc.slug, doc]));
-  return <DocsVaultTree tree={manifest.tree} docsBySlug={docsBySlug} selectedSlug={null} onSelect={() => {}} sort={sort} group={group} />;
+interface Asked {
+  sort?: DocsTreeSort;
+  group?: DocsTreeGroup;
+  selected?: string;
 }
 
-const page = (folder: HeldVaultThroughRust, asked: { sort?: DocsTreeSort; group?: DocsTreeGroup } = {}) => (
+function Tree({ sort, group, selected = null }: Asked) {
+  const manifest = useOpenFolderManifest()!;
+  const docsBySlug = new Map(manifest.docs.map((doc) => [doc.slug, doc]));
+  return <DocsVaultTree tree={manifest.tree} docsBySlug={docsBySlug} selectedSlug={selected} onSelect={() => {}} sort={sort} group={group} />;
+}
+
+const page = (folder: HeldVaultThroughRust, asked: Asked = {}) => (
   <IntlProvider locale="ko" messages={koMessages}>
     <FixedLocalVault vault={folder.vault()}><Tree {...asked} /></FixedLocalVault>
   </IntlProvider>
@@ -63,6 +69,28 @@ describe('the documents tree in the order Rust puts it', () => {
     await waitFor(() => expect(rows()).toBe('가입 환불 launch archive'));
     rerender(page(folder));
     expect(rows(), 'an order already answered at this revision is drawn at once').toBe('archive launch 가입 환불');
+  });
+
+  it('opens the folder of a document opened from elsewhere, scrolls to its row, and lets the person close the folder', async () => {
+    const folder = await open();
+    const rowAt = (top: number) => ({ top, bottom: top + 20 }) as DOMRect;
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.tagName === 'NAV' ? ({ top: 0, bottom: 100 } as DOMRect) : rowAt(this.textContent === 'Old' ? 400 : 10);
+    });
+    try {
+      const { rerender } = render(page(folder, { selected: 'alpha' }));
+      await waitFor(() => expect(rows()).toBe('archive launch 가입 환불'));
+      const list = screen.getByTestId('docs-vault-tree');
+      expect(list.scrollTop, 'a row in sight moves nothing').toBe(0);
+      rerender(page(folder, { selected: 'archive/old' }));
+      expect(rows()).toBe('archive Old launch 가입 환불');
+      expect(list.scrollTop, 'the row stands in the middle').toBe(360);
+      fireEvent.click(screen.getByRole('button', { name: /archive/ }));
+      rerender(page(folder, { selected: 'archive/old' }));
+      expect(rows()).toBe('archive launch 가입 환불');
+    } finally {
+      box.mockRestore();
+    }
   });
 
   it('keeps the open folder open and the rows in place through a save', async () => {

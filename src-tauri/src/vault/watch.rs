@@ -1,3 +1,6 @@
+mod history;
+
+use self::history::{HISTORY_MOVED_EVENT, HistoryWatch};
 use super::scope::canonical_root;
 use super::walk::{file_id, vault_change_is_visible};
 use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
@@ -222,10 +225,12 @@ fn batch_of(
 #[derive(Default)]
 pub(crate) struct VaultWatcherState {
     watch: Mutex<Option<VaultWatch>>,
+    history: Arc<HistoryWatch>,
 }
 
 /// Hands each `VaultChangeBatch`, debounced 500ms, to the windows that hold the folder, then emits
-/// it as `vault-changed` for what a refresh reads. Idempotent per canonical
+/// it as `vault-changed` for what a refresh reads. Beside it, `vault-history-moved` names the folder
+/// when a commit or a checkout moved the history its notes are read against. Idempotent per canonical
 /// root while its watcher works, so the page may ask again and again; a replaced debouncer drops on a
 /// background thread because FSEvents teardown joins its run loop.
 /// Deliberately `async` with no await: Tauri then runs it off the macOS main thread.
@@ -291,6 +296,15 @@ pub(crate) fn watch_folder(
         .watch(&canonical, RecursiveMode::Recursive)
         .map_err(|err| err.to_string())?;
     log::info!("vault watcher started at {}", canonical.display());
+    let followed_root = canonical.clone();
+    let history = Arc::clone(&state.history);
+    let history_app = app.clone();
+    let history_of = watched.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        history.follow(&followed_root, move || {
+            let _ = history_app.emit(HISTORY_MOVED_EVENT, &history_of);
+        });
+    });
     let swept_root = canonical.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let removed = super::temporary_files::sweep::sweep_stale_temporaries(

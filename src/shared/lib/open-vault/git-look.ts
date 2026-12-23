@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { afterRest, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
-/** Catches a commit made elsewhere while this window keeps the focus, as the folder's own check does. */
+/** Catches what no notice told of: an edit of cited code, or a commit where history is not watched. */
 const CHECK_MS = 60_000;
 /** Coming back to the window tells both its focus and its visibility: one look answers both. */
 const RETURN_MS = 100;
+/** A rebase or a pull moves history many times over: one look follows the last of them. */
+const HISTORY_REST_MS = 700;
 
 /**
  * How often this page had Git read again. Every question about Git carries it
@@ -20,6 +22,17 @@ export function lookAtGitAgain(): number {
   look += 1;
   for (const listener of listeners) listener();
   return look;
+}
+
+let resting: CancelDelay | null = null;
+
+/** Git's record of a commit or a checkout changed on disk. A hidden window looks when it returns. */
+export function historyMoved(): void {
+  resting?.();
+  resting = afterRest(() => {
+    resting = null;
+    if (document.visibilityState === 'visible') lookAtGitAgain();
+  }, HISTORY_REST_MS);
 }
 
 function watch(): () => void {

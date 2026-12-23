@@ -63,6 +63,9 @@
       "namesMore": " 외 {count}개"
     },
     "moveToKindFolder": "{folder}로 옮기기",
+    "giveUid": "고유 번호 넣기",
+    "uidGiven": "고유 번호를 넣었어요",
+    "uidNotGiven": "고유 번호를 저장하지 못했어요. 바뀐 건 없어요.",
     "validatorWarningsAriaLabel": "온톨로지 검사 경고",
     "validatorIssues": {
       "unclosedFrontmatter": "파일 맨 위 frontmatter가 닫히지 않아서, 이 문서는 지도에 올라가지 않아요.",

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { lookAtGitAgain, useGitLook } from './git-look';
+import { historyMoved, lookAtGitAgain, useGitLook } from './git-look';
 
 describe('when Git is looked at again', () => {
   beforeEach(() => {
@@ -38,6 +38,28 @@ describe('when Git is looked at again', () => {
     map.unmount();
     list.unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('looks once after history comes to rest, and not while the window is hidden', () => {
+    const { result, unmount } = renderHook(() => useGitLook());
+    const before = result.current;
+    act(() => {
+      for (let commit = 0; commit < 5; commit += 1) {
+        historyMoved();
+        vi.advanceTimersByTime(500);
+      }
+    });
+    expect(result.current).toBe(before);
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(result.current).toBe(before + 1);
+
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => {
+      historyMoved();
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(result.current).toBe(before + 1);
+    unmount();
   });
 
   it('tells every screen of a look a pass asked for', () => {
