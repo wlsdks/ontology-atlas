@@ -305,7 +305,7 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
     {
       git: {
         push: { answer: { pushed: false, upstreamSet: false, message: "push-non-fast-forward: To /work/origin.git", guidance: "git pull" } },
-        pull: { answer: { updated: true, message: null, guidance: null } },
+        pull: { answer: { ok: true, upstream: "origin/main", changedFiles: 2 } },
       },
     },
   );
@@ -321,6 +321,8 @@ test("pushes with the commit when it holds what was shown, and pulls first when 
   await expect(inBar("Push")).toHaveAttribute("aria-disabled", "true");
   await expect(inBar("Pull")).not.toHaveAttribute("aria-disabled", "true");
   await said.getByRole("button", { name: "Pull" }).click();
+  await expect(page.getByTestId("git-bar-told")).toContainText("Pulled");
+  await expect(said).not.toContainText("Pull first");
   await said.getByRole("button", { name: "Push" }).click();
   await expect.poll(() => gitActs(page)).toEqual(["git_push_only", "git_pull", "git_push_only"]);
 });

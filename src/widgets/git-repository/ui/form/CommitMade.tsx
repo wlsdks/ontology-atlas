@@ -40,11 +40,19 @@ export function CommitMade({ made, push, endsMerge, isPushed, standing, needsPul
   const done = made.stopped ? t("commit.stoppedAfter") : isPlainMerge ? t("merge.finished") : t(isPushed ? "commit.donePushed" : "commit.done", { count: made.files });
   const waitsForPush = !isPushed && push.state === "held" && standing === "here";
   const hasFailed = !isPushed && push.state === "failed";
+  /** The pull it was refused for is done, so only the push is left. */
+  const isPulled = hasFailed && standing === "here" && failed.code === "push-non-fast-forward" && !needsPull;
+  const openPress = others.length > 0 || made.stopped ? null : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>;
+  const pushesHere = isPulled || (made.stopped && waitsForPush && others.length === 0);
   return (
     <div data-testid="git-commit-made" className="flex flex-col gap-2">
       <FormSentence
         press={
-          others.length > 0 ? null : made.stopped ? (waitsForPush ? pushPress : null) : <SentencePress onClick={onOpen}>{t("commit.view")}</SentencePress>
+          openPress && pushesHere ? (
+            <>
+              <span className="mr-3">{openPress}</span> {pushPress}
+            </>
+          ) : pushesHere ? pushPress : openPress
         }
       >
         {done}
@@ -75,7 +83,7 @@ export function CommitMade({ made, push, endsMerge, isPushed, standing, needsPul
         </div>
       ) : null}
       {hasFailed && standing === "otherBranch" ? <FormSentence ink="warning">{t("pushFailed")}</FormSentence> : null}
-      {hasFailed && standing === "here" ? (
+      {hasFailed && standing === "here" && !isPulled ? (
         <div>
           <FormSentence ink="warning" press={needsPull ? <SentencePress onClick={onPull}>{t("track.pullLabel")}</SentencePress> : pushPress}>
             {failed.sentence}
