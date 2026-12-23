@@ -110,7 +110,8 @@ async function driftWhile(page: Page, top: number, untilEmitted: number) {
 
 test('a reader who scrolls up mid-answer stays where they stopped, and the door brings them back', async ({ page }) => {
   const harness = await openStreamingDock(page);
-  const chunks = streamedAnswer(640);
+  // A slow machine is some 450 chunks in at the flick, and the reading after it needs 110 more.
+  const chunks = streamedAnswer(800);
   await harness.stream(page, chunks, { perSecond: RATE, endTurn: true });
   await untilStreamed(page, 60);
 

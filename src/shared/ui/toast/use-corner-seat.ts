@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 import { TOAST_FLOOR_MAX_SHARE } from './toast-walls';
 
@@ -35,36 +35,34 @@ export function restingBox(element: Element) {
   return { left: box.left - shift.x, right: box.right - shift.x, top: box.top - shift.y, bottom: box.bottom - shift.y };
 }
 
-interface CornerSeat {
-  probe: RefObject<HTMLSpanElement | null>;
-  /** px the card stands left of its corner. */
-  shiftPx: number;
-  /** px the card stands above its corner. */
-  risePx: number;
-}
-
 /**
  * Where a card of the bottom-right corner stands: left of `--app-toast-right-offset` and each standing
  * right wall in the seat's own frame (no room beside a wall keeps the corner), and above each floor
  * wall it would lie on, whose controls it must not cover. O(nodes in that frame) per changed frame.
+ * A pressed card stays put until the release: a button that moves out from under the pointer gets
+ * no click. The seat is written to the card as it is measured, so no press falls in between.
+ * Returns the ref of the span that measures `--app-toast-right-offset`.
  */
-export function useCornerSeat(active: boolean, card: RefObject<HTMLElement | null>): CornerSeat {
+export function useCornerSeat(active: boolean, card: RefObject<HTMLElement | null>): RefObject<HTMLSpanElement | null> {
   const probe = useRef<HTMLSpanElement | null>(null);
-  const [seat, setSeat] = useState({ shiftPx: 0, risePx: 0 });
   useEffect(() => {
-    if (!active || typeof ResizeObserver === 'undefined') return undefined;
+    const seated = card.current;
+    if (!active || !seated || typeof ResizeObserver === 'undefined') return undefined;
     const frames = createFrameLoop(() => { measure(); });
     const observed = new Set<Element>();
     const resize = new ResizeObserver(() => schedule());
     // The seat's siblings in the shell frame hold every route's docks; portals never declare walls.
-    const frameRoot = card.current?.parentElement?.parentElement ?? document.body;
+    const frameRoot = seated.parentElement?.parentElement ?? document.body;
+    let pressed = false;
+    let glides: Animation[] = [];
     const measure = () => {
+      if (pressed) return;
       const viewport = document.documentElement.clientWidth || window.innerWidth;
-      const cardWidth = card.current?.offsetWidth ?? 0;
+      const cardWidth = seated.offsetWidth;
       let inset = Math.max(0, (probe.current?.offsetWidth ?? SEAT_GUTTER_PX) - SEAT_GUTTER_PX);
       const floors: DOMRect[] = [];
       for (const wall of frameRoot.querySelectorAll<HTMLElement>('[data-toast-wall="right"], [data-toast-wall="bottom"]')) {
-        if (wall === card.current) continue;
+        if (wall === seated) continue;
         if (!observed.has(wall)) {
           observed.add(wall);
           resize.observe(wall);
@@ -78,13 +76,33 @@ export function useCornerSeat(active: boolean, card: RefObject<HTMLElement | nul
       const room = viewport - inset - SEAT_GUTTER_PX - cardWidth;
       const shiftPx = room >= SEAT_GUTTER_PX ? Math.round(inset) : 0;
       const right = viewport - SEAT_GUTTER_PX - shiftPx;
-      const bottom = card.current ? restingBox(card.current).bottom : 0;
+      const { bottom } = restingBox(seated);
       const highest = window.innerHeight * (1 - TOAST_FLOOR_MAX_SHARE);
       const risePx = floors.reduce((rise, floor) => {
         const under = floor.left < right && floor.right > right - cardWidth && floor.top >= highest;
         return under ? Math.max(rise, Math.round(bottom - floor.top + SEAT_FLOOR_GAP_PX)) : rise;
       }, 0);
-      setSeat((now) => (now.shiftPx === shiftPx && now.risePx === risePx ? now : { shiftPx, risePx }));
+      const translate = shiftPx > 0 || risePx > 0 ? `${-shiftPx}px ${-risePx}px` : '';
+      if (seated.style.translate !== translate) seated.style.translate = translate;
+    };
+    const press = (event: PointerEvent) => {
+      if (event.button !== 0) return;
+      pressed = true;
+      glides = typeof seated.getAnimations === 'function'
+        ? seated.getAnimations().filter((glide) => glide instanceof CSSTransition && glide.transitionProperty === 'translate')
+        : [];
+      for (const glide of glides) {
+        const { currentTime } = glide;
+        glide.pause();
+        // A pause alone takes hold some frames later; setting the time ends that wait.
+        glide.currentTime = currentTime;
+      }
+    };
+    const release = () => {
+      if (!pressed) return;
+      pressed = false;
+      for (const glide of glides) glide.play();
+      schedule();
     };
     function schedule() {
       frames.request();
@@ -99,17 +117,19 @@ export function useCornerSeat(active: boolean, card: RefObject<HTMLElement | nul
       attributeFilter: ['data-toast-wall', 'aria-hidden', 'class'],
     });
     window.addEventListener('resize', schedule);
+    seated.addEventListener('pointerdown', press);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
     return () => {
+      release();
       frames.stop();
       resize.disconnect();
       mutations.disconnect();
       window.removeEventListener('resize', schedule);
+      seated.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
     };
   }, [active, card]);
-  return { probe, ...seat };
-}
-
-/** The seat as the card's own style, and nothing while it keeps its corner. */
-export function seatTranslate({ shiftPx, risePx }: Pick<CornerSeat, 'shiftPx' | 'risePx'>): { translate: string } | undefined {
-  return shiftPx > 0 || risePx > 0 ? { translate: `${-shiftPx}px ${-risePx}px` } : undefined;
+  return probe;
 }

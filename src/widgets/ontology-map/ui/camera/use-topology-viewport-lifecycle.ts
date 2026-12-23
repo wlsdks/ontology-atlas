@@ -60,10 +60,9 @@ export interface TopologyViewportLifecycleSources {
 }
 
 /**
- * The layout size, not the painted one: `getBoundingClientRect` reports the box after transforms, and
- * the map surface's entry fade scales its subtree from 0.995 (`topologyFade`) while a mount-time read
- * lands, leaving the size slightly small by an amount that varies with the fade's progress. The
- * computed size carries no transform; a DOM without layout keeps the painted size.
+ * The layout size, not the painted one: `getBoundingClientRect` reports the box after transforms, so
+ * an ancestor scaled for a moment would leave the size off by however far it had run. The computed
+ * size carries no transform; a DOM without layout keeps the painted size.
  */
 export function layoutSizeOf(container: Element, rect: DOMRect = container.getBoundingClientRect()): { width: number; height: number } {
   const style = getComputedStyle(container);
