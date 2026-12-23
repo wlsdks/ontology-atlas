@@ -87,15 +87,19 @@ export async function stopSetup(runtimeId: string): Promise<void> {
   await nativeInvoke()?.('acp_setup_stop', { runtimeId });
 }
 
-/** The app folder's browser sign-in; resolves when it succeeds, rejects when it ends otherwise. */
-export async function signInForTheApp(runtimeId: string): Promise<void> {
+/**
+ * The app folder's browser sign-in; rejects when it ends without signing in. Resolves to false when it
+ * ended well and `claude`, asked at once, still says signed out; no answer from it is not that.
+ */
+export async function signInForTheApp(runtimeId: string): Promise<boolean> {
   const invoke = nativeInvoke();
   if (!invoke) throw new Error('unsupported');
-  await invoke('acp_repair', { runtimeId, checkId: 'login' });
+  const checks = await invoke<{ id: string; state: string }[]>('acp_repair', { runtimeId, checkId: 'login' });
+  return !checks.some((check) => check.id === 'login' && check.state === 'problem');
 }
 
-/** Rust's `SignInState`: `ended` when no attempt runs and Atlas's folder is not signed in. */
-export type SignInState = 'signedIn' | 'waiting' | 'ended';
+/** Rust's `SignInState`: `ended` when no attempt runs and Atlas's folder is not signed in; `unknown` when none runs and `claude` gave no answer. */
+export type SignInState = 'signedIn' | 'waiting' | 'ended' | 'unknown';
 
 /** Where a sign-in for Atlas's own folder stands; the terminal's sign-in never answers for it. */
 export async function signInState(runtimeId: string): Promise<SignInState> {

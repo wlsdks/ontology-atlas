@@ -45,6 +45,7 @@ export function ChatAgentDetail({
   onKeepSelected: () => void;
 }) {
   const t = useTranslations('agents');
+  const tSetup = useTranslations('agentSetup');
   const { runtime, lane } = entry;
   const doctor = useAgentDoctor(runtime.id, announceAcpRuntimesChanged);
   /* The check and reconnect belong to a runtime the app launches itself: the chat error card sends people here for them. */
@@ -66,9 +67,40 @@ export function ChatAgentDetail({
   /* A setup or sign-in finished here: every screen asks detection again, and the chat opens. */
   const setUpReady = () => {
     onRuntimesChanged();
-    announceAcpRuntimesChanged();
+    announceAcpRuntimesChanged(runtime.id);
     onOpenChat(runtime.id);
   };
+  const tellFound = () => announceAcpRuntimesChanged(runtime.id);
+  const setsUp = SETS_UP_IN_APP.has(runtime.id);
+  /* `claude` gave no answer about the sign-in: a chat may open, and signing in must be one press away too. */
+  const unconfirmed = setsUp && lane.reason === 'loginUnconfirmed';
+  const nextStep = (signIn: ReactNode = null, note: ReactNode = null) => (
+    <NextStepCard
+      entry={entry}
+      signIn={facts?.signIn ?? null}
+      terminalCommand={terminalCommand}
+      note={note}
+      press={
+        lane.action ? (
+          <>
+            <ChatPress
+              lane={lane}
+              runtimeId={runtime.id}
+              agentName={entry.label}
+              website={runtime.website}
+              onOpenChat={onOpenChat}
+              doctor={{ scan: () => void doctor.scan(), scanning: doctor.scanning }}
+            />
+            {signIn}
+          </>
+        ) : nextStepOf(lane, false) === 'noChat' && mcpLane ? (
+          <Button variant="outline" size="md" onClick={onOpenMcp}>
+            {t('chat.toMcp')}
+          </Button>
+        ) : null
+      }
+    />
+  );
   return (
     <article
       aria-labelledby="agents-chat-detail-name"
@@ -112,37 +144,38 @@ export function ChatAgentDetail({
       </header>
 
       {lane.action === 'setUp' ? (
-        <AgentSetupCard {...setupProps} onReady={setUpReady} removable className="p-6" />
-      ) : (
-        <NextStepCard
-          entry={entry}
-          signIn={facts?.signIn ?? null}
-          terminalCommand={terminalCommand}
-          press={
-            lane.action ? (
-              <ChatPress
-                lane={lane}
-                runtimeId={runtime.id}
-                agentName={entry.label}
-                website={runtime.website}
-                onOpenChat={onOpenChat}
-                doctor={{ scan: () => void doctor.scan(), scanning: doctor.scanning }}
-              />
-            ) : nextStepOf(lane, false) === 'noChat' && mcpLane ? (
-              <Button variant="outline" size="md" onClick={onOpenMcp}>
-                {t('chat.toMcp')}
-              </Button>
-            ) : null
+        <AgentSetupCard
+          {...setupProps}
+          onReady={setUpReady}
+          onFound={tellFound}
+          onOpenChat={() => onOpenChat(runtime.id)}
+          removable
+          className="p-6"
+        />
+      ) : unconfirmed ? (
+        <AgentSetupCard
+          {...setupProps}
+          onReady={setUpReady}
+          onFound={tellFound}
+          removable
+          className="p-6"
+          inPlaceOfOffer={({ signIn, disabled, note }) =>
+            nextStep(
+              <Button variant="outline" size="md" data-testid="agents-chat-sign-in" disabled={disabled} onClick={signIn}>
+                {tSetup('signIn.action')}
+              </Button>,
+              note,
+            )
           }
         />
-      )}
+      ) : nextStep()}
       {doctor.result ? (
         <Surface open className="min-w-0">
           {doctor.result}
         </Surface>
       ) : null}
       {/* What Atlas installed stays removable wherever the setup card is not the one to offer it. */}
-      {lane.action !== 'setUp' && SETS_UP_IN_APP.has(runtime.id) ? <AgentSetupCard {...setupProps} removeOnly /> : null}
+      {lane.action !== 'setUp' && !unconfirmed && setsUp ? <AgentSetupCard {...setupProps} removeOnly /> : null}
 
       {mcpLane ? (
         <div className="grid min-w-0 gap-4 grid-cols-2">
@@ -184,7 +217,7 @@ export function ChatAgentDetail({
  * The step the agent stands at, written out: a vertical track of install, sign in, chat beside the
  * one thing to do now and its press. An agent the app opens no chat for gets the sentence alone.
  */
-function NextStepCard({ entry, signIn, terminalCommand, press }: { entry: ChatAgentEntry; signIn: SignInUsed; terminalCommand: string | null; press: ReactNode }) {
+function NextStepCard({ entry, signIn, terminalCommand, note, press }: { entry: ChatAgentEntry; signIn: SignInUsed; terminalCommand: string | null; note: ReactNode; press: ReactNode }) {
   const t = useTranslations('agents.chat');
   const steps = entry.chats ? chatStepsOf(entry.lane) : null;
   const next = nextStepOf(entry.lane, terminalCommand !== null);
@@ -213,6 +246,7 @@ function NextStepCard({ entry, signIn, terminalCommand, press }: { entry: ChatAg
           {t(`next.${next}.body`, { agent: entry.label })}
         </p>
         {terminalCommand ? <CommandLine command={terminalCommand} /> : null}
+        {note}
         {press ? <div className="flex flex-wrap items-center gap-2 pt-2">{press}</div> : null}
       </div>
     </section>

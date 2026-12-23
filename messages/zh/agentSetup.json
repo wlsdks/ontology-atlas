@@ -13,7 +13,9 @@
     "setUp": "准备 Claude",
     "other": "其他回答方式",
     "titleInstalling": "正在准备 Claude",
-    "titleWaiting": "请在浏览器中登录 Claude"
+    "titleWaiting": "请在浏览器中登录 Claude",
+    "titleReady": "可以开始对话",
+    "openChat": "打开对话"
   },
   "sheet": {
     "title": "在 Atlas 中准备 Claude",
@@ -68,7 +70,9 @@
     "tryAgain": "重试"
   },
   "codex": {
-    "terminal": "Codex 目前只能在终端中登录。在那里登录一次后，Atlas 就会使用该登录。"
+    "terminal": "Codex 目前只能在终端中登录。在那里登录一次后，Atlas 就会使用该登录。",
+    "setUp": "准备 Codex",
+    "needsNode": "Codex 已在这台电脑上，但需要 Node.js。可在下一个页面安装。"
   },
   "remove": {
     "action": "删除…",

@@ -30,6 +30,8 @@ type PlanRead = { plan: SetupPlan | null; error: SetupError | null };
 
 /** How often the card asks whether the browser sign-in finished, while it waits on the browser. */
 export const SIGN_IN_POLL_MS = 3_000;
+/** How many times a silent `claude` is asked again before a sign-in counts as not finished. */
+const SILENT_ASKS = 3;
 
 export interface SetupProgress {
   step: number;
@@ -56,7 +58,7 @@ export interface AgentSetupDeps {
   plan: (runtimeId: string) => Promise<SetupPlan | null>;
   run: (runtimeId: string, shown: readonly string[]) => Promise<void>;
   stop: (runtimeId: string) => Promise<void>;
-  signIn: (runtimeId: string) => Promise<void>;
+  signIn: (runtimeId: string) => Promise<boolean>;
   stopSignIn: () => Promise<void>;
   remove: (runtimeId: string) => Promise<RemovedSetup>;
   /** Where the app's own folder stands, whatever the terminal's sign-in says. */
@@ -82,6 +84,20 @@ function installs(plan: SetupPlan): boolean {
   return plan.steps.some((step) => step.kind !== 'sign-in');
 }
 
+/** Asks where the sign-in stands, and asks a silent `claude` again; null once the asker has moved on. */
+async function signInOutcome(ask: () => Promise<SignInState>, gone: () => boolean): Promise<Exclude<SignInState, 'unknown'> | null> {
+  for (let silent = 0; ; silent += 1) {
+    const state = await ask().catch((): SignInState => 'unknown');
+    if (gone()) return null;
+    if (state !== 'unknown') return state;
+    if (silent === SILENT_ASKS) return 'ended';
+    await new Promise<void>((resolve) => {
+      pollAgain(resolve, SIGN_IN_POLL_MS);
+    });
+    if (gone()) return null;
+  }
+}
+
 function phaseOf({ plan, error }: PlanRead): SetupPhase {
   if (error) return { kind: 'failed', error };
   if (!plan) return { kind: 'unsupported' };
@@ -95,12 +111,13 @@ function phaseOf({ plan, error }: PlanRead): SetupPhase {
  * The setup card's state and presses. Rust builds the plan and runs it; this hook only follows
  * it. Install goes straight on to the browser sign-in the sheet listed, and while the browser is
  * open the card asks again every `SIGN_IN_POLL_MS`, so a finished sign-in moves on with no press.
- * `onReady` runs once, when a setup or sign-in started here ends ready; never on mount, and never for
- * a sign-in this card only found, since the person is then doing something else.
+ * `onReady` runs once, when a setup or sign-in started here ends ready. `onFound` runs when the card only
+ * finds the agent ready, on opening, on Try again, or once a sign-in started elsewhere lands: the screens
+ * beside it may still say otherwise, and the person is doing something else, so nothing opens.
  */
 export function useAgentSetup(
   runtimeId: string,
-  { onReady, onRemoved, deps = NATIVE }: { onReady?: () => void; onRemoved?: (removed: RemovedSetup | null) => void; deps?: AgentSetupDeps } = {},
+  { onReady, onFound, onRemoved, deps = NATIVE }: { onReady?: () => void; onFound?: () => void; onRemoved?: (removed: RemovedSetup | null) => void; deps?: AgentSetupDeps } = {},
 ) {
   const [plan, setPlan] = useState<SetupPlan | null>(null);
   const [phase, setPhase] = useState<SetupPhase>({ kind: 'checking' });
@@ -109,6 +126,7 @@ export function useAgentSetup(
   const attempt = useRef(0);
   const lastShown = useRef<string[] | null>(null);
   const onReadyRef = useLatestRef(onReady);
+  const onFoundRef = useLatestRef(onFound);
   const onRemovedRef = useLatestRef(onRemoved);
   const depsRef = useLatestRef(deps);
 
@@ -117,6 +135,13 @@ export function useAgentSetup(
     setPhase({ kind: 'ready' });
     onReadyRef.current?.();
   }, [onReadyRef]);
+
+  /** Takes the place the plan just read gives this card. */
+  const stand = useCallback((read: PlanRead) => {
+    const next = phaseOf(read);
+    setPhase(next);
+    if (next.kind === 'ready') onFoundRef.current?.();
+  }, [onFoundRef]);
 
   const refresh = useCallback(async (): Promise<PlanRead> => {
     try {
@@ -134,15 +159,15 @@ export function useAgentSetup(
     setRemoveError(runtimeId, null);
     onRemovedRef.current?.(null);
     setPhase({ kind: 'waiting', attempt: mine });
-    const over = async () => {
-      if (mine !== attempt.current || !live.current) return;
-      const state = await depsRef.current.signInState(runtimeId).catch((): SignInState => 'ended');
-      if (mine !== attempt.current || !live.current) return;
+    const gone = () => mine !== attempt.current || !live.current;
+    const over = async (signedIn: boolean) => {
+      if (gone()) return;
+      const state = signedIn ? 'signedIn' : await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
       if (state === 'signedIn') becomeReady();
       // Another window's press took this one's place.
-      else setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
+      else if (state !== null) setPhase(state === 'waiting' ? { kind: 'waiting', attempt: 'found' } : { kind: 'notFinished' });
     };
-    depsRef.current.signIn(runtimeId).then(over, over);
+    void depsRef.current.signIn(runtimeId).then(over, () => over(false));
   }, [runtimeId, becomeReady, depsRef, onRemovedRef]);
 
   /** Follows an install to its end, whether this press started it or joined one in flight. */
@@ -157,10 +182,10 @@ export function useAgentSetup(
         const error = setupErrorOf(raw);
         const read = await refresh();
         if (error.code === 'planChanged') {
-          setPhase(phaseOf(read));
+          stand(read);
           setSheetOpen(read.plan !== null && installs(read.plan));
         } else if (error.code === 'stopped') {
-          setPhase(phaseOf(read));
+          stand(read);
         } else {
           setPhase({ kind: 'failed', error });
         }
@@ -177,20 +202,20 @@ export function useAgentSetup(
       }
       else becomeReady();
     },
-    [runtimeId, refresh, startSignIn, becomeReady, depsRef],
+    [runtimeId, refresh, stand, startSignIn, becomeReady, depsRef],
   );
 
   useEffect(() => {
     live.current = true;
     void refresh().then((first) => {
       if (!live.current) return;
-      setPhase(phaseOf(first));
+      stand(first);
       if (first.plan?.running) void follow([]);
     });
     return () => {
       live.current = false;
     };
-  }, [refresh, follow]);
+  }, [refresh, stand, follow]);
 
   const installing = phase.kind === 'installing';
   useEffect(() => {
@@ -226,18 +251,20 @@ export function useAgentSetup(
     const mine = attempt.current;
     let left = false;
     let cancel: (() => void) | null = null;
+    const gone = () => left || mine !== attempt.current || !live.current;
     const ask = async () => {
-      const state = await depsRef.current.signInState(runtimeId).catch((): SignInState => 'waiting');
-      if (left || mine !== attempt.current || !live.current) return;
+      const state = await signInOutcome(() => depsRef.current.signInState(runtimeId), gone);
+      if (state === null) return;
       // The press this card made hears of its own end; one it found has only this question.
       if (state === 'waiting' || (state === 'ended' && !found)) cancel = pollAgain(() => void ask(), SIGN_IN_POLL_MS);
       else if (state === 'ended') setPhase({ kind: 'notFinished' });
       else if (!found) becomeReady();
       else {
         const read = await refresh();
-        if (left || mine !== attempt.current || !live.current) return;
-        setPhase(phaseOf(read));
-        announceAcpRuntimesChanged();
+        if (gone()) return;
+        // The plan asks `claude` once more, and may get no answer to what was just answered.
+        if (read.plan && !installs(read.plan)) stand({ plan: { ...read.plan, steps: [] }, error: null });
+        else stand(read);
       }
     };
     cancel = pollAgain(() => void ask(), SIGN_IN_POLL_MS);
@@ -245,7 +272,7 @@ export function useAgentSetup(
       left = true;
       cancel?.();
     };
-  }, [waiting, runtimeId, becomeReady, refresh, depsRef]);
+  }, [waiting, runtimeId, becomeReady, stand, refresh, depsRef]);
 
   const install = useCallback(() => {
     if (!plan) return;
@@ -265,9 +292,9 @@ export function useAgentSetup(
       void follow(shown);
       return;
     }
-    setPhase(phaseOf(read));
+    stand(read);
     setSheetOpen(next !== null && installs(next));
-  }, [refresh, follow]);
+  }, [refresh, stand, follow]);
 
   /* What stands afterwards is read, not assumed: the person may have finished just before the press. */
   const cancelSignIn = useCallback(() => {
@@ -276,12 +303,10 @@ export function useAgentSetup(
     const over = async () => {
       const read = await refresh();
       if (mine !== attempt.current || !live.current) return;
-      const next = phaseOf(read);
-      setPhase(next);
-      if (next.kind === 'ready') announceAcpRuntimesChanged();
+      stand(read);
     };
     void depsRef.current.stopSignIn().then(over, over);
-  }, [refresh, depsRef]);
+  }, [refresh, stand, depsRef]);
 
   /* Another card's Remove or sign-in changes what this one may say. */
   const settled = SETTLED.has(phase.kind);

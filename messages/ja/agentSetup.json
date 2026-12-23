@@ -13,7 +13,9 @@
     "setUp": "Claudeを準備する",
     "other": "ほかの方法で答える",
     "titleInstalling": "Claudeを準備しています",
-    "titleWaiting": "ブラウザでClaudeにサインインしてください"
+    "titleWaiting": "ブラウザでClaudeにサインインしてください",
+    "titleReady": "会話を開けます",
+    "openChat": "チャットを開く"
   },
   "sheet": {
     "title": "AtlasでClaudeを準備する",
@@ -68,7 +70,9 @@
     "tryAgain": "もう一度試す"
   },
   "codex": {
-    "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。"
+    "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。",
+    "setUp": "Codexを準備する",
+    "needsNode": "Codexはこのコンピュータにありますが、Node.jsが必要です。次の画面でインストールできます。"
   },
   "remove": {
     "action": "削除…",

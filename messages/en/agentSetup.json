@@ -13,7 +13,9 @@
     "setUp": "Set up Claude",
     "other": "Other ways to answer",
     "titleInstalling": "Setting up Claude",
-    "titleWaiting": "Sign in to Claude in your browser"
+    "titleWaiting": "Sign in to Claude in your browser",
+    "titleReady": "Ready to chat",
+    "openChat": "Open chat"
   },
   "sheet": {
     "title": "Set up Claude in Atlas",
@@ -68,7 +70,9 @@
     "tryAgain": "Try again"
   },
   "codex": {
-    "terminal": "Codex signs in from the terminal for now. Sign in there once, and Atlas uses that sign-in."
+    "terminal": "Codex signs in from the terminal for now. Sign in there once, and Atlas uses that sign-in.",
+    "setUp": "Set up Codex",
+    "needsNode": "Codex is on this computer but needs Node.js. You can install it on the next screen."
   },
   "remove": {
     "action": "Remove…",

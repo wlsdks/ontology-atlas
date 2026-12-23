@@ -76,7 +76,10 @@ the whole download and a Stop. When it ends it starts the browser sign-in itself
 the last press in Atlas; while the browser is open the card asks every 3 seconds whether the
 sign-in landed, and opens the chat when it did. The card can open the sign-in page again, which
 takes the place of the one that waits, or cancel the sign-in. A person who leaves and comes back
-finds the card still waiting; when that sign-in lands the page refreshes where it is. Offline or short of disk is said before the
+finds the card still waiting; when that sign-in lands the page refreshes where it is. A card that finds
+the agent ready by reading the plan tells the page to look again, and no chat opens by itself. When
+`claude` gives no answer about the sign-in it is asked again before the sign-in counts as not
+finished; an agent left unconfirmed has **Sign in** beside **Open chat**. Offline or short of disk is said before the
 first byte; a failed or stopped run removes everything it added and names what failed, with Try
 again. Codex keeps its guide, because its sign-in still needs the terminal.
 

@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl';
 
 import { AGENT_CLIENTS, type AgentClientId } from '@/entities/vault-session';
+import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -33,7 +34,7 @@ export function ChatAgentsTab({
 }) {
   const t = useTranslations('agents');
   const tRuntimes = useTranslations('nav.settingsMenu.runtimes');
-  const [selectedId, setSelectedId] = useArrivalMemory<string | null>('agents:selected', null);
+  const [selectedId, setSelectedId] = useArrivalMemory<string | null>(AGENTS_PAGE_SELECTION_KEY, null);
   const list = chatAgentListOf(runtimes.runtimes ?? [], AGENT_CLIENTS, runtimes.loginChecked);
   const selected = selectedEntryOf(list, selectedId);
   const detailScroll = useKeptScroll(selected && `agents:detail:${selected.id}`);

@@ -340,6 +340,8 @@ pub(crate) enum SignInState {
     Waiting,
     /// No attempt runs, and the folder is not signed in.
     Ended,
+    /// No attempt runs, and `claude` gave no answer about the folder.
+    Unknown,
 }
 
 /// The card asks this after a sign-in press, where the terminal's login would answer for a sign-in
@@ -371,13 +373,14 @@ fn sign_in_state(
 ) -> Result<SignInState, String> {
     // Before the folder: an attempt that finishes between the two reads as signed in, not as ended.
     let waits = acp::isolation::sign_in_is_running(&agent_folder(app_data, runtime_id));
-    Ok(if folder_signed_in(runtime_id, app_data, home, path_env)? {
-        SignInState::SignedIn
-    } else if waits {
-        SignInState::Waiting
-    } else {
-        SignInState::Ended
-    })
+    Ok(
+        match folder_signed_in(runtime_id, app_data, home, path_env)? {
+            Some(true) => SignInState::SignedIn,
+            _ if waits => SignInState::Waiting,
+            Some(false) => SignInState::Ended,
+            None => SignInState::Unknown,
+        },
+    )
 }
 
 fn folder_signed_in(
@@ -385,7 +388,7 @@ fn folder_signed_in(
     app_data: &Path,
     home: Option<&Path>,
     path_env: Option<&OsStr>,
-) -> Result<bool, String> {
+) -> Result<Option<bool>, String> {
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
         return Err("unsupported".to_string());
     }
@@ -401,7 +404,7 @@ fn folder_signed_in(
             .and_then(|agent| agent.cli.as_deref())
             .and_then(|name| acp::detection::command_lookup::resolve_command(name, &dirs, probe))
         else {
-            return Ok(false);
+            return Ok(Some(false));
         };
         let path_env = acp::detection::search_path::joined_without_unjoinable(dirs.iter());
         let folder = ClaudeFolder {
@@ -409,7 +412,7 @@ fn folder_signed_in(
             app_data_dir: app_data,
             path_env: &path_env.to_string_lossy(),
         };
-        Ok(folder.signed_in() == Some(true))
+        Ok(folder.signed_in())
     })
 }
 
@@ -759,6 +762,30 @@ mod tests {
             "a read changed the keychain: {:?}",
             keychain.calls()
         );
+    }
+
+    /// A `claude` that is slow or fails right after a sign-in must not read as a sign-in that ended.
+    #[test]
+    fn a_folder_claude_gives_no_answer_about_is_not_called_signed_out() {
+        let base = crate::test_folder::TestFolder::new("setup-silent");
+        let (bin, app_data) = (base.join("bin"), base.join("app"));
+        let folder = agent_folder(&app_data, "claude-acp");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(".credentials.json"), "{}").unwrap();
+        let state = || sign_in_state("claude-acp", &app_data, None, Some(bin.as_os_str()));
+        for (answer, expected) in [
+            ("exit 7", SignInState::Unknown),
+            (r#"echo '{"loggedIn":false}'"#, SignInState::Ended),
+            (r#"echo '{"loggedIn":true}'"#, SignInState::SignedIn),
+        ] {
+            crate::test_program::write_stand_in(&bin.join("claude"), answer);
+            assert_eq!(
+                state(),
+                Ok(expected),
+                "`claude auth status` with `{answer}`"
+            );
+        }
     }
 
     #[test]

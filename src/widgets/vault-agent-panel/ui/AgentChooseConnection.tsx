@@ -1,28 +1,60 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Cpu, KeyRound, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { AgentSetupCard } from '@/features/agent-setup';
 import type { FirstWordsChip } from '@/features/vault-agent';
-import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
+import { AGENTS_CHAT_ADDRESS, AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
+import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
+import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { Disclosure } from '@/shared/ui';
 import { CHAT_CHOICE_CLASS, ChatChoiceFace, followChoicePointer } from '@/shared/ui/agent-dock/chat-choice-card';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AgentFirstWords } from './AgentFirstWords';
 
+const CLAUDE = 'claude-acp';
+const CODEX = 'codex-acp';
+
+/** `--agent-panel-reflow-duration`: the card stays drawn while the dock narrows shut. */
+const DOCK_CLOSE_MS = 260;
+
+/** The map hears it, finds the agent and turns this dock into its chat, with a request that waits for one. */
+const openChat = () => announceAcpRuntimesChanged(CLAUDE);
+
+/** Codex's program is here and nothing on this computer can run it, which no terminal sign-in changes. */
+function useCodexNeedsNode(asked: boolean): boolean {
+  const [needsNode, setNeedsNode] = useState(false);
+  useEffect(() => {
+    if (!asked) return undefined;
+    let alive = true;
+    void detectAcpRuntimes().then((list) => {
+      if (alive) setNeedsNode(list?.some((runtime) => runtime.id === CODEX && runtime.state === 'node-missing') ?? false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [asked]);
+  return needsNode;
+}
+
 /**
  * Nothing answers here yet: what can be asked, then one recommended way in, Claude set up by
  * Atlas, with the other ways (an API key, a local model, Codex) folded under it and the write
- * promise last. When the setup ends ready, the dock asks detection again and opens the chat.
+ * promise last. When a setup pressed here ends ready, the chat opens; found ready, it waits for a press.
+ * The dock stays mounted while shut, and the setup card does not: it asks `claude` about the sign-in, and
+ * follows an install to a browser page nobody asked to see.
  */
-export function AgentChooseConnection({ chips }: { chips: readonly FirstWordsChip[] }) {
+export function AgentChooseConnection({ open, chips }: { open: boolean; chips: readonly FirstWordsChip[] }) {
   const t = useTranslations('vaultAgentPanel');
   const tSetup = useTranslations('agentSetup');
   const navigate = useNavigate({ from: '/$locale' });
   const headingId = useId();
+  const { mounted: onShow } = usePanelPresence(open, DOCK_CLOSE_MS);
+  const codexNeedsNode = useCodexNeedsNode(onShow);
   return (
     <div className="flex flex-col gap-4">
       <AgentFirstWords chips={chips} title={t('locked.examplesTitle')} />
@@ -30,7 +62,7 @@ export function AgentChooseConnection({ chips }: { chips: readonly FirstWordsChi
         <p id={headingId} className="sr-only">
           {t('choose.heading')}
         </p>
-        <AgentSetupCard runtimeId="claude-acp" onReady={announceAcpRuntimesChanged} />
+        {onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} /> : null}
         <Disclosure summary={tSetup('card.other')} summaryTestId="vault-agent-other-ways">
           <div className="mt-2 flex flex-col gap-2">
             <button
@@ -53,11 +85,27 @@ export function AgentChooseConnection({ chips }: { chips: readonly FirstWordsChi
             >
               <ChatChoiceFace glyph={<Cpu size={ICON_SIZE.md} aria-hidden />} label={t('choose.local')} detail={t('choose.localLine')} tone="neutral" wraps />
             </button>
-            {/* Codex signs in only from the terminal for now, so it gets the sentence and no press that cannot finish. */}
-            <p data-testid="vault-agent-codex-terminal" className="flex min-w-0 items-start gap-2 px-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
-              <SquareTerminal size={ICON_SIZE.sm} aria-hidden className="mt-0.5 shrink-0" />
-              <span>{tSetup('codex.terminal')}</span>
-            </p>
+            {codexNeedsNode ? (
+              <button
+                type="button"
+                data-testid="vault-agent-codex-set-up"
+                aria-label={tSetup('codex.setUp')}
+                onPointerMove={followChoicePointer}
+                onClick={() => {
+                  selectOnAgentsPage(CODEX);
+                  void navigate(AGENTS_CHAT_ADDRESS);
+                }}
+                className={CHAT_CHOICE_CLASS}
+              >
+                <ChatChoiceFace glyph={<SquareTerminal size={ICON_SIZE.md} aria-hidden />} label={tSetup('codex.setUp')} detail={tSetup('codex.needsNode')} tone="neutral" wraps />
+              </button>
+            ) : (
+              // Codex signs in only from the terminal for now, so it gets the sentence and no press that cannot finish.
+              <p data-testid="vault-agent-codex-terminal" className="flex min-w-0 items-start gap-2 px-1 break-keep text-label leading-prose text-[color:var(--color-text-tertiary)]">
+                <SquareTerminal size={ICON_SIZE.sm} aria-hidden className="mt-0.5 shrink-0" />
+                <span>{tSetup('codex.terminal')}</span>
+              </p>
+            )}
           </div>
         </Disclosure>
         <p data-testid="vault-agent-consent-promise" className="break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">

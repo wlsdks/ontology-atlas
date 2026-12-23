@@ -11,7 +11,7 @@ import zh from '../../../../messages/zh.json';
 import { KEYCHAIN_WAIT_MS } from '@/shared/lib/agent-chat/use-keychain-wait';
 
 import { AgentSetupCard } from '../ui/AgentSetupCard';
-import type { RemovedSetup, SetupPlan, SignInState } from './agent-setup';
+import { signInForTheApp, type RemovedSetup, type SetupPlan, type SignInState } from './agent-setup';
 import { setRemoveError } from './remove-error';
 import { SIGN_IN_POLL_MS, useAgentSetup, type AgentSetupDeps } from './use-agent-setup';
 
@@ -54,7 +54,7 @@ function fakeComputer(first: SetupPlan) {
       state.plan = signInOnly;
     }),
     stop: vi.fn(async () => undefined),
-    signIn: vi.fn(() => new Promise<void>(() => undefined)),
+    signIn: vi.fn(() => new Promise<boolean>(() => undefined)),
     stopSignIn: vi.fn(async () => undefined),
     remove: vi.fn(async () => NOTHING_KEPT),
     signInState: vi.fn(async (): Promise<SignInState> => {
@@ -209,9 +209,8 @@ describe('useAgentSetup', () => {
     const waiting: SetupPlan = { ...signInOnly, signingIn: true };
     const { state, deps } = fakeComputer(waiting);
     const onReady = vi.fn();
-    const changed = vi.fn();
-    const stop = onAcpRuntimesChanged(changed);
-    const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
+    const onFound = vi.fn();
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, onFound, deps }));
     await settle();
     expect(result.current.phase.kind).toBe('waiting');
     state.browserDone = true;
@@ -220,9 +219,92 @@ describe('useAgentSetup', () => {
       await vi.advanceTimersByTimeAsync(5_000);
     });
     expect(result.current.phase.kind).toBe('ready');
-    expect(changed).toHaveBeenCalled();
+    expect(onFound).toHaveBeenCalledTimes(1);
     expect(onReady).not.toHaveBeenCalled();
-    stop();
+  });
+
+  /** Detection said set it up and the plan says it is ready: the screen beside the card must hear, and no chat opens. */
+  it('tells the screen when it finds the agent ready, on opening and on Try again', async () => {
+    const ready: SetupPlan = { ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app' } };
+    const onReady = vi.fn();
+    const onFound = vi.fn();
+    const opened = renderHook(() => useAgentSetup('claude-acp', { onReady, onFound, deps: fakeComputer(ready).deps }));
+    await settle();
+    expect(opened.result.current.phase.kind).toBe('ready');
+    expect(onFound).toHaveBeenCalledTimes(1);
+
+    const { state, deps } = fakeComputer(fromNothing);
+    vi.mocked(deps.run).mockRejectedValueOnce('network');
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, onFound, deps }));
+    await settle();
+    act(() => result.current.install());
+    await settle();
+    await settle();
+    expect(result.current.phase.kind).toBe('failed');
+    state.plan = ready;
+    act(() => result.current.tryAgain());
+    await settle();
+    expect(result.current.phase.kind).toBe('ready');
+    expect(onFound).toHaveBeenCalledTimes(2);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  /** `claude` is slow while it writes the sign-in it just made: the sign-in's own answer stands. */
+  it('takes a sign-in that worked at its word when the status check is silent', async () => {
+    const { deps } = fakeComputer(signInOnly);
+    vi.mocked(deps.signIn).mockResolvedValueOnce(true);
+    vi.mocked(deps.signInState).mockResolvedValue('unknown');
+    const onReady = vi.fn();
+    const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
+    await settle();
+    act(() => result.current.signIn());
+    await settle();
+    expect(result.current.phase.kind).toBe('ready');
+    expect(onReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the sign-in\'s own check, where no answer is not signed out', async () => {
+    const asked = vi.fn(async (): Promise<unknown> => [{ id: 'login', state: 'unknown' }]);
+    native.invoke = asked;
+    await expect(signInForTheApp('claude-acp')).resolves.toBe(true);
+    asked.mockResolvedValueOnce([{ id: 'login', state: 'problem' }]);
+    await expect(signInForTheApp('claude-acp')).resolves.toBe(false);
+    native.invoke = null;
+  });
+
+  it.each(['pressed', 'found'] as const)('asks a silent status check again before a %s sign-in is not finished', async (started) => {
+    const { state, deps } = fakeComputer(started === 'found' ? { ...signInOnly, signingIn: true } : signInOnly);
+    vi.mocked(deps.signInState).mockResolvedValue('unknown');
+    const begin = async () => {
+      const { result } = renderHook(() => useAgentSetup('claude-acp', { deps }));
+      await settle();
+      if (started === 'pressed') {
+        vi.mocked(deps.signIn).mockRejectedValueOnce(new Error('repair-failed:sign-in'));
+        act(() => result.current.signIn());
+      }
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS + 1);
+      });
+      expect(result.current.phase.kind).toBe('waiting');
+      return result;
+    };
+    const signedIn = await begin();
+    // The plan behind it is as silent, so it still lists the sign-in.
+    state.plan = { ...signInOnly };
+    vi.mocked(deps.signInState).mockResolvedValue('signedIn');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS + 1);
+    });
+    expect(signedIn.current.phase.kind).toBe('ready');
+    cleanup();
+
+    state.plan = started === 'found' ? { ...signInOnly, signingIn: true } : signInOnly;
+    vi.mocked(deps.signInState).mockResolvedValue('unknown');
+    const silent = await begin();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SIGN_IN_POLL_MS * 4);
+    });
+    expect(silent.current.phase.kind).toBe('notFinished');
   });
 
   it('does not wait for ever for a sign-in it found that has ended', async () => {

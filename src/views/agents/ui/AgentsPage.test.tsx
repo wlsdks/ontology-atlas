@@ -48,6 +48,13 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
+/** The app's command channel: absent, as in a browser, unless a test stands one in. */
+const native = vi.hoisted(() => ({ invoke: null as null | ((command: string) => Promise<unknown>) }));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/desktop-shell/native-invoke')>()),
+  nativeInvoke: () => native.invoke,
+}));
+
 /** Where a plain `/agents/` lands: the hook reads the open folder's config files, which this page test has none of. */
 const landing = vi.hoisted(() => ({ tab: 'agents' as 'agents' | 'mcp' }));
 vi.mock('../model/use-agents-landing', () => ({ useAgentsLanding: () => ({ landing: landing.tab, remember: () => undefined }) }));
@@ -111,6 +118,7 @@ beforeEach(() => {
   folder.readAgain.mockClear();
   landing.tab = 'agents';
   detection.calls = 0;
+  native.invoke = null;
   doctor.scan.mockClear();
 });
 
@@ -223,6 +231,51 @@ describe('chat agents tab', () => {
     fireEvent.click(within(detail).getByTestId('agents-chat-to-mcp-claude-code'));
     expect(await screen.findByTestId('agents-mcp')).toBeInTheDocument();
     expect(screen.getByTestId('agents-row-claude-code')).toHaveAttribute('aria-current', 'true');
+  });
+
+  const claudePlan = (steps: 'signIn' | 'none') => ({
+    runtimeId: 'claude-acp',
+    facts: {
+      program: true, runtime: true, signIn: steps === 'none' ? 'app' : 'signed-out', atlasInstalled: true,
+      removes: { program: true, node: true, signIn: 'app' }, pastChats: false,
+    },
+    steps: steps === 'none' ? [] : [{ kind: 'sign-in', version: null, size: null, commands: ['claude auth login'] }],
+    downloadBytes: 0, diskBytes: 0, running: false, signingIn: false,
+  });
+
+  it('with no answer about the sign-in, keeps Remove and puts Sign in beside Open chat', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-unknown')];
+    let endSignIn: () => void = () => undefined;
+    native.invoke = async (command) => {
+      if (command === 'acp_setup_plan') return claudePlan('signIn');
+      if (command === 'acp_setup_signed_in') return 'ended';
+      if (command === 'acp_repair') return new Promise((_, reject) => { endSignIn = () => reject(new Error('repair-failed:sign-in')); });
+      return null;
+    };
+    await renderPage();
+    const next = await screen.findByTestId('agents-chat-next');
+    const signIn = await within(next).findByTestId('agents-chat-sign-in');
+    expect(within(next).getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+    expect(await screen.findByTestId('agent-setup-remove')).toBeTruthy();
+
+    fireEvent.click(signIn);
+    expect(await screen.findByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'waiting');
+    endSignIn();
+    expect(await screen.findByText(ko.agentSetup.signIn.notFinished)).toBeTruthy();
+    expect(screen.getByTestId('agents-chat-sign-in')).toBeTruthy();
+    expect(screen.getByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+  });
+
+  it('looks again when the setup card finds Claude ready, and then offers Open chat', async () => {
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'login-needed')];
+    native.invoke = async (command) => {
+      if (command !== 'acp_setup_plan') return null;
+      detection.list = [runtime('claude-acp', 'Claude Agent', 'ready')];
+      return claudePlan('none');
+    };
+    await renderPage();
+    expect(await screen.findByTestId('app-settings-runtime-chat-claude-acp')).toBeTruthy();
+    expect(screen.queryByTestId('agent-setup-card')).toBeNull();
   });
 
   it('says what starting a chat makes on disk only where a chat can start', async () => {

@@ -16,12 +16,16 @@ import { AgentSetupSheet } from './AgentSetupSheet';
 
 /**
  * Claude, set up from nothing: what is on this computer, the account it needs, and the one press
- * that moves it forward, written from the plan Rust built. With nothing missing it draws nothing.
+ * that moves it forward, written from the plan Rust built. With nothing missing it draws Open chat
+ * where the screen gave it one to press, and nothing otherwise.
  * `removable` adds what Atlas holds and Remove under the card, where the detail of the agent stands.
  */
 export function AgentSetupCard({
   runtimeId,
   onReady,
+  onFound,
+  onOpenChat,
+  inPlaceOfOffer,
   removable = false,
   removeOnly = false,
   removed = null,
@@ -32,6 +36,11 @@ export function AgentSetupCard({
 }: {
   runtimeId: string;
   onReady?: () => void;
+  /** The card found the agent ready without a press that asked for a chat; the screen's own list may not know yet. */
+  onFound?: () => void;
+  onOpenChat?: () => void;
+  /** What stands here until a sign-in is pressed, for an agent that may be signed in already. `note` says how the last one ended. */
+  inPlaceOfOffer?: (offer: { signIn: () => void; disabled: boolean; note: ReactNode }) => ReactNode;
   removable?: boolean;
   /** No setup, only what Atlas holds and Remove: the detail of an agent that needs no setup. */
   removeOnly?: boolean;
@@ -44,7 +53,7 @@ export function AgentSetupCard({
   className?: string;
 }) {
   const t = useTranslations('agentSetup');
-  const setup = useAgentSetup(runtimeId, { onReady, onRemoved, deps });
+  const setup = useAgentSetup(runtimeId, { onReady, onFound, onRemoved, deps });
   const titleId = useId();
   const { plan, phase } = setup;
   useEffect(() => {
@@ -58,8 +67,21 @@ export function AgentSetupCard({
     (removable || removeOnly) && !underWay && (removed || plan?.facts.atlasInstalled || setup.removeError || removing) ? (
       <AgentRemoval plan={plan} removing={removing} waitsForKeychain={setup.waitsForKeychain} error={setup.removeError} removed={removed} onRemove={setup.remove} />
     ) : null;
-  if (removeOnly || phase.kind === 'ready') return removal;
-  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : 'title';
+  if (removeOnly) return removal;
+  if (inPlaceOfOffer && phase.kind !== 'waiting' && phase.kind !== 'installing') {
+    return (
+      <>
+        {inPlaceOfOffer({
+          signIn: setup.signIn,
+          disabled: removing,
+          note: phase.kind === 'notFinished' ? <StatusLine>{t('signIn.notFinished')}</StatusLine> : null,
+        })}
+        {removal}
+      </>
+    );
+  }
+  if (phase.kind === 'ready' && !onOpenChat) return removal;
+  const title = phase.kind === 'installing' ? 'titleInstalling' : phase.kind === 'waiting' ? 'titleWaiting' : phase.kind === 'ready' ? 'titleReady' : 'title';
   return (
     <>
       <section
@@ -81,6 +103,12 @@ export function AgentSetupCard({
           <p role="status" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
             {t('checking')}
           </p>
+        ) : phase.kind === 'ready' ? (
+          <div>
+            <Button size="md" data-testid="agent-setup-open-chat" data-primary-action onClick={onOpenChat}>
+              {t('card.openChat')}
+            </Button>
+          </div>
         ) : (
           <>
             {plan && !underWay ? <Facts plan={plan} pastChats={plan.facts.pastChats && !removed} /> : null}

@@ -13,7 +13,9 @@
     "setUp": "Claude 준비하기",
     "other": "다른 방법으로 답하기",
     "titleInstalling": "Claude를 준비하고 있어요",
-    "titleWaiting": "브라우저에서 Claude에 로그인해 주세요"
+    "titleWaiting": "브라우저에서 Claude에 로그인해 주세요",
+    "titleReady": "대화를 열 수 있어요",
+    "openChat": "대화 열기"
   },
   "sheet": {
     "title": "Atlas에 Claude 준비하기",
@@ -68,7 +70,9 @@
     "tryAgain": "다시 시도"
   },
   "codex": {
-    "terminal": "Codex는 아직 터미널에서만 로그인할 수 있어요. 터미널에서 한 번 로그인하면 Atlas가 그 로그인을 써요."
+    "terminal": "Codex는 아직 터미널에서만 로그인할 수 있어요. 터미널에서 한 번 로그인하면 Atlas가 그 로그인을 써요.",
+    "setUp": "Codex 준비하기",
+    "needsNode": "Codex는 이 컴퓨터에 있지만 Node.js가 필요해요. 다음 화면에서 설치할 수 있어요."
   },
   "remove": {
     "action": "지우기…",
