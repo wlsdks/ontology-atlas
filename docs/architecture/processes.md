@@ -102,7 +102,7 @@ of I10 refuses `output()`, `wait()` and a blocking receive with no deadline in s
 |---|---|---|
 | a local Git read | Q5 | the process group is ended; the lane sends `TimedOut`; the fact is unknown; the lane backs off |
 | the session list | N32, kept | "no list", never "an empty list" |
-| a fetch | declared by the fetch | the caller gets `deadline-passed` (class `not-now`); newer asks had already cancelled it |
+| a fetch | declared by the fetch (from S05) | the caller gets `deadline-passed` (class `not-now`); newer asks had already cancelled it |
 | an act's *do* step | declared by the act | the step is cancelled where that is safe; the act goes to *settle* |
 | an act's *settle* step | declared by the act; ending a process: Q22 | the receipt is `Unsettled` |
 | a line to an agent | 45 s today (N31) | not yet started: `Failed (not sent)`. Being written: `Unsettled` |

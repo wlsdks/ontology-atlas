@@ -50,7 +50,7 @@ follows from the trait its file implements, and the trait decides what its code 
 | Kind | Trait | Its code is handed | Runs | Example |
 |---|---|---|---|---|
 | Query | `Query`, answered by `Answers<Q>` | a fact owner's present: plain data in memory, and nothing else | at once, on the caller's thread; it holds nothing that can wait | the agents on a worktree |
-| Fetch | `Fetch`, answered by `Fetches<F>` | one read port, a deadline, a ceiling per page, a cancel handle | on the blocking pool; a newer call of the same kind cancels an older one | Git history, a note's text, the ledger |
+| Fetch | `Fetch`, answered by `Fetches<F>` | one read port, a ceiling per page and, from S05, a deadline and a cancel handle | on the blocking pool; a newer call of the same kind cancels an older one | Git history, a note's text, the ledger |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, a read context; for `settled`, the owner's fresh read of the target; for `perform`, the ports of its authority class, a verified target and the proof that the log line is written | inside the act door | end one dev server |
 | Topic | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
 | Stream | `Stream` | a sink with a cap on bytes not yet acknowledged (Q27) | on its owner's actor | a conversation's turn items |
@@ -115,6 +115,9 @@ pub fn register(catalogue: &mut CatalogueBuilder, facts: &MachineFacts) {
     catalogue.act::<DevServerEnd>(facts.acts(), facts.owner());   // the owner of its target kind
 }
 ```
+
+And one line in the domain's generator test, `.query::<ListeningPorts>()`, from which the page's
+types are walked; the test fails while its names and the catalogue's differ.
 
 Nothing else is written by hand. The page can call `listening_ports` with typed input and output, a
 browser spec can fake it with a typed reply, an agent in a turn can be offered it as a tool, and it
