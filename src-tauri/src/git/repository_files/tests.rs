@@ -10,6 +10,8 @@ use super::test_support::{Planted, numbered};
 use super::*;
 use crate::git::runner::hardened_repository;
 
+mod spellings;
+
 impl Planted {
     fn listed(&self, path: &str) -> ChangedFile {
         let listing = Listing::read(&self.work).unwrap();

@@ -29,9 +29,9 @@ pub(in super::super) enum NoTick {
     OwnRepository,
     /// Only this repository's own config names its filter, which Atlas does not start.
     Filter,
-    /// The name it had before still finds a file: itself, when the names differ only in letter case
-    /// and this disk does not tell them apart, or another that stands there again. A commit of both
-    /// names reads each from the disk.
+    /// The name it had before still finds a file: itself, when this disk does not tell the two names
+    /// apart, or another that stands there again. Or Git holds the file that stands here under
+    /// another name as well. A commit of both names reads each from the disk.
     LetterCase,
     /// A new file outside a sparse checkout, which Git does not take.
     Sparse,
@@ -109,7 +109,6 @@ pub(in super::super) fn judge(
         attributes,
     };
     let (kept, unregistered, outside) = (kept??, unregistered??, outside?);
-    let folded = with_a_file_under_the_old_name(repo_root, files)?;
     for file in files {
         let is_in = |names: &BTreeSet<String>| names.contains(&file.path);
         let reason = if file.how == How::Conflict {
@@ -121,7 +120,7 @@ pub(in super::super) fn judge(
             Some(NoTick::RemovedKept)
         } else if filtered.binary_search(&file.path).is_ok() {
             Some(NoTick::Filter)
-        } else if is_in(&folded) {
+        } else if file.has_another_name || is_old_name_taken(repo_root, file) {
             Some(NoTick::LetterCase)
         } else if is_in(&outside) {
             Some(NoTick::Sparse)
@@ -241,36 +240,10 @@ fn outside_the_checkout(
         .collect())
 }
 
-/// The renamed files whose old name finds a file on this disk, and those of a removal and a new file
-/// where Git was told that the disk tells the two names apart.
-fn with_a_file_under_the_old_name(
-    repo_root: &Path,
-    files: &[ChangedFile],
-) -> Result<BTreeSet<String>, String> {
-    let held = HeldFiles::of(repo_root);
-    let mut same = BTreeSet::new();
-    let mut is_removed_in_name_alone = false;
-    for file in files.iter().filter(|file| file.known == Known::Tracked) {
-        if let Some(old) = &file.old_path {
-            if is_stored_by_git(&repo_root.join(old)) {
-                same.insert(file.path.clone());
-            }
-        } else if file.how == How::Deleted
-            && std::fs::symlink_metadata(repo_root.join(&file.path)).is_ok_and(|it| it.is_file())
-            && held.on_disk(file.path.as_bytes()) != file.path.as_bytes()
-        {
-            is_removed_in_name_alone = true;
-            same.insert(file.path.clone());
-        }
-    }
-    if is_removed_in_name_alone {
-        for file in files.iter().filter(|file| file.known == Known::New) {
-            if held.holds(file.path.as_bytes())? {
-                same.insert(file.path.clone());
-            }
-        }
-    }
-    Ok(same)
+/// Whether the name that a renamed file had before finds a file on this disk.
+fn is_old_name_taken(repo_root: &Path, file: &ChangedFile) -> bool {
+    let old = file.old_path.as_ref();
+    old.is_some_and(|old| is_stored_by_git(&repo_root.join(old)))
 }
 
 /// Whether a commit of this name would store what stands there: anything but a folder, or a folder

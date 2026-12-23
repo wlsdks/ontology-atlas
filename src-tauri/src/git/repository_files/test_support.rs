@@ -9,6 +9,11 @@ use std::process::{Command, Output};
 /// 2026-12-20T09:00:00+09:00.
 const START: u64 = 1_797_724_800;
 
+/// "Map" in Korean, with whole syllables and with their letters apart. A Mac's disk takes both for
+/// one name, and Git there prints what `core.precomposeUnicode` says.
+pub(in crate::git) const WHOLE: &str = "\u{c9c0}\u{b3c4}";
+pub(in crate::git) const APART: &str = "\u{110c}\u{1175}\u{1103}\u{1169}";
+
 pub(in crate::git) struct Planted {
     dir: crate::test_folder::TestFolder,
     pub(in crate::git) work: PathBuf,
@@ -92,6 +97,42 @@ impl Planted {
 
     pub(in crate::git) fn git(&self, args: &[&str]) -> String {
         self.git_in(&self.work, args)
+    }
+
+    /// Sets `key`, or takes it out of the repository's own config.
+    pub(in crate::git) fn set(&self, key: &str, value: Option<bool>) {
+        match value {
+            Some(value) => self.git(&["config", key, &value.to_string()]),
+            None => self.git(&["config", "--unset-all", key]),
+        };
+    }
+
+    /// Git's index holds `text` as `name`, whatever stands on disk: some disks spell a name their own
+    /// way, and Git would take it from there.
+    pub(in crate::git) fn hold(&self, name: &str, text: &str) {
+        let made = ".git/held-text";
+        self.write(made, text);
+        let id = self.git(&["hash-object", "-w", "--no-filters", made]);
+        self.remove(made);
+        let entry = format!("100644,{id},{name}");
+        self.git(&["update-index", "--add", "--cacheinfo", &entry]);
+    }
+
+    /// The last commit has `known`, and `text` stands on disk under `on_disk` instead. Git takes
+    /// every name as it is written, and tells two names apart.
+    pub(in crate::git) fn respelled(label: &str, known: &str, on_disk: &str, text: &str) -> Self {
+        let planted = Self::unborn(label);
+        planted.set("core.precomposeUnicode", Some(false));
+        planted.set("core.ignoreCase", Some(false));
+        planted.hold(known, "one\n");
+        planted.git(&["commit", "-qm", "first"]);
+        planted.write(on_disk, text);
+        planted
+    }
+
+    /// Whether this disk finds what stands as `name` by `other` as well.
+    pub(in crate::git) fn finds_by(&self, other: &str) -> bool {
+        fs::symlink_metadata(self.work.join(other)).is_ok()
     }
 
     /// A command that Git may refuse or stop in the middle of; whether it ended well.
