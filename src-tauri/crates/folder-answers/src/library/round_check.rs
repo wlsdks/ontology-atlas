@@ -9,9 +9,8 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "typescript")]
 use ts_rs::TS;
 
-use super::ANSWERS;
 use super::changes::count;
-use super::pages::LibraryPage;
+use super::pages::{LibraryPage, is_answer};
 use super::sources::{LibrarySource, SourceCompileState};
 
 /// What a round watches.
@@ -81,7 +80,7 @@ pub(super) fn round_check(
         } else {
             cited.any(|path| is_inside(path))
         };
-        counts && !page.is_furniture && !page.slug.starts_with(ANSWERS)
+        counts && !page.is_furniture && !is_answer(&page.slug)
     });
     let not_compiled = sources
         .iter()

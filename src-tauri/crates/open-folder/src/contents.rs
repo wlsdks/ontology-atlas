@@ -175,6 +175,6 @@ mod tests {
             (2, 2)
         );
         assert!(held.shape.sources && !held.shape.wiki);
-        assert!(!contents_of(&notes, &[]).shape.sources);
+        assert!(!contents_of(&notes, &[], &[]).shape.sources);
     }
 }
