@@ -405,12 +405,13 @@ export function useTopologyWorldLifecycle({
     return sameCameraTarget(cameraTargetRef.current, overviewFitOf(world, tokens, width, height).target);
   };
 
-  /** Follows a rebuilt `world` from an overview at rest: the camera stays while it still shows the whole map, so one concept that comes or goes moves nothing on screen. */
+  /** Follows a rebuilt `world` from an overview at rest: the camera stays while it still shows the whole map at more than half the size a fit gives it, so one concept that comes or goes moves nothing on screen and a map most of which left is not kept small. */
   const followOverview = (world: TopologyWorld, tokens: OntologyMapTokens) => {
     const { width, height } = viewportRef.current;
     const target = cameraTargetRef.current;
     const bounds = overviewBoundsFor(overviewFitRef.current, world, tokens, expandedParentsRef.current, clusteredIdsRef.current);
-    if (overviewStaysInView(bounds, target, width, height, overviewFitTokens(cameraTokens(tokens)), dialOverviewFit(world))) {
+    const shrunk = target.tscale < overviewFitOf(world, tokens, width, height).target.tscale / 2;
+    if (!shrunk && overviewStaysInView(bounds, target, width, height, overviewFitTokens(cameraTokens(tokens)), dialOverviewFit(world))) {
       keptOverviewRef.current = { target: { ...target }, width, height };
       return;
     }

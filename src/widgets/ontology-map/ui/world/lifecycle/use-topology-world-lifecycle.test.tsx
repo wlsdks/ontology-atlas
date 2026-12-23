@@ -259,8 +259,9 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
     expect(fixed.cameraTargetRef.current).toEqual(overviewOf(grown));
   });
 
-  it("keeps the camera while a concept that comes or goes leaves the whole map in view, and still follows once one would not", () => {
-    const spans = [{ minX: -100, maxX: 100, minY: -80, maxY: 80 }, { minX: -100, maxX: 104, minY: -80, maxY: 80 }, { minX: -100, maxX: 100, minY: -60, maxY: 80 }, { minX: -900, maxX: 100, minY: -80, maxY: 80 }];
+  it("keeps the camera while a concept that comes or goes leaves the whole map in view, and follows once one would not or little of the map is left", () => {
+    const wide = (minX: number) => ({ minX, maxX: 100, minY: -80, maxY: 80 });
+    const spans = [wide(-100), { ...wide(-100), maxX: 104 }, { ...wide(-100), minY: -60 }, wide(-1900), wide(-1100), wide(-700)];
     const lists = spans.map(() => ownConcept());
     const worlds = spans.map((bounds) => worldSpanning(bounds));
     lists.forEach((list, k) => builds.worlds.set(list, worlds[k]));
@@ -279,6 +280,8 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
     expect(cameraAfter(1)).toEqual(rest);
     expect(cameraAfter(2)).toEqual(rest);
     expect(cameraAfter(3), "a map that left the window is framed again").toEqual(overviewOf(worlds[3]!));
+    expect(cameraAfter(4), "three fifths of it are left").toEqual(overviewOf(worlds[3]!));
+    expect(cameraAfter(5), "two fifths of it are left").toEqual(overviewOf(worlds[5]!));
     hook.unmount();
   });
 

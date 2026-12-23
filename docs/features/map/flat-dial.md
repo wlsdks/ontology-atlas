@@ -429,8 +429,9 @@ over another domain, or whose capabilities would stand nearer that one's name, m
 whole by the least distance that gives both a first layout's room. The domains that
 did not grow stay where they are. A camera at
 rest on the whole map stays as it is while the changed map still fits the window, and
-fits it again only when something would leave it. Opening another folder clears this
-memory.
+fits it again only when something would leave it, or when so much was removed that a
+fit would show what is left at twice the size or more. Opening another folder clears
+this memory.
 
 The map waits for the name font before its first frame, at most one second,
 because names size the layout: a map drawn in the fallback face would be laid
