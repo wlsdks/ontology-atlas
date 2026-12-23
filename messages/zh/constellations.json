@@ -25,7 +25,7 @@
   "editTitle": "编辑概念集",
   "editorBody": "选好概念并命名，之后就能在地图上一次只看这些概念。",
   "chosen": "已选 {count} 个概念",
-  "chosenRemove": "移除{name}",
+  "chosenRemove": "移除 {name}",
   "noDomain": "不属于任何领域",
   "nameLabel": "名称",
   "namePlaceholder": "例如：支付流程检查",

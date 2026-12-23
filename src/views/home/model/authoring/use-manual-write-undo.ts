@@ -39,7 +39,7 @@ export const handEditOnItsWay = (): boolean => onTheirWay.size > 0;
 
 /** Runs one hand edit from its press on, so Undo can wait for it before anything of it is written. */
 export function trackHandEdit<T>(edit: Promise<T>): Promise<T> {
-  const settled = edit.catch(() => undefined).finally(() => void onTheirWay.delete(settled));
+  const settled = Promise.allSettled([edit]).then(() => onTheirWay.delete(settled));
   onTheirWay.add(settled);
   return edit;
 }

@@ -251,7 +251,7 @@ describe("an Undo pressed while a hand edit is on its way", () => {
     let go!: () => void;
     const read = new Promise<void>((resolve) => void (go = resolve));
     const edit = trackHandEdit(read.then(() => hook.result.current.runManualWrite({ slug: "domains/a", name: "Refund", write, message: "saved again" })));
-    edit.catch(() => undefined);
+    void Promise.allSettled([edit]);
     return { go, edit };
   }
 
@@ -289,7 +289,7 @@ describe("an Undo pressed while a hand edit is on its way", () => {
     act(() => void hook.result.current.undoLastManualWrite());
     await act(async () => {
       next.go();
-      await next.edit.catch(() => undefined);
+      await Promise.allSettled([next.edit]);
     });
     expect(files.get("domains/a")).toBe("new");
     expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undone", "info");

@@ -315,7 +315,6 @@ export function GlobalSearch({
     const listed = new Set(projectResults.map(({ project }) => `project:${project.slug}`));
     return ontologyPage.results.filter(({ node }) => node.kind !== "project" || !listed.has(node.id));
   }, [ontologyPage.results, projectResults, onSelectProject]);
-  const hiddenProjectRows = ontologyPage.results.length - ontologyResults.length;
   const listedIds = useMemo(() => new Set(ontologyPage.results.map(({ node }) => node.id)), [ontologyPage.results]);
   const { rows: textResults, text: textSearch } = useConceptsByText({
     rootPath: open ? textSearchRoot : null,
