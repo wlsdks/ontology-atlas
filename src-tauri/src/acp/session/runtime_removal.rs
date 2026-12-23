@@ -48,6 +48,10 @@ impl Drop for RuntimeOnHold<'_> {
 }
 
 impl RuntimeOnHold<'_> {
+    pub(crate) fn has_idle_chats(&self) -> bool {
+        !self.idle.is_empty()
+    }
+
     /// Ends the idle conversations; each one's page then says it ended, and its transcript stays.
     pub(crate) fn end_idle_chats(&mut self) -> Result<(), String> {
         self.end_idle_chats_with(terminate_tree)

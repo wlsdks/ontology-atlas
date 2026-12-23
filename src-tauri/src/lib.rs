@@ -727,7 +727,9 @@ pub fn run() {
             vault::vectors::stop_all_on_exit();
             automations::map_check::stop_all_on_exit();
             terminate_all_acp_sessions(app_handle);
-            acp::isolation::stop_sign_in();
+            if acp::isolation::stop_sign_in().is_err() {
+                log::warn!("acp sign-in: still running at exit");
+            }
             if let Some(fetches) = app_handle.try_state::<acp::install::adapter::AdapterFetches>() {
                 fetches.terminate_all();
             }

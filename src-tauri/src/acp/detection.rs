@@ -144,7 +144,8 @@ pub(crate) fn detect_runtimes(
 }
 
 /// `detect_runtimes` for the app: with the programs Atlas installed, and with Claude signed in or
-/// not as a conversation started now would find it. Reads only.
+/// not as a conversation started now would find it. Copies and changes nothing itself; `claude` may
+/// refresh its own files when asked whether it is signed in.
 pub(crate) fn detect_for_app(
     home: Option<&Path>,
     path_env: Option<&OsStr>,

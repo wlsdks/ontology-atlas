@@ -10,6 +10,9 @@ use crate::acp::isolation::{
 use crate::test_folder::TestFolder;
 use std::path::PathBuf;
 
+/// A keychain that never answers must not hold a test for the time a person gets.
+const BRIEFLY: Duration = Duration::from_secs(3);
+
 /// The files each agent leaves in its folder besides its chats: a login, the mark of a sign-in made
 /// here, settings, an account's name and a folder of its own.
 fn folder_in_use(base: &Path, runtime_id: &str) -> PathBuf {
@@ -63,13 +66,14 @@ fn only_the_past_chats_stay_in_an_agents_folder() {
         let dir = folder_in_use(&base, runtime_id);
         let chats: Vec<PathBuf> = chats.iter().map(|chat| put_chat(&dir, chat)).collect();
 
-        clear_app_folder(runtime_id, &base).expect("the folder is cleared");
+        clear_app_folder(runtime_id, &base, BRIEFLY).expect("the folder is cleared");
 
         assert_eq!(names_in(&dir), left, "{runtime_id}");
         for chat in chats {
             assert_eq!(std::fs::read(&chat).unwrap(), b"what was said");
         }
-        clear_app_folder(runtime_id, &base).expect("a second press finds nothing to delete");
+        clear_app_folder(runtime_id, &base, BRIEFLY)
+            .expect("a second press finds nothing to delete");
     }
 }
 
@@ -77,7 +81,7 @@ fn only_the_past_chats_stay_in_an_agents_folder() {
 fn a_folder_without_chats_goes_whole() {
     let base = TestFolder::new("clear-no-chats");
     let dir = folder_in_use(&base, "claude-acp");
-    clear_app_folder("claude-acp", &base).expect("the folder is cleared");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("the folder is cleared");
     assert!(!dir.exists());
 }
 
@@ -101,13 +105,13 @@ fn a_link_goes_and_what_it_points_at_stays() {
     .unwrap();
     symlink(&theirs, dir.join("skills")).unwrap();
 
-    clear_app_folder("claude-acp", &base).expect("the links are deleted");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("the links are deleted");
     assert!(!dir.exists());
     assert_eq!(names_in(&theirs), [".credentials.json"]);
 
     // The whole folder linked to theirs.
     symlink(&theirs, &dir).unwrap();
-    clear_app_folder("claude-acp", &base).expect("the link is deleted");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("the link is deleted");
     assert!(!dir.is_symlink());
     assert_eq!(names_in(&theirs), [".credentials.json"]);
 }
@@ -123,7 +127,8 @@ fn a_sign_in_that_may_still_be_stored_stops_the_removal_before_anything_else() {
         let before = names_in(&dir);
         let _keychain = keychain(&claude_credentials_service(&dir));
 
-        let kept = clear_app_folder("claude-acp", base).expect_err("the sign-in is still stored");
+        let kept =
+            clear_app_folder("claude-acp", base, BRIEFLY).expect_err("the sign-in is still stored");
 
         assert_eq!(names_in(&dir), before, "something was deleted");
         assert!(signed_in_here(&dir));
@@ -157,7 +162,7 @@ fn every_item_of_the_folder_goes_before_its_mark() {
     let service = claude_credentials_service(&dir);
     let keychain = KeychainStandIn::holding(&service, 2, Deletion::Works);
 
-    remove_app_login("claude-acp", &dir).expect("the sign-in is gone");
+    remove_app_login("claude-acp", &dir, BRIEFLY).expect("the sign-in is gone");
 
     let verbs: Vec<String> = keychain
         .calls()
@@ -184,11 +189,23 @@ fn a_missing_item_is_never_deleted_and_codex_has_none_to_look_for() {
     let dir = folder_in_use(&base, "claude-acp");
     folder_in_use(&base, "codex-acp");
     let keychain = KeychainStandIn::install(&[]);
-    clear_app_folder("codex-acp", &base).expect("cleared");
+    clear_app_folder("codex-acp", &base, BRIEFLY).expect("cleared");
     assert!(keychain.calls().is_empty());
-    clear_app_folder("claude-acp", &base).expect("cleared");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("cleared");
     assert_eq!(
         keychain.calls(),
         [[FIND_ITEM, "-s", &claude_credentials_service(&dir)]]
     );
+}
+
+/// macOS may ask for the password first. A press waits while the person types it.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_deletion_waits_for_a_password_longer_than_a_lookup_does() {
+    let base = TestFolder::new("clear-password");
+    let dir = folder_in_use(&base, "claude-acp");
+    let service = claude_credentials_service(&dir);
+    let _keychain = KeychainStandIn::holding(&service, 1, Deletion::WorksAfterAPassword);
+    clear_app_folder("claude-acp", &base, PASSWORD_DIALOG_TIME).expect("the sign-in is gone");
+    assert!(!dir.exists());
 }

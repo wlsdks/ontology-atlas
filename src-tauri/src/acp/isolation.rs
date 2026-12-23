@@ -1,18 +1,24 @@
 mod credential_mirror;
 mod current_login;
 mod keychain;
+mod login_lock;
 mod removal;
 mod sign_in;
 
 pub(crate) use current_login::{ClaudeFolder, CurrentLogin, holds_app_login};
 #[cfg(all(target_os = "macos", test))]
 pub(crate) use keychain::test_support as test_keychain;
-pub(crate) use removal::{NotRemoved, clear_app_folder, gone, remove_app_login};
+pub(crate) use login_lock::hold_login;
+pub(crate) use removal::{
+    KeptSignIn, NotRemoved, PASSWORD_DIALOG_TIME, clear_app_folder, gone, kept_for,
+    remove_app_login,
+};
 pub(crate) use sign_in::{
-    SIGN_IN_FOLDER_ENV, sign_in_command, sign_in_isolated, signed_in_here, stop_sign_in,
+    SIGN_IN_FOLDER_ENV, StillRunning, begin_sign_in, is_running as sign_in_is_running,
+    sign_in_command, signed_in_here, stop_sign_in, stop_sign_in_for,
 };
 #[cfg(all(unix, test))]
-pub(crate) use sign_in::{TEST_ATTEMPTS, is_running as sign_in_is_running};
+pub(crate) use sign_in::{TEST_ATTEMPTS, tests::sign_in_isolated};
 
 use std::path::{Path, PathBuf};
 
@@ -460,6 +466,7 @@ pub(crate) fn prepare_runtime_isolation(
     }
     let env = config_env_for(runtime_id)
         .ok_or_else(|| format!("permission-gate-unsupported:{runtime_id}"))?;
+    let _login = hold_login(runtime_id);
     let dir = prepare_isolated_config(runtime_id, app_data_dir, home, cli, path_env)
         .map_err(|reason| format!("isolation-failed:{reason}"))?;
     Ok((env, dir))

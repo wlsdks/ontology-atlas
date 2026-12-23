@@ -1,10 +1,12 @@
-//! Which sign-in a Claude conversation started now would use, answered by reading alone, so a
-//! screen that opens leaves nothing on this computer.
+//! Which sign-in a Claude conversation started now would use. A screen asks this when it opens, so
+//! nothing is copied or changed here; `claude` may refresh its own files when asked.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::time::{Duration, Instant};
+#[cfg(target_os = "macos")]
+use std::time::Duration;
+use std::time::Instant;
 
 #[cfg(target_os = "macos")]
 use super::credential_mirror::claude_credentials_service;
@@ -116,7 +118,7 @@ pub(crate) fn holds_app_login(runtime_id: &str, app_data_dir: &Path) -> bool {
         reason = "only a keychain can leave the question unanswered"
     )
 )]
-fn holds_login(config_dir: &Path) -> Option<bool> {
+pub(super) fn holds_login(config_dir: &Path) -> Option<bool> {
     let in_the_folder = std::fs::symlink_metadata(config_dir.join(".credentials.json")).is_ok()
         || signed_in_here(config_dir);
     #[cfg(target_os = "macos")]

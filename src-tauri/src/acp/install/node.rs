@@ -132,6 +132,7 @@ pub(crate) type NodeProgress<'a> = &'a dyn Fn(&'static str, Option<u64>, Option<
 /// Fails closed: a hash mismatch deletes the download, or the next run would use it.
 pub(crate) fn ensure_managed_node(
     app_data_dir: &Path,
+    stop: &std::sync::atomic::AtomicBool,
     report: NodeProgress<'_>,
 ) -> Result<PathBuf, String> {
     let artifact = MANAGED_NODE.ok_or_else(|| "unsupported-platform".to_string())?;
@@ -146,14 +147,7 @@ pub(crate) fn ensure_managed_node(
         )
     };
     let run = |command: std::process::Command| run_extract(command);
-    install_node(
-        app_data_dir,
-        &artifact,
-        &fetch,
-        &run,
-        &std::sync::atomic::AtomicBool::new(false),
-        report,
-    )
+    install_node(app_data_dir, &artifact, &fetch, &run, stop, report)
 }
 
 /// Downloads the archive into this path, under the app's Node root.

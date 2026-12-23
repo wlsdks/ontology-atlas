@@ -92,7 +92,7 @@ impl Computer {
         })
     }
 
-    fn remove(&self) -> Result<(), remove::RemoveError> {
+    fn remove(&self) -> Result<Option<String>, crate::acp::clearing::Why> {
         self.with_probe(|probe, path_env| {
             remove::remove_setup(
                 "claude-acp",
@@ -100,15 +100,19 @@ impl Computer {
                 Some(path_env),
                 &self.app_data,
                 probe,
+                std::time::Duration::from_secs(3),
             )
         })
     }
 
-    fn atlas_installed(&self) -> bool {
+    fn facts(&self) -> Facts {
         self.plan("claude-acp", node::MANAGED_NODE, false)
             .unwrap()
             .facts
-            .atlas_installed
+    }
+
+    fn atlas_installed(&self) -> bool {
+        self.facts().atlas_installed
     }
 
     /// Atlas's own Node.js and Claude Code, as Install leaves them.
@@ -556,10 +560,14 @@ fn remove_keeps_node_while_another_agent_runs_on_it() {
     beside.put_package("@openai/codex");
     let on_npx = Computer::new();
     on_npx.put_program(&on_npx.system_bin, "gemini");
-    for computer in [beside, on_npx] {
+    for (computer, agent) in [(beside, "codex-acp"), (on_npx, "gemini")] {
         computer.install();
         assert!(computer.atlas_installed());
-        computer.remove().unwrap();
+        assert!(
+            !computer.facts().removes.node,
+            "a Node.js that stays is named"
+        );
+        assert_eq!(computer.remove().unwrap().as_deref(), Some(agent));
         assert!(node::managed_node_root(&computer.app_data).exists());
         assert!(
             !cli::managed_cli_bin_dir(&computer.app_data)
@@ -605,6 +613,68 @@ fn a_sign_in_alone_is_something_to_remove() {
     }
 }
 
+/// The page names only what goes, and past chats only when there are some: the empty folders an agent
+/// makes for them are none.
+#[test]
+fn the_plan_says_what_remove_would_take_and_whether_chats_are_here() {
+    #[cfg(target_os = "macos")]
+    let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::install(&[]);
+    let computer = Computer::new();
+    let nothing = Removes {
+        program: false,
+        node: false,
+        sign_in: KeptSignIn::None,
+    };
+    assert_eq!(computer.facts().removes, nothing);
+    computer.install();
+    let folder = computer.app_data.join("agent-config/claude-acp");
+    let project = folder.join("projects/-work-shop");
+    std::fs::create_dir_all(&project).unwrap();
+    let programs = Removes {
+        program: true,
+        node: true,
+        sign_in: KeptSignIn::None,
+    };
+    assert_eq!(computer.facts().removes, programs);
+    assert!(!computer.facts().past_chats);
+
+    std::fs::write(folder.join(".credentials.json"), b"{}").unwrap();
+    std::fs::write(project.join("chat.jsonl"), b"{}").unwrap();
+    assert_eq!(computer.facts().removes.sign_in, KeptSignIn::Copied);
+    std::fs::write(folder.join(".atlas-signed-in-here"), b"").unwrap();
+    assert_eq!(computer.facts().removes.sign_in, KeptSignIn::App);
+
+    computer.remove().unwrap();
+    assert_eq!(computer.facts().removes, nothing);
+    assert!(computer.facts().past_chats && !computer.atlas_installed());
+}
+
+/// A file one press could not delete is offered to the next, though program and sign-in are gone.
+#[test]
+fn what_a_press_left_behind_can_be_removed_again() {
+    let computer = Computer::new();
+    let folder = computer.app_data.join("agent-config/claude-acp");
+    std::fs::create_dir_all(folder.join("cache")).unwrap();
+    assert!(computer.atlas_installed());
+    computer.remove().unwrap();
+    assert!(!computer.atlas_installed());
+}
+
+/// A locked keychain says nothing. On a computer where Atlas never put anything, that is no reason
+/// to offer Remove.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_silent_keychain_alone_offers_nothing_to_remove() {
+    let computer = Computer::new();
+    let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::locked();
+    assert_eq!(computer.facts().removes.sign_in, KeptSignIn::Unknown);
+    assert!(!computer.atlas_installed());
+    let folder = computer.app_data.join("agent-config/claude-acp");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("settings.json"), b"{}").unwrap();
+    assert!(computer.atlas_installed());
+}
+
 /// The sign-in is deleted first. While it may still be stored, the programs stay too, the press
 /// fails, and Remove stays on offer.
 #[cfg(target_os = "macos")]
@@ -615,7 +685,8 @@ fn a_sign_in_the_keychain_keeps_fails_remove_and_keeps_the_programs() {
     let _keychain = crate::acp::isolation::test_keychain::KeychainStandIn::locked();
     let kept = computer.remove().unwrap_err();
     let kept = serde_json::to_value(kept).unwrap();
-    assert_eq!(kept["code"], "failed");
+    assert_eq!(kept["code"], "signInKept");
+    assert_eq!(kept["by"], "keychain");
     assert!(node::managed_node_root(&computer.app_data).exists());
     assert!(
         cli::managed_cli_bin_dir(&computer.app_data)

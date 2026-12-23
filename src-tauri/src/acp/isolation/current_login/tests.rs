@@ -127,7 +127,7 @@ fn a_lapsed_sign_in_made_here_is_not_hidden_by_the_terminals() {
 /// the terminal's does not answer for it.
 #[test]
 fn nothing_brings_the_terminals_login_over_a_sign_in_being_made() {
-    use crate::acp::isolation::sign_in::{TEST_ATTEMPTS, sign_in_isolated, stop_sign_in, tests};
+    use crate::acp::isolation::sign_in::{TEST_ATTEMPTS, stop_sign_in, tests};
     let _one = TEST_ATTEMPTS.lock().unwrap_or_else(PoisonError::into_inner);
     let computer = Computer::new();
     // On macOS the keychain below holds the terminal's login instead of its file.
@@ -142,12 +142,12 @@ fn nothing_brings_the_terminals_login_over_a_sign_in_being_made() {
 
     let attempt = {
         let dir = computer.dir();
-        std::thread::spawn(move || sign_in_isolated(&waiting, &dir, "/bin"))
+        std::thread::spawn(move || tests::sign_in_isolated(&waiting, &dir, "/bin"))
     };
     tests::wait_until_running();
     computer.prepare();
     let login = computer.login(Some(true));
-    stop_sign_in();
+    assert_eq!(stop_sign_in(), Ok(()));
     assert!(attempt.join().unwrap().is_err());
 
     assert_eq!(login, Some(CurrentLogin::SignedOut));

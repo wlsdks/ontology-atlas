@@ -4,66 +4,55 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use crate::acp::clearing::Why;
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use crate::acp::install::{cli, node};
-use crate::acp::isolation::NotRemoved;
 use crate::acp::registry::{RegistryLaunch, registry, registry_agent};
 
-/// Why Remove did not finish. The page matches `code`.
-#[derive(Debug, serde::Serialize)]
-#[serde(tag = "code", rename_all = "camelCase")]
-pub(crate) enum RemoveError {
-    Unsupported,
-    /// An Install of this agent runs.
-    Installing,
-    /// A conversation works, starts or waits for the person in `folder`. Nothing was deleted.
-    Busy {
-        folder: String,
-    },
-    /// What `detail` names, and everything Remove deletes after it, is still on this computer.
-    Failed {
-        detail: String,
-    },
+/// What Remove did.
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Removed {
+    /// The agent Atlas's Node.js stayed for.
+    pub node_kept_for: Option<String>,
+    pub chats_ended: bool,
 }
 
-impl From<NotRemoved> for RemoveError {
-    fn from(kept: NotRemoved) -> Self {
-        Self::Failed {
-            detail: kept.to_string(),
-        }
-    }
-}
-
-impl RemoveError {
-    fn left(path: &Path, err: &std::io::Error) -> Self {
-        Self::Failed {
-            detail: format!("left-behind:{}: {err}", path.display()),
-        }
+fn left(path: &Path, err: &std::io::Error) -> Why {
+    Why::LeftBehind {
+        detail: format!("left-behind:{}: {err}", path.display()),
     }
 }
 
 /// Deletes the app-owned copies for `runtime_id`, the sign-in first: while that may still be stored,
-/// nothing else goes. A part already gone is not an error.
+/// nothing else goes. A part already gone is not an error. Answers the agent Node.js stayed for.
 pub(crate) fn remove_setup(
     runtime_id: &str,
     home: Option<&Path>,
     path_env: Option<&OsStr>,
     app_data: &Path,
     probe: &FsProbe<'_>,
-) -> Result<(), RemoveError> {
+    keychain_limit: Duration,
+) -> Result<Option<String>, Why> {
     if !super::SETS_UP_IN_APP.contains(&runtime_id) {
-        return Err(RemoveError::Unsupported);
+        return Err(Why::Unsupported);
     }
-    crate::acp::isolation::clear_app_folder(runtime_id, app_data)?;
+    crate::acp::isolation::clear_app_folder(runtime_id, app_data, keychain_limit)?;
     remove_cli(runtime_id, app_data)?;
-    if node_serves_another_agent(runtime_id, home, path_env, app_data, probe) {
-        return Ok(());
+    let node = node::managed_node_root(app_data);
+    if !node.exists() {
+        return Ok(None);
     }
-    remove_folder(&node::managed_node_root(app_data))
+    let served = agent_node_serves(runtime_id, home, path_env, app_data, probe);
+    if served.is_none() {
+        remove_folder(&node)?;
+    }
+    Ok(served)
 }
 
-fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), RemoveError> {
+fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), Why> {
     let Some(name) = package_name(runtime_id) else {
         return Ok(());
     };
@@ -76,50 +65,54 @@ fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), RemoveError> {
             for suffix in ["", ".cmd", ".ps1"] {
                 let shim = dir.join(format!("{bin_name}{suffix}"));
                 if shim.is_symlink() || shim.is_file() {
-                    std::fs::remove_file(&shim).map_err(|err| RemoveError::left(&shim, &err))?;
+                    std::fs::remove_file(&shim).map_err(|err| left(&shim, &err))?;
                 }
             }
         }
     }
-    if holds_another_package(&prefix, name) {
+    if another_package(&prefix, name).is_some() {
         return Ok(());
     }
     remove_folder(&prefix)
 }
 
-fn remove_folder(folder: &Path) -> Result<(), RemoveError> {
+fn remove_folder(folder: &Path) -> Result<(), Why> {
     match std::fs::remove_dir_all(folder) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => {
-            Err(RemoveError::left(folder, &err))
-        }
+        Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(left(folder, &err)),
         _ => Ok(()),
     }
 }
 
-/// Whether Atlas's Node.js is what another agent runs on: its package is in Atlas's npm folder, or
+/// Another agent that runs on Atlas's Node.js: its package is in Atlas's npm folder, or
 /// it starts through npx, its program is here and this computer has no other Node.js. An agent
 /// whose program is not known cannot be told to be here, so it does not count.
-pub(crate) fn node_serves_another_agent(
+pub(crate) fn agent_node_serves(
     runtime_id: &str,
     home: Option<&Path>,
     path_env: Option<&OsStr>,
     app_data: &Path,
     probe: &FsProbe<'_>,
-) -> bool {
+) -> Option<String> {
     let prefix = cli::managed_cli_prefix(app_data);
-    if holds_another_package(&prefix, package_name(runtime_id).unwrap_or_default()) {
-        return true;
+    if let Some(package) = another_package(&prefix, package_name(runtime_id).unwrap_or_default()) {
+        let agent = registry()
+            .iter()
+            .find(|agent| package_name(&agent.id) == Some(package.as_str()));
+        return Some(agent.map_or(package, |agent| agent.id.clone()));
     }
     let dirs = candidate_bin_dirs(home, path_env, probe, None, None);
     let found = |name: &str| resolve_command(name, &dirs, probe).is_some();
     if found("node") && found("npx") {
-        return false;
+        return None;
     }
-    registry().iter().any(|agent| {
-        agent.id != runtime_id
-            && matches!(agent.launch, RegistryLaunch::Npx { .. })
-            && agent.cli.as_deref().is_some_and(found)
-    })
+    registry()
+        .iter()
+        .find(|agent| {
+            agent.id != runtime_id
+                && matches!(agent.launch, RegistryLaunch::Npx { .. })
+                && agent.cli.as_deref().is_some_and(found)
+        })
+        .map(|agent| agent.id.clone())
 }
 
 fn package_name(runtime_id: &str) -> Option<&'static str> {
@@ -135,8 +128,8 @@ fn module_folders(prefix: &Path) -> [PathBuf; 2] {
     ]
 }
 
-/// A package other than `name` is in the prefix; what npm keeps for itself starts with a dot.
-fn holds_another_package(prefix: &Path, name: &str) -> bool {
+/// A package other than `name` in the prefix; what npm keeps for itself starts with a dot.
+fn another_package(prefix: &Path, name: &str) -> Option<String> {
     let entries = |folder: &Path| -> Vec<String> {
         std::fs::read_dir(folder).map_or_default(|entries| {
             entries
@@ -146,15 +139,19 @@ fn holds_another_package(prefix: &Path, name: &str) -> bool {
                 .collect()
         })
     };
-    module_folders(prefix).iter().any(|modules| {
-        entries(modules).iter().any(|entry| {
-            if entry.starts_with('@') {
-                entries(&modules.join(entry))
-                    .iter()
-                    .any(|package| format!("{entry}/{package}") != name)
-            } else {
-                entry != name
-            }
+    module_folders(prefix)
+        .iter()
+        .flat_map(|modules| {
+            entries(modules).into_iter().flat_map(|entry| {
+                if entry.starts_with('@') {
+                    entries(&modules.join(&entry))
+                        .iter()
+                        .map(|package| format!("{entry}/{package}"))
+                        .collect()
+                } else {
+                    vec![entry]
+                }
+            })
         })
-    })
+        .find(|package| package != name)
 }

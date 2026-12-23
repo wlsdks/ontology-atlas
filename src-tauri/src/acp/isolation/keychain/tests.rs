@@ -318,9 +318,6 @@ fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
     );
 }
 
-/// The verbs the program takes, pinned once: the isolation tests read theirs from the same
-/// constants, so a typo in one would otherwise pass. In pieces, like `PROGRAM`.
-#[cfg(target_os = "macos")]
 /// Found by its bare name, a program a project's packages put first in the PATH would be handed the
 /// login, and could answer that a deletion worked.
 #[test]
@@ -333,6 +330,9 @@ fn the_program_is_named_by_its_whole_path() {
     assert_eq!(named, [format!("/usr/bin/{PROGRAM}")]);
 }
 
+/// The verbs the program takes, pinned once: the isolation tests read theirs from the same
+/// constants, so a typo in one would otherwise pass. In pieces, like `PROGRAM`.
+#[cfg(target_os = "macos")]
 #[test]
 fn each_verb_is_the_one_the_program_takes() {
     assert_eq!(super::FIND_ITEM, concat!("find-generic", "-password"));

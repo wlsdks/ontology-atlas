@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use crate::acp::install::{cli, node};
-use crate::acp::isolation::CurrentLogin;
+use crate::acp::isolation::{CurrentLogin, KeptSignIn};
 use crate::acp::launch::AcpLaunch;
 
 /// The runtimes Atlas sets up from nothing: it installs them and signs them in for the app's
@@ -96,13 +96,28 @@ impl Step {
 /// What the card says is on this computer, each found or not yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one thing the card says"
+)]
 pub(crate) struct Facts {
     pub program: bool,
     pub runtime: bool,
     pub sign_in: CurrentLogin,
-    /// Something Atlas set up is on this computer, a copied login included, so Remove has something
-    /// to delete.
+    /// Remove has something to delete, a file an earlier press left behind included.
     pub atlas_installed: bool,
+    pub removes: Removes,
+    /// A past conversation of this agent is on this computer.
+    pub past_chats: bool,
+}
+
+/// What Remove would take now, so the page names only that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Removes {
+    pub program: bool,
+    pub node: bool,
+    pub sign_in: KeptSignIn,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -410,25 +425,29 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, String> {
         });
     }
 
-    let removable_node = node::managed_node_root(app_data).exists()
-        && !remove::node_serves_another_agent(
-            runtime_id,
-            inputs.home,
-            inputs.path_env,
-            app_data,
-            inputs.probe,
-        );
-    let atlas_installed = removable_node
-        || managed_bin.join(exe(cli_name)).exists()
-        || managed_bin.join(cli_name).exists()
-        || crate::acp::isolation::holds_app_login(runtime_id, app_data);
+    let kept = crate::acp::isolation::kept_for(runtime_id, app_data);
+    let removes = Removes {
+        program: managed_bin.join(exe(cli_name)).exists() || managed_bin.join(cli_name).exists(),
+        node: node::managed_node_root(app_data).exists()
+            && remove::agent_node_serves(
+                runtime_id,
+                inputs.home,
+                inputs.path_env,
+                app_data,
+                inputs.probe,
+            )
+            .is_none(),
+        sign_in: kept.sign_in,
+    };
     Ok(Plan {
         runtime_id: runtime_id.to_string(),
         facts: Facts {
             program: cli_now.is_some(),
             runtime: node_found,
             sign_in,
-            atlas_installed,
+            atlas_installed: removes.program || removes.node || kept.removable,
+            removes,
+            past_chats: kept.past_chats,
         },
         steps,
         app_data: app_data.to_path_buf(),

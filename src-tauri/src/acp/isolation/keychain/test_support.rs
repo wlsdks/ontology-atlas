@@ -36,6 +36,8 @@ pub(in crate::acp::isolation) fn keychain_command() -> Command {
 pub(crate) enum Deletion {
     /// Takes one item away.
     Works,
+    /// Works once the person has typed the password.
+    WorksAfterAPassword,
     /// Says it worked, and the item is still there.
     LiesThatItWorked,
     Fails,
@@ -82,6 +84,9 @@ impl KeychainStandIn {
             let held = quoted(&held.to_string_lossy());
             let delete = match deletion {
                 Deletion::Works => format!("rm {held}/\"$(ls {held} | head -1)\"; exit 0"),
+                Deletion::WorksAfterAPassword => {
+                    format!("sleep 4; rm {held}/\"$(ls {held} | head -1)\"; exit 0")
+                }
                 Deletion::LiesThatItWorked => "exit 0".to_owned(),
                 Deletion::Fails => "exit 36".to_owned(),
                 Deletion::NeverEnds => "exec /bin/sleep 60".to_owned(),

@@ -4,6 +4,9 @@
 //! `tests.rs` scans the crate's source for the name or a verb in any other string literal.
 
 #[cfg(target_os = "macos")]
+use std::time::{Duration, Instant};
+
+#[cfg(target_os = "macos")]
 use crate::acp::bounded_command::{KEYCHAIN_PROBE_TIMEOUT, bounded_exit, bounded_success};
 
 /// A command for the real program; its arguments say which item and what to do with it. By its whole
@@ -46,9 +49,14 @@ pub(super) enum Lookup {
 /// Looks `service` up by its attributes; the secret is never asked for.
 #[cfg(target_os = "macos")]
 pub(super) fn look_up(service: &str) -> Lookup {
+    look_up_within(service, KEYCHAIN_PROBE_TIMEOUT)
+}
+
+#[cfg(target_os = "macos")]
+fn look_up_within(service: &str, limit: Duration) -> Lookup {
     let mut find = keychain_command();
     find.args([FIND_ITEM, "-s", service]);
-    match bounded_exit(find, KEYCHAIN_PROBE_TIMEOUT) {
+    match bounded_exit(find, limit) {
         Some((0, attributes)) if attributes.contains(service) => Lookup::Present,
         Some((ITEM_NOT_FOUND, _)) => Lookup::Absent,
         _ => Lookup::Unanswered,
@@ -68,22 +76,25 @@ pub(super) enum NotDeleted {
 }
 
 /// Deletes every item of `service` and answers `Ok` only once a lookup finds none. A missing item
-/// is looked for and never deleted, since that can raise a macOS approval dialog.
+/// is looked for and never deleted, since that can raise a macOS approval dialog. `limit` is for all of
+/// it together: a dialog the person is typing in stays until then.
 #[cfg(target_os = "macos")]
-pub(super) fn delete_items(service: &str) -> Result<(), NotDeleted> {
+pub(super) fn delete_items(service: &str, limit: Duration) -> Result<(), NotDeleted> {
+    let deadline = Instant::now() + limit;
+    let left = || deadline.saturating_duration_since(Instant::now());
     for _ in 0..MAX_ITEMS_PER_SERVICE {
-        match look_up(service) {
+        match look_up_within(service, left()) {
             Lookup::Absent => return Ok(()),
             Lookup::Unanswered => return Err(NotDeleted::Unanswered),
             Lookup::Present => {}
         }
         let mut delete = keychain_command();
         delete.args([DELETE_ITEM, "-s", service]);
-        if !bounded_success(delete, KEYCHAIN_PROBE_TIMEOUT) {
+        if !bounded_success(delete, left()) {
             return Err(NotDeleted::Refused);
         }
     }
-    match look_up(service) {
+    match look_up_within(service, left()) {
         Lookup::Absent => Ok(()),
         Lookup::Present => Err(NotDeleted::Refused),
         Lookup::Unanswered => Err(NotDeleted::Unanswered),

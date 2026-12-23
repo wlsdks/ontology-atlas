@@ -3,6 +3,7 @@
 //! a login shell (it would execute the user's whole config). npx adapters are pinned.
 
 pub(crate) mod bounded_command;
+pub(crate) mod clearing;
 pub(crate) mod detection;
 pub(crate) mod doctor;
 pub(crate) mod install;

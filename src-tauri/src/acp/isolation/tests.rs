@@ -435,6 +435,24 @@ fn the_doctor_learns_whether_the_app_item_exists() {
     );
 }
 
+/// A start copies the terminal's login. Were it to do so while Remove deletes, the sign-in would be
+/// back after Remove said it was gone.
+#[test]
+fn a_start_prepares_its_folder_only_once_the_sign_in_is_free() {
+    let base = crate::test_folder::TestFolder::new("start-waits");
+    let app_data = base.join("appdata");
+    let deleting = hold_login("claude-acp");
+    std::thread::scope(|scope| {
+        let start =
+            scope.spawn(|| prepare_runtime_isolation("claude-acp", &app_data, None, None, "/bin"));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let waited = !start.is_finished() && !app_data.exists();
+        drop(deleting);
+        assert!(waited, "the start went ahead during a deletion");
+        assert!(start.join().unwrap().is_ok());
+    });
+}
+
 /// The deletion of a dead item can raise a dialog nobody answers. The conversation starts without it.
 #[cfg(target_os = "macos")]
 #[test]

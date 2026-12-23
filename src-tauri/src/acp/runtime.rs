@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use crate::acp::clearing::{NotCleared, Users, Why, once_nothing_runs};
 use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
@@ -182,7 +183,13 @@ pub(crate) fn acp_install_node(
         let reporter = |stage: &'static str, received: Option<u64>, total: Option<u64>| {
             emit_install_progress(&app, &runtime_id, "node", stage, received, total, None);
         };
-        acp::install::node::ensure_managed_node(&app_data, &reporter).inspect_err(|_| {
+        acp::install::setup::commands::run_doctor_node_install(
+            &app,
+            &runtime_id,
+            &app_data,
+            &reporter,
+        )
+        .inspect_err(|_| {
             emit_install_progress(&app, &runtime_id, "node", "failed", None, None, None);
         })?;
         emit_install_progress(
@@ -424,16 +431,38 @@ fn repair_blocking(
     Ok(doctor::diagnose(&after.borrow()))
 }
 
-/// Returns the re-verified value, never a bare claim.
+/// Returns the re-verified value, never a bare claim. As Remove, refused while the agent works, and
+/// ends its idle conversations.
 #[tauri::command(async)]
 pub(crate) fn acp_reset_connection(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<Vec<doctor::AcpCheck>, String> {
+) -> Result<Vec<doctor::AcpCheck>, NotCleared> {
     crate::blocking::in_place(|| {
-        let ctx = doctor_context(&app, &runtime_id)?;
-        doctor::reset_connection(&ctx.borrow())?;
-        let after = doctor_context(&app, &runtime_id)?;
+        let failed = |detail| Why::Failed { detail };
+        let ctx = doctor_context(&app, &runtime_id).map_err(failed)?;
+        let chats_ended = match acp::isolation::isolation_for(&runtime_id) {
+            Some(spec) => {
+                let ((), chats_ended) = once_nothing_runs(
+                    Users::of(&app),
+                    &runtime_id,
+                    &spec.dir(&ctx.app_data_dir),
+                    || {
+                        doctor::reset_connection(
+                            &ctx.borrow(),
+                            acp::isolation::PASSWORD_DIALOG_TIME,
+                        )
+                    },
+                )?;
+                chats_ended
+            }
+            // Atlas made nothing for this agent, so nothing is deleted and nothing has to end.
+            None => false,
+        };
+        let after = doctor_context(&app, &runtime_id).map_err(|detail| NotCleared {
+            why: failed(detail),
+            chats_ended,
+        })?;
         Ok(doctor::diagnose(&after.borrow()))
     })
 }

@@ -20,6 +20,10 @@ impl Ending {
     pub(super) fn one(session_id: &str, key: ProcessKey) -> Self {
         Self(vec![(session_id.to_string(), key)])
     }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// How a window's page went away.

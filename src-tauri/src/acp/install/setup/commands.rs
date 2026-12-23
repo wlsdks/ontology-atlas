@@ -11,19 +11,19 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tauri::Manager;
 
-use super::remove::RemoveError;
+use super::remove::Removed;
 use super::run::{Effects, Progress, run_plan};
 use super::{Facts, Plan, StepKind, StepSize};
 use crate::acp;
+use crate::acp::clearing::{NotCleared, Users, Why, once_nothing_runs};
 use crate::acp::detection::command_lookup::FsProbe;
 use crate::acp::install::adapter::{self, AdapterFetches, CacheCheck, FetchPlan};
 use crate::acp::isolation::{ClaudeFolder, CurrentLogin};
-use crate::acp::session::BusyChat;
 use crate::acp::session::agent_process::read_bounded_line;
 use crate::child_process::process_key::ProcessKey;
 
@@ -47,9 +47,11 @@ pub(crate) struct PlanView {
     disk_bytes: Option<u64>,
     /// An Install for this runtime is in flight; a new press joins it.
     running: bool,
+    /// A browser sign-in for this runtime waits for the person.
+    signing_in: bool,
 }
 
-pub(crate) fn plan_view(plan: &Plan, running: bool) -> PlanView {
+fn plan_view(plan: &Plan, running: bool, signing_in: bool) -> PlanView {
     PlanView {
         runtime_id: plan.runtime_id.clone(),
         facts: plan.facts,
@@ -66,13 +68,33 @@ pub(crate) fn plan_view(plan: &Plan, running: bool) -> PlanView {
         download_bytes: plan.download_bytes(),
         disk_bytes: plan.disk_bytes(),
         running,
+        signing_in,
     }
 }
 
-/// One Install in flight per runtime: a second press, from another window too, waits on it.
+/// One Install in flight per runtime: a second press, from another window too, waits on it. None
+/// starts while a removal deletes what one would add.
 #[derive(Default)]
 pub(crate) struct SetupJobs {
-    jobs: Mutex<HashMap<String, Arc<SetupJob>>>,
+    state: Mutex<Jobs>,
+    removal_over: Condvar,
+}
+
+#[derive(Default)]
+struct Jobs {
+    running: HashMap<String, Arc<SetupJob>>,
+    removing: bool,
+}
+
+/// No Install runs or starts until this drops.
+#[must_use]
+pub(crate) struct NoInstall<'a>(&'a SetupJobs);
+
+impl Drop for NoInstall<'_> {
+    fn drop(&mut self) {
+        self.0.jobs().removing = false;
+        self.0.removal_over.notify_all();
+    }
 }
 
 #[derive(Default)]
@@ -107,42 +129,68 @@ impl SetupJob {
 }
 
 impl SetupJobs {
-    fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
-        self.jobs
-            .lock()
+    fn jobs(&self) -> MutexGuard<'_, Jobs> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn once_nothing_is_removed(&self) -> MutexGuard<'_, Jobs> {
+        self.removal_over
+            .wait_while(self.jobs(), |jobs| jobs.removing)
             .unwrap_or_else(PoisonError::into_inner)
-            .get(runtime_id)
-            .cloned()
+    }
+
+    /// Refuses with the runtime of an Install in flight: whichever it is, it may be adding the
+    /// Node.js a removal would take.
+    pub(crate) fn hold_for_removal(&self) -> Result<NoInstall<'_>, String> {
+        let mut jobs = self.once_nothing_is_removed();
+        if let Some(runtime_id) = jobs.running.keys().min() {
+            return Err(runtime_id.clone());
+        }
+        jobs.removing = true;
+        Ok(NoInstall(self))
+    }
+
+    fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
+        self.jobs().running.get(runtime_id).cloned()
     }
 
     /// Registers a new job, or hands back the one another press registered first.
     fn claim(&self, runtime_id: &str) -> (Arc<SetupJob>, bool) {
-        let mut jobs = self.jobs.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(job) = jobs.get(runtime_id) {
+        let mut jobs = self.once_nothing_is_removed();
+        if let Some(job) = jobs.running.get(runtime_id) {
             return (Arc::clone(job), false);
         }
         let job = Arc::new(SetupJob::default());
-        jobs.insert(runtime_id.to_string(), Arc::clone(&job));
+        jobs.running
+            .insert(runtime_id.to_string(), Arc::clone(&job));
         (job, true)
     }
 
-    fn finish(&self, runtime_id: &str, job: &Arc<SetupJob>, outcome: Result<(), String>) {
-        self.jobs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(runtime_id);
+    /// Runs `install` as this runtime's job, so Stop, quit and a removal know of it; a press while
+    /// another runs waits for that one's outcome.
+    pub(crate) fn run(
+        &self,
+        runtime_id: &str,
+        install: impl FnOnce(&Arc<SetupJob>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let (job, owner) = self.claim(runtime_id);
+        if !owner {
+            return job.wait();
+        }
+        let outcome = install(&job);
+        self.finish(runtime_id, &job, outcome.clone());
+        outcome
+    }
+
+    fn finish(&self, runtime_id: &str, job: &SetupJob, outcome: Result<(), String>) {
+        self.jobs().running.remove(runtime_id);
         *job.outcome.lock().unwrap_or_else(PoisonError::into_inner) = Some(outcome);
         job.finished.notify_all();
     }
 
     /// The app is exiting: every Install stops, and its run removes what it added.
     pub(crate) fn stop_all(&self) {
-        for job in self
-            .jobs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .values()
-        {
+        for job in self.jobs().running.values() {
             job.stop();
         }
     }
@@ -165,7 +213,8 @@ fn plan_for(app: &tauri::AppHandle, runtime_id: &str) -> Result<Plan, String> {
     )
 }
 
-/// The plan for this computer as it is now. Reads only.
+/// The plan for this computer as it is now. Copies and changes nothing itself; `claude` may refresh
+/// its own files when asked whether it is signed in.
 fn read_plan(
     runtime_id: &str,
     app_data: &Path,
@@ -209,7 +258,7 @@ fn with_real_probe<T>(ask: impl FnOnce(&FsProbe<'_>) -> T) -> T {
     ask(&probe)
 }
 
-/// Reads only: a screen that opens draws this, and leaves nothing on this computer.
+/// A screen that opens draws this; [`read_plan`] says what that leaves alone.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_plan(
     app: tauri::AppHandle,
@@ -219,7 +268,10 @@ pub(crate) fn acp_setup_plan(
         let running = app
             .try_state::<SetupJobs>()
             .is_some_and(|jobs| jobs.running(&runtime_id).is_some());
-        plan_for(&app, &runtime_id).map(|plan| plan_view(&plan, running))
+        let plan = plan_for(&app, &runtime_id)?;
+        let signing_in =
+            acp::isolation::sign_in_is_running(&agent_folder(&plan.app_data, &runtime_id));
+        Ok(plan_view(&plan, running, signing_in))
     })
 }
 
@@ -233,35 +285,39 @@ pub(crate) fn acp_setup_run(
 ) -> Result<(), String> {
     crate::blocking::in_place(|| {
         let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-        if let Some(job) = jobs.running(&runtime_id) {
-            return job.wait();
-        }
-        let plan = plan_for(&app, &runtime_id)?;
-        if plan.shown() != shown {
-            return Err("plan-changed".to_string());
-        }
-        let (job, owner) = jobs.claim(&runtime_id);
-        if !owner {
-            return job.wait();
-        }
-        let effects = AppEffects {
-            app: app.clone(),
-            job: Arc::clone(&job),
-            home: home_dir(),
-        };
-        let report = |progress: Progress| {
-            acp::runtime::emit_setup_progress(&app, &runtime_id, progress.stage, Some(&progress));
-        };
-        let outcome = run_plan(&plan, &effects, &job.stop, &report);
-        acp::runtime::emit_setup_progress(
-            &app,
-            &runtime_id,
-            if outcome.is_ok() { "done" } else { "failed" },
-            None,
-        );
-        jobs.finish(&runtime_id, &job, outcome.clone());
-        outcome
+        jobs.run(&runtime_id, |job| {
+            // Read inside the job: a removal that just ended changed what is here.
+            let plan = plan_for(&app, &runtime_id)?;
+            if plan.shown() != shown {
+                return Err("plan-changed".to_string());
+            }
+            let effects = AppEffects {
+                app: app.clone(),
+                job: Arc::clone(job),
+                home: home_dir(),
+            };
+            let report = |progress: Progress| {
+                acp::runtime::emit_setup_progress(
+                    &app,
+                    &runtime_id,
+                    progress.stage,
+                    Some(&progress),
+                );
+            };
+            let outcome = run_plan(&plan, &effects, &job.stop, &report);
+            acp::runtime::emit_setup_progress(
+                &app,
+                &runtime_id,
+                if outcome.is_ok() { "done" } else { "failed" },
+                None,
+            );
+            outcome
+        })
     })
+}
+
+fn agent_folder(app_data: &Path, runtime_id: &str) -> PathBuf {
+    app_data.join("agent-config").join(runtime_id)
 }
 
 /// Ends the Install in flight; its run then removes what it added.
@@ -275,24 +331,52 @@ pub(crate) fn acp_setup_stop(app: tauri::AppHandle, runtime_id: String) {
     }
 }
 
-/// Whether Atlas's own folder is signed in now. The card asks this after a sign-in press, where the
-/// terminal's login would answer for a sign-in that never finished.
+/// Where a browser sign-in for Atlas's own folder stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum SignInState {
+    SignedIn,
+    /// The attempt still waits for the person.
+    Waiting,
+    /// No attempt runs, and the folder is not signed in.
+    Ended,
+}
+
+/// The card asks this after a sign-in press, where the terminal's login would answer for a sign-in
+/// that never finished, and when it comes back while one waits.
 #[tauri::command(async)]
 pub(crate) fn acp_setup_signed_in(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<bool, String> {
+) -> Result<SignInState, String> {
     crate::blocking::in_place(|| {
         let app_data = app
             .path()
             .app_data_dir()
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        folder_signed_in(
+        sign_in_state(
             &runtime_id,
             &app_data,
             home_dir().as_deref(),
             std::env::var_os("PATH").as_deref(),
         )
+    })
+}
+
+fn sign_in_state(
+    runtime_id: &str,
+    app_data: &Path,
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+) -> Result<SignInState, String> {
+    // Before the folder: an attempt that finishes between the two reads as signed in, not as ended.
+    let waits = acp::isolation::sign_in_is_running(&agent_folder(app_data, runtime_id));
+    Ok(if folder_signed_in(runtime_id, app_data, home, path_env)? {
+        SignInState::SignedIn
+    } else if waits {
+        SignInState::Waiting
+    } else {
+        SignInState::Ended
     })
 }
 
@@ -329,10 +413,13 @@ fn folder_signed_in(
     })
 }
 
-/// Ends a sign-in still waiting on the browser, so "Open the sign-in page again" can start a new one.
-#[tauri::command]
-pub(crate) fn acp_setup_stop_sign_in() {
-    acp::isolation::stop_sign_in();
+/// Ends a sign-in still waiting on the browser: the person cancelled it, or opens the page again.
+#[tauri::command(async)]
+pub(crate) fn acp_setup_stop_sign_in() -> Result<(), String> {
+    crate::blocking::in_place(|| {
+        acp::isolation::stop_sign_in()
+            .map_err(|acp::isolation::StillRunning| "sign-in-still-running".to_string())
+    })
 }
 
 /// Deletes what Atlas installed and the app folder's sign-in, never a program the person
@@ -342,54 +429,33 @@ pub(crate) fn acp_setup_stop_sign_in() {
 pub(crate) fn acp_setup_remove(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<(), RemoveError> {
+) -> Result<Removed, NotCleared> {
     crate::blocking::in_place(|| {
-        if app
-            .try_state::<SetupJobs>()
-            .is_some_and(|jobs| jobs.running(&runtime_id).is_some())
-        {
-            return Err(RemoveError::Installing);
-        }
-        let failed = |detail: String| RemoveError::Failed { detail };
-        let app_data = app
-            .path()
-            .app_data_dir()
-            .map_err(|err| failed(format!("app-data-dir-unavailable:{err}")))?;
-        let sessions = app.state::<acp::session::AcpSessions>();
-        once_nothing_runs(&sessions, &runtime_id, || {
-            with_real_probe(|probe| {
-                super::remove::remove_setup(
-                    &runtime_id,
-                    home_dir().as_deref(),
-                    std::env::var_os("PATH").as_deref(),
-                    &app_data,
-                    probe,
-                )
-            })
+        let app_data = app.path().app_data_dir().map_err(|err| Why::Failed {
+            detail: format!("app-data-dir-unavailable:{err}"),
+        })?;
+        let (node_kept_for, chats_ended) = once_nothing_runs(
+            Users::of(&app),
+            &runtime_id,
+            &agent_folder(&app_data, &runtime_id),
+            || {
+                with_real_probe(|probe| {
+                    super::remove::remove_setup(
+                        &runtime_id,
+                        home_dir().as_deref(),
+                        std::env::var_os("PATH").as_deref(),
+                        &app_data,
+                        probe,
+                        acp::isolation::PASSWORD_DIALOG_TIME,
+                    )
+                })
+            },
+        )?;
+        Ok(Removed {
+            node_kept_for,
+            chats_ended,
         })
     })
-}
-
-/// Runs `delete` with no conversation and no sign-in of `runtime_id` alive, and none starting.
-fn once_nothing_runs(
-    sessions: &acp::session::AcpSessions,
-    runtime_id: &str,
-    delete: impl FnOnce() -> Result<(), RemoveError>,
-) -> Result<(), RemoveError> {
-    let mut hold = sessions
-        .hold_for_removal(runtime_id)
-        .map_err(|BusyChat { folder }| RemoveError::Busy {
-            folder: folder
-                .file_name()
-                .unwrap_or(folder.as_os_str())
-                .to_string_lossy()
-                .into_owned(),
-        })?;
-    hold.end_idle_chats().map_err(|err| RemoveError::Failed {
-        detail: format!("chat-still-running:{err}"),
-    })?;
-    acp::isolation::stop_sign_in();
-    delete()
 }
 
 /// Doctor's install of an agent program, run as Install runs its commands: with the time limit,
@@ -402,13 +468,22 @@ pub(crate) fn run_doctor_install(
     line: &dyn Fn(&str),
 ) -> Result<(), String> {
     let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
-    let (job, owner) = jobs.claim(runtime_id);
-    if !owner {
-        return job.wait();
-    }
-    let outcome = run_install_command(command, &job, &job.stop, COMMAND_DEADLINE, line);
-    jobs.finish(runtime_id, &job, outcome.clone());
-    outcome
+    jobs.run(runtime_id, |job| {
+        run_install_command(command, job, &job.stop, COMMAND_DEADLINE, line)
+    })
+}
+
+/// Doctor's install of Node.js, registered and stopped as [`run_doctor_install`] is.
+pub(crate) fn run_doctor_node_install(
+    app: &tauri::AppHandle,
+    runtime_id: &str,
+    app_data: &Path,
+    report: acp::install::node::NodeProgress<'_>,
+) -> Result<(), String> {
+    let jobs = app.try_state::<SetupJobs>().ok_or("unsupported")?;
+    jobs.run(runtime_id, |job| {
+        acp::install::node::ensure_managed_node(app_data, &job.stop, report).map(|_| ())
+    })
 }
 
 struct AppEffects {
@@ -670,8 +745,8 @@ mod tests {
         assert_eq!(claude.map(|claude| claude.state.as_str()), Some("ready"));
 
         assert_eq!(
-            folder_signed_in("claude-acp", &app_data, Some(&home), path_env),
-            Ok(false)
+            sign_in_state("claude-acp", &app_data, Some(&home), path_env),
+            Ok(SignInState::Ended)
         );
 
         assert!(!app_data.exists(), "a read left Atlas's folder behind");
@@ -684,49 +759,6 @@ mod tests {
             "a read changed the keychain: {:?}",
             keychain.calls()
         );
-    }
-
-    /// A chat that works keeps everything where it is, and the page can name its folder.
-    #[test]
-    fn a_working_chat_refuses_remove_before_the_first_deletion() {
-        let sessions = acp::session::AcpSessions::default();
-        let start = sessions.begin_start("claude-acp", PathBuf::from("/work/shop"));
-        let refused = once_nothing_runs(&sessions, "claude-acp", || {
-            panic!("something was deleted under a working chat")
-        });
-        assert_eq!(
-            serde_json::to_value(refused.unwrap_err()).unwrap(),
-            serde_json::json!({ "code": "busy", "folder": "shop" })
-        );
-        drop(start);
-        once_nothing_runs(&sessions, "claude-acp", || Ok(())).unwrap();
-    }
-
-    /// The browser may finish a sign-in at any moment, which would bring back what Remove deletes.
-    #[test]
-    fn remove_ends_a_waiting_sign_in_before_the_first_deletion() {
-        use acp::isolation::{TEST_ATTEMPTS, sign_in_is_running, sign_in_isolated};
-        let _one = TEST_ATTEMPTS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let base = crate::test_folder::TestFolder::new("remove-sign-in");
-        let (cli, folder) = (base.join("claude"), base.join("claude-acp"));
-        crate::test_program::write_stand_in(&cli, "exec /bin/sleep 30");
-        std::fs::create_dir_all(&folder).unwrap();
-        std::thread::scope(|scope| {
-            let attempt = scope.spawn(|| sign_in_isolated(&cli, &folder, "/bin"));
-            while !sign_in_is_running(&folder) {
-                assert!(!attempt.is_finished(), "the sign-in never waited");
-                std::thread::yield_now();
-            }
-            let sessions = acp::session::AcpSessions::default();
-            once_nothing_runs(&sessions, "claude-acp", || {
-                assert!(!sign_in_is_running(&folder), "deleted under a sign-in");
-                Ok(())
-            })
-            .unwrap();
-            assert!(attempt.join().unwrap().is_err());
-        });
     }
 
     #[test]
