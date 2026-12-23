@@ -3,9 +3,8 @@ import { Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { ListedAutomation } from '@/shared/lib/automations/automation-listing';
-import { addReadyMadeAutomation, AUTOMATION_ALREADY_THERE } from '@/shared/lib/automations/tauri-automations';
-import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
-import { Button, useToast } from '@/shared/ui';
+import { AUTOMATION_ALREADY_THERE } from '@/shared/lib/automations/tauri-automations';
+import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { automationSentence } from '../../model/organization/automation-sentence';
@@ -20,29 +19,30 @@ const isJudged = (automation: ListedAutomation): automation is Judged => automat
 type AddFailure = { name: string; already: boolean };
 
 /**
- * A folder with no automation yet: the ready-made one that fits an organization folder drawn large,
- * the others as small chains, each with its sentence and one button that adds its file to the folder.
+ * The ready-made automations, each with its sentence and one button that adds its file to the folder.
+ * In a folder with no automation yet (`first`) the one that fits an organization folder is drawn
+ * large and the others as small chains; beside the folder's own automations all are small.
  */
-export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
+export function ReadyMadeAutomations({ readyMade, first, disabled, onAdd }: {
   readyMade: ListedAutomation[];
-  rootPath: string | null;
-  onAdded: (path: string) => void;
+  first: boolean;
+  disabled: boolean;
+  /** Adds the file; rejects when it was not added. */
+  onAdd: (automation: ListedAutomation) => Promise<void>;
 }) {
   const t = useTranslations('automations.organization');
-  const toast = useToast();
-  const locale = useLocale();
   const [adding, setAdding] = useState<string | null>(null);
   const [failure, setFailure] = useState<AddFailure | null>(null);
-  const [fits, ...others] = readyMade.filter(isJudged);
+  const judged = readyMade.filter(isJudged);
+  const fits = first ? judged[0] : undefined;
+  const others = first ? judged.slice(1) : judged;
 
   const add = async (automation: Judged) => {
-    if (!rootPath || adding) return;
+    if (disabled || adding) return;
     setAdding(automation.name);
     setFailure(null);
     try {
-      await withinAppWriteWindow(rootPath, () => addReadyMadeAutomation(rootPath, automation.name, locale));
-      toast.show(t('added', { path: automation.path }), 'info');
-      onAdded(automation.path);
+      await onAdd(automation);
     } catch (error) {
       setFailure({ name: automation.name, already: String(error).startsWith(AUTOMATION_ALREADY_THERE) });
     } finally {
@@ -52,17 +52,17 @@ export function ReadyMadeAutomations({ readyMade, rootPath, onAdded }: {
   const addProps = (automation: Judged) => ({
     automation,
     busy: adding === automation.name,
-    disabled: !rootPath || (adding !== null && adding !== automation.name),
+    disabled: disabled || (adding !== null && adding !== automation.name),
     failure: failure?.name === automation.name ? failure : null,
     onAdd: () => void add(automation),
   });
 
   return (
     <div data-testid="organization-automations-ready-made" className="flex min-w-0 flex-col gap-10 pt-2">
-      <div className="flex min-w-0 flex-col gap-2">
+      {first ? <div className="flex min-w-0 flex-col gap-2">
         <h2 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('empty.title')}</h2>
         <p className="max-w-[var(--measure-stage-column)] break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('empty.lede')}</p>
-      </div>
+      </div> : null}
       {fits ? (
         <section aria-labelledby={`ready-made-${fits.name}`} data-testid="ready-made-fits" data-name={fits.name} className="flex min-w-0 flex-col gap-5">
           <h3 id={`ready-made-${fits.name}`} className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{fits.answer.automation.title}</h3>
