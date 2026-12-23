@@ -171,7 +171,10 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
   useEffect(() => agree("bar"), [known]);
   useEffect(() => agree("list"), [read]);
 
-  /** Set on the list itself. A list that goes from under the pointer sends no leave event, so its going counts as one. */
+  /**
+   * Set on the list itself. A list that goes from under the pointer sends no leave event. What waited goes
+   * with it, files and bar together: another folder may be on the screen by now, and the next read has it.
+   */
   const listRef = useCallback(
     (list: HTMLElement | null) => {
       if (!list) return undefined;
@@ -183,7 +186,8 @@ export function useRepositoryChanges(vaultPath: string, readBar: () => Promise<R
         list.removeEventListener("pointerenter", over);
         list.removeEventListener("pointermove", over);
         list.removeEventListener("pointerleave", leave);
-        leave();
+        isOver.current = false;
+        held.current = null;
       };
     },
     [leave],
