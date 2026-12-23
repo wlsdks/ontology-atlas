@@ -232,6 +232,6 @@ fn last_changes(
 fn unread(error: GitReadError) -> String {
     match error {
         GitReadError::Run(GitRunError::Spawn(cause)) => coded("git-not-runnable", cause),
-        error => coded("git-history-unread", error),
+        error => coded("git-command-failed", error),
     }
 }
