@@ -1,8 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { GrayAreaCandidate, GrayAreaSelection } from '@/features/gray-area';
+import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { parseHomeRouteState, type HomeRouteState } from '../route-state/url-state';
 import { useTopologyGrayArea } from './use-topology-gray-area';
 
@@ -10,7 +11,13 @@ const { translate } = vi.hoisted(() => ({ translate: (key: string) => key }));
 vi.mock('use-intl', async (importOriginal) => ({
   ...(await importOriginal<typeof import('use-intl')>()),
   useTranslations: () => translate,
+  useLocale: () => 'en',
 }));
+const review = vi.hoisted(() => ({ busy: false, marks: {}, confirm: vi.fn() }));
+vi.mock('@/features/vault-ontology', () => ({ useReviewMark: () => review }));
+afterEach(clearArrivalMemory);
+/** What the hook needs beside the choice on the map. */
+const rest = { nodes: [], vaultPath: '/fixture/vault', setRouteState: () => {}, onOpen: () => {}, onEdit: () => {}, run: null, onOpenChat: () => {} };
 
 function document(slug: string, frontmatter: VaultDoc['frontmatter']): VaultDoc {
   return { slug, path: `${slug}.md`, title: slug, frontmatter, tags: [], updatedAt: '2026-09-28', linksOut: [] };
@@ -25,13 +32,12 @@ type Inspector = ReactElement<{ selection: GrayAreaSelection; onFocus: (candidat
 function setup(initial: Context) {
   let nextRoute: HomeRouteState | null = null;
   const hook = renderHook(({ setId, members, route }: Context) => useTopologyGrayArea({
-    docs, nodes: [], selectedSlug: route?.selectedSlug ?? null, memberSlugs: members,
-    vaultPath: '/fixture/vault', locale: 'en', routeState: route ?? { ...parseHomeRouteState({}), constellationIntent: setId },
+    ...rest, docs, selectedSlug: route?.selectedSlug ?? null, memberSlugs: members, routeState: route ?? { ...parseHomeRouteState({}), constellationIntent: setId },
     setRouteState: updater => {
       const current = { ...parseHomeRouteState({}), constellationIntent: setId };
       nextRoute = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
     },
-    onOpen: () => {}, onPrepare: () => {},
+    onPrepare: () => {},
   }), { initialProps: initial });
   act(() => hook.result.current.action?.onOpen());
   expect(hook.result.current.open).toBe(true);
@@ -63,22 +69,21 @@ describe('Gray Area inspection scope lifetime', () => {
   });
 });
 
-it('offers no check until a concept or a concept set is chosen',()=>{
- const hook=renderHook(()=>useTopologyGrayArea({docs,nodes:[],selectedSlug:null,memberSlugs:null,
-   vaultPath:'/fixture/vault',locale:'en',routeState:parseHomeRouteState({}),
-   setRouteState:()=>{},onOpen:()=>{},onPrepare:()=>{}}));
- expect(hook.result.current.action).toBeUndefined();
- expect(hook.result.current.inspector).toBeNull();
+it('offers no check until a concept or a concept set is chosen', () => {
+  const hook = renderHook(() => useTopologyGrayArea({ ...rest, docs, selectedSlug: null, memberSlugs: null, routeState: parseHomeRouteState({}) }));
+  expect(hook.result.current.action).toBeUndefined();
+  expect(hook.result.current.inspector).toBeNull();
 });
 
-it('prepares an improvement without adding the investigation-only lead or automatically sending',()=>{
- const prepare=vi.fn();
- const hook=renderHook(()=>useTopologyGrayArea({docs,nodes:[],selectedSlug:'capabilities/a',memberSlugs:null,vaultPath:'/fixture/vault',locale:'en',routeState:parseHomeRouteState({}),setRouteState:()=>{},onOpen:()=>{},onPrepare:prepare}));
- act(()=>hook.result.current.action?.onOpen());
- const inspector=hook.result.current.inspector as ReactElement<{onPrepareImprovement:(text:string,candidate:GrayAreaCandidate,snapshot:unknown,sourceRoot:string)=>void}>;
- const snapshot={snapshotId:'current-evidence'};
- act(()=>inspector.props.onPrepareImprovement('Prepare the reviewable change.',{slug:'capabilities/a',relatedSlug:null} as GrayAreaCandidate,snapshot,'/fixture/source'));
- expect(prepare).toHaveBeenCalledOnce();expect(prepare.mock.calls[0][0]).toBe('Prepare the reviewable change.');
- expect(prepare.mock.calls[0][2]).toEqual({snapshot,projectUid:'project',sourceRoot:'/fixture/source'});
- expect(hook.result.current.open).toBe(false);
+const one = { ...rest, docs, selectedSlug: 'capabilities/a', memberSlugs: null, routeState: parseHomeRouteState({}) };
+
+it('puts an improvement in the conversation as it stands, and keeps the panel open', () => {
+  const prepare = vi.fn();
+  const hook = renderHook(() => useTopologyGrayArea({ ...one, onPrepare: prepare }));
+  act(() => hook.result.current.action?.onOpen());
+  const inspector = hook.result.current.inspector as ReactElement<{ onPrepareImprovement: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string) => void }>;
+  const snapshot = { snapshotId: 'current-evidence' };
+  act(() => inspector.props.onPrepareImprovement('Prepare the reviewable change.', { slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, snapshot, '/fixture/source'));
+  expect(prepare).toHaveBeenCalledExactlyOnceWith('Prepare the reviewable change.', 'draftContext', { snapshot, projectUid: 'project', sourceRoot: '/fixture/source' });
+  expect(hook.result.current.open).toBe(true);
 });

@@ -1,6 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefCallback } from 'react';
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
 
+/** The map's own controls in the corner the panel can grow down to. */
+const CORNER = '[data-map-corner="bottom-right"]';
+
+/** Keeps the panel under the map's toolbar, and hides the corner controls only while it covers them. */
 export function useInspectorClearance(): RefCallback<HTMLElement> {
   const panelRef = useRef<HTMLElement | null>(null);
   const [version, setVersion] = useState(0);
@@ -12,20 +16,29 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
     const panel = panelRef.current;
     if (!panel) return;
     const toolbar = document.querySelector<HTMLElement>('[data-popover-boundary="free-map"]');
-    if (!toolbar) return;
-    const frames = createFrameLoop(() => { position(); });
+    const corner = document.querySelector<HTMLElement>(CORNER);
     const position = () => {
-      const scale = Number(getComputedStyle(panel).zoom) || 1;
-      const inset = parseFloat(getComputedStyle(toolbar).rowGap) || 0;
-      const top = toolbar.getBoundingClientRect().bottom / scale + inset;
-      panel.style.top = `${top}px`;
-      panel.style.maxHeight = `calc(100dvh / ${scale} - ${top}px - var(--map-panel-bottom-reserve))`;
+      if (toolbar) {
+        const scale = Number(getComputedStyle(panel).zoom) || 1;
+        const inset = parseFloat(getComputedStyle(toolbar).rowGap) || 0;
+        const top = toolbar.getBoundingClientRect().bottom / scale + inset;
+        panel.style.top = `${top}px`;
+        panel.style.maxHeight = `calc(100dvh / ${scale} - ${top}px - var(--map-panel-bottom-reserve))`;
+      }
+      if (corner) {
+        const over = panel.getBoundingClientRect();
+        const under = corner.getBoundingClientRect();
+        const covered = over.bottom > under.top && over.left < under.right && over.right > under.left;
+        corner.style.visibility = covered ? 'hidden' : '';
+      }
     };
+    const frames = createFrameLoop(() => { position(); });
     const schedule = () => {
       frames.request();
     };
     const observer = new ResizeObserver(schedule);
-    observer.observe(toolbar);
+    observer.observe(panel);
+    if (toolbar) observer.observe(toolbar);
     window.addEventListener('resize', schedule);
     position();
     return () => {
@@ -34,6 +47,7 @@ export function useInspectorClearance(): RefCallback<HTMLElement> {
       frames.stop();
       panel.style.removeProperty('top');
       panel.style.removeProperty('max-height');
+      if (corner) corner.style.visibility = '';
     };
   }, [version]);
   return attach;

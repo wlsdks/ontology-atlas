@@ -5,6 +5,7 @@ import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyTurnCapture } from "../../model/agent/use-topology-turn-capture";
+import type { GrayAreaAsk } from "../../model/gray-area/use-gray-area-ask";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
 import type { useTopologyNavigationActions } from "../../model/use-topology-navigation-actions";
@@ -33,6 +34,9 @@ const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m
 interface TopologyAgentDockProps {
   /** What the Map's start screen hears of the turn that makes the first map. */
   firstMapReports: ReturnType<typeof useFirstMapRun>["reports"];
+  /** The question asked from the check of missing parts, and whether that check is open. */
+  grayAreaAsk?: GrayAreaAsk;
+  grayAreaOpen?: boolean;
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: import("@/features/acp-session/model/chat-suggestions/chat-suggestions").ChatSuggestion[];
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
@@ -96,7 +100,7 @@ interface TopologyAgentDockProps {
 }
 
 export function TopologyAgentDock({
-  firstMapReports, vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
+  firstMapReports, grayAreaAsk, grayAreaOpen = false, vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
@@ -157,6 +161,67 @@ export function TopologyAgentDock({
     if (!acpDockFrameOpen || acpChatOpen) return;
     if (!dockReflowRunning(dockFrameRef.current)) startAcpSession();
   }, [acpDockFrameOpen, acpChatOpen, startAcpSession]);
+
+  /*
+   * A question asked from the check of missing parts keeps one conversation under a key of its own: it
+   * answers in a seat nobody sees while the dock is closed, and moves to the dock when that opens.
+   */
+  const checkKey = acpRuntime && gitVaultPath && grayAreaAsk && investigationBasis?.vaultPath === gitVaultPath && investigationBasis.nonce === grayAreaAsk.nonce
+    ? `map-check:${gitVaultPath}:${investigationBasis.sourceRoot ?? ''}:${acpRuntime.id}`
+    : null;
+  /** Held through the dock's opening too, which stops the other conversations' session while its width moves. */
+  const checkGoesOn = checkKey !== null && (grayAreaOpen || grayAreaAsk?.run?.state === 'running');
+  /** The dock's surface still holds its conversation: open, closing, or behind the map with a turn running. */
+  const [surfaceHeld, setSurfaceHeld] = useState(acpDockFrameOpen);
+  if (acpDockFrameOpen && !surfaceHeld) setSurfaceHeld(true);
+  const dockHolds = surfaceHeld && (runtimeChatOpen || chatMounted);
+  const mapConversation = acpRuntime && gitVaultPath ? (
+    <AcpChatPanel
+    // A session is bound to one process, so changing the runtime rebuilds the panel.
+    key={checkKey ?? `${gitVaultPath}:${acpRuntime.id}:${investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot??'':''}`}
+    keepKey={checkKey ?? `map:${gitVaultPath}:${acpRuntime.id}`}
+    kept={checkKey !== null || !(investigationBasis?.vaultPath===gitVaultPath&&investigationBasis.sourceRoot)}
+    parksTurns={checkKey ? 'chosen' : undefined}
+    runtimeId={acpRuntime.id}
+    runtimeLabel={acpRuntime.label}
+    runtimes={acpRuntimes}
+    onRuntimeChange={chooseAcpRuntime}
+    directAnswerers={directAnswerers}
+    onChooseDirect={(provider) => chooseAnswerer(directAnswererValue(provider))}
+    vaultRoot={gitVaultPath}
+    askDoor={DESTINATION_ADDRESS.map}
+    mcpServers={acpMcpServers}
+    sessionEnabled={acpChatOpen || checkGoesOn}
+    resumeLatest
+    prefillRequest={vaultAgentPrefill ?? askPrefill}
+    openingRequest={agentOpeningRequest}
+    requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
+    draftStore={draftStore}
+    onOpeningRequestSent={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(false);}}
+    onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);grayAreaAsk?.refuse(nonce);}}
+    suggestions={dockSuggestions}
+    composerSubject={composerSubject}
+    onDraftPresenceChange={handleDraftPresence}
+    onSuggestionAction={handleChatSuggestionAction}
+    knownSlugs={chatKnownSlugs}
+    knownRelations={chatKnownRelations}
+    presentationIntent={routeState.askBusinessFlow ? 'business-flow' : null}
+    presentationRequest={routeState.askBusinessFlow ? businessFlowRequest : null}
+    onPresentationVisibilityChange={setAcpPresentationVisible}
+    onHoverSlug={handleChatHoverSlug}
+    onTurnActivityChange={handleAcpTurnActivityChange}
+    onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
+    {...(checkKey ? grayAreaAsk?.reports : firstMapReports)}
+    onMapIntent={handleAcpMapIntent}
+    onOntologyRelationPreviewChange={setAcpRelationPreview}
+    onWorkReceipt={handleAcpWorkReceipt}
+    captureTaskBaseline={captureTaskBaseline}
+    meaningTransitionContext={vault.handle ? { handle: vault.handle, fileHandles: vault.fileHandles, writable: vault.status === 'loaded' } : undefined}
+    // The workbench owns the one close button and the `h2` context label, so the
+    // panel repeats neither.
+    onTurnStarted={analysisCapture.onTurnStarted}
+    />
+  ) : null;
 
   return (<>
     <ErrorBoundary
@@ -225,7 +290,7 @@ export function TopologyAgentDock({
             motion="overlay"
             // Mount and open are separate so the exit animation runs. A running turn stays mounted
             // behind the closed dock; an idle panel unmounts on exit.
-            onExited={() => { if (acpTurnStartedAtRef.current === null) setChatMounted(false); }}
+            onExited={() => { if (acpTurnStartedAtRef.current === null) { setChatMounted(false); setSurfaceHeld(false); } }}
             data-agent-dock-surface="inset"
             data-toast-wall="right"
             style={{
@@ -286,55 +351,14 @@ export function TopologyAgentDock({
                   />
                 ) : acpRuntime && gitVaultPath ? <>
                   {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tGray('continuation.refused')}</p>:null}
-                  <AcpChatPanel
-                  // A session is bound to one process, so changing the runtime rebuilds the panel.
-                  key={`${gitVaultPath}:${acpRuntime.id}:${investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot??'':''}`}
-                  keepKey={`map:${gitVaultPath}:${acpRuntime.id}`}
-                  kept={!(investigationBasis?.vaultPath===gitVaultPath&&investigationBasis.sourceRoot)}
-                  runtimeId={acpRuntime.id}
-                  runtimeLabel={acpRuntime.label}
-                  runtimes={acpRuntimes}
-                  onRuntimeChange={chooseAcpRuntime}
-                  directAnswerers={directAnswerers}
-                  onChooseDirect={(provider) => chooseAnswerer(directAnswererValue(provider))}
-                  vaultRoot={gitVaultPath}
-                  askDoor={DESTINATION_ADDRESS.map}
-                  mcpServers={acpMcpServers}
-                  sessionEnabled={acpChatOpen}
-                  resumeLatest
-                  prefillRequest={vaultAgentPrefill ?? askPrefill}
-                  openingRequest={agentOpeningRequest}
-                  requestScopeKey={JSON.stringify([gitVaultPath, 'meaning'])}
-                  draftStore={draftStore}
-                  onOpeningRequestSent={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(false);}}
-                  onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);}}
-                  suggestions={dockSuggestions}
-                  composerSubject={composerSubject}
-                  onDraftPresenceChange={handleDraftPresence}
-                  onSuggestionAction={handleChatSuggestionAction}
-                  knownSlugs={chatKnownSlugs}
-                  knownRelations={chatKnownRelations}
-                  presentationIntent={routeState.askBusinessFlow ? 'business-flow' : null}
-                  presentationRequest={routeState.askBusinessFlow ? businessFlowRequest : null}
-                  onPresentationVisibilityChange={setAcpPresentationVisible}
-                  onHoverSlug={handleChatHoverSlug}
-                  onTurnActivityChange={handleAcpTurnActivityChange}
-                  onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
-                  {...firstMapReports}
-                  onMapIntent={handleAcpMapIntent}
-                  onOntologyRelationPreviewChange={setAcpRelationPreview}
-                  onWorkReceipt={handleAcpWorkReceipt}
-                  captureTaskBaseline={captureTaskBaseline}
-                  meaningTransitionContext={vault.handle ? { handle: vault.handle, fileHandles: vault.fileHandles, writable: vault.status === 'loaded' } : undefined}
-                  // The workbench owns the one close button and the `h2` context label, so the
-                  // panel repeats neither.
-                  onTurnStarted={analysisCapture.onTurnStarted}
-                /></> : undefined}
+                  {mapConversation}
+                </> : undefined}
               />
             </ErrorBoundary>
           </Surface>
         ) : null}
       </div>
     ) : null}
+    {checkGoesOn && !acpDockFrameOpen && !dockHolds ? <div hidden data-testid="map-check-conversation">{mapConversation}</div> : null}
   </>);
 }

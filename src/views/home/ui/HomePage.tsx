@@ -1,4 +1,5 @@
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
+import { useGrayAreaAsk } from "../model/gray-area/use-gray-area-ask";
 import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
 import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
 import { useFirstMapRun } from "../model/agent/use-first-map-run";
@@ -35,6 +36,9 @@ import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays"
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { docsVaultAddress } from "@/entities/docs-vault";
+import { askToWrite } from "@/widgets/docs-vault";
+import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
@@ -463,6 +467,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const mapAnalysis = useMapAnalysisChip(topologyVaultReadModel.vault, gitVaultPath);
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
+  const navigate = useNavigate({ from: "/$locale" });
+  const grayAreaAsk = useGrayAreaAsk();
   const grayArea = useTopologyGrayArea({
     docs: topologyVaultReadModel.vault.manifest?.docs ?? [],
     nodes: topologyVaultReadModel.ontologyInsight?.nodes ?? [],
@@ -471,16 +477,23 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     vaultPath: gitVaultPath,
     vaultHandle: topologyVaultReadModel.vault.handle,
     vaultLoaded: topologyVaultReadModel.vault.status === 'loaded',
-    locale: activeLocale, routeState, setRouteState,
+    memberSetName: topologyExplorationLenses.routedConstellation?.name ?? null,
+    routeState, setRouteState,
     onOpen: () => { closeVaultAgent(); setFullDetailSlug(null); },
     onChooseScope: () => setOntologySearchOpen(true),
     runtime: acpRuntimeController.acpRuntime,
     busy: Boolean(topologyAgentActivity.acpLiveWork),
-    onAnalyze: (text,snapshot,projectUid,investigation,sourceRoot,label) => {
-      if(!gitVaultPath)return;
-      acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,snapshot,projectUid,sourceRoot,label});
-      acpRuntimeController.setAgentOpeningRequest({text,nonce:Date.now(),scopeKey:JSON.stringify([gitVaultPath,'meaning']),investigation});
-      openCodingAgent();
+    run: grayAreaAsk.run,
+    onOpenChat: openCodingAgent,
+    onEdit: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
+    onAddRelation: (sourceId, targetId) => topologyAuthoring.openMeaningEditor({ sourceId, targetId }),
+    onClosed: grayAreaAsk.forget,
+    onAnalyze: ({ text, snapshot, projectUid, sourceRoot, guard, label, finding }) => {
+      if (!gitVaultPath) return;
+      const nonce = Date.now();
+      grayAreaAsk.begin(nonce, finding);
+      acpRuntimeController.setInvestigationBasis({ nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label });
+      acpRuntimeController.setAgentOpeningRequest({ text, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: guard });
     },
     onPrepare: agentChatUsesRuntime || directProvider ? (text,contextLabel,basis) => {
       if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:contextLabel});
@@ -744,6 +757,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       {grayArea.inspector}
       <TopologyAgentDock
         firstMapReports={firstMap.reports}
+        grayAreaAsk={grayAreaAsk}
+        grayAreaOpen={grayArea.open}
         vaultAgentPrefill={vaultAgentPrefill}
         chatSuggestions={chatSuggestions}
         routeState={routeState}

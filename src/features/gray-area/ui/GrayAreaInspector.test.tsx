@@ -1,206 +1,379 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import messages from '../../../../messages/en/grayArea.json';
-import enMessages from '../../../../messages/en.json';
-import korean from '../../../../messages/ko/grayArea.json';
-import { GrayAreaInspector } from './GrayAreaInspector';
+import type { AnalysisRun } from '@/entities/analysis-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import en from '../../../../messages/en/grayArea.json';
+import ko from '../../../../messages/ko/grayArea.json';
+import { buildGrayAreaCandidates } from '../model/candidates';
+import { forgetGrayArea } from '../model/check/forget';
+import { buildGrayAreaInvestigation } from '../model/investigation';
 import { parseInvestigationPacket } from '../model/investigation-record';
+import { GrayAreaInspector, type GrayAreaInspectorProps } from './GrayAreaInspector';
 
 const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
-vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
-beforeEach(() => { runtime.invoke.mockReset(); });
-afterEach(cleanup);
+vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+beforeEach(() => { runtime.invoke.mockReset(); Element.prototype.scrollIntoView = vi.fn(); });
 
-const selection = {projectSlug:'project',uids:['node'],label:'Node',key:'node'};
-const access = {code:'source-root-not-granted',sourcePath:'/fixture/source',bindingDigest:`sha256:${'a'.repeat(64)}`};
-const preview = {projectSlug:'project',sourcePath:access.sourcePath,sourceId:'source',bindingDigest:access.bindingDigest,maxFiles:2000};
-function inspector(locale = 'en', key = 'node') {
-  return <IntlProvider locale={locale} messages={{grayArea:locale === 'ko' ? korean : messages}}>
-    <GrayAreaInspector open vaultPath="/fixture/vault" selection={{...selection,key}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}}/>
-  </IntlProvider>;
+const digest = `sha256:${'a'.repeat(64)}`;
+const access = { code: 'source-root-not-granted', sourcePath: '/fixture/source', bindingDigest: digest };
+const preview = { projectSlug: 'project', sourcePath: access.sourcePath, sourceId: 'source', bindingDigest: digest, maxFiles: 2000 };
+const projectUid = '11111111-1111-4111-8111-111111111111';
+const uid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const selection = { projectSlug: 'project', projectUid, uids: [uid], names: ['Coupon'], label: 'Coupon', key: 'opening' };
+afterEach(() => { cleanup(); forgetGrayArea(selection); });
+
+const drift = { slug: 'elements/a', path: 'src/a.ts', documentChangedAt: '2026-11-13T00:00:00Z', documentCommit: 'd'.repeat(40), sourceChangedAt: '2026-12-22T00:00:00Z', sourceCommit: 'e'.repeat(40), subject: 'feat: lower case' };
+const snapshot: GrayAreaSnapshot = {
+  contract: 'grayAreaEvidence:v1', snapshotId: digest, measuredAt: '2026-12-23T00:00:00.000Z',
+  basis: { projectSlug: 'project', selectedUids: [uid], sourceId: 'source', sourceFingerprint: digest, graphDigest: digest, bodyDigest: digest, bindingDigest: digest },
+  nodes: [{ uid, slug: 'elements/a', title: 'Coupon', names: { display_ko: '쿠폰' }, kind: 'element', path: 'src/a.ts', definition: 'Cuts the spaces. Nothing else.', body: 'Cuts the spaces.', bodyDigest: digest }],
+  edges: [], imports: [], drift: [drift], recordedReads: [], witnesses: [],
+  coverage: { filesScanned: 1, maxFiles: 2000, importsAvailable: true, importsLimited: false, unresolvedImports: 0, unsupported: [], readsLimited: false, recordedReadsTotal: 0, limits: [] },
+};
+const change = { cut: false, parts: [{ within: 'export function redeem() {', lines: [{ added: false, text: '  trim();' }, { added: true, text: '  lower();' }] }] };
+
+const noReviews = {};
+
+/** The native side: what each command answers, over these defaults. */
+function native(answers: Record<string, () => unknown> = {}) {
+  const all: Record<string, () => unknown> = {
+    preview_gray_area_scope: () => preview,
+    read_gray_area_evidence: () => snapshot,
+    read_gray_area_change: () => change,
+    check_gray_area_evidence: () => true,
+    ...answers,
+  };
+  runtime.invoke.mockImplementation((command: string) => new Promise((resolve) => { resolve(all[command]?.()); }));
 }
-it.each(['en','ko'])('offers the actual bound path and native recovery in %s', async locale => {
-  runtime.invoke.mockRejectedValue(access);
-  render(inspector(locale));
-  const copy = locale === 'ko' ? korean : messages;
-  expect(await screen.findByRole('button', {name:copy.selectSourceFolder})).toBeVisible();
-  expect(screen.getByText(copy.sourceAccessHint.replace('{path}',access.sourcePath))).toBeVisible();
-  expect(runtime.invoke.mock.calls.every(([command])=>command === 'preview_gray_area_scope')).toBe(true);
-});
-it.each(['vault-root-not-granted','binding_invalid','binding_ambiguous','unsafe_path','unsupported_platform'])('keeps %s out of source recovery', async error => {
-  runtime.invoke.mockRejectedValue(error);
-  render(inspector());
-  await screen.findByTestId('gray-area-unavailable');
-  expect(screen.queryByRole('button',{name:messages.selectSourceFolder})).toBeNull();
-});
-it.each([null,'failure','mismatch'])('keeps %s refused without scanning', async result => {
-  runtime.invoke.mockImplementation((command:string,args?:{selectedSourcePath?:string})=> {
-    if(command==='pick_source_directory')return result==='failure'?Promise.reject('picker_failed'):Promise.resolve(result==='mismatch'?'/fixture/other':null);
-    return Promise.reject(args?.selectedSourcePath?'source_selection_mismatch':access);
-  });
-  render(inspector());
-  const button = await screen.findByRole('button',{name:messages.selectSourceFolder});
-  fireEvent.click(button);
-  await waitFor(()=>expect(runtime.invoke).toHaveBeenCalledWith('pick_source_directory',{dialogTitle:messages.sourcePickerTitle}));
-  await waitFor(()=>expect(button).not.toBeDisabled());
-  if(result)expect(screen.getByText(result==='failure'?messages.sourceSelectionFailed:messages.sourceSelectionMismatch)).toBeVisible();
-  expect(button).toHaveFocus();
-  expect(runtime.invoke.mock.calls.some(([command])=>command==='read_gray_area_evidence')).toBe(false);
-});
-it('pins recovery identity and waits for the separate inspection action', async()=> {
-  runtime.invoke.mockImplementation((command:string,args?:{selectedSourcePath?:string})=> {
-    if(command==='pick_source_directory')return Promise.resolve(access.sourcePath);
-    if(command==='read_gray_area_evidence')return new Promise(()=>{});
-    return args?.selectedSourcePath?Promise.resolve(preview):Promise.reject(access);
-  });
-  render(inspector());
-  fireEvent.click(await screen.findByRole('button',{name:messages.selectSourceFolder}));
-  const inspect=await screen.findByRole('button',{name:messages.inspectFolder});
-  expect(screen.getByTestId('gray-area-scope-preview')).toHaveFocus();
-  expect(runtime.invoke).toHaveBeenCalledWith('preview_gray_area_scope',{vaultPath:'/fixture/vault',projectSlug:'project',selectedSourcePath:access.sourcePath,expectedBindingDigest:access.bindingDigest});
-  expect(runtime.invoke.mock.calls.some(([command])=>command==='read_gray_area_evidence')).toBe(false);
-  fireEvent.click(inspect);
-  expect(runtime.invoke).toHaveBeenCalledWith('read_gray_area_evidence',expect.objectContaining({expectedBindingDigest:access.bindingDigest,selectedUids:['node']}));
-});
-it('discards a picker completion after the selected scope changes', async()=> {
-  let picked:(value:string)=>void=()=>{};
-  runtime.invoke.mockImplementation((command:string)=>command==='pick_source_directory'?new Promise(resolve=>{picked=resolve;}):Promise.reject(access));
-  const view=render(inspector());
-  fireEvent.click(await screen.findByRole('button',{name:messages.selectSourceFolder}));
-  view.rerender(inspector('en','other-node'));
-  await waitFor(()=>expect(screen.getByRole('button',{name:messages.selectSourceFolder})).not.toBeDisabled());
-  view.rerender(inspector('en','node'));
-  picked(access.sourcePath);
-  await waitFor(()=>expect(screen.getByRole('button',{name:messages.selectSourceFolder})).not.toBeDisabled());
-  expect(runtime.invoke.mock.calls.some(([command,args])=>command==='preview_gray_area_scope'&&args.selectedSourcePath)).toBe(false);
-});
-it.each(['binding_changed','binding_identity_changed','source_unavailable','unsafe_path'])('keeps a new %s refusal separate from picker recovery', async error=> {
-  runtime.invoke.mockImplementation((command:string,args?:{selectedSourcePath?:string})=> {
-    if(command==='pick_source_directory')return Promise.resolve(access.sourcePath);
-    return Promise.reject(args?.selectedSourcePath?error:access);
-  });
-  render(inspector());
-  fireEvent.click(await screen.findByRole('button',{name:messages.selectSourceFolder}));
-  await screen.findByTestId('gray-area-unavailable');
-  expect(screen.queryByRole('button',{name:messages.selectSourceFolder})).toBeNull();
-  expect(runtime.invoke.mock.calls.some(([command])=>command==='read_gray_area_evidence')).toBe(false);
-});
+const refuse = (reason: unknown) => () => Promise.reject(reason);
+const calls = (command: string) => runtime.invoke.mock.calls.filter(([name]) => name === command);
 
-it('without a local folder it says so and makes no source read', async () => {
-  render(<IntlProvider locale="en" messages={{grayArea:messages}}>
-    <GrayAreaInspector open vaultPath={null} selection={{projectSlug:'sample',uids:['sample'],label:'Sample',key:'sample'}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}}/>
-  </IntlProvider>);
-  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+function panel(props: Partial<GrayAreaInspectorProps> = {}, locale = 'en') {
+  const nothing = () => {};
+  return (
+    <IntlProvider locale={locale} timeZone="UTC" messages={{ grayArea: locale === 'ko' ? ko : en }}>
+      <GrayAreaInspector
+        open vaultPath="/fixture/vault" selection={selection} revision="1" reviews={noReviews} reviewing={false} history={null}
+        agent={{ label: 'Claude', busy: false, run: null, onOpenChat: nothing }} nameOf={(slug) => slug}
+        onClose={nothing} onFocus={nothing} onNarrowScope={nothing} onEdit={nothing} onStillRight={nothing}
+        {...props}
+      />
+    </IntlProvider>
+  );
+}
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+async function checked(props: Partial<GrayAreaInspectorProps> = {}) {
+  const view = render(panel(props));
+  fireEvent.click(await screen.findByRole('button', { name: en.check }));
+  return view;
+}
+async function openedPage(props: Partial<GrayAreaInspectorProps> = {}) {
+  const view = await checked(props);
+  fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
+  await screen.findByTestId('gray-area-changed-code');
+  return view;
+}
+
+it.each(['en', 'ko'])('offers the bound folder and its picker when the app may not read it, in %s', async (locale) => {
+  native({ preview_gray_area_scope: refuse(access) });
+  render(panel({}, locale));
+  const copy = locale === 'ko' ? ko : en;
+  expect(await screen.findByRole('button', { name: copy.selectSourceFolder })).toBeVisible();
+  expect(screen.getByText(copy.sourceAccessHint.replace('{path}', access.sourcePath))).toBeVisible();
+  expect(calls('read_gray_area_evidence')).toHaveLength(0);
+});
+it.each(['vault-root-not-granted', 'binding_invalid', 'binding_ambiguous', 'unsafe_path', 'unsupported_platform'])('offers no folder picker for %s', async (reason) => {
+  native({ preview_gray_area_scope: refuse(reason) });
+  render(panel());
+  await screen.findByTestId('gray-area-unavailable');
+  expect(screen.queryByRole('button', { name: en.selectSourceFolder })).toBeNull();
+});
+it.each([
+  ['nothing', () => null, null],
+  ['a folder that cannot be read', refuse('picker_failed'), en.sourceSelectionFailed],
+  ['another folder', () => '/fixture/other', en.sourceSelectionMismatch],
+])('reads no code after the picker gives %s, and gives its button the focus back', async (_, picked, said) => {
+  native({ preview_gray_area_scope: refuse(access) });
+  render(panel());
+  const button = await screen.findByRole('button', { name: en.selectSourceFolder });
+  native({ preview_gray_area_scope: refuse('source_selection_mismatch'), pick_source_directory: picked });
+  fireEvent.click(button);
+  await waitFor(() => expect(calls('pick_source_directory')).toHaveLength(1));
+  await waitFor(() => expect(button).not.toHaveAttribute('aria-busy'));
+  if (said) expect(screen.getByText(said)).toBeVisible();
+  expect(button).toHaveFocus();
+  expect(calls('read_gray_area_evidence')).toHaveLength(0);
+});
+it('keeps the check a separate press after the folder was picked', async () => {
+  native({ preview_gray_area_scope: refuse(access) });
+  render(panel());
+  const pick = await screen.findByRole('button', { name: en.selectSourceFolder });
+  native({ pick_source_directory: () => access.sourcePath });
+  fireEvent.click(pick);
+  const check = await screen.findByRole('button', { name: en.check });
+  expect(runtime.invoke).toHaveBeenCalledWith('preview_gray_area_scope', { vaultPath: '/fixture/vault', projectSlug: 'project', selectedSourcePath: access.sourcePath, expectedBindingDigest: digest });
+  expect(calls('read_gray_area_evidence')).toHaveLength(0);
+  fireEvent.click(check);
+  expect(runtime.invoke).toHaveBeenCalledWith('read_gray_area_evidence', expect.objectContaining({ expectedBindingDigest: digest, selectedUids: [uid] }));
+});
+it('drops what the picker gives once another check was opened', async () => {
+  let picked: (path: string) => void = () => {};
+  native({ preview_gray_area_scope: refuse(access), pick_source_directory: () => new Promise((resolve) => { picked = resolve; }) });
+  const view = render(panel());
+  fireEvent.click(await screen.findByRole('button', { name: en.selectSourceFolder }));
+  view.rerender(panel({ selection: { ...selection, key: 'another' } }));
+  await screen.findByRole('button', { name: en.selectSourceFolder });
+  await act(async () => picked(access.sourcePath));
+  expect(runtime.invoke.mock.calls.some(([command, args]) => command === 'preview_gray_area_scope' && args.selectedSourcePath)).toBe(false);
+});
+it('without a local folder it says so and reads nothing', () => {
+  render(panel({ vaultPath: null }));
   expect(screen.getByTestId('gray-area-local-folder-required')).toBeVisible();
   expect(runtime.invoke).not.toHaveBeenCalled();
 });
 
-const nodeUid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';const projectUid='11111111-1111-4111-8111-111111111111';
-const statement='src/a.ts has not been read.';
-const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:access.bindingDigest,measuredAt:'2026-10-04T00:00:00.000Z',
-  basis:{projectSlug:'project',selectedUids:[nodeUid],sourceId:'source',sourceFingerprint:access.bindingDigest,graphDigest:access.bindingDigest,bodyDigest:access.bindingDigest,bindingDigest:access.bindingDigest},
-  nodes:[{uid:nodeUid,slug:'elements/a',title:'A',kind:'element',path:'src/a.ts',body:'## Uncertainty\n- '+statement,bodyDigest:access.bindingDigest}],edges:[],imports:[],drift:[],
-  recordedReads:[{slug:'elements/a',kind:'unread-file',statement,paths:['src/a.ts'],ranges:[]}],witnesses:[],
-  coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:1,limits:[]}};
-it('keeps opening and local inspection separate from one deliberate analysis with an exact packet',async()=>{
- let release!: (value:boolean)=>void;
- runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve(preview):command==='read_gray_area_evidence'?Promise.resolve(snapshot):new Promise<boolean>(resolve=>{release=resolve;}));
- const analyze=vi.fn();
- render(<IntlProvider locale="en" messages={{grayArea:messages}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={{projectSlug:'project',projectUid,uids:[nodeUid],label:'A',key:'A'}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}} canAnalyze runtimeLabel="Measured agent" onAnalyze={analyze}/></IntlProvider>);
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- const action=await screen.findByRole('button',{name:messages.continuation.analyze});
- expect(screen.getByText(access.sourcePath)).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:messages.continuation.requestDetails}));
- const disclosed=screen.getByTestId('gray-area-exact-request').textContent;
- expect(analyze).not.toHaveBeenCalled();expect(screen.getByText(messages.continuation.transfer.replace('{runtime}','Measured agent'))).toBeVisible();
- act(()=>{action.dispatchEvent(new MouseEvent('click',{bubbles:true}));action.dispatchEvent(new MouseEvent('click',{bubbles:true}));});
- await waitFor(()=>expect(runtime.invoke.mock.calls.filter(([command])=>command==='check_gray_area_evidence')).toHaveLength(1));
- await act(async()=>{release(true);});
- expect(analyze).toHaveBeenCalledOnce();
- expect(analyze.mock.calls[0][0]).toBe(disclosed);
- const packet=parseInvestigationPacket(analyze.mock.calls[0][0]);
- expect(packet?.projectUid).toBe(projectUid);expect(packet?.candidate.slug).toBe('elements/a');
+it('puts the sentence beside the code that changed after it, and goes back to the row it came from', async () => {
+  native();
+  await checked();
+  const row = await screen.findByTestId('gray-area-changed-source');
+  expect(row).toHaveTextContent('Cuts the spaces.');
+  expect(row).not.toHaveTextContent('Nothing else.');
+  expect(row).toHaveTextContent('feat: lower case');
+  expect(calls('read_gray_area_change')).toHaveLength(0);
+  fireEvent.click(row);
+  const back = screen.getByRole('button', { name: en.back });
+  expect(back).toHaveFocus();
+  expect(screen.getByText('Cuts the spaces. Nothing else.')).toBeVisible();
+  const code = await screen.findByTestId('gray-area-changed-code');
+  expect(code).toHaveTextContent('export function redeem() {- trim();+ lower();');
+  fireEvent.click(back);
+  expect(screen.getByTestId('gray-area-changed-source')).toHaveFocus();
+  fireEvent.click(screen.getByTestId('gray-area-changed-source'));
+  await screen.findByTestId('gray-area-changed-code');
+  expect(calls('read_gray_area_change')).toHaveLength(1);
+});
+it('Escape goes from a page to the list, then closes', async () => {
+  native();
+  const onClose = vi.fn();
+  await openedPage({ onClose });
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onClose).toHaveBeenCalledOnce();
+});
+it('shows the code as it was read when its changed lines are withheld', async () => {
+  native({
+    read_gray_area_change: () => null,
+    read_gray_area_evidence: () => ({ ...snapshot, witnesses: [{ path: 'src/a.ts', status: 'read', text: 'lower();', actualRange: { startLine: 3, endLine: 9 } }] }),
+  });
+  await checked();
+  fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
+  expect(await screen.findByText(en.codeNone)).toBeVisible();
+  expect(screen.getByTestId('gray-area-source-excerpt')).toHaveTextContent('lower();');
 });
 
-it.each(['scope_limit','scope_invalid'])('offers a narrower scope after %s without retrying or model work',async error=>{
- runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve(preview):Promise.reject(error));
- const narrow=vi.fn();const analyze=vi.fn();
- render(<IntlProvider locale="en" messages={{grayArea:messages}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={selection} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}} onNarrowScope={narrow} onAnalyze={analyze}/></IntlProvider>);
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- await screen.findByTestId('gray-area-unavailable');
- fireEvent.click(screen.getByRole('button',{name:messages.continuation.chooseScopeAction}));
- expect(narrow).toHaveBeenCalledOnce();expect(analyze).not.toHaveBeenCalled();
- expect(runtime.invoke.mock.calls.filter(([command])=>command==='read_gray_area_evidence')).toHaveLength(1);
+it('Still right takes the row away once the mark is written, and its Undo brings it back', async () => {
+  let found = snapshot;
+  native({ read_gray_area_evidence: () => found });
+  const onStillRight = vi.fn();
+  const view = await openedPage({ onStillRight });
+  press(en.right);
+  await waitFor(() => expect(onStillRight).toHaveBeenCalledExactlyOnceWith('elements/a', 'Coupon'));
+  expect(screen.getByTestId('gray-area-finding')).toBeVisible();
+  found = { ...snapshot, snapshotId: 'after', drift: [] };
+  view.rerender(panel({ onStillRight, reviews: { 'elements/a': { after: 'mark' } }, revision: '2' }));
+  expect(screen.queryByTestId('gray-area-changed-source')).toBeNull();
+  expect(await screen.findByTestId('gray-area-nothing-found')).toBeVisible();
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(2));
+  expect(screen.queryByTestId('gray-area-stale')).toBeNull();
+  found = snapshot;
+  view.rerender(panel({ onStillRight, reviews: noReviews, revision: '3' }));
+  expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
+});
+it('puts a check that no longer describes the files in place of the answers, with the rows still readable', async () => {
+  let stands = true;
+  native({ check_gray_area_evidence: () => stands });
+  const onStillRight = vi.fn();
+  const onEdit = vi.fn();
+  const view = await openedPage({ onStillRight, onEdit });
+  stands = false;
+  press(en.right);
+  expect(await screen.findByTestId('gray-area-stale')).toHaveTextContent(en.stale);
+  expect(onStillRight).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: en.edit })).toBeNull();
+  expect(screen.getByText('Cuts the spaces. Nothing else.')).toBeVisible();
+  press(en.refresh);
+  expect(await screen.findByRole('button', { name: en.edit })).toBeVisible();
+  view.rerender(panel({ onStillRight, onEdit, revision: '2' }));
+  expect(await screen.findByTestId('gray-area-stale')).toBeVisible();
+});
+it('stands on the same page when the person comes back from the document', async () => {
+  native();
+  const view = await openedPage();
+  view.unmount();
+  render(panel());
+  expect(screen.getByTestId('gray-area-finding')).toHaveTextContent('Cuts the spaces.');
+  expect(screen.getByTestId('gray-area-changed-code')).toBeVisible();
+  expect(calls('read_gray_area_evidence')).toHaveLength(1);
+});
+it('hides a relation the code has until the person brings it back', async () => {
+  const other = { ...snapshot.nodes[0], uid: 'b', slug: 'elements/b', title: 'Message', names: undefined, path: 'src/b.ts' };
+  native({ read_gray_area_evidence: () => ({ ...snapshot, drift: [], nodes: [...snapshot.nodes, other], imports: [{ from: 'src/a.ts', to: 'src/b.ts', kind: 'static', sourceRole: 'production', importUsage: 'value' }] }) });
+  const onAddRelation = vi.fn();
+  await checked({ onAddRelation });
+  fireEvent.click(await screen.findByTestId('gray-area-missing-link'));
+  expect(screen.getByText('The code of Coupon uses the code of Message.')).toBeVisible();
+  press(en.addRel);
+  expect(onAddRelation).toHaveBeenCalledWith(expect.objectContaining({ slug: 'elements/a', relatedSlug: 'elements/b' }));
+  press(en.hide);
+  expect(screen.queryByTestId('gray-area-missing-link')).toBeNull();
+  press('Show 1 hidden suggestion');
+  expect(screen.getByTestId('gray-area-missing-link')).toBeVisible();
 });
 
-it('with no agent here offers the way to connect one, not an analysis nobody can run',async()=>{
- runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:snapshot));
- render(<IntlProvider locale="en" messages={{grayArea:messages,agentConnect:enMessages.agentConnect}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={{projectSlug:'project',projectUid,uids:[nodeUid],label:'A',key:'A'}} onClose={()=>{}} onFocus={()=>{}} onPrepare={()=>{}}/></IntlProvider>);
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- expect(await screen.findByRole('link',{name:enMessages.agentConnect.title})).toBeVisible();
- expect(screen.getByText(messages.continuation.agentUnavailable)).toBeVisible();
- expect(screen.queryByRole('button',{name:messages.continuation.analyze})).toBeNull();
+it('sends nothing before the press on Send, then exactly the text it shows, once', async () => {
+  let release: (stands: boolean) => void = () => {};
+  native({ check_gray_area_evidence: () => new Promise((resolve) => { release = resolve; }) });
+  const onAnalyze = vi.fn();
+  await openedPage({ onAnalyze });
+  press('Ask Claude');
+  expect(screen.getByText(en.askNote.replaceAll('{agent}', 'Claude'))).toBeVisible();
+  press(en.seePrompt);
+  const shown = screen.getByTestId('gray-area-exact-request').textContent!;
+  expect(shown).toContain('+   lower();');
+  expect(onAnalyze).not.toHaveBeenCalled();
+  const send = screen.getByRole('button', { name: en.send });
+  act(() => { send.click(); send.click(); });
+  await waitFor(() => expect(calls('check_gray_area_evidence')).toHaveLength(1));
+  await act(async () => release(true));
+  expect(onAnalyze).toHaveBeenCalledOnce();
+  expect(onAnalyze.mock.calls[0]![0]).toBe(shown);
+  expect(onAnalyze.mock.calls[0]![3]).toBe('/fixture/source');
+  expect(parseInvestigationPacket(shown)).toMatchObject({ projectUid, candidate: { slug: 'elements/a' } });
+});
+it('with no agent gives the prompt to copy and the way to connect one', async () => {
+  native();
+  await openedPage({ agent: { label: null, busy: false, run: null, onOpenChat: () => {} } });
+  press(en.askBtnNone);
+  expect(screen.getByRole('button', { name: en.copyPrompt })).toBeVisible();
+  expect(screen.getByRole('link', { name: en.connect })).toBeVisible();
+  expect(screen.queryByRole('button', { name: en.send })).toBeNull();
+});
+it('while the conversation works on something else, leads there instead of sending', async () => {
+  native();
+  const onOpenChat = vi.fn();
+  await openedPage({ agent: { label: 'Claude', busy: true, run: null, onOpenChat } });
+  press('Ask Claude');
+  expect(screen.getByText(en.continuation.busy)).toBeVisible();
+  expect(screen.queryByRole('button', { name: en.send })).toBeNull();
+  press(en.openChat);
+  expect(onOpenChat).toHaveBeenCalledOnce();
+});
+it('says what the agent is doing about this finding, and stops it', async () => {
+  native();
+  const onStop = vi.fn();
+  const finding = JSON.stringify(['changed-source', 'elements/a', null, null]);
+  const agent = (state: 'running' | 'refused', waiting = false) => ({
+    label: 'Claude', busy: false, onOpenChat: () => {},
+    run: { finding, state, startedAt: Date.now(), waiting, step: { act: 'Read', target: 'src/a.ts' }, onStop },
+  });
+  const view = await openedPage({ agent: agent('running') });
+  const block = screen.getByTestId('gray-area-run');
+  expect(block).toHaveTextContent('Claude is checking');
+  expect(block).toHaveTextContent('src/a.ts Read');
+  expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeDisabled();
+  fireEvent.click(within(block).getByRole('button', { name: en.stop }));
+  expect(onStop).toHaveBeenCalledOnce();
+  view.rerender(panel({ agent: agent('running', true) }));
+  expect(screen.getByText(en.runWaits)).toBeVisible();
+  view.rerender(panel({ agent: agent('refused') }));
+  expect(screen.getByText(en.continuation.refused)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Ask Claude' })).toBeEnabled();
 });
 
-const reads=()=>runtime.invoke.mock.calls.filter(([command])=>command==='read_gray_area_evidence').length;
-const broken=[{slug:'capabilities/broken',reason:'missing-uid'}];
+const asked = { ...snapshot, drift: [{ ...drift, change }] };
+function answerOf(over: Partial<AnalysisRun['origin']> = {}): AnalysisRun {
+  return {
+    schema: 'atlas-analysis/v1', recordType: 'run', id: '95f4ba81-41f7-483b-a617-2a4be815be32', createdAt: '2026-12-23T00:00:00.000Z', mode: 'meaning',
+    scope: { projectSlug: 'project', projectUid, targetSlugs: ['elements/a'], profileSlug: null },
+    request: { id: 'request', text: buildGrayAreaInvestigation(asked, buildGrayAreaCandidates(asked)[0]!, { projectUid, explicit: true }), parentRunId: null },
+    origin: { surface: 'map', runtimeId: 'claude-acp', sessionId: 'session', userEventId: 'request', answerEventId: 'answer', startedAt: '2026-12-23T00:00:00.000Z', stopReason: 'end_turn', outcome: 'completed', ...over },
+    basis: { graphHash: digest, sourceFingerprint: digest, profileHash: null, documents: [] }, evidence: [], observations: [], profileSnapshot: null, toolReads: [], sourceAccess: 'unproven', findings: [], qualification: { status: 'unverified', reasons: [] },
+    answer: 'The first sentence still holds.',
+  };
+}
+const history = (run: AnalysisRun) => ({ runs: [run], limited: false, unavailable: false });
 
-it('checks again at one press, and asks first only for a folder the person has not agreed to',async()=>{
- let source=access.sourcePath;let answer:()=>Promise<unknown>=()=>Promise.reject('source_unavailable');
- runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve({...preview,sourcePath:source}):answer());
- render(inspector());
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- fireEvent.click(await screen.findByRole('button',{name:messages.retry}));
- await waitFor(()=>expect(reads()).toBe(2));
- answer=()=>Promise.resolve(snapshot);
- fireEvent.click(await screen.findByRole('button',{name:messages.retry}));
- expect(await screen.findByText(messages.boundary)).toBeVisible();
- expect(reads()).toBe(3);
- source='/fixture/moved';answer=()=>Promise.resolve(false);
- fireEvent.click(screen.getByRole('button',{name:messages.copy}));
- fireEvent.click(await screen.findByRole('button',{name:messages.refresh}));
- expect(await screen.findByRole('button',{name:messages.inspectFolder})).toBeVisible();
- expect(screen.getByText('/fixture/moved')).toBeVisible();
- expect(reads()).toBe(3);
+it('shows the answer as nobody’s yet, and puts the request for a sentence in the conversation', async () => {
+  native();
+  const onPrepareImprovement = vi.fn();
+  await openedPage({ history: history(answerOf()), onPrepareImprovement });
+  const answer = screen.getByTestId('gray-area-answer');
+  expect(answer).toHaveTextContent('The first sentence still holds.');
+  expect(answer).toHaveTextContent(en.answerNote);
+  press(en.askFix);
+  await waitFor(() => expect(onPrepareImprovement).toHaveBeenCalledOnce());
+  expect(onPrepareImprovement.mock.calls[0]![0]).toContain('not write approval');
 });
-
-it('names a document the check left out beside its answer, with the way to open it',async()=>{
- runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:{...snapshot,leftOut:broken}));
- render(inspector());
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- const notice=await screen.findByTestId('gray-area-left-out');
- expect(notice).toHaveTextContent(messages.leftOut.title);
- expect(notice).toHaveTextContent(`capabilities/broken.md${messages.leftOut.missing}`);
- expect(screen.getByRole('link',{name:'Open capabilities/broken.md'}).getAttribute('href')).toContain('capabilities');
- expect(screen.getByTestId('gray-area-recorded-gap')).toBeVisible();
-});
-
 it.each([
- [{code:'scope_invalid',leftOut:broken},messages.leftOut.blocked],
- ['reader_refused',messages.failure.ontology],
- ['vault_limit',messages.failure.tooLarge],
- ['changed_during_read',messages.failure.changed],
-])('says what stopped the check, not that the code is unreadable: %o',async(error,sentence)=>{
- runtime.invoke.mockImplementation((command:string)=>command==='preview_gray_area_scope'?Promise.resolve(preview):Promise.reject(error));
- render(inspector());
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- const said=await screen.findByTestId('gray-area-unavailable');
- expect(said).toHaveTextContent(sentence);
- expect(said).not.toHaveTextContent(messages.failure.code);
+  ['a stopped answer', answerOf({ outcome: 'cancelled' }), 'current', en.continuation.partial],
+  ['an answer about files that changed since', { ...answerOf(), basis: { ...answerOf().basis, sourceFingerprint: 'older' } }, 'unknown', en.answerNote],
+])('keeps %s readable and builds no request on it', async (_, run, status, said) => {
+  native();
+  await openedPage({ history: history(run), onPrepareImprovement: () => {} });
+  const answer = screen.getByTestId('gray-area-answer');
+  expect(answer).toHaveAttribute('data-status', status);
+  expect(answer).toHaveTextContent(said);
+  expect(screen.queryByRole('button', { name: en.askFix })).toBeNull();
 });
 
-it('offers a draft for the chat only while somebody there could answer',async()=>{
- runtime.invoke.mockImplementation((command:string)=>Promise.resolve(command==='preview_gray_area_scope'?preview:snapshot));
- const panel=(onPrepare?:()=>void)=><IntlProvider locale="en" messages={{grayArea:messages,agentConnect:enMessages.agentConnect}}><GrayAreaInspector open vaultPath="/fixture/vault" selection={selection} onClose={()=>{}} onFocus={()=>{}} onPrepare={onPrepare}/></IntlProvider>;
- const view=render(panel());
- fireEvent.click(await screen.findByRole('button',{name:messages.inspectFolder}));
- expect(await screen.findByRole('button',{name:messages.copy})).toBeVisible();
- expect(screen.queryByRole('button',{name:messages.prepare})).toBeNull();
- expect(screen.queryByText(messages.draftOnly)).toBeNull();
- view.rerender(panel(()=>{}));
- expect(screen.getByRole('button',{name:messages.prepare})).toBeVisible();
+it('checks again at one press, and shows a folder the person has not agreed to first', async () => {
+  let source = access.sourcePath;
+  let answer: () => unknown = refuse('source_unavailable');
+  native({ preview_gray_area_scope: () => ({ ...preview, sourcePath: source }), read_gray_area_evidence: () => answer() });
+  await checked();
+  fireEvent.click(await screen.findByRole('button', { name: en.retry }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(2));
+  answer = () => ({ ...snapshot, drift: [] });
+  fireEvent.click(await screen.findByRole('button', { name: en.retry }));
+  fireEvent.click(await screen.findByRole('button', { name: en.again }));
+  await waitFor(() => expect(calls('read_gray_area_evidence')).toHaveLength(4));
+  source = '/fixture/moved';
+  fireEvent.click(await screen.findByRole('button', { name: en.again }));
+  expect(await screen.findByRole('button', { name: en.check })).toBeVisible();
+  expect(screen.getByTestId('gray-area-scope-preview')).toHaveTextContent('/fixture/moved');
+  expect(calls('read_gray_area_evidence')).toHaveLength(4);
+});
+it.each(['scope_limit', 'scope_invalid'])('offers a narrower choice after %s', async (reason) => {
+  native({ read_gray_area_evidence: refuse(reason) });
+  const onNarrowScope = vi.fn();
+  await checked({ onNarrowScope });
+  fireEvent.click(await screen.findByRole('button', { name: en.continuation.chooseScopeAction }));
+  expect(onNarrowScope).toHaveBeenCalledOnce();
+  expect(calls('read_gray_area_evidence')).toHaveLength(1);
+});
+const broken = [{ slug: 'capabilities/broken', reason: 'missing-uid' as const }];
+it('names a document the check left out under its findings, with the way to open it', async () => {
+  native({ read_gray_area_evidence: () => ({ ...snapshot, leftOut: broken }) });
+  await checked();
+  const notice = await screen.findByTestId('gray-area-left-out');
+  expect(notice).toHaveTextContent(`1 document was not comparedcapabilities/broken.md${en.leftWhy.missing}`);
+  expect(within(notice).getByRole('link', { name: `${en.openDoc}: capabilities/broken.md` }).getAttribute('href')).toContain('capabilities');
+  expect(screen.getByTestId('gray-area-changed-source')).toBeVisible();
+});
+it.each([
+  [{ code: 'scope_invalid', leftOut: broken }, en.leftBlocked],
+  ['reader_refused', en.failure.ontology],
+  ['vault_limit', en.failure.tooLarge],
+  ['changed_during_read', en.failure.changed],
+])('says what stopped the check, not that the code is unreadable: %o', async (reason, sentence) => {
+  native({ read_gray_area_evidence: refuse(reason) });
+  await checked();
+  const said = await screen.findByTestId('gray-area-unavailable');
+  expect(said).toHaveTextContent(sentence);
+  expect(said).not.toHaveTextContent(en.failure.code);
 });

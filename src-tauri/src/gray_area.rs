@@ -375,6 +375,7 @@ pub fn read_gray_area_change(
     crate::blocking::in_place(|| {
         let vault = crate::canonical_root(&vault_path)?;
         let binding = resolve_binding(&vault, &project_slug)?;
+        verify_identity(&binding)?;
         Ok(read_change(&vault_path, &binding.root, &drift))
     })
 }

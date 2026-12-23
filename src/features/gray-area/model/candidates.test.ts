@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
-import { buildGrayAreaCandidates, grayAreaCandidatePage, formatRecordedPath } from './candidates';
+import { buildGrayAreaCandidates, dependentsOf, findingKey, joinedTo } from './candidates';
 
 function snapshot(): GrayAreaSnapshot {
   return {
@@ -29,7 +29,7 @@ describe('bounded gray-area candidates', () => {
     s.edges = [...unrelated, ...s.edges];
     s.drift = Array.from({ length: 1000 }, () => ({ ...s.drift[0] }));
     expect(buildGrayAreaCandidates(s).find(r => r.kind === 'changed-source')).toMatchObject({
-      slug: 'elements/b', relatedSlug: 'capabilities/a', path: ['capabilities/a', 'elements/b'],
+      slug: 'elements/b', relatedSlug: null, path: ['capabilities/a', 'elements/b'],
     });
     expect(relationReads).toBeLessThan(s.edges.length * 8);
   });
@@ -41,9 +41,10 @@ describe('bounded gray-area candidates', () => {
     expect(c?.path).toEqual(['capabilities/a']);
     expect(s.edges).toHaveLength(1);
   });
-  it('surfaces source change only with a real recorded dependent and a selected dependency path', () => {
+  it('lists changed code of every document in the scope, though nothing depends on it', () => {
     const s = snapshot(); expect(buildGrayAreaCandidates(s).find(r => r.kind === 'changed-source')?.path).toEqual(['capabilities/a', 'elements/b']);
-    s.edges = []; expect(buildGrayAreaCandidates(s).some(r => r.kind === 'changed-source')).toBe(false);
+    s.edges = []; s.drift[0].slug = 'capabilities/a';
+    expect(buildGrayAreaCandidates(s).find(r => r.kind === 'changed-source')?.path).toEqual(['capabilities/a']);
   });
   it('keeps authored uncertainty explicitly unverified instead of asserting an active defect', () => {
     expect(buildGrayAreaCandidates(snapshot()).find(r => r.kind === 'recorded-gap')).toMatchObject({ currency: 'recorded-unverified', statement: 'src/b.ts was not read.' });
@@ -72,11 +73,9 @@ describe('bounded gray-area candidates', () => {
     const s = snapshot(); const first = buildGrayAreaCandidates(s)[0]?.id;
     s.snapshotId = 'sha256:body-changed'; expect(buildGrayAreaCandidates(s)[0]?.id).not.toBe(first);
   });
-  it('keeps unrelated components out and returns at most three explainable candidates', () => {
+  it('keeps unrelated components out', () => {
     const s = snapshot(); s.basis.selectedUids = ['c'];
     expect(buildGrayAreaCandidates(s).some(r => r.kind === 'recorded-gap' || r.kind === 'changed-source')).toBe(false);
-    expect(grayAreaCandidatePage(snapshot()).candidates.length).toBeLessThanOrEqual(3);
-    expect(formatRecordedPath(snapshot(),['elements/b','capabilities/a'],s=>s)).toBe('elements/b ← capabilities/a');
   });
   it('uses selected group containment as scope, without inventing an impact edge', () => {
     const s=snapshot();s.nodes.push({uid:'domain',slug:'domains/x',kind:'domain',title:'X',body:'X',bodyDigest:'x'});
@@ -84,13 +83,29 @@ describe('bounded gray-area candidates', () => {
     const candidate=buildGrayAreaCandidates(s).find(r=>r.kind==='missing-link');expect(candidate?.slug).toBe('capabilities/a');expect(candidate?.path).toEqual(['capabilities/a']);
   });
 
-  it('folding the first three exposes the fourth instead of hiding it forever',()=>{
-    const s=snapshot();s.nodes[0].body='## Uncertainty\n- src/a.ts was not verified.';
-    s.recordedReads.push({slug:'capabilities/a',kind:'unverified-claim',statement:'src/a.ts was not verified.',paths:['src/a.ts'],ranges:[]});
-    const first=grayAreaCandidatePage(s);expect(first.total).toBe(4);expect(first.omitted).toBe(1);
-    const folded=new Set(first.candidates.map(c=>c.id));const next=grayAreaCandidatePage(s,folded);
-    expect(next.total).toBe(1);expect(next.candidates).toHaveLength(1);expect(next.omitted).toBe(0);
-    s.snapshotId='new-current-body';expect(grayAreaCandidatePage(s,folded).total).toBe(4);
+  it('lists every finding: the chosen concepts first, their newest code change before the older ones', () => {
+    const s = snapshot();
+    const extra = ['d', 'e', 'f', 'g'];
+    for (const name of extra) {
+      s.nodes.push({ uid: name, slug: `capabilities/${name}`, title: name, kind: 'capability', path: `src/${name}.ts`, body: name, bodyDigest: name });
+      s.drift.push({ slug: `capabilities/${name}`, path: `src/${name}.ts`, documentChangedAt: '2026-09-01', sourceChangedAt: `2026-09-1${extra.indexOf(name)}` });
+    }
+    s.basis.selectedUids = ['a', ...extra];
+    const rows = buildGrayAreaCandidates(s);
+    expect(rows.map(r => `${r.kind} ${r.slug}`)).toEqual([
+      'changed-source capabilities/g', 'changed-source capabilities/f', 'changed-source capabilities/e', 'changed-source capabilities/d',
+      'missing-link capabilities/a', 'changed-source elements/b', 'recorded-gap elements/b',
+    ]);
+    expect(rows.map(joinedTo)).toEqual([null, null, null, null, null, 'capabilities/a', 'capabilities/a']);
   });
-
+  it('names one finding the same way in the next check, whose ids differ', () => {
+    const s = snapshot(); const first = buildGrayAreaCandidates(s).map(findingKey);
+    s.snapshotId = 'sha256:next'; s.drift[0].sourceChangedAt = '2026-09-21';
+    expect(buildGrayAreaCandidates(s).map(findingKey)).toEqual(first);
+  });
+  it('gives each concept that depends on one once, those that say why first', () => {
+    const s = snapshot();
+    s.edges.push({ from: 'elements/c', to: 'elements/b', via: 'dependencies', rationale: 'C reads B.' }, { from: 'elements/c', to: 'elements/b', via: 'depends_on' });
+    expect(dependentsOf(s, 'elements/b')).toEqual([{ slug: 'elements/c', reason: 'C reads B.' }, { slug: 'capabilities/a', reason: null }]);
+  });
 });

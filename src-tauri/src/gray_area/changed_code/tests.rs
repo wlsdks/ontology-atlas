@@ -110,6 +110,40 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
     );
 }
 
+/// One repository holds both, so the diff starts from the document's own commit.
+#[test]
+fn a_document_beside_its_code_is_compared_from_its_own_commit() {
+    let root = TestFolder::new("beside");
+    let code = repo(&root, "shop");
+    commit(
+        &code,
+        "2026-11-10T00:00:00+09:00",
+        "src/coupon.ts",
+        COUPON,
+        "feat: redeem",
+    );
+    commit(
+        &code,
+        "2026-11-13T00:00:00+09:00",
+        "ontology/coupon.md",
+        DOCUMENT,
+        "docs: coupon",
+    );
+    commit(
+        &code,
+        "2026-12-22T00:00:00+09:00",
+        "src/coupon.ts",
+        LOWER,
+        "feat: lower case",
+    );
+    let vault = code.join("ontology");
+    let at = vault.to_str().unwrap();
+    let rows = read_drift(at, &code, &[document(&vault)]);
+    assert_eq!(rows.len(), 1);
+    let change = read_change(at, &code, &rows[0]).unwrap();
+    assert_eq!(change["parts"][0]["lines"].as_array().unwrap().len(), 2);
+}
+
 #[test]
 fn a_changed_line_stands_under_the_line_that_opens_it_and_a_closed_one_opens_nothing() {
     let file = "fn first() {\n    a();\n    b();\n    c();\n    d();\n}\n\n    loose();\n";

@@ -183,7 +183,8 @@ export function TopologyCommandChrome({
   const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
     armMapLayoutMorph();
     writeMapView("flat");
-    setActiveConstellation({ id, memberSlugs });
+    const name = conceptSetStore.constellations.find((set) => set.folder.id === id)?.folder.name ?? null;
+    setActiveConstellation({ id, name, memberSlugs });
     setSelectedEdge(null);
     setSelectedRelationActive(false);
     setRouteState((current) => ({

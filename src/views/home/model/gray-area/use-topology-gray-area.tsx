@@ -1,130 +1,214 @@
 import { resolveNodeDocument, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { GrayAreaInspector, latestScopedInvestigation, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaSelection } from '@/features/gray-area';
-import { focusMapCanvasWhenReady } from '@/shared/lib/map-canvas/focus-map-canvas';
-import { oneLine } from '@/shared/lib/agent-request/data-block';
-import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
-import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { checkGrayAreaEvidence, type GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { findingKey, forgetGrayArea, GrayAreaInspector, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaRun, type GrayAreaSelection } from '@/features/gray-area';
 import type { InvestigationSendGuard } from '@/features/acp-session';
-import { useTranslations } from 'use-intl';
+import { useReviewMark } from '@/features/vault-ontology';
+import { oneLine } from '@/shared/lib/agent-request/data-block';
+import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { focusMapCanvasWhenReady } from '@/shared/lib/map-canvas/focus-map-canvas';
+import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { checkGrayAreaEvidence, type GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { useLocale, useTranslations } from 'use-intl';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { selectTopologyPathRouteState, type HomeRouteState } from '../route-state/url-state';
 import { applyMapView } from '../route-state/use-map-view-sync';
+
+interface Basis { snapshot: GrayAreaSnapshot; projectUid: string; sourceRoot: string }
 
 interface Options {
   docs: VaultDoc[];
   nodes: KnowledgeGraphNode[];
   selectedSlug: string | null;
   memberSlugs: ReadonlySet<string> | null;
+  /** The saved set on the map, when there is one. */
+  memberSetName?: string | null;
   vaultPath: string | null;
-  vaultHandle?:FileSystemDirectoryHandle|null;
+  vaultHandle?: FileSystemDirectoryHandle | null;
   vaultLoaded?: boolean;
-  locale: string;
   routeState: HomeRouteState;
-  setRouteState: (updater: Partial<HomeRouteState> | ((current:HomeRouteState)=>HomeRouteState))=>void;
-  onOpen:()=>void;
+  setRouteState: (updater: Partial<HomeRouteState> | ((current: HomeRouteState) => HomeRouteState)) => void;
+  onOpen: () => void;
+  onChooseScope?: () => void;
+  onEdit: (slug: string) => void;
+  /** Opens the relation editor on the two concepts, by the map's own ids. */
+  onAddRelation?: (fromId: string, toId: string) => void;
+  runtime?: { id: string; label: string } | null;
+  /** The conversation works on something, or waits for the person. */
+  busy?: boolean;
+  run: GrayAreaRun | null;
+  onOpenChat: () => void;
+  onAnalyze?: (ask: Basis & { text: string; guard: InvestigationSendGuard; label: string; finding: string }) => void;
   /** Absent while nobody in the chat could answer. */
-  onPrepare?:(packet:string,contextLabel:string,basis?:{snapshot:GrayAreaSnapshot;projectUid:string;sourceRoot:string})=>void;
-  onChooseScope?:()=>void;
-  runtime?:{id:string;label:string}|null;
-  busy?:boolean;
-  onAnalyze?:(text:string,snapshot:GrayAreaSnapshot,projectUid:string,guard:InvestigationSendGuard,sourceRoot:string,label:string)=>void;
+  onPrepare?: (text: string, contextLabel: string, basis: Basis | undefined) => void;
+  onClosed?: () => void;
 }
-function routeKey(route:HomeRouteState){return JSON.stringify([route.selectedSlug,route.pathSourceSlug,route.pathTargetSlug]);}
-export function useTopologyGrayArea({docs,nodes,selectedSlug,memberSlugs,vaultPath,vaultHandle,vaultLoaded=true,locale,routeState,setRouteState,onOpen,onPrepare,onChooseScope,runtime,busy,onAnalyze}:Options){
-  const t=useTranslations('grayArea');
-  const idBySlug=useMemo(()=>new Map(nodes.flatMap(n=>{const slug=resolveNodeDocument(n).ownSlug;return slug?[[slug,n.id] as const]:[];})),[nodes]);
-  const memberIdentities=useMemo(()=>{
-    if(!memberSlugs)return null;
-    const identities=new Map<string,string>();
-    for(const doc of docs){
-      if(typeof doc.frontmatter.uid!=='string')continue;
-      identities.set(doc.slug,doc.frontmatter.uid);
-      const id=idBySlug.get(doc.slug);if(id)identities.set(id,doc.frontmatter.uid);
+
+const routeKey = (route: HomeRouteState) => JSON.stringify([route.selectedSlug, route.pathSourceSlug, route.pathTargetSlug]);
+
+/** The check of what the ontology misses, for the concepts chosen on the map. */
+export function useTopologyGrayArea({
+  docs, nodes, selectedSlug, memberSlugs, memberSetName = null, vaultPath, vaultHandle, vaultLoaded = true, routeState, setRouteState,
+  onOpen, onChooseScope, onEdit, onAddRelation, runtime, busy = false, run, onOpenChat, onAnalyze, onPrepare, onClosed,
+}: Options) {
+  const t = useTranslations('grayArea');
+  const locale = useLocale();
+  const review = useReviewMark();
+  const nameOf = useCallback((slug: string) => {
+    const doc = docs.find((item) => item.slug === slug);
+    return doc ? resolveLocaleDisplayName(doc.frontmatter, locale, doc.title) : slug;
+  }, [docs, locale]);
+  const idBySlug = useMemo(() => new Map(nodes.flatMap((node) => {
+    const slug = resolveNodeDocument(node).ownSlug;
+    return slug ? [[slug, node.id] as const] : [];
+  })), [nodes]);
+  const memberIdentities = useMemo(() => {
+    if (!memberSlugs) return null;
+    const identities = new Map<string, string>();
+    for (const doc of docs) {
+      if (typeof doc.frontmatter.uid !== 'string') continue;
+      identities.set(doc.slug, doc.frontmatter.uid);
+      const id = idBySlug.get(doc.slug);
+      if (id) identities.set(id, doc.frontmatter.uid);
     }
-    return [...new Set([...memberSlugs].map(slug=>identities.get(slug)??`unresolved:${slug}`))].sort();
-  },[docs,idBySlug,memberSlugs]);
-  const scopeKey=JSON.stringify([routeState.constellationIntent,memberIdentities]);
-  const manifestKey=docs.map(d=>`${d.slug}:${d.mtime??d.updatedAt}`).join('|');
-  const selected=useMemo(()=>{
-    const slugs=memberSlugs?.size?memberSlugs:new Set(selectedSlug?[selectedSlug]:[]);
-    const projects=docs.filter(d=>d.frontmatter.kind==='project');
-    const matches=docs.filter(d=>(slugs.has(d.slug)||slugs.has(idBySlug.get(d.slug)??''))&&typeof d.frontmatter.uid==='string');
-    if(!matches.length)return null;
-    const domains=new Set(matches.map(d=>d.frontmatter.kind==='domain'?d.slug:d.frontmatter.domain).filter((s):s is string=>typeof s==='string'));
-    const eligible=projects.filter(p=>matches.some(d=>d.slug===p.slug)||[...(Array.isArray(p.frontmatter.domains)?p.frontmatter.domains:[])].some(d=>domains.has(String(d))));
-    const project=eligible.length===1?eligible[0]:projects.length===1?projects[0]:null;
-    if(!project)return null;
-    const uids=matches.map(d=>String(d.frontmatter.uid)).sort();
-    const label=matches.length===1?String(matches[0].frontmatter[`display_${locale}`]??matches[0].title):t('selectionCount',{count:matches.length});
-    return {projectSlug:project.slug,projectUid:typeof project.frontmatter.uid==='string'?project.frontmatter.uid:undefined,uids,label,key:JSON.stringify([vaultPath,project.slug,uids])} satisfies GrayAreaSelection;
-  },[docs,idBySlug,memberSlugs,selectedSlug,vaultPath,locale,t]);
-  const [active,setActive]=useState<GrayAreaSelection|null>(null);
-  const [open,setOpen]=useState(false);
-  const trigger=useRef<HTMLElement|null>(null);
-  const inspectionEpoch=useRef(0);
-  const currentVault=useLatestRef(vaultPath);
-  const expectedFocus=useRef<string|null>(null);
-  const priorRoute=useRef(routeKey(routeState));
-  const priorVault=useRef(vaultPath);
-  const priorScope=useRef(scopeKey);
-  useLayoutEffect(()=>{
-    const next=routeKey(routeState);
-    if(priorVault.current!==vaultPath || priorScope.current!==scopeKey || (priorRoute.current!==next&&expectedFocus.current!==next)){inspectionEpoch.current+=1;setOpen(false);}
-    priorVault.current=vaultPath;priorScope.current=scopeKey;priorRoute.current=next;expectedFocus.current=null;
-  },[routeState,vaultPath,scopeKey]);
-  const close=useCallback(()=>{inspectionEpoch.current+=1;setOpen(false);},[]);
-  const launch=useCallback(()=>{
-    if(!selected)return;
-    trigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-    inspectionEpoch.current+=1;
-    setActive({...selected,key:JSON.stringify([selected.key,inspectionEpoch.current])});setOpen(true);onOpen();
-  },[selected,onOpen]);
-  const focus=useCallback((candidate:GrayAreaCandidate)=>{
+    return [...new Set([...memberSlugs].map((slug) => identities.get(slug) ?? `unresolved:${slug}`))].sort();
+  }, [docs, idBySlug, memberSlugs]);
+  const scopeKey = JSON.stringify([routeState.constellationIntent, memberIdentities]);
+  const revision = docs.map((doc) => `${doc.slug}:${doc.mtime ?? doc.updatedAt}`).join('|');
+  const selected = useMemo((): Omit<GrayAreaSelection, 'key'> | null => {
+    const slugs = memberSlugs?.size ? memberSlugs : new Set(selectedSlug ? [selectedSlug] : []);
+    const projects = docs.filter((doc) => doc.frontmatter.kind === 'project');
+    const matches = docs.filter((doc) => (slugs.has(doc.slug) || slugs.has(idBySlug.get(doc.slug) ?? '')) && typeof doc.frontmatter.uid === 'string');
+    if (!matches.length) return null;
+    const domains = new Set(matches.map((doc) => (doc.frontmatter.kind === 'domain' ? doc.slug : doc.frontmatter.domain)).filter((slug): slug is string => typeof slug === 'string'));
+    const eligible = projects.filter((project) => matches.some((doc) => doc.slug === project.slug)
+      || (Array.isArray(project.frontmatter.domains) ? project.frontmatter.domains : []).some((slug) => domains.has(String(slug))));
+    const project = eligible.length === 1 ? eligible[0] : projects.length === 1 ? projects[0] : null;
+    if (!project) return null;
+    const names = matches.map((doc) => nameOf(doc.slug));
+    return {
+      projectSlug: project.slug,
+      projectUid: typeof project.frontmatter.uid === 'string' ? project.frontmatter.uid : undefined,
+      uids: matches.map((doc) => String(doc.frontmatter.uid)).sort(),
+      names,
+      label: memberSlugs?.size && memberSetName ? memberSetName : names.length === 1 ? names[0]! : null,
+    };
+  }, [docs, idBySlug, memberSetName, memberSlugs, nameOf, selectedSlug]);
+
+  // An open panel is still open when the person comes back from the document it sent them to.
+  const [kept, setKept] = useArrivalMemory<GrayAreaSelection | null>(vaultPath ? `gray-area-open:${vaultPath}` : null, null);
+  const [active, setActive] = useState<GrayAreaSelection | null>(kept);
+  const [open, setOpen] = useState(kept !== null);
+  if (kept && kept.key !== active?.key) {
+    setActive(kept);
+    setOpen(true);
+  }
+  const trigger = useRef<HTMLElement | null>(null);
+  const inspectionEpoch = useRef(0);
+  const currentVault = useLatestRef(vaultPath);
+  const expectedFocus = useRef<string | null>(null);
+  const activeNow = useLatestRef(active);
+  const close = useCallback(() => {
+    inspectionEpoch.current += 1;
+    const closing = activeNow.current;
+    if (closing) forgetGrayArea(closing);
+    setKept(null);
+    setOpen(false);
+    onClosed?.();
+  }, [activeNow, onClosed, setKept]);
+  const prior = useRef<{ vault: string | null; scope: string; route: string } | null>(null);
+  useLayoutEffect(() => {
+    // Until the folder is read, what the map shows is still arriving: no choice of the person's.
+    if (!vaultLoaded || docs.length === 0) return;
+    const next = { vault: vaultPath, scope: scopeKey, route: routeKey(routeState) };
+    const before = prior.current;
+    prior.current = next;
+    const asked = expectedFocus.current;
+    expectedFocus.current = null;
+    if (!before) return;
+    if (before.vault !== next.vault || before.scope !== next.scope || (before.route !== next.route && asked !== next.route)) close();
+  }, [close, docs.length, routeState, scopeKey, vaultLoaded, vaultPath]);
+  const launch = useCallback(() => {
+    if (!selected) return;
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    inspectionEpoch.current += 1;
+    const opening = { ...selected, key: crypto.randomUUID() };
+    setActive(opening);
+    setKept(opening);
+    setOpen(true);
+    onOpen();
+  }, [onOpen, selected, setKept]);
+  const focus = useCallback((candidate: GrayAreaCandidate) => {
     armMapLayoutMorph();
     applyMapView(null);
-    setRouteState(current=>{
-      const path=candidate.kind==='missing-link'&&candidate.relatedSlug?[candidate.slug,candidate.relatedSlug]:candidate.path;
-      const flat={...current,mapView:null};
-      const next=path.length>1?selectTopologyPathRouteState(flat,{sourceSlug:idBySlug.get(path[0])??path[0],targetSlug:idBySlug.get(path.at(-1)!)??path.at(-1)!}):{...flat,selectedSlug:idBySlug.get(path[0]??candidate.slug)??candidate.slug,analysisMode:'overview' as const,pathSourceSlug:null,pathTargetSlug:null};
-      expectedFocus.current=routeKey(next);return next;
+    const idOf = (slug: string) => idBySlug.get(slug) ?? slug;
+    setRouteState((current) => {
+      const path = candidate.kind === 'missing-link' && candidate.relatedSlug ? [candidate.slug, candidate.relatedSlug] : candidate.path;
+      const flat = { ...current, mapView: null };
+      const next = path.length > 1
+        ? selectTopologyPathRouteState(flat, { sourceSlug: idOf(path[0]!), targetSlug: idOf(path.at(-1)!) })
+        : { ...flat, selectedSlug: idOf(path[0] ?? candidate.slug), analysisMode: 'overview' as const, pathSourceSlug: null, pathTargetSlug: null };
+      expectedFocus.current = routeKey(next);
+      return next;
     });
-  },[idBySlug,setRouteState]);
-  const selection=useMemo(()=>active?{...active,key:JSON.stringify([active.key,manifestKey])}:null,[active,manifestKey]);
-  const history=useInvestigationHistory(vaultLoaded?vaultHandle:null);
-  const previous=selected?.projectUid&&history?latestScopedInvestigation(history.runs,{projectUid:selected.projectUid,projectSlug:selected.projectSlug,uids:selected.uids}):null;
+  }, [idBySlug, setRouteState]);
+  const history = useInvestigationHistory(vaultLoaded ? vaultHandle : null);
+
+  const subjectOf = (candidate: GrayAreaCandidate) => [candidate.slug, candidate.relatedSlug].filter((slug): slug is string => Boolean(slug)).map(nameOf).join(' · ');
+  const basisOf = (snapshot: GrayAreaSnapshot, sourceRoot: string): Basis | undefined =>
+    active?.projectUid ? { snapshot, projectUid: active.projectUid, sourceRoot } : undefined;
+  const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string) => {
+    if (!vaultPath || busy) return;
+    const epoch = inspectionEpoch.current;
+    const stands = () => inspectionEpoch.current === epoch && currentVault.current === vaultPath;
+    const guard: InvestigationSendGuard = {
+      runtimeId: runtime.id,
+      revalidate: async () => stands() && await checkGrayAreaEvidence(vaultPath, snapshot) && stands(),
+    };
+    onAnalyze({ text, snapshot, projectUid: active.projectUid!, sourceRoot, guard, label: subjectOf(candidate), finding: findingKey(candidate) });
+  } : undefined;
+
   return {
     open,
-    action:selected?{label:t('entry'),onOpen:launch}:undefined,
-    inspector:selection?<GrayAreaInspector open={open} vaultPath={vaultPath} vaultHandle={vaultHandle} selection={selection} onClose={close} onFocus={focus} onNarrowScope={()=>{close();onChooseScope?.();}}
-    runtimeLabel={runtime?.label} canAnalyze={Boolean(runtime&&onAnalyze&&!busy)} busyConversation={busy}
-    previousResultAt={previous?.createdAt}
-    onAnalyze={runtime&&onAnalyze&&selection.projectUid?(text,candidate,snapshot,sourceRoot)=>{
-      if(!vaultPath||busy)return;
-      const epoch=inspectionEpoch.current;
-      const guard:InvestigationSendGuard={runtimeId:runtime.id,revalidate:async()=>{
-        if(inspectionEpoch.current!==epoch||currentVault.current!==vaultPath)return false;
-        const fresh=await checkGrayAreaEvidence(vaultPath,snapshot);
-        return fresh&&inspectionEpoch.current===epoch&&currentVault.current===vaultPath;
-      }};
-      const label=[candidate.slug,candidate.relatedSlug].filter(Boolean).map(slug=>{
-        const doc=docs.find(item=>item.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
-      }).join(' · ');
-      setOpen(false);onAnalyze(text,snapshot,selection.projectUid!,guard,sourceRoot,label);
-    }:undefined} onPrepare={onPrepare?(packet,candidate,snapshot,sourceRoot)=>{
-      const subject=[candidate.slug,candidate.relatedSlug].filter((slug):slug is string=>Boolean(slug)).map(slug=>{
-        const doc=docs.find(d=>d.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
-      }).join(' · ');
-      const question=t(candidate.kind==='missing-link'?'readImport':candidate.kind==='changed-source'?'readDrift':'readGap');
-      const basis=snapshot&&sourceRoot&&selection.projectUid?{snapshot,projectUid:selection.projectUid,sourceRoot}:undefined;
-      setOpen(false);onPrepare(`${t('draftLead',{subject:oneLine(subject),question})}\n\nScope:\n\n${packet}`,t('draftContext',{subject}),basis);
-    }:undefined} onPrepareImprovement={onPrepare?(request,candidate,snapshot,sourceRoot)=>{
-      if(!selection.projectUid||!sourceRoot)return;
-      const subject=[candidate.slug,candidate.relatedSlug].filter(Boolean).map(slug=>{
-        const doc=docs.find(item=>item.slug===slug);return String(doc?.frontmatter[`display_${locale}`]??doc?.title??slug);
-      }).join(' · ');
-      setOpen(false);onPrepare(request,t('draftContext',{subject}),{snapshot,projectUid:selection.projectUid,sourceRoot});
-    }:undefined} onExited={()=>{if(trigger.current?.isConnected)trigger.current.focus();else {const entry=document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');if(entry)entry.focus();else focusMapCanvasWhenReady();}}}/>:null,
+    action: selected ? { label: t('entry'), onOpen: launch } : undefined,
+    inspector: active ? (
+      <GrayAreaInspector
+        open={open} vaultPath={vaultPath} selection={active} revision={revision}
+        reviews={review.marks} reviewing={review.busy} history={history}
+        agent={{ label: runtime?.label ?? null, busy: busy && run?.state !== 'running', run, onOpenChat }}
+        nameOf={nameOf}
+        onClose={close}
+        onFocus={focus}
+        onNarrowScope={() => { close(); onChooseScope?.(); }}
+        onEdit={onEdit}
+        onStillRight={(slug, name) => {
+          const doc = docs.find((item) => item.slug === slug);
+          if (doc) void review.confirm(doc, { waited: doc.frontmatter.review_state === 'needs_review', name });
+        }}
+        onAddRelation={onAddRelation ? ({ slug, relatedSlug }) => {
+          const from = idBySlug.get(slug);
+          const to = relatedSlug ? idBySlug.get(relatedSlug) : undefined;
+          if (!from || !to) return;
+          close();
+          onAddRelation(from, to);
+        } : undefined}
+        onAnalyze={ask}
+        onPrepare={onPrepare ? (packet, candidate, snapshot, sourceRoot) => {
+          const subject = subjectOf(candidate);
+          const question = t(candidate.kind === 'missing-link' ? 'readImport' : candidate.kind === 'changed-source' ? 'readDrift' : 'readGap');
+          onPrepare(`${t('draftLead', { subject: oneLine(subject), question })}\n\nScope:\n\n${packet}`, t('draftContext', { subject }), basisOf(snapshot, sourceRoot));
+        } : undefined}
+        onPrepareImprovement={onPrepare ? (request, candidate, snapshot, sourceRoot) => {
+          const basis = basisOf(snapshot, sourceRoot);
+          if (basis) onPrepare(request, t('draftContext', { subject: subjectOf(candidate) }), basis);
+        } : undefined}
+        onExited={() => {
+          const entry = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');
+          if (entry) entry.focus();
+          else focusMapCanvasWhenReady();
+        }}
+      />
+    ) : null,
   };
 }

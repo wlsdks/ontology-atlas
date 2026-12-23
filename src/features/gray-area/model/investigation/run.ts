@@ -1,0 +1,22 @@
+/** A question asked from the panel, while the agent works on it. */
+export interface GrayAreaRun {
+  /** The finding it asks about, as `findingKey` names it. */
+  finding: string;
+  /** `refused`: the conversation would not start it, so nothing was sent. */
+  state: 'running' | 'refused' | 'stopped';
+  startedAt: number;
+  /** It asked for a permission and stands until the person answers in the conversation. */
+  waiting: boolean;
+  /** The last thing the agent said it was doing. */
+  step: { act: string; target: string | null } | null;
+  onStop: (() => void) | null;
+}
+
+export interface GrayAreaAgent {
+  /** Null while no agent could answer. */
+  label: string | null;
+  /** The conversation is working on something else, or waits for the person. */
+  busy: boolean;
+  run: GrayAreaRun | null;
+  onOpenChat: () => void;
+}
