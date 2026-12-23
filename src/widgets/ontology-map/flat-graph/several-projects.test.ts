@@ -273,26 +273,37 @@ describe("a project's name and lines beside its domains", () => {
   });
 });
 
-describe("the names of a crowded folder of several projects", () => {
-  const thirty = folderOf(Object.fromEntries(Array.from({ length: 30 }, (_, k) => [`pack${k}`, [3, 3, 3]])));
-  const layout = layOutFlatGraph(thirty, TOKENS.layout, null, frameOf(thirty));
+/** What a folder names at each zoom of the camera, in a window its overview fills. */
+function crowdOf(model: DialModel) {
+  const layout = layOutFlatGraph(model, TOKENS.layout, null, frameOf(model));
   const P = TOKENS.paint;
   const floor = Math.min(1300 / (layout.extent.maxX - layout.extent.minX), 800 / (layout.extent.maxY - layout.extent.minY));
-  const kindOf = (id: string) => (thirty.domainById.has(id) ? "domain" : thirty.capabilityById.has(id) ? "capability" : "project");
+  const kindOf = (id: string) => (model.domainById.has(id) ? "domain" : model.capabilityById.has(id) ? "capability" : "project");
   const radiusAt = (scale: number) => {
-    const growth = drawnGrowth(thirty, layout, P, scale / floor, scale);
-    return (id: string) => (kindOf(id) === "capability" ? capabilityDiscRadiusPx(layout, thirty.domainOf.get(id)!, 0, P, scale, growth) : graphDiscRadiusPx(kindOf(id), 0, P, growth));
+    const growth = drawnGrowth(model, layout, P, scale / floor, scale);
+    return (id: string) => (kindOf(id) === "capability" ? capabilityDiscRadiusPx(layout, model.domainOf.get(id)!, 0, P, scale, growth) : graphDiscRadiusPx(kindOf(id), 0, P, growth));
   };
   const namesAt = (scale: number, focus: string | null = null) => {
     const step = stepScale(zoomStep(scale, P.zoomStepsPerOctave), P.zoomStepsPerOctave);
-    const attention = cachedGraphAttention(thirty, focus, false);
+    const attention = cachedGraphAttention(model, focus, false);
     return admittedNames({
-      model: thirty, layout, tokens: P, labels: LABELS, measureText: measure, fontFamily: FACE, scale, growth: drawnGrowth(thirty, layout, P, step / floor, step), elementLabel: () => null, staleByDomain: null,
+      model, layout, tokens: P, labels: LABELS, measureText: measure, fontFamily: FACE, scale, growth: drawnGrowth(model, layout, P, step / floor, step), elementLabel: () => null, staleByDomain: null,
       lit: attention.lit, focusId: attention.focusId, selected: false, named: attention.named, reach: attention.reach, lines: attention.lines, attentionKey: attention.key,
-      discRadius: radiusAt(step), elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
+      discRadius: radiusAt(step), sizesAt: (at: number) => ({ growth: drawnGrowth(model, layout, P, at / floor, at), discRadius: radiusAt(at) }), elementSpacingPx: 0, hubCaption: null, zoomFloorScale: floor,
     });
   };
   const scales = Array.from({ length: 20 }, (_, k) => floor * 2 ** (k / P.zoomStepsPerOctave));
+  return { layout, P, floor, kindOf, radiusAt, namesAt, scales };
+}
+
+/** The names shown at one zoom step and not at a closer one. */
+function goneAgain(pass: readonly { ids: ReadonlySet<string> }[]): string[] {
+  return pass.slice(1).flatMap(({ ids }, step) => [...pass[step]!.ids].filter((id) => !ids.has(id)).map((id) => `${id} after ${step}`));
+}
+
+describe("the names of a crowded folder of several projects", () => {
+  const thirty = folderOf(Object.fromEntries(Array.from({ length: 30 }, (_, k) => [`pack${k}`, [3, 3, 3]])));
+  const { layout, P, floor, kindOf, radiusAt, namesAt, scales } = crowdOf(thirty);
 
   it("keeps every name off every mark but its own and off every other name, at each zoom", () => {
     // A camera rests anywhere within a step, where its marks are not quite the size the step was admitted at.
@@ -313,19 +324,25 @@ describe("the names of a crowded folder of several projects", () => {
     expect(met).toEqual([]);
   });
 
-  it("shows a project's or a domain's name once and for good as the zoom grows, a capability's with one break at most, and all of them in the end", () => {
+  it("only adds names as the zoom grows, whichever way it went before, and names every project and domain in the end", () => {
     const passes = [scales, scales.toReversed(), scales].map((pass) => pass.map((scale) => namesAt(scale)));
-    for (const pass of passes) {
-      const seen = new Map<string, number[]>();
-      pass.forEach(({ ids }, step) => ids.forEach((id) => seen.set(id, [...(seen.get(id) ?? []), step])));
-      // A title that finds its place may take a capability's, which then comes back once.
-      const breaks = (steps: number[]) => steps.filter((step, k) => k > 0 && step - steps[k - 1]! > 1).length;
-      expect([...seen].filter(([id, steps]) => breaks(steps) > (kindOf(id) === "capability" ? 1 : 0)).map(([id, steps]) => `${id} at ${steps.join(",")}`)).toEqual([]);
-    }
+    for (const pass of [passes[0]!, passes[1]!.toReversed(), passes[2]!]) expect(goneAgain(pass)).toEqual([]);
     const [first, last] = [passes[0]![0]!, passes[0]!.at(-1)!];
     const titles = (of: { ids: ReadonlySet<string> }) => [...of.ids].filter((id) => kindOf(id) !== "capability").length;
     expect(titles(first)).toBeLessThan(120);
     expect(titles(last)).toBe(120);
+  });
+
+  it("only adds names in folders where a name beside its own small marks once went and came back", () => {
+    let seed = 77;
+    const lot = (most: number) => { seed = (seed * 48271) % 2147483647; return seed % most; };
+    for (let n = 0; n < 17; n += 1) {
+      const count = 2 + lot(40);
+      const model = folderOf(Object.fromEntries(Array.from({ length: count }, (_, k) => [`pack${k}`, Array.from({ length: n % 2 ? 1 + lot(4) : lot(8) }, () => lot(6))])));
+      if (n !== 12 && n !== 16) continue;
+      const crowd = crowdOf(model);
+      expect(goneAgain(crowd.scales.map((scale) => crowd.namesAt(scale))), `folder ${n}`).toEqual([]);
+    }
   });
 
   it("names a domain the overview left out once it is pointed at", () => {

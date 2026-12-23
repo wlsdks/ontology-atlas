@@ -179,7 +179,8 @@ ground, so whose a domain is reads from where it stands:
   project's adds "No domains yet"; a caption goes before a name does. A domain's name then takes the
   first clear side of below, above, right and left, and capabilities' names take what is left. A name with no
   clear place is left out: its mark stays, and pointing at it, choosing it or zooming in brings the
-  name back. A project's or domain's name, once a zoom has brought it, stays as the zoom goes on.
+  name back. Zooming in only adds names: up to 8 times the overview, a zoom shows no name the next
+  closer one does not.
 - **Smaller marks.** Where the whole picture has no room for a project's name between its mark and
   the nearest one, marks draw smaller, down to `--map-graph-shrink-min`, and grow with the zoom until
   they have their usual size.

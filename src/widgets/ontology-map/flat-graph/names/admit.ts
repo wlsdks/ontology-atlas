@@ -6,7 +6,7 @@ import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./l
 import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
-import { standTitlesApart, type CloserStep } from "./titles-apart";
+import { standTitlesApart } from "./titles-apart";
 import type { NameAdmission, NameInput, PlacedName } from "./placed-name";
 
 
@@ -23,6 +23,9 @@ const AXES = ["x", "y"] as const;
 const CLEAR_SIDE = 3;
 
 const overlap = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+
+/** Air, px, a title of several projects keeps from a disc at the scales asked: more than it can lose between two of them. */
+const TITLE_AIR_PX = 0.6;
 
 /** How many capabilities a folded star names at rest: its largest ones stand for the mass. */
 const FOLDED_STAR_NAMES = 2;
@@ -48,9 +51,10 @@ export function admit(
   const projects = model.projects.filter(({ id }) => layout.positions.has(id));
   const several = projects.length > 1;
   const stepScales = [lowest, scale, highest] as const;
-  // Of several projects a mark may keep its size on the map inside the step, so it is taken as large as it draws at each.
+  // Of several projects a mark may keep its size on the map inside the step, and a crowded one does past
+  // the growth of the rest, so each is taken as large as it can draw at each scale.
   const growthAt = (s: number) => drawnGrowth(model, layout, tokens, s / floor, s);
-  const growthIn = several && floor > 0 ? stepScales.map((s) => growthAt(s) / growthAt(scale)) : [1, 1, 1];
+  const growthIn = several && floor > 0 ? stepScales.map((s) => Math.max(growthAt(s) / growthAt(scale), s / scale)) : [1, 1, 1];
   const titles = new StepOccupancy(stepScales);
   const words = new StepOccupancy(stepScales);
   const conceptNames = new StepOccupancy(stepScales);
@@ -168,14 +172,13 @@ export function admit(
    * discs filed under the glyphs' swept box, each at the size it draws at there. O(discs near the
    * group × scales).
    */
-  const offDiscsAt = (scales: readonly number[], growths: readonly number[], at: Point, group: readonly PlacedName[], air = 0) => !group.some((n) => {
+  const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0) => !group.some((n) => {
     const glyphs = grown(n.box, -tokens.namePadPx);
-    return stepDiscs.some(sweptBox(at, glyphs, scales[0]!, scales.at(-1)!), (d) => d.id !== n.id && scales.some((s, i) => {
+    return stepDiscs.some(span(at, glyphs), (d) => d.id !== n.id && stepScales.some((s, i) => {
       const b = worldBox(at, glyphs, s);
-      return Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s < d.r * growths[i]! + air;
+      return Math.hypot(Math.max(b.minX - d.at.x, 0, d.at.x - b.maxX), Math.max(b.minY - d.at.y, 0, d.at.y - b.maxY)) * s < d.r * growthIn[i]! + air;
     }));
   });
-  const offDiscsInStep = (at: Point, group: readonly PlacedName[], air = 0) => offDiscsAt(stepScales, growthIn, at, group, air);
   // A caption ranks lowest and gives way to every disc anywhere in the step, at rest and in the overview.
   const captionOnDisc = (n: PlacedName) => discAirPx(layout.positions.get(n.id)!, [n], stepScales) < 0;
   // Title rows by where their glyphs stand, so a small window's names never print over one another.
@@ -248,39 +251,16 @@ export function admit(
     // Each title as it stands now; a row filed by one that has moved since no longer counts.
     const held = new Map<string, readonly PlacedName[]>();
     const filed = new Occupancy<Box & { id: string; at: Point; name: PlacedName; by: readonly PlacedName[] }>(CELL_PX / lowest);
-    /** Whether a title at `scales`, its discs `growths` times as large as here, keeps off every disc, its leader too. */
-    const titleOffDiscs = (scales: readonly number[], growths: readonly number[], own: NameInput["discRadius"]) => (id: string, lines: readonly PlacedName[]) => offDiscsAt(scales, growths, at(id), lines) && !lines.some((n) => {
-      if (!n.leader) return false;
-      const [s, growth] = [scales[1]!, growths[1]!];
-      const { x0, y0, x1, y1 } = leaderSegment(n, own(id), tokens.namePadPx);
-      const line = { minX: Math.min(x0, x1), maxX: Math.max(x0, x1), minY: Math.min(y0, y1), maxY: Math.max(y0, y1) };
-      return stepDiscs.some(worldBox(at(id), line, s), (d) => {
-        const [x, y, r] = [(d.at.x - at(id).x) * s, (d.at.y - at(id).y) * s, d.r * growth];
-        return d.id !== id && segmentCrossesBox(x0, y0, x1, y1, { minX: x - r, maxX: x + r, minY: y - r, maxY: y + r });
-      });
-    });
-    const closer = new Map<number, CloserStep>();
-    const closerStep = (steps: number): CloserStep => {
-      const scales = [-0.5, 0, 0.5].map((off) => stepScale(step + steps + off, tokens.zoomStepsPerOctave));
-      const growths = scales.map((s) => growthAt(s) / growthAt(scale));
-      const discRadius = (id: string) => input.discRadius(id) * growths[1]!;
-      return {
-        input: { ...input, scale: scales[1]!, discRadius },
-        offDiscs: titleOffDiscs(scales, growths, discRadius),
-        alone: (id, sides) => {
-          const boxes = sides.flat().map((n) => n.box);
-          const reach = Math.max(...boxes.flatMap((b) => [-b.minX, b.maxX, -b.minY, b.maxY]));
-          return !stepDiscs.some(worldBox(at(id), { minX: -reach, maxX: reach, minY: -reach, maxY: reach }, scales[0]!), (d) => d.id !== id);
-        },
-      };
-    };
     const standing = standTitlesApart(input, {
-      closer: (steps) => {
-        let there = closer.get(steps);
-        if (!there) closer.set(steps, (there = closerStep(steps)));
-        return there;
-      },
-      offDiscs: titleOffDiscs(stepScales, growthIn, input.discRadius),
+      offDiscs: (id, lines) => offDiscsInStep(at(id), lines, TITLE_AIR_PX) && !lines.some((n) => {
+        if (!n.leader) return false;
+        const s = leaderSegment(n, input.discRadius(id), tokens.namePadPx);
+        const line = { minX: Math.min(s.x0, s.x1), maxX: Math.max(s.x0, s.x1), minY: Math.min(s.y0, s.y1), maxY: Math.max(s.y0, s.y1) };
+        return stepDiscs.some(worldBox(at(id), line, scale), (d) => {
+          const [x, y] = [(d.at.x - at(id).x) * scale, (d.at.y - at(id).y) * scale];
+          return d.id !== id && segmentCrossesBox(s.x0, s.y0, s.x1, s.y1, { minX: x - d.r, maxX: x + d.r, minY: y - d.r, maxY: y + d.r });
+        });
+      }),
       meets: (id, lines) => {
         const met = new Set<string>();
         for (const n of lines) filed.some(span(at(id), n.box), (o) => {

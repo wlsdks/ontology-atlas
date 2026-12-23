@@ -34,11 +34,11 @@ function projectRoom(layout: FlatGraphLayout, projects: DialModel["projects"]): 
  * under it, which is never drawn, so nothing is smaller there than in the overview.
  */
 export function drawnGrowth(model: Pick<DialModel, "projects">, layout: FlatGraphLayout, tokens: FlatGraphPaintTokens, zoomRatio: number, scale: number): number {
-  const full = zoomGrowth(zoomRatio, tokens);
-  if (model.projects.length < 2 || zoomRatio <= 0) return full;
+  if (model.projects.length < 2 || zoomRatio <= 0) return zoomGrowth(zoomRatio, tokens);
+  const drawn = Math.max(1, zoomRatio);
   const nameRow = tokens.nameGapPx + tokens.projectNamePx + tokens.namePadPx;
   const fits = (projectRoom(layout, model.projects) * (scale / zoomRatio) - nameRow) / (tokens.projectDiscPx + tokens.domainDiscPx);
-  return Math.max(tokens.shrinkMin, Math.min(full, Math.min(1, Math.max(tokens.shrinkMin, fits)) * Math.max(1, zoomRatio)));
+  return Math.max(tokens.shrinkMin, Math.min(zoomGrowth(drawn, tokens), Math.min(1, Math.max(tokens.shrinkMin, fits)) * drawn));
 }
 
 /** Capability radius follows the square root of its element count. */

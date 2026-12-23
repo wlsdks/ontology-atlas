@@ -229,6 +229,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   const stepGrowth = drawnGrowth(model, layout, P, (input.zoomRatio * stepScale(step, P.zoomStepsPerOctave)) / input.scale, stepScale(step, P.zoomStepsPerOctave));
   stepGrowthNow[0] = stepGrowth;
   stepGrowthNow[1] = stepScale(step, P.zoomStepsPerOctave);
+  restFloor = input.scale / input.zoomRatio;
   const focusness = motion.share(MOTION_SHARE.focus, attention.lit ? 1 : 0);
   const evidence = input.evidence ? dialEvidenceView(model, input.evidence) : null;
   const measured = evidence?.measured === true;
@@ -388,7 +389,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
+    discRadius: stepRadius, sizesAt: restSizesAt, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
   });
   collectGrownMarks();
   collectLeavingNames();
@@ -593,6 +594,14 @@ function stepRadius(id: string): number {
   const nearestOwn = room.nearestId === null ? 0 : radiusOf(room.nearestId, stepGrowthNow[0]!, stepGrowthNow[1]!);
   const fixedPx = star.domain ? graphDiscRadiusPx("domain", 0, F.P, stepGrowthNow[0]!) : star.fixedPx;
   return openRadiusPx(own, room, star.world ? stepGrowthNow[1]! : 1, fixedPx, F.P, nearestOwn);
+}
+
+/** The floor `restSizesAt` reads this frame's zoom ratios against, at module level for the reason above. */
+let restFloor = 0;
+
+function restSizesAt(scale: number): { growth: number; discRadius(id: string): number } {
+  const growth = drawnGrowth(F.model, F.layout, F.P, scale / restFloor, scale);
+  return { growth, discRadius: (id) => radiusOf(id, growth, scale) };
 }
 
 /** Air between a selected element's ring and its capability's disc, so the two read as two marks. */
