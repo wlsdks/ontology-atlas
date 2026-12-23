@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 
 import type { OperationFailure } from '@/shared/contract/failure';
 import type { WorkStatusOperations } from '@/shared/contract/work-status';
+import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/report-webview-error';
 
 /** Each domain's generated map joins here once. */
 type Operations = WorkStatusOperations;
@@ -9,7 +10,7 @@ type Operations = WorkStatusOperations;
 /** An input as a caller holds it: its lists may be read-only. */
 type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
 
-/** What became of an ask. A caller that forgets the failure does not compile. */
+/** What became of an ask. A caller cannot use the value without asking whether it failed. */
 export type Reply<Value> = { kind: 'ok'; value: Value } | { kind: 'failed'; failure: OperationFailure };
 
 /** `invoke` itself rejected: the app holds no operation of this name, or its reply could not cross. */
@@ -29,8 +30,12 @@ export async function replyOf<Value>(answer: Promise<Value>): Promise<Reply<Valu
 
 /**
  * Asks the app's catalogue by an operation's name. The app log already holds the code of a failure
- * under that name, once until the operation answers again: report no code twice.
+ * under that name, once until the operation answers again: report no code twice. Only a call Rust
+ * never heard is written from here, as often and by its name alone.
  */
-export function call<Name extends keyof Operations>(name: Name, input: Sent<Operations[Name]['input']>): Promise<Reply<Operations[Name]['output']>> {
-  return replyOf(invoke(name, input));
+export async function call<Name extends keyof Operations>(name: Name, input: Sent<Operations[Name]['input']>): Promise<Reply<Operations[Name]['output']>> {
+  const reply = await replyOf(invoke<Operations[Name]['output']>(name, input));
+  if (reply.kind === 'failed' && reply.failure === BRIDGE_BROKEN) reportLastingFailure(name, `${BRIDGE_BROKEN.code}: ${name}`);
+  else endLastingFailure(name);
+  return reply;
 }
