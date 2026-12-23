@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerFilingKind, clearFiledAnswer, matchLibraryOpeningRequest, restoreFiledAnswer, retryAskApplies, type LibraryAskContext, type RetainedLibraryAnswer, type RetryAsk } from './library-answer';
+import { answerFilingKind, clearFiledAnswer, matchLibraryOpeningRequest, restoreFiledAnswer, askStillApplies, type LibraryAskContext, type RetainedLibraryAnswer } from './library-answer';
 
 describe('Library turn presentation belongs to the actual opening request', () => {
   const compile = { kind: 'compile', text: 'Compile this folder', nonce: 1 } as const;
@@ -61,29 +61,16 @@ describe('filed-answer ownership across later turns', () => {
   });
 });
 
-describe('a retried ask belongs to its request', () => {
-  const context = (report?: LibraryAskContext['report']): LibraryAskContext => ({ question: 'Q', askedOn: null, report });
-  const retry = (overrides: Partial<RetryAsk> = {}): RetryAsk => ({ nonce: 3, text: 'Ask this', scope: 'folder-a', context: context(), ...overrides });
+describe('a question whose turn starts', () => {
   const report = { searchId: 1, listingVersion: 'v1', vaultScope: 'folder-a', coverage: '', limits: '', epoch: 4 };
 
-  it('applies to the same request, text and folder, ignoring surrounding whitespace in the typed text', () => {
-    expect(retryAskApplies(retry(), { nonce: 3, text: '  Ask this ' }, 'folder-a', { epoch: 0, listingVersion: 'v1' })).toBe(true);
-  });
-
-  it('does not apply to another request, text or folder, or without a retry', () => {
-    const live = { epoch: 0, listingVersion: 'v1' };
-    expect(retryAskApplies(null, { nonce: 3, text: 'Ask this' }, 'folder-a', live)).toBe(false);
-    expect(retryAskApplies(retry(), { nonce: 4, text: 'Ask this' }, 'folder-a', live)).toBe(false);
-    expect(retryAskApplies(retry(), { nonce: 3, text: 'Other' }, 'folder-a', live)).toBe(false);
-    expect(retryAskApplies(retry(), { nonce: 3, text: 'Ask this' }, 'folder-b', live)).toBe(false);
-  });
-
   it('keeps a desk report only while it was not invalidated and its listing and folder still hold', () => {
-    const withReport = retry({ context: context(report) });
-    const ask = { nonce: 3, text: 'Ask this' };
-    expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 4, listingVersion: 'v1' })).toBe(true);
-    expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 5, listingVersion: 'v1' })).toBe(false);
-    expect(retryAskApplies(withReport, ask, 'folder-a', { epoch: 4, listingVersion: 'v2' })).toBe(false);
+    const asked: LibraryAskContext = { question: 'Q', askedOn: null, report };
+    expect(askStillApplies(asked, 'folder-a', { epoch: 4, listingVersion: 'v1' })).toBe(true);
+    expect(askStillApplies(asked, 'folder-a', { epoch: 5, listingVersion: 'v1' })).toBe(false);
+    expect(askStillApplies(asked, 'folder-a', { epoch: 4, listingVersion: 'v2' })).toBe(false);
+    expect(askStillApplies(asked, 'folder-b', { epoch: 4, listingVersion: 'v1' })).toBe(false);
+    expect(askStillApplies({ question: 'Q', askedOn: null }, 'folder-b', { epoch: 5, listingVersion: 'v2' })).toBe(true);
   });
 });
 

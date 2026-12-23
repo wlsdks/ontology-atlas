@@ -61,10 +61,9 @@ import {
   clearFiledAnswer,
   matchLibraryOpeningRequest,
   restoreFiledAnswer,
-  retryAskApplies,
+  askStillApplies,
   type LibraryAskContext,
   type RetainedLibraryAnswer,
-  type RetryAsk,
 } from "./library-answer";
 import { useKeptDeskState } from "./kept-desk-state";
 import { checkReportCitations } from "./report-citations";
@@ -127,7 +126,6 @@ export function useLibraryTurns({
   const { libraryWorkActivity, setLibraryWorkActivity } = workActivity;
   const writeMode = useWikiWriteMode();
   const pendingAskRef = useRef<LibraryAskContext | null>(null);
-  const retryAskRef = useRef<RetryAsk | null>(null);
   const activeReadOnlyTurnRef = useRef(false);
   // Only the check is read-only to the session; it and a turn that may write keep running after the Library goes.
   const activeCheckTurnRef = useRef(false);
@@ -154,7 +152,6 @@ export function useLibraryTurns({
   const reportEpochRef = useRef(0);
   const invalidateDeskReport = useCallback(() => {
     reportEpochRef.current += 1;
-    retryAskRef.current = null;
     if (pendingAskRef.current?.report) pendingAskRef.current = null;
     const previous = readDeskReport();
     if (previous) setLastAnswer((current) => current === previous.answer ? null : current);
@@ -167,7 +164,6 @@ export function useLibraryTurns({
     previousReportScopeRef.current = workVaultScope;
     reportEpochRef.current += 1;
     pendingAskRef.current = null;
-    retryAskRef.current = null;
   }, [workVaultScope]);
   const answerGenerationRef = useRef(0);
   const [filingAnswer, setFilingAnswer] = useState<RetainedLibraryAnswer | null>(null);
@@ -383,19 +379,16 @@ export function useLibraryTurns({
       const refreshTurn = kind === 'refresh' ? captureAnswerRefresh() : null;
       const selectionAtStart = latestSelectedRef.current;
       let asked: LibraryAskContext | null = null;
-      if (exactAsk?.kind === 'ask') {
-        if (opening && pendingAskRef.current) {
-          retryAskRef.current = { nonce: exactAsk.nonce, text: exactAsk.text.trim(), scope: workVaultScope, context: pendingAskRef.current };
-          pendingAskRef.current = null;
-        }
-        const retry = retryAskRef.current;
-        if (retryAskApplies(retry, { nonce: exactAsk.nonce, text: start.text }, workVaultScope, { epoch: reportEpochRef.current, listingVersion: currentDeskListingVersion })) {
-          asked = retry.context;
+      if (opening?.kind === 'ask') {
+        // A request starts one turn: the panel lets go of it as this start is told.
+        const pending = pendingAskRef.current;
+        pendingAskRef.current = null;
+        if (pending && askStillApplies(pending, workVaultScope, { epoch: reportEpochRef.current, listingVersion: currentDeskListingVersion })) {
+          asked = pending;
           if (asked.report) setDeskWorkRequest({ scope: workVaultScope, startedAt: Date.now() });
         }
-      } else {
-        retryAskRef.current = null;
-        if (kind === 'ask') asked = { question: start.text.trim(), askedOn: selectionAtStart?.kind === 'wiki' ? selectionAtStart.slug : null };
+      } else if (kind === 'ask') {
+        asked = { question: start.text.trim(), askedOn: selectionAtStart?.kind === 'wiki' ? selectionAtStart.slug : null };
       }
       setLastAnswer(null);
       setDeskReport(null);
@@ -566,7 +559,7 @@ export function useLibraryTurns({
   );
 
   return {
-    writeMode, pendingAskRef, retryAskRef, activeReadOnlyTurnRef, turnReadOnly, turnOutlivesScreen, checkRun,
+    writeMode, pendingAskRef, activeReadOnlyTurnRef, turnReadOnly, turnOutlivesScreen, checkRun,
     checkFolder: workVaultScope, lastAnswer,
     deskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
     reportEpochRef, invalidateDeskReport,

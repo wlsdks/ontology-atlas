@@ -13,13 +13,6 @@ export type LibraryAskContext = {
   report?: Pick<QuestionDeskReportRequest, 'searchId' | 'listingVersion' | 'vaultScope' | 'coverage' | 'limits'> & { epoch: number };
 };
 
-export interface RetryAsk {
-  nonce: number;
-  text: string;
-  scope: string;
-  context: LibraryAskContext;
-}
-
 /** The opening request a typed turn answers: the same text, and not one already consumed. */
 export function matchLibraryOpeningRequest(
   text: string,
@@ -41,19 +34,13 @@ export function restoreFiledAnswer(current: RetainedLibraryAnswer | null, filed:
   return !laterTurn && current === null ? filed : current;
 }
 
-/**
- * Whether a retried ask still belongs to this request: the same opening request and text in the
- * same folder, and a desk report that has neither been invalidated nor outlived its listing.
- */
-export function retryAskApplies(
-  retry: RetryAsk | null,
-  ask: { nonce: number; text: string },
+/** Whether a desk report is still wanted as its turn starts: not invalidated, its listing and folder unchanged. */
+export function askStillApplies(
+  { report }: LibraryAskContext,
   scope: string,
-  report: { epoch: number; listingVersion: string },
-): retry is RetryAsk {
-  if (!retry || retry.nonce !== ask.nonce || retry.text !== ask.text.trim() || retry.scope !== scope) return false;
-  const kept = retry.context.report;
-  return !kept || (kept.epoch === report.epoch && kept.vaultScope === scope && kept.listingVersion === report.listingVersion);
+  live: { epoch: number; listingVersion: string },
+): boolean {
+  return !report || (report.epoch === live.epoch && report.vaultScope === scope && report.listingVersion === live.listingVersion);
 }
 
 /**
