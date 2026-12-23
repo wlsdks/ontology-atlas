@@ -243,7 +243,7 @@ function useAnsweredHere(asks: readonly ForYouAskRow[], respond: ForYouViewProps
   return { answered, failed, answer };
 }
 
-export function ForYouView({ state, reads, nowMs, folderName, onOpen, respond, answers, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
+export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, respond, answers, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
   const t = useTranslations('forYou');
   const tSwitch = useTranslations('vaultSwitch');
   const locale = useLocale();
@@ -258,6 +258,10 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, respond, a
   const notReadSources = (['sessions', 'harness', 'vault'] as const).filter((source) => reads[source].status === 'failed');
   const calm = head.count === 0;
   const empty = FOR_YOU_GROUP_ORDER.every((id) => groups[id].length === 0);
+
+  // A source still being read may hold rows too, so an empty page waits for it before it says anything.
+  const reading = notReadSources.length === 0 && (['sessions', 'harness', 'vault'] as const).some((source) => reads[source].status === 'pending');
+  const state = folderState === 'ready' && empty && reading ? 'reading' : folderState;
 
   // A source that could not be read may hold rows, so its line stands alone instead of the calm sentence.
   const notRead = notReadSources.length ? (
@@ -292,7 +296,7 @@ export function ForYouView({ state, reads, nowMs, folderName, onOpen, respond, a
           meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
               {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
-              {calm ? t(notRead ? 'head.unread' : 'head.none') : headLineOf(t, head, locale)}
+              {!calm ? headLineOf(t, head, locale) : reading ? null : t(notRead ? 'head.unread' : 'head.none')}
             </span>
           ) : null}
         />
