@@ -318,4 +318,27 @@ test.describe('settings', () => {
     await expect(page.getByTestId('app-settings-popover')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('app-settings-pane-screen')).toBeVisible();
   });
+
+  test('Escape pressed while the language is still switching leaves the sheet closed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page, 'en');
+    const sheet = page.getByTestId('app-settings-popover');
+    const korean = page.getByRole('radio', { name: /^ko/i });
+    await expect(async () => {
+      if (!(await sheet.isVisible())) await page.locator('[data-testid="app-settings-trigger"]:visible').click();
+      await expect(korean).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await korean.evaluate((option: HTMLElement) => {
+      option.click();
+      option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    await page.waitForURL('**/ko/**');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+    await expect(sheet).toBeHidden();
+    // The note that reopened the sheet was read on the first frames of the new language.
+    await page.waitForTimeout(600);
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('[data-testid="app-settings-trigger"]:visible')).toHaveAttribute('aria-expanded', 'false');
+  });
 });

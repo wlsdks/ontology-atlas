@@ -484,6 +484,21 @@ describe('AppSettingsMenu single-sheet recomposition', () => {
     spy.mockRestore();
   });
 
+  it('stays closed when it is closed before the new language arrives', () => {
+    const spy = renderedTriggers();
+    const first = render(<AppSettingsMenu mode="no-folder" />);
+    fireEvent.click(screen.getByTestId('app-settings-trigger'));
+    fireEvent.click(screen.getByTestId('locale-switch'));
+    fireEvent.keyDown(screen.getByTestId('app-settings-popover'), { key: 'Escape' });
+    first.unmount();
+
+    mocks.locale = 'ko';
+    render(<AppSettingsMenu mode="no-folder" />);
+    reportTriggerLayout();
+    expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'false');
+    spy.mockRestore();
+  });
+
   it('restores the exact responsive trigger variant when two settings entries remount', async () => {
     const spy = renderedTriggers();
     const first = render(
