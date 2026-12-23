@@ -12,7 +12,7 @@ const TOKENS = vi.hoisted((): NeuralTokens => ({
   nucleusShare: 0.4, nucleusAlpha: 0.8, ringGapPx: 2, ringPx: 1, glowReach: 3, glowAlpha: 0.3, farAlpha: 0.4,
   clusterGlowAlpha: 0.2, clusterGlowPadPx: 20, axonAlpha: 0.3, tractAlpha: 0.2, axonCapPx: 1.5, axonElementPx: 1,
   axonEndPx: 0.5, axonDotPx: 1, axonBow: 0.2, tractPull: 0.3, tractGain: 1, veil: 0.2, axonVeil: 0.1, titleVeil: 0.3,
-  zoomGrowMax: 2, titlePinPx: 40, litStartPx: 2, litEndPx: 1, litAlpha: 0.9, litGlowPx: 4, litDotPx: 2,
+  zoomGrowMax: 2, titlePinPx: 136, litStartPx: 2, litEndPx: 1, litAlpha: 0.9, litGlowPx: 4, litDotPx: 2,
   signalPx: 2, signalGlowPx: 8, focusRingGapPx: 3, focusRingPx: 1.5, domainNamePx: 14, domainMetaPx: 11,
   domainNameGapPx: 4, domainMetaGapPx: 6, namePx: 12, nameGapPx: 8, nameHaloPx: 3, nameBudget: 20, platePadPx: 8,
   plateRadiusPx: 6, impactNear: 0.9, impactMid: 0.6, impactFar: 0.35, signalMs: 400, spreadMs: 1200,
@@ -52,13 +52,13 @@ function inputs(): NeuralFrameInputs {
 }
 
 /** Where each name was written: its anchor x and alignment. */
-function namesWritten(rightPanelPx: number) {
+function namesWritten(rightPanelPx: number, camX = 0) {
   const written = new Map<string, { x: number; align: CanvasTextAlign }>();
   const ctx = { textAlign: "left" as CanvasTextAlign, font: "", measureText: (text: string) => ({ width: text.length * CHAR_PX }) } as Record<string, unknown>;
   ctx.fillText = (text: string, x: number) => written.set(text, { x, align: ctx.textAlign as CanvasTextAlign });
   const painter = new Proxy(ctx, { get: (target, key) => (key in target ? target[key as string] : () => undefined) });
   const input = inputs();
-  const nf = buildNeuralFrame(input, { camX: 0, camY: 0, camScale: 1, halfW: 400, halfH: 300 });
+  const nf = buildNeuralFrame(input, { camX, camY: 0, camScale: 1, halfW: 400, halfH: 300 });
   const frame = { ...input, panelInsets: { left: 0, right: rightPanelPx, nameObstacles: [] } } as unknown as FrameInputs;
   paintNeuralNames(painter as unknown as CanvasRenderingContext2D, frame, nf, null);
   return written;
@@ -72,5 +72,10 @@ describe("Neural names beside a panel", () => {
     expect(closed.get("c-name")!.x).toBeGreaterThan(560);
     expect(open.get("c-name")).toMatchObject({ align: "right" });
     expect(open.get("c-name")!.x).toBeLessThan(560);
+  });
+
+  it("keeps a domain's title over its own cluster near the window's edge, where only the top chrome's pin applied", () => {
+    // The cluster's centre stands at x 660 of 800; the title is 77 px wide, so the window has room for it there.
+    expect(namesWritten(0, -260).get("domain-name")!.x).toBe(660);
   });
 });

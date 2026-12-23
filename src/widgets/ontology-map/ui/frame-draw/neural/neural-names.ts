@@ -268,7 +268,7 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
   };
 
   // Each domain's name stands above its cluster, nearest first; a title that would sit on another
-  // cluster or a nearer title gives way. With a focus the lit clusters' titles stand first at full
+  // cluster or a nearer title drops its count line, then gives way. With a focus the lit clusters' titles stand first at full
   // strength, the lit names next, and a receded title only where it meets no lit name or axon.
   const nameFont = `${FONT_WEIGHT.strong} ${t.domainNamePx}px ${family}`;
   const metaFont = `${FONT_WEIGHT.signature} ${t.domainMetaPx}px ${family}`;
@@ -288,9 +288,11 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
     for (const id of sets.needs) lightClusterOf(id);
     for (const id of sets.usedBy) lightClusterOf(id);
   }
-  const freeLeft = Math.max(t.titlePinPx, (frame.panelInsets?.left ?? 0) + t.domainNameGapPx);
-  const freeRight = width - Math.max(t.titlePinPx, (frame.panelInsets?.right ?? 0) + t.domainNameGapPx);
-  const titles: (TitleCandidate & { label: string; meta: string | null; x: number; nameY: number; metaY: number; nameBox: Box; a: number })[] = [];
+  // The pin keeps a title under the top chrome; at the sides only a panel or the window's edge moves one.
+  const freeLeft = freeL + t.domainNameGapPx;
+  const freeRight = freeR - t.domainNameGapPx;
+  const insideFree = (centre: number, halfW: number) => Math.min(Math.max(centre, freeLeft + halfW), Math.max(freeLeft + halfW, freeRight - halfW));
+  const titles: (TitleCandidate & { label: string; meta: string | null; x: number; nameY: number; metaY: number; nameBox: Box; nameOnly: Box; aloneX: number; aloneY: number; a: number })[] = [];
   for (let k = 0; k < nf.poolCount; k += 1) {
     const pool = nf.pools[k];
     const domainId = pool.domainId;
@@ -308,14 +310,18 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
     ctx.font = metaFont;
     const halfW = Math.max(nameW, meta ? widthOf(meta) : 0) / 2;
     const centre = (pool.minX + pool.maxX) / 2;
-    const x = onScreen ? Math.min(Math.max(centre, freeLeft + halfW), Math.max(freeLeft + halfW, freeRight - halfW)) : centre;
+    const x = onScreen ? insideFree(centre, halfW) : centre;
+    const aloneX = onScreen ? insideFree(centre, nameW / 2) : centre;
+    // Without its count line the name stands on that line's row, so it stays by its cluster.
+    const aloneY = metaY - (t.domainNamePx - t.domainMetaPx) / 2;
     ctx.font = nameFont;
     const nameBox = boxFor(node.label, x, nameY, "center", t.domainNamePx);
+    const nameOnly = boxFor(node.label, aloneX, aloneY, "center", t.domainNamePx);
     ctx.font = metaFont;
     const metaBox = meta ? boxFor(meta, x, metaY, "center", t.domainMetaPx) : nameBox;
     const box = { minX: Math.min(nameBox.minX, metaBox.minX), minY: nameBox.minY, maxX: Math.max(nameBox.maxX, metaBox.maxX), maxY: metaBox.maxY };
     const disc = { x: centre, y: (pool.minY + pool.maxY) / 2, r: Math.max(pool.maxX - pool.minX, pool.maxY - pool.minY) / 2 };
-    titles.push({ id: domainId, box, disc, depth: pool.depth, label: node.label, meta, x, nameY, metaY, nameBox, a: pool.alpha });
+    titles.push({ id: domainId, box, disc, depth: pool.depth, label: node.label, meta, x, nameY, metaY, nameBox, nameOnly, aloneX, aloneY, a: pool.alpha });
   }
   const projectLabels: { i: number; x: number; align: CanvasTextAlign; box: Box }[] = [];
   if (!hot) {
@@ -330,15 +336,18 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
   }
   const standing = standingDomainTitles(titles, projectLabels.map((label) => label.box));
   const receded = (id: string) => hot && !litClusters.has(id);
+  const boxOf = (title: (typeof titles)[number]) => (standing.get(title.id) === "name" ? title.nameOnly : title.box);
   const writeTitle = (title: (typeof titles)[number]) => {
-    if (title.box.maxX < 0 || title.box.minX > width || title.box.maxY < 0 || title.box.minY > height) return;
+    const box = boxOf(title);
+    if (box.maxX < 0 || box.minX > width || box.maxY < 0 || box.minY > height) return;
+    const whole = box === title.box;
     const dim = (receded(title.id) ? 1 - (1 - t.titleVeil) * ramp : 1) * title.a;
-    write(title.label, title.x, title.nameY, "center", nameFont, ink.strong, TITLE_NAME_ALPHA * dim, t.nameHaloPx + TITLE_HALO_EXTRA_PX);
-    if (title.meta) write(title.meta, title.x, title.metaY, "center", metaFont, ink.name, TITLE_META_ALPHA * dim, t.nameHaloPx);
-    names.add(title.box);
-    boxes.push({ nodeId: title.id, text: title.label, ...title.nameBox });
+    write(title.label, whole ? title.x : title.aloneX, whole ? title.nameY : title.aloneY, "center", nameFont, ink.strong, TITLE_NAME_ALPHA * dim, t.nameHaloPx + TITLE_HALO_EXTRA_PX);
+    if (whole && title.meta) write(title.meta, title.x, title.metaY, "center", metaFont, ink.name, TITLE_META_ALPHA * dim, t.nameHaloPx);
+    names.add(box);
+    boxes.push({ nodeId: title.id, text: title.label, ...(whole ? title.nameBox : title.nameOnly) });
   };
-  for (const title of titles) if (standing.has(title.id) && !receded(title.id) && !(hot && names.hits(title.box))) writeTitle(title);
+  for (const title of titles) if (standing.has(title.id) && !receded(title.id) && !(hot && names.hits(boxOf(title)))) writeTitle(title);
   if (hot) {
     const litNames = new BoxGrid();
     const before = boxes.length;
@@ -346,7 +355,7 @@ export function paintNeuralNames(ctx: CanvasRenderingContext2D, frame: FrameInpu
     for (let k = before; k < boxes.length; k += 1) litNames.add(boxes[k]);
     if (plate) litNames.add(plate.box);
     for (const title of titles) {
-      if (standing.has(title.id) && receded(title.id) && !litNames.hits(title.box) && !litPath.hits(title.box)) writeTitle(title);
+      if (standing.has(title.id) && receded(title.id) && !litNames.hits(boxOf(title)) && !litPath.hits(boxOf(title))) writeTitle(title);
     }
   }
 
