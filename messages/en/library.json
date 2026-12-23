@@ -397,7 +397,6 @@
     "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
-    "agentMissingDoor": "Connect an agent",
     "offTemplateAriaLabel": "How this page differs from the wiki template",
     "offTemplateTitle": "{count, number} to fix · page template",
     "writer": {
@@ -442,11 +441,9 @@
     "newPageDialogBody": "Create a Markdown draft with the standard structure ready to fill in.",
     "newPageTitle": "Page title",
     "newPageTitleExample": "For example, Quarterly planning notes",
-    "newPageExampleTitle": "Quarterly planning notes",
     "newPageCreate": "Create page",
     "newPageCancel": "Cancel",
     "newPagePreviewTitle": "What will be created",
-    "newPagePreviewExample": "Example path until you enter a title",
     "newPageFormat": "Markdown · draft",
     "newPageMetadata": "Author: human · Sources: none yet",
     "newPageStructure": "Standard structure",
@@ -512,7 +509,7 @@
       },
       "bad-citation": {
         "what": "A citation at {where} cannot be read.",
-        "do": "Make it name the source file and the place inside it. The exact shape is under the technical detail."
+        "do": "Write the source file and the place inside it together, like [[src:sources/notes.md#l3]] for line 3."
       },
       "bad-truncation-record-shape": {
         "what": "The line that records how far a source was read (sources_truncated) is not a list of paths.",
@@ -602,7 +599,8 @@
         "what": "The app could not check the answer against the wiki page format.",
         "do": "Save it again."
       }
-    }
+    },
+    "newPagePathWaits": "The file is named after the title."
   },
   "home": {
     "guide": "How to use",
@@ -719,15 +717,7 @@
     "blockedNothingWaiting": "There is no wiki page left to write.",
     "transferLocalRemote": "The model server saved here is {host}, which is not this computer, so Write wiki page does not run: it would send the contents of your documents there. {file} records every request Atlas does make.",
     "close": "Close",
-    "status": "{step} {state}",
-    "statusNotCompiled": "{count, plural, one {# without a wiki page} other {# without a wiki page}}",
-    "statusWaiting": "{count, plural, one {# waiting} other {# waiting}}",
-    "statusOffTemplate": "{count, plural, one {# off-template} other {# off-template}}",
-    "statusReady": "Every source has a wiki page",
-    "statusUnlinked": "{count, plural, one {# dangling link} other {# dangling links}}",
-    "statusChecking": "{count, plural, one {# being checked} other {# being checked}}",
-    "statusPartial": "{count, plural, one {# read in part} other {# read in part}}",
-    "statusUnreadable": "{count, number} can't be read"
+    "status": "{step} {state}"
   },
   "localCompile": {
     "title": "Ready to write",
@@ -1112,7 +1102,8 @@
       "waitingTitle": "Pages to write here",
       "nextEmpty": "No wiki page left to write here.",
       "unreadable": "{count, plural, one {# source here can't be read} other {# sources here can't be read}}",
-      "clear": "Show all sources"
+      "clear": "Show all sources",
+      "leadNeedsAgent": "Connect an agent and it can read the sources below, top first, and write their wiki pages."
     },
     "recent": {
       "title": "Recently written",

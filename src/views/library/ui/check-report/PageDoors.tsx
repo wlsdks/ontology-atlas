@@ -1,17 +1,18 @@
 import { controlClass } from "@/shared/ui/control-class";
 
-import { pageName } from "../../model/check-report/structural-rows";
-
 /**
  * The door is the row's whole ability, so it takes the brightest interactive ink. `px-1.5` keeps the
  * 2px inset focus ring off the glyphs; the paragraph's `-ml-1.5` gives it back to the column.
  */
 export function PageDoors({
   pages,
+  pageTitle,
   suffixes,
   onOpenPage,
 }: {
   pages: readonly string[];
+  /** The page's own title, which is the name every other list of pages shows. */
+  pageTitle?: (slug: string) => string | undefined;
   /** Appended after the last page: a line number per collapsed row, or a provenance word. */
   suffixes?: readonly string[];
   onOpenPage: (slug: string) => void;
@@ -24,6 +25,7 @@ export function PageDoors({
           <button
             type="button"
             data-testid="library-finding-page"
+            title={`${slug}.md`}
             onClick={() => onOpenPage(slug)}
             className={controlClass({
               shape: "link",
@@ -33,7 +35,7 @@ export function PageDoors({
                 "px-1.5 underline decoration-[color:var(--color-indigo-line-a40)] underline-offset-2 hover:decoration-[color:var(--color-indigo-accent)]",
             })}
           >
-            {pageName(slug)}
+            {pageTitle?.(slug) ?? slug.replace(/^wiki\//, "")}
           </button>
         </span>
       ))}

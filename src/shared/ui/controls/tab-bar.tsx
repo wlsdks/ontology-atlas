@@ -7,7 +7,7 @@ import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
  * point, so the caller owns how the active tab is stored.
  */
 /** The raised surface of a segmented strip's current tab; a door whose surface is open wears it too. */
-export const SEGMENTED_SELECTED_SURFACE =
+const SEGMENTED_SELECTED_SURFACE =
   "bg-[color:var(--color-elevated)] shadow-[inset_0_0_0_1px_var(--color-border-soft),inset_0_1px_0_var(--color-overlay-3)]";
 
 export interface TabBarItem {

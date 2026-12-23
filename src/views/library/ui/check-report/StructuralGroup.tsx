@@ -8,8 +8,8 @@ import { Chip } from "@/shared/ui";
 import { reportRuleTitle } from "../../model/check-report/check-report-outline";
 import {
   collapseStructuralRows,
+  doorPlaces,
   pageSlug,
-  placeSuffix,
   sharedRule,
   type StructuralRow,
 } from "../../model/check-report/structural-rows";
@@ -106,6 +106,7 @@ export function StructuralGroup({
             ownSentence={rule.sentence === null}
             ownAction={rule.action === null}
             doors={doors}
+            pageTitle={context.pageTitle}
             onOpenPage={onOpenPage}
             t={t}
           />
@@ -130,10 +131,11 @@ export function StructuralGroup({
 
 /** Memoised: Show more appends rows, and the rows already shown must not be drawn again for it. */
 const StructuralFindingRow = memo(function StructuralFindingRow({
-  entry: { row, words, places },
+  entry,
   ownSentence,
   ownAction,
   doors,
+  pageTitle,
   onOpenPage,
   t,
 }: {
@@ -142,9 +144,11 @@ const StructuralFindingRow = memo(function StructuralFindingRow({
   ownSentence: boolean;
   ownAction: boolean;
   doors: WikiProblemDoors;
+  pageTitle: WikiProblemContext["pageTitle"];
   onOpenPage: (slug: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
 }) {
+  const { row, words } = entry;
   return (
     <li data-testid="library-structural-finding" className="flex min-w-0 items-start gap-4 py-2.5">
       <div className="min-w-0 flex-1">
@@ -158,7 +162,7 @@ const StructuralFindingRow = memo(function StructuralFindingRow({
             {words.action}
           </p>
         ) : null}
-        <PageDoors pages={[pageSlug(row.page)]} suffixes={places.map(placeSuffix)} onOpenPage={onOpenPage} />
+        <PageDoors pages={[pageSlug(row.page)]} pageTitle={pageTitle} suffixes={doorPlaces(entry)} onOpenPage={onOpenPage} />
       </div>
     </li>
   );

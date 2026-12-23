@@ -28,7 +28,7 @@ export { Tooltip, TooltipProvider } from './hints/tooltip';
 export { StaggeredFadeIn } from './surfaces/staggered-fade-in';
 export { HighlightedText } from './status/highlighted-text';
 export { OntologyMapKindGlyph } from './ontology-node/map-kind-glyph';
-export { TabBar, SEGMENTED_SELECTED_SURFACE } from './controls/tab-bar';
+export { TabBar } from './controls/tab-bar';
 export { PageHeaderBar } from './layout/page-header-bar';
 export { ChromeTile } from './controls/chrome-tile';
 export { ChromeChip, CHROME_STATUS_CHIP_CLASS } from './controls/chrome-chip';

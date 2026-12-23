@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourceProgress } from "@/shared/lib/open-vault/library-protocol";
 
 import en from "../../../../../messages/en.json";
+import type { ContinueBlocked } from "../../model/sources/continue-batch";
 import { SourceProgressBand } from "./SourceProgressBand";
 
 const progress: SourceProgress = {
@@ -12,10 +13,10 @@ const progress: SourceProgress = {
   byState: { "not-compiled": 4, compiled: 2, partial: 0, stale: 0, checking: 0, unreadable: 0 },
 };
 
-function Band() {
+function Band({ next = [], blocked = null }: Partial<{ next: unknown[]; blocked: ContinueBlocked | null }>) {
   const t = useTranslations("library");
-  return <SourceProgressBand progress={progress} vaultScope="band-figures" batch={{ next: [], rest: 0, running: new Set(), send: () => {} } as never}
-    blocked={null} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
+  return <SourceProgressBand progress={progress} vaultScope="band-figures" batch={{ next, rest: 0, running: new Set(), send: () => {} } as never}
+    blocked={blocked} filter={{ state: null, toggle: () => {}, clear: () => {} } as never} workLine={null} agentName={null} locale="en" t={t} />;
 }
 
 const figures = () => [
@@ -39,5 +40,14 @@ describe("the Sources progress band", () => {
       act(() => run(now));
       expect(figures()).toEqual(truth);
     }
+  });
+
+  it("puts the way to connect an agent in the place of a press that cannot run", () => {
+    const next = [{ path: "sources/a.md" }];
+    const { rerender } = render(<IntlProvider locale="en" messages={en}><Band next={next} blocked={{ reason: "No agent.", door: <a href="/agents">Connect an agent</a> }} /></IntlProvider>);
+    expect(screen.getByRole("link", { name: "Connect an agent" })).toBeInTheDocument();
+    expect(screen.queryByTestId("library-progress-continue")).toBeNull();
+    rerender(<IntlProvider locale="en" messages={en}><Band next={next} blocked={{ reason: "Looking for an agent.", door: null }} /></IntlProvider>);
+    expect(screen.getByTestId("library-progress-continue")).toBeDisabled();
   });
 });

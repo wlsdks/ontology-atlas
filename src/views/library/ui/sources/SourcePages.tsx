@@ -66,7 +66,7 @@ export function SourcePages({ writeUps, writing, canWrite, onOpenWiki, t }: {
           {t(canWrite && writing.needsAgent ? "source.noPageConnect" : "source.noPage")}
         </p>
         {!canWrite ? null : writing.needsAgent ? (
-          <AgentDoor testId="library-source-compile-blocked-door" label={t("start.noAgentLink")} />
+          <AgentDoor testId="library-source-compile-blocked-door" />
         ) : (
           <Button size="sm" data-testid="library-source-compile" disabled={writing.busy || writing.blocked !== null} onClick={writing.onWrite} className="h-7 flex-none px-3">
             {t("wiki.compile")}

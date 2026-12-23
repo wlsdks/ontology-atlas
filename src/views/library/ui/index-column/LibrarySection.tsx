@@ -38,7 +38,7 @@ import { WikiViewRows } from "./WikiViewRows";
 import { holdFor } from "@/shared/lib/scheduling/delays";
 
 /** A source row before it is measured: one line of `text-body` in `RowButton` with its inset. */
-const SOURCE_ROW_ESTIMATE_PX = 36;
+const SOURCE_ROW_ESTIMATE_PX = 32;
 /** Every page the wiki list can show for one query; the app's search command caps at the same. */
 const LIBRARY_INDEX_HITS = 5000;
 const NO_SOURCES: ReadonlySet<string> = new Set();
@@ -283,7 +283,7 @@ export function LibrarySection({
               data-phase={search.phase}
               data-window={`${sourceWindow.start}-${sourceWindow.end}`}
               aria-label={t("sources.listAria")}
-              className={`flex flex-col gap-0.5 ${INDEX_LIST_INSET}`}
+              className={`flex flex-col ${INDEX_LIST_INSET}`}
               // Only the rows in view are in the DOM (`useWindowedRows`); the pads stand in for the rest so the scroller's height is the whole list's.
               style={sourceWindow.before || sourceWindow.after ? { paddingTop: sourceWindow.before, paddingBottom: sourceWindow.after } : undefined}
             >

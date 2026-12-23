@@ -198,6 +198,7 @@ export function LibraryCheckReport({
       <SemanticLedger
         findings={findings}
         candidates={candidates}
+        pageTitle={pageTitle}
         lastLint={lastLint}
         checkRun={checkRun}
         checkRunning={checkRunning}

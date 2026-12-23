@@ -7,23 +7,19 @@ import { buttonVariants } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 
 /**
- * The label is `navRail.agents`, the rail's own word, so the door and the rail tile are visibly one
- * door. It repairs only the coding-agent clause of `stage.blockedNoAgent`, not the local-address
+ * The label says what the press is for: "Agents" beside a refused press names a place, not a repair. It repairs only the coding-agent clause of `stage.blockedNoAgent`, not the local-address
  * clause, so it opens the coding-agents tab by name: a plain arrival at Agents lands on MCP for a
  * folder no agent reads yet. Absent on the web.
  */
 export function AgentDoor({
   testId,
   variant = "button",
-  label,
 }: {
   testId?: string;
   /** `link` for a door that ends a sentence rather than standing beside a refused press. */
   variant?: "button" | "link";
-  /** The words, where they say what the press is for instead of the rail's name of the page. */
-  label?: string;
 }) {
-  const nav = useTranslations("navRail");
+  const t = useTranslations("library");
   if (variant === "link") {
     return (
       <Link
@@ -36,7 +32,7 @@ export function AgentDoor({
           className: "max-w-full self-start",
         })}
       >
-        <span className="min-w-0 truncate">{label ?? nav("agents")}</span>
+        <span className="min-w-0 truncate">{t("start.noAgentLink")}</span>
       </Link>
     );
   }
@@ -51,7 +47,7 @@ export function AgentDoor({
        */
       className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-w-full")}
     >
-      {label ?? nav("agents")}
+      {t("start.noAgentLink")}
     </Link>
   );
 }

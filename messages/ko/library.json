@@ -397,7 +397,6 @@
     "transfer": "코딩 에이전트가 제공자에게 직접 요청하며 Atlas는 그 통신을 기록하지 않아요. 서식에 맞는 위키 문서는 자동으로 저장할 수 있지만, 저장한 답은 항상 따로 리뷰해야 해요.",
     "compileFailed": "에이전트를 실행하지 못했어요. 다시 시도해 주세요.",
     "agentMissing": "코딩 에이전트를 연결하면 위키 검사와 위키 문서 만들기를 맡길 수 있어요.",
-    "agentMissingDoor": "에이전트 연결하기",
     "offTemplateAriaLabel": "이 문서가 위키 서식과 다른 점",
     "offTemplateTitle": "고칠 곳 {count, number}개 · 서식",
     "writer": {
@@ -442,11 +441,9 @@
     "newPageDialogBody": "기본 구성을 갖춘 Markdown 초안을 만들어요.",
     "newPageTitle": "문서 제목",
     "newPageTitleExample": "예: 분기 계획 회의 기록",
-    "newPageExampleTitle": "분기 계획 회의 기록",
     "newPageCreate": "문서 만들기",
     "newPageCancel": "취소",
     "newPagePreviewTitle": "만들어질 문서",
-    "newPagePreviewExample": "제목을 입력하기 전에는 예시 경로를 보여 줘요",
     "newPageFormat": "Markdown · 초안",
     "newPageMetadata": "직접 작성 · 자료 연결 없음",
     "newPageStructure": "기본 구성",
@@ -512,7 +509,7 @@
       },
       "bad-citation": {
         "what": "{where}에 달린 근거 표시를 읽을 수 없어요.",
-        "do": "자료 파일과 그 안의 위치를 함께 가리키도록 고치세요. 정확한 모양은 기술 정보에 있어요."
+        "do": "자료 파일과 그 안의 위치를 함께 적으세요. 3행이면 [[src:sources/notes.md#l3]]처럼 적어요."
       },
       "bad-truncation-record-shape": {
         "what": "어디까지 읽었는지 적는 칸(sources_truncated)이 자료 경로 목록이 아니에요.",
@@ -602,7 +599,8 @@
         "what": "위키 문서 서식에 맞는지 앱이 확인하지 못했어요.",
         "do": "다시 저장해 보세요."
       }
-    }
+    },
+    "newPagePathWaits": "제목이 파일 이름이 돼요."
   },
   "home": {
     "guide": "사용 방법",
@@ -719,15 +717,7 @@
     "blockedNothingWaiting": "더 쓸 위키 문서가 없어요.",
     "transferLocalRemote": "여기 저장된 모델 주소는 {host}라서 이 컴퓨터가 아니므로 위키 문서를 만들지 않아요. 만들면 문서 내용이 그 주소로 전송되기 때문이에요. Atlas가 실제로 보내는 요청은 {file}에 기록돼요.",
     "close": "닫기",
-    "status": "{step} {state}",
-    "statusNotCompiled": "위키 문서 없음 {count, number}개",
-    "statusWaiting": "{count, number}개 기다림",
-    "statusOffTemplate": "서식 벗어남 {count, number}개",
-    "statusReady": "모든 자료에 위키 문서가 있어요",
-    "statusUnlinked": "끊긴 링크 {count, number}개",
-    "statusChecking": "확인 중 {count, number}개",
-    "statusPartial": "일부만 읽음 {count, number}개",
-    "statusUnreadable": "읽을 수 없음 {count, number}개"
+    "status": "{step} {state}"
   },
   "localCompile": {
     "title": "쓸 준비가 됐어요",
@@ -1112,7 +1102,8 @@
       "waitingTitle": "여기서 위키 문서를 쓸 자료",
       "nextEmpty": "여기에는 더 쓸 위키 문서가 없어요.",
       "unreadable": "여기서 읽을 수 없는 자료 {count, number}개",
-      "clear": "전체 자료 보기"
+      "clear": "전체 자료 보기",
+      "leadNeedsAgent": "에이전트를 연결하면 아래 자료를 위에서부터 읽고 위키 문서를 쓸 수 있어요."
     },
     "recent": {
       "title": "최근에 쓴 위키 문서",

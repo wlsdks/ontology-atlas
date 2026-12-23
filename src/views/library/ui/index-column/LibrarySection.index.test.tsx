@@ -66,6 +66,16 @@ beforeEach(() => {
 });
 
 describe("a new page never takes the file of a page already here", () => {
+  it("shows no file before a title, and lists the sections without their markup", () => {
+    mount(<Harness onNewPage={vi.fn()} model={libraryModel({ wikiPages: [] })} />);
+    fireEvent.click(screen.getByTestId("library-new-page"));
+    const dialog = screen.getByTestId("library-new-page-row");
+    expect(dialog).toHaveTextContent("The file is named after the title.");
+    expect(dialog.textContent).not.toMatch(/\.md|##/u);
+    fireEvent.change(screen.getByTestId("library-new-page-title"), { target: { value: "Refund rules" } });
+    expect(dialog).toHaveTextContent("wiki/refund-rules.md");
+  });
+
   it("says before the press that a title names a page already here, and opens it instead of writing", () => {
     const onNewPage = vi.fn();
     const onSelect = vi.fn();

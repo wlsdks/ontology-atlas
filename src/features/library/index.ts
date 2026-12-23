@@ -19,7 +19,7 @@ export {
   rememberDeclinedCandidates,
 } from "./lib/sources/declined-candidates";
 export { buildCompileBrief } from "./lib/wiki/compile/compile-brief";
-export { COMPILE_BATCH_SIZE, selectCompileBatch, selectCompileTargets } from "./lib/wiki/compile/compile-batch";
+export { COMPILE_BATCH_SIZE, selectCompileBatch } from "./lib/wiki/compile/compile-batch";
 export { buildLintBrief, isMapKind, parseLintCandidates, parseLintFindings, dropCandidatesWithNodes } from "./lib/wiki/lint-brief";
 export type { LintFinding } from "./lib/wiki/lint-brief";
 export { buildFixBrief } from "./lib/wiki/fix-brief";
@@ -41,7 +41,7 @@ export type {
 export { FindDocumentsDialog } from "./ui/FindDocumentsDialog";
 export { buildAskBrief } from "./lib/questions/ask-brief";
 export { buildQuestionDeskReportBrief, planQuestionDeskReportFile, questionDeskReportFilename, serializeQuestionDeskReport, splitQuestionDeskReportSections } from './lib/questions/question-desk-brief';
-export { countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskPageBits, deskPages, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages, type DeskRecentPage } from './lib/questions/question-desk';
+export { countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskPageBits, deskPages, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages } from './lib/questions/question-desk';
 export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/question-desk';
 export type { AskQuestionId } from "./lib/questions/ask-brief";
 export { buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
@@ -79,6 +79,4 @@ export { librarySourceRow } from "./model/library-feed";
 export { sectionSlices } from "./lib/wiki/section-slices";
 export {
   isWikiFolderCode,
-  libraryDanglingLinkCount,
-  libraryOffTemplateCount,
 } from "./model/wiki-verdict";

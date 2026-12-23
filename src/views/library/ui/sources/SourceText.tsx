@@ -75,8 +75,9 @@ export function SourceText({ lines, count, anchor, places, onOpenWiki, locale, t
                   isArrival ? "bg-[color:var(--color-overlay-3)]" : citing ? "bg-[color:var(--color-overlay-2)]" : null,
                 )}
               >
-                <span aria-hidden className="select-none self-baseline text-right font-mono text-label text-[color:var(--color-text-quaternary)]">
-                  {piece.from === 0 ? line.address : ""}
+                {/* The address sits in a line of the text's own size, so the two share a baseline. */}
+                <span aria-hidden className="select-none text-right">
+                  <span className="font-mono text-label text-[color:var(--color-text-quaternary)]">{piece.from === 0 ? line.address : ""}</span>
                 </span>
                 {/* The minimum is one line, so a blank line keeps its height. */}
                 <span className="min-h-[1lh] min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{pieceText(line.text, piece)}</span>

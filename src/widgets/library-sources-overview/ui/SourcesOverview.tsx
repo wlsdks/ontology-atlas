@@ -289,7 +289,9 @@ export function SourcesOverview({
           ? t("sourcesHome.panel.nextEmpty")
           : running
               ? t("sourcesHome.panel.leadRunning")
-              : t("sourcesHome.panel.lead", { action })
+              : needsAgent
+                ? t("sourcesHome.panel.leadNeedsAgent")
+                : t("sourcesHome.panel.lead", { action })
       }
       privacy={totalWaiting > 0 ? t("sourcesHome.panel.privacy") : null}
       files={batch.next}

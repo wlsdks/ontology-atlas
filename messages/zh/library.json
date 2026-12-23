@@ -397,7 +397,6 @@
     "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
-    "agentMissingDoor": "连接智能体",
     "offTemplateAriaLabel": "此页面与 Wiki 模板的差异",
     "offTemplateTitle": "{count, number} 处待修正 · 页面模板",
     "writer": {
@@ -442,11 +441,9 @@
     "newPageDialogBody": "创建一份带有标准结构、可直接填写的 Markdown 草稿。",
     "newPageTitle": "页面标题",
     "newPageTitleExample": "例如：季度规划笔记",
-    "newPageExampleTitle": "季度规划笔记",
     "newPageCreate": "创建页面",
     "newPageCancel": "取消",
     "newPagePreviewTitle": "将创建的内容",
-    "newPagePreviewExample": "输入标题前的示例路径",
     "newPageFormat": "Markdown · 草稿",
     "newPageMetadata": "作者：人工 · 来源：暂无",
     "newPageStructure": "标准结构",
@@ -512,7 +509,7 @@
       },
       "bad-citation": {
         "what": "{where} 处的引用无法读取。",
-        "do": "改为同时写明来源文件及其中的位置。确切格式见技术细节。"
+        "do": "请同时写明来源文件和其中的位置。第 3 行写作 [[src:sources/notes.md#l3]]。"
       },
       "bad-truncation-record-shape": {
         "what": "记录读到哪里的那一行（sources_truncated）不是来源路径列表。",
@@ -602,7 +599,8 @@
         "what": "应用没能检查它是否符合 Wiki 页面格式。",
         "do": "请重新保存。"
       }
-    }
+    },
+    "newPagePathWaits": "标题会成为文件名。"
   },
   "home": {
     "guide": "使用方法",
@@ -719,15 +717,7 @@
     "blockedNothingWaiting": "没有待写的 Wiki 页面了。",
     "transferLocalRemote": "此处保存的模型地址是 {host}，不是本机，因此不会生成 Wiki 页面：否则文档内容会被发送到该地址。Atlas 实际发出的请求都记录在 {file} 中。",
     "close": "关闭",
-    "status": "{step}{state}",
-    "statusNotCompiled": "{count} 份无 Wiki 页面",
-    "statusWaiting": "{count} 个等待中",
-    "statusOffTemplate": "{count} 个偏离模板",
-    "statusReady": "每份来源都有 Wiki 页面",
-    "statusUnlinked": "{count} 个悬空链接",
-    "statusChecking": "{count} 个检查中",
-    "statusPartial": "{count} 个仅读部分",
-    "statusUnreadable": "{count, number} 份无法读取"
+    "status": "{step}{state}"
   },
   "localCompile": {
     "title": "可以写入",
@@ -1112,7 +1102,8 @@
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
       "unreadable": "这里有 {count, number} 份来源无法读取",
-      "clear": "显示全部来源"
+      "clear": "显示全部来源",
+      "leadNeedsAgent": "连接智能体后，它可以从上往下读取下面的来源并写 Wiki 页面。"
     },
     "recent": {
       "title": "最近写的 Wiki 页面",

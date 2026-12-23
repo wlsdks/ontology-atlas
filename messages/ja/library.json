@@ -397,7 +397,6 @@
     "transfer": "コーディングエージェントはプロバイダに直接リクエストを送り、Atlasはその通信を記録しません。テンプレートに合うWikiページは自動で保存できますが、保存した回答には必ず別途レビューが必要です。",
     "compileFailed": "エージェントを起動できませんでした。もう一度お試しください。",
     "agentMissing": "コーディングエージェントを接続すると、Wikiの検査とWikiページの作成を任せられます。",
-    "agentMissingDoor": "エージェントを接続",
     "offTemplateAriaLabel": "このページとWikiテンプレートの違い",
     "offTemplateTitle": "修正が必要な箇所{count, number}件 · ページテンプレート",
     "writer": {
@@ -442,11 +441,9 @@
     "newPageDialogBody": "標準の構成を用意したMarkdownの下書きを作成します。",
     "newPageTitle": "ページのタイトル",
     "newPageTitleExample": "例：四半期計画のメモ",
-    "newPageExampleTitle": "四半期計画のメモ",
     "newPageCreate": "ページを作成",
     "newPageCancel": "キャンセル",
     "newPagePreviewTitle": "作成される内容",
-    "newPagePreviewExample": "タイトルを入力するまでのパスの例",
     "newPageFormat": "Markdown · 下書き",
     "newPageMetadata": "作成者：人 · 資料：まだなし",
     "newPageStructure": "標準の構成",
@@ -512,7 +509,7 @@
       },
       "bad-citation": {
         "what": "{where}の引用が読み取れません。",
-        "do": "資料のファイルと、その中の位置を両方示すように直してください。正確な形式は技術的な詳細にあります。"
+        "do": "資料のファイルと、その中の位置を合わせて書いてください。3行目なら [[src:sources/notes.md#l3]] のように書きます。"
       },
       "bad-truncation-record-shape": {
         "what": "どこまで読んだかを記録する行（sources_truncated）が、資料のパスの一覧になっていません。",
@@ -602,7 +599,8 @@
         "what": "Wikiページの形式に合うか、アプリが確認できませんでした。",
         "do": "もう一度保存してください。"
       }
-    }
+    },
+    "newPagePathWaits": "タイトルがファイル名になります。"
   },
   "home": {
     "guide": "使い方",
@@ -719,15 +717,7 @@
     "blockedNothingWaiting": "書くWikiページはもうありません。",
     "transferLocalRemote": "ここに保存されているモデルのアドレスは{host}で、このコンピュータではないため、Wikiページを作りません。作ると文書の内容がそのアドレスへ送られるためです。Atlasが実際に送るリクエストは{file}に記録されます。",
     "close": "閉じる",
-    "status": "{step} {state}",
-    "statusNotCompiled": "Wikiページなし{count, number}件",
-    "statusWaiting": "待機中{count, number}件",
-    "statusOffTemplate": "テンプレート外{count, number}件",
-    "statusReady": "すべての資料にWikiページがあります",
-    "statusUnlinked": "リンク切れ{count, number}件",
-    "statusChecking": "確認中{count, number}件",
-    "statusPartial": "一部のみ読み込み済み{count, number}件",
-    "statusUnreadable": "読み込めない{count, number}件"
+    "status": "{step} {state}"
   },
   "localCompile": {
     "title": "書き込みの準備ができました",
@@ -1112,7 +1102,8 @@
       "waitingTitle": "ここでWikiページを書く資料",
       "nextEmpty": "ここには、書くWikiページはもうありません。",
       "unreadable": "ここで読み込めない資料{count, number}件",
-      "clear": "すべての資料を表示"
+      "clear": "すべての資料を表示",
+      "leadNeedsAgent": "エージェントを接続すると、下の資料を上から読み、Wikiページを書けます。"
     },
     "recent": {
       "title": "最近書いたWikiページ",

@@ -15,6 +15,7 @@ import { WikiCheckStage } from "./WikiCheckStage";
 export function SemanticLedger({
   findings,
   candidates,
+  pageTitle,
   lastLint,
   checkRun,
   checkRunning,
@@ -32,6 +33,7 @@ export function SemanticLedger({
 }: {
   findings: readonly LintFinding[];
   candidates: readonly LintNodeCandidate[];
+  pageTitle?: (slug: string) => string | undefined;
   /** The app's record of the last agent reading, or null when it never ran. */
   lastLint: { at: string; summary: string } | null;
   checkRun: WorkRun | null;
@@ -119,7 +121,7 @@ export function SemanticLedger({
                   <p className="text-body leading-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
                     {finding.summary}
                   </p>
-                  <PageDoors pages={finding.pages} onOpenPage={onOpenPage} />
+                  <PageDoors pages={finding.pages} pageTitle={pageTitle} onOpenPage={onOpenPage} />
                 </div>
                 {fixedKeys?.has(findingKey(finding)) ? (
                   // A Fix turn ended on this finding; the row says so until the next check re-judges the pages.
