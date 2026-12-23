@@ -959,6 +959,53 @@ fn a_store_forgotten_during_a_turn_goes_when_the_turn_ends() {
     assert!(!dir.exists());
 }
 
+/// The page that would have ended the turn is gone, at a reload as at a quit.
+#[test]
+fn a_store_forgotten_during_a_turn_goes_when_the_app_ends_the_turn() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    store.begin_turn("leaving", false).unwrap();
+    write(&fixture.vault, "a.md", "the agent's\n");
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    assert!(!dir.exists());
+}
+
+/// The folder is chosen again before the turn it left the list in has ended.
+#[test]
+fn a_turn_after_the_folder_came_back_keeps_its_undo_and_nothing_from_before() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let left = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "one\n");
+    store.close_group("own", &left, false).unwrap();
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+
+    let turn = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "two\n");
+    store.end_turn("own", &turn, false).unwrap();
+
+    assert_eq!(store.changes("own").unwrap().groups.len(), 1);
+    store.undo("own", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "one\n");
+}
+
+#[test]
+fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("leaving", false).unwrap().turn_id;
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    let refused = FaultRun::under(&dir, 0, Fault::Fails);
+    store.end_turn("leaving", &turn, false).unwrap_err();
+    drop(refused);
+    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    assert!(!dir.exists());
+}
+
 /// One file being written as the scan reads it costs that file's change in this group, never the
 /// snapshot, and an undo counts it as the person's edit in progress.
 #[test]

@@ -74,8 +74,10 @@ pub(crate) fn person_write<T, E>(
 
 /// A reload never sends the end of a turn its page began.
 pub(crate) fn end_open_turns() {
-    if let Ok(stores) = stores_root() {
-        UndoStore::end_open_turns(stores);
+    if let Ok(stores) = stores_root()
+        && let Err(error) = UndoStore::end_open_turns(stores)
+    {
+        log::warn!("the undo store of a folder off the list could not be deleted: {error}");
     }
 }
 
