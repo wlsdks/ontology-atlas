@@ -45,6 +45,13 @@ const NOT_ASKED: HeldRead = { root: null, rows: NO_ROWS, status: 'pending', read
 const OFF: SessionListRead = { rows: NO_ROWS, status: 'off', readAtMs: 0 };
 const PENDING: SessionListRead = { rows: NO_ROWS, status: 'pending', readAtMs: 0 };
 
+/** The choice of names as sent, and whether it reached Rust. */
+interface NamesSent {
+  on: boolean;
+  arrived: Promise<boolean>;
+}
+const sendNames = (on: boolean): NamesSent => ({ on, arrived: setSessionNamesRead(on).then(() => true, () => false) });
+
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
 /** The row with no command, question or task of the session or its subagents. */
@@ -61,7 +68,7 @@ const withoutSteps = ({ steps: _steps, subagents, ...row }: AgentSessionRow): Ag
  * hidden screen asks nothing and drops every step after `HIDDEN_KEEP_MS`, and each answer tells
  * `watch` the screen was watching. Switched off,
  * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
- * here and in `watch`. With names off Rust is told too,
+ * here and in `watch`. With names off Rust is told too, again before each ask until it has heard it,
  * and no row handed on carries a name, whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
  * them, so every other screen leaves it off and no session file is read for it.
  */
@@ -84,8 +91,9 @@ export function useAgentSessions(
     watch?.forget();
   }, [enabled, watch]);
 
+  const namesSent = useRef<NamesSent | null>(null);
   useEffect(() => {
-    void setSessionNamesRead(namesOn);
+    namesSent.current = sendNames(namesOn);
   }, [namesOn]);
 
   useEffect(() => {
@@ -98,6 +106,13 @@ export function useAgentSessions(
     let forgetting: CancelDelay | undefined;
     let hiddenAtMs: number | null = null;
     const isForgotten = () => hiddenAtMs !== null && Date.now() - hiddenAtMs >= HIDDEN_KEEP_MS;
+    /** An ask makes Rust read the names it was last told to, so a choice that was lost goes first. */
+    const areNamesTold = async () => {
+      const sent = namesSent.current;
+      if (sent === null || (await sent.arrived)) return true;
+      if (namesSent.current === sent) namesSent.current = sendNames(sent.on);
+      return (await namesSent.current?.arrived) ?? false;
+    };
     /** Rust answers no ask before it hears "on", so one that did not arrive is sent again first. */
     const asked = async (): Promise<InTime<AgentSessionsRead | null> | 'unsent'> => {
       try {
@@ -106,6 +121,7 @@ export function useAgentSessions(
         return 'unsent';
       }
       isToldOn = true;
+      if (!(await areNamesTold())) return 'unsent';
       return cancelled ? { kind: 'ok', value: null } : inTime(await readAgentSessions(root, heldSerial, stepsRef.current));
     };
     const ask = async () => {

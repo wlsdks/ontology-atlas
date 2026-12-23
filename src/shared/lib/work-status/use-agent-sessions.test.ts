@@ -55,6 +55,35 @@ describe('useAgentSessions', () => {
     expect(native.setAgentSessionsRead).toHaveBeenCalledTimes(2);
   });
 
+  it('asks for no list until Rust has heard that names are off, and sends that again before each ask', async () => {
+    const { result, rerender } = renderHook(({ names }) => useAgentSessions('/repo', true, names), { initialProps: { names: true } });
+    await settle(0);
+    native.readAgentSessions.mockClear();
+    native.setSessionNamesRead.mockClear();
+    native.setSessionNamesRead.mockRejectedValueOnce(new Error('ipc closed')).mockRejectedValueOnce(new Error('ipc closed'));
+    rerender({ names: false });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [false]]);
+    expect(native.readAgentSessions, 'Rust would read the names the page shows as off').not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ status: 'failed', rows: WAITING.rows });
+
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead).toHaveBeenCalledTimes(3);
+    expect(native.readAgentSessions).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('read');
+    await settle(SESSIONS_ASK_MS * 3);
+    expect(native.setSessionNamesRead).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends the newest choice of names when an older one was lost', async () => {
+    native.setSessionNamesRead.mockRejectedValueOnce(new Error('ipc closed'));
+    const { rerender } = renderHook(({ names }) => useAgentSessions('/repo', false, names), { initialProps: { names: false } });
+    await settle(0);
+    rerender({ names: true });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [true]]);
+  });
+
   it('asks nothing while the read is off, however long the screen stays open', async () => {
     const { result } = renderHook(() => useAgentSessions('/repo', false));
     await settle(SESSIONS_ASK_MS * 30);
