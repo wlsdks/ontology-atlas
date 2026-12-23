@@ -183,9 +183,10 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
     mtimes.set(path, nextMtime);
     writes.push({ path, content });
   };
+  let changesHeld: Promise<void> | null = null;
   /** The watcher's report: the open folder hears the change first, then the page, as in the app. */
   const changed = () => {
-    void openVault.tellChanges().then(() => {
+    void Promise.all([openVault.tellChanges(), changesHeld]).then(() => {
       for (const handler of changeHandlers) handler();
       emit('vault-changed', {});
     });
@@ -525,6 +526,15 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       changeHandlers.add(handler);
       return () => {
         changeHandlers.delete(handler);
+      };
+    },
+    /** Keeps every report of a write from the page, as a folder slow to read does, until the call returned. */
+    holdChanges() {
+      let release = () => {};
+      changesHeld = new Promise((resolve) => { release = resolve; });
+      return () => {
+        changesHeld = null;
+        release();
       };
     },
     /** Registers `callback` as the runtime's `transformCallback` does. */
