@@ -158,6 +158,8 @@ export type ServerStop =
   | { status: 'stillRunning' }
   /** Another process under the same session listens on a port the server held. */
   | { status: 'again' }
+  /** The server ended, and the system refused to tell whether something it left behind holds a port. */
+  | { status: 'endedUnchecked' }
   /** The offer is gone or its process is not the same any more, so nothing was sent. */
   | { status: 'changed' };
 
