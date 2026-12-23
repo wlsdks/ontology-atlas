@@ -47,12 +47,12 @@ fourteen as things to *hold*; the three every operation shares bring it to fifte
 ### 1.2 Files a newcomer writes or edits
 
 "By hand" is files written or edited. Generated files are rebuilt by **one** command (`pnpm
-catalogue:write`; section 3.2 removes the third generated kind and the second command) and are
+catalogue:check -- --write`; section 3.2 removes the third generated kind and the second command) and are
 committed.
 
 | Adding | Best case, by hand | True when | Otherwise, by hand | Generated |
 |---|---|---|---|---|
-| a query | 2 new files, 1 line | the data is in one owner's present and it has no failure code of its own | **a failure code of its own:** plus 4 locale files edited. **Data not yet held:** plus `present.rs`, `owner.rs` and the owner's test: 5 files. **A new source:** plus a line in `ports.rs`, the real implementation and its scripted fake in a foundation crate, a wiring line in the root, a line in `topics!`, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. **Two domains:** a composition and its test in the app crate, a port, a wiring line: 4 more. **On a screen:** a hook, a component, locale entries | 3 files |
+| a query | 2 new files, 6 lines in 2 files, all by the scaffold | the data is in one owner's present and it has no failure code of its own | **a failure code of its own:** plus 4 locale files edited. **Data not yet held:** plus `present.rs`, `owner.rs` and the owner's test: 5 files. **A new source:** plus a line in `ports.rs`, the real implementation and its scripted fake in a foundation crate, a wiring line in the root, a line in `topics!`, and for a read outside the vault the exception text, the feature document and a record: 10 to 12. **Two domains:** a composition and its test in the app crate, a port, a wiring line: 4 more. **On a screen:** a hook, a component, locale entries | 3 files |
 | an act | 2 new files, 2 lines | the target kind, the port method and the class exist, and the class needs no exception | **A new effect:** a method on a port trait in `act-door`, its real implementation in a foundation crate, its scripted fake. **A new target kind:** a verifier. **Undo:** a second act. **An exception:** the exception text and a record. **Always:** 4 locale files, and a control on a screen that asks for it | 3 files and the authority table |
 | an agent program | 2 new files, 1 line | it speaks the protocol with no quirk and keeps no session files | **Session files:** a parser, which is code. **Goldens:** recorded from the real program, which must be installed and driven. Until ratchet R12 is zero, the old lists as well. Typically 4 to 6 files and the recorded goldens | 1 file |
 | a model provider | 1 row, 2 goldens, 1 outbound row | it speaks an existing dialect with Bearer sign-in | `secrets.rs:15` says a fourth vendor "needs its own non-Bearer auth protocol", so **the next provider is a dialect module, not a row**: 3 to 5 files | 1 file |
@@ -97,8 +97,8 @@ for its value and what would measure it. Two are not free choices and say so.
 
 | Budget | Value | Mark and reason | Measured by |
 |---|---|---|---|
-| Q10 an actor's inbox | 64; the act log's writer 256 | *proposed.* Today a bounded channel holds 1 (9 places) and about 30 are unbounded (MEASURED), so no number exists to keep. 64 is small enough that a full inbox is seen in a test and large enough for one round of every lane's results | S05: the highest inbox depth in the fleet fixture; the budget becomes that depth times four |
-| Q11 the restart guard | 3 restarts in 60 s | *proposed.* More than one, so a single bad reading does not fail an actor; few enough that a loop is stopped within a minute | S05: the planted-panic test |
+| Q10 an actor's inbox | 64; the act log's writer 256 | *proposed.* Today a bounded channel holds 1 (9 places) and about 30 are unbounded (MEASURED), so no number exists to keep. 64 is small enough that a full inbox is seen in a test and large enough for one round of every lane's results | S09 or S10, the first slice with an inbox: the highest inbox depth in the fleet fixture; the budget becomes that depth times four |
+| Q11 the restart guard | 3 restarts in 60 s | *proposed.* More than one, so a single bad reading does not fail an actor; few enough that a loop is stopped within a minute | S09 or S10, the first slice with an inbox: the planted-panic test |
 | Q12 receipts | 1,024, each for 10 minutes | **not a free choice.** Ten minutes is the life of an offer (Q14, which is Cleanup's today). The review's B1 shows the count and the life decide correctness for a run; the fix keeps a run's receipts until the supervisor has acknowledged them, so for a run this budget is replaced by that rule | S10: the door suite |
 | Q13 the act log | 1 MiB | *proposed.* Today's only log of acts is trimmed at 256 KiB (`work_status/cleanup.rs:49`) for one family; four times that for every family | S10: bytes per line times acts per day on the measured machine |
 | Q18 what a keeper holds | 1 MiB of lines not yet acknowledged | *proposed; only with a keeper.* One sixteenth of the longest line an agent may send (16 MiB, `acp/session/agent_process.rs:56`), with the rule "or one whole line if larger" | S20 |
@@ -106,7 +106,7 @@ for its value and what would measure it. Two are not free choices and say so.
 | Q28 notes of unrecorded stops | 64 | *proposed.* A stop while the log cannot be written is rare; 64 is the inbox size, so one burst fits | S10 |
 | Q29 the checkpoint in a keeper | 4 KiB | *proposed; only with a keeper.* The size of the other small bounded names today (`MAX_NAME_BYTES`, `llm/agent_turn/command.rs:35`); it must hold ids and a revision, never content | S20 |
 | Q32 a claim on a target | wait 2 s, then `busy` | *proposed.* Long enough for one signal and one listing (2.4 ms, M1) many times over; short enough that a person sees an answer | S10 |
-| Q33 how a sleep is noticed | the wall clock 5 s ahead of the awake clock | *proposed.* Larger than any pause of a loaded machine within one round; smaller than any real sleep | S05, on the test clock; the walk on a real sleep |
+| Q33 how a sleep is noticed | the wall clock 5 s ahead of the awake clock | *proposed.* Larger than any pause of a loaded machine within one round; smaller than any real sleep | S09, on the test clock; the walk on a real sleep |
 
 Also accepted: the "Ideas to learn" figures (replaced by section 1.1) and the slice sizes, which
 stay estimates and are marked as such where they appear.
@@ -192,7 +192,7 @@ composition in the app crate.
 | Operation | Kind | Crate | What it reads or changes | Ports | Compositions |
 |---|---|---|---|---|---|
 | `listening_ports` | query | `machine-facts` | the machine owner's present, by process key | 0 | 0 |
-| `dev_server_end` | act, class Process | `machine-facts` | offer and `settled` from the same present; `perform` calls `Processes::end` | 1 effect port, which exists for Cleanup | 0. Its refusal `process-is-an-agent` is answered from the machine owner's own present, because slice S05 moves the recognition of agent programs' trees into `machine-facts` |
+| `dev_server_end` | act, class Process | `machine-facts` | offer and `settled` from the same present; `perform` calls `Processes::end` | 1 effect port, which exists for Cleanup | 0. Its refusal `process-is-an-agent` is answered from the machine owner's own present, because slice S05c moves the recognition of agent programs' trees into `machine-facts` |
 | `permission_answer` | act, class Consent | `turn-engine` | the open request of one conversation; `perform` sends the answer through `AgentLink` | 1 effect port; 1 new target kind (an open request) with its verifier | 0 |
 
 **Result.** None of the three needs a composition, **on one condition that the package must
@@ -209,7 +209,7 @@ takes "an MCP vault write" as a worked example of the act door will be misled; t
 should say in its first line which road it takes.
 
 Joint 16 moves from "assumed" to "**partly shown, on paper, for three operations**". The first
-real proof is S05's architecture test with one service crate, and S07's with two.
+real proof is S05c's architecture test with one service crate, and S07's with two.
 
 ---
 

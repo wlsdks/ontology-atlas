@@ -78,7 +78,7 @@ impl LeftProgram {
 
     pub(super) fn runs(&self) -> bool {
         let pid = std::fs::read_to_string(self.pid_file()).expect("the program started");
-        crate::child_process::signal::process_is_signallable(pid.parse().expect("a pid"))
+        machine_calls::signal::process_is_signallable(pid.parse().expect("a pid"))
     }
 
     fn pid_file(&self) -> PathBuf {

@@ -10,7 +10,7 @@ use std::time::Instant;
 use answer_format::number::nearest;
 
 use super::source::Usage;
-use crate::work_status::agent_processes::ProcessFacts;
+use machine_facts::ProcessFacts;
 
 /// A process across samples: its pid and start, so a reused pid is another process.
 type ProcessKey = (u32, Option<i64>);

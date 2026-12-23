@@ -11,7 +11,7 @@ vi.mock('@/shared/lib/harness-conflicts/tauri-harness-conflicts', async (importO
   readHarnessConflicts: (_root: string, again = false) =>
     new Promise<HarnessConflictsRead>((land, refuse) => bridge.reads.push({ again, land, refuse: () => refuse(new Error('refused')) })),
 }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies({
   isWorkStatusAvailable: () => true,
   readWorkStatusFingerprint: () => {
     bridge.stats += 1;

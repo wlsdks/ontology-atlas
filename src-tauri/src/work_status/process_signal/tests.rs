@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use super::{SignalSender, StopTarget, Surroundings, terminate_if_unchanged};
-use crate::child_process::process_key::StartTime;
-use crate::work_status::agent_processes::AgentTool;
-use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac};
+use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
 use crate::work_status::load::source::LoadSource;
+use machine_calls::process_key::ProcessKey;
+use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
 const ZSH: u32 = 21;
@@ -16,11 +16,11 @@ const HMR_PORT: u16 = 24_678;
 
 /// Keeps each signal in place of sending it.
 #[derive(Default)]
-struct Recorder(Vec<(u32, StartTime)>);
+struct Recorder(Vec<ProcessKey>);
 
 impl SignalSender for Recorder {
-    fn terminate(&mut self, pid: u32, started: StartTime) -> bool {
-        self.0.push((pid, started));
+    fn terminate(&mut self, server: ProcessKey) -> bool {
+        self.0.push(server);
         true
     }
 }
@@ -61,7 +61,7 @@ fn target(mac: &mut FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
 }
 
 /// The signals sent for the server offered on `dev_server_mac`, once `change` has happened.
-fn signals_after(change: impl FnOnce(&mut FakeMac)) -> Vec<(u32, StartTime)> {
+fn signals_after(change: impl FnOnce(&mut FakeMac)) -> Vec<ProcessKey> {
     let mut mac = dev_server_mac();
     let offered = target(&mut mac, VITE, &[]).expect("a server a shell started");
     change(&mut mac);
@@ -84,7 +84,7 @@ fn an_unchanged_server_gets_one_signal_after_one_listing() {
         &worktrees(),
         &[]
     ));
-    assert_eq!(recorder.0, [(VITE, StartTime::fixture(u64::from(VITE)))]);
+    assert_eq!(recorder.0, [started_at(VITE, u64::from(VITE))]);
     assert_eq!(mac.listings - listings_before, 1);
 }
 
@@ -96,7 +96,7 @@ fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
         ("the process ended", |mac| mac.end(VITE)),
         ("it started one microsecond later", |mac| {
             let birth = mac.births.get_mut(&VITE).expect("a birth");
-            birth.started = StartTime::fixture(u64::from(VITE) + 1);
+            birth.key = started_at(VITE, u64::from(VITE) + 1);
         }),
         ("another user runs it", |mac| {
             mac.births.get_mut(&VITE).expect("a birth").uid += 1;
@@ -130,7 +130,7 @@ fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
         }),
         ("another agent took the session's number", |mac| {
             let birth = mac.births.get_mut(&SESSION).expect("a birth");
-            birth.started = StartTime::fixture(u64::from(SESSION) + 1);
+            birth.key = started_at(SESSION, u64::from(SESSION) + 1);
         }),
         ("the session's number is no agent's", |mac| {
             mac.process(SESSION).tool = None;
@@ -163,7 +163,7 @@ fn the_same_ports_in_another_order_or_twice_are_the_same_server() {
     let signals = signals_after(|mac| {
         mac.ports.insert(VITE, vec![HMR_PORT, PORT, HMR_PORT]);
     });
-    assert_eq!(signals, [(VITE, StartTime::fixture(u64::from(VITE)))]);
+    assert_eq!(signals, [started_at(VITE, u64::from(VITE))]);
 }
 
 /// No offer is made without a port; one that had none would still not match what listens nowhere.
@@ -285,7 +285,7 @@ mod on_this_mac {
     use std::process::Command;
 
     use super::super::{KernelSignals, SignalSender};
-    use crate::child_process::process_key::StartTime;
+    use machine_calls::process_key::ProcessKey;
 
     #[test]
     fn a_stand_in_ends_by_its_own_start_and_survives_another() {
@@ -295,10 +295,10 @@ mod on_this_mac {
             .arg("60")
             .spawn()
             .expect("the stand-in starts");
-        let started = StartTime::of(stand_in.id()).expect("its start");
-        assert!(!KernelSignals.terminate(stand_in.id(), StartTime::fixture(1)));
+        let key = ProcessKey::of_child(&stand_in).expect("its start");
+        assert!(!KernelSignals.terminate(ProcessKey::fixture_started(stand_in.id(), 1)));
         assert!(stand_in.try_wait().expect("asked").is_none());
-        assert!(KernelSignals.terminate(stand_in.id(), started));
+        assert!(KernelSignals.terminate(key));
         let ended = stand_in.wait().expect("it ends");
         assert_eq!(ended.signal(), Some(libc::SIGTERM));
     }

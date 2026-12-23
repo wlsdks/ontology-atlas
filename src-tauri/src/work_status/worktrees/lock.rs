@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use crate::child_process::process_key::{KeyError, StartTime};
+use machine_calls::process_key::{KeyError, StartTime};
 
 /// The reason's time has whole seconds and the kernel's start time may round the other way;
 /// Linux derives the start from boot time plus clock ticks, so it may round twice.
@@ -15,6 +15,7 @@ const START_TOLERANCE_SECS: i64 = 2;
 const AGENT_ID_MAX_LEN: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LockTool {
     ClaudeCode,
@@ -31,6 +32,7 @@ pub(crate) struct LockReason {
 
 /// What a lock says about its holder now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LockState {
     /// The named pid runs and started when the reason says.

@@ -674,3 +674,95 @@ fn restore_limits_count_and_the_whole_serialized_reply_at_the_exact_byte_boundar
     assert_eq!(over.omitted, 1);
     assert!(serde_json::to_vec(&over).unwrap().len() < PR_BYTES);
 }
+
+const NEWER_PAIR: [(&str, &[u8]); 2] = [
+    (
+        "copies.json",
+        include_bytes!(
+            "../../../../../tests/fixtures/format-plus-one/public-pr-copies/copies.json"
+        ),
+    ),
+    (
+        "lock",
+        include_bytes!("../../../../../tests/fixtures/format-plus-one/public-pr-copies/lock"),
+    ),
+];
+
+/// The folder a build of format 2 keeps its pair in.
+fn newer_pair(f: &Fixture) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let top = f.root.join("public-pr-copies");
+    let folder = top.join("2");
+    fs::create_dir_all(&folder).unwrap();
+    fs::set_permissions(top, fs::Permissions::from_mode(0o700)).unwrap();
+    for (name, bytes) in NEWER_PAIR {
+        fs::write(folder.join(name), bytes).unwrap();
+    }
+    folder
+}
+
+#[test]
+fn a_newer_pull_request_copies_pair_is_kept_as_it_is() {
+    let f = Fixture::new();
+    let folder = newer_pair(&f);
+    store(&f, &[original(1, "this build's")]);
+    Store::open(&f.root).unwrap().begin_read().unwrap();
+    let read = Store::open(&f.root).unwrap().read().unwrap();
+    assert_eq!(read.entries.len(), 1);
+    for (name, bytes) in NEWER_PAIR {
+        assert_eq!(fs::read(folder.join(name)).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn clearing_the_copies_takes_the_pair_a_newer_atlas_saved() {
+    let f = Fixture::new();
+    let folder = newer_pair(&f);
+    Store::open(&f.root).unwrap().clear().unwrap();
+    assert!(!folder.exists());
+    assert!(f.file().exists());
+}
+
+#[test]
+fn copies_saved_long_ago_are_read_and_another_formats_go_once_unopened_for_thirty_days() {
+    let f = Fixture::new();
+    store(&f, &[original(1, "saved long ago")]);
+    let other = f.root.join("public-pr-copies/2/copies.json");
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    fs::write(&other, "{}").unwrap();
+    let days =
+        |count: u64| std::time::SystemTime::now() - Duration::from_secs(count * 24 * 60 * 60);
+    for (file, written) in [(&f.file(), days(400)), (&other, days(29))] {
+        let file = fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(written).unwrap();
+    }
+    let read = Store::open(&f.root).unwrap().read().unwrap();
+    assert_eq!(read.entries[0].description.body, "saved long ago");
+    assert!(other.exists());
+    let file = fs::File::options().write(true).open(&other).unwrap();
+    file.set_modified(days(31)).unwrap();
+    drop(file);
+    let read = Store::open(&f.root).unwrap().read().unwrap();
+    assert_eq!(read.entries.len(), 1);
+    assert!(!other.parent().unwrap().exists());
+}
+
+/// The store checked its folder and holds it open; the name then leads to another folder.
+#[test]
+fn clear_deletes_in_the_checked_folder_and_never_in_one_re_resolved_by_path() {
+    let f = Fixture::new();
+    let copies = f.root.join("public-pr-copies");
+    let store = Store::open(&f.root).unwrap();
+    let outside = f.root.join("outside");
+    for folder in [&copies, &outside] {
+        fs::create_dir_all(folder.join("2/inner")).unwrap();
+        fs::write(folder.join("2/inner/copies.json"), "{}").unwrap();
+    }
+    let checked = f.root.join("checked");
+    fs::rename(&copies, &checked).unwrap();
+    std::os::unix::fs::symlink(&outside, &copies).unwrap();
+
+    store.clear().unwrap();
+    assert!(outside.join("2/inner/copies.json").exists());
+    assert!(!checked.join("2").exists());
+}

@@ -34,7 +34,7 @@ const NARROW_ONLY = '@[61rem]/releases:hidden';
 const WIDE_ONLY = 'hidden @[61rem]/releases:block';
 
 const STATUS_COPY: Partial<Record<ChangeBriefing['status'], BriefingStatus>> = {
-  stale: 'stale', 'git-refused': 'gitRefused', 'not-repository': 'notRepository', 'no-source': 'noSource', ungranted: 'sourceUngranted',
+  stale: 'stale', 'git-refused': 'gitRefused', 'not-repository': 'notRepository', 'no-source': 'noSource', ungranted: 'sourceUngranted', 'ungranted-newer': 'sourceUngrantedNewer',
 };
 
 interface ReleasesViewProps {

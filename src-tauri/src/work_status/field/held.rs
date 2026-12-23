@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
+use atlas_contract::{Budget, Late};
+
 use super::drawing::{Drawing, drawn};
 use super::lights::{Lit, lit_files};
 use super::plan::Plan;
@@ -17,6 +19,8 @@ use crate::work_status::step_trail::{OpenedFile, opened_files};
 use crate::work_status::tracked_files::{self, Lists, TrackedFiles};
 
 const HELD_AFTER_LAST_ASK: Duration = Duration::from_secs(10);
+/// The share of an ask's deadline Git has to list names; the rest draws and answers.
+const LISTS_SHARE: Duration = Duration::from_secs(12);
 
 /// One ask at a time brings the names up to date. Lock order: `ASKING`, then `FIELD`.
 pub(super) static ASKING: Mutex<()> = Mutex::new(());
@@ -52,9 +56,10 @@ pub(in crate::work_status) fn read(
     worktree_ids: &[String],
     width: u32,
     height: u32,
-) -> Option<FieldRead> {
+    budget: &Budget,
+) -> Result<Option<FieldRead>, Late> {
     if cfg!(windows) {
-        return None;
+        return Ok(None);
     }
     let _asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
     brought_up_to_date(
@@ -64,6 +69,7 @@ pub(in crate::work_status) fn read(
             width,
             height,
         },
+        budget,
         |field| field.answer(),
     )
 }
@@ -83,20 +89,23 @@ pub(in crate::work_status) fn lights(
     root: &Path,
     generation: u64,
     since: Option<u64>,
-) -> Option<FieldLightsRead> {
+    budget: &Budget,
+) -> Result<Option<FieldLightsRead>, Late> {
     if cfg!(windows) {
-        return None;
+        return Ok(None);
     }
-    let _asking = asking_unless_busy()?;
+    let Some(_asking) = asking_unless_busy() else {
+        return Ok(None);
+    };
     LEASE.renew();
     let shape = held_field()
         .as_ref()
         .filter(|field| field.root == root)
         .map(|field| field.shape.clone());
     let Some(shape) = shape else {
-        return Some(of_another_generation(0));
+        return Ok(Some(of_another_generation(0)));
     };
-    brought_up_to_date(root, shape, |field| {
+    brought_up_to_date(root, shape, budget, |field| {
         field.lights(generation, since, &opened_files(root))
     })
 }
@@ -113,16 +122,27 @@ fn of_another_generation(generation: u64) -> FieldLightsRead {
     }
 }
 
+/// Late only when no worktree's names are known in time, which leaves the field as it was. The lists
+/// are kept as far as Git got.
 fn brought_up_to_date<T>(
     root: &Path,
     shape: Shape,
+    budget: &Budget,
     answer: impl FnOnce(&mut Field) -> T,
-) -> Option<T> {
+) -> Result<Option<T>, Late> {
+    budget.left()?;
     LEASE.renew();
-    let lists = tracked_files::held(root).refreshed(&shape.worktree_ids)?;
+    let Some(lists) =
+        tracked_files::held(root).refreshed(&shape.worktree_ids, &budget.share(LISTS_SHARE))
+    else {
+        return Ok(None);
+    };
     let uncommitted = uncommitted::current(root);
     LEASE.renew();
     tracked_files::hold(lists.clone());
+    if lists.is_late() {
+        return Err(Late);
+    }
     let mut held = held_field();
     let field = held
         .take()
@@ -131,11 +151,11 @@ fn brought_up_to_date<T>(
             root: root.to_path_buf(),
             ..Field::default()
         });
-    Some(answer(held.insert(field.followed(
+    Ok(Some(answer(held.insert(field.followed(
         lists,
         uncommitted,
         shape,
-    ))))
+    )))))
 }
 
 /// What the page asked for last.
