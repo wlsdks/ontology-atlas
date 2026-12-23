@@ -562,3 +562,9 @@ pass the door (S10).
   to save with. The grant lists are saved as a change to the file, never from memory, and an
   `index.txt` is a newer Atlas's only by a first line `format N`, not by any line that does not
   parse, which stopped every sweep after one crash.
+- 2026-12-24: two faults older than S29 go to its part 2, as they need their own tests. A folder
+  chosen in this launch stays in `granted-vault-roots.json` when it is taken off the list, so the
+  next launch grants it again; the removal must reach the file while the grant of the running
+  launch stays (`vault/index.rs`, `forget_folder`). A folder taken off the list and chosen again
+  during one agent turn loses that turn's undo when the turn ends (`agent-undo`,
+  `forget_when_closed`).
