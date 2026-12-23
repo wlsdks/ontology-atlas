@@ -99,6 +99,7 @@ export function AcpChatPanelKeeper() {
                 <PanelBody
                   load={load}
                   {...(panel.seated ? panel.props : awayProps(panel.props))}
+                  onTurnStarted={keptPanels.turnReporter(panel.key)}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
                   onOpeningRequestStuck={keptPanels.stuckReporter(panel.key)}

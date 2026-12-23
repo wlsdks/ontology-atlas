@@ -15,6 +15,7 @@ import { readProjectOutline } from "@/shared/lib/open-vault/tauri-open-vault-tre
 import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol";
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { firstMapSource, mapsCode } from "@/shared/lib/vault-folder/project-vault-dir";
+import { useIsToBeSent } from "@/widgets/acp-chat-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
 const NO_FOLDERS: readonly OutlineFolder[] = [];
@@ -83,7 +84,8 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   };
 
   const agent = agentChatUsesRuntime ? acpRuntime?.label ?? null : null;
-  const isAsked = agentOpeningRequest !== null && isBuildFromCodePrompt(agentOpeningRequest.text);
+  const waits = useIsToBeSent(agentOpeningRequest?.nonce ?? null);
+  const isAsked = waits && agentOpeningRequest !== null && isBuildFromCodePrompt(agentOpeningRequest.text);
   const stage: MapStartStage = run?.turn?.asking && agent !== null
     ? { kind: "asking", agent }
     : run?.turn

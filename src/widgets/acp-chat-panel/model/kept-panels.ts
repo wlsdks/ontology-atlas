@@ -2,11 +2,11 @@ import type { AcpChatPanelProps, HeldRequest, OpeningRequest } from '../ui/chat-
 import { openingLedger } from './opening-ledger';
 import { sameDock, strayWords, type UnsentWords } from './stray-words';
 
-/**
- * Whether anything else of the conversation goes on, which the words given back must not deny. One
- * `cutOff` was sent, and its turn ended with the switch to another tool.
- */
-export type NotSentReason = 'alone' | 'beside' | 'replaced' | 'cutOff';
+/** Why a turn ended before its answer: the switch to another tool, another conversation in its folder, or its own closing. */
+type CutOffReason = 'cutOff' | 'displaced' | 'closed';
+
+/** Whether anything else of the conversation goes on, which the words given back must not deny; or why a sent one ended. */
+export type NotSentReason = 'alone' | 'beside' | 'replaced' | CutOffReason;
 
 /** A request its conversation has yet to send: a `door` the person pressed, or one `typed` for a starting agent. */
 export type WaitingRequest = {
@@ -47,8 +47,8 @@ export interface KeptPanel {
   waiting: boolean;
   /** The turn has stood on such a card, so it holds the folder until it ends, answered or not. */
   waited: boolean;
-  /** The request that `followsTool` whose turn runs here; null once the person stops that turn. */
-  answering: OpeningRequest | null;
+  /** What the running turn answers, a door's `request` or typed words; null once the person stops it. */
+  answering: { named: string; request: OpeningRequest | null } | null;
   /** The request its screen passes, sent or not. */
   asks: number | null;
   /** The tool the person last picked in this conversation. */
@@ -101,6 +101,7 @@ const stopReporters = new Map<string, (nonce: number, over?: boolean) => void>()
 const stuckReporters = new Map<string, (nonce: number | null) => void>();
 const unsentReporters = new Map<string, (nonce: number) => void>();
 const toolPickers = new Map<string, (runtimeId: string) => void>();
+const turnReporters = new Map<string, NonNullable<AcpChatPanelProps['onTurnStarted']>>();
 /** What the person typed in each panel for an agent that is still starting. */
 const typedRequests = new Map<string, TypedRequest>();
 /** Says on whatever screen is open that a request was not sent. */
@@ -133,7 +134,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, typedRequests]) {
+  for (const map of [busyReporters, sentReporters, typedReporters, typedSettledReporters, handedTakers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   announce();
@@ -210,8 +211,10 @@ function keptAway(panel: KeptPanel): boolean {
 function prune() {
   const kept = panels.filter((panel) => panel.seated || keptAway(panel));
   if (kept.length === panels.length) return;
-  for (const panel of panels) if (!kept.includes(panel)) panel.node.remove();
+  const gone = panels.filter((panel) => !kept.includes(panel));
+  for (const panel of gone) panel.node.remove();
   publish(kept);
+  for (const { busy, answering } of gone) if (busy && answering) sayNotSent?.(answering.named, 'closed');
 }
 
 function readsOnly(panel: KeptPanel): boolean {
@@ -240,17 +243,21 @@ const asksOf = (props: AcpChatPanelProps) => props.openingRequest?.nonce ?? null
  */
 function handOver({ answering, picked }: KeptPanel, runtimeId: string | null, asks: number | null) {
   if (answering === null) return;
-  if (picked === runtimeId && asks === answering.nonce) openingLedger.reopen(answering.nonce);
-  else sayNotSent?.(openingLedger.nameOf(answering), 'cutOff');
+  const { named, request } = answering;
+  if (request && !request.saysEnded && picked === runtimeId && asks === request.nonce) openingLedger.reopen(request.nonce, named);
+  else if (!request?.saysEnded) sayNotSent?.(named, 'cutOff');
 }
 
-/** Hands over what the other tools of this dock were answering, where this conversation ends their turn. */
-function handOverCutOff(key: string, props: AcpChatPanelProps) {
-  const cutOff = panels.filter((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering !== null
-    && sameDock(panel.key, panel.props.runtimeId, key) && (!keptAway(panel) || isRival(panel, key, props)));
-  if (cutOff.length === 0) return;
-  publish(panels.map((panel) => (cutOff.includes(panel) ? { ...panel, answering: null } : panel)));
-  for (const panel of cutOff) handOver(panel, props.runtimeId, asksOf(props));
+/** The turns that end as this conversation starts are handed over within its dock, and said to have ended elsewhere. */
+function settleEndedTurns(key: string, props: AcpChatPanelProps) {
+  const ended = panels.filter((panel) => panel.key !== key && !panel.seated && panel.busy && panel.answering !== null
+    && (isRival(panel, key, props) || (!keptAway(panel) && sameDock(panel.key, panel.props.runtimeId, key))));
+  if (ended.length === 0) return;
+  publish(panels.map((panel) => (ended.includes(panel) ? { ...panel, answering: null } : panel)));
+  for (const panel of ended) {
+    if (sameDock(panel.key, panel.props.runtimeId, key)) handOver(panel, props.runtimeId, asksOf(props));
+    else if (panel.answering) sayNotSent?.(panel.answering.named, keptAway(panel) ? 'displaced' : 'closed');
+  }
 }
 
 /** A screen's new request rebuilds a panel that threw: nothing else would send it. A held one keeps the failure. */
@@ -370,7 +377,7 @@ export const keptPanels = {
     if (element) for (const panel of panels) if (!panel.seated) element.appendChild(panel.node);
   },
   seat(key: string, screenProps: AcpChatPanelProps): HTMLDivElement {
-    handOverCutOff(key, screenProps);
+    settleEndedTurns(key, screenProps);
     ownRequest(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
@@ -395,6 +402,7 @@ export const keptPanels = {
    * it stands. A conversation a screen shows keeps that screen's props, which carry the request.
    */
   hold(key: string, props: AcpChatPanelProps, withdraw: () => void) {
+    settleEndedTurns(key, props);
     const rest = withoutRivals(key, props);
     const found = rest.find((panel) => panel.key === key);
     if (found) {
@@ -462,9 +470,11 @@ export const keptPanels = {
    */
   keepLeft(key: string, screenProps: AcpChatPanelProps, left: LeftRequest): boolean {
     if (parking === null || folderHolder(key, screenProps.vaultRoot)) return false;
+    const before = panels.find((panel) => panel.key === key);
+    if (before?.broke || before?.busy || (before?.withdraw && !before.left)) return false;
+    settleEndedTurns(key, { ...screenProps, sessionEnabled: true });
     const found = panels.find((panel) => panel.key === key);
     const props = found?.carried ? propsFor(found, withoutSpent(screenProps)) : withoutSpent(screenProps);
-    if (found?.broke || found?.busy || (found?.withdraw && !found.left)) return false;
     const panel = found ?? newPanel(key, props, false);
     const kept = { ...panel, props: leftProps(props, left), withdraw: left.withdraw, stop: left.withdraw, held: true, left };
     if (!found) parking.appendChild(kept.node);
@@ -485,7 +495,7 @@ export const keptPanels = {
     publish(panels.filter((candidate) => candidate !== panel));
   },
   update(key: string, screenProps: AcpChatPanelProps) {
-    handOverCutOff(key, screenProps);
+    settleEndedTurns(key, screenProps);
     replaceCarried(key, screenProps);
     const props = withoutSpent(screenProps);
     const rest = withoutRivals(key, props);
@@ -533,6 +543,7 @@ export const keptPanels = {
           after.node.remove();
           const next = panels.find((panel) => panel.seated && sameDock(key, after.props.runtimeId, panel.key));
           if (next) handOver(after, next.props.runtimeId, next.asks);
+          else if (after.answering) sayNotSent?.(after.answering.named, 'closed');
           publish(panels.filter((panel) => panel !== after));
         }
       };
@@ -546,14 +557,27 @@ export const keptPanels = {
       reporter = (nonce) => {
         openingLedger.send(nonce);
         const panel = panels.find((candidate) => candidate.key === key);
-        const request = panel?.props.openingRequest;
-        patch(key, { answering: request?.nonce === nonce && request.followsTool ? request : null });
         panel?.props.onOpeningRequestSent?.(nonce);
         if (!panel?.left || panel.withdraw) return;
         patch(key, { left: null });
         panel.left.started();
       };
       sentReporters.set(key, reporter);
+    }
+    return reporter;
+  },
+  /** Hears each turn begin, before the door's request it answers is reported sent and loses its name. */
+  turnReporter(key: string) {
+    let reporter = turnReporters.get(key);
+    if (!reporter) {
+      reporter = (start) => {
+        const props = panels.find((panel) => panel.key === key)?.props;
+        const request = props?.openingRequest?.text === start.text ? props.openingRequest : null;
+        const named = request ? openingLedger.nameOf(request) : start.text;
+        patch(key, { answering: { named, request } });
+        return props?.onTurnStarted?.(start) ?? null;
+      };
+      turnReporters.set(key, reporter);
     }
     return reporter;
   },
@@ -684,6 +708,9 @@ export const keptPanels = {
     if (!panel) return;
     const request = panel.props.openingRequest;
     const typed = typedRequests.get(key);
+    // On screen the failure stands there. Away, a fix has its row, and a turn that outlives its screen the card of a host that hears its end.
+    const hasPlace = panel.seated || panel.props.fixId || (panel.outlives && panel.props.onTurnEnded);
+    const unseen = panel.busy && !hasPlace ? panel.answering : null;
     typedRequests.delete(key);
     if (panel.busy || panel.withdraw) {
       panel.props.onTurnEnded?.({ ended: 'failed', agentText: '', panelGone: true });
@@ -695,6 +722,7 @@ export const keptPanels = {
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();
     panel.left?.unsent();
+    if (unseen) sayNotSent?.(unseen.named, 'closed');
   },
   reset() {
     const connecting = panels.flatMap((panel) => panel.withdraw ?? []);

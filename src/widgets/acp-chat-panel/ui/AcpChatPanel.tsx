@@ -1167,8 +1167,12 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
 function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: string }) {
   const typed = useRef<HeldRequest | null>(null);
   const stopped = useRef<number | null>(null);
+  /** What its running turn answers; null once the person stops it. */
+  const answering = useRef<string | null>(null);
+  const switched = useRef(false);
   const sayNotSent = useSayNotSent();
   useLeaving(null, () => {
+    if (answering.current !== null) sayNotSent(answering.current, switched.current ? 'cutOff' : 'closed');
     if (stopped.current !== null) keptPanels.settleRequest(stopped.current);
     if (!typed.current) return;
     keptPanels.keepWords(dockKey, typed.current);
@@ -1179,6 +1183,15 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
   const handed = useSyncExternalStore(keptPanels.subscribe, () => keptPanels.wordsFor(dockKey));
   const folderBusy = useFolderBusy('', props.vaultRoot);
   const [atWork, setAtWork] = useState(false);
+  const { onTurnStarted, onRuntimeChange, openingRequest } = props;
+  const turnStarted = useCallback<NonNullable<AcpChatPanelProps['onTurnStarted']>>((start) => {
+    answering.current = openingRequest?.text === start.text ? openingRequest.shown ?? start.text : start.text;
+    return onTurnStarted?.(start) ?? null;
+  }, [onTurnStarted, openingRequest]);
+  const busyChanged = useCallback<NonNullable<AcpChatPanelProps['onBusyChange']>>((busy, _readOnly, _outlives, _stop, _waiting, stopping) => {
+    setAtWork(busy);
+    if (!busy || stopping) answering.current = null;
+  }, []);
   // A kept turn can start to wait while this one runs: this one ends on screen, with its Stop, first.
   const blocked = folderBusy && !atWork ? { sessionEnabled: false, folderBusy } : null;
   return (
@@ -1186,7 +1199,12 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
       {...props}
       {...blocked}
       openingRequest={spent ? null : props.openingRequest}
-      onBusyChange={setAtWork}
+      onTurnStarted={turnStarted}
+      onBusyChange={busyChanged}
+      onRuntimeChange={onRuntimeChange && ((picked) => {
+        switched.current = picked !== props.runtimeId;
+        onRuntimeChange(picked);
+      })}
       onTypedRequestChange={(held) => {
         typed.current = held;
       }}
