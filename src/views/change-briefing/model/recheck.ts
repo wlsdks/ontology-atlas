@@ -36,6 +36,8 @@ export interface RecheckRow {
   changedAt?: string | null;
   /** The newest change of its code that is not a tidy-up, with a file it touched, when later ones are. The row is told by it; a mark still covers the row as it was listed. */
   behind?: { commit: string; path: string; changedAt: string };
+  /** For a row a person's review answers: the change of its code that the same review answers too. */
+  alsoMoved?: RecheckRow;
   /** The day a person said the document still holds after `path` was deleted. */
   checkedOn?: string;
   /** Files its text names that are gone. */

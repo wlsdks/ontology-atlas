@@ -25,28 +25,17 @@ const PANE_HEADING = 'mt-4 mb-1.5 text-label font-[var(--font-weight-emphasis)] 
 export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | null; place: PressPlace | null; board: RecheckBoard }) {
   const t = useTranslations('changeBriefing.recheck');
   const reach = useTranslations('changeDigest.reach');
-  const locale = useLocale();
-  const kind = useKindLabel();
   const rowLine = useRowLine(board.areaOf);
   if (!row) return <p className="p-[var(--card-pad)] text-body text-[color:var(--color-text-tertiary)]">{t('pickRow')}</p>;
   const area = board.areaOf(row);
   const scope = rowScope(row);
   const notice = board.notices[scope];
-  const told = row.behind ?? row;
-  const change = told.commit ? board.triage.changes.get(told.commit) : undefined;
   const asks = row.reason === 'raised' && row.docSlug !== null;
   return <div data-testid="recheck-pane" className="p-[var(--card-pad)]">
     {area ? <p className="text-label text-[color:var(--color-text-tertiary)]">{area}</p> : null}
     <h3 className="mt-0.5 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{row.name}</h3>
-    {row.path ? <>
-      <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
-      <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
-      <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
-        {row.pathGone ? t('fileGone') : change ? <>
-          {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}
-        </> : board.readingCauses ? '…' : t('causeUnknown')}
-      </p>
-    </> : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
+    {row.path ? <MovedCode row={row} board={board} /> : <p className={cn('mt-3 [overflow-wrap:anywhere] [word-break:keep-all]', asks ? 'text-body leading-body text-[color:var(--color-text-primary)]' : 'text-label text-[color:var(--color-text-secondary)]')}>{rowLine(row)}</p>}
+    {row.alsoMoved ? <MovedCode row={row.alsoMoved} board={board} /> : null}
     {row.summary ? <>
       <p className={PANE_HEADING}>{t('documentSays')}</p>
       <p className="line-clamp-5 text-label leading-body text-[color:var(--color-text-secondary)]">{row.summary}</p>
@@ -70,6 +59,24 @@ export function RecheckDetailPane({ row, place, board }: { row: RecheckRow | nul
   </div>;
 }
 
+/** The cited file that changed or is gone, and the change behind it. */
+function MovedCode({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
+  const t = useTranslations('changeBriefing.recheck');
+  const locale = useLocale();
+  const kind = useKindLabel();
+  const told = row.behind ?? row;
+  const change = told.commit ? board.triage.changes.get(told.commit) : undefined;
+  return <>
+    <p className={PANE_HEADING}>{t(row.pathGone ? 'pointedFile' : 'changedCode')}</p>
+    <p data-testid="recheck-pane-path" className="font-mono text-label text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">{told.path}</p>
+    <p className="mt-1 text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
+      {row.pathGone ? t('fileGone') : change ? <>
+        {change.title} · <span className="font-mono">{change.commit.slice(0, 8)}</span> · {t('causeMeta', { kind: kind(change.type), date: shortDate(locale, new Date(change.committedAt)) })}
+      </> : board.readingCauses ? '…' : t('causeUnknown')}
+    </p>
+  </>;
+}
+
 /** The person's review of the row's document: the press, or, once made for a file that is gone, its day, why the row stays, and its Undo. */
 function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   const t = useTranslations('changeBriefing.recheck');
@@ -84,7 +91,7 @@ function CheckedPart({ row, board }: { row: RecheckRow; board: RecheckBoard }) {
   }
   if (!canMarkChecked(row) || !board.canWrite) return null;
   const gone = row.reason === 'stale';
-  const said = gone ? t('checkedGone') : board.movedToday(row) ? t('checkedToday') : undefined;
+  const said = gone ? t('checkedGone') : undefined;
   return <>
     <Button variant="primary" size="md" data-testid="recheck-pane-check" className="mt-2 w-full" disabled={!board.steady || board.checking}
       aria-label={t('stillTrueLabel', { concept: row.name })} onClick={() => board.check(row, said)}>{t('stillTrue')}</Button>

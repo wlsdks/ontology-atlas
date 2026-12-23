@@ -86,7 +86,7 @@
     "codeUnreadRecord": "Atlas could not read which code folder is connected, so what changed in the code is not known. Connect it again.",
     "rightFolder": "Is this the right folder? If the code is somewhere else, open the folder that sits with it.",
     "openOther": "Open another folder",
-    "goneNote": "Writes today's date into the document. It stays listed, because the file it points to is gone.",
+    "goneNote": "Writes the time you checked it into the document. It stays listed, because the file it points to is gone.",
     "checkedGone": "Marked as still right. It stays listed until its file is found.",
     "checkedOn": "checked {date}",
     "checkedGoneOn": "Checked {date}. It stays listed until its file is found.",
@@ -102,8 +102,7 @@
     "decide": "Decide in the document",
     "decideLabel": "Decide {concept} in its document",
     "decideNote": "The question stays in the document until you mark it as decided.",
-    "checkNote": "Writes today's date into the document. It does not commit.",
-    "checkedToday": "Marked as still right. Its code changed today, so it leaves this list for good once the document is committed in Git."
+    "checkNote": "Writes the time you checked it into the document. It does not commit."
   },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",
   "project": "Project",

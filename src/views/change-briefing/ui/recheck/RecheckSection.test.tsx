@@ -46,7 +46,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), movedToday: () => false, uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -77,13 +77,36 @@ describe('Recheck', () => {
     expect(screen.queryByTestId('recheck-pane-still-true')).not.toBeInTheDocument();
   });
 
-  it('marks a changed document from here, says what is written, and what a change of today still asks', () => {
-    const board = boardFor(sample, { movedToday: () => true });
+  it('marks a changed document from here, and says what is written', () => {
+    const board = boardFor(sample);
     render(view({ recheck: sample, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
     fireEvent.click(screen.getByRole('button', { name: /^Refund/ }));
     expect(screen.getByTestId('recheck-pane')).toHaveTextContent('It does not commit.');
     fireEvent.click(screen.getByRole('button', { name: 'Mark Refund as still right' }));
-    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/refund' }), expect.stringContaining('once the document is committed in Git'));
+    expect(board.check).toHaveBeenCalledWith(expect.objectContaining({ docSlug: 'capabilities/refund' }), undefined);
+    expect(screen.queryByText('Changed code'), 'its code did not move').not.toBeInTheDocument();
+  });
+
+  it('shows the code change that saying a changed document is still right answers too', () => {
+    const [told, newest] = ['c'.repeat(40), 'd'.repeat(40)];
+    const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [{ slug: 'capabilities/refund', title: 'Refund', reason: 'changed-since-review', reviewedBy: 'dana' }], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, commit: newest, changedAt: '2026-12-16T05:02:00Z' }]]) });
+    const causes = new Map([[newest, { subject: 'style: tidy the refund', committedAt: '2026-12-16T05:02:00Z' }]]);
+    const pane = (behind: ReadonlyMap<string, ChangesBehind>) => {
+      const shown = render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { triage: triageRecheck(recheck, causes, 'en', { behind }) })));
+      const text = screen.getByTestId('recheck-pane').textContent;
+      expect(screen.getByRole('button', { name: 'Mark Refund as still right' })).toBeInTheDocument();
+      shown.unmount();
+      return text;
+    };
+    const plain = pane(new Map());
+    expect(plain).toContain('dana checked it, and it changed afterwards');
+    expect(plain).toContain('src/refund.ts');
+    expect(plain).toContain(newest.slice(0, 8));
+    // The change that did more than tidy is the one to look at, though a tidy-up came after it.
+    const untidy = { commit: told, path: 'src/ledger.ts', subject: 'feat: refund in parts', committedAt: '2026-12-15T05:02:00Z' };
+    const more = pane(new Map([...everyStand(recheck)].map((stand) => [stand, { onlyTidied: false, untidy }])));
+    expect(more).toContain('src/ledger.ts');
+    expect(more).toContain(told.slice(0, 8));
   });
 
   it('keeps the chosen row, in sight in its group, when the person comes back from its document', () => {
