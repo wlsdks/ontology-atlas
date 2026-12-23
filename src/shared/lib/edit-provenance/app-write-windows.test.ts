@@ -21,6 +21,15 @@ describe('app write windows', () => {
     expect(wroteInApp('/one', null)).toBe(false);
   });
 
+  it('claims only the document a write names, and any of the folder when it names none', () => {
+    openAppWriteWindow('/named', 'organization/roles/a');
+    expect(wroteInApp('/named', Date.now(), 'organization/roles/a')).toBe(true);
+    expect(wroteInApp('/named', Date.now(), 'organization/roles/b')).toBe(false);
+    expect(wroteInApp('/named', Date.now())).toBe(false);
+    openAppWriteWindow('/whole');
+    expect(wroteInApp('/whole', Date.now(), 'organization/roles/b')).toBe(true);
+  });
+
   it('closes when the write fails', async () => {
     await expect(withinAppWriteWindow('/fails', () => Promise.reject(new Error('disk')))).rejects.toThrow('disk');
     expect(wroteInApp('/fails', Date.now() + 1)).toBe(false);
