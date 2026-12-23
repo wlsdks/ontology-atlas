@@ -51,6 +51,8 @@ const EDGE_INSET_PX = 16;
 /** The way card's offset from the stage's edge it docks to (1rem), which the camera keeps clear with the card. */
 const CARD_EDGE_PX = 16;
 /** What the floating list covers at the stage's left: its width and its inset. */
+/** A note on the stage: the folder's unread files, the last removal, and the question of which document. */
+const NOTE_CARD = 'pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] pl-3';
 const LIST_COVER_PX = LIST_PANEL_INSET_PX + LIST_PANEL_WIDTH_PX;
 /** The tile that opens the folded list again. */
 const LIST_TILE_PX = 36;
@@ -265,6 +267,18 @@ export function OrganizationMapPage() {
   const listCover = listShown ? LIST_COVER_PX : 0;
   /** Where the free map's top line starts: past the list, or past the tile that opens it. */
   const topLineLeft = (listShown ? LIST_COVER_PX : LIST_PANEL_INSET_PX + LIST_TILE_PX) + CARD_EDGE_PX;
+  const cannotJoinDocument = cannotJoin ? mapDocuments.get(cannotJoin) ?? null : null;
+  const pickLine = wayPickingDocument
+    ? { testId: 'organization-map-way-pick-line', words: t('map.way.pickLine', { title: wayPickingDocument.title }), onCancel: way.leavePicking }
+    : pickingDocument
+      ? {
+        testId: 'organization-map-pick-line',
+        words: cannotJoinDocument
+          ? t('map.hand.pickNone', { from: pickingDocument.title, to: cannotJoinDocument.title })
+          : t('map.hand.pickLine', { title: pickingDocument.title }),
+        onCancel: leavePicking,
+      }
+      : null;
   const openFind = () => {
     reopenList();
     intent.focus(findRef, { preventScroll: true });
@@ -507,33 +521,15 @@ export function OrganizationMapPage() {
               </div>
             </div>
           ) : null}
-          {wayPickingDocument ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
+          {pickLine ? (
+            <div className="pointer-events-none absolute top-14 z-20 flex" style={{ left: topLineLeft, right: rightCover + EDGE_INSET_PX }}>
               <p
                 role="status"
-                data-testid="organization-map-way-pick-line"
-                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
+                data-testid={pickLine.testId}
+                className={`flex min-w-0 max-w-full items-center gap-2 pr-1.5 text-body leading-body ${NOTE_CARD} py-1`}
               >
-                <span className="min-w-0 truncate">{t('map.way.pickLine', { title: wayPickingDocument.title })}</span>
-                <button type="button" data-testid="organization-map-way-pick-cancel" onClick={way.leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
-                  {t('map.hand.pickCancel')}
-                </button>
-              </p>
-            </div>
-          ) : null}
-          {pickingDocument ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-4">
-              <p
-                role="status"
-                data-testid="organization-map-pick-line"
-                className="pointer-events-auto flex max-w-full items-center gap-3 rounded-full border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-4 pr-1.5 text-body leading-body shadow-[var(--shadow-elevation-1)]"
-              >
-                <span className="min-w-0 truncate">
-                  {cannotJoin && mapDocuments.get(cannotJoin)
-                    ? t('map.hand.pickNone', { from: pickingDocument.title, to: mapDocuments.get(cannotJoin)!.title })
-                    : t('map.hand.pickLine', { title: pickingDocument.title })}
-                </span>
-                <button type="button" data-testid="organization-map-pick-cancel" onClick={leavePicking} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'border-transparent' })}>
+                <span className="min-w-0 break-words [word-break:keep-all]">{pickLine.words}</span>
+                <button type="button" data-testid={`${pickLine.testId.replace(/-line$/u, '')}-cancel`} onClick={pickLine.onCancel} className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverSurface: 'lift', className: 'flex-none border-transparent' })}>
                   {t('map.hand.pickCancel')}
                 </button>
               </p>
@@ -591,12 +587,12 @@ export function OrganizationMapPage() {
           {folderChip}
         </div>
       ) : null}
-      {/* The stage's notes, one under another; the fitted map keeps clear of them. */}
+      {/* The stage's notes, one under another; the fitted map keeps clear of them. The line that asks which document stands in their place, and they keep their room, so the map holds still under the hand. */}
       {(removed || unreadProblems) && !wayCard && state !== 'loading' ? (
         <div
           ref={setNotesElement}
           data-testid="organization-map-notes"
-          className="pointer-events-none absolute top-14 z-10 flex flex-col items-start gap-1.5"
+          className={`pointer-events-none absolute top-14 z-10 flex flex-col items-start gap-1.5 ${pickLine ? 'invisible' : ''}`}
           style={{ left: state === 'ready' ? topLineLeft : LIST_PANEL_INSET_PX, right: rightCover + EDGE_INSET_PX }}
         >
           {/* A removed document has no panel to offer its Undo, so the stage does. */}
@@ -608,11 +604,11 @@ export function OrganizationMapPage() {
               closeLabel={t('close')}
               onUndo={() => void undoHandWrite(removed)}
               onLetGo={letGoOfLast}
-              className="pointer-events-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] py-1 pl-3 pr-1"
+              className={`py-1 pr-1 ${NOTE_CARD}`}
             />
           ) : null}
           {unreadProblems ? (
-            <UnreadFilesNote problems={unreadProblems} className="pointer-events-auto max-w-[26rem] rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] px-3 py-2" />
+            <UnreadFilesNote problems={unreadProblems} className={`max-w-[26rem] py-2 pr-3 ${NOTE_CARD}`} />
           ) : null}
         </div>
       ) : null}

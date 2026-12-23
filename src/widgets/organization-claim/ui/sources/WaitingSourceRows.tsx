@@ -46,7 +46,7 @@ export function WaitingSourceRows({ rootPath, sources, label, onOpen, className 
               className={cn(controlClass({ shape: 'row', size: 'md', tone: 'secondary', hoverSurface: 'lift', hoverInk: 'strong' }), 'w-full min-w-0 text-left')}
             >
               <Inbox size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
-              {words ? <span data-testid="organization-waiting-words" className="min-w-0 flex-1 truncate">{words}</span> : null}
+              {words ? <span data-testid="organization-waiting-words" className="min-w-0 truncate">{words}</span> : null}
               <span className={cn('text-label leading-label', file ? 'min-w-0 truncate font-mono' : 'flex-none tabular-nums text-[color:var(--color-text-tertiary)]')}>{name}</span>
             </button>
           </li>
