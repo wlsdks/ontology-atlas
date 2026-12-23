@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enMessages from '../../../../../messages/en.json';
 import { OntologyResetSettings } from './OntologyResetSettings';
@@ -14,6 +14,17 @@ const state = vi.hoisted(() => ({
     removeEntry: vi.fn(),
   },
   refresh: vi.fn(async () => undefined),
+  toast: { show: vi.fn(), dismiss: vi.fn() },
+  undone: vi.fn(async (_root: unknown, paths: readonly string[]) => ({ restored: [...paths], skipped: [], failure: null })),
+}));
+
+vi.mock('@/features/ontology-reset/model/move-concept-documents', async (original) => ({
+  ...(await original<object>()),
+  restoreConceptDocuments: state.undone,
+}));
+vi.mock('@/entities/local-fs-handle', async (original) => ({
+  ...(await original<object>()),
+  verifyHandlePermission: async () => 'granted',
 }));
 
 vi.mock('@/entities/vault-session', () => {
@@ -30,7 +41,22 @@ vi.mock('@/entities/vault-session', () => {
     useLocalVaultActions: readVault,
   };
 });
-vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => state.toast }));
+
+/** A folder handle over `tree`: an object is a folder, a string a file. */
+type Tree = { [name: string]: Tree | string };
+const folder = (name: string, tree: Tree): unknown => ({
+  kind: 'directory',
+  name,
+  values: async function* () {
+    for (const [key, held] of Object.entries(tree)) yield typeof held === 'string' ? { kind: 'file', name: key } : folder(key, held);
+  },
+  getDirectoryHandle: async (child: string) => {
+    const held = tree[child];
+    if (held === undefined || typeof held === 'string') throw new DOMException(child, 'NotFoundError');
+    return folder(child, held);
+  },
+});
 
 const doc = (path: string, kind?: string) => ({
   slug: path.replace(/\.md$/, ''),
@@ -46,7 +72,42 @@ function mount() {
   );
 }
 
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.handle.getDirectoryHandle.mockRejectedValue(new DOMException('none', 'NotFoundError'));
+});
+
 describe('OntologyResetSettings', () => {
+  it('keeps the last clear’s Undo in the row, read from the folder, on a map that is empty', async () => {
+    const onDisk = folder('', {
+      '.ontology-atlas': { removed: { '20261117-093005': { 'old.md': '' }, '20261118-093005': { 'project.md': '', domains: { 'orders.md': '' } } } },
+    }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
+    state.handle.getDirectoryHandle.mockImplementation(onDisk.getDirectoryHandle);
+    state.docs = [doc('README.md', 'vault-readme')];
+    mount();
+    const undo = await screen.findByTestId('app-settings-reset-undo');
+    expect(screen.getByTestId('app-settings-reset')).toHaveTextContent(/2 concept documents/);
+    expect(screen.queryByTestId('app-settings-reset-open')).not.toBeInTheDocument();
+
+    fireEvent.click(undo);
+
+    await waitFor(() => expect(state.toast.show).toHaveBeenCalledWith('Put back 2 concept documents.', 'success'));
+    expect(state.undone).toHaveBeenCalledWith(state.handle, ['domains/orders.md', 'project.md'], '20261118-093005');
+    // The clear's own toast, wherever it still stands, no longer offers the same Undo.
+    expect(state.toast.dismiss).toHaveBeenCalledWith('concepts-cleared');
+  });
+
+  it('offers no Undo for a document whose place holds a file again', async () => {
+    const onDisk = folder('', { '.ontology-atlas': { removed: { '20261118-093005': { 'project.md': '' } } } }) as { getDirectoryHandle: (name: string) => Promise<unknown> };
+    state.handle.getDirectoryHandle.mockImplementation(onDisk.getDirectoryHandle);
+    state.docs = [doc('project.md', 'project')];
+    mount();
+    await waitFor(() => expect(state.handle.getDirectoryHandle).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done));
+    expect(screen.getByTestId('app-settings-reset-open')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-settings-reset-undo')).not.toBeInTheDocument();
+  });
+
   it('is hidden when the folder holds no concept document', () => {
     state.docs = [doc('README.md', 'vault-readme'), doc('wiki/page.md', 'document'), doc('notes/plain.md')];
     mount();
@@ -61,7 +122,6 @@ describe('OntologyResetSettings', () => {
     expect(dialog).toHaveTextContent(/\b2\b/);
     fireEvent.click(screen.getByTestId('app-settings-reset-cancel'));
     await waitFor(() => expect(screen.queryByTestId('app-settings-reset-dialog')).not.toBeInTheDocument());
-    expect(state.handle.getDirectoryHandle).not.toHaveBeenCalled();
     expect(state.handle.getFileHandle).not.toHaveBeenCalled();
     expect(state.handle.removeEntry).not.toHaveBeenCalled();
     expect(state.refresh).not.toHaveBeenCalled();

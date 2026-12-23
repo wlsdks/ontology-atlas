@@ -197,9 +197,10 @@
   "workspaceReset": {
     "label": "清空所有概念",
     "caption": "把地图上的概念文档全部移走，以便从头重新构建。不会删除：文件会移到 .ontology-atlas/removed/。",
+    "captionUndo": "已于 {when} 移走 {count, number} 个概念文档。下次清空之前，都可以在这里撤销。",
     "action": "清空",
     "dialogTitle": "要把 {count, number} 个概念文档移出地图吗？",
-    "dialogBody": "Wiki、资料和规划文档以及智能体设置文件都会保留。移走的文档保存在此文件夹的 .ontology-atlas/removed/ 中，可以恢复。",
+    "dialogBody": "Wiki、资料和规划文档以及智能体设置文件都会保留。下次清空之前，都可以在设置的这一行撤销；移走的文档保存在此文件夹的 .ontology-atlas/removed/ 中。",
     "confirm": "清空概念",
     "confirming": "正在清空…",
     "done": "已移走 {count, number} 个概念文档。",

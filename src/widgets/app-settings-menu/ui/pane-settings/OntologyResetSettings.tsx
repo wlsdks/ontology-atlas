@@ -1,28 +1,34 @@
 import { useId, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
-import { useOntologyReset, type ClearedConcepts } from '@/features/ontology-reset';
+import { resetTime, useOntologyReset, type ClearedConcepts } from '@/features/ontology-reset';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { Button, Dialog } from '@/shared/ui';
 import { Chip } from '@/shared/ui/controls/controls';
 import { useToast } from '@/shared/ui/toast/toast';
 import { DETAIL_TOGGLE_CHIP, SettingsRow } from '../settings-primitives';
 
+/** The clear's toast, so the row's Undo takes it away even after Settings closed and opened again. */
+const CLEARED_OFFER = 'concepts-cleared';
+
 /**
- * Clears every concept document into `.ontology-atlas/removed/<stamp>/`. The dialog renders
- * outside the row, because the row leaves once the folder holds no concept and the dialog's
- * exit still has to play.
+ * Clears every concept document into `.ontology-atlas/removed/<stamp>/`, and keeps the last clear's
+ * Undo in the row until it is used or the next clear. The dialog renders outside the row, because the
+ * row can leave under it and the dialog's exit still has to play.
  */
 export function OntologyResetSettings() {
   const t = useTranslations('settings.workspaceReset');
   const tSettings = useTranslations('settings');
+  const format = useFormatter();
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const reset = useOntologyReset();
+  const { undoable } = reset;
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [askedCount, setAskedCount] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   const ask = () => {
@@ -35,6 +41,9 @@ export function OntologyResetSettings() {
   };
 
   const undo = async (cleared: ClearedConcepts) => {
+    if (undoing) return;
+    setUndoing(true);
+    toast.dismiss(CLEARED_OFFER);
     try {
       const outcome = await reset.undo(cleared);
       if (outcome.skipped.length > 0) {
@@ -47,6 +56,8 @@ export function OntologyResetSettings() {
       }
     } catch (error) {
       toast.show(failureSentence(error, t('undoFailed')).sentence, 'error');
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -60,7 +71,7 @@ export function OntologyResetSettings() {
       toast.show(t('done', { count: cleared.moved.length }), 'success', {
         label: t('undo'),
         onClick: () => void undo(cleared),
-      });
+      }, { offer: CLEARED_OFFER });
     } catch (error) {
       setFailure(failureSentence(error, t('failed')).sentence);
     } finally {
@@ -70,22 +81,45 @@ export function OntologyResetSettings() {
 
   return (
     <>
-      {reset.ready && reset.conceptCount > 0 ? (
+      {reset.ready && (reset.conceptCount > 0 || undoable) ? (
         <SettingsRow
           testId="app-settings-reset"
           settingId="folder-reset"
           label={t('label')}
-          caption={t('caption')}
+          caption={
+            undoable
+              ? t('captionUndo', {
+                  count: undoable.moved.length,
+                  when: format.dateTime(resetTime(undoable.stamp), { dateStyle: 'medium', timeStyle: 'short' }),
+                })
+              : t('caption')
+          }
           control={
-            <Chip
-              data-testid="app-settings-reset-open"
-              size="lg"
-              tone="secondary"
-              className={DETAIL_TOGGLE_CHIP}
-              onClick={ask}
-            >
-              {t('action')}
-            </Chip>
+            <>
+              {undoable ? (
+                <Chip
+                  data-testid="app-settings-reset-undo"
+                  size="lg"
+                  tone="secondary"
+                  className={DETAIL_TOGGLE_CHIP}
+                  disabled={undoing}
+                  onClick={() => void undo(undoable)}
+                >
+                  {t('undo')}
+                </Chip>
+              ) : null}
+              {reset.conceptCount > 0 ? (
+                <Chip
+                  data-testid="app-settings-reset-open"
+                  size="lg"
+                  tone="secondary"
+                  className={DETAIL_TOGGLE_CHIP}
+                  onClick={ask}
+                >
+                  {t('action')}
+                </Chip>
+              ) : null}
+            </>
           }
         />
       ) : null}

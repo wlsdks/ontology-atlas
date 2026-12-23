@@ -112,9 +112,10 @@ every Markdown file whose `kind:` is `project`, `domain`, `capability`, `element
 `document` into `.ontology-atlas/removed/<UTC stamp>/` at its original relative path; each
 copy is written before its original is removed, and a failure stops the run with the rest in
 place. The vault README, `wiki/`, `sources/`, `planning/`, dot-folders, agent files and every
-file without a `kind:` are never touched. The success toast's Undo moves that reset's files
-back, skipping any path that holds a file again; the copies stay in the sidecar folder, so
-they can also be put back by hand. The empty map then shows its start screen.
+file without a `kind:` are never touched. The success toast offers Undo, and the same
+Settings row keeps it until it is used or the next clear, across a restart: it is read from the
+newest folder under `removed/`. Undo moves that clear's files back, skipping any path that holds a
+file again; those copies stay in the sidecar folder. The empty map then shows its start screen.
 
 The starter card keeps its folder-opening action, and nothing on it unfolds in
 place; it offers no bundled sample. Under the folder action one row of quiet text buttons

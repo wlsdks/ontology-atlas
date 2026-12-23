@@ -197,9 +197,10 @@
   "workspaceReset": {
     "label": "Clear all concepts",
     "caption": "Takes every concept document off the map so you can build it again. Nothing is deleted: the files move to .ontology-atlas/removed/.",
+    "captionUndo": "{count, plural, one {# concept document} other {# concept documents}} taken off the map on {when}. Undo puts {count, plural, one {it} other {them}} back; it stays here until you clear again.",
     "action": "Clear",
     "dialogTitle": "Take {count, plural, one {# concept document} other {# concept documents}} off the map?",
-    "dialogBody": "Wiki, source and planning documents and agent settings stay. The documents are kept in this folder under .ontology-atlas/removed/, so you can put them back.",
+    "dialogBody": "Wiki, source and planning documents and agent settings stay. Undo stays in this Settings row until you clear again; the documents wait in .ontology-atlas/removed/ in this folder.",
     "confirm": "Clear concepts",
     "confirming": "Clearing…",
     "done": "Cleared {count, plural, one {# concept document} other {# concept documents}}.",

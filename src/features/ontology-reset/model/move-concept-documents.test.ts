@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { conceptDocumentPaths } from './concept-documents';
 import {
   moveConceptDocuments,
+  readLastReset,
   removedFolderPath,
   resetStamp,
+  resetTime,
   restoreConceptDocuments,
 } from './move-concept-documents';
 
@@ -76,6 +78,11 @@ function memoryVault(
           files.set(path, '');
         }
         return fileHandle(path);
+      },
+      values: async function* () {
+        const inside = (path: string) => path !== '' && path.slice(0, Math.max(0, path.lastIndexOf('/'))) === base;
+        for (const path of [...folders].filter(inside)) yield directory(path);
+        for (const path of [...files.keys()].filter(inside)) yield fileHandle(path);
       },
       removeEntry: async (name: string) => {
         const path = join(base, name);
@@ -167,5 +174,27 @@ describe('restoreConceptDocuments', () => {
     expect(vault.files.has(`${KEPT}/domains/orders.md`)).toBe(false);
     expect(vault.files.get('project.md')).toBe('NEW');
     expect(vault.files.get(`${KEPT}/project.md`)).toBe('P');
+  });
+});
+
+describe('readLastReset', () => {
+  const LATER = '20261118-000001';
+
+  it('reads the last reset back from its copies, with nothing kept in memory', async () => {
+    const vault = memoryVault({ 'project.md': 'P', 'domains/orders.md': 'D' });
+    expect(await readLastReset(vault.root)).toBeNull();
+    await moveConceptDocuments(vault.root, ['domains/orders.md'], STAMP);
+    await moveConceptDocuments(vault.root, ['project.md'], LATER);
+    vault.files.set('.ontology-atlas/removed/notes.md', 'mine');
+    expect(await readLastReset(vault.root)).toEqual({ stamp: LATER, moved: ['project.md'] });
+    expect(resetTime(LATER)).toEqual(new Date(Date.UTC(2026, 10, 18, 0, 0, 1)));
+  });
+
+  it('answers nothing once that reset was put back, and never an older one', async () => {
+    const vault = memoryVault({ 'project.md': 'P', 'domains/orders.md': 'D' });
+    await moveConceptDocuments(vault.root, ['domains/orders.md'], STAMP);
+    await moveConceptDocuments(vault.root, ['project.md'], LATER);
+    await restoreConceptDocuments(vault.root, ['project.md'], LATER);
+    expect(await readLastReset(vault.root)).toBeNull();
   });
 });

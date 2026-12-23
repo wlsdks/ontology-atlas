@@ -105,6 +105,44 @@ export async function moveConceptDocuments(
   return { stamp, moved, failure: null };
 }
 
+/** A reset's folder name, as `resetStamp` writes it; a name sorts by its time. */
+const STAMP_NAME = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/u;
+
+/** When the reset named `stamp` was made. */
+export function resetTime(stamp: string): Date {
+  return new Date(stamp.replace(STAMP_NAME, '$1-$2-$3T$4:$5:$6Z'));
+}
+
+async function filesUnder(folder: FileSystemDirectoryHandle, base = ''): Promise<string[]> {
+  const paths: string[] = [];
+  for await (const entry of folder.values()) {
+    const path = `${base}${entry.name}`;
+    if (entry.kind === 'directory') paths.push(...(await filesUnder(entry as FileSystemDirectoryHandle, `${path}/`)));
+    else if (entry.name.endsWith('.md')) paths.push(path);
+  }
+  return paths;
+}
+
+/**
+ * The last reset, read from the copies it left, so its Undo outlives a toast and a restart. A reset
+ * that was put back leaves no copy and answers `null`; an older one is never offered in its place.
+ */
+export async function readLastReset(root: FileSystemDirectoryHandle): Promise<{ stamp: string; moved: string[] } | null> {
+  try {
+    const removed = await walkTo(root, [VAULT_SIDECAR_DIR, REMOVED_DIR], false);
+    let last: FileSystemDirectoryHandle | null = null;
+    for await (const entry of removed.values()) {
+      if (entry.kind === 'directory' && STAMP_NAME.test(entry.name) && (!last || entry.name > last.name)) last = entry as FileSystemDirectoryHandle;
+    }
+    if (!last) return null;
+    const moved = (await filesUnder(last)).sort();
+    return moved.length > 0 ? { stamp: last.name, moved } : null;
+  } catch (error) {
+    if (isNotFoundError(error)) return null;
+    throw error;
+  }
+}
+
 export async function restoreConceptDocuments(
   root: FileSystemDirectoryHandle,
   paths: readonly string[],
