@@ -86,29 +86,34 @@ export function CommitForm({
   /** Once it is drawn; a line that says something else by then leaves the title. */
   const focusIn = (testId: string) => intent.focus(() => formRef.current?.querySelector<HTMLElement>(`[data-testid="${testId}"]`) ?? titleRef.current);
 
-  const refusal = said && isRefusal(said) ? <CommitRefused said={said} branch={branch} /> : null;
-  const hasRefusal = refusal !== null && !(said?.kind === "answered" && said.answer.state === "branchMoved" && branch === null);
-  const areFieldsOpen = name.isMissing || name.isChanging;
   const again = (
     <SentencePress data-read-again="" onClick={onReadAgain}>
       {t("files.again")}
     </SentencePress>
   );
-  const saysName = (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen;
-  const saysSkip = next.pushesToo && canPush && skipsPushHook;
-  /** Under what the last press came to: what the next one waits for, then whose it is and what it leaves out. */
-  const line = hasRefusal ? null : isDetached ? (
+  const isStale = stalePaths.length > 0;
+  const refusal = said && isRefusal(said) ? <CommitRefused said={said} branch={branch} readAgain={isStale ? again : null} /> : null;
+  const hasRefusal = refusal !== null && !(said?.kind === "answered" && said.answer.state === "branchMoved" && branch === null);
+  /** It names the changed files itself. */
+  const saysChanged = said?.kind === "answered" && said.answer.state === "changed" && said.answer.paths.length > 0;
+  const areFieldsOpen = name.isMissing || name.isChanging;
+  const saysName = (name.identity?.draw || name.said?.kind === "set") && !areFieldsOpen && !isDetached && ticked > 0;
+  const saysSkip = next.pushesToo && canPush && skipsPushHook && !isDetached && ticked > 0;
+  /** Under what the last press came to: what the next one waits for. */
+  const line = isDetached && !hasRefusal ? (
     <div>
       <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("detached.title")}</p>
       <FormSentence>{t("detached.body")}</FormSentence>
     </div>
-  ) : stalePaths.length > 0 ? (
+  ) : isStale && !saysChanged ? (
     <FormSentence ink="warning" title={stalePaths.join("\n")} press={again}>
       {t("commit.waitsStale", firstAndMore(stalePaths))}
     </FormSentence>
-  ) : made ? null : ticked === 0 ? (
+  ) : ticked === 0 && !made && !hasRefusal ? (
     <FormSentence>{t("commit.pickFiles")}</FormSentence>
-  ) : saysName || saysSkip ? (
+  ) : null;
+  /** Whose the next commit is and what its push leaves out, whatever the last one came to. */
+  const about = saysName || saysSkip ? (
     <div className="flex flex-col gap-2">
       {saysName ? (
         <CommitNameLine
@@ -212,6 +217,7 @@ export function CommitForm({
       </div>
       <div role="status">{showsMade ? <div className="pt-3">{made}</div> : null}</div>
       {line ? <div className="pt-3">{line}</div> : null}
+      {about ? <div className="pt-3">{about}</div> : null}
       <RowDisclosure open={areFieldsOpen} id={nameId} className="pt-3">
         <CommitNameFields
           name={name}

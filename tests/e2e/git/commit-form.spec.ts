@@ -129,6 +129,34 @@ for (const [left, over] of [["others are left", [rows[1]!]], ["nothing is left",
   });
 }
 
+test("whose name the next commit carries stays in view under a result, a refusal and a changed file", async ({ page }) => {
+  const identity = identityWhere({ email: "kim@work.example" });
+  const after = changesWith([rows[1]!], { branch: "main", head: HASH });
+  const answers = [{ answer: commitAnswer("committed", { hash: HASH, files: 3, alsoHeld: OPENED }), then: after }, { answer: commitAnswer("refused by a hook") }];
+  await openForm(page, { commits: answers, identity });
+  const name = page.getByTestId("git-commit-name");
+  await expect(name).toContainText(identity.email!);
+  await tickOf(page, "src/b.ts").click();
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  await expect(page.getByTestId("git-commit-made")).toContainText("hook.ts");
+  // Nothing is chosen, so there is nothing for it to stand on.
+  await expect(name).toHaveCount(0);
+  await tickOf(page, "src/b.ts").click();
+  await expect(page.getByTestId("git-commit-made")).toBeVisible();
+  await expect(name).toContainText(identity.email!);
+
+  await title(page).fill("fix(shop): round them too");
+  await commit(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Could not commit" })).toBeVisible();
+  await expect(name).toContainText(identity.email!);
+  await nowAnswers(page, changesWith([{ ...rows[1]!, stamp: "edited again" }], { branch: "main", head: HASH }));
+  await comeBackFromTerminal(page);
+  const changed = page.getByTestId("git-commit-place").getByRole("button", { name: "Read again" });
+  await expect(changed).toBeVisible();
+  await expect(name).toContainText(identity.email!);
+});
+
 test("with nothing left the form goes, and what was committed stands over the past", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
   await title(page).fill("fix(shop): count refunds");

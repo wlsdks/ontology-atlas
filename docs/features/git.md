@@ -161,7 +161,8 @@ out; the page says so.
 
 **Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
-that address. *Change* writes both into this repository's settings, where
+that address. That line stays under whatever the last press came to while files
+are ticked. *Change* writes both into this repository's settings, where
 terminals and agents use them too, and *Undo* takes that back. The global
 settings are never written.
 

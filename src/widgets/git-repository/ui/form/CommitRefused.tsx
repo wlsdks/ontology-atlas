@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import type { GitFinishAnswer } from "@/shared/lib/git/repository/merge";
@@ -19,8 +19,8 @@ export function isRefusal(said: CommitSaid): boolean {
   return !["committed", "noSubject", "noIdentity", "operation"].includes(said.answer.state);
 }
 
-/** Why the press made no commit. */
-export function CommitRefused({ said, branch }: { said: CommitSaid; branch: string | null }): ReactElement | null {
+/** Why the press made no commit. `readAgain` stands while the page still shows an earlier state of a file. */
+export function CommitRefused({ said, branch, readAgain = null }: { said: CommitSaid; branch: string | null; readAgain?: ReactNode }): ReactElement | null {
   const t = useTranslations("atlasGit");
   const lookup = useFailureLookup();
   const namesIn = useFileNames();
@@ -35,7 +35,7 @@ export function CommitRefused({ said, branch }: { said: CommitSaid; branch: stri
         </div>
       );
     case "changed":
-      return <FormSentence ink="warning" title={answer.paths.join("\n")}>{t("commit.changedSince", firstAndMore(answer.paths))}</FormSentence>;
+      return <FormSentence ink="warning" title={answer.paths.join("\n")} press={readAgain}>{t("commit.changedSince", firstAndMore(answer.paths))}</FormSentence>;
     case "notReady":
       return (
         <FormSentence ink="warning" title={answer.paths.join("\n")}>
