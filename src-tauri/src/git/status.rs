@@ -19,6 +19,10 @@ mod tests;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent fact of the answer the page reads by name"
+)]
 pub struct GitStatusResult {
     initialized: bool,
     /// Not in a repository's work tree because the folder is Git's own (`repo::holds_git_data`): the

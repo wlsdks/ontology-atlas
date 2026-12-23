@@ -16,6 +16,7 @@
       "hasOrigin": true,
       "headHash": "2b82a16cbe6ea2d09f4d50a8c12a837ab6ff605b",
       "headShortHash": "2b82a16",
+      "holdsGitData": false,
       "initialized": true,
       "operation": null,
       "repoRoot": "/planted",
