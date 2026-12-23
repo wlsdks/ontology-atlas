@@ -88,6 +88,23 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   frame already computes that upper slot for every node; the placer now takes it
   as a fallback, and drops the name only when both slots are taken.
 
+- **The map shows where an agent works** (2026-12-23) → during a turn of the map's
+  chat, Flat rings the concept of the newest call and says beside the ring what
+  the call does: reading, editing with the file's name, adding a relation. The ring
+  glides from place to place, at most once in 700 ms. Every concept a call names
+  turns white, a list of them in a wave; a white of an earlier call is dimmer, and
+  all of them fade when the turn ends. A concept the turn changed stays teal, with a
+  teal name, until the next request, Undo, opening it, or leaving the folder. A file
+  counts for the concept that holds it: an exact match fills the disc, a likeness
+  colours only the rim, and a file no concept holds marks nothing. A failed call and a
+  conversation read back mark nothing. While the agent waits for approval the ring is
+  a thicker amber. When its concept is out of view, the words stand at the map's
+  edge as a button that pans there; when a lens or filter hides it, they say so
+  above the key. The key names each mark while it shows, the concept list names it
+  for a screen reader, and the turn's end is said once in a sentence. A turn selects
+  nothing and changes no address, lens, camera or way Back. Hex, Neural and the
+  organization map draw none of this yet.
+
 - **The agent chip closes what it opened** (2026-09-20) → it wore the active
   tone, reported `aria-expanded`, and called only the open path. Measured with a
   folder open at 1512: the first press opened the dock and narrowed the map's
