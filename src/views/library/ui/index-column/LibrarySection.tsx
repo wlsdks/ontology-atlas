@@ -91,8 +91,12 @@ export interface LibrarySectionProps {
     /** A check finished and this person has not opened the report since. */
     unseen?: boolean;
   } | null;
+  /** The wiki's log: whether it is open, and the press that opens it. */
+  log: { open: boolean; onOpen: () => void };
   /** The first row of either list: the tab's home, and the way out of an open page. */
   home?: IndexHomeRow | null;
+  /** Asks the words nothing was named with of the documents themselves, on the Wiki's home. */
+  onAskInside: (question: string) => void;
   /** Which list the index shows: the inactive one renders nothing, so its rows leave the tab order. */
   segment: LibraryIndexSegment;
   /** Moves the index between the Wiki's pages and its separate Sources place. */
@@ -127,7 +131,9 @@ export function LibrarySection({
   findings = NO_FINDINGS,
   readingCount = null,
   report = null,
+  log,
   home = null,
+  onAskInside,
   segment,
   onSegmentChange,
   busy,
@@ -326,7 +332,7 @@ export function LibrarySection({
               </div>
             ) : null}
             {listsNothing ? (
-              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+              <EmptySearchNote needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
             ) : null}
           </>
         ) : (
@@ -364,6 +370,8 @@ export function LibrarySection({
         home={home}
         logLabel={t("wikiIndex.views.log")}
         logValue={logValue}
+        logOpen={log.open}
+        onOpenLog={log.onOpen}
         checkLabel={t("report.title")}
         checkValue={checkValue}
         checkOpen={report?.open ?? false}
@@ -386,7 +394,7 @@ export function LibrarySection({
         </ListNote>
       ) : null}
       {listsNothing && model.wikiPages.length > 0 ? (
-        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} t={t} />
+        <EmptySearchNote answer needle={needle} text={textSearch} sources={search.phase} unreadSources={search.unreadCount} onAgain={searchAgain} onAskInside={() => onAskInside(query.trim())} t={t} />
       ) : null}
       <WikiIndex
         model={model}

@@ -20,7 +20,7 @@ folder with sources and no page opens on Sources and every other folder on its p
 the same screen.
 
 **The address names what is open** (2026-12-23). `?source=<path>` (with the cited place in `at`),
-`?page=<slug>` and `?view=checks` say what the reader shows beside `?tab=`, so each thing opened is one
+`?page=<slug>`, `?view=checks` and `?view=log` say what the reader shows beside `?tab=`, so each thing opened is one
 step Back returns from, and a reload opens it again. An address with a tab alone is that place's home;
 one with neither, as the rail's, gives back what this folder had open last. A step whose file has left
 the folder reads as the home. Entering Sources from Check results opens the overview.
@@ -138,7 +138,9 @@ the word rows stand with one sentence saying so, and the line says the same and 
 opens the setup dialog, which states the size and the free room before anything
 downloads. The limits sentence, saved with a report and sent in its brief, says
 the search matched words and meaning when meaning took part, and how many files meaning covered when that was partial. With nothing set up, a search that finds nothing offers setup before the
-investigation action. The field's first focus in a visit loads the model so the
+investigation action. When the folder changes under a list, the desk asks the same question again by
+itself once no turn runs, and keeps the rows until the new ones arrive; an edited field and a report are
+left for the person. The field's first focus in a visit loads the model so the
 first answer does not wait.
 A matching hash
 means the cited source bytes agree with the page's receipt; it does not verify
@@ -189,7 +191,7 @@ one motion, appended rows rise in order, and an interrupted motion continues fro
 the value last drawn; reduced-motion settings show the end state.
 
 **Retained questions and explicit revisions.** The Library landing lists saved
-questions and the tips of their answer histories. It distinguishes source-byte
+questions, each with its current answer. It distinguishes source-byte
 changes, missing or new originals and unmeasured evidence; observations never
 become source-read proof. A deliberate agent request produces a structured draft
 for comparison. Saving creates a new file, checks concurrent edits, preserves
@@ -278,7 +280,9 @@ the band stays inside 112px at 1040. The percent and the sentence's count rise t
 folder's first visit in a session, drawn only once the count starts, and later move on from what
 is drawn; at 100% the bar turns green and one light passes along it. Below `md` the chart steps
 aside. A door that names its own sources (a source's Write wiki page, a stale page's refresh)
-sends exactly those. **Under the band is the Sources overview**
+sends exactly those. While a request runs, no press stands in the band: it says how many pages the request named and how many
+are written, the overview's steps go, and its panel counts what is still to be written. Once nothing is
+left the band alone says so. **Under the band is the Sources overview**
 (`src/widgets/library-sources-overview/`), drawn from the facts the folder already holds and
 no canvas: on the left a table with one row per first-level folder under `sources/` (per file
 type when there are fewer than two folders; a switch picks either), each row its name, its
@@ -514,7 +518,8 @@ documents does.
 
 The Wiki half is the wiki's index (`docs/specs/2026-11-21-library-index-column.md`, I-2):
 the search field with a "+" for **New page** beside it, two 32px view rows — **Log**, with
-the date of the last compile or check, and **Check results**, with the count of findings,
+the date of the last compile or check, which opens the runs of `wiki/_log.md` newest first with the
+pages each one left as links, and **Check results**, with the count of findings,
 its running glyph and its unseen dot — a hairline, then the pages in two groups: *Needs a look*
 with each page's first reason, and *Pages* for the rest, so a page stands once
 (decision 2026-12-23, over the grouping by the number of sources). Every page row is 44px, two
@@ -530,7 +535,13 @@ write setting moved to Settings; filing an answer moved beside the answer. **Adv
 that misses the wiki template is listed under *Needs a look*, because the fix is in that
 page's own bytes; an advisory folder finding — `orphan-page`, `shared-source-unlinked` — is
 about where the page sits, is true of nearly every row on a young wiki, and is counted on
-the *Check results* page rather than marked on the row.
+the *Check results* page rather than marked on the row. The agent's **missing link** is advice
+in the same way: it marks no page, is asked for only between pages about one subject, and one press
+adds them all in one turn. A claim a newer page replaced marks the older page alone, and a finding a
+Fix turn settled leaves the marks and the count at once.
+**One question has one current answer.** Rust reads each answer's history
+(`folder-answers/src/library/answers.rs`); a replaced one leaves the index, the local search, the
+desk and the check, and is opened from the answer that replaced it.
 **Names without a page** keeps its list and its **Propose as node** chips on the *Check
 results* page in the pane, five at a time with the map kinds first.
 

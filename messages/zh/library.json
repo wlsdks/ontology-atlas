@@ -335,7 +335,7 @@
       "nobody": "无人",
       "not-compiled": {
         "label": "无 Wiki 页面",
-        "hint": "还没有 Wiki 页面引用此文件。"
+        "hint": "还没有根据此文件写成的 Wiki 页面。"
       },
       "compiled": {
         "label": "有 Wiki 页面",
@@ -378,7 +378,9 @@
     "renamed": "{name} 已添加为 {new}，因为已有同名来源。原来的来源没有改动。",
     "renamedMore": "另有 {count, number} 个也因同样原因改名添加。",
     "seeEarlier": "查看原来的来源",
-    "seeNamed": "查看 {name}"
+    "seeNamed": "查看 {name}",
+    "rowChanged": "有改动",
+    "gone": "{name} 已不在 sources/ 中，已回到来源首页。"
   },
   "wiki": {
     "listAria": "此文件夹中的 Wiki 页面",
@@ -427,7 +429,7 @@
     "candidatesTooltip": "上次检查中出现在三个或更多页面、却没有自己页面的名称。只有代码所构建的内容（领域、能力或组件）才能提议为地图上的概念；人物和组织留在 Wiki 中。",
     "fileAnswer": "保存到 Wiki",
     "fileAnswerTooltip": "把上一个答案写成 wiki/answers/ 下的 Wiki 页面。所引用的来源即为它的出处，并与其他页面接受同样的格式检查。",
-    "fileAnswerDone": "已保存为 {page}。",
+    "fileAnswerDone": "已将“{page}”的回答保存到 Wiki。",
     "fileAnswerRejected": "未保存。{reason}",
     "fileAnswerFailed": "未能保存。请确认可以写入此文件夹，然后重新保存。",
     "findingKind": {
@@ -463,7 +465,7 @@
     "newPageOpen": "打开页面",
     "newPageFailed": "无法创建页面。请确认文件夹可写入。",
     "undo": "撤销",
-    "undone": "已移除 {page}。",
+    "undone": "已删除“{page}”。",
     "undoChanged": "未撤销：页面在创建后被修改过，因此已保留。",
     "undoFailed": "无法撤销：文件已不存在，或文件夹不可写入。",
     "fixWithAgent": "用智能体修复",
@@ -604,7 +606,15 @@
       }
     },
     "newPagePathWaits": "标题会成为文件名。",
-    "newPageCreating": "正在创建…"
+    "newPageCreating": "正在创建…",
+    "compileAgain": "重写此页面",
+    "compileSourceAgain": "重写 Wiki 页面",
+    "linkAll": "一次添加全部 {count, number} 个链接",
+    "answerPage": {
+      "seeAlso": "另请参阅：{links}",
+      "askedWhileReading": "阅读 {link} 时提出的问题。",
+      "previous": "较早的回答：{link}"
+    }
   },
   "home": {
     "guide": "使用方法",
@@ -676,7 +686,9 @@
     "more": "显示更多",
     "fromStart": "从头显示",
     "citedBy": "引用此行的页面：{pages}",
-    "citedByMore": "{page} 等另外 {count, number} 篇"
+    "citedByMore": "{page} 等另外 {count, number} 篇",
+    "pagesCiting": "引用此来源的页面",
+    "opening": "正在打开"
   },
   "kindSourcesTitle": "来源",
   "kindWikiTitle": "Wiki",
@@ -836,7 +848,8 @@
     "showPages": "显示 {count} 个 Wiki 页面",
     "showSources": "显示 {count} 份来源",
     "reading": "正在读取来源 <count> · {read, number}/{total, number}</count>",
-    "capped": "部分来源因数量或大小超出上限，未搜索"
+    "capped": "部分来源因数量或大小超出上限，未搜索",
+    "inside": "在文档内容中搜索"
   },
   "conversation": {
     "open": "对话",
@@ -858,21 +871,10 @@
     },
     "alternatives": "{count, number} 个备选修订",
     "historyProblem": "修订历史需要复核",
-    "evidence": "答案依据与修订",
-    "older": "这是较早保存的答案。返回问题列表可查看之后的版本。",
+    "evidence": "回答依据与较早的回答",
     "refresh": "让智能体重写这个答案",
-    "previous": "阅读上一版本",
     "back": "返回问题",
     "refreshUnavailable": "刷新需要在桌面应用中连接编码智能体。你仍可在这里阅读答案、来源和以前的版本。",
-    "history": {
-      "none": "",
-      "invalid": "上一版本的地址无效。",
-      "missing": "上一版本缺失。",
-      "unmeasured": "上一版本的文本未记录，无法对比。",
-      "checking": "正在检查上一版本…",
-      "matches": "上一版本与本次修订所用的文本一致。",
-      "changed": "本次修订准备好之后，上一版本被编辑过。"
-    },
     "phase": {
       "preparing": "正在检查依据…",
       "running": "正在准备新答案…",
@@ -892,15 +894,20 @@
     "saved": "新答案草稿已保存。上一版本已保留。",
     "savedNeedsReview": "草稿已保存，但其对比输入需要再次检查。两个版本都已保留。",
     "refreshHint": "向已连接的编码智能体及其服务商请求草稿。智能体沿用现有的文件夹权限。在 Atlas 中对比后点击“保存为新草稿”，即可保存新答案。",
+    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
+    "refreshFailed": "无法请求刷新草稿。请稍后重试。",
+    "replaced": "这是较早的回答，已被新的回答取代。",
+    "currentSays": "现在的回答：{answer}",
+    "openCurrent": "查看现在的回答",
+    "earlier": "{count, number} 个较早的回答",
+    "historyMissing": "文件夹中没有被此回答取代的旧回答。此回答仍可使用。",
+    "historyBroken": "与旧回答的关联有误。请检查文件顶部 frontmatter 中的 answer_previous。",
     "paths": {
       "changed": "已变更的来源",
       "missing": "缺失的来源",
       "added": "需复核的新来源",
       "rewritten": "重写自"
-    },
-    "evidenceMore": "显示观察到的内容",
-    "refreshBlockedHistory": "修订历史需要复核。指向早期版本的链接无效，因此无法请求刷新。请修正文件顶部 frontmatter 中的 answer_thread，再重新打开此答案。",
-    "refreshFailed": "无法请求刷新草稿。请稍后重试。"
+    }
   },
   "workspace": {
     "aria": "Wiki 视图",
@@ -1084,7 +1091,9 @@
     "writerAnyAgent": "由你连接的编码代理撰写",
     "batchReturned": "上次请求中有 {count, number} 份来源仍没有 Wiki 页面，已移到列表末尾。",
     "allDone": "没有待写的 Wiki 页面了",
-    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份有 Wiki 页面，其中 {behind, number} 份在写成页面后有改动"
+    "coveredBehind": "{total, number} 份来源中 {compiled, number} 份的 Wiki 页面与当前内容一致，{behind, number} 份在写成页面后有改动",
+    "reading": "正在阅读 {count, number} 份来源并撰写 Wiki 页面",
+    "writing": "{count, number} 份来源中已写好 {written, number} 份的 Wiki 页面"
   },
   "sourcesHome": {
     "aria": "按文件夹或文件类型分组的来源，以及有 Wiki 页面的来源数",
@@ -1113,7 +1122,7 @@
     "panel": {
       "nextTitle": "撰写 Wiki 页面的顺序",
       "lead": "按下“{action}”后，代理会从上往下读取下面的来源并写 Wiki 页面。",
-      "leadRunning": "代理正在从上往下写 Wiki 页面。写完的来源会从这个列表中移除。",
+      "leadRunning": "还有 {count, number} 份来源未写。智能体从上往下撰写，写完的来源会从列表中移除。",
       "privacy": "Atlas 不会把你的来源发送到任何地方，只有交给智能体的工作会经过该智能体的服务。",
       "waitingTitle": "此处待写页面的来源",
       "nextEmpty": "这里没有待写的 Wiki 页面了。",
@@ -1133,7 +1142,8 @@
         "connectThenPress": "先连接编码代理，再按下“{action}”。",
         "read": "代理会从头到尾读取来源。",
         "write": "它会把来源总结成一个 Markdown 格式的 Wiki 页面，并为每条事实注明出自来源的哪个位置。写好后会显示在这里。"
-      }
+      },
+      "shown": "{total, number} 个中的 {count, number} 个"
     },
     "sortBy": "按 {column} 排序",
     "more": "下方还有 {count, number} 个文件夹 · 滚动即可查看",
@@ -1216,8 +1226,7 @@
       "disagreement": "与另一个页面矛盾",
       "superseded": "较新的原文说法不同",
       "stale": "写成后原文已更改",
-      "unhashed": "无法确认原文是否更改",
-      "missingLink": "应链接到相关页面"
+      "unhashed": "无法确认原文是否更改"
     },
     "day": {
       "now": "刚刚",
@@ -1235,5 +1244,16 @@
     },
     "reading": "正在读取 wiki 页面 · 目前 {count, number} 个",
     "pageGone": "{title} 已不在 wiki/ 中。已回到目录。"
+  },
+  "log": {
+    "compile": "写了页面",
+    "lint": "检查了 Wiki",
+    "fix": "修复了检查结果",
+    "new": "新建",
+    "revised": "修改",
+    "unchanged": "没有页面改动",
+    "gone": "{name}（已不存在）",
+    "older": "再显示 {count, number} 条更早的记录",
+    "empty": "还没有记录。智能体编写、检查或修复 Wiki 后，会列在这里。"
   }
 }

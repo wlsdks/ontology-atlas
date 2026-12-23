@@ -134,7 +134,10 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       const knownSources = turn.snapshot.sourcePaths;
       let next: RefreshState;
       try {
-        const draft = await buildAnswerRevision({ ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources });
+        const draft = await buildAnswerRevision({
+          ...turn.snapshot, response, writer: turn.writer, now: new Date(), knownSources,
+          previousAnswerLine: (link) => t('wiki.answerPage.previous', { link }),
+        });
         const [before, after] = await readNoteTexts([turn.snapshot.previousText, draft.text]);
         next = { phase: 'review', snapshot: turn.snapshot, proposal: { ...await judgeAnswerPage(vaultRoot, draft, knownSources), notes: { before: before!, after: after! } }, error: null };
       } catch (error) {
@@ -142,7 +145,7 @@ export function useAnswerRefresh({ handle, sources, writer, vaultRoot, start }: 
       }
       if (generation.current === turn.id) setState(next);
     })();
-  }, [copyOf, folder, setState, vaultRoot]);
+  }, [copyOf, folder, setState, t, vaultRoot]);
 
   const save = useCallback(async () => {
     const { generation, locked } = folderRefresh(folder);

@@ -13,7 +13,9 @@ enforced_by: [src/features/library/lib/questions/answer-revision.ts]
 Library can be used without code or ontology nodes. Its question entrance lists
 the current tips of retained answer histories under `wiki/answers/`. Two tips of
 one history remain alternatives; the app does not choose a winner by date.
-Earlier pages remain readable through the selected answer and the wiki list.
+An earlier answer leaves the index, local search, the question's candidates and the
+agent's check; the current answer says how many it has and opens them, and an
+earlier one, opened, says so first and leads to the current one.
 
 ## Evidence and authority
 
@@ -46,7 +48,8 @@ and history state where no record exists.
 Canonical wiki sections remain Summary, Facts, Decisions, Open questions and Not
 in sources. Refresh preserves the proposed section structure. A cited question
 must not become a fact merely because it contains a citation. The prior answer
-is also linked in the body so history remains navigable as ordinary Markdown.
+is also linked in the last line, in the reader's language, so history remains
+navigable as ordinary Markdown. `summary` is the answer's own first sentence.
 Initial filing also preserves explicit canonical sections. Unclassified material
 in a partly structured response stays in Summary; it is not silently dropped or
 promoted to Facts. Unstructured responses retain the existing filing behavior.
@@ -85,6 +88,10 @@ particular, the current Codex adapter follows the existing decision accepting
 in-vault direct writes. A read-and-propose prompt is an instruction, not enforcement.
 Input rechecks detect a changed previous answer before Atlas files a revision;
 they cannot undo or prevent an agent's independent edit.
+
+No request the app writes asks an agent to edit a page under `wiki/answers/`. A
+finding of the wiki check that an answer should settle offers this refresh, not
+a fix, and an answer is never asked to link or be linked.
 
 ## Agent and terminal access
 

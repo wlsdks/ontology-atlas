@@ -1,5 +1,5 @@
 /** What the reader shows; a source opened from a citation stands at `anchor`. */
-export type LibrarySelection = { kind: "wiki"; slug: string } | { kind: "source"; path: string; anchor?: string } | { kind: "report" } | null;
+export type LibrarySelection = { kind: "wiki"; slug: string } | { kind: "source"; path: string; anchor?: string } | { kind: "report" } | { kind: "log" } | null;
 
 export type LibraryHomeSurface = "guide" | "questions" | null;
 

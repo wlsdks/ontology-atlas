@@ -23,8 +23,7 @@ function ViewRow({
   label: string;
   value: ReactNode;
   active?: boolean;
-  /** Absent when there is nothing to open yet; the row then states its value and is not a control. */
-  onPress?: () => void;
+  onPress: () => void;
   state?: string;
 }) {
   const body = (
@@ -37,13 +36,6 @@ function ViewRow({
     </>
   );
   const shape = "grid h-8 w-full flex-none grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0";
-  if (!onPress) {
-    return (
-      <div data-testid={testId} data-index-view="" className={shape}>
-        {body}
-      </div>
-    );
-  }
   return (
     <RowButton
       size="sm"
@@ -67,6 +59,8 @@ export interface WikiViewRowsProps {
   logLabel: string;
   /** The latest log line's day, or the words for no line yet. */
   logValue: string;
+  logOpen: boolean;
+  onOpenLog: () => void;
   checkLabel: string;
   /** A finding count, the last check's day, or the words for never checked. */
   checkValue: string;
@@ -84,12 +78,14 @@ export interface WikiViewRowsProps {
 
 /**
  * The column's views above the groups and a hairline: the home, Sources, the Log and Check results. The Log
- * states when the wiki last changed; it becomes a press when the Log view exists to open.
+ * states when the wiki last changed and opens its runs.
  */
 export function WikiViewRows({
   home = null,
   logLabel,
   logValue,
+  logOpen,
+  onOpenLog,
   checkLabel,
   checkValue,
   checkOpen,
@@ -124,6 +120,8 @@ export function WikiViewRows({
         icon={<ScrollText size={ICON_SIZE.sm} />}
         label={logLabel}
         value={logValue}
+        active={logOpen}
+        onPress={onOpenLog}
       />
       <ViewRow
         testId="library-open-report"

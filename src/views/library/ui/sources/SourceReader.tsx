@@ -30,7 +30,12 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
   writeUps: readonly LibraryWriteUpLink[];
   writing: SourceWriting;
   /** What the last Add brought in, while this is the first of it. */
-  added: readonly AddedSource[] | null;
+  added: {
+    files: readonly AddedSource[];
+    /** Those a page can be written from; the press names the first of them. */
+    waiting: readonly LibrarySourceRow[];
+    writing: SourceWriting;
+  } | null;
   /** Every source's path, to know whether the earlier file of a renamed one is still here. */
   earlierSources: ReadonlySet<string>;
   onReveal: () => void;
@@ -73,9 +78,12 @@ export function SourceReader({ row, anchor, rootPath, asked, writeUps, writing, 
         ) : null}
       </header>
 
-      {added ? <JustAddedBand added={added} earlierSources={earlierSources} onOpen={onOpenSource} t={t} /> : (
-        <SourcePages writeUps={writeUps} writing={writing} canWrite={!isDamaged && !isEmpty} onOpenWiki={onOpenWiki} t={t} />
-      )}
+      {added ? (
+        <JustAddedBand added={added.files} waiting={added.waiting.length} writing={added.writing} earlierSources={earlierSources} onOpen={onOpenSource} t={t} />
+      ) : null}
+      {added === null || writeUps.length > 0 ? (
+        <SourcePages state={row.state} writeUps={writeUps} writing={writing} canWrite={!isDamaged && !isEmpty} onOpenWiki={onOpenWiki} t={t} />
+      ) : null}
 
       <section aria-label={t("source.textAria")} data-testid="library-source-text" data-state={state.phase} className="mt-6 border-t border-[color:var(--color-divider)] pt-5">
         {anchor !== null && state.phase !== "reading" && !isAnchorHere && !isDamaged ? (

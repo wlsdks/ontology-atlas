@@ -14,5 +14,7 @@ describe("buildHumanPage", () => {
 
   it("keeps letters of any script in the slug", () => {
     expect(humanPageSlug("회의 기록 9월")).toBe("wiki/회의-기록-9월");
+    // A title pasted from a file name is decomposed; the folder lists the page composed.
+    expect(humanPageSlug("회의 기록 9월".normalize("NFD"))).toBe("wiki/회의-기록-9월");
   });
 });

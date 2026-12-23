@@ -12,8 +12,8 @@ export interface RecentPage {
 export interface RecentPages {
   /** Newest first, at most `RECENT_PAGE_COUNT`. */
   pages: readonly RecentPage[];
-  /** Whether the folder holds any wiki page at all, dated or not. */
-  anyPage: boolean;
+  /** Every wiki page the folder holds, dated or not. */
+  total: number;
 }
 
 function newer(a: RecentPage, b: RecentPage): boolean {
@@ -44,5 +44,5 @@ export function selectRecentPages(
     top.splice(at, 0, candidate);
     if (top.length > RECENT_PAGE_COUNT) top.pop();
   }
-  return { pages: top, anyPage: pages.length > 0 };
+  return { pages: top, total: pages.length };
 }

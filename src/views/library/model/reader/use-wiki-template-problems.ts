@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
-import { buildWikiShapeFixBrief, isWikiFolderCode, type LibraryUiModel } from "@/features/library";
+import { WIKI_TEMPLATE_SLUG, buildWikiShapeFixBrief, isRetainedAnswerPath, isWikiFolderCode, type LibraryUiModel } from "@/features/library";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { useToast } from "@/shared/ui";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
@@ -46,21 +46,23 @@ export function useWikiTemplateProblems({
   );
   const wikiProblemFix = useMemo(() => {
     const shape = wikiProblems.filter((problem) => !isWikiFolderCode(problem.code));
-    if (!selectedWikiDoc || shape.length === 0 || !nativeVaultRootPath || agent.route !== "agent") return null;
+    // A saved answer is written again as a new one, never mended in place.
+    if (!selectedWikiDoc || isRetainedAnswerPath(selectedWikiDoc.slug) || shape.length === 0 || !nativeVaultRootPath || agent.route !== "agent") return null;
     return {
       disabled: busy || turnRunning,
       askEveryWrite: writeMode === "ask",
       onPress: () => {
         try {
-          // A cancelled Fix leaves its finding in `pendingFixRef`; clearing it here keeps this
-          // repair's completion from marking that finding fixed.
-          pendingFixRef.current = null;
+          // A cancelled Fix leaves its findings in `pendingFixRef`; clearing it here keeps this
+          // repair's completion from marking those fixed.
+          pendingFixRef.current = [];
           agent.start(
             buildWikiShapeFixBrief({
               page: selectedWikiDoc.slug,
               findings: shape,
               locale,
               vaultRoot: nativeVaultRootPath,
+              hasTemplate: model.pagesBySlug.has(WIKI_TEMPLATE_SLUG),
             }),
             "fix",
           );
@@ -70,7 +72,7 @@ export function useWikiTemplateProblems({
         }
       },
     };
-  }, [agent, busy, locale, nativeVaultRootPath, pendingFixRef, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
+  }, [agent, busy, locale, model.pagesBySlug, nativeVaultRootPath, pendingFixRef, selectedWikiDoc, t, toast, turnRunning, wikiProblems, writeMode]);
 
   return { wikiProblems, wikiPageTitle, wikiProblemDoors, wikiProblemFix };
 }

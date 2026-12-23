@@ -1,6 +1,6 @@
 import type { RefObject, Dispatch, SetStateAction } from "react";
 import { useTranslations } from "use-intl";
-import { type LibraryUiModel, type RetainedAnswerHead } from "@/features/library";
+import { type LibraryUiModel, type RetainedAnswer } from "@/features/library";
 import { libraryProviderDisclosure } from "../../lib/compile/compile-availability";
 import { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import { LibraryStage } from "../compile/LibraryStage";
@@ -28,7 +28,7 @@ export function LibraryHomePopovers({
   choose: (next: LibrarySelection) => void;
   busy: boolean;
   model: LibraryUiModel;
-  retainedAnswers: readonly RetainedAnswerHead[];
+  retainedAnswers: readonly RetainedAnswer[];
   knownOriginalPaths: Set<string>;
   retainedAnswerSlugs: Set<string>;
   agent: ReturnType<typeof useLibraryAgent>;

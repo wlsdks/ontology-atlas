@@ -27,6 +27,7 @@ export { buildWikiShapeFixBrief } from "./lib/wiki/wiki-fix-brief";
 export type { LintNodeCandidate } from "./lib/wiki/lint-brief";
 export { buildProposeNodeBrief } from "./lib/wiki/propose-node-brief";
 export { judgePageWrite, wikiPagePathOf } from "./lib/wiki/tauri-wiki-judgement";
+export type { WikiLogEntry } from "./lib/wiki/wiki-log";
 export { appendWikiLog, describeCompileTurn, describeLintTurn } from "./lib/wiki/wiki-log";
 export type { PageWriteRequest, PageWriteVerdict } from "./lib/wiki/tauri-wiki-judgement";
 export { describeWikiProblem, wikiProblemMachineLine } from "./lib/wiki/describe-wiki-problem";
@@ -44,9 +45,10 @@ export { buildQuestionDeskReportBrief, planQuestionDeskReportFile, questionDeskR
 export { countDeskReadablePages, countDeskWikiPages, deskBriefEvidence, deskPageBits, deskPages, deskLeadTermRuns, deskSearchPrefixes, deskSentenceWindow, jevClaimEligibility, jevPayloadEligibility, questionDeskListingVersion, questionDeskReportFileCurrent, recentDeskPages } from './lib/questions/question-desk';
 export type { DeskCitation, DeskClaim, DeskLead } from './lib/questions/question-desk';
 export type { AskQuestionId } from "./lib/questions/ask-brief";
-export { buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
-export { answerHistoryUnreadable, answerObservation, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath, retainedAnswerHeads } from './lib/questions/answer-revision';
-export type { AnswerObservation, RetainedAnswerHead } from './lib/questions/answer-revision';
+export { WIKI_TEMPLATE_SLUG } from "./lib/wiki/page-contract-line";
+export { answerSummary, buildAnswerPage, judgeAnswerPage, type AnswerPageResult } from "./lib/questions/answer-page";
+export { answerHistoryUnreadable, answerObservation, answerRefreshBrief, automaticWikiWriteAllowed, buildAnswerRevision, isRetainedAnswerPath } from './lib/questions/answer-revision';
+export type { AnswerObservation } from './lib/questions/answer-revision';
 export { answerRevisionStore, prepareAnswerRefresh, saveAnswerRevision } from './lib/questions/answer-revision-store';
 export type { AnswerRefreshSnapshot } from './lib/questions/answer-revision-store';
 export { createWikiFile, deleteWikiFile, keepCopy, replaceWikiFile } from "./lib/wiki/write-wiki-file";
@@ -73,7 +75,8 @@ export type {
   LibraryWorkTarget,
 } from "./model/library-work-activity";
 export { useLibraryModel } from "./model/use-library-model";
-export type { LibraryPageFacts, LibraryUiModel } from "./model/use-library-model";
+export { isReplacedAnswer } from "./model/use-library-model";
+export type { LibraryPageFacts, LibraryUiModel, RetainedAnswer } from "./model/use-library-model";
 export { useLibraryAnswer } from "./model/use-library-answer";
 export { librarySourceRow } from "./model/library-feed";
 export { sectionSlices } from "./lib/wiki/section-slices";

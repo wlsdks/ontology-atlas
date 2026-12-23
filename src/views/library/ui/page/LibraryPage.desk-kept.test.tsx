@@ -35,6 +35,14 @@ describe('Library question desk across a move inside the app', () => {
     expect(screen.queryByTestId('question-desk-file-report')).toBeNull();
   });
 
+  it('searches inside the documents for a question typed where names are found', async () => {
+    await open();
+    fireEvent.change(await screen.findByTestId('library-search'), { target: { value: QUESTION } });
+    press(await screen.findByTestId('library-search-inside'));
+    expect(await screen.findByTestId('question-desk-results')).toBeInTheDocument();
+    expect(screen.getByTestId('question-desk-input')).toHaveValue(QUESTION);
+  });
+
   it('returns to the page that was open', async () => {
     const page = await open();
     const state = () => document.querySelector('[data-library-state]')?.getAttribute('data-library-state');

@@ -28,8 +28,8 @@ function meaningRuleLines(locale: string): string[] {
     ? "위 목록에서, 목록이 잘렸으면 그 밖에서도."
     : "in the list above, and beyond it when the list is cut short.";
   const nothingNew = ko
-    ? "자료가 위키에 이미 있는 것 말고는 더할 게 없으면 새 문서를 만들지 마. 대신 그 사실을 이미 담은 문서의 `sources:` 와 `source_hash:` 에 이 자료를 더하고, 그 사실 중 하나 이상에 이 자료도 인용해. 둘 중 하나만 고치면 이 자료는 위키 문서가 있는 것으로 세지 않아. 이건 다른 자료의 문서에 이 자료가 들어가는 유일한 경우이고, 이 자료를 인용 없이 남기지 마."
-    : "If a source adds nothing the wiki does not already hold, write no new page for it. Instead add it to the `sources:` and `source_hash:` of the page that already holds its facts, and cite it on at least one of those facts. Adding it to only one of the two leaves the source counted as without a page. This is the one case where a source joins a page written for another; never leave the source uncited.";
+    ? "자료가 위키에 이미 있는 것 말고는 더할 게 없으면 새 문서를 만들지 마. 대신 그 사실을 이미 담은 문서의 `sources:` 와 `source_hash:` 에 이 자료를 더하고, 그 사실 중 하나 이상에 이 자료도 인용해. 원래 있던 첫 줄은 그대로 두고 그 뒤에 더해. 둘 중 하나만 고치면 이 자료는 위키 문서가 있는 것으로 세지 않아. 이건 다른 자료의 문서에 이 자료가 들어가는 유일한 경우이고, 이 자료를 인용 없이 남기지 마."
+    : "If a source adds nothing the wiki does not already hold, write no new page for it. Instead add it to the `sources:` and `source_hash:` of the page that already holds its facts, and cite it on at least one of those facts. Keep the first entry first and add it after. Adding it to only one of the two leaves the source counted as without a page. This is the one case where a source joins a page written for another; never leave the source uncited.";
   const linkTargets = ko
     ? "목록에 없어도 있는 줄 아는 문서면 어디든 걸 수 있어. 없는 문서를 지어내지 마."
     : `Link to any page under \`${WIKI_DIR}/\` you know exists, listed above or not; never invent a target.`;
@@ -63,7 +63,7 @@ export function compileRuleLines(
         `a. 프레임matter 에 \`kind:\` 를 절대 넣지 마. 그 키가 문서를 그래프 노드로 만들고, 위키 문서는 노드가 아니야.`,
         local
           ? `b. Atlas가 읽은 바이트와 실행 정보로 \`created_by: ${writerId}\`, \`compiled_at\`, \`sources\`, \`source_hash\` 를 채워. 제안에는 이 메타데이터를 넣지 마.`
-          : `b. \`created_by: ${writerId}\`, \`sources: [${WIKI_SOURCES_DIR}/<파일>, …]\`, \`source_hash: {<경로>: <읽은 바이트의 sha256>}\`, \`compiled_at\` 을 반드시 채워.`,
+          : `b. \`created_by: ${writerId}\`, \`sources: [${WIKI_SOURCES_DIR}/<파일>, …]\`, \`source_hash: {<경로>: <읽은 바이트의 sha256>}\`, \`compiled_at\` 을 반드시 채워. \`sources:\` 의 첫 줄은 이 문서가 다루는 자료이고, 함께 인용한 자료는 그 뒤에 적어. Atlas 는 첫 줄의 자료만 자기 문서가 있는 것으로 세.`,
         ...(local
           ? []
           : hashLines.length > 0
@@ -84,7 +84,7 @@ export function compileRuleLines(
         `a. Never put \`kind:\` in the frontmatter. That key is what makes a document a graph node, and a wiki page is not one.`,
         local
           ? `b. Atlas fills \`created_by: ${writerId}\`, \`compiled_at\`, \`sources\` and \`source_hash\` from the bytes and run metadata. Leave these metadata fields out of the proposal; Atlas owns them.`
-          : `b. Fill in \`created_by: ${writerId}\`, \`sources: [${WIKI_SOURCES_DIR}/<file>, …]\`, \`source_hash: {<path>: <sha256 of the bytes you read>}\`, and \`compiled_at\`.`,
+          : `b. Fill in \`created_by: ${writerId}\`, \`sources: [${WIKI_SOURCES_DIR}/<file>, …]\`, \`source_hash: {<path>: <sha256 of the bytes you read>}\`, and \`compiled_at\`. The first entry of \`sources:\` is the source the page is about; sources it also cites come after it. Atlas counts only that first one as having its own page.`,
         ...(local
           ? []
           : hashLines.length > 0

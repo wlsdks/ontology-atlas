@@ -280,6 +280,9 @@ export function SourcesOverview({
       onOpenSource={onOpenSource}
       t={t}
     />
+  ) : totalWaiting === 0 && !arriving && !gone ? (
+    // The band above has said that nothing is left to write.
+    null
   ) : (
     <NextPanel
       title={t("sourcesHome.panel.nextTitle")}
@@ -288,7 +291,7 @@ export function SourcesOverview({
         totalWaiting === 0 && !arriving
           ? t("sourcesHome.panel.nextEmpty")
           : running
-              ? t("sourcesHome.panel.leadRunning")
+              ? t("sourcesHome.panel.leadRunning", { count: batch.next.length + batch.rest })
               : needsAgent
                 ? t("sourcesHome.panel.leadNeedsAgent")
                 : t("sourcesHome.panel.lead", { action })
@@ -354,7 +357,7 @@ export function SourcesOverview({
             dayText={dayText}
             sourceExists={(path) => sourceByPath.has(path)}
             onOpenPage={onOpenPage}
-            firstStep={action}
+            firstStep={running ? null : action}
             needsAgent={needsAgent}
             reserve={recent.pages.length > 0 || readingCount !== null}
             t={t}

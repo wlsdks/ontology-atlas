@@ -178,3 +178,43 @@ fn a_file_read_while_it_is_being_saved_is_not_the_file_offered() {
         );
     }
 }
+
+/// A Korean name as macOS programs store it, decomposed, and as the folder's listing names it.
+const DECOMPOSED: &str = "\u{1112}\u{116c}\u{110b}\u{1174}-4";
+const COMPOSED: &str = "\u{d68c}\u{c758}-4";
+
+#[test]
+fn a_copy_is_answered_by_the_name_the_listing_gives_it() {
+    let (root, vault) = fixture_with_vault("decomposed-name");
+    let picked = root.join(format!("{DECOMPOSED}/{DECOMPOSED}.docx"));
+    plant_file(&picked, 80);
+    let listed = |file: &str| Some(format!("sources/{file}"));
+
+    let keys = [offer_as_picked(&picked), offer_as_picked(&picked)];
+    let added = import_offered(&vault, &keys);
+    let statuses: Vec<&str> = added.iter().map(|copy| copy.status.as_str()).collect();
+    assert_eq!(statuses, ["added", "duplicate"]);
+    for copy in &added {
+        assert_eq!(copy.relative_path, listed(&format!("{COMPOSED}.docx")));
+    }
+
+    // Found by its bytes on the disk, in a later import, and beside another file of that name.
+    let again = import_offered(&vault, &[offer_as_picked(&picked)]);
+    assert_eq!(again[0].status, "duplicate");
+    assert_eq!(again[0].relative_path, listed(&format!("{COMPOSED}.docx")));
+    fs::write(&picked, b"another meeting under the same name").unwrap();
+    let renamed = import_offered(&vault, &[offer_as_picked(&picked)]);
+    assert_eq!(renamed[0].status, "renamed");
+    assert_eq!(
+        renamed[0].relative_path,
+        listed(&format!("{COMPOSED} (2).docx"))
+    );
+
+    let root = confined_files::VaultRoot::open(std::path::Path::new(&vault)).unwrap();
+    let mut folder = open_folder::OpenFolder::new(root, 1);
+    folder.open(&open_folder::Cancellation::default(), &mut |_| {});
+    let named: Vec<&str> = folder.sources().iter().map(|file| &*file.path).collect();
+    for copy in [&added[0], &renamed[0]] {
+        assert!(named.contains(&copy.relative_path.as_deref().unwrap()));
+    }
+}

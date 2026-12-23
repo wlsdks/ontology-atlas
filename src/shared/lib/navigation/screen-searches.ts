@@ -176,7 +176,7 @@ const libraryFields = {
   source: anyText,
   at: anyText,
   page: anyText,
-  view: oneOf(["checks"]),
+  view: oneOf(["checks", "log"]),
   slug: anyText,
   dogfood: oneOf(["1"]),
   sort: oneOf(DOCS_TREE_SORTS),
@@ -185,8 +185,8 @@ const libraryFields = {
 };
 
 /**
- * The Wiki's tab and what is open in it (`source` with the cited place `at`, `page`, or `view=checks`,
- * the check results), the Documents view's concept documents or sets (`ontologyView`), the round a retired
+ * The Wiki's tab and what is open in it (`source` with the cited place `at`, `page`,, `view=checks`,
+ * the check results, or `view=log`, the wiki's log), the Documents view's concept documents or sets (`ontologyView`), the round a retired
  * link named, and the document reader's keys: the open document (`slug`), its list order (`sort`,
  * `group`), the sample vault (`dogfood`) and the return marker (`via`). `/docs` reads the same keys, so
  * a retired Wiki tab address carries them there.

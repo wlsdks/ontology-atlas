@@ -47,7 +47,7 @@ function folderCounts(candidates: readonly SourceCandidate[], folderName: string
 }
 
 export function useLibrarySources({
-  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded,
+  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded, onCopied, onWriteAdded,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
@@ -59,6 +59,10 @@ export function useLibrarySources({
   setBusy: Dispatch<SetStateAction<boolean>>;
   /** The copies that landed, once the folder lists them. */
   onAdded: (added: AddedSource[]) => void;
+  /** The copies of a background copy that landed, once the folder lists them. */
+  onCopied: (added: AddedSource[]) => void;
+  /** The notice's own press: writes pages from what came in. */
+  onWriteAdded: (added: AddedSource[]) => void;
 }) {
   const vaultScope = useVaultIdentityScope();
   const [findOpen, setFindOpen] = useState(false);
@@ -131,11 +135,13 @@ export function useLibrarySources({
   const startCopy = useCallback((request: CopyRequest) => {
     void startSourceCopy(vaultScope, request.plan).then(async (job) => {
       if (!job) return;
-      reportCopiedSources(job, { t, toast });
       await localVault.refresh();
+      const copied = addedSources(job.results);
+      if (copied.length > 0) onCopied(copied);
+      reportCopiedSources(job, { t, toast }, copied.length > 0 ? { label: t("wiki.compile"), onClick: () => onWriteAdded(copied) } : undefined);
       void runDiscovery();
     });
-  }, [localVault, runDiscovery, t, toast, vaultScope]);
+  }, [localVault, onCopied, onWriteAdded, runDiscovery, t, toast, vaultScope]);
 
   const copyAllRequest = useCallback((): CopyRequest | null => {
     if (!nativeVaultRootPath || found.inFolder.length === 0) return null;

@@ -1,7 +1,7 @@
 import type { useTranslations } from "use-intl";
 import type { Dispatch, SetStateAction } from "react";
 
-import type { RetainedAnswerHead } from "@/features/library";
+import type { RetainedAnswer } from "@/features/library";
 import type { LibrarySelection, LibraryHomeSurface } from "../library-selection";
 
 /** The title bar's own doors: How to use, and Questions (Open saved answer when exactly one is kept). */
@@ -10,7 +10,7 @@ export function libraryHomeDoors({ t, homeSurface, setHomeSurface, choose, retai
   homeSurface: LibraryHomeSurface;
   setHomeSurface: Dispatch<SetStateAction<LibraryHomeSurface>>;
   choose: (next: LibrarySelection) => void;
-  retainedAnswers: readonly RetainedAnswerHead[];
+  retainedAnswers: readonly RetainedAnswer[];
 }): LibraryHomeStripDoor[] {
   const soleAnswer = retainedAnswers.length === 1 ? retainedAnswers[0] ?? null : null;
   return [

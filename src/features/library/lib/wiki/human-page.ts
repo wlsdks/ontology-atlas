@@ -3,6 +3,7 @@ import { WIKI_DIR, WIKI_SECTION_ORDER } from "@/shared/lib/library/wiki-page-sch
 /** A hand-started page with the full contract shape, `created_by: human` and empty `sources:`. */
 export function humanPageSlug(title: string): string {
   const words = title
+    .normalize("NFC")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .trim()

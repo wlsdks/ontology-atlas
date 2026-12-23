@@ -166,7 +166,7 @@ describe('the Ontology folder pane', () => {
         organizationDocumentCount: 58,
         sourceCount: 5,
         folderKind: 'fde',
-        shape: { map: false, wiki: false, organization: true, organizationDocuments: true },
+        shape: { map: false, wiki: false, organization: true, organizationDocuments: true, sources: false },
       },
     };
     env.connectors.connectors = [];
