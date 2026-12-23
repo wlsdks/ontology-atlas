@@ -179,7 +179,21 @@ pub(super) fn first_nonempty_line(text: &str) -> Option<String> {
 fn first_line_without_address(raw: &str) -> Option<String> {
     let is_heading = |line: &&str| line.starts_with("To ") || line.starts_with("From ");
     let mut lines = raw.lines().map(str::trim).filter(|line| !line.is_empty());
-    lines.find(|line| !is_heading(line)).map(without_addresses)
+    let line = lines.find(|line| !is_heading(line))?;
+    if !raw.split_whitespace().any(is_cut_short) {
+        return Some(without_addresses(line));
+    }
+    let address = line.find("://")?;
+    let start = line[..address].rfind(char::is_whitespace)?;
+    Some(format!("{} …", &line[..start]))
+}
+
+/// An unescaped `/` before the `@` of an address ends the host there, so Git repeats what precedes it
+/// as the name of a computer or a port. Nothing after such an address is safe to show.
+fn is_cut_short(word: &str) -> bool {
+    let address = word.split_once("://").map(|(_, rest)| rest);
+    let before_host = address.and_then(|address| address.rsplit_once('@'));
+    before_host.is_some_and(|(before, _)| before.contains(['/', '\\', '?', '#']))
 }
 
 /// Git writes an address in quotes, where a folder's name may hold spaces, and `ssh` writes
@@ -189,7 +203,7 @@ fn without_addresses(line: &str) -> String {
     let mut rest = line;
     while let Some((before, quoted, after)) = next_quoted(rest) {
         told.push_str(before);
-        told.push_str(if is_address(quoted) {
+        told.push_str(if is_address(quoted) || names_remote(before, after) {
             "'…'"
         } else {
             &rest[before.len()..rest.len() - after.len()]
@@ -197,13 +211,9 @@ fn without_addresses(line: &str) -> String {
         rest = after;
     }
     told.push_str(rest);
-    let words = told.split(' ').map(|word| {
-        if word.contains("://") || word.contains('@') {
-            "…"
-        } else {
-            word
-        }
-    });
+    let words = told
+        .split(' ')
+        .map(|word| if is_address(word) { "…" } else { word });
     words.collect::<Vec<_>>().join(" ")
 }
 
@@ -217,7 +227,14 @@ fn next_quoted(text: &str) -> Option<(&str, &str, &str)> {
     Some((&text[..open], &text[open + 1..close], &text[close + 1..]))
 }
 
-fn is_address(quoted: &str) -> bool {
-    let is_place = quoted.contains(['/', '\\', '@']) || quoted.ends_with(".git");
-    is_place && !quoted.starts_with("refs/")
+fn is_address(word: &str) -> bool {
+    word.contains("://") || word.contains('@')
+}
+
+/// Where a remote may be a folder. Any other quoted path is a file of this computer, and the only clue
+/// to a lock that was left or a file that cannot be written.
+fn names_remote(before: &str, after: &str) -> bool {
+    before.ends_with("failed to push some refs to ")
+        || before.ends_with("repository ")
+        || after.starts_with(" does not appear to be a git repository")
 }
