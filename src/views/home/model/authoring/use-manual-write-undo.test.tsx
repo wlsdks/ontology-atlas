@@ -17,8 +17,8 @@ function setup() {
     get fileHandles() {
       return new Map([...files.keys()].map((slug) => [slug, handleFor(slug)]));
     },
-    saveDoc: vi.fn(async (slug: string, content: string) => void files.set(slug, content)),
-    createDoc: vi.fn(async (slug: string, content: string) => void files.set(slug, content)),
+    saveDoc: vi.fn(async (slug: string, content: string) => { files.set(slug, content); return content; }),
+    createDoc: vi.fn(async (slug: string, content: string) => { files.set(slug, content); return content; }),
     deleteDoc: vi.fn(async (slug: string) => void files.delete(slug)),
   };
   const toast = { show: vi.fn(), dismiss: vi.fn() };
@@ -53,6 +53,15 @@ describe("undo of a manual write from the keyboard", () => {
     // Checked against the text it put there, so an edit since is never undone over.
     expect(vault.saveDoc).toHaveBeenLastCalledWith("domains/a", "old", { expectedText: "new" });
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
+  });
+
+  it("says the uid line stays when the text put back had none", async () => {
+    const { files, vault, toast, hook, edit } = setup();
+    await edit();
+    vault.saveDoc.mockImplementation(async (slug, content) => { files.set(slug, `uid: a\n${content}`); return `uid: a\n${content}`; });
+    await act(async () => { hook.result.current.undoLastManualWrite(); });
+    expect(files.get("domains/a")).toBe("uid: a\nold");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneWithUid", "info");
   });
 
   it("puts both files of one write back, the last one first", async () => {

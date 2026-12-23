@@ -381,6 +381,7 @@
   "manualWrite": {
     "undo": "撤销",
     "undone": "已撤销对“{name}”的更改，文件恢复原样。",
+    "undoneWithUid": "已撤销对“{name}”的更改。除了 Atlas 添加的 uid 行，文件恢复原样。",
     "undoChanged": "未撤销：那次更改之后，磁盘上的文件已被修改。",
     "undoUnsaved": "未撤销：还有未保存的文字，因此文档已保留。",
     "undoNotLatest": "只能撤销最近的一次更改。",
