@@ -12,7 +12,7 @@
     )
 )]
 
-mod counts;
+pub(super) mod counts;
 #[cfg(target_os = "macos")]
 mod ignore_check;
 #[cfg(test)]
@@ -41,6 +41,7 @@ fn ask_lapse() -> Duration {
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FilePulseRead"))]
 pub(crate) struct PulseRead {
     /// By worktree id: every drawn worktree Git lists.
     pub(crate) worktrees: BTreeMap<String, WorktreePulse>,

@@ -1,9 +1,8 @@
 use std::convert::Infallible;
 
-use atlas_contract::{Fetch, Fetches, Operation};
+use atlas_contract::{Fetch, Fetches, Operation, Reading};
 use serde::{Deserialize, Serialize};
 
-use crate::work_status::known::Reading;
 use crate::work_status::running::Running;
 use crate::work_status::unread::Unread;
 use crate::work_status::worktrees::{self, WorktreeRow};
@@ -19,6 +18,7 @@ pub(crate) struct WorkStatusReadInput {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum SnapshotStatus {
     Ready,
@@ -27,6 +27,7 @@ pub(crate) enum SnapshotStatus {
 }
 
 #[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct WorkStatusSnapshot {
     status: SnapshotStatus,

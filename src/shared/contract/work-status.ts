@@ -1,0 +1,657 @@
+// Generated from `src-tauri/src/work_status/`; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+import type { Reading } from './reading';
+
+export type WorkStatusSnapshot = { status: SnapshotStatus,
+/**
+ * The repository's top folder; the page watches it through `work_status_fingerprint`.
+ */
+root: string,
+/**
+ * `owner/name` from `origin` when it has that shape, else the folder name.
+ */
+repository: string,
+/**
+ * The remote host without user information, when `origin` names one.
+ */
+host: string | null,
+/**
+ * The branch merged rows are measured against.
+ */
+baseBranch: string | null,
+/**
+ * Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
+ * in which case an empty list does not mean no agent works there.
+ */
+agentProcessesRead: Reading,
+/**
+ * Whether this system has a load source, told whether or not load is switched on.
+ */
+loadRead: Reading, worktrees: Array<WorktreeRow>, };
+
+export type SnapshotStatus = "ready" | Unread;
+
+/**
+ * Why nothing was read of a repository.
+ */
+export type Unread = "ungranted" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
+
+export type WorktreeRow = {
+/**
+ * Git's administrative id, or `main` for the main checkout.
+ */
+id: string, path: string, branch: string | null, head: string | null, mainCheckout: boolean, missing: boolean, standing: WorktreeStanding, ahead: number | null,
+/**
+ * Seconds since the epoch.
+ */
+lastCommitAt: number | null, lastCommitAuthor: string | null, lock: WorktreeLock | null,
+/**
+ * The pid of each Atlas agent session whose folder lies in this worktree, ascending.
+ */
+acpPids: Array<number>,
+/**
+ * Agent programs whose own working folder lies in this worktree and in no deeper one.
+ */
+agentProcesses: Array<WorktreeProcess>, };
+
+/**
+ * Where a worktree's head stands against the base branch (`main` in most repositories).
+ */
+export type WorktreeStanding = "base" | "merged" | "noCommits" | "ahead" | "unknown";
+
+export type WorktreeLock = { state: LockState, tool: LockTool, agentId: string | null, pid: number | null,
+/**
+ * Seconds since the epoch, from the reason.
+ */
+sessionStartedAt: number | null,
+/**
+ * Milliseconds since the epoch: the `locked` file's modified time.
+ */
+lockedAt: number | null, };
+
+/**
+ * What a lock says about its holder now.
+ */
+export type LockState = "live" | "stale" | "unparsed";
+
+export type LockTool = "claudeCode" | "unknown";
+
+export type WorktreeProcess = { pid: number, tool: AgentTool,
+/**
+ * Seconds since the epoch.
+ */
+startedAt: number | null,
+/**
+ * The terminal program it runs in, from its ancestors' kernel names; none when none is in
+ * the closed list (tmux, a launchd job, an unknown program).
+ */
+terminal: TerminalProgram | null, };
+
+export type AgentTool = "claudeCode" | "codex";
+
+/**
+ * The program an agent runs in, from the kernel names of its ancestors.
+ */
+export type TerminalProgram = "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+
+export type WorktreeActivity = {
+/**
+ * The stamp of `HEAD`, `index` and the reflog this read followed.
+ */
+stamp: string,
+/**
+ * Newest first, at most twenty; none when the base branch is unknown or the log could not be read.
+ */
+commits: Array<CommitLine> | null,
+/**
+ * Whether the worktree stands on the base branch, so `commits` are that branch's own newest
+ * rather than the commits beyond it.
+ */
+onBase: boolean,
+/**
+ * Tracked files changed and untracked entries (an untracked folder counts once).
+ */
+uncommitted: number | null,
+/**
+ * The uncommitted path, relative to the worktree in Git's `/` spelling, that changed last.
+ */
+latestFile: string | null,
+/**
+ * The uncommitted files, last changed first, at most 500.
+ */
+files: Array<ChangedFile>,
+/**
+ * The tracked files that are gone, at most 500; `files` never names them.
+ */
+removedFiles: Array<string>,
+/**
+ * When Git was asked for them.
+ */
+readAtMs: number,
+/**
+ * Commits on the base branch not in `HEAD`; none when the base is unknown or unread.
+ */
+behind: number | null,
+/**
+ * Commits of `HEAD` on no remote-tracking branch; none when unread.
+ */
+unpushed: number | null,
+/**
+ * Paths changed by `base...HEAD`, in Git's `/` spelling, by path, at most 60.
+ */
+committedFiles: Array<string>,
+/**
+ * How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
+ */
+committedCount: number | null, };
+
+export type CommitLine = { hash: string,
+/**
+ * Untrusted text, shown as plain text only: control and direction-override characters removed,
+ * at most 200 characters.
+ */
+subject: string,
+/**
+ * Seconds since the epoch.
+ */
+at: number | null, };
+
+export type ChangedFile = {
+/**
+ * Relative to the worktree, in Git's `/` spelling.
+ */
+path: string,
+/**
+ * When the file was last written, in seconds since the epoch.
+ */
+changedAt: number | null,
+/**
+ * In no commit yet.
+ */
+isNew: boolean, };
+
+/**
+ * Plain text from the person's own tool: shown, never parsed, linked or sent on.
+ */
+export type PlainText = string;
+
+export type AgentSessionsRead = { status: AgentSessionsReadStatus,
+/**
+ * Rises whenever what an answer says changes: the status, a row, its state or name, or what
+ * its files say.
+ */
+readSerial: number,
+/**
+ * Absent when the ask already held `readSerial`: nothing changed since.
+ */
+rows?: Array<AgentSessionRow>, };
+
+/**
+ * How the last read of the list went: what the status line says beside its switch.
+ */
+export type AgentSessionsReadStatus = "pending" | "noSession" | "read" | "notFound" | "timedOut" | "failed" | "unknownForm" | "unsupported";
+
+export type AgentSessionRow = {
+/**
+ * The worktree the session's own folder lies in.
+ */
+worktreeId: string, pid: number, state: AgentSessionState,
+/**
+ * One line of at most 60 characters; never written, logged or sent anywhere but the page.
+ * Absent while names are switched off, or when the list gives none.
+ */
+name?: PlainText,
+/**
+ * The model of the session's latest assistant record, at most 40 characters; absent
+ * when the records read name none.
+ */
+model?: PlainText,
+/**
+ * Tool uses per 20 s in the last hour, oldest first; only steps that had one.
+ */
+toolUses?: Array<ToolUseStep>,
+/**
+ * The session's subagents now; absent until its files were read.
+ */
+subagents?: AgentSubagents,
+/**
+ * The session's last steps; absent while the steps read is off.
+ */
+steps?: AgentSteps, };
+
+/**
+ * What a session says of itself, as far as a room shows it.
+ */
+export type AgentSessionState = "waitingApproval" | "waitingAnswer" | "working" | "replied" | "failed";
+
+export type AgentSubagents = { status: SubagentsStatus,
+/**
+ * Newest start first.
+ */
+running: Array<SubagentRun>,
+/**
+ * Subagents whose files are in a form Atlas does not know.
+ */
+unknown: number, };
+
+export type SubagentsStatus = "read" | "unknown";
+
+export type SubagentRun = { type: PlainText, model: PlainText | null,
+/**
+ * A listed worktree's id; none: no worktree of its own, so it runs in its session's.
+ */
+worktreeId: string | null,
+/**
+ * Milliseconds since the epoch: its first record, else when its meta file was made.
+ */
+startedAtMs: number | null,
+/**
+ * Milliseconds since the epoch: its last record, else when its file was last written.
+ */
+lastRecordAtMs: number | null, toolUses: Array<ToolUseStep>,
+/**
+ * Its start order among all of the session's subagents, from 1: "sub N".
+ */
+number: number,
+/**
+ * Its `description`; absent while the steps read is off.
+ */
+task?: PlainText | null,
+/**
+ * Absent while the steps read is off; its `question` is always none.
+ */
+steps?: AgentSteps, };
+
+export type ToolUseStep = {
+/**
+ * Milliseconds since the epoch: the step's start.
+ */
+atMs: number, count: number, };
+
+export type AgentSteps = {
+/**
+ * Oldest first, at most 8; the last is the step now while it has not ended.
+ */
+recent: Array<AgentStep>,
+/**
+ * Commands still running in the background, at most 4, oldest first.
+ */
+background: Array<AgentStep>,
+/**
+ * An open question's first words, at most 200 characters.
+ */
+question: PlainText | null,
+/**
+ * Input, cache-read and cache-creation tokens of the newest assistant record.
+ */
+contextTokens: number | null, };
+
+export type AgentStep = {
+/**
+ * At most 40 characters; a tool another program serves by its own name alone.
+ */
+tool: PlainText, line: StepLine, startedAtMs: number,
+/**
+ * The matching result's time; none while it runs.
+ */
+endedAtMs: number | null,
+/**
+ * That result was marked an error.
+ */
+failed: boolean, };
+
+export type CommandLineRead = { line: StepLine, push: PushTarget | null,
+/**
+ * The line shows the whole command: one simple command on one line, no chain, script,
+ * heredoc or loop, nothing dropped (a lead-in, a wrapper, a duplicate or `/dev/null`
+ * redirection, a comment), no file name shortened and no word cut. Masking keeps it whole.
+ */
+whole: boolean, };
+
+/**
+ * Where an explicit `git push` sends: its remote and refspecs as written, masked.
+ */
+export type PushTarget = { remote: string, refspecs: Array<string>, };
+
+/**
+ * What a step's line shows: the command or target as whole arguments, and what explains it.
+ */
+export type StepLine = {
+/**
+ * Whole arguments, the lead-in dropped and secret-named values masked, at most 160 characters.
+ */
+words: Array<string>,
+/**
+ * The whole command, masked, at most 4,096 characters; none for a step that is not a command.
+ */
+full: string | null, description: PlainText | null,
+/**
+ * The lines of an inline script, loop or block that says nothing by itself.
+ */
+scriptLines: number | null, kind: StepKind | null, };
+
+/**
+ * A step's kind, from its command's words alone and only when certain. The page's `compiling`
+ * comes from program names, never from here.
+ */
+export type StepKind = "test" | "build" | "typecheck" | "lint" | "install";
+
+export type StepTrailRead = { serial: number,
+/**
+ * `since` was not usable: replace everything held.
+ */
+whole: boolean,
+/**
+ * Only hands with something new.
+ */
+hands: Array<StepTrailHand>,
+/**
+ * Hands the page drops: replaced, or ended and past 15 minutes. One also in `hands` comes anew.
+ */
+gone: Array<HandKey>, };
+
+export type StepTrailHand = {
+/**
+ * The hand's steps are complete from here. Moves back while the first reads go on, forward
+ * after a cut.
+ */
+knownSinceMs: number,
+/**
+ * Lowest `seq` still kept: the page drops every lower one.
+ */
+firstSeq: number,
+/**
+ * Oldest first. Those started or changed after `since`; all of them when the answer is whole.
+ */
+steps: Array<TrailStep>, pid: number, subagent: number | null, };
+
+/**
+ * One hand: a session's lead (no `subagent`) or a subagent by its number.
+ */
+export type HandKey = { pid: number, subagent: number | null, };
+
+export type TrailStep = {
+/**
+ * Record order in its hand, stable; an earlier stretch read later takes lower, also negative,
+ * numbers.
+ */
+seq: number, tool: PlainText, line: TrailLine, startedAtMs: number, endedAtMs: number | null, failed: boolean,
+/**
+ * At most 20; empty when it named none, or none for certain, or it failed.
+ */
+files: Array<StepFile>, };
+
+/**
+ * `StepLine` without `full`: a trail never carries a whole command.
+ */
+export type TrailLine = { words: Array<string>, description: PlainText | null, scriptLines: number | null, kind: StepKind | null, };
+
+/**
+ * A tracked file a step certainly opened.
+ */
+export type StepFile = { worktreeId: string,
+/**
+ * Relative to that worktree, in Git's `/` spelling.
+ */
+path: string, act: StepFileAct, };
+
+/**
+ * What a step did to a file it opened.
+ */
+export type StepFileAct = "read" | "change";
+
+export type FieldRead = { status: FieldStatus,
+/**
+ * Rises when a dot's index means another file; a resize that keeps `filesPerDot` keeps it.
+ */
+generation: number, files: number,
+/**
+ * 1, 2, 4 or 8.
+ */
+filesPerDot: number, folders: Array<FieldFolder>, leaves: Array<FieldLeaf>,
+/**
+ * Base64 of little-endian u16 pairs x, y in 1/16 px, by dot. 65535, 65535: a hole.
+ */
+positions: string,
+/**
+ * Worktrees whose names could not be read, passed a limit, or came past the 64 listed.
+ */
+leftOut: Array<string>, };
+
+export type FieldStatus = "read" | "failed";
+
+export type FieldFolder = {
+/**
+ * From the repository's top; empty for a pooled plate.
+ */
+path: string,
+/**
+ * What is drawn on the plate; empty for a pooled plate.
+ */
+name: string, kind: FieldFolderKind,
+/**
+ * 1: a root plate. 2: a plate inside one.
+ */
+level: number,
+/**
+ * px in the asked size.
+ */
+x: number, y: number, w: number, h: number, files: number,
+/**
+ * Its dots are `firstDot` to `firstDot + dots - 1`; a level 1 run holds its level 2 runs.
+ */
+firstDot: number, dots: number, };
+
+export type FieldFolderKind = "folder" | "other" | "loose";
+
+/**
+ * One leaf grid, for the size of a dot and a light.
+ */
+export type FieldLeaf = { firstDot: number, dots: number, pitch: number, };
+
+export type FieldLightsRead = {
+/**
+ * The field's current generation. When it is not the page's, `lights` is empty and the page
+ * asks the field again.
+ */
+generation: number, serial: number, whole: boolean,
+/**
+ * Changed since `since`, newest act first; at most 2,000 are lit in all.
+ */
+lights: Array<FieldLight>,
+/**
+ * Paths no longer lit.
+ */
+gone: Array<string>,
+/**
+ * Lit files past 2,000.
+ */
+more: number,
+/**
+ * Worktrees with over 5,000 uncommitted files, left out of the rings.
+ */
+leftOut: Array<string>, };
+
+/**
+ * One lit file. Two or more `uncommitted` draw the ring.
+ */
+export type FieldLight = { dot: number, path: string,
+/**
+ * Newest act first, one entry a hand.
+ */
+hands: Array<FieldLightHand>, uncommitted: Array<FieldUncommitted>,
+/**
+ * Not in Git yet.
+ */
+isNew: boolean,
+/**
+ * An untracked folder, drawn as one dot.
+ */
+isFolder: boolean, };
+
+export type FieldLightHand = { readAtMs: number | null, changedAtMs: number | null, pid: number, subagent: number | null, };
+
+export type FieldUncommitted = { worktreeId: string, changedAtMs: number | null, };
+
+export type FilePulseRead = {
+/**
+ * By worktree id: every drawn worktree Git lists.
+ */
+worktrees: { [key in string]: WorktreePulse }, };
+
+/**
+ * What reaches the page for one worktree.
+ */
+export type WorktreePulse = {
+/**
+ * macOS accepted the folder; otherwise the room keeps the Git read's times.
+ */
+watched: boolean,
+/**
+ * Milliseconds since the epoch.
+ */
+lastChangeAtMs: number | null,
+/**
+ * Steps of the last hour that had a change, oldest first.
+ */
+steps: Array<PulseStep>, };
+
+export type PulseStep = {
+/**
+ * When the 10 s step began, in milliseconds since the epoch.
+ */
+atMs: number, count: number, };
+
+/**
+ * What a load ask answers when it is answered at all: a sample, or that this system has no load
+ * source, which no later ask can change.
+ */
+export type LoadAnswer = LoadRead | Reading;
+
+export type LoadRead = { status: LoadStatus,
+/**
+ * By session pid, only pids the page sent: each session's own command tree.
+ */
+sessions: { [key in number]: SessionLoad }, mac: MacLoad | null,
+/**
+ * One row a server; none: not read in this sample.
+ */
+ports: Array<PortRow> | null,
+/**
+ * None: not read in this sample.
+ */
+outsidePrograms: OutsidePrograms | null, };
+
+export type LoadStatus = "read" | "failed";
+
+/**
+ * One session's own command tree, whichever folders it works in.
+ */
+export type SessionLoad = { memoryBytes: number, cpuCores: number | null,
+/**
+ * Every group with a process in the tree, heaviest by memory first.
+ */
+groups: Array<LoadGroup>,
+/**
+ * Cores of the programs its step started: absent when the page sent no
+ * step starts, `null` for a session without a step or on the first sample.
+ */
+stepCpuCores?: number | null, };
+
+export type LoadGroup = { tool: LoadTool, count: number, memoryBytes: number,
+/**
+ * Cores busy over the sample: 1.0 is one core for all of it; none on the first sample.
+ */
+cpuCores: number | null, };
+
+/**
+ * How a process is shown, by its kernel program name from a closed list.
+ */
+export type LoadTool = "agent" | "node" | "rust" | "java" | "xcode" | "python" | "git" | "other";
+
+export type MacLoad = { memoryUsedBytes: number, memoryTotalBytes: number,
+/**
+ * A level macOS reports outside its documented three reads as normal: no warning on doubt.
+ */
+pressure: MemoryPressure,
+/**
+ * None on the first sample.
+ */
+cpuCores: number | null, coreCount: number,
+/**
+ * None when this Mac reports no GPU figure.
+ */
+gpuPercent: number | null,
+/**
+ * The Mac's 1-minute load average; none when macOS refuses it, leaving the rest standing.
+ */
+loadAverage1: number | null, };
+
+/**
+ * macOS's own reading of memory pressure.
+ */
+export type MemoryPressure = "normal" | "warning" | "critical";
+
+/**
+ * One server: a process that listens, or several that run a script of one name in one folder for
+ * one holder and started together. An agent program's own ports have no row.
+ */
+export type PortRow = {
+/**
+ * Ascending, each once; never empty.
+ */
+ports: Array<number>, holder: PortHolder, tool: LoadTool,
+/**
+ * The program's name; none for one its kind tells, Node.js or Python, unless an app brought it.
+ */
+name: PlainText | null,
+/**
+ * The file name of the script it runs; none when it has none to show.
+ */
+script: PlainText | null,
+/**
+ * How many processes the row stands for; more than one is never a session's and has no Stop.
+ */
+processes: number,
+/**
+ * The name of its working folder, after the name of one above it when that tells more; empty
+ * when there is none to show.
+ */
+folder: Array<PlainText>,
+/**
+ * When the oldest of its processes started, in seconds since the epoch.
+ */
+startedAt: number | null,
+/**
+ * Its processes' own memory; none when not read of each.
+ */
+memoryBytes: number | null,
+/**
+ * None: no Stop for this one.
+ */
+stop: ServerStopOffer | null, };
+
+export type PortHolder = { "kind": "session", pid: number, } | { "kind": "outsideAgent" } | { "kind": "agent" } | { "kind": "macos" } | { "kind": "outside" };
+
+/**
+ * Names one entry of the offers Rust holds, never reused in an app run. The same process and ports
+ * keep their id from sample to sample; anything else about the process stays in Rust.
+ */
+export type ServerStopOffer = { id: number, };
+
+/**
+ * A program under an agent program the page did not send is left out.
+ */
+export type OutsidePrograms = {
+/**
+ * Largest memory first, at most 40.
+ */
+programs: Array<OutsideProgram>,
+/**
+ * Those past 40 as one sum; none when none.
+ */
+rest: ProgramSum | null, };
+
+export type OutsideProgram = { name: PlainText, count: number, cpuCores: number | null, memoryBytes: number, };
+
+export type ProgramSum = { count: number, cpuCores: number | null, memoryBytes: number, };

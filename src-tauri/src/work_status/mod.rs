@@ -22,7 +22,6 @@ mod field;
 mod file_pulse;
 mod fingerprint;
 mod git_read;
-mod known;
 mod lease;
 mod load;
 pub(crate) mod operations;

@@ -2,6 +2,8 @@ use act_door::CatalogueBuilder;
 
 use super::running::Running;
 
+#[cfg(test)]
+mod generated_types_tests;
 mod work_status_activity;
 mod work_status_activity_stamps;
 mod work_status_agent_sessions;

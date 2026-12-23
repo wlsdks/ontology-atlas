@@ -2,6 +2,7 @@ use serde::Serialize;
 
 /// Why nothing was read of a repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Unread {
     Ungranted,

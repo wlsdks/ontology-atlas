@@ -32,6 +32,7 @@ const AUTHOR_MAX_CHARS: usize = 200;
 const MEASURE_WORKERS: usize = 6;
 /// Where a worktree's head stands against the base branch (`main` in most repositories).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "WorktreeStanding"))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Standing {
     /// The main checkout, or a worktree on the base branch itself; never a merged row.
@@ -49,6 +50,7 @@ pub(crate) enum Standing {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeLock {
     state: LockState,
@@ -62,6 +64,7 @@ pub(crate) struct WorktreeLock {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeRow {
     /// Git's administrative id, or `main` for the main checkout.
@@ -73,6 +76,7 @@ pub(crate) struct WorktreeRow {
     missing: bool,
     standing: Standing,
     ahead: Option<u32>,
+    /// Seconds since the epoch.
     last_commit_at: Option<i64>,
     last_commit_author: Option<String>,
     lock: Option<WorktreeLock>,
@@ -83,13 +87,14 @@ pub(crate) struct WorktreeRow {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeProcess {
     pid: u32,
     tool: AgentTool,
     /// Seconds since the epoch.
     started_at: Option<i64>,
-    /// The terminal program it runs in, from its ancestors' kernel names; `None` when none is in
+    /// The terminal program it runs in, from its ancestors' kernel names; none when none is in
     /// the closed list (tmux, a launchd job, an unknown program).
     terminal: Option<TerminalProgram>,
 }
