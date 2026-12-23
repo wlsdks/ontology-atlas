@@ -56,6 +56,8 @@ describe('UnknownDetail', () => {
     expect(reason.compareDocumentPosition(screen.getByLabelText('Your answer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Connect a coding agent' }));
     expect(connect).toHaveBeenCalledOnce();
+    // The press that cannot record yet is not drawn beside the one that can be made.
+    expect(screen.queryByTestId('unknowns-record-answer')).toBeNull();
   });
 
   it('keeps words typed before the document was set aside, sends none, and offers no field without them', () => {

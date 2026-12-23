@@ -105,7 +105,7 @@ export function BuildFromCodeConfirmDialog({
             {t('buildFromCodeChooseAnother')}
           </Button>
         ) : (
-          <Button ref={leadRef} size="sm" data-testid="build-from-code-go" busy={waiting} busyLabel={t('buildFromCodeCreating')} onClick={() => void build.confirm()}>
+          <Button ref={leadRef} size="sm" data-testid="build-from-code-go" busy={build.stage === 'creating'} disabled={waiting} busyLabel={t('buildFromCodeCreating')} onClick={() => void build.confirm()}>
             {reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
           </Button>
         )}

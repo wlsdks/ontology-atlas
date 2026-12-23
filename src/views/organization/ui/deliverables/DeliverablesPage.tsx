@@ -23,7 +23,7 @@ import type {
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { Button, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { Button, buttonVariants, controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { StartStage, UnreadFilesNote } from '@/widgets/organization-claim';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -197,6 +197,7 @@ export function DeliverablesPage() {
   const listRead = deliverables.read !== null
     ? { state: 'read' as const }
     : deliverables.failed ? { state: 'failed' as const, reason: deliverables.failedReason } : { state: 'reading' as const };
+  const agentMissing = organizationFolder && !running && listRead.state === 'read' && !dockReady && !agentConnecting;
   const blockedReason = running
     ? t('turnRunning')
     : listRead.state !== 'read'
@@ -458,7 +459,13 @@ export function DeliverablesPage() {
           frame="page"
           title={t('deliverables.title')}
           actions={hasRows ? (
-            <WriteKindMenu blockedReason={blockedReason} onWrite={startWrite} />
+            agentMissing ? (
+              // Who writes is missing, so the press that would write becomes the way to connect it.
+              <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(buttonVariants({ size: 'sm' }), 'gap-2')}>
+                <Plug size={ICON_SIZE.sm} aria-hidden />
+                {t('start.connect')}
+              </Link>
+            ) : <WriteKindMenu blockedReason={blockedReason} onWrite={startWrite} />
           ) : null}
         />
         <div className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL)}>
@@ -500,18 +507,11 @@ export function DeliverablesPage() {
           ) : hasRows ? (
             <div className="@container/deliverables flex min-w-0 flex-col gap-4">
               {overview ? <UnreadFilesNote problems={overview.problems} /> : null}
-              {blockedReason && !running && listRead.state === 'read' ? (
-                agentConnecting ? (
-                  <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
-                    <Plug size={ICON_SIZE.sm} aria-hidden />
-                    {blockedReason}
-                  </p>
-                ) : (
-                  <Link {...AGENTS_CHAT_ADDRESS} data-testid="deliverables-agent-setup" className={cn(controlClass({ shape: 'link', size: 'md', tone: 'accent', hoverInk: 'strong' }), 'self-start gap-1.5')}>
-                    <Plug size={ICON_SIZE.sm} aria-hidden />
-                    {blockedReason}
-                  </Link>
-                )
+              {agentConnecting && !running && listRead.state === 'read' ? (
+                <p data-testid="deliverables-connecting" role="status" className="flex items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+                  <Plug size={ICON_SIZE.sm} aria-hidden />
+                  {blockedReason}
+                </p>
               ) : null}
               <div className="grid min-w-0 gap-6 @[48rem]/deliverables:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]">
                 <nav aria-label={t('deliverables.title')} className="min-w-0 @[48rem]/deliverables:sticky @[48rem]/deliverables:top-19 @[48rem]/deliverables:self-start">
