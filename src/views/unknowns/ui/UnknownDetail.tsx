@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
@@ -252,6 +252,7 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
   onAnswer: (answer: string, subject: AnswerSubject, today: string) => void;
 }) {
   const t = useTranslations('unknowns');
+  const isEnglish = useLocale() === 'en';
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today, lastOpen });
   const ready = diff.answer !== '' && blockedReason === null;
   const field = useRef<HTMLTextAreaElement>(null);
@@ -342,6 +343,10 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
               </p>
             ) : null}
           </div>
+          {/* The mark is written in English because Atlas finds the answer again by its exact words (`answer_stamp.rs`). */}
+          {isEnglish ? null : (
+            <p data-testid="unknowns-diff-means" className={cn(quiet, 'mt-2')}>{t('stampMeans', { subject, date: today })}{diff.done ? ` ${t('doneMeans', { subject, date: today })}` : null}</p>
+          )}
           <p data-testid="unknowns-diff-contradiction" className={cn(quiet, 'mt-2')}>{t('diffContradiction', { subject })}</p>
         </>
       ) : null}

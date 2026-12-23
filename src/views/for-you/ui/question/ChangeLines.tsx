@@ -40,12 +40,12 @@ export function PlannedChange({ row, answer, conditions = true }: { row: ForYouQ
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject: 'question', today, lastOpen: row.lastOpen ?? false });
   return (
     <div data-testid="for-you-planned" className="grid gap-1.5">
-      <ChangeLine sign="+" where={t('answer.body')} under={conditions || !isEnglish ? <Note>{conditions ? t('answer.language') : null}{isEnglish ? null : ` ${t('answer.stampMeans', { date: today })}`}</Note> : null}>
+      <ChangeLine sign="+" where={t('answer.body')} under={conditions || !isEnglish ? <Note>{conditions ? t('answer.language') : null}{isEnglish ? null : ` ${tAnswer('stampMeans', { subject: 'question', date: today })}`}</Note> : null}>
         <ins className={cn('whitespace-pre-wrap no-underline', diff.answer ? PRIMARY : 'text-[color:var(--color-text-quaternary)]')}>{diff.answer || tAnswer('answerEmpty')}</ins>{' '}
         <span className={STAMP}>{diff.stamp}</span>
       </ChangeLine>
       {diff.done ? (
-        <ChangeLine sign="+" where={row.line === null ? '' : t('questionLine', { line: row.line })} under={isEnglish ? null : <Note>{t('answer.doneMeans', { date: today })}</Note>}>
+        <ChangeLine sign="+" where={row.line === null ? '' : t('questionLine', { line: row.line })} under={isEnglish ? null : <Note>{tAnswer('doneMeans', { subject: 'question', date: today })}</Note>}>
           <ins className={cn('no-underline', TERTIARY)}>{diff.done}</ins>
         </ChangeLine>
       ) : null}

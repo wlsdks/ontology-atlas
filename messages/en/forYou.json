@@ -73,9 +73,7 @@
     "copy": "Copy answer",
     "copied": "Copied",
     "copyFailed": "Could not copy",
-    "preview": "What goes into the document",
-    "stampMeans": "The mark after it means “a person’s answer, {date}”.",
-    "doneMeans": "It means “no question left, answered on {date}”."
+    "preview": "What goes into the document"
   },
   "turn": {
     "connecting": "Connecting to {agent}",

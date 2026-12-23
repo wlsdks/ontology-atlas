@@ -73,9 +73,7 @@
     "copy": "답 복사",
     "copied": "복사했어요",
     "copyFailed": "복사하지 못했어요",
-    "preview": "문서에 이렇게 적혀요",
-    "stampMeans": "뒤의 영어 표시는 ‘사람의 답, {date}’라는 뜻이에요.",
-    "doneMeans": "‘남은 질문 없음, {date}에 답함’이라는 뜻이에요."
+    "preview": "문서에 이렇게 적혀요"
   },
   "turn": {
     "connecting": "{agent}에 연결하는 중",

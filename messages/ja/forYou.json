@@ -73,9 +73,7 @@
     "copy": "答えをコピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
-    "preview": "ドキュメントに書かれる内容",
-    "stampMeans": "後ろの英語の印は「人の答え、{date}」という意味です。",
-    "doneMeans": "「残っている質問なし、{date}に回答」という意味です。"
+    "preview": "ドキュメントに書かれる内容"
   },
   "turn": {
     "connecting": "{agent}に接続しています",
