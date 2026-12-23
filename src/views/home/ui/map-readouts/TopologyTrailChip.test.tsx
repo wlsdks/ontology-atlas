@@ -88,6 +88,15 @@ describe("TopologyTrailChip walked-trail chip", () => {
     expect(view).toHaveFocus();
   });
 
+  it("closes when the View segment it hangs from is pressed, so its menu never opens over the trail", () => {
+    renderChip();
+    const view = screen.getByRole("button", { name: "보기" });
+    fireEvent.click(view);
+    expect(screen.getAllByTestId("topology-trail-row")).toHaveLength(3);
+    fireEvent.mouseDown(view);
+    expect(screen.getByTestId("topology-trail-chip-trigger")).toHaveAttribute("aria-expanded", "false");
+  });
+
   describe("walked-trail lens: an open popover is the lens", () => {
     it("unmounting while open turns the lens off so the map does not stay dimmed", () => {
       const onLensChange = vi.fn();

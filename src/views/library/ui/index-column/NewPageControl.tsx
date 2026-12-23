@@ -186,7 +186,9 @@ export function NewPageControl({
             <Button
               data-testid="library-new-page-make"
               type="submit"
-              disabled={busy || creating || title.trim() === ""}
+              busy={creating}
+              busyLabel={t("wiki.newPageCreating")}
+              disabled={busy || title.trim() === ""}
             >
               {t(opens ? "wiki.newPageOpen" : "wiki.newPageCreate")}
             </Button>

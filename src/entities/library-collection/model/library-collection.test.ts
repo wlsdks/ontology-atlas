@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyLibraryCollections, parseLibraryCollections, removeLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollectionItem, type LibraryCollections } from './library-collection';
+import { emptyLibraryCollections, parseLibraryCollections, removeLibraryCollectionFolder, restoreLibraryCollectionFolder, serializeLibraryCollections, type LibraryCollectionItem, type LibraryCollections } from './library-collection';
 
 const ids = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'];
 const base = (): LibraryCollections => ({ ...emptyLibraryCollections(), folders: [
@@ -61,7 +61,32 @@ describe('library collection model', () => {
 
   it('removes only folder metadata and its descendants', () => {
     const value = addLibraryCollectionItem(base(), { id: ids[2], folderId: ids[1], order: 0, label: 'Wiki', target: { kind: 'wiki', path: 'notes/review.md' } });
-    expect(removeLibraryCollectionFolder(value, ids[0])).toEqual({ ...emptyLibraryCollections(), folders: [], items: [] });
+    expect(removeLibraryCollectionFolder(value, ids[0]).value).toEqual({ ...emptyLibraryCollections(), folders: [], items: [] });
+  });
+
+  /** Three sets with their items interleaved, as a file edited over some weeks holds them. */
+  const three = (): LibraryCollections => {
+    const items = [0, 1, 2, 0, 1, 2].map((folder, row): LibraryCollectionItem => ({
+      id: `${row}aaaaaaa-1111-4111-8111-111111111111`, folderId: ids[folder], order: row, label: `Concept ${row}`,
+      target: { kind: 'wiki', path: `notes/${row}.md` },
+    }));
+    return { ...emptyLibraryCollections(), folders: ids.map((id, order) => ({ id, name: `Set ${order}`, parentId: null, order })), items };
+  };
+
+  it.each([0, 1, 2])('puts a removed folder back where it stood, byte for byte (folder %i)', (at) => {
+    const before = serializeLibraryCollections(three());
+    const { value, removed } = removeLibraryCollectionFolder(three(), ids[at]);
+    expect(serializeLibraryCollections(value)).not.toContain(ids[at]);
+    expect(serializeLibraryCollections(restoreLibraryCollectionFolder(value, removed))).toBe(before);
+  });
+
+  it('keeps what changed after the removal, and a folder that is already back', () => {
+    const { value, removed } = removeLibraryCollectionFolder(three(), ids[1]);
+    const renamed = { ...value, folders: value.folders.map((folder) => folder.id === ids[2] ? { ...folder, name: 'Renamed since' } : folder) };
+    const back = restoreLibraryCollectionFolder(renamed, removed);
+    expect(back.folders.map((folder) => folder.name)).toEqual(['Set 0', 'Set 1', 'Renamed since']);
+    expect(back.items).toEqual(three().items);
+    expect(restoreLibraryCollectionFolder(back, removed)).toEqual(back);
   });
 
   it.each(['/absolute.md', 'C:/drive.md', 'notes//file.md', 'notes/./file.md', 'notes/../file.md', 'notes/file.md/', 'notes\\file.md', 'notes/\u0000file.md'])(

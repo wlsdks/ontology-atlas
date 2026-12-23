@@ -75,7 +75,7 @@ describe('Library conversation answers', () => {
     press(screen.getByTestId('library-open-sources'));
     press(await screen.findByTestId('library-progress-continue'));
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking'));
-    expect(screen.getByTestId('library-progress-continue')).toBeDisabled();
+    expect(screen.getByTestId('library-progress-continue')).toHaveAttribute('aria-busy', 'true');
     page.bridge.agent.answer('No page changes were needed.');
     await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
     await waitFor(() => expect(page.bridge.files.has('wiki/_log.md')).toBe(true));

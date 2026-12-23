@@ -1,7 +1,6 @@
 {
   "openTooltip": "Open saved concept sets",
   "openLabel": "Concept sets",
-  "eyebrow": "CONCEPT SETS",
   "listTitle": "Concept sets",
   "create": "Choose concepts to group",
   "createNeedsConcepts": "Add a concept to the map first. A concept set is made of concepts.",
@@ -52,8 +51,12 @@
   "applyDraft": "Apply this draft",
   "saveDraftAsNew": "Save as new concept set",
   "delete": "Delete",
-  "confirmDelete": "Delete this concept set?",
   "cancel": "Cancel",
   "saving": "Saving…",
-  "save": "Save concept set"
+  "save": "Save concept set",
+  "deleted": "Deleted “{name}”",
+  "undo": "Undo",
+  "undone": "“{name}” is back.",
+  "undoFailed": "Could not bring “{name}” back. The saved file is unchanged.",
+  "deleteError": "Could not delete it. The concept set is still there."
 }

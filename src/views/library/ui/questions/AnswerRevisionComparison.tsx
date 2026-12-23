@@ -339,7 +339,7 @@ export function AnswerRevisionComparison({ open, question, before, after, notes,
         </div> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button className="max-w-full" size="sm" variant="ghost" onClick={onClose} disabled={saving}>{t('answers.closeCompare')}</Button>
-          <Button className="max-w-full" size="sm" variant="primary" onClick={onSave} disabled={saving || problems.length > 0} data-testid="answer-revision-save">{t(saving ? 'answers.phase.saving' : 'answers.saveDraft')}</Button>
+          <Button className="max-w-full" size="sm" variant="primary" onClick={onSave} busy={saving} busyLabel={t('answers.phase.saving')} disabled={problems.length > 0} data-testid="answer-revision-save">{t('answers.saveDraft')}</Button>
         </div>
       </footer>
     </Dialog>

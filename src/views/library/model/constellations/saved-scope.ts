@@ -1,4 +1,5 @@
 import type { VaultDoc } from '@/entities/docs-vault';
+import type { ConstellationCandidate } from '@/features/saved-constellations';
 import {
   resolveCollectionMembers,
   type LibraryCollectionItem,
@@ -20,7 +21,7 @@ export function memberRows(items: readonly LibraryCollectionItem[], documents: r
 }
 
 /** Domains first, then capabilities, then elements: the order the map nests them in. */
-export const PICKABLE_KINDS: readonly string[] = ['domain', 'capability', 'element'];
+const STARTING_KINDS: readonly ConstellationCandidate['kind'][] = ['domain', 'capability', 'element'];
 
 export function documentKind(document: { frontmatter: Record<string, unknown> }): string {
   const value = document.frontmatter.kind;
@@ -28,9 +29,10 @@ export function documentKind(document: { frontmatter: Record<string, unknown> })
 }
 
 /**
- * Where a folder with no saved scope starts one. With no concept to pick the map sends the person
- * straight back here, so the first concepts are written before it is offered.
+ * The first concepts a folder without a saved set offers to start one from. None means there is
+ * nothing to pick, a folder of projects alone included, so the first concepts are written before a
+ * set is offered.
  */
-export function firstScopeDoor(documents: readonly { frontmatter: Record<string, unknown> }[]): 'map' | 'add-concepts' {
-  return documents.some((document) => PICKABLE_KINDS.includes(documentKind(document))) ? 'map' : 'add-concepts';
+export function startingConcepts(candidates: readonly ConstellationCandidate[], rows: number): ConstellationCandidate[] {
+  return STARTING_KINDS.flatMap((kind) => candidates.filter((candidate) => candidate.kind === kind)).slice(0, rows);
 }

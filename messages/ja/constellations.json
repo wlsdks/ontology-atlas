@@ -1,7 +1,6 @@
 {
   "openTooltip": "保存した概念セットを開く",
   "openLabel": "概念セット",
-  "eyebrow": "概念セット",
   "listTitle": "概念セット",
   "create": "概念を選んでまとめる",
   "createNeedsConcepts": "先にマップへ概念を追加してください。概念セットは概念でできています。",
@@ -52,8 +51,12 @@
   "applyDraft": "この下書きを適用",
   "saveDraftAsNew": "新しい概念セットとして保存",
   "delete": "削除",
-  "confirmDelete": "この概念セットを削除しますか。",
   "cancel": "キャンセル",
   "saving": "保存しています…",
-  "save": "概念セットを保存"
+  "save": "概念セットを保存",
+  "deleted": "「{name}」を削除しました",
+  "undo": "元に戻す",
+  "undone": "「{name}」を元に戻しました。",
+  "undoFailed": "「{name}」を元に戻せませんでした。保存したファイルは変わっていません。",
+  "deleteError": "削除できませんでした。概念セットはそのまま残っています。"
 }

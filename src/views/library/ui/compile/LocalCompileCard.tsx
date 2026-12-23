@@ -104,12 +104,11 @@ export function LocalCompileCard({
           <Button
             variant="primary"
             data-testid="library-local-compile-allow"
-            disabled={session.status === "applying"}
+            busy={session.status === "applying"}
+            busyLabel={t("localCompile.applying")}
             onClick={() => void session.allow()}
           >
-            {session.status === "applying"
-              ? t("localCompile.applying")
-              : t("localCompile.allowCount", { count: card.writableCount })}
+            {t("localCompile.allowCount", { count: card.writableCount })}
           </Button>
         ) : null}
       </div>

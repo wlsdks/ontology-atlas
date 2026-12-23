@@ -139,7 +139,7 @@ pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
     }
     Ok(format!("sha256:{}", lower_hex(&hash.finalize())))
 }
-fn collect_markdown(
+pub(super) fn collect_markdown(
     root: &Path,
     dir: &Path,
     depth: usize,

@@ -12,9 +12,11 @@ import { ArrowRight, Check, ChevronDown, Copy, FileSearch, RefreshCw } from 'luc
 import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { grayAreaCandidatePage, formatRecordedPath, type GrayAreaCandidate } from '../model/candidates';
+import { checkFailure } from '../model/check-failure';
 import { buildGrayAreaInvestigation } from '../model/investigation';
 import { useInvestigationHistory } from '../model/investigation/use-investigation-history';
 import { InvestigationResult } from './investigation/InvestigationResult';
+import { LeftOutDocuments } from './LeftOutDocuments';
 import styles from './GrayAreaInspector.module.css';
 import { useInspectorClearance } from './use-inspector-clearance';
 
@@ -26,7 +28,8 @@ interface Props {
   selection: GrayAreaSelection;
   onClose: () => void;
   onFocus: (candidate: GrayAreaCandidate) => void;
-  onPrepare: (packet: string, candidate: GrayAreaCandidate, snapshot?:GrayAreaSnapshot, sourceRoot?:string) => void;
+  /** Absent while nobody in the chat could answer: a draft put there would have no field to stand in. */
+  onPrepare?: (packet: string, candidate: GrayAreaCandidate, snapshot?:GrayAreaSnapshot, sourceRoot?:string) => void;
   onNarrowScope?:()=>void;
   onPrepareImprovement?:(request:string,candidate:GrayAreaCandidate,snapshot:GrayAreaSnapshot,sourceRoot:string)=>void;
   onAnalyze?: (packet:string,candidate:GrayAreaCandidate,snapshot:GrayAreaSnapshot,sourceRoot:string)=>void;
@@ -45,7 +48,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
   const [sourceSelection,setSourceSelection] = useState<{key:string;busy:boolean;error:'sourceSelectionFailed'|'sourceSelectionMismatch'|null}|null>(null);
   const sourcePickerRef = useRef<HTMLButtonElement>(null);
   const [scanKey,setScanKey] = useState<string|null>(null);
-  const [result, setResult] = useState<{ key: string; snapshot: GrayAreaSnapshot | null; error: string | null } | null>(null);
+  const [result, setResult] = useState<{ key: string; snapshot: GrayAreaSnapshot | null; error: unknown } | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const mountResults = useCallback((node:HTMLDivElement|null)=>{
@@ -56,6 +59,21 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
   const sequence = useRef(0);
   const escapeFirstRef = useRef<(()=>boolean)|null>(null);
   const requestKey = JSON.stringify([vaultPath,selection.key,attempt]);
+  /** The code folder the person last let this panel check, and whether the next preview may go straight on to it. */
+  const approved = useRef<{sourcePath:string;again:boolean}|null>(null);
+  const check = useCallback(async (key:string,scope:GrayAreaScopePreview) => {
+    if(!vaultPath)return;
+    const ticket=sequence.current;
+    approved.current={sourcePath:scope.sourcePath,again:false};
+    setScanKey(key);
+    try{const snapshot=await readGrayAreaEvidence(vaultPath,selection.projectSlug,selection.uids,scope.bindingDigest);if(ticket===sequence.current)setResult({key,snapshot,error:null});}
+    catch(error){if(ticket===sequence.current)setResult({key,snapshot:null,error});}
+  },[vaultPath,selection]);
+  /** Checks once more; a folder the person has not agreed to yet is shown first. */
+  const checkAgain = () => {
+    if(approved.current)approved.current.again=true;
+    setAttempt(n=>n+1);
+  };
   useEffect(() => {
     if (!open) return;
     sequence.current+=1;
@@ -67,6 +85,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
         if (!cancelled) {
           setSourceSelection(null);
           setPreview({key:requestKey,value,error:null});
+          if (value&&approved.current?.again&&approved.current.sourcePath===value.sourcePath) void check(requestKey,value);
         }
       } catch (error) {
         if (!cancelled) {
@@ -77,12 +96,13 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
     };
     void read();
     return () => { cancelled = true; sequence.current+=1; };
-  }, [open, requestKey, vaultPath, selection]);
+  }, [open, requestKey, vaultPath, selection, check]);
   useEscapeLayer({ open, onEscape: () => { if (!escapeFirstRef.current?.()) onClose(); } });
   const current = result?.key === requestKey ? result : null;
   const proposal = preview?.key===requestKey?preview:null;
   const sourceAccess = grayAreaSourceAccessRequired(proposal?.error);
-  const scopeUnavailable=['scope_limit','scope_invalid'].some(code=>String(current?.error??proposal?.error).includes(code));
+  const error = current?.error??proposal?.error;
+  const { failure, leftOut } = checkFailure(error);
   const sourceSelectionState = sourceSelection?.key===requestKey?sourceSelection:null;
   useEffect(()=>{
     if(sourceSelectionState&&!sourceSelectionState.busy)sourcePickerRef.current?.focus();
@@ -109,20 +129,13 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
       }
     }
   };
-  const start = async()=>{
-    if(!vaultPath||!proposal?.value)return;
-    const ticket=sequence.current;
-    setScanKey(requestKey);
-    try{const snapshot=await readGrayAreaEvidence(vaultPath,selection.projectSlug,selection.uids,proposal.value.bindingDigest);if(ticket===sequence.current)setResult({key:requestKey,snapshot,error:null});}
-    catch(error){if(ticket===sequence.current)setResult({key:requestKey,snapshot:null,error:String(error)});}
-  };
   return <Surface ref={panelRef} open={open} onExited={onExited} as="aside" role="region" aria-labelledby="gray-area-title" origin="top right"
     data-testid="gray-area-inspector" data-topology-camera-obstacle="side-panel"
     className={`${styles.inspector} topology-ui-scale pointer-events-auto fixed bottom-[var(--map-panel-bottom-reserve)] z-40 flex max-h-[var(--map-inspector-max-height)] flex-col overflow-hidden rounded-panel border border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] shadow-[var(--shadow-elevation-dock-side)] inset-x-auto right-[var(--topology-node-popover-right-inset)] top-[var(--topology-node-popover-top)] w-[var(--map-panel-width)]`}>
     <header className="flex shrink-0 items-start gap-3 border-b border-[color:var(--color-divider)] p-[var(--card-pad)]">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><p className="text-caption text-[color:var(--color-text-secondary)]">{t('eyebrow')}</p><p className="break-words text-body text-[color:var(--color-text-secondary)]">{selection.label}</p></div>
-        <h2 id="gray-area-title" className="mt-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
+        <h2 id="gray-area-title" className="mt-1 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('entry')}</h2>
       </div>
       <CloseButton ref={closeRef} label={t('close')} onClick={onClose} />
     </header>
@@ -133,18 +146,22 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
         <p className="break-words text-[color:var(--color-text-secondary)]">{t('sourceAccessHint',{path:sourceAccess.sourcePath})}</p>
         {sourceSelectionState?.error ? <p role="status">{t(sourceSelectionState.error)}</p>:null}
         <Button ref={sourcePickerRef} className="max-w-full" busy={sourceSelectionState?.busy} onClick={()=>void selectSource()}><span className="min-w-0 whitespace-normal">{t('selectSourceFolder')}</span></Button>
-      </div> : proposal?.value && scanKey!==requestKey ? <div className="space-y-4" data-testid="gray-area-scope-preview" ref={mountResults} tabIndex={-1}><p className="text-body">{t('preview')}</p><p className="break-all rounded-card border border-[color:var(--color-divider)] p-3 font-mono text-caption">{proposal.value.sourcePath}</p><p className="text-caption text-[color:var(--color-text-secondary)]">{t('previewLimit',{limit:proposal.value.maxFiles})}</p><Button className="max-w-full" onClick={()=>void start()}><span className="min-w-0 whitespace-normal">{t('inspectFolder')}</span></Button></div> : !current && (!proposal || scanKey===requestKey) ? <div role="status" className="space-y-3 text-body text-[color:var(--color-text-secondary)]"><FileSearch size={ICON_SIZE.lg}/><p>{t('reading')}</p><p className="text-caption">{t('localOnly')}</p></div> : current?.snapshot && vaultPath ?
-        <Findings onReady={mountResults} enabled={open} escapeFirstRef={escapeFirstRef} key={current.snapshot.snapshotId} snapshot={current.snapshot} sourceRoot={proposal?.value?.sourcePath} vaultPath={vaultPath} vaultHandle={vaultHandle} onFocus={onFocus} onPrepare={onPrepare} onPrepareImprovement={onPrepareImprovement} onAnalyze={onAnalyze} runtimeLabel={runtimeLabel} canAnalyze={canAnalyze} busyConversation={busyConversation} projectUid={selection.projectUid} onRefresh={() => setAttempt(n=>n+1)}/> :
-        <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid={current?.error||proposal?.error ? 'gray-area-unavailable' : 'gray-area-local-folder-required'}>
-          <p>{scopeUnavailable?t('continuation.narrowScope'):current?.error||proposal?.error ? String(current?.error??proposal?.error).includes('unsupported_platform')?t('platformLimit'):t('unavailable') : t('localFolderRequired')}</p>
-          {!scopeUnavailable?<p className="text-caption">{current?.error||proposal?.error ? t('connectHint') : t('stillWorks')}</p>:null}
-          {scopeUnavailable?<Button variant="outline" onClick={()=>onNarrowScope?onNarrowScope():onClose()}>{t('continuation.chooseScopeAction')}</Button>:current?.error||proposal?.error ? <Button variant="outline" onClick={()=>setAttempt(n=>n+1)}><RefreshCw size={14}/>{t('retry')}</Button> : null}
+      </div> : proposal?.value && scanKey!==requestKey ? <div className="space-y-4" data-testid="gray-area-scope-preview" ref={mountResults} tabIndex={-1}><p className="text-body">{t('preview')}</p><p className="break-all rounded-card border border-[color:var(--color-divider)] p-3 font-mono text-caption">{proposal.value.sourcePath}</p><p className="text-caption text-[color:var(--color-text-secondary)]">{t('previewLimit',{limit:proposal.value.maxFiles})}</p><Button className="max-w-full" onClick={()=>void check(requestKey,proposal.value!)}><span className="min-w-0 whitespace-normal">{t('inspectFolder')}</span></Button></div> : !current && (!proposal || scanKey===requestKey) ? <div role="status" className="space-y-3 text-body text-[color:var(--color-text-secondary)]"><FileSearch size={ICON_SIZE.lg}/><p>{t('reading')}</p><p className="text-caption">{t('localOnly')}</p></div> : current?.snapshot && vaultPath ?
+        <Findings onReady={mountResults} enabled={open} escapeFirstRef={escapeFirstRef} key={current.snapshot.snapshotId} snapshot={current.snapshot} sourceRoot={proposal?.value?.sourcePath} vaultPath={vaultPath} vaultHandle={vaultHandle} onFocus={onFocus} onPrepare={onPrepare} onPrepareImprovement={onPrepareImprovement} onAnalyze={onAnalyze} runtimeLabel={runtimeLabel} canAnalyze={canAnalyze} busyConversation={busyConversation} projectUid={selection.projectUid} onRefresh={checkAgain}/> :
+        !error ? <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid="gray-area-local-folder-required">
+          <p>{t('localFolderRequired')}</p>
+          <p className="text-caption">{t('stillWorks')}</p>
+        </div> : <div className="space-y-3 text-body text-[color:var(--color-text-secondary)]" data-testid="gray-area-unavailable" data-failure={failure}>
+          {failure==='documents'?null:<p>{failure==='scope'?t('continuation.narrowScope'):t(`failure.${failure}`)}</p>}
+          {leftOut.length>0?<LeftOutDocuments documents={leftOut} sentence={t(failure==='documents'?'leftOut.blocked':'leftOut.title')}/>:null}
+          {failure==='code'||failure==='changed'?<p className="text-caption">{t(`failure.${failure}Hint`)}</p>:null}
+          {failure==='scope'?<Button variant="outline" onClick={()=>onNarrowScope?onNarrowScope():onClose()}>{t('continuation.chooseScopeAction')}</Button>:failure==='platform'?null:<Button variant="outline" onClick={checkAgain}><RefreshCw size={14}/>{t('retry')}</Button>}
         </div>}
     </div>
   </Surface>;
 }
 
-function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,onPrepareImprovement,onAnalyze,runtimeLabel,canAnalyze,busyConversation,projectUid,onRefresh,escapeFirstRef,enabled,onReady }: { snapshot:GrayAreaSnapshot;sourceRoot?:string; vaultPath:string;vaultHandle?:FileSystemDirectoryHandle|null; onFocus:Props['onFocus']; onPrepare:Props['onPrepare'];onPrepareImprovement?:Props['onPrepareImprovement']; onAnalyze?:Props['onAnalyze']; runtimeLabel?:string;canAnalyze?:boolean;busyConversation?:boolean;projectUid?:string; onRefresh:()=>void; escapeFirstRef:MutableRefObject<(()=>boolean)|null>;enabled:boolean;onReady:(node:HTMLDivElement|null)=>void }) {
+function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,onPrepareImprovement,onAnalyze,runtimeLabel,canAnalyze,busyConversation,projectUid,onRefresh,escapeFirstRef,enabled,onReady }: { snapshot:GrayAreaSnapshot;sourceRoot?:string; vaultPath:string;vaultHandle?:FileSystemDirectoryHandle|null; onFocus:Props['onFocus']; onPrepare?:Props['onPrepare'];onPrepareImprovement?:Props['onPrepareImprovement']; onAnalyze?:Props['onAnalyze']; runtimeLabel?:string;canAnalyze?:boolean;busyConversation?:boolean;projectUid?:string; onRefresh:()=>void; escapeFirstRef:MutableRefObject<(()=>boolean)|null>;enabled:boolean;onReady:(node:HTMLDivElement|null)=>void }) {
   const t = useTranslations('grayArea');
   const tConnect = useTranslations('agentConnect');
   const history=useInvestigationHistory(vaultHandle);
@@ -176,8 +193,9 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
     finally {actionBusy.current=false;if(live.current)setBusy(false);}
   };
   const label = (slug:string|null) => snapshot.nodes.find(n=>n.slug===slug)?.title ?? slug ?? '';
-  return <div ref={onReady} tabIndex={-1} role="group" aria-label={t('title')} className="space-y-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]">
+  return <div ref={onReady} tabIndex={-1} role="group" aria-label={t('entry')} className="space-y-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]">
     <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('boundary')}</p>
+    {snapshot.leftOut?.length?<LeftOutDocuments documents={snapshot.leftOut} sentence={t('leftOut.title')}/>:null}
     {sourceRoot?<p className="break-all font-mono text-caption text-[color:var(--color-text-secondary)]">{sourceRoot}</p>:null}
     {stale ? <div ref={onReady} tabIndex={-1} role="status" className="space-y-3 rounded-card border border-[color:var(--color-divider)] p-[var(--card-pad)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-accent)]"><p className="text-body">{t('stale')}</p><Button onClick={onRefresh} variant="outline">{t('refresh')}</Button></div> : null}
     {visible.length===0 ? <div role="status" className="space-y-2 py-4"><h3 className="text-body font-[var(--font-weight-strong)]">{dismissed.size ? t('foldedAll') : t('empty')}</h3><p className="text-caption text-[color:var(--color-text-secondary)]">{t('emptyLimit')}</p></div> : null}
@@ -215,8 +233,8 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
             <p className="text-caption text-[color:var(--color-text-secondary)]">{t('continuation.packetLimits')}</p>
           </div>
           <div className="space-y-2"><RowButton size="md" tone="accent" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onFocus(candidate))}><span className="min-w-0 flex-1 break-words">{t(candidate.kind==='missing-link'?'compareConcepts':'showPath')}</span><ArrowRight size={14} className="shrink-0"/></RowButton><div className="flex flex-wrap items-center gap-2"><Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(async()=>{const copied=await copyText(buildGrayAreaInvestigation(snapshot,candidate));setNotice(t(copied?'copied':'copyFailed'));})}><Copy size={14} className="shrink-0"/><span className="min-w-0 whitespace-normal break-words">{t('copy')}</span></Chip>
-          <Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onPrepare(buildGrayAreaInvestigation(snapshot,candidate),candidate,snapshot,sourceRoot))}><span className="min-w-0 whitespace-normal break-words">{t('prepare')}</span></Chip></div></div>
-          <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('draftOnly')}</p>
+          {onPrepare?<Chip size="sm" className="min-w-0 max-w-full" tone="secondary" hoverSurface="lift" disabled={stale||busy} onClick={()=>void guarded(()=>onPrepare(buildGrayAreaInvestigation(snapshot,candidate),candidate,snapshot,sourceRoot))}><span className="min-w-0 whitespace-normal break-words">{t('prepare')}</span></Chip>:null}</div></div>
+          {onPrepare?<p className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('draftOnly')}</p>:null}
           <div className="border-t border-[color:var(--color-divider)] pt-2"><button type="button" className={controlClass({shape:'link',size:'sm',tone:'secondary',hoverInk:'strong'})} onClick={()=>{const next=new Set([...dismissed,candidate.id]);setDismissed(next);setExpanded(grayAreaCandidatePage(snapshot,next).candidates[0]?.id??null);setWitness(null);}}>{t('dismiss')}</button></div>
         </Surface>
       </article>;
@@ -237,7 +255,7 @@ function Findings({ snapshot,sourceRoot,vaultPath,vaultHandle,onFocus,onPrepare,
           </ul>
         </div> : <p>{t('sourceFoldersUnknown')}</p>}
         {snapshot.coverage.importsLimited||snapshot.coverage.readsLimited ? <p>{t('limited')}</p>:null}
-        <p>{t('scopeBoundary')}</p><p>{t('coverageUnknown')}</p><p>{t('sessionOnly')}</p><p>{t('prepareBoundary')}</p>
+        <p>{t('scopeBoundary')}</p><p>{t('coverageUnknown')}</p><p>{t('sessionOnly')}</p>{onPrepare?<p>{t('prepareBoundary')}</p>:null}
       </Surface>
     </footer>
   </div>;

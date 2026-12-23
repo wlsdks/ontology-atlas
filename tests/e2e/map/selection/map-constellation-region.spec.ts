@@ -30,6 +30,12 @@ test("The concept sets row in the View menu opens a named region, not a dialog",
   // It never claims to be a dialog, because nothing about it is modal.
   expect(await page.getByRole("dialog").count(), "claims to be a dialog although it is not modal").toBe(0);
 
+  // The View menu hangs from the same segment: opening it takes the list away, never under it.
+  await view.click();
+  await expect(region).toHaveCount(0);
+  await page.getByTestId("saved-constellations-open").click();
+  await expect(region).toBeVisible();
+
   // Focus returns to the View segment it hangs from, and Escape closes.
   await expect(view).toBeFocused();
   await page.keyboard.press("Escape");

@@ -6,19 +6,17 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import styles from './constellations-starting-point.module.css';
 
-/**
- * A preview, not a picker: rows carry the kind glyph, never a radio-shaped mark, because nothing
- * here selects. The list says how many it did not show and ends with the map as the one real door.
- */
-export function ConstellationsStartingPoint({ title, description, action, sourceLabel, sourceCount, concepts, noConcepts, more, stepsLabel, steps }: {
+const ROW_CLASS = cn(controlClass({ shape: 'row', size: 'sm', tone: 'secondary', hoverSurface: 'lift' }), styles.row);
+
+/** Each row starts a set with its concept already chosen; the last one opens the same editor with none. */
+export function ConstellationsStartingPoint({ title, description, action, sourceLabel, concepts, noConcepts, more, stepsLabel, steps }: {
   title: string;
   description: string;
   action: ReactNode;
   sourceLabel: string;
-  sourceCount: number;
-  concepts: readonly { id: string; name: string; kind: string; kindLabel: string }[];
+  concepts: readonly { id: string; name: string; kind: string; kindLabel: string; onChoose: () => void }[];
   noConcepts: string;
-  /** The row that closes a truncated list: what was left out, and the map that shows it all. */
+  /** The row that closes a list with more concepts than it shows. */
   more: { label: string; onOpen: () => void } | null;
   stepsLabel: string;
   steps: readonly { id: string; name: string; body: string }[];
@@ -32,14 +30,15 @@ export function ConstellationsStartingPoint({ title, description, action, source
         <div className={styles.action}>{action}</div>
       </div>
       <div className={styles.source} aria-label={sourceLabel} role="group">
-        <div className={styles.sourceHead}><span>{sourceLabel}</span><strong className="font-[var(--font-weight-emphasis)]">{sourceCount}</strong></div>
+        <p className={styles.sourceHead}>{sourceLabel}</p>
         {concepts.length > 0 ? <ul className={styles.concepts} data-testid="library-collections-starting-concepts">{concepts.map(concept => <li key={concept.id}>
-          <span className={styles.mark}><OntologyMapKindGlyph kind={concept.kind} size={12} /></span>
-          <span className={styles.name}>{concept.name}</span>
-          <span className={styles.kind}>{concept.kindLabel}</span>
+          <button type="button" onClick={concept.onChoose} className={ROW_CLASS}>
+            <span className={styles.mark}><OntologyMapKindGlyph kind={concept.kind} size={12} /></span>
+            <span className={styles.name}>{concept.name}</span>
+            <span className={styles.kind}>{concept.kindLabel}</span>
+          </button>
         </li>)}</ul> : <p className={styles.noConcepts}>{noConcepts}</p>}
-        {more ? <button type="button" data-testid="library-collections-starting-more" onClick={more.onOpen}
-          className={cn(controlClass({ shape: 'row', size: 'sm', tone: 'secondary', hoverSurface: 'lift' }), styles.more)}>
+        {more ? <button type="button" data-testid="library-collections-starting-more" onClick={more.onOpen} className={ROW_CLASS}>
           <span className={styles.mark}><Orbit size={ICON_SIZE.sm} aria-hidden /></span>
           <span>{more.label}</span>
         </button> : null}
