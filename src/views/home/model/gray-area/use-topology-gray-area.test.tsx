@@ -75,6 +75,9 @@ it('offers no check until a concept or a concept set is chosen', () => {
   expect(hook.result.current.inspector).toBeNull();
 });
 
+const evidence = vi.hoisted(() => ({ check: vi.fn(async () => true) }));
+vi.mock('@/shared/lib/project-source/tauri-gray-area', () => ({ checkGrayAreaEvidence: evidence.check }));
+
 const one = { ...rest, docs, selectedSlug: 'capabilities/a', memberSlugs: null, routeState: parseHomeRouteState({}) };
 
 it('puts an improvement in the conversation as it stands, and keeps the panel open', () => {
@@ -86,4 +89,30 @@ it('puts an improvement in the conversation as it stands, and keeps the panel op
   act(() => inspector.props.onPrepareImprovement('Prepare the reviewable change.', { slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, snapshot, '/fixture/source'));
   expect(prepare).toHaveBeenCalledExactlyOnceWith('Prepare the reviewable change.', 'draftContext', { snapshot, projectUid: 'project', sourceRoot: '/fixture/source' });
   expect(hook.result.current.open).toBe(true);
+});
+
+type Asking = ReactElement<{ onAnalyze: (text: string, candidate: GrayAreaCandidate, snapshot: unknown, sourceRoot: string) => void; onClose: () => void; onStillRight: (slug: string, name: string) => void }>;
+it('holds a sent question to its folder and its evidence, not to the panel', async () => {
+  const onAnalyze = vi.fn();
+  const hook = renderHook((props: Partial<typeof one>) => useTopologyGrayArea({ ...one, ...props, runtime: { id: 'claude-acp', label: 'Claude' }, onAnalyze }), { initialProps: {} });
+  act(() => hook.result.current.action?.onOpen());
+  const inspector = () => (hook.result.current.inspector as Asking).props;
+  act(() => inspector().onAnalyze('text', { kind: 'changed-source', slug: 'capabilities/a', relatedSlug: null } as GrayAreaCandidate, {}, '/src'));
+  const { guard } = onAnalyze.mock.calls[0]![0];
+  act(() => inspector().onClose());
+  hook.rerender({ selectedSlug: 'capabilities/b' });
+  expect(await guard.revalidate()).toBe(true);
+  evidence.check.mockResolvedValueOnce(false);
+  expect(await guard.revalidate()).toBe(false);
+  hook.rerender({ vaultPath: '/fixture/another' });
+  expect(await guard.revalidate()).toBe(false);
+});
+
+it('marks no document once another folder is open', () => {
+  const hook = renderHook((props: Partial<typeof one>) => useTopologyGrayArea({ ...one, ...props }), { initialProps: {} });
+  act(() => hook.result.current.action?.onOpen());
+  const { onStillRight } = (hook.result.current.inspector as Asking).props;
+  hook.rerender({ vaultPath: '/fixture/another' });
+  act(() => onStillRight('capabilities/a', 'a'));
+  expect(review.confirm).not.toHaveBeenCalled();
 });

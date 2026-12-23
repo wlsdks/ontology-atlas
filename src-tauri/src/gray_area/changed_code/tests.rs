@@ -111,6 +111,89 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
     );
 }
 
+/// The branch was made before the document and is newer than what the document was written beside, so
+/// by date alone the comparison would start on the branch and call the main line's own code new.
+#[test]
+fn a_branch_merged_after_the_document_is_no_place_to_compare_from() {
+    let root = TestFolder::new("side");
+    let (vault, code) = (repo(&root, "vault"), repo(&root, "code"));
+    let on =
+        |at: &str, text: &str, subject: &str| commit(&code, at, "src/coupon.ts", text, subject);
+    let rounded = COUPON.replace("trim()", "trim().normalize()");
+    on("2026-11-08T00:00:00+09:00", COUPON, "feat: redeem");
+    git(&code, "2026-11-08T00:00:00+09:00", &["branch", "side"]);
+    on("2026-11-10T00:00:00+09:00", &rounded, "feat: normalize");
+    git(
+        &code,
+        "2026-11-11T00:00:00+09:00",
+        &["checkout", "-q", "side"],
+    );
+    let at = "2026-11-12T00:00:00+09:00";
+    commit(&code, at, "src/other.ts", "export {};\n", "feat: other");
+    commit(
+        &vault,
+        "2026-11-13T00:00:00+09:00",
+        "coupon.md",
+        DOCUMENT,
+        "docs: coupon",
+    );
+    git(
+        &code,
+        "2026-11-14T00:00:00+09:00",
+        &["checkout", "-q", "main"],
+    );
+    let merge = ["merge", "-q", "--no-ff", "-m", "merge: side", "side"];
+    git(&code, "2026-11-14T00:00:00+09:00", &merge);
+    let lower = rounded.replace("normalize()", "normalize().toLowerCase()");
+    on("2026-12-22T00:00:00+09:00", &lower, "feat: lower case");
+
+    crate::git::test_support::connect(&vault, &[("shop", &code)]);
+    let at = vault.to_str().unwrap();
+    let rows = read_drift(at, &code, &[document(&vault)]);
+    let change = read_change(at, &code, &rows[0]).unwrap();
+    assert_eq!(
+        change["parts"][0]["lines"],
+        json!([
+            {"added":false,"text":"  return input.trim().normalize();"},
+            {"added":true,"text":"  return input.trim().normalize().toLowerCase();"},
+        ])
+    );
+}
+
+/// The panel shows and sends the code as it stands where a change has no lines, so it must be told
+/// when the file itself has to stay unread.
+#[test]
+fn a_change_with_a_secret_in_it_is_withheld_and_one_without_lines_is_none() {
+    let root = TestFolder::new("withheld");
+    let (vault, code) = (repo(&root, "vault"), repo(&root, "code"));
+    let on = |at: &str, file: &str, text: &str| commit(&code, at, file, text, "feat: change");
+    on(
+        "2026-11-09T00:00:00+09:00",
+        ".env",
+        "TOKEN=never-shown-abcdef\n",
+    );
+    on("2026-11-10T00:00:00+09:00", "src/coupon.ts", COUPON);
+    commit(
+        &vault,
+        "2026-11-13T00:00:00+09:00",
+        "coupon.md",
+        DOCUMENT,
+        "docs: coupon",
+    );
+    crate::git::test_support::connect(&vault, &[("shop", &code)]);
+    let at = vault.to_str().unwrap();
+    let change = || {
+        let rows = read_drift(at, &code, &[document(&vault)]);
+        read_change(at, &code, &rows[0])
+    };
+    let spaced = COUPON.replace("  return", "      return");
+    on("2026-12-21T00:00:00+09:00", "src/coupon.ts", &spaced);
+    assert_eq!(change(), None);
+    let pasted = format!("{COUPON}// TOKEN=never-shown-abcdef\n");
+    on("2026-12-22T00:00:00+09:00", "src/coupon.ts", &pasted);
+    assert_eq!(change(), Some(json!({"withheld":true})));
+}
+
 /// One repository holds both, so the diff starts from the document's own commit.
 #[test]
 fn a_document_beside_its_code_is_compared_from_its_own_commit() {

@@ -819,10 +819,25 @@ within the 500-node/edge cap; dependency traversal is O(V + E), a two-hop BFS. T
 the bottom navigation's rem breakpoint for map-sheet clearance, including enlarged
 browser text; global map tokens use pixel breakpoints.
 
-`features/gray-area` owns candidate interpretation and session folding; Home owns
-selection and the existing map path/conversation actions. An investigation action
-prepares an editable draft and does not enforce a new ACP execution mode; it is offered
-only while a coding agent, a key or a local model could answer in the chat.
+The check also asks Git, in `src-tauri/src/gray_area/changed_code.rs`. With the
+evidence it reads the last commit of each document and of the code file it names, and
+the subject of that commit; a document whose code is newer is a finding. The changed
+lines are read by a command of their own when a finding opens (`read_gray_area_change`),
+from the document's commit or, when the code is another repository, from what its branch
+held at the document's time. They pass the guard of the scheduled recheck
+(`git_recheck_diffs`): the reader follows the file back through the commits to any
+secret-named file its text came from, and searches the diff for the secret files' own
+lines. The answer is lines, none, or `withheld`; of a withheld file the panel shows and
+sends nothing.
+
+`features/gray-area` owns candidate interpretation and the panel; Home owns selection,
+the map path and the conversation. **Send** in the panel sends the exact text on screen
+once to the guarded agent, after the evidence was checked again. Home keeps that question
+by folder, outside the map (`views/home/model/gray-area/asked-questions.ts`), and seats its
+conversation under a key of its own, so it runs while the chat is closed or the person is
+on another screen. No new ACP execution mode is enforced: the text asks for an answer
+without edits, and the ordinary permissions hold. A draft for the chat is offered only
+while a coding agent, a key or a local model could answer there.
 
 Every bridge follows one convention: `getInvoke()` returns `null` when
 `isTauri()` is false. Only a test browser without the faked app runtime

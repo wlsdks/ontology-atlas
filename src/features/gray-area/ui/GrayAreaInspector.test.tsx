@@ -4,10 +4,11 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AnalysisRun } from '@/entities/analysis-record';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import en from '../../../../messages/en/grayArea.json';
 import ko from '../../../../messages/ko/grayArea.json';
 import { buildGrayAreaCandidates } from '../model/candidates';
-import { forgetGrayArea } from '../model/check/forget';
+import { checkMemoryKey, forgetGrayArea } from '../model/check/forget';
 import { buildGrayAreaInvestigation } from '../model/investigation';
 import { parseInvestigationPacket } from '../model/investigation-record';
 import { GrayAreaInspector, type GrayAreaInspectorProps } from './GrayAreaInspector';
@@ -165,7 +166,7 @@ it('Escape goes from a page to the list, then closes', async () => {
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledOnce();
 });
-it('shows the code as it was read when its changed lines are withheld', async () => {
+it('shows the code as it was read when its change has no lines to show', async () => {
   native({
     read_gray_area_change: () => null,
     read_gray_area_evidence: () => ({ ...snapshot, witnesses: [{ path: 'src/a.ts', status: 'read', text: 'lower();', actualRange: { startLine: 3, endLine: 9 } }] }),
@@ -241,7 +242,7 @@ it('sends nothing before the press on Send, then exactly the text it shows, once
   const onAnalyze = vi.fn();
   await openedPage({ onAnalyze });
   press('Ask Claude');
-  expect(screen.getByText(en.askNote.replaceAll('{agent}', 'Claude'))).toBeVisible();
+  expect(screen.getByText(/^Sends this document, the related documents, the changed lines and the code that was read to Claude\./)).toBeVisible();
   press(en.seePrompt);
   const shown = screen.getByTestId('gray-area-exact-request').textContent!;
   expect(shown).toContain('+   lower();');
@@ -399,4 +400,94 @@ it('offers no second question while the agent works on another finding', async (
   press('Ask Claude');
   expect(screen.getByText(en.continuation.busy)).toBeVisible();
   expect(screen.queryByRole('button', { name: en.send })).toBeNull();
+});
+
+it('says a stopped question was answered once the folder has its answer', async () => {
+  native();
+  const finding = JSON.stringify(['changed-source', 'elements/a', null, null]);
+  const run = { finding, state: 'stopped' as const, startedAt: Date.parse('2026-12-22T00:00:00.000Z'), waiting: false, step: null, onStop: null };
+  await openedPage({ agent: { label: 'Claude', busy: false, run, onOpenChat: () => {} }, history: history(answerOf()) });
+  expect(screen.getByTestId('gray-area-answer')).toHaveTextContent('The first sentence still holds.');
+  cleanup();
+  forgetGrayArea(selection);
+  // What a stopped turn had said is recorded too, and is no answer.
+  await openedPage({ agent: { label: 'Claude', busy: false, run, onOpenChat: () => {} }, history: history(answerOf({ outcome: 'cancelled' })) });
+  expect(screen.getByTestId('gray-area-run')).toHaveAttribute('data-state', 'stopped');
+});
+it('keeps a running question and its Stop when a document changes', async () => {
+  let stands = true;
+  native({ check_gray_area_evidence: () => stands });
+  const finding = JSON.stringify(['changed-source', 'elements/a', null, null]);
+  const run = { finding, state: 'running' as const, startedAt: Date.now(), waiting: false, step: null, onStop: () => {} };
+  const agent = { label: 'Claude', busy: false, run, onOpenChat: () => {} };
+  const view = await openedPage({ agent });
+  stands = false;
+  view.rerender(panel({ agent, revision: '2' }));
+  await screen.findByTestId('gray-area-stale');
+  expect(screen.getByRole('button', { name: en.stop })).toBeVisible();
+  expect(screen.getByRole('button', { name: en.openChat })).toBeVisible();
+  expect(screen.queryByRole('button', { name: en.right })).toBeNull();
+});
+it('puts no draft in the conversation while the agent works on another finding', async () => {
+  native();
+  const run = { finding: 'another', state: 'running' as const, startedAt: Date.now(), waiting: false, step: null, onStop: null };
+  await openedPage({ onAnalyze: vi.fn(), onPrepare: vi.fn(), agent: { label: 'Claude', busy: false, run, onOpenChat: () => {} } });
+  press('Ask Claude');
+  press(en.seePrompt);
+  expect(screen.queryByRole('button', { name: en.prepare })).toBeNull();
+});
+it('takes no Still right before the changed lines are on screen', async () => {
+  let arrive = (_: unknown) => {};
+  native({ read_gray_area_change: () => new Promise((resolve) => { arrive = resolve; }) });
+  const onStillRight = vi.fn();
+  await checked({ onStillRight });
+  fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
+  // The sentence and the file stand there while Git is asked.
+  expect(screen.getByText('Cuts the spaces. Nothing else.')).toBeVisible();
+  expect(screen.getByText('a.ts')).toBeVisible();
+  expect(screen.getByText(en.codeReading)).toBeVisible();
+  expect(screen.getByRole('button', { name: en.right })).toBeDisabled();
+  await act(async () => { arrive(null); });
+  press(en.right);
+  await waitFor(() => expect(onStillRight).toHaveBeenCalledOnce());
+});
+it('closed, reads the code no more and brings nothing of its check back', async () => {
+  native({ check_gray_area_evidence: () => false });
+  const view = await openedPage({ reviews: { 'elements/a': { after: 'mark' } } });
+  forgetGrayArea(selection);
+  view.rerender(panel({ open: false }));
+  const asked = calls('check_gray_area_evidence').length;
+  for (const revision of ['2', '3']) {
+    view.rerender(panel({ open: false, revision }));
+    await act(async () => { await new Promise((settled) => { setTimeout(settled, 5); }); });
+  }
+  expect(calls('check_gray_area_evidence')).toHaveLength(asked);
+  expect(calls('read_gray_area_evidence')).toHaveLength(1);
+  expect(readArrivalMemory(checkMemoryKey(selection))).toBeUndefined();
+});
+it('once out of date, waits for the person to check again', async () => {
+  native({ check_gray_area_evidence: () => false });
+  const view = await openedPage();
+  view.rerender(panel({ revision: '2' }));
+  await screen.findByTestId('gray-area-stale');
+  const asked = calls('check_gray_area_evidence').length;
+  view.rerender(panel({ revision: '3' }));
+  await act(async () => { await new Promise((settled) => { setTimeout(settled, 5); }); });
+  expect(calls('check_gray_area_evidence')).toHaveLength(asked);
+});
+it.each([
+  ['withheld', () => ({ withheld: true })],
+  ['unread', () => Promise.reject(new Error('git'))],
+])('shows and sends nothing of a file whose change is %s', async (_, answer) => {
+  const witness = { path: 'src/a.ts', status: 'read' as const, text: 'const KEY = "sk-secret";', actualRange: { startLine: 1, endLine: 1 }, fullFileSha256: 'a' };
+  native({ read_gray_area_change: answer, read_gray_area_evidence: () => ({ ...snapshot, witnesses: [witness] }) });
+  await checked({ onAnalyze: vi.fn() });
+  fireEvent.click(await screen.findByTestId('gray-area-changed-source'));
+  expect(await screen.findByText(en.codeWithheld)).toBeVisible();
+  expect(screen.queryByTestId('gray-area-source-excerpt')).toBeNull();
+  press('Ask Claude');
+  expect(screen.getByText(/^Sends this document and the related documents to Claude\./)).toBeVisible();
+  press(en.seePrompt);
+  expect(screen.getByTestId('gray-area-exact-request')).not.toHaveTextContent('sk-secret');
+  expect(screen.getByTestId('gray-area-exact-request')).toHaveTextContent('"linesWithheld": true');
 });

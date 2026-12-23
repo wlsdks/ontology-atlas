@@ -8,7 +8,7 @@ import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
 import { askedQuestions, type GrayAreaBasis } from './asked-questions';
 
 /** What the conversation tells of the question asked from the panel. */
-export type GrayAreaAskReports = Required<Pick<AcpChatPanelProps, 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded' | 'turnOutlivesScreen'>>;
+export type GrayAreaAskReports = Required<Pick<AcpChatPanelProps, 'onTurnStarted' | 'onTurnWorkChange' | 'onTurnStopChange' | 'onTurnEnded' | 'onOpeningRequestUnsent' | 'turnOutlivesScreen'>>;
 
 /**
  * The one question the panel has with the agent. Its conversation runs in a seat of its own while the
@@ -38,16 +38,22 @@ export function useGrayAreaAsk(vaultPath: string | null, onReturn: (basis: GrayA
 
   const reports = useMemo((): GrayAreaAskReports | null => vaultPath === null ? null : {
     turnOutlivesScreen: ({ text }) => askedQuestions.read(vaultPath)?.basis.text === text,
+    onTurnStarted({ text }) {
+      askedQuestions.began(vaultPath, text);
+      return null;
+    },
     onTurnWorkChange(work) {
       if (work) askedQuestions.change(vaultPath, { work });
     },
     onTurnStopChange(stop) {
       askedQuestions.change(vaultPath, { stop });
     },
-    onTurnEnded({ ended }) {
-      askedQuestions.change(vaultPath, { state: ended === 'answered' ? 'answered' : 'stopped', stop: null });
+    onOpeningRequestUnsent: refuse,
+    onTurnEnded({ ended, panelGone = false }) {
+      if (ended === 'failed') askedQuestions.failed(vaultPath, panelGone);
+      else askedQuestions.change(vaultPath, { state: ended === 'answered' ? 'answered' : 'stopped', stop: null });
     },
-  }, [vaultPath]);
+  }, [refuse, vaultPath]);
 
   const run = useMemo((): GrayAreaRun | null => {
     if (!asked?.shown) return null;

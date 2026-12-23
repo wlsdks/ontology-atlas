@@ -35,6 +35,8 @@ interface Kept {
 }
 
 interface Options {
+  /** The panel stands on screen; closed, it reads and keeps nothing more. */
+  shown: boolean;
   vaultPath: string | null;
   selection: GrayAreaSelection;
   /** Changes whenever a document of the folder does. */
@@ -65,7 +67,7 @@ function carryChanges(next: GrayAreaSnapshot, before: GrayAreaSnapshot | undefin
  * whether what it found still stands. It reads code only after `check`, and again without a press only
  * for the folder that press agreed to.
  */
-export function useGrayAreaCheck({ vaultPath, selection, revision, ownWrites, writing }: Options) {
+export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWrites, writing }: Options) {
   const [kept, setKept] = useArrivalMemory<Kept | null>(vaultPath ? checkMemoryKey(selection) : null, null);
   const [scope, setScope] = useState<GrayAreaScopePreview | null>(kept?.scope ?? null);
   const [error, setError] = useState<unknown>(null);
@@ -161,16 +163,28 @@ export function useGrayAreaCheck({ vaultPath, selection, revision, ownWrites, wr
     return null;
   }, [vaultPath]);
 
+  // Closing forgot the result (`forget.ts`): a read under way ends unheard, and nothing brings it back.
+  useEffect(() => {
+    if (shown) return;
+    turn.current += 1;
+    latest.current = null;
+  }, [shown]);
+
   const settledWrites = useRef(ownWrites);
   useEffect(() => {
     if (writing || !latest.current) return;
+    // The person checks again themselves; what was written meanwhile is then in that reading.
+    if (stale) {
+      settledWrites.current = ownWrites;
+      return;
+    }
     if (settledWrites.current !== ownWrites) {
       settledWrites.current = ownWrites;
       settle();
     } else if (latest.current.revision !== revision && !settling.current) {
       void current();
     }
-  }, [current, ownWrites, revision, settle, writing]);
+  }, [current, ownWrites, revision, settle, stale, writing]);
 
   const reading = useRef(new Set<string>());
   /** Reads the changed lines of one document's code, once. */
@@ -181,11 +195,11 @@ export function useGrayAreaCheck({ vaultPath, selection, revision, ownWrites, wr
     const key = JSON.stringify([slug, drift.documentCommit, drift.sourceCommit]);
     if (reading.current.has(key)) return;
     reading.current.add(key);
-    // eslint-disable-next-line no-restricted-syntax -- null is worded: the page says the lines cannot be shown and shows the code as it was read
-    const change = await readGrayAreaChange(vaultPath, projectSlug, drift).catch(() => null);
+    // A read that failed told nothing of a secret, so the page treats the file as one that may hold it.
+    const change = await readGrayAreaChange(vaultPath, projectSlug, drift).catch(() => ({ withheld: true as const }));
     reading.current.delete(key);
     const held = latest.current;
-    if (!held) return;
+    if (!held || change === undefined) return;
     store({
       ...held,
       snapshot: {

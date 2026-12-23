@@ -16,9 +16,9 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
@@ -105,6 +105,7 @@ export function TopologyAgentDock({
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
   const tGray=useTranslations('grayArea');
+  const sayNotSent=useSayNotSent();
   const fixConversation = useShownFixConversation();
   const [investigationRefused,setInvestigationRefused]=useState(false);
   const { gitVaultPath, ontologyInsight, vault, selectedOntologyNode } = topologyVaultReadModel;
@@ -165,6 +166,12 @@ export function TopologyAgentDock({
   const checkKey = acpRuntime && gitVaultPath && grayAreaAsk && investigationBasis?.vaultPath === gitVaultPath && investigationBasis.nonce === grayAreaAsk.nonce
     ? `map-check:${gitVaultPath}:${investigationBasis.sourceRoot ?? ''}:${acpRuntime.id}`
     : null;
+  const askReports = checkKey ? grayAreaAsk?.reports : undefined;
+  const { onTurnStarted: captureTurn } = analysisCapture;
+  const turnStarted = useCallback<typeof captureTurn>((start) => {
+    askReports?.onTurnStarted(start);
+    return captureTurn(start);
+  }, [askReports, captureTurn]);
   useMapRequestsGivenBack({
     vaultRoot: gitVaultPath, runtimeId: acpRuntime?.id ?? null, checkKey, checkLabel: investigationBasis?.label ?? null, fixKey: fixConversation?.conversation.key ?? null,
     request: agentOpeningRequest, setRequest: setAgentOpeningRequest, onCheckGivenBack: grayAreaAsk?.refuse,
@@ -203,7 +210,7 @@ export function TopologyAgentDock({
       setAgentOpeningRequest((current) => current?.nonce === nonce && (!keepsConversation || current.investigation) ? null : current);
       setInvestigationRefused(false);
     }}
-    onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);grayAreaAsk?.refuse(nonce);}}
+    onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setInvestigationRefused(true);grayAreaAsk?.refuse(nonce);if(checkKey)sayNotSent(investigationBasis?.label);}}
     suggestions={dockSuggestions}
     composerSubject={composerSubject}
     onDraftPresenceChange={handleDraftPresence}
@@ -216,7 +223,7 @@ export function TopologyAgentDock({
     onHoverSlug={handleChatHoverSlug}
     onTurnActivityChange={handleAcpTurnActivityChange}
     onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
-    {...(checkKey ? grayAreaAsk?.reports : firstMapReports)}
+    {...(checkKey ? askReports : firstMapReports)}
     onMapIntent={handleAcpMapIntent}
     onOntologyRelationPreviewChange={setAcpRelationPreview}
     onWorkReceipt={handleAcpWorkReceipt}
@@ -224,7 +231,7 @@ export function TopologyAgentDock({
     meaningTransitionContext={vault.handle ? { handle: vault.handle, fileHandles: vault.fileHandles, writable: vault.status === 'loaded' } : undefined}
     // The workbench owns the one close button and the `h2` context label, so the
     // panel repeats neither.
-    onTurnStarted={analysisCapture.onTurnStarted}
+    onTurnStarted={turnStarted}
     />
   ) : null;
 

@@ -105,11 +105,9 @@ export function useTopologyGrayArea({
     setOpen(true);
   }
   const trigger = useRef<HTMLElement | null>(null);
-  const inspectionEpoch = useRef(0);
   const currentVault = useLatestRef(vaultPath);
   const expectedFocus = useRef<string | null>(null);
   const close = useCallback(() => {
-    inspectionEpoch.current += 1;
     if (active) forgetGrayArea(active);
     setKept(null);
     setOpen(false);
@@ -130,7 +128,6 @@ export function useTopologyGrayArea({
   const launch = useCallback(() => {
     if (!selected) return;
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    inspectionEpoch.current += 1;
     const opening = { ...selected, key: crypto.randomUUID() };
     setActive(opening);
     setKept(opening);
@@ -158,8 +155,8 @@ export function useTopologyGrayArea({
     active?.projectUid ? { snapshot, projectUid: active.projectUid, sourceRoot } : undefined;
   const ask = runtime && onAnalyze && active?.projectUid ? (text: string, candidate: GrayAreaCandidate, snapshot: GrayAreaSnapshot, sourceRoot: string) => {
     if (!vaultPath || busy) return;
-    const epoch = inspectionEpoch.current;
-    const stands = () => inspectionEpoch.current === epoch && currentVault.current === vaultPath;
+    // Sent, the question no longer needs the panel or what the map shows: only its folder and its evidence.
+    const stands = () => currentVault.current === vaultPath;
     const guard: InvestigationSendGuard = {
       runtimeId: runtime.id,
       revalidate: async () => stands() && await checkGrayAreaEvidence(vaultPath, snapshot) && stands(),
@@ -181,6 +178,8 @@ export function useTopologyGrayArea({
         onNarrowScope={() => { close(); onChooseScope?.(); }}
         onEdit={onEdit}
         onStillRight={(slug, name) => {
+          // The files were read again since the press; another folder may have been opened meanwhile.
+          if (currentVault.current !== vaultPath) return;
           const doc = docs.find((item) => item.slug === slug);
           if (doc) void review.confirm(doc, { waited: doc.frontmatter.review_state === 'needs_review', name });
         }}

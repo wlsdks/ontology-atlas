@@ -26,10 +26,12 @@ export interface GrayAreaDrift {
   sourceChangedAt: string;
   sourceCommit?: string | null;
   subject?: string | null;
-  /** Read when its page opens; null when Git has no lines to show or withholds them for a secret. */
-  change?: GrayAreaChange | null;
+  /** Read when its page opens; null when the change has no lines to show. */
+  change?: GrayAreaChange | GrayAreaWithheld | null;
 }
 export interface GrayAreaChange { parts: GrayAreaChangedPart[]; cut: boolean }
+/** The lines may hold a secret, or that could not be told: nothing of the file is shown or sent. */
+export interface GrayAreaWithheld { withheld: true }
 export interface GrayAreaWitness {
   path: string;
   status: 'read' | 'refused' | 'omitted';
@@ -87,9 +89,9 @@ export async function readGrayAreaEvidence(vaultPath: string, projectSlug: strin
 }
 
 /** The lines that changed since the document of `drift` was written. */
-export async function readGrayAreaChange(vaultPath: string, projectSlug: string, drift: GrayAreaDrift): Promise<GrayAreaChange | null> {
+export async function readGrayAreaChange(vaultPath: string, projectSlug: string, drift: GrayAreaDrift): Promise<GrayAreaDrift['change']> {
   if (!isTauri()) return null;
-  return invoke<GrayAreaChange | null>('read_gray_area_change', { vaultPath, projectSlug, drift });
+  return invoke<GrayAreaChange | GrayAreaWithheld | null>('read_gray_area_change', { vaultPath, projectSlug, drift });
 }
 
 export async function checkGrayAreaEvidence(vaultPath: string, snapshot: GrayAreaSnapshot): Promise<boolean> {

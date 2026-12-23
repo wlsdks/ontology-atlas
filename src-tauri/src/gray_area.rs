@@ -365,8 +365,9 @@ pub fn read_gray_area_evidence(
     })
 }
 
-/// The changed lines behind one `drift` row of a check, read when its page opens; null when there are
-/// none Atlas may show. The code folder is the project's own binding, never one the page names.
+/// The changed lines behind one `drift` row of a check, read when its page opens: null when there are
+/// none, `withheld` when Atlas may not show them. The code folder is the project's own binding, never
+/// one the page names.
 #[tauri::command(async)]
 pub fn read_gray_area_change(
     vault_path: String,

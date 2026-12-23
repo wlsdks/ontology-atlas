@@ -14,7 +14,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { viewMemoryKey } from '../model/check/forget';
 import { useGrayAreaCheck, type GrayAreaSelection } from '../model/check/use-gray-area-check';
 import { buildGrayAreaCandidates, findingKey, type GrayAreaCandidate } from '../model/candidates';
-import { buildGrayAreaInvestigation } from '../model/investigation';
+import { buildGrayAreaInvestigation, sentCode } from '../model/investigation';
 import { latestInvestigationMatch, parseInvestigationPacket } from '../model/investigation-record';
 import { improvementRequest } from '../model/investigation/improvement-request';
 import type { GrayAreaAgent } from '../model/investigation/run';
@@ -78,7 +78,7 @@ function Panel({
 }: GrayAreaInspectorProps) {
   const t = useTranslations('grayArea');
   const panelRef = useInspectorClearance();
-  const check = useGrayAreaCheck({ vaultPath, selection, revision, ownWrites: reviews, writing: reviewing });
+  const check = useGrayAreaCheck({ shown: open, vaultPath, selection, revision, ownWrites: reviews, writing: reviewing });
   const { snapshot, stale } = check;
   const [view, setView] = useArrivalMemory<View>(vaultPath ? viewMemoryKey(selection) : null, FIRST_VIEW);
   const names = useConceptNames(snapshot, nameOf);
@@ -172,8 +172,9 @@ function Panel({
   const run = agent.run && agent.run.finding === pageKey ? agent.run : null;
   /** One question at a time: the agent is busy for this finding while it works on another one's. */
   const asked = run === null && agent.run?.state === 'running' ? { ...agent, busy: true } : agent;
-  /** The folder's record holds the answer to this question, so the panel can show it. */
-  const recorded = run?.state === 'answered' && match !== null && Date.parse(match.run.createdAt) >= run.startedAt;
+  /** The folder's record holds this question's answer. A whole one counts over the end the panel last heard; a stopped turn is recorded too. */
+  const recorded = run !== null && match !== null && Date.parse(match.run.createdAt) >= run.startedAt
+    && (run.state === 'answered' || match.run.origin.outcome === 'completed');
 
   const askLabel = agent.label ? t('askBtn', { agent: agent.label }) : t('askBtnNone');
   const askButton = (
@@ -208,7 +209,7 @@ function Panel({
     if (run?.state === 'running') block = <RunBlock run={run} agent={agent} />;
     else if (asking) {
       block = <AskBlock
-        agent={asked} busy={acting} prompt={codeUnread ? null : request}
+        agent={asked} busy={acting} code={sentCode(snapshot, page)} prompt={codeUnread ? null : request}
         onSend={onAnalyze && packet ? () => void guarded((now) => {
           // What is sent is what was shown: a check read again meanwhile has another text.
           if (now.snapshotId !== snapshot.snapshotId) return;
@@ -216,7 +217,7 @@ function Panel({
           onAnalyze(request!, page, now, sourcePath);
         }) : undefined}
         onCopy={() => copyText(request ?? '')}
-        onDraft={onPrepare ? () => void guarded((now) => {
+        onDraft={onPrepare && !asked.busy ? () => void guarded((now) => {
           setAsking(false);
           onPrepare(buildGrayAreaInvestigation(now, page), page, now, sourcePath);
         }) : undefined}
@@ -232,15 +233,18 @@ function Panel({
     }
     const isLink = page.kind === 'missing-link';
     const edit = <Button variant="outline" size="sm" className={ACTION} onClick={() => onEdit(page.slug)}><span className="truncate">{t('edit')}</span></Button>;
-    foot = stale ? null : <>
-      {block ? <div className={cn('max-h-[45vh] shrink-0 overflow-y-auto border-t p-4', DIVIDER)}>{block}</div> : null}
+    // A question under way outlasts the check it was asked from: its progress and its Stop stay.
+    if (stale && run?.state !== 'running') block = null;
+    const answered = block ? <div className={cn('max-h-[45vh] shrink-0 overflow-y-auto border-t p-4', DIVIDER)}>{block}</div> : null;
+    foot = stale ? answered : <>
+      {answered}
       <div className={cn('shrink-0 space-y-2 border-t px-4 py-3', DIVIDER)}>
         <div className="flex gap-2">
           {isLink
             ? <Button variant="outline" size="sm" className={ACTION} disabled={!onAddRelation} onClick={() => onAddRelation?.(page)}><span className="truncate">{t('addRel')}</span></Button>
             : edit}
           {page.kind === 'changed-source'
-            ? <Button variant="outline" size="sm" className={ACTION} busy={reviewing || acting} onClick={() => void guarded(() => {
+            ? <Button variant="outline" size="sm" className={ACTION} busy={reviewing || acting} disabled={codeUnread} onClick={() => void guarded(() => {
               setMarked({ ...marked, [page.slug]: reviews[page.slug] });
               onStillRight(page.slug, names(page.slug));
             })}><span className="truncate">{t('right')}</span></Button>

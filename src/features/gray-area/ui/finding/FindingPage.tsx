@@ -7,6 +7,7 @@ import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { Link } from '@/shared/ui/routing/link';
 
+import { shownChange, withheldFiles } from '../../model/investigation';
 import { dependenciesOf, dependentsOf, type GrayAreaCandidate } from '../../model/candidates';
 import { CODE, daysBetween, DocumentText, NOTE, PathText, PRIMARY, SECONDARY, Section, TEXT_ACT, useDays, WELL } from '../panel-parts';
 import { ChangedCode } from './ChangedCode';
@@ -26,6 +27,7 @@ interface Props {
 /** The code as the check read it, for a file whose change cannot be shown. */
 function Excerpt({ snapshot, path }: { snapshot: GrayAreaSnapshot; path: string }) {
   const t = useTranslations('grayArea');
+  if (withheldFiles(snapshot).has(path)) return <p className={NOTE}><PathText path={path} /></p>;
   const read = snapshot.witnesses.find((file) => file.path === path && file.status === 'read');
   if (!read?.actualRange) return <p className={NOTE}><PathText path={path} /></p>;
   const { startLine, endLine } = read.actualRange;
@@ -46,15 +48,16 @@ function Changed({ snapshot, row, onReadChange }: Pick<Props, 'snapshot' | 'row'
   const unread = drift !== undefined && drift.change === undefined;
   useEffect(() => { if (unread) onReadChange(row.slug); }, [onReadChange, row.slug, unread]);
   if (!drift) return null;
+  const change = shownChange(drift);
   return (
     <Section label={t('codeAt', { days: daysBetween(drift.documentChangedAt, drift.sourceChangedAt) })}>
       <div>
         {drift.subject ? <p className={cn(PRIMARY, 'mb-0.5 [overflow-wrap:anywhere]')}>{drift.subject}</p> : null}
-        {drift.change === null ? (
-          <div className="space-y-1.5"><p className={NOTE}>{t('codeNone')}</p><Excerpt snapshot={snapshot} path={drift.path} /></div>
+        {!unread && !change ? (
+          <div className="space-y-1.5"><p className={NOTE}>{t(drift.change === null ? 'codeNone' : 'codeWithheld')}</p><Excerpt snapshot={snapshot} path={drift.path} /></div>
         ) : <>
           <p className={cn(NOTE, 'mb-2')}><PathText path={drift.path} className="text-[color:var(--map-panel-text-secondary)]" /></p>
-          {drift.change ? <ChangedCode change={drift.change} /> : <p role="status" className={NOTE}>{t('codeReading')}</p>}
+          {change ? <ChangedCode change={change} /> : <p role="status" className={NOTE}>{t('codeReading')}</p>}
         </>}
       </div>
     </Section>

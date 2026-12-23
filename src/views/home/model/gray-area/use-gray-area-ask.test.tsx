@@ -81,3 +81,34 @@ it('closing the check puts an ended question away and leaves a running one', () 
   expect(result.current.run).toBeNull();
   expect(result.current.nonce).toBe(basis.nonce);
 });
+
+const failed = { ended: 'failed', agentText: '' } as const;
+
+it('goes on while the chat starts a failed agent again, and ends once the agent had the question', () => {
+  const { basis, mount } = world();
+  const { result } = mount();
+  act(() => result.current.begin(basis, 'finding'));
+  act(() => result.current.reports!.onTurnEnded(failed));
+  expect(result.current.run?.state).toBe('running');
+  const stop = vi.fn();
+  act(() => { result.current.reports!.onTurnStopChange(stop); result.current.reports!.onTurnStarted({ text: basis.text } as never); });
+  expect(result.current.run).toMatchObject({ state: 'running', onStop: stop });
+  act(() => { result.current.reports!.onTurnStopChange(null); result.current.reports!.onTurnEnded(failed); });
+  expect(result.current.run?.state).toBe('stopped');
+});
+
+it('says a question did not start when the chat gives it up', () => {
+  const { basis, mount } = world();
+  const { result } = mount();
+  act(() => result.current.begin(basis, 'first'));
+  act(() => result.current.reports!.onTurnEnded(failed));
+  act(() => result.current.reports!.onTurnEnded(failed));
+  expect(result.current.run?.state).toBe('refused');
+  // The conversation broke, so the chat restarts it for the next question at once and has no second try.
+  act(() => result.current.begin({ ...basis, nonce: basis.nonce + 0.5 }, 'second'));
+  act(() => result.current.reports!.onTurnEnded(failed));
+  expect(result.current.run).toMatchObject({ finding: 'second', state: 'refused' });
+  act(() => result.current.begin({ ...basis, nonce: basis.nonce + 0.7 }, 'third'));
+  act(() => result.current.reports!.onOpeningRequestUnsent(basis.nonce + 0.7));
+  expect(result.current.run).toMatchObject({ finding: 'third', state: 'refused' });
+});

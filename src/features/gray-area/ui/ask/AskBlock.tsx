@@ -16,6 +16,8 @@ interface Props {
   /** The whole text that would be sent; null while the changed code is still being read. */
   prompt: string | null;
   busy: boolean;
+  /** Which code the text carries. */
+  code: 'lines' | 'read' | 'none';
   onSend?: () => void;
   onCopy: () => Promise<boolean>;
   /** Puts the text in the conversation, not sent. */
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** What would be sent, to whom, and the press that sends it. */
-export function AskBlock({ agent, prompt, busy, onSend, onCopy, onDraft }: Props) {
+export function AskBlock({ agent, prompt, busy, code, onSend, onCopy, onDraft }: Props) {
   const t = useTranslations('grayArea');
   const block = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
@@ -58,7 +60,7 @@ export function AskBlock({ agent, prompt, busy, onSend, onCopy, onDraft }: Props
     </>;
   } else {
     content = <>
-      {agent.busy ? <p className={cn(SECONDARY, 'break-keep')}>{t('continuation.busy')}</p> : <p className={cn(SECONDARY, 'break-keep')}>{t('askNote', { agent: agent.label })}</p>}
+      {agent.busy ? <p className={cn(SECONDARY, 'break-keep')}>{t('continuation.busy')}</p> : <p className={cn(SECONDARY, 'break-keep')}>{t('askNote', { agent: agent.label, code })}</p>}
       {see}{whole}
       {agent.busy
         ? <div><button type="button" className={TEXT_ACT} onClick={agent.onOpenChat}>{t('openChat')}</button></div>

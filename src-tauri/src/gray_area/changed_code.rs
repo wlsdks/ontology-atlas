@@ -112,7 +112,7 @@ fn dates(root: &str, repo_paths: &[String], vault_paths: &[String]) -> HashMap<S
 }
 
 /// Adds the subject of each change's commit, in one read. The lines are [`read_change`]'s, since
-/// Git's reader looks for secrets in everything between the two commits, which a long history makes slow.
+/// Git's reader looks for secrets in everything between the two commits, for each one.
 fn name_commits(vault: &str, rows: &mut [Value]) {
     let commits = rows
         .iter()
@@ -136,9 +136,21 @@ fn name_commits(vault: &str, rows: &mut [Value]) {
     }
 }
 
-/// The lines of one row of [`read_drift`] that changed since its document. `None` when Git has none
-/// to show, or withholds them because they, or the file they came from, may hold a secret.
+/// The lines of one row of [`read_drift`] that changed since its document. `None` when Git has read
+/// the change and it has no line to show. `withheld` when the lines, or the file they came from, may
+/// hold a secret or that could not be told: no other text of the file is then shown or sent either.
 pub(super) fn read_change(vault: &str, source: &Path, row: &Value) -> Option<Value> {
+    let Some((diff, cut)) = shown_diff(vault, source, row) else {
+        return Some(json!({"withheld":true}));
+    };
+    let show = format!("HEAD:{}", string(row, "path"));
+    let now = local_git_read(source, &["show", &show]).unwrap_or_default();
+    let parts = changed_parts(&diff, &now);
+    (!parts.is_empty()).then(|| json!({"parts":parts,"cut":cut}))
+}
+
+/// The diff Git's reader lets a person see, and whether it is cut.
+fn shown_diff(vault: &str, source: &Path, row: &Value) -> Option<(String, bool)> {
     let path = string(row, "path");
     excerpt_source_path(Path::new(path)).then_some(())?;
     let around = find_repo_root(Path::new(vault)).ok().flatten();
@@ -151,17 +163,23 @@ pub(super) fn read_change(vault: &str, source: &Path, row: &Value) -> Option<Val
         serde_json::from_value(json!({"commit":commit,"path":path,"source":connected})).ok()?;
     let read = git_recheck_diffs(vault.to_string(), vec![request], DIFF_LINES).ok()?;
     let read = serde_json::to_value(read).ok()?;
-    let diff = read.get(0)?;
-    let now = local_git_read(source, &["show", &format!("HEAD:{path}")]).unwrap_or_default();
-    let parts = changed_parts(diff.get("diff")?.as_str()?, &now);
-    (!parts.is_empty()).then(|| json!({"parts":parts,"cut":diff.get("cut")}))
+    let read = read.get(0)?;
+    let cut = read.get("cut").and_then(Value::as_bool);
+    Some((
+        read.get("diff")?.as_str()?.to_string(),
+        cut.unwrap_or_default(),
+    ))
 }
 
-/// The last commit of the code's own history no later than `at`: what a document kept in another
-/// repository was written beside.
+/// The last commit of the branch the code is on no later than `at`: what a document kept in another
+/// repository was written beside. A commit of another branch, merged later, was not there yet.
 fn code_at(source: &Path, at: &str) -> Option<String> {
     let before = format!("--before={at}");
-    let found = local_git_read(source, &["rev-list", "-1", &before, "HEAD"]).ok()?;
+    let found = local_git_read(
+        source,
+        &["rev-list", "-1", "--first-parent", &before, "HEAD"],
+    )
+    .ok()?;
     let commit = found.trim();
     (!commit.is_empty()).then(|| commit.to_string())
 }

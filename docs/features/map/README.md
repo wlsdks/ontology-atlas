@@ -114,10 +114,11 @@ check cannot see: calls decided at run time, unsupported languages and callers
 outside the folder.
 
 A row opens the page of one finding: the sentence beside the lines that changed
-since it, and the sentences that lean on it. Lines are read when the page opens.
-Git's reader withholds them when they may hold a secret, and the page then shows
-the code as it is now. That reader walks every commit since the document, so on
-a history of thousands of commits the lines arrive seconds after the page.
+since it, and the sentences that lean on it. Lines are read when the page opens,
+under the sentence and the file's name, which stand there at once; **Still
+right** waits for them. Git's reader withholds them when they may hold a secret,
+and then nothing of that file is shown or sent. A change without lines to show,
+such as one of spaces alone, leaves the code as it is now.
 
 Three things answer a finding:
 
@@ -129,7 +130,8 @@ Three things answer a finding:
 - **Ask** shows the exact text before it is sent once to the guarded agent. The
   question runs in a conversation of its own while the chat stays closed. The
   panel says what the agent does, and Stop stands beside it. It goes on when the
-  person opens another screen, and only one question runs at a time. With no
+  person closes the panel, chooses another concept or opens another screen, and
+  only one question runs at a time. A question that could not be sent says so. With no
   agent connected, the panel copies the text instead.
 
 A missing relation offers **Add relation** and **Hide**; hidden ones come back
