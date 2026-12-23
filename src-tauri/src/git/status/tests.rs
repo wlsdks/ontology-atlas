@@ -111,13 +111,16 @@ fn a_status_git_never_finishes_answering_is_an_error_and_not_an_empty_answer() {
     let scratch = Scratch::new("status-unanswered");
     scratch.add_origin();
     scratch.git(&["push", "-q", "-u", "origin", "main"]);
+    // What Atlas reads off a branch's own file it does not ask of Git.
+    scratch.git(&["pack-refs", "--all"]);
     let programs = scratch.work.join(".git/stand-ins");
     std::fs::create_dir_all(&programs).unwrap();
     for argument in [
+        // First, as its answer is kept once Git gave it.
+        "--absolute-git-dir",
         "@{u}",
         "HEAD...@{upstream}",
         "get-url",
-        "--absolute-git-dir",
         "symbolic-ref",
     ] {
         crate::git::stand_in::git_that_never_finishes(&programs, argument);

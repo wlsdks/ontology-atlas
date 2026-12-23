@@ -205,6 +205,9 @@ fn files_aside_wait_while_git_does_not_say_whether_the_merge_stands() {
     let planted = edited("ends-unanswered");
     let before = Whole::of(&planted);
     atlas_ends(&planted, "abort", "before", "--abort");
+    // Written anew, so that Git is asked where the repository is again.
+    let head = fs::read(planted.work.join(".git/HEAD")).unwrap();
+    planted.write(".git/HEAD", head);
     {
         let programs = planted.work.with_file_name("hung");
         fs::create_dir_all(&programs).unwrap();

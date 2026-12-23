@@ -15,7 +15,7 @@ use crate::HardeningError;
 use crate::direct_read::is_repository_mode;
 use crate::named_programs::{NamedPrograms, ReadRepository};
 use crate::pre_read::{Environment, Place, pre_read, printed_path};
-use crate::repository_files::{RepositoryFiles, Watched, rev_parse_path};
+use crate::repository_files::{Watched, rev_parse_path};
 
 /// Past these a run is refused, so that a folder made for it cannot hold the app for good. A
 /// submodule costs a few small reads, and `git status` itself starts a `git` in each, so a
@@ -297,17 +297,15 @@ fn recorded_in(
 ) -> Result<Arc<Vec<PathBuf>>, HardeningError> {
     let stamps = repository
         .lasting_files()
-        .map(RepositoryFiles::config_and_index_stamps);
+        .map(|files| files.config_and_index_stamps());
     if let (Some(now), Ok(all)) = (&stamps, kept().lock())
         && let Some((_, folders)) = all.get(place).filter(|(then, _)| then == now)
     {
         return Ok(Arc::clone(folders));
     }
-    let records_none = repository.names_none
-        && repository
-            .files
-            .as_ref()
-            .is_some_and(|files| files.index_records_no_repository());
+    let records_none = repository
+        .lasting_files()
+        .is_some_and(|files| files.index_records_no_repository());
     let folders = Arc::new(if records_none {
         Vec::new()
     } else {

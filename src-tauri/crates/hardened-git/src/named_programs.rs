@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::HardeningError;
 use crate::pre_read::{ConfigEntry, Environment, Place, read_config};
 use crate::program_keys::pattern;
-use crate::repository_files::{RepositoryFiles, Watched};
+use crate::repository_files::{ConfigTexts, RepositoryFiles};
 use crate::text_files::{NamedTexts, named_by, setting_of};
 
 /// What one read of the program keys may print.
@@ -227,11 +227,10 @@ impl NamedPrograms {
     }
 }
 
-/// What the reads of one place found, and the files it holds for.
+/// What the reads of one place found, and the config texts it holds for.
 struct Kept {
     files: Arc<RepositoryFiles>,
-    programs: Option<(Watched, Arc<NamedPrograms>)>,
-    names_none: bool,
+    programs: Option<(ConfigTexts, Arc<NamedPrograms>)>,
 }
 
 fn kept() -> &'static Mutex<HashMap<Place, Kept>> {
@@ -244,13 +243,11 @@ pub(crate) struct ReadRepository {
     /// `None` outside any repository.
     pub(crate) files: Option<Arc<RepositoryFiles>>,
     pub(crate) programs: Arc<NamedPrograms>,
-    /// The config's own text showed that it names no program, so no `git` was asked.
-    pub(crate) names_none: bool,
 }
 
 impl ReadRepository {
-    /// The programs `place` names, from the last read when every file that decided it is as it
-    /// was then. `None` where a repository inside another was expected and `git` finds none, so it
+    /// The programs `place` names, from the last read when every file that decided it says what it
+    /// said then. `None` where a repository inside another was expected and `git` finds none, so it
     /// does not run there.
     pub(crate) fn inside(
         place: &Place,
@@ -274,63 +271,66 @@ impl ReadRepository {
         if let Some(entry) = kept().lock().ok().as_ref().and_then(|all| all.get(place))
             && entry.files.is_still_here()
         {
-            if let Some((watched, programs)) = &entry.programs
-                && watched.is_unchanged()
-            {
-                return Ok(Self {
-                    files: Some(Arc::clone(&entry.files)),
-                    programs: Arc::clone(programs),
-                    names_none: entry.names_none,
-                });
-            }
-            known = Some(Arc::clone(&entry.files));
+            known = Some((Arc::clone(&entry.files), entry.programs.clone()));
         }
-        let files = match known {
-            Some(files) => Some(files),
-            None => RepositoryFiles::locate(place, environment)?.map(Arc::new),
+        let (files, last) = match known {
+            Some((files, last)) => (Some(files), last),
+            None => (
+                RepositoryFiles::locate(place, environment)?.map(Arc::new),
+                None,
+            ),
         };
-        if files.is_none() && !matches!(place, Place::Around(_) | Place::Named(..)) {
+        let Some(files) = files else {
+            let is_outer = matches!(place, Place::Around(_) | Place::Named(..));
             return Ok(Self {
-                files,
-                programs: Arc::default(),
-                names_none: false,
+                files: None,
+                programs: Arc::new(if is_outer {
+                    NamedPrograms::read(place, environment, CONFIG_OUTPUT_LIMIT)?
+                } else {
+                    NamedPrograms::default()
+                }),
+            });
+        };
+        let texts = files.config_texts();
+        if let (Some(now), Some((then, programs))) = (&texts, last)
+            && *now == then
+        {
+            return Ok(Self {
+                files: Some(files),
+                programs,
             });
         }
-        // Before the read, so a file that changes during it no longer matches its stamp.
-        let watched = files
-            .as_ref()
-            .filter(|files| files.may_be_kept())
-            .map(|files| files.config_stamps());
-        let names_none = files
-            .as_ref()
-            .is_some_and(|files| files.config_names_no_program());
-        let programs = Arc::new(if names_none {
-            NamedPrograms::default()
-        } else {
-            NamedPrograms::read(place, environment, CONFIG_OUTPUT_LIMIT)?
+        let stamps = files.config_stamps();
+        let programs = Arc::new(match &texts {
+            Some(texts) if texts.name_no_program() => NamedPrograms::default(),
+            _ => NamedPrograms::read(place, environment, CONFIG_OUTPUT_LIMIT)?,
         });
-        if let (Some(files), Some(watched), Ok(mut all)) = (&files, watched, kept().lock()) {
-            let keep = !programs.include_other_files() && watched.is_settled();
+        // A config that was written while `git` read it may have said something else to `git`.
+        let is_what_git_read = files.config_stamps() == stamps && files.config_texts() == texts;
+        let keep = is_what_git_read && !programs.include_other_files();
+        if let Ok(mut all) = kept().lock()
+            && files.may_be_kept()
+        {
             all.insert(
                 place.clone(),
                 Kept {
-                    files: Arc::clone(files),
-                    programs: keep.then(|| (watched, Arc::clone(&programs))),
-                    names_none,
+                    files: Arc::clone(&files),
+                    programs: texts
+                        .filter(|_| keep)
+                        .map(|texts| (texts, Arc::clone(&programs))),
                 },
             );
         }
         Ok(Self {
-            files,
+            files: Some(files),
             programs,
-            names_none,
         })
     }
 
     /// The files, when what they decide may be kept beyond this run.
-    pub(crate) fn lasting_files(&self) -> Option<&RepositoryFiles> {
+    pub(crate) fn lasting_files(&self) -> Option<&Arc<RepositoryFiles>> {
         self.files
-            .as_deref()
+            .as_ref()
             .filter(|files| files.may_be_kept() && !self.programs.include_other_files())
     }
 }
@@ -493,7 +493,7 @@ mod tests {
     use super::*;
     use crate::program_keys::{may_hold_one, samples};
     use std::path::Path;
-    use std::time::{Duration, SystemTime};
+    use std::time::SystemTime;
 
     fn git(repo: &Path, args: &[&str]) {
         let done = std::process::Command::new("git")
@@ -532,26 +532,37 @@ mod tests {
         }
     }
 
-    /// Two writes can share a stamp where a file system keeps coarse times, so what was read from
-    /// a file written just now is not kept.
+    /// A file system may keep times as coarse as two seconds, so that a write leaves no stamp.
     #[test]
-    fn what_a_config_written_just_now_says_is_not_kept() {
+    fn a_config_is_read_again_when_its_text_changed_and_nothing_else_tells() {
         let folder = tempfile::tempdir().expect("folder");
         let repo = folder.path();
         git(repo, &["init", "-q"]);
+        let config = repo.join(".git/config");
         let environment: Vec<_> = std::env::vars_os().collect();
         let place = Place::Around(repo.to_path_buf());
-        let is_kept = || {
-            ReadRepository::at(&place, &environment).expect("config");
-            let all = kept().lock().expect("lock");
-            all.get(&place).is_some_and(|kept| kept.programs.is_some())
+        let read = || {
+            let read = ReadRepository::at(&place, &environment).expect("config");
+            read.programs
         };
-        assert!(!is_kept());
-        std::fs::File::options()
-            .append(true)
-            .open(repo.join(".git/config"))
-            .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_secs(60)))
-            .expect("old config");
-        assert!(is_kept());
+        let written = SystemTime::now();
+        let filter = |name: &str| {
+            std::fs::write(&config, format!("[filter \"{name}\"]\n\tclean = x\n")).expect("config");
+            let config = std::fs::File::options().append(true).open(&config);
+            config
+                .and_then(|it| it.set_modified(written))
+                .expect("time");
+        };
+        filter("one");
+        let first = read();
+        assert!(first.filters.contains_key("one"));
+        assert!(
+            Arc::ptr_eq(&first, &read()),
+            "the same text is not asked about again"
+        );
+        filter("two");
+        assert!(read().filters.contains_key("two"));
+        std::fs::write(&config, "").expect("config");
+        assert_eq!(*read(), NamedPrograms::default());
     }
 }

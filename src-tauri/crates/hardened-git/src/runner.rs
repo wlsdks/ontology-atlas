@@ -10,10 +10,30 @@ use std::time::{Duration, Instant};
 use crate::HardeningError;
 use crate::argv::{hardened_git_argv, subcommand_of};
 use crate::environment::{git_env, show_nesting};
+use crate::program::git_program;
 use crate::repository::READ_TIMEOUT;
 use crate::stopped_by_filter::checked_output;
+use crate::without_a_start::{Known, known};
 
+/// How often a run is looked at while it prints nothing and has not ended.
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
+
+/// The waits between two looks at a `git` that closed its output and is about to end: the first is
+/// far under what a run takes, and one that goes on after all is soon looked at no more often than
+/// any other.
+#[derive(Debug)]
+pub(crate) struct Ending(Duration);
+
+impl Ending {
+    pub(crate) const fn new() -> Self {
+        Self(Duration::from_micros(50))
+    }
+
+    pub(crate) fn wait(&mut self) {
+        std::thread::sleep(self.0);
+        self.0 = (self.0 * 2).min(POLL_INTERVAL);
+    }
+}
 
 /// How long the output streams may stay open once `git` has exited. Only a process it left
 /// running holds them then (a hook's background job, an ssh connection kept for reuse), and what
@@ -173,7 +193,7 @@ fn read_bounded(mut stream: impl Read, limit: usize, collected: &Collected) {
 /// One output stream read on a thread of its own.
 struct StreamReader {
     collected: Collected,
-    ended: mpsc::Receiver<()>,
+    ended: mpsc::Receiver<std::convert::Infallible>,
 }
 
 impl StreamReader {
@@ -183,17 +203,21 @@ impl StreamReader {
         let target = Arc::clone(&collected);
         std::thread::spawn(move || {
             read_bounded(stream, limit, &target);
-            let _ = sender.send(());
+            drop(sender);
         });
         Self { collected, ended }
+    }
+
+    /// Whether the stream ended, waiting for it no longer than `longest`.
+    fn ends_within(&self, longest: Duration) -> bool {
+        // Its reader sends nothing: the stream ended when it is gone.
+        self.ended.recv_timeout(longest) == Err(mpsc::RecvTimeoutError::Disconnected)
     }
 
     /// What the stream gave, once it ended or `until` passed: a process `git` left running may
     /// hold it open, and its reader then ends when that process does.
     fn finish(self, until: Instant) -> (Vec<u8>, bool) {
-        let _ = self
-            .ended
-            .recv_timeout(until.saturating_duration_since(Instant::now()));
+        self.ends_within(until.saturating_duration_since(Instant::now()));
         std::mem::take(
             &mut *self
                 .collected
@@ -243,12 +267,12 @@ pub fn hardened_command<S: AsRef<str>>(
 ) -> Result<Command, HardeningError> {
     let base = environment.unwrap_or_else(|| std::env::vars_os().collect());
     let (command_line, shows_nesting) = hardened_git_argv(cwd, args, network, &base)?;
-    let keeps_transports = network || subcommand_of(args) == Some("commit");
-    let mut environment = git_env(base, keeps_transports);
+    let runs_hooks = subcommand_of(args) == Some("commit");
+    let mut environment = git_env(base, network || runs_hooks);
     if shows_nesting {
         show_nesting(&mut environment);
     }
-    let mut command = Command::new("git");
+    let mut command = Command::new(git_program(&environment, runs_hooks));
     hide_console(&mut command);
     command.args(&command_line).env_clear().envs(environment);
     Ok(command)
@@ -261,11 +285,18 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
     if stopped() {
         return Err(GitRunError::Stopped);
     }
+    let environment = invocation
+        .environment
+        .unwrap_or_else(|| std::env::vars_os().collect());
+    let asking = match known(invocation.cwd, invocation.args, &environment) {
+        Known::Answer(answer) => return Ok(answer),
+        Known::Ask(asking) => asking,
+    };
     let mut command = hardened_command(
         invocation.cwd,
         invocation.args,
         invocation.network,
-        invocation.environment,
+        Some(environment),
     )?;
     if let Some(index_file) = invocation.index_file {
         command.env("GIT_INDEX_FILE", index_file);
@@ -308,6 +339,8 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         .map(|pipe| StreamReader::start(pipe, limit));
 
     let deadline = Instant::now().checked_add(invocation.timeout);
+    let mut ending = Ending::new();
+    let mut has_printed_all = stdout_reader.is_none();
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
@@ -330,7 +363,13 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
             let _ = child.wait();
             return Err(ended);
         }
-        std::thread::sleep(POLL_INTERVAL);
+        // The output closes as `git` ends, so waiting for that loses no time to a clock.
+        match &stdout_reader {
+            Some(reader) if !has_printed_all => {
+                has_printed_all = reader.ends_within(POLL_INTERVAL);
+            }
+            _ => ending.wait(),
+        }
     };
     let until = Instant::now() + STREAM_CLOSE_GRACE;
     let (stdout, stdout_over) = stdout_reader.map_or_default(|reader| reader.finish(until));
@@ -344,11 +383,15 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         stderr,
     };
     let output = checked_output(&command, output)?;
-    Ok(GitOutput {
+    let output = GitOutput {
         code: output.status.code(),
         stdout: output.stdout,
         stderr: output.stderr,
-    })
+    };
+    if let Some(asking) = asking {
+        asking.keep(invocation.args, &output);
+    }
+    Ok(output)
 }
 
 #[cfg(test)]

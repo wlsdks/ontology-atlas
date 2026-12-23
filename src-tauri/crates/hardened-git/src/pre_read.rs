@@ -9,17 +9,16 @@ use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::HardeningError;
 use crate::argv::{BASE_HARDENING, subcommand_at};
 use crate::environment::git_env;
-use crate::runner::hide_console;
+use crate::program::git_program;
+use crate::runner::{Ending, hide_console};
 
 const READ_TIMEOUT: Duration = Duration::from_millis(5000);
-const READ_POLL: Duration = Duration::from_millis(5);
 /// What the caller waits past the deadline for a run to be ended.
 const ENDING: Duration = Duration::from_secs(1);
 
@@ -113,7 +112,7 @@ where
     if !place.path().is_dir() {
         return Ok(None);
     }
-    let mut command = Command::new("git");
+    let mut command = Command::new(git_program(environment, false));
     hide_console(&mut command);
     command
         .args(BASE_HARDENING)
@@ -127,6 +126,34 @@ where
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
+    answer_of(command, collect)
+}
+
+/// The path `program` prints for `argument`, about no repository.
+#[cfg(target_os = "macos")]
+pub(crate) fn printed_by(
+    program: &str,
+    argument: &str,
+    environment: &Environment,
+) -> Option<PathBuf> {
+    let mut command = Command::new(program);
+    command
+        .arg(argument)
+        .env_clear()
+        .envs(git_env(environment.iter().cloned(), false))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let read = answer_of(command, |stdout| read_up_to(stdout, 64 * 1024)).ok()??;
+    let printed = read.output.strip_suffix(b"\n")?;
+    printed_path(printed).filter(|_| read.code == 0)
+}
+
+fn answer_of<T, C>(command: Command, collect: C) -> Result<Option<PreRead<T>>, HardeningError>
+where
+    T: Send + 'static,
+    C: FnOnce(std::process::ChildStdout) -> (T, bool) + Send + 'static,
+{
     // Run on a thread of its own, since a start the system holds passes any deadline. One left
     // behind only reads, and ends at the deadline it then has.
     let (answer, answered) = mpsc::channel();
@@ -153,40 +180,33 @@ where
         let _ = child.wait();
         return Err(HardeningError::ConfigUnreadable);
     };
-    let exceeded = Arc::new(AtomicBool::new(false));
-    let reader = {
-        let exceeded = Arc::clone(&exceeded);
-        std::thread::spawn(move || {
-            let (output, over) = collect(stdout);
-            exceeded.store(over, Ordering::SeqCst);
-            output
-        })
-    };
+    let (collected, answer) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = collected.send(collect(stdout));
+    });
     let deadline = Instant::now() + READ_TIMEOUT;
-    let status = loop {
-        if exceeded.load(Ordering::SeqCst) {
-            // What was not read cannot be guarded. The exit status of a command stopped by a
-            // closed pipe says nothing about that, so it is never consulted.
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(HardeningError::ConfigReadUnfinished);
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() < deadline => std::thread::sleep(READ_POLL),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(HardeningError::ConfigReadUnfinished);
+    let mut ending = Ending::new();
+    // The output closes as `git` ends, so waiting for that loses no time to a clock. Past the bound
+    // nothing more is waited for: what was not read cannot be guarded, and the exit status of a
+    // command stopped by a closed pipe says nothing about that.
+    let output = match answer.recv_timeout(READ_TIMEOUT) {
+        Ok((output, false)) => Some(output),
+        _ => None,
+    };
+    let ended = output.and_then(|output| {
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => return Some((status, output)),
+                Ok(None) if Instant::now() < deadline => ending.wait(),
+                _ => return None,
             }
         }
-    };
-    let Ok(output) = reader.join() else {
+    });
+    let Some((status, output)) = ended else {
+        let _ = child.kill();
+        let _ = child.wait();
         return Err(HardeningError::ConfigReadUnfinished);
     };
-    if exceeded.load(Ordering::SeqCst) {
-        return Err(HardeningError::ConfigReadUnfinished);
-    }
     match status.code() {
         // Ended by a signal.
         None => Err(HardeningError::ConfigReadUnfinished),

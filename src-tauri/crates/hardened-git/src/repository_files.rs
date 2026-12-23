@@ -1,9 +1,10 @@
 //! Which files decide what a pre-read found, and whether they are still the ones it read.
 //!
 //! A pre-read costs a process, and one screen of the app starts about twenty runs, so what it found
-//! is kept for the next run. It is kept with a stamp of every file that decided it, and a run whose
-//! stamps differ reads again. Most configs name no program, which their own text shows, so those
-//! cost no process at all (`crate::direct_read`).
+//! is kept for the next run. What a config names is kept with the config's text, and a run that
+//! finds another text asks again, however lately either was written. What an index records is kept
+//! with a stamp of each file, since an index may be large. Most configs name no program, which their
+//! own text shows, so those cost no process at all (`crate::direct_read`).
 
 use std::ffi::OsStr;
 use std::fs;
@@ -96,6 +97,33 @@ impl Watched {
     }
 }
 
+/// What the files of [`RepositoryFiles::config_files`] say, whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ConfigTexts([Vec<u8>; 2]);
+
+impl ConfigTexts {
+    /// False says nothing.
+    pub(crate) fn name_no_program(&self) -> bool {
+        self.0.iter().all(|text| !may_hold_one(text))
+    }
+
+    fn name_sha1(&self) -> bool {
+        !self.hold(b"objectformat")
+    }
+
+    pub(crate) fn name_another_ref_storage(&self) -> bool {
+        self.hold(b"refstorage")
+    }
+
+    /// Whether either text has `word`, which is in lower case, in any case.
+    fn hold(&self, word: &[u8]) -> bool {
+        self.0.iter().any(|text| {
+            let text = text.to_ascii_lowercase();
+            text.windows(word.len()).any(|window| window == word)
+        })
+    }
+}
+
 /// Where `git` finds the repository of a place, and the files that answer depends on.
 #[derive(Debug)]
 pub(crate) struct RepositoryFiles {
@@ -144,18 +172,36 @@ pub(crate) fn rev_parse_path(
         .map(|path| place.path().join(path)))
 }
 
-/// The nearest `.git` at or above `folder`, and every path looked at on the way.
-fn nearest_dot_git(folder: &Path) -> Option<(PathBuf, Vec<PathBuf>)> {
+/// The nearest `.git` at or above a folder.
+struct NearestDotGit {
+    git_dir: PathBuf,
+    /// Every path looked at on the way.
+    consulted: Vec<PathBuf>,
+    /// `git` takes this one or refuses to run at all: it is a repository in a folder of its own, and
+    /// no folder on the way holds the `HEAD` that could make it a repository itself.
+    is_the_only_one: bool,
+}
+
+fn nearest_dot_git(folder: &Path) -> Option<NearestDotGit> {
     let folder = fs::canonicalize(folder).ok()?;
     let mut consulted = Vec::new();
+    let mut may_be_another = false;
     for above in folder.ancestors() {
         let dot_git = above.join(".git");
         consulted.push(dot_git.clone());
-        match fs::metadata(&dot_git) {
-            Ok(found) if found.is_dir() => return Some((dot_git, consulted)),
-            Ok(_) => return Some((pointed_path(&dot_git, "gitdir: ", above)?, consulted)),
-            Err(_) => {}
-        }
+        let (git_dir, is_folder) = match fs::metadata(&dot_git) {
+            Ok(found) if found.is_dir() => (dot_git, true),
+            Ok(_) => (pointed_path(&dot_git, "gitdir: ", above)?, false),
+            Err(_) => {
+                may_be_another |= fs::symlink_metadata(above.join("HEAD")).is_ok();
+                continue;
+            }
+        };
+        return Some(NearestDotGit {
+            is_the_only_one: is_folder && !may_be_another && is_surely_a_repository(&git_dir),
+            git_dir,
+            consulted,
+        });
     }
     None
 }
@@ -171,12 +217,17 @@ impl RepositoryFiles {
         environment: &Environment,
     ) -> Result<Option<Self>, HardeningError> {
         if let Place::Around(folder) = place {
+            let nearest = nearest_dot_git(folder);
+            if let Some(nearest) = nearest.as_ref().filter(|nearest| nearest.is_the_only_one) {
+                let consulted = nearest.consulted.clone();
+                return Ok(Some(Self::at(nearest.git_dir.clone(), consulted)));
+            }
             let Some(git_dir) = rev_parse_path(place, environment, &["--absolute-git-dir"])? else {
                 return Ok(None);
             };
-            let mut files = match nearest_dot_git(folder) {
-                Some((nearest, consulted)) if is_same_folder(&git_dir, &nearest) => {
-                    Self::at(git_dir, consulted)
+            let mut files = match nearest {
+                Some(nearest) if is_same_folder(&git_dir, &nearest.git_dir) => {
+                    Self::at(git_dir, nearest.consulted)
                 }
                 _ => Self {
                     explained: false,
@@ -250,25 +301,21 @@ impl RepositoryFiles {
             && fs::symlink_metadata(self.git_dir.join("commondir")).is_ok()
     }
 
-    /// Whether the config's own text shows that it names no program. False says nothing.
-    pub(crate) fn config_names_no_program(&self) -> bool {
-        self.explained
-            && self
-                .config_files()
-                .iter()
-                .all(|file| read_whole(file, CONFIG_LIMIT).is_some_and(|text| !may_hold_one(&text)))
+    /// What the config says now, which decides what it names when it includes no other file. `None`
+    /// where only `git` can read it.
+    pub(crate) fn config_texts(&self) -> Option<ConfigTexts> {
+        let [shared, own] = self.config_files();
+        self.explained.then_some(())?;
+        Some(ConfigTexts([
+            read_whole(&shared, CONFIG_LIMIT)?,
+            read_whole(&own, CONFIG_LIMIT)?,
+        ]))
     }
 
     /// Whether the index shows that it records no other repository. False says nothing, and the
-    /// config has to be one that names no program: another file could name another kind of object.
+    /// config has to be one that includes no file, which could name another kind of object.
     pub(crate) fn index_records_no_repository(&self) -> bool {
-        let names_sha1 = |file: &PathBuf| {
-            read_whole(file, CONFIG_LIMIT).is_some_and(|text| {
-                let text = text.to_ascii_lowercase();
-                !text.windows(12).any(|window| window == b"objectformat")
-            })
-        };
-        self.config_files().iter().all(names_sha1)
+        self.config_texts().is_some_and(|texts| texts.name_sha1())
             && read_whole(&self.git_dir.join("index"), INDEX_LIMIT)
                 .is_some_and(|index| records_a_repository(&index) == Some(false))
     }
@@ -316,7 +363,7 @@ impl RepositoryFiles {
     }
 
     /// The files that decide what the config says, as they are now. Included files are not among
-    /// them: a config that includes any is never kept.
+    /// them: what a config that includes any names is never kept.
     pub(crate) fn config_stamps(&self) -> Watched {
         Watched::now(self.config_files())
     }
@@ -336,6 +383,11 @@ impl RepositoryFiles {
                 .into_iter()
                 .chain([self.git_dir.join("index")]),
         )
+    }
+
+    /// `name` in the folder that every working tree shares.
+    pub(crate) fn shared_file(&self, name: &str) -> PathBuf {
+        self.common_dir.join(name)
     }
 
     pub(crate) fn git_dir(&self) -> &Path {
@@ -391,9 +443,9 @@ mod tests {
                 .expect("git answers")
                 .expect("a repository")
         };
-        assert!(files().may_be_kept() && files().config_names_no_program());
+        assert!(files().may_be_kept() && files().config_texts().is_some());
         fs::write(git_dir.join("commondir"), b".\0elsewhere").expect("commondir");
-        assert!(!files().may_be_kept() && !files().config_names_no_program());
+        assert!(!files().may_be_kept() && files().config_texts().is_none());
     }
 
     /// Some versions of `git` look past such a `.git`, so its answer does not rule one out.
