@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { OperationFailure } from '@/shared/contract/failure';
 import { replyOf } from '@/shared/lib/atlas-client/call';
