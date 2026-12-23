@@ -241,7 +241,12 @@
       "outside": "폴더가 이 저장소 폴더 밖에 있어서, 그 폴더를 만든 앱이 관리해요",
       "changed": "Atlas가 확인한 뒤 바뀜",
       "gitStopped": "Git이 지우기 전에 멈췄어요. 터미널에서 git worktree remove를 실행하면 이유가 보여요.",
-      "morePaths": "{paths} 외 {more}개"
+      "morePaths": "{paths} 외 {more}개",
+      "main": "메인 체크아웃이라 정리하지 않아요",
+      "base": "{base} 브랜치예요",
+      "noWork": "따로 남은 커밋이 없어요. 아직 커밋하지 않았거나 {base}에 그대로 이어졌어요.",
+      "folderGone": "폴더가 없어졌는데 Git 목록에는 남아 있어요. 터미널에서 git worktree prune을 실행하세요.",
+      "unmatched": "Git의 기록과 짝을 맞추지 못했어요"
     },
     "putBack": {
       "button": "되돌리기",

@@ -241,7 +241,12 @@
       "outside": "フォルダーがこのリポジトリのフォルダーの外にあるため、作成したアプリが管理します",
       "changed": "Atlasが確認した後に変わりました",
       "gitStopped": "Gitが削除の前に止まりました。ターミナルでgit worktree removeを実行すると理由がわかります。",
-      "morePaths": "{paths}ほか{more}件"
+      "morePaths": "{paths}ほか{more}件",
+      "main": "メインのチェックアウトなので片付けません",
+      "base": "{base} ブランチそのものです",
+      "noWork": "独自のコミットがありません。まだコミットしていないか、{base} がそのまま追いついています。",
+      "folderGone": "フォルダーがなくなり、Git の一覧にだけ残っています。ターミナルで git worktree prune を実行してください。",
+      "unmatched": "Git の記録と照合できませんでした"
     },
     "putBack": {
       "button": "元に戻す",

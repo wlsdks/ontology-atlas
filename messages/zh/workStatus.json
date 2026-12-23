@@ -241,7 +241,12 @@
       "outside": "它的文件夹在此仓库文件夹之外，由创建它的应用管理",
       "changed": "Atlas 检查之后发生了变化",
       "gitStopped": "Git 在删除前停止了。在终端运行 git worktree remove 可以看到原因。",
-      "morePaths": "{paths} 等 {more} 个"
+      "morePaths": "{paths} 等 {more} 个",
+      "main": "这是主检出，不会清理",
+      "base": "它就在 {base} 分支上",
+      "noWork": "没有自己的提交：还没有提交过，或 {base} 已直接推进到它。",
+      "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
+      "unmatched": "无法与 Git 自己的记录对应"
     },
     "putBack": {
       "button": "放回",

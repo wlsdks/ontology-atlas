@@ -241,7 +241,12 @@
       "outside": "Its folder is outside this repository's folder, so the app that made it manages it",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
-      "morePaths": "{paths} and {more} more"
+      "morePaths": "{paths} and {more} more",
+      "main": "The main checkout, which cleaning up never removes",
+      "base": "It is on {base} itself",
+      "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
+      "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
+      "unmatched": "Atlas could not match it to Git's own record"
     },
     "putBack": {
       "button": "Put back",

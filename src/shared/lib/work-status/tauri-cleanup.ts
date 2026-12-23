@@ -19,10 +19,15 @@ export type CleanupKeptReason =
   | { kind: 'originAhead' }
   | { kind: 'outside' }
   | { kind: 'changed' }
-  | { kind: 'gitStopped' };
+  | { kind: 'gitStopped' }
+  | { kind: 'main' }
+  | { kind: 'base' }
+  | { kind: 'noWork' }
+  | { kind: 'folderGone' }
+  | { kind: 'unmatched' };
 
 export interface CleanupItem {
-  /** `branch:<name>` or `worktree:<id>`. */
+  /** `branch:<name>`, `worktree:<id>`, or `listed:<n>` for a worktree that is never a candidate. */
   key: string;
   branch: string | null;
   sha: string;
