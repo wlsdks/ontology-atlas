@@ -236,6 +236,17 @@ fn a_source_words_cannot_judge_asks_for_a_review() {
     assert_eq!(shop.later("sources/new.md", KO_PHONES).reviews().len(), 1);
 }
 
+/// A memo of one line has no second passage to share a word with.
+#[test]
+fn a_memo_of_one_line_asks_when_it_shares_a_word() {
+    let memo = |text| ko().later("sources/memo.md", text).reviews().len();
+    assert_eq!(
+        memo("오늘부터 접수된 환불 건은 재무가 직접 처리하고 매장은 전화만 받는다.\n"),
+        1
+    );
+    assert_eq!(memo("오늘 창고 온도계를 새것으로 바꿨다.\n"), 0);
+}
+
 /// An answer another one replaced asks for nothing, whatever moved.
 #[test]
 fn only_a_current_answer_asks() {

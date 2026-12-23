@@ -19,7 +19,7 @@ answer to be read again, so the mark said nothing and people learned to pass ove
 An answer is marked when a source it cites changed or is gone, when a wiki page it links was
 written again, or when a new or changed source is about its question. The folder's own search
 decides the last one: one passage covers a quarter of the question, rare words weighing more, or
-two passages share a word with it. When words cannot judge a file (a PDF, a picture, another
+two passages share a word with it (one, where the file has only one). When words cannot judge a file (a PDF, a picture, another
 alphabet) the answer is marked: a miss is worse than a mark too many. No model is asked.
 `src-tauri/crates/folder-answers/src/library/answer_reviews.rs` and `source_words.rs` hold it.
 

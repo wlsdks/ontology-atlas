@@ -16,7 +16,7 @@ use raw_source_text::{SourceFile, SourceFormat, UnitKind, read_whole_source, rep
 /// How long one answer reads sources before it tells the page what it has.
 const READ_FOR: Duration = Duration::from_millis(150);
 /// A source is about a question when one passage covers a quarter of it, rare words weighing more,
-/// or when two passages share a word with it. Measured 2026-12-24: on 48 questions it finds every
+/// or when two passages share a word with it, or the only one it has. Measured 2026-12-24: on 48 questions it finds every
 /// source about one that shares a word with it, and also names 13 in 100 of the others in a folder
 /// of mixed subjects, up to 48 in 100 where every document is about one shop. A stricter rule drops
 /// true ones first (`docs/improvements/reliability/an-answer-asks-when-it-should.md`).
@@ -63,6 +63,8 @@ struct ReadSource {
 struct Words {
     /// `None` for a file with nothing in it.
     writing: Option<Writing>,
+    /// How many passages it has.
+    passages: usize,
     /// What it matched of each question it was read for.
     tallies: HashMap<Arc<str>, SourceTally>,
 }
@@ -116,6 +118,7 @@ impl SourceWords {
             let words = passages_of(&root, file).map(|passages| Words {
                 writing: (!passages.is_empty())
                     .then(|| Writing::of(passages.iter().map(SourcePassage::text))),
+                passages: passages.len(),
                 tallies: terms
                     .iter()
                     .map(|(question, terms)| (Arc::clone(question), terms.tally(&passages)))
@@ -163,7 +166,7 @@ impl SourceWords {
             };
             words.writing.is_some_and(|written| written != writing)
                 || reach.best >= COVERS_AT_LEAST
-                || reach.passages >= PASSAGES_AT_LEAST
+                || reach.passages >= PASSAGES_AT_LEAST.min(words.passages.max(1))
         };
         let sources = doubted.sources.iter();
         sources.filter(|path| is_about(path)).cloned().collect()
