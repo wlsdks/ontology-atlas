@@ -234,6 +234,9 @@ fn secret_read_patterns() -> Vec<String> {
             patterns.push(format!("*{SEPARATOR}{word}{SEPARATOR}*.{extension}"));
         }
     }
+    for extension in ["txt", "csv", "json", "y*ml", "ini"] {
+        patterns.extend(name_match::secret_word_patterns(extension));
+    }
     patterns
 }
 

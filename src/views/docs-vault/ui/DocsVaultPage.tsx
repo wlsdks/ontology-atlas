@@ -196,6 +196,7 @@ function DocsVaultContent({
     kindChangeReferrers,
     handlePatchDocFrontmatter,
     handleMoveToKindFolder,
+    handleGiveUid,
   } = writes;
   // Static export cannot prebuild per-slug metadata; mirrors layout.tsx's `%s · siteName`.
   useDocumentTitle(
@@ -514,6 +515,7 @@ function DocsVaultContent({
               domainOptions={domainOptions}
               handlePatchDocFrontmatter={handlePatchDocFrontmatter}
               handleMoveToKindFolder={handleMoveToKindFolder}
+              handleGiveUid={handleGiveUid}
               kindChangeReferrers={kindChangeReferrers}
               handleSelect={handleSelect}
               refSlugResolver={refSlugResolver}
