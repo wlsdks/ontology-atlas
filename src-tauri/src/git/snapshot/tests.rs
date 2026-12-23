@@ -597,10 +597,7 @@ fn a_registered_remote_is_told_apart_and_the_first_send_sets_the_upstream() {
         String::from_utf8_lossy(&out.stdout).trim().to_string()
     };
     git(&base, &["init", "-q", "--bare", "remote.git"]);
-    git(&dir, &["init", "-q"]);
-    git(&dir, &["config", "user.email", "test@example.invalid"]);
-    git(&dir, &["config", "user.name", "atlas test"]);
-    git(&dir, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::repository(&dir, &test_git_settings::TESTER);
     fs::write(dir.join("orders.md"), "---\nkind: domain\n---\n# Orders\n").unwrap();
     git(&dir, &["add", "orders.md"]);
     git(&dir, &["commit", "-qm", "seed"]);

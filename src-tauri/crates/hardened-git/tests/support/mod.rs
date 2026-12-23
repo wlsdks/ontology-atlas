@@ -3,7 +3,6 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use test_git_settings as _;
 
 /// A folder the operating system's temporary area holds, removed when it goes out of scope.
 /// `path` is the canonical spelling (on macOS `/private/var`, not `/var`), as git reports it.
@@ -124,17 +123,12 @@ pub fn plain_git_lenient(cwd: &Path, args: &[&str]) -> String {
 }
 
 pub fn seed_identity(cwd: &Path) {
-    plain_git(cwd, &["config", "user.email", "test@example.invalid"]);
-    plain_git(cwd, &["config", "user.name", "atlas test"]);
-    plain_git(cwd, &["config", "commit.gpgsign", "false"]);
-    plain_git(cwd, &["config", "core.autocrlf", "false"]);
+    test_git_settings::set(cwd, &test_git_settings::TESTER);
 }
 
 pub fn new_repository(base: &TempDir, name: &str) -> PathBuf {
     let repo = base.join(name);
-    std::fs::create_dir_all(&repo).expect("create repo dir");
-    plain_git(&repo, &["init", "-q"]);
-    seed_identity(&repo);
+    test_git_settings::repository(&repo, &test_git_settings::TESTER);
     repo
 }
 

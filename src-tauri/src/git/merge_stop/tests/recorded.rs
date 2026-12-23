@@ -62,8 +62,7 @@ impl Recorder {
 /// The answers of Finish, on a merge of its own.
 fn finishes(recorder: &mut Recorder) {
     let planted = usual("recorded-finish");
-    planted.git(&["config", "user.name", "Mina"]);
-    planted.git(&["config", "user.email", "mina@example.invalid"]);
+    super::finish::with_a_name(&planted);
     let mut press = |state: &str, stamp: Option<&str>| {
         let now = file(&planted, "a.txt");
         let stamp = stamp.unwrap_or_else(|| now["stamp"].as_str().unwrap());

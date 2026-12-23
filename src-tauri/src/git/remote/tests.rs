@@ -23,9 +23,7 @@ fn push_from_another_computer(scratch: &Scratch, file: &str, body: &str) {
         scratch.work.parent().unwrap(),
         &["clone", "-q", "--branch", "main", &origin, "other"],
     );
-    run(&other, &["config", "user.email", "test@example.invalid"]);
-    run(&other, &["config", "user.name", "atlas test"]);
-    run(&other, &["config", "commit.gpgsign", "false"]);
+    test_git_settings::set(&other, &test_git_settings::TESTER);
     std::fs::write(other.join(file), body).unwrap();
     run(&other, &["add", file]);
     run(&other, &["commit", "-qm", "from another computer"]);
