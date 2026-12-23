@@ -47,6 +47,9 @@ pub struct GitInvocation<'a> {
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Bytes written to standard input; `None` closes it.
     pub stdin: Option<&'a [u8]>,
+    /// A file `git` takes for the repository's index, as `git` spells it from [`Self::cwd`]. An
+    /// inherited `GIT_INDEX_FILE` never reaches a run.
+    pub index_file: Option<&'a Path>,
     /// On Unix, `git` starts as the leader of a process group of its own, and a run ended by its
     /// timeout or its stop is ended by calling this, so every hook, `ssh` or helper it started ends
     /// with it. The call ends the group whole and returns; it should let `git` remove its locks
@@ -70,6 +73,7 @@ impl<'a> GitInvocation<'a> {
             timeout: None,
             stop: None,
             stdin: None,
+            index_file: None,
             end_group: None,
             on_spawn: None,
             environment: None,
@@ -260,6 +264,9 @@ pub fn run_git(invocation: GitInvocation<'_>) -> Result<GitOutput, GitRunError> 
         invocation.network,
         invocation.environment,
     )?;
+    if let Some(index_file) = invocation.index_file {
+        command.env("GIT_INDEX_FILE", index_file);
+    }
     command
         .stdin(if invocation.stdin.is_some() {
             Stdio::piped()

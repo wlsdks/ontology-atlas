@@ -2,25 +2,17 @@
 //! tree, the checked-out commit, a commit's tree, blobs, the first-parent line and the local clock.
 
 use std::path::Path;
-use std::process::Stdio;
 
 use hardened_git::{BlobAt, CommitId, RepoPath};
 
 use crate::coded_error::coded;
+use crate::git::LocalRun;
 
 /// One read's standard output; a refusal is `git-command-failed` with what Git said.
 fn git_bytes(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let mut command = crate::git::git_command(root, args)?;
-    command.env("LC_ALL", "C").stdin(Stdio::null());
-    let output = command
-        .output()
-        .map_err(|error| coded("git-not-runnable", error))?;
-    let output = crate::git::checked_output(&command, output)?;
-    if !output.status.success() {
-        return Err(coded(
-            "git-command-failed",
-            String::from_utf8_lossy(&output.stderr).trim(),
-        ));
+    let output = crate::git::run_local(root, LocalRun::Read, args)?;
+    if !output.success() {
+        return Err(coded("git-command-failed", output.stderr_text().trim()));
     }
     Ok(output.stdout)
 }

@@ -4,12 +4,14 @@
 //! it from the checked-out folder, each time at a new place, and deletes it, record and all.
 
 use std::path::{Path, PathBuf};
-use std::process::{Output, Stdio};
+
+use hardened_git::GitOutput;
 
 use super::super::fix_worktree::{
     FixStarts, located, new_check_place, pinned_args, remove_check_worktrees,
 };
 use super::staging;
+use crate::git::LocalRun;
 
 /// A fix found on disk.
 pub(super) struct FixGround {
@@ -22,28 +24,27 @@ pub(super) struct FixGround {
     pub(super) base_commit: String,
 }
 
-fn run(cwd: &Path, args: &[&str]) -> Result<Output, String> {
-    let failed = |reason: String| format!("worktree-failed:{reason}");
-    let mut command = crate::git::git_command(cwd, args).map_err(failed)?;
-    command.env("LC_ALL", "C").stdin(Stdio::null());
-    let output = command
-        .output()
-        .map_err(|error| failed(error.to_string()))?;
-    crate::git::checked_output(&command, output).map_err(failed)
+fn failed(reason: &str) -> String {
+    format!("worktree-failed:{reason}")
+}
+
+fn run(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
+    crate::git::run_local(cwd, kind, args).map_err(|reason| failed(&reason))
+}
+
+/// What a run printed, or the first line of what `git` said against it.
+fn printed(output: GitOutput) -> Result<Vec<u8>, String> {
+    if output.success() {
+        Ok(output.stdout)
+    } else {
+        let said = output.stderr_text();
+        Err(failed(said.lines().next().unwrap_or("git").trim()))
+    }
 }
 
 /// `git` in `cwd`, its output on success.
-pub(super) fn git(cwd: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = run(cwd, args)?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        let said = String::from_utf8_lossy(&output.stderr);
-        Err(format!(
-            "worktree-failed:{}",
-            said.lines().next().unwrap_or("git").trim()
-        ))
-    }
+pub(super) fn git(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+    printed(run(cwd, kind, args)?)
 }
 
 /// The fix `fix_id` names, as the fix list reads it from Git, with the commit it was made from.
@@ -85,7 +86,7 @@ fn not_committed(why: &str, path: &str) -> String {
 /// name.
 pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
-    let (paths, left_out) = staging::changed_paths(&pinned.git(&STATUS)?);
+    let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
     // Atlas stores the bytes as they are, so a file that has a filter, the person's own too, would
     // be stored in the form the filter exists to keep out of Git.
     if let Some(path) = pinned.filtered(&paths)?.first() {
@@ -123,15 +124,14 @@ pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
         index_info.push(0);
     }
     if !index_info.is_empty() {
-        pinned.with_input(&["update-index", "-z", "--index-info"], &index_info)?;
+        pinned.write_from(&["update-index", "-z", "--index-info"], &index_info)?;
     }
-    if !pinned
-        .run(&["diff", "--cached", "--quiet"])?
-        .status
-        .success()
-    {
+    if !pinned.run(&["diff", "--cached", "--quiet"])?.success() {
         let message = format!("fix: {} (an Atlas fix conversation)", fix.branch);
-        pinned.git(&["commit", "--quiet", "--no-verify", "--message", &message])?;
+        pinned.git(
+            LocalRun::Write,
+            &["commit", "--quiet", "--no-verify", "--message", &message],
+        )?;
     }
     Ok((tip(fix)?, left_out))
 }
@@ -150,7 +150,11 @@ const STATUS: [&str; 5] = [
 /// leaves out (`staging::changed_paths`) does not count.
 pub(crate) fn holds_work(repo_root: &Path, worktree: &Path) -> Result<bool, String> {
     let pinned = Pinned::at(repo_root, worktree)?;
-    Ok(!staging::changed_paths(&pinned.git(&STATUS)?).0.is_empty())
+    Ok(
+        !staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?)
+            .0
+            .is_empty(),
+    )
 }
 
 /// `git` on one worktree, pinned to its verified records (`pinned_args`) and run from the
@@ -174,34 +178,38 @@ impl<'a> Pinned<'a> {
         all
     }
 
-    fn run(&self, args: &[&str]) -> Result<Output, String> {
-        run(self.repo_root, &self.args(args))
+    fn run(&self, args: &[&str]) -> Result<GitOutput, String> {
+        run(self.repo_root, LocalRun::Read, &self.args(args))
     }
 
-    pub(super) fn git(&self, args: &[&str]) -> Result<Vec<u8>, String> {
-        git(self.repo_root, &self.args(args))
+    pub(super) fn git(&self, kind: LocalRun, args: &[&str]) -> Result<Vec<u8>, String> {
+        git(self.repo_root, kind, &self.args(args))
     }
 
-    fn with_input(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
-        with_input(self.repo_root, &self.args(args), input)
+    /// A change `git` reads from `input`, its output on success.
+    fn write_from(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
+        let args = self.args(args);
+        let output =
+            crate::git::run_local_with_input(self.repo_root, LocalRun::Write, &args, input);
+        printed(output.map_err(|reason| failed(&reason))?)
     }
 
     /// Which of `paths` Git would store through a program.
     fn filtered(&self, paths: &[String]) -> Result<Vec<String>, String> {
         let stored = hardened_git::Filtered::StoredByAny(paths);
         crate::git::filtered_files(self.repo_root, &self.options, stored)
-            .map_err(|reason| format!("worktree-failed:{reason}"))
+            .map_err(|reason| failed(&reason))
     }
 
     /// Writes `bytes` into the repository's objects as they are, no filter applied; answers the id.
     fn store(&self, bytes: &[u8]) -> Result<String, String> {
-        let out = self.with_input(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
+        let out = self.write_from(&["hash-object", "-w", "--no-filters", "--stdin"], bytes)?;
         Ok(String::from_utf8_lossy(&out).trim().to_string())
     }
 
     /// The id that removes a path from the index, as long as the repository's object ids.
     fn null_id(&self) -> Result<String, String> {
-        let format = self.git(&["rev-parse", "--show-object-format"])?;
+        let format = self.git(LocalRun::Read, &["rev-parse", "--show-object-format"])?;
         let width = if String::from_utf8_lossy(&format).trim() == "sha256" {
             64
         } else {
@@ -211,46 +219,12 @@ impl<'a> Pinned<'a> {
     }
 }
 
-/// `git` in `cwd` with `input` on its standard input, its output on success.
-fn with_input(cwd: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
-    use std::io::Write as _;
-    let mut command =
-        crate::git::git_command(cwd, args).map_err(|reason| format!("worktree-failed:{reason}"))?;
-    let mut child = command
-        .env("LC_ALL", "C")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("worktree-failed:{error}"))?;
-    // Written from its own thread, so a large input cannot stall against a full output pipe.
-    let mut stdin = child.stdin.take().ok_or("worktree-failed:stdin")?;
-    let input = input.to_vec();
-    let writer = std::thread::spawn(move || stdin.write_all(&input));
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("worktree-failed:{error}"))?;
-    let output = crate::git::checked_output(&command, output)
-        .map_err(|reason| format!("worktree-failed:{reason}"))?;
-    let written = writer
-        .join()
-        .map_err(|_| "worktree-failed:stdin".to_string())?;
-    if output.status.success() && written.is_ok() {
-        Ok(output.stdout)
-    } else {
-        let said = String::from_utf8_lossy(&output.stderr);
-        Err(format!(
-            "worktree-failed:{}",
-            said.lines().next().unwrap_or("git").trim()
-        ))
-    }
-}
-
 /// The fix branch's commit, read in the checked-out folder.
 pub(super) fn tip(fix: &FixGround) -> Result<String, String> {
     let reference = format!("refs/heads/{}^{{commit}}", fix.branch);
     let out = git(
         &fix.repo_root,
+        LocalRun::Read,
         &["rev-parse", "--verify", "--quiet", &reference],
     )?;
     Ok(String::from_utf8_lossy(&out).trim().to_string())
@@ -266,6 +240,7 @@ pub(super) fn ready_base(fix: &FixGround) -> Result<PathBuf, String> {
     let path = base.to_string_lossy();
     git(
         &fix.repo_root,
+        LocalRun::Write,
         &[
             "worktree",
             "add",

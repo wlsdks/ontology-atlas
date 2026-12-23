@@ -14,7 +14,7 @@ use super::repo::{
 };
 use super::runner::{
     GitRun, StoppableRun, refuse_named_program, replaces_a_filter, run_git, run_git_until_stopped,
-    run_merge_half_of_pull, run_network_git, validate_vault_dir,
+    run_git_write, run_merge_half_of_pull, run_network_git, validate_vault_dir,
 };
 use crate::coded_error::coded;
 
@@ -323,7 +323,7 @@ pub fn git_set_remote(vault_path: String, url: String) -> Result<GitSetRemoteRes
         let existing = get_remote_url(&repo_root, "origin");
         // `add` fails when origin exists.
         let subcommand = if existing.is_some() { "set-url" } else { "add" };
-        let out = run_git(
+        let out = run_git_write(
             &repo_root,
             &["remote", subcommand, "origin", clean.as_str()],
         )?;

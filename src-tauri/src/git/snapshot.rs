@@ -19,7 +19,7 @@ use super::repo::{
 };
 use super::runner::{
     GitRun, file_names, filtered_files, named_in_refusal, refuse_filtered, run_git,
-    run_git_with_deadline, run_network_git, validate_vault_dir,
+    run_git_with_deadline, run_git_write, run_network_git, validate_vault_dir,
 };
 use super::unseen_edits::unseen_edits;
 use crate::coded_error::coded;
@@ -189,7 +189,7 @@ fn track_destination(repo_root: &Path, branch: &str, remote: &str, target: &str)
         return true;
     }
     let tracking = format!("refs/remotes/{remote}/{}", &target["refs/heads/".len()..]);
-    run_git(
+    run_git_write(
         repo_root,
         &["branch", "--set-upstream-to", &tracking, branch],
     )
@@ -341,7 +341,7 @@ pub fn git_snapshot(
         if !untracked.is_empty() {
             let mut add_args: Vec<&str> = vec!["add", "--"];
             add_args.extend_from_slice(&untracked);
-            let add_run = run_git(&repo_root, &add_args)?;
+            let add_run = run_git_write(&repo_root, &add_args)?;
             if !add_run.success {
                 let info = classify_git_error(&git_error_text(&add_run), "commit");
                 return Err(classified_error_string(&info));

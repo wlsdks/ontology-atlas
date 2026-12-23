@@ -1091,7 +1091,6 @@ fn a_huge_diff_is_read_only_up_to_the_ceiling() {
     .unwrap();
     assert!(read.success);
     assert!(read.cut);
-    assert!(!read.complete);
     assert!(read.lines < 5000);
     assert_eq!(read.kept.lines().count(), 10);
 }

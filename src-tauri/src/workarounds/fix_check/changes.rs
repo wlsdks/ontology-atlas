@@ -10,6 +10,7 @@ use workaround_count::classify::is_counted_file;
 
 use super::Classify;
 use super::ground::git;
+use crate::git::LocalRun;
 
 /// A file larger than this is not read: no source file a person keeps is this large.
 const LARGEST_FILE: usize = 4 * 1024 * 1024;
@@ -35,6 +36,7 @@ pub(super) fn changed_files(
 ) -> Result<Vec<Changed>, String> {
     let raw = git(
         repo_root,
+        LocalRun::Read,
         &[
             "diff",
             "--raw",
@@ -71,6 +73,7 @@ pub(super) fn changed_files(
 fn text_at(repo_root: &Path, commit: &str, path: &str) -> Option<String> {
     let bytes = git(
         repo_root,
+        LocalRun::Read,
         &["cat-file", "blob", &format!("{commit}:{path}")],
     )
     .ok()?;
@@ -123,6 +126,6 @@ pub(super) fn fill_base(
     }
     let mut args = vec!["checkout", tip, "--"];
     args.extend(files.iter().map(String::as_str));
-    super::ground::Pinned::at(repo_root, base)?.git(&args)?;
+    super::ground::Pinned::at(repo_root, base)?.git(LocalRun::Write, &args)?;
     Ok(())
 }

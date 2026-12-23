@@ -11,7 +11,7 @@ use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, ge
 use super::classify::first_nonempty_line;
 use super::recheck::operation_in_progress;
 use super::repo::{require_repo_root, vault_pathspec};
-use super::runner::{filtered_files, refuse_filtered, run_git, validate_vault_dir};
+use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write, validate_vault_dir};
 use crate::coded_error::coded;
 use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without_links};
 
@@ -516,7 +516,7 @@ pub fn git_restore_file(
             return Err(coded("restore-changed-since", ""));
         }
 
-        let run = run_git(
+        let run = run_git_write(
             &repo_root,
             &[
                 "restore",

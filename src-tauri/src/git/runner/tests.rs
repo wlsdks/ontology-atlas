@@ -733,3 +733,83 @@ fn on_windows_a_timed_out_git_leaves_no_program_behind() {
         "a program the timed-out commit's hook started outlived the run"
     );
 }
+
+/// A `git` that hangs on `hung_on`, and a second for it to answer in.
+#[cfg(unix)]
+fn stuck_on(hung_on: &str) -> (crate::git::test_support::Scratch, stand_in::Guard) {
+    let scratch = crate::git::test_support::Scratch::new("stuck-git");
+    let programs = scratch.work.join(".git/stand-ins");
+    fs::create_dir_all(&programs).unwrap();
+    stand_in::git_that_never_finishes(&programs, hung_on);
+    let installed = stand_in::install(&programs, Duration::from_secs(1));
+    (scratch, installed)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
+    const HUNG: &str = "--atlas-hung";
+    let (scratch, _installed) = stuck_on(HUNG);
+    let work = &scratch.work;
+    let asked = Instant::now();
+    let read = run_git(work, &["status", HUNG]).unwrap_err();
+    assert!(read.starts_with("git-read-timeout:"), "{read}");
+    let names = file_names(work, &["ls-files", HUNG]).unwrap_err();
+    assert!(names.starts_with("git-read-timeout:"), "{names}");
+    let fed = run_git_with_input(work, &["check-ignore", HUNG], b"one").unwrap_err();
+    assert!(fed.starts_with("git-read-timeout:"), "{fed}");
+    let lines = run_git_read_lines_bounded(work, &["diff", HUNG], 10, 100, 100)
+        .err()
+        .unwrap();
+    assert!(lines.starts_with("git-read-timeout"), "{lines}");
+    let write = run_git_write(work, &["add", HUNG]).unwrap_err();
+    assert!(write.starts_with("git-timeout:"), "{write}");
+    assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_says_its_version_is_neither_there_nor_missing() {
+    let (_scratch, _installed) = stuck_on("--version");
+    let asked = Instant::now();
+    let error = git_version().unwrap_err();
+    assert!(error.starts_with("git-read-timeout"), "{error}");
+    assert!(asked.elapsed() < Duration::from_secs(10));
+}
+
+/// A start the system holds never reaches the run's own deadline.
+#[test]
+fn a_run_that_never_starts_is_left_at_its_deadline_and_told() {
+    let given_up = Arc::new(AtomicBool::new(false));
+    let (release, held) = mpsc::channel::<()>();
+    let (seen, told) = mpsc::channel();
+    let flag = Arc::clone(&given_up);
+    let moment = Duration::from_millis(50);
+    let ended = answered_in_time(Some(moment), None, moment, &given_up, move || {
+        let _ = held.recv();
+        let _ = seen.send(flag.load(Ordering::Relaxed));
+        Ok(())
+    });
+    assert!(matches!(ended, Err(GitRunError::TimedOut)), "{ended:?}");
+    drop(release);
+    assert!(told.recv().unwrap(), "a git that starts now is ended");
+}
+
+#[test]
+fn a_run_that_never_starts_can_still_be_stopped() {
+    let given_up = AtomicBool::new(false);
+    let (release, held) = mpsc::channel::<()>();
+    let asked = std::cell::Cell::new(0);
+    let on_the_third = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 2
+    };
+    let moment = Duration::from_millis(50);
+    let ended = answered_in_time(None, Some(&on_the_third), moment, &given_up, move || {
+        let _ = held.recv();
+        Ok(())
+    });
+    assert!(matches!(ended, Err(GitRunError::Stopped)), "{ended:?}");
+    assert!(given_up.load(Ordering::Relaxed));
+    drop(release);
+}
