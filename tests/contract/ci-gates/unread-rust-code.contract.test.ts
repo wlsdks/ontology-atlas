@@ -44,14 +44,21 @@ interface RustFile {
   file: string;
   /** The code without comments, items built for tests alone and plain re-exports. */
   code: string;
+  /** The plain re-exports, which use a dependency without reading an item. */
+  reexports: string;
 }
 
 const WITHOUT_COMMENTS = /r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\.[^']*|[^'\\\n])'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 const TEST_ITEM = /#\[cfg\((?:(?:all|any)\()?(?:test\b|feature = "test-hooks")[^\]]*\]\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:mod|fn|use|impl|struct|const|static)\b[^{;]*([{;])/;
+const REEXPORT = /^[ \t]*pub use [^;]*;/gm;
+const DERIVE_MACRO = /#\[proc_macro_derive\((\w+)[^\]]*\]\s*pub fn \w+/g;
 const ITEM = /^[ \t]*pub (?:const |async |unsafe |extern "C" )*(fn|struct|enum|const|trait|type|static) (\w+)/gm;
 
-/** `source` as shipped: text in quotes stays, so a brace in it is blanked before braces are counted. */
-function shipped(source: string): string {
+/**
+ * `source` as shipped: text in quotes stays, so a brace in it is blanked before braces are counted.
+ * A derive macro goes by the name it is derived by, since no code can call its function.
+ */
+function shipped(source: string): Pick<RustFile, 'code' | 'reexports'> {
   let code = source.replace(WITHOUT_COMMENTS, (found) => (found.startsWith('/') ? '' : found.replace(/[{}]/g, ' ')));
   for (let item = TEST_ITEM.exec(code); item; item = TEST_ITEM.exec(code)) {
     let end = item.index + item[0].length;
@@ -60,7 +67,11 @@ function shipped(source: string): string {
     }
     code = code.slice(0, item.index) + code.slice(end);
   }
-  return code.replace(/^[ \t]*pub use [^;]*;/gm, (reexport) => (reexport.match(/\w+ as \w+/g) ?? []).join(' '));
+  code = code.replace(DERIVE_MACRO, 'pub fn $1');
+  return {
+    code: code.replace(REEXPORT, (reexport) => (reexport.match(/\w+ as \w+/g) ?? []).join(' ')),
+    reexports: (code.match(REEXPORT) ?? []).join('\n'),
+  };
 }
 
 const isTestFile = (file: string) => /(?:^|\/)(?:tests?|[a-z_]*_tests|test_[a-z_]+)(?:\.rs$|\/)/.test(file);
@@ -74,7 +85,7 @@ function rustFiles(directory: string, crate: string): RustFile[] {
   );
   return [...files, ...(existsSync(path.join(directory, 'build.rs')) ? ['build.rs'] : [])]
     .filter((file) => file.endsWith('.rs') && !isTestFile(file))
-    .map((file) => ({ crate, file, code: shipped(readFileSync(path.join(directory, file), 'utf8')) }));
+    .map((file) => ({ crate, file, ...shipped(readFileSync(path.join(directory, file), 'utf8')) }));
 }
 
 /** The public items of the files that no code names but their own definition. O(characters). */
@@ -93,6 +104,9 @@ function dependencies(manifest: string): string[] {
   return [...sections].flatMap(([, body]) => [...body.matchAll(/^([\w-]+)(?:\.\w+)*\s*=/gm)].map(([, name]) => name));
 }
 
+const names = (files: readonly RustFile[], dependency: string) =>
+  files.some(({ code, reexports }) => new RegExp(`\\b${dependency.replaceAll('-', '_')}\\b`).test(`${code}\n${reexports}`));
+
 const crates = workspaceMembers(manifestOf(WORKSPACE)).map((member: string) => path.join(WORKSPACE, member));
 const files = [WORKSPACE, ...crates].flatMap((directory) => rustFiles(directory, path.basename(directory)));
 
@@ -108,8 +122,8 @@ describe('unread Rust code', () => {
 
   it('every dependency a manifest lists is named in that crate', () => {
     const listed = [WORKSPACE, ...crates].flatMap((directory) => {
-      const code = files.filter(({ crate }) => crate === path.basename(directory)).map((file) => file.code).join('\n');
-      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: new RegExp(`\\b${name.replaceAll('-', '_')}\\b`).test(code) }));
+      const own = files.filter(({ crate }) => crate === path.basename(directory));
+      return dependencies(manifestOf(directory)).map((name) => ({ crate: path.basename(directory), name, isNamed: names(own, name) }));
     });
     expect(listed.length, 'no dependency found').toBeGreaterThan(150);
     expect(
@@ -123,9 +137,17 @@ describe('unread Rust code', () => {
     ['an item only a test names', 'pub fn tested() {}\n#[cfg(test)]\nmod tests {\n    fn t() { super::tested(); }\n}', ['a: tested']],
     ['an item only a comment and a re-export name', '/// See [`kept`].\npub fn kept() {}\npub use kept;', ['a: kept']],
     ['an item re-exported under another name', 'pub fn call() {}\npub use call as add;', []],
+    ['a derive macro nothing derives', '#[proc_macro_derive(Lone, attributes(ts))]\npub fn lone() {}', ['a: Lone']],
+    ['a derive macro by the name it is derived by', '#[proc_macro_derive(Kept, attributes(ts))]\npub fn kept() {}\n#[derive(Kept)]\nstruct Row;', []],
     ['an item another names', 'pub fn read() {}\nfn main() { read(); }', []],
     ['an item named after a test item with a brace in its text', 'pub fn read() {}\n#[cfg(test)]\nfn t() { "{" }\nfn main() { read(); }', []],
   ])('finds %s', (_, source, found) => {
-    expect(unread([{ crate: 'a', file: 'src/lib.rs', code: shipped(source) }])).toEqual(found);
+    expect(unread([{ crate: 'a', file: 'src/lib.rs', ...shipped(source) }])).toEqual(found);
+  });
+
+  it('takes a re-export for a use of its dependency, and a comment for none', () => {
+    const file = (source: string) => [{ crate: 'a', file: 'src/lib.rs', ...shipped(source) }];
+    expect(names(file('pub use wire_shape::wire;'), 'wire-shape')).toBe(true);
+    expect(names(file('// wire_shape\npub fn other() {}'), 'wire-shape')).toBe(false);
   });
 });
