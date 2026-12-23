@@ -13,10 +13,10 @@ export async function askTextCommand<T>(command: string, args: Record<string, un
 }
 
 /** `vault_edit_check_text` over a folder of `files`, its notes by path: which identities they claim decides. */
-export async function checkNoteTextIn(files: Readonly<Record<string, string>>, args: Record<string, unknown>): Promise<null> {
-  const answered = await askServeProgram({ ...args, command: 'vault_edit_check_text', files });
+export async function checkNoteTextIn(files: Readonly<Record<string, string>>, args: Record<string, unknown>): Promise<string> {
+  const answered = await askServeProgram({ ...args, command: 'vault_edit_check_text', uid: crypto.randomUUID(), files });
   if ('error' in answered) throw answered.error;
-  return null;
+  return answered.ok as string;
 }
 
 /** `text` read as the note it would be. */

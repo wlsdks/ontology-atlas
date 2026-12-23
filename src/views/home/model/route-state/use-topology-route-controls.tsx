@@ -2,8 +2,8 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 
 import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-storage/use-local-storage-boolean";
 import { resolveIndexPanelState, resolveLeftSlotOwner, resolveRenderedIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
-import { useCallback, useMemo, useState } from "react";
-import { enterRealmRouteState, exitRealmRouteState, limitExpandedParents, toggleExpandedParent } from "./url-state";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { type OutsideRealm, enterRealmRouteState, exitRealmRouteState, limitExpandedParents, toggleExpandedParent } from "./url-state";
 import { writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
 const INDEX_PANEL_COLLAPSED_KEY = "demo:index-panel-collapsed:v1";
 interface Options {
@@ -51,15 +51,26 @@ export function useTopologyRouteControls({
     },
     [expandAllActive, setRouteState, setExpandAllActive, setFitViewToken, expand.maxOpenParents],
   );
+  // Walking from one concept's inside to another's keeps the place the first one was entered from.
+  const cameFrom = useRef<{ realmSlug: string; outside: OutsideRealm | null } | null>(null);
   const handleEnterRealm = useCallback(
     (slug: string) => {
       setExpandAllActive(false);
-      setRouteState((current) => enterRealmRouteState(current, slug));
+      setRouteState((current) => {
+        const kept = current.realmSlug === null ? null : cameFrom.current;
+        cameFrom.current = {
+          realmSlug: slug,
+          outside: current.realmSlug === null
+            ? { selectedSlug: current.selectedSlug, expandedParents: current.expandedParents }
+            : kept?.realmSlug === current.realmSlug ? kept.outside : null,
+        };
+        return enterRealmRouteState(current, slug);
+      });
     },
     [setExpandAllActive, setRouteState],
   );
   const handleExitRealm = useCallback(() => {
-    setRouteState((current) => exitRealmRouteState(current));
+    setRouteState((current) => exitRealmRouteState(current, cameFrom.current?.realmSlug === current.realmSlug ? cameFrom.current.outside : null));
   }, [setRouteState]);
   // INDEX is the default left occupant: localStorage holds the preference and `?index=` wins
   // (`resolveIndexPanelState`). `resolveLeftSlotOwner` decides between it and the analysis rail.

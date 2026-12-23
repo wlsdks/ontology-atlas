@@ -59,6 +59,7 @@
     "removed": "已移除关系：{source} → {target}"
   },
   "back": "关系列表",
+  "title": "编辑关系",
   "editOne": "编辑关系",
   "count": "{count} 条关系",
   "writtenHere": "写在此概念中的关系 {count} 条",

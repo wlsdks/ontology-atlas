@@ -172,6 +172,11 @@ Ask brief suppresses the folder's ordinary automatic-write policy.
 Exact Ask retries retain that authority and their original report context across
 runtime changes. A changed question, vault, or report version cannot turn a stale
 report reply into an ordinary fileable answer.
+Picking another agent while a report is being written ends that turn, and the
+agent picked sends the request once. An answered or stopped request is not sent
+again. Opening another agent's finished conversation ends the turn too, but
+sends that agent nothing: a message names the question that did not finish. A
+refresh of a saved answer also says that it did not finish.
 
 **Report and document (2026-09-27).** One explicit ACP action turns the current
 question into a report request: answer, cited originals, disagreements or
@@ -231,7 +236,8 @@ matching folder-watch event is consumed instead of producing a second notificati
 
 **Concept sets (2026-09-28; in the map's Documents view since 2026-12-03; stored as saved constellations since 2026-09-15).**
 `/docs/?ontologyView=sets` lists each saved selection's name, purpose, and ontology
-concept count. The earlier Work scopes tab is a compatible URL alias:
+concept count. **Choose concepts to group** opens the form: the chosen concepts stand first, each
+removable, above a list grouped by domain. The earlier Work scopes tab is a compatible URL alias:
 `/library/?tab=collections` becomes `/docs/?ontologyView=sets`, preserving all other
 parameters and the fragment. `ontologyView` is independent of the document
 reader's legacy `view` parameter; drafts survive switching between documents and sets.

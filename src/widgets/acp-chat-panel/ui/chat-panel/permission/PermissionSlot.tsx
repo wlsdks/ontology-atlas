@@ -44,7 +44,8 @@ export function PermissionSlot({
       open={Boolean(pending) || answerHold > 0}
       origin="bottom center"
       motion="overlay"
-      className="max-h-[70%] shrink-0 [@media(max-height:800px)]:max-h-[50%]"
+      // It gives way before the composer does: the turn's Stop is there.
+      className="flex max-h-[70%] min-h-0 shrink flex-col [@media(max-height:800px)]:max-h-[50%]"
     >
       {permissionDeferred ? (
         <div className="ai-row-swap flex items-center gap-3 rounded-panel border border-[color:var(--color-divider)] p-[var(--card-pad)]" data-testid="acp-permission-deferred">

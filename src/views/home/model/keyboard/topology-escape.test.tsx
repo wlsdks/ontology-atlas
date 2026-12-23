@@ -33,15 +33,15 @@ type SetsStore = NonNullable<ComponentProps<typeof SavedConstellationsControl>["
 const noSetsYet = { status: "ready", constellations: [], error: null, reload: vi.fn(), saveConstellation: vi.fn(), deleteConstellation: vi.fn() } as unknown as SetsStore;
 
 /** What the map's own Escape did: the surfaces in front of it are real, and so is its listener. */
-const map = { deselect: vi.fn(), leaveRealm: vi.fn() };
+const map = { deselect: vi.fn(), leaveRealm: vi.fn(), route: vi.fn() };
 
 type KeyboardOptions = Parameters<typeof useTopologyKeyboard>[0];
 
-function TheMap({ realm = null, children }: { realm?: string | null; children: ReactNode }) {
+function TheMap({ realm = null, analysisMode = "overview", children }: { realm?: string | null; analysisMode?: "overview" | "path"; children: ReactNode }) {
   const ref = { current: false };
   useTopologyKeyboard({
     setOntologySearchOpen: vi.fn(), setShortcutsOpen: vi.fn(), setDocsDrawerOpen: vi.fn(),
-    localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState: vi.fn(), noFolderSettled: false, requestVaultOpen: vi.fn(),
+    analysisMode, localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState: map.route, noFolderSettled: false, requestVaultOpen: vi.fn(),
     topologyAgentOrchestration: { agentDockOpen: false, closeVaultAgent: vi.fn() },
     homeWorkbenchController: { acpDockFrameOpenRef: ref },
     topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
@@ -108,6 +108,14 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
     expect(map.deselect).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves the path view and keeps the concept it started from", () => {
+    render(<TheMap analysisMode="path">{null}</TheMap>);
+    pressEscape();
+    untouchedMap();
+    const shown = { analysisMode: "path", pathSourceSlug: "domain:orders", pathTargetSlug: null, selectedSlug: "domain:orders" };
+    expect(map.route.mock.lastCall![0](shown)).toEqual({ ...shown, analysisMode: "overview", pathSourceSlug: null });
+  });
+
   it("closes the folder switcher and keeps the chosen concept", () => {
     const vault = {
       example: false, status: "loaded", handle: { kind: "directory", name: "shop" }, manifest: { docs: [] }, recentVaults: [],
@@ -121,6 +129,24 @@ describe("one Escape on the map closes the innermost open surface alone", () => 
     expect(chip).toHaveAttribute("aria-expanded", "false");
     expect(chip).toHaveFocus();
     untouchedMap();
+  });
+
+  it("⌘O over the example opens the folder chooser, and over a folder its switcher", () => {
+    const openFolder = vi.fn();
+    const example = {
+      example: true, status: "loaded", handle: null, manifest: { docs: [] }, recentVaults: [],
+      open: openFolder, openRecent: vi.fn(), forgetRecent: vi.fn(), close: vi.fn(),
+    };
+    const over = (vault: object) => <TheMap><FixedLocalVault vault={vault as FixedVault}><VaultSwitchChip place="map" /></FixedLocalVault></TheMap>;
+    const pressOpen = () => fireEvent.keyDown(document.body, { key: "o", code: "KeyO", metaKey: true });
+    const { unmount } = render(over(example));
+    pressOpen();
+    expect(openFolder).toHaveBeenCalledTimes(1);
+    unmount();
+    render(over({ ...example, example: false, handle: { kind: "directory", name: "shop" } }));
+    pressOpen();
+    expect(screen.getByTestId("vault-switch-chip")).toHaveAttribute("aria-expanded", "true");
+    expect(openFolder).toHaveBeenCalledTimes(1);
   });
 
   it("closes the agent usage popover and keeps the chosen concept", () => {

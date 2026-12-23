@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
-import type { useReviewMark } from '@/features/vault-ontology';
+import { localDay, type useReviewMark } from '@/features/vault-ontology';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
@@ -30,8 +30,6 @@ export interface RecheckBoard {
   triage: RecheckTriage;
   /** Rows settled in this session and not undone, so no longer listed. */
   settled: number;
-  /** Rows a person checked that stay listed: their file is still gone, or their document is not committed yet. */
-  checked: number;
   /** The changes behind some rows are being read: until then those stand in the first tier. */
   readingCauses: boolean;
   /** Nothing is known of the changes yet, so the rows have no groups to stand in. */
@@ -54,6 +52,8 @@ export interface RecheckBoard {
   undo: (id: string) => void;
   /** Writes the person's review of the row's document; `message` says what that changes here. */
   check: (row: RecheckRow, message?: string) => void;
+  /** Its code moved today: a review holds only its day, so the row is gone for good once the document is committed. */
+  movedToday: (row: RecheckRow) => boolean;
   /** Takes back a review written in this run; null when the row carries none. */
   uncheckOf: (row: RecheckRow) => (() => void) | null;
   checking: boolean;
@@ -360,13 +360,17 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     const doc = docOf(row);
     return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;
   }, [docOf, undoReview, undoable]);
-  const { checked, listed, settledAway } = useMemo(() => {
+  const movedToday = useCallback((row: RecheckRow) => {
+    const at = recheck.groups.find((group) => group.reason === 'stale')?.rows.find((stale) => rowKey(stale) === rowKey(row))?.changedAt;
+    return at != null && localDay(new Date(at)) === localDay(new Date());
+  }, [recheck]);
+  const { listed, settledAway } = useMemo(() => {
     const rows = rowsOf(triage);
     const keys = new Set(rows.map(rowKey));
     const away = new Set(settledRows.map(rowKey).filter((key) => !keys.has(key)));
-    return { checked: rows.filter((row) => row.checkedOn !== undefined).length, listed: new Set(rows.map((row) => row.docSlug)), settledAway: away.size };
+    return { listed: new Set(rows.map((row) => row.docSlug)), settledAway: away.size };
   }, [settledRows, triage]);
   const reviewedAway = Object.entries(marks).filter(([slug, mark]) => mark.settled && !listed.has(slug)).length;
 
-  return { triage, settled: settledAway + reviewedAway, checked, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, check, movedToday, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, presses, notices, busy, awaiting, canWrite: bridge !== null, hold, steady, settle, undo };
 }

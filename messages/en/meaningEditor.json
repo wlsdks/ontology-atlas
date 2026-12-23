@@ -59,6 +59,7 @@
     "removed": "Relation removed: {source} → {target}"
   },
   "back": "Relations",
+  "title": "Edit relations",
   "editOne": "Change a relation",
   "count": "{count, plural, one {# relation} other {# relations}}",
   "writtenHere": "Written in this concept · {count}",

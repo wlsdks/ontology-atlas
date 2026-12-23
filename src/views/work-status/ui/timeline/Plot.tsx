@@ -12,7 +12,7 @@ import { MomentCard } from './MomentCard';
 import { paintPlot } from './paint-plot';
 import { PeakPlates, PLATE_ROOM } from './PeakPlates';
 import { frameOf, LANE, placeBands, placePlates, placeTiles, textWidth, timeLabelsOf, timeOf, xOf, yOf, type TimelineSize } from './timeline-layout';
-import { holdersOf, momentAt, movedTo, peaksOf, scaleOf, type LoadRecord, type Moment, type MomentMove, type TimeWindow, type Unit } from './timeline-series';
+import { holdersOf, momentAt, movedTo, peaksOf, scaleOf, type LoadRecord, type Moment, type MomentMove, type ShownWindow, type Unit } from './timeline-series';
 import { bandsOf, commandOfHolders, SAMPLE_REACH_MS, usesAt, usesOf, type CommitMark, type SessionStep } from './timeline-work';
 import { BAND_ROOM, BODY_PX, clock, clockMinute, figure, LABEL_PX, useStepWidth } from './timeline-words';
 
@@ -42,7 +42,7 @@ export interface Crosshair {
 export interface PlotProps {
   box: Box;
   size: TimelineSize;
-  window: TimeWindow & { minutes: 5 | 15 };
+  window: ShownWindow;
   /** `null` with the load switched off. */
   load: { record: LoadRecord; moments: readonly Moment[]; unit: Unit; capacity: number | null; live: boolean; recordedFromMs: number | null } | null;
   /** Whose areas and bins are drawn, by number: every session, or the one charted. */
@@ -207,7 +207,7 @@ export function Plot({ box, size, window, load, sessions, single, steps, usesRea
         const at = x(atMs);
         if (crossX !== null && Math.abs(at - crossX) < TIME_OFF_CROSSHAIR) return null;
         const place = index === 0 ? '' : index === all.length - 1 ? '-translate-x-full' : '-translate-x-1/2';
-        return <span key={index} aria-hidden data-testid="timeline-time" className={cn(WORDS_CLASS, 'tabular-nums', place)} style={{ left: at, top: frame.usesFoot + 10 }}>{clockMinute(atMs)}</span>;
+        return <span key={index} aria-hidden data-testid="timeline-time" className={cn(WORDS_CLASS, 'tabular-nums', place)} style={{ left: at, top: frame.usesFoot + 10 }}>{window.growing && window.minutes === 5 ? clock(atMs) : clockMinute(atMs)}</span>;
       })}
 
       <PeakPlates

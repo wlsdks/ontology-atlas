@@ -56,6 +56,8 @@ export interface OutsideRows {
   more: (Held & { count: number }) | null;
   /** What is left of the computer's own figure; the programs past Rust's cap are in it, for it counts them as processes. */
   system: Held | null;
+  /** It holds more of the cores or the memory in use than all the others together, so it is named first. */
+  isSystemLargest: boolean;
 }
 
 /** The programs that hold the most of this computer, by cores or by memory, whichever is the larger share; largest memory first. */
@@ -78,12 +80,14 @@ export function outsideRowsOf(sample: LoadRead, sessions: readonly MonitorSessio
     }),
   ]);
   const { mac } = sample;
+  const system = mac && {
+    cores: mac.cpuCores === null ? null : Math.max(0, mac.cpuCores - (accounted.cores ?? 0)),
+    gb: Math.max(0, gigabytes(mac.memoryUsedBytes) - accounted.gb),
+  };
   return {
     named: programs?.filter(program => largest.has(program)).map(program => ({ name: program.name, ...heldBy(program) })) ?? null,
     more: past.length > 0 ? { count: past.length, ...together(past) } : null,
-    system: mac && {
-      cores: mac.cpuCores === null ? null : Math.max(0, mac.cpuCores - (accounted.cores ?? 0)),
-      gb: Math.max(0, gigabytes(mac.memoryUsedBytes) - accounted.gb),
-    },
+    system,
+    isSystemLargest: system !== null && ((system.cores !== null && system.cores > (accounted.cores ?? 0)) || system.gb > accounted.gb),
   };
 }

@@ -3,12 +3,12 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import {
   buildRecentVaultRows,
   canOpenReachability,
-  displayFolderPath,
   staleCountAge,
   partitionRecentVaultRows,
   recentVaultPlace,
   recentVaultRowKey,
 } from './recent-vault-row';
+import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 
 function record(
   overrides: Partial<LocalFsHandleRecord> & { name: string },

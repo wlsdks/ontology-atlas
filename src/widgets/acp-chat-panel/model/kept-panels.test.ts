@@ -330,6 +330,127 @@ describe('a request the person stopped', () => {
   });
 });
 
+describe('a request whose turn the switch to another tool ends', () => {
+  const [claude, codex] = ['library:/a:claude', 'library:/a:codex'];
+  let nonce = 180;
+  const asked = (extra: Partial<AcpChatPanelProps> = {}, followsTool = true) => {
+    nonce += 1;
+    const screen = props('/a', { parksTurns: 'chosen', openingRequest: { text: 'why', nonce, followsTool }, ...extra });
+    keptPanels.seat(claude, screen);
+    keptPanels.sentReporter(claude)(nonce);
+    keptPanels.busyReporter(claude)(true);
+    keptPanels.update(claude, screen);
+    return screen;
+  };
+  const showCodex = (screen: AcpChatPanelProps) => {
+    keptPanels.leave(claude);
+    keptPanels.seat(codex, { ...screen, runtimeId: 'codex' });
+    keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
+    keptPanels.dropLeft();
+  };
+  const pickCodex = (screen: AcpChatPanelProps) => {
+    keptPanels.toolPicker(claude)('codex');
+    showCodex(screen);
+  };
+  const listen = () => {
+    const say = vi.fn();
+    keptPanels.sayThrough(say);
+    return say;
+  };
+  const toSend = () => keptPanels.read().find((panel) => panel.key === codex)?.props.openingRequest?.nonce ?? null;
+
+  it.each([['a Library question', {}], ['a turn of a dock that parks any', { parksTurns: 'any' }]] as const)(
+    'goes to that tool, once: %s', (_what, extra) => {
+      const screen = asked(extra);
+      pickCodex(screen);
+      expect(keys()).toEqual([codex]);
+      expect(toSend()).toBe(nonce);
+      keptPanels.sentReporter(codex)(nonce);
+      keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
+      expect(toSend()).toBeNull();
+    });
+
+  it('goes to that tool once its dock starts the session, when the switch came before', () => {
+    const screen = asked({ parksTurns: 'any' });
+    pickCodex({ ...screen, sessionEnabled: false });
+    expect(toSend()).toBeNull();
+    keptPanels.update(codex, { ...screen, runtimeId: 'codex' });
+    expect(toSend()).toBe(nonce);
+  });
+
+  it('keeps the name a message calls it by', () => {
+    keptPanels.nameRequest(nonce + 1, 'When do we launch?');
+    pickCodex(asked());
+    expect(keptPanels.waitingRequests(codex, { text: 'why', nonce })[0]?.named).toBe('When do we launch?');
+  });
+
+  it.each([
+    ['its answer had come', () => keptPanels.busyReporter(claude)(false)],
+    ['the person had pressed Stop', () => keptPanels.busyReporter(claude)(true, false, false, null, false, true)],
+    ['its turn stays, waiting on its card', () => keptPanels.busyReporter(claude)(true, false, false, null, true)],
+    ['its turn stays, chosen to outlive its screen', () => keptPanels.busyReporter(claude)(true, false, true)],
+    ['a typed turn runs there now', () => { keptPanels.busyReporter(claude)(false); keptPanels.busyReporter(claude)(true); }],
+  ] as const)('is not sent again when %s', (_when, report) => {
+    const screen = asked();
+    report();
+    pickCodex(screen);
+    expect(toSend()).toBeNull();
+  });
+
+  it('is not sent again when its screen says itself that the turn ended', () => {
+    const say = listen();
+    pickCodex(asked({}, false));
+    expect(toSend()).toBeNull();
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['came back without it', null],
+    ['has another one waiting', { text: 'then this', nonce: 900 }],
+  ] as const)('is said once not to have finished when its screen %s', (_what, openingRequest) => {
+    const say = listen();
+    pickCodex({ ...asked({ parksTurns: 'any' }), openingRequest });
+    expect(keys()).toEqual([codex]);
+    expect(toSend()).toBe(openingRequest?.nonce ?? null);
+    expect(say.mock.calls).toEqual([['why', 'cutOff']]);
+  });
+
+  it('goes to no tool the person did not pick for it, and is said not to have finished', () => {
+    const say = listen();
+    showCodex(asked());
+    expect(toSend()).toBeNull();
+    expect(say.mock.calls).toEqual([['why', 'cutOff']]);
+  });
+
+  it('forgets a pick once the person is back with the first tool', () => {
+    const say = listen();
+    const screen = asked();
+    keptPanels.busyReporter(claude)(true, false, false, null, true);
+    pickCodex(screen);
+    keptPanels.leave(codex);
+    keptPanels.seat(claude, screen);
+    keptPanels.busyReporter(claude)(true);
+    showCodex(screen);
+    expect(toSend()).toBeNull();
+    expect(say.mock.calls).toEqual([['why', 'cutOff']]);
+  });
+
+  it('is not taken back when the panel that has gone reports late that it was not sent, even after a pick back', () => {
+    const unsent = vi.fn();
+    const screen = asked({ onOpeningRequestUnsent: unsent });
+    const report = keptPanels.unsentReporter(claude);
+    report(nonce);
+    expect(unsent).toHaveBeenCalledOnce();
+    pickCodex(screen);
+    report(nonce);
+    expect(toSend()).toBe(nonce);
+    keptPanels.leave(codex);
+    keptPanels.seat(claude, screen);
+    report(nonce);
+    expect(unsent).toHaveBeenCalledOnce();
+  });
+});
+
 describe('a door behind a turn, for a screen that comes back without it', () => {
   const door = (nonce: number, text = 'find') => ({ text, nonce, shown: `Door ${text}` });
   const host = () => ({ withdraw: vi.fn(), started: vi.fn(), taken: vi.fn(), unsent: vi.fn() });

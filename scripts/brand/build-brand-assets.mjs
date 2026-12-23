@@ -98,7 +98,7 @@ export const MASCOT_TRAY_TEMPLATES = Object.freeze({
 
 /** Decorative context is selected by the existing operation, independently of verified work. */
 const MASCOT_CONTEXT_ROWS = Object.freeze(Object.fromEntries(
-  ['waiting', 'connect', 'compile', 'greeting'].map(state => [state, Object.freeze({
+  ['waiting', 'compile', 'greeting'].map(state => [state, Object.freeze({
     path: `assets/brand/mascot/mascot-${state}-row-64.png`, width: 1536, height: 64, frames: 24,
   })]),
 ));

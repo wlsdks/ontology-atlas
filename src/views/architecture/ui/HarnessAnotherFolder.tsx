@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { ConnectAnotherFolder } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
-import { PREVIEW_STAGE_LINK_CLASS } from '@/shared/ui';
+import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_NODES: NonNullable<ReturnType<typeof useOntologyInsight>['insight']>['nodes'] = [];
@@ -17,7 +17,7 @@ export interface HarnessConnection {
 }
 
 /** Connects the folder at `rootPath`, or the one then picked, in place of the one Harness cannot read. */
-export function HarnessAnotherFolder({ connection, rootPath, className = PREVIEW_STAGE_LINK_CLASS, children }: {
+export function HarnessAnotherFolder({ connection, rootPath, className = CONNECT_STAGE_LINK_CLASS, children }: {
   connection: HarnessConnection;
   rootPath?: string;
   className?: string;

@@ -7,7 +7,7 @@ import type { VaultDoc } from "@/entities/docs-vault";
 import type { AgentActivityStatus } from "@/entities/vault-session";
 import type { DocumentProblems } from "@/shared/lib/open-vault/validation-protocol";
 import type { NewNodeRequest } from "@/shared/lib/vault-folder/native-vault/tauri-vault-edit";
-import { DocFrontmatterBlock } from "./DocFrontmatterBlock";
+import { DocFrontmatterBlock, propertyCountOf, type DocFrontmatterBlockProps } from "./DocFrontmatterBlock";
 
 // The example is the file Rust's editor would create; this stands in for its answer.
 vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (importOriginal) => ({
@@ -17,6 +17,8 @@ vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-edit", async (import
     text: `---\nkind: ${node.kind}\n${node.domain ? `domain: ${node.domain}\n` : ""}title: ${node.title}\n---\n`,
   }),
 }));
+
+vi.mock("@/features/document-detail", () => ({ useDocumentDetail: () => ({ wordCount: 420 }) }));
 
 /** What Rust finds in the document drawn (`tests/contract/vault-format` proves the findings themselves). */
 const judged = vi.hoisted(() => ({ problems: null as DocumentProblems | null, ask: vi.fn() }));
@@ -28,7 +30,7 @@ vi.mock("@/features/vault-ontology", async (importOriginal) => ({
   },
 }));
 const found = (problems: Partial<DocumentProblems>) => {
-  judged.problems = { issues: [], dangling: [], misfiled: [], ...problems };
+  judged.problems = { issues: [], dangling: [], misfiled: [], unreadLine: null, ...problems };
 };
 beforeEach(() => {
   judged.problems = null;
@@ -54,75 +56,44 @@ const doc: VaultDoc = {
   linksOut: [],
 };
 
+/** The page draws the way in; the sheet is open here. */
+const Sheet = (props: Partial<DocFrontmatterBlockProps> & { doc: VaultDoc }) => <DocFrontmatterBlock open onClose={vi.fn()} {...props} />;
+
 function renderBlock(locale: "en" | "ko" = "ko", override: Partial<VaultDoc> = {}) {
   const messages = locale === "ko" ? koMessages : enMessages;
   return render(
     <IntlProvider locale={locale} messages={messages}>
-      <DocFrontmatterBlock doc={{ ...doc, ...override }} />
+      <Sheet doc={{ ...doc, ...override }} />
     </IntlProvider>,
   );
 }
 
 describe("DocFrontmatterBlock", () => {
-  it("starts as one summary row of the kind and the field count, with the fields closed", () => {
-    renderBlock();
-    expect(screen.getByTestId("doc-frontmatter-summary")).toHaveAttribute("aria-expanded", "false");
+  it("stays away until the page opens it, says how many fields it holds, and closes from its own button", () => {
+    const onClose = vi.fn();
+    const sheet = (open: boolean) => <IntlProvider locale="ko" messages={koMessages}><Sheet doc={doc} open={open} onClose={onClose} /></IntlProvider>;
+    const { rerender } = render(sheet(false));
     expect(screen.queryByTestId("doc-frontmatter-dialog")).not.toBeInTheDocument();
-
-    // Kind in the tree's word; the slug stays with the header path.
-    const summary = screen.getByTestId("doc-frontmatter-summary");
-    expect(within(summary).getByTestId("doc-frontmatter-summary-kind")).toHaveAttribute("data-kind", "capability");
-    expect(within(summary).queryByText("capabilities/cli-developer-entry")).toBeNull();
-    expect(within(summary).getByText("속성 6개")).toBeInTheDocument();
-  });
-
-  /** A teaching line that never varies per document lives with the fields, not on the reading screen. */
-  it("keeps the spec example toggle off the reading screen until the fields open", async () => {
-    renderBlock();
-    expect(screen.queryByTestId("doc-frontmatter-example-toggle")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
-    const toggle = await screen.findByTestId("doc-frontmatter-example-toggle");
-    expect(toggle, "this fixture has no spec example, so the test would pass idly").not.toBeNull();
-    expect(screen.getByTestId("doc-frontmatter-dialog")).toContainElement(toggle);
-  });
-
-  it("opens the fields in a centred sheet and closes it from its close button", () => {
-    renderBlock();
-    const summary = screen.getByTestId("doc-frontmatter-summary");
-    fireEvent.click(summary);
-
-    const sheet = screen.getByTestId("doc-frontmatter-dialog");
-    expect(summary).toHaveAttribute("aria-expanded", "true");
-    // Located by position, not wording (`.claude/rules/documentation.md`, `docs/GLOSSARY.md`).
-    const note = within(sheet).getByTestId("doc-frontmatter-note");
-    expect((note.textContent ?? "").trim().length).toBeGreaterThan(0);
-
-    fireEvent.click(within(sheet).getByRole("button", { name: koMessages.docsVault.frontmatterBlock.close }));
-    expect(summary).toHaveAttribute("aria-expanded", "false");
+    rerender(sheet(true));
+    expect(propertyCountOf(doc)).toBe(6);
+    expect(screen.getByTestId("doc-frontmatter-dialog")).toHaveTextContent("속성 6개");
+    expect(screen.getByTestId("doc-word-count")).toHaveTextContent("420");
+    fireEvent.click(screen.getByRole("button", { name: koMessages.docsVault.frontmatterBlock.close }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("lists every graph-source field once the fields open", () => {
     renderBlock();
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.getByText("developer-experience")).toBeInTheDocument();
     expect(screen.getByText("active")).toBeInTheDocument();
-  });
-
-  it("renders the English collapsed summary copy", () => {
-    renderBlock("en");
-    const summary = within(screen.getByTestId("doc-frontmatter-summary"));
-    expect(summary.getByText("6 fields")).toBeInTheDocument();
   });
 
   it("says under relation fields what reads them, and nothing without one", () => {
     const help = enMessages.docsVault.frontmatterBlock.relationsConsumerHelp;
     renderBlock("en");
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.getByTestId("doc-frontmatter-relations-help")).toHaveTextContent(help);
     cleanup();
     renderBlock("en", { frontmatter: { kind: "capability", title: "CLI Developer Entry" } });
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByText(help)).not.toBeInTheDocument();
   });
 
@@ -140,10 +111,9 @@ describe("DocFrontmatterBlock", () => {
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={docWithGhost} onNavigate={onNavigate} resolveRef={resolveRef} />
+        <Sheet doc={docWithGhost} onNavigate={onNavigate} resolveRef={resolveRef} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
 
     const domainRef = screen.getByTestId("doc-frontmatter-ref-developer-experience");
     expect(domainRef.tagName).toBe("BUTTON");
@@ -159,14 +129,12 @@ describe("DocFrontmatterBlock", () => {
 
   it("keeps reference fields plain text when no resolveRef/onNavigate is supplied", () => {
     renderBlock();
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByTestId("doc-frontmatter-ref-developer-experience")).not.toBeInTheDocument();
     expect(screen.getByText("developer-experience")).toBeInTheDocument();
   });
 
   it("hides the quick-patch action when canEdit/onPatch are not supplied (read-only default)", () => {
     renderBlock();
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByText("종류 / 도메인 / 제목 / 이름 수정")).not.toBeInTheDocument();
   });
 
@@ -174,7 +142,7 @@ describe("DocFrontmatterBlock", () => {
     const onPatch = vi.fn().mockResolvedValue(undefined);
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock
+        <Sheet
           doc={doc}
           canEdit
           domainOptions={[
@@ -185,7 +153,6 @@ describe("DocFrontmatterBlock", () => {
         />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
 
     fireEvent.click(screen.getByLabelText("도메인", { exact: false }));
@@ -205,10 +172,9 @@ describe("DocFrontmatterBlock", () => {
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={named} canEdit onPatch={onPatch} />
+        <Sheet doc={named} canEdit onPatch={onPatch} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.getByText("display_ko:")).toBeInTheDocument();
     expect(screen.getByText("CLI 개발자 입구")).toBeInTheDocument();
     expect(screen.getByText("display_en:")).toBeInTheDocument();
@@ -236,10 +202,9 @@ describe("DocFrontmatterBlock", () => {
       .mockRejectedValueOnce(new Error("EIO: i/o error, write"));
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={doc} canEdit onPatch={onPatch} />
+        <Sheet doc={doc} canEdit onPatch={onPatch} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     fireEvent.change(screen.getByDisplayValue("CLI Developer Entry"), { target: { value: "CLI entry" } });
 
@@ -260,33 +225,16 @@ describe("DocFrontmatterBlock", () => {
     expect(failed).toHaveAttribute("data-failure-detail", "EIO: i/o error, write");
   });
 
-  it("flags a reference the folder has no document for, on the referrer's own page", () => {
-    found({ dangling: ["capabilities/qa-probe-delete-me"] });
-    renderBlock("ko", { frontmatter: { ...doc.frontmatter, dependencies: ["capabilities/mcp-server", "capabilities/qa-probe-delete-me"] } });
-    const row = screen
-      .getAllByTestId("doc-frontmatter-issue")
-      .find((element) => element.getAttribute("data-issue-code") === "dangling-graph-reference");
-    expect(row).toHaveAttribute("data-severity", "warning");
-    expect(row).toHaveTextContent("capabilities/qa-probe-delete-me");
-    expect(row?.textContent).not.toContain("capabilities/mcp-server");
-  });
-
-  it("accuses nothing until the folder is judged", () => {
-    renderBlock();
-    expect(screen.queryByTestId("doc-frontmatter-validator-warnings")).not.toBeInTheDocument();
-  });
-
   it("asks what a kind change would be told once typing settles, and about the saved document again once it is undone", async () => {
     vi.useFakeTimers();
     try {
       render(
         <IntlProvider locale="ko" messages={koMessages}>
-          <DocFrontmatterBlock doc={doc} canEdit onPatch={vi.fn()} />
+          <Sheet doc={doc} canEdit onPatch={vi.fn()} />
         </IntlProvider>,
       );
       act(() => void vi.advanceTimersByTime(400));
       expect(judged.ask).toHaveBeenLastCalledWith(doc.slug, null);
-      fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
       fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
       fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
       fireEvent.click(screen.getByRole("option", { name: "컴포넌트" }));
@@ -308,10 +256,9 @@ describe("DocFrontmatterBlock", () => {
     const onPatch = vi.fn().mockResolvedValue(undefined);
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={doc} canEdit onPatch={onPatch} />
+        <Sheet doc={doc} canEdit onPatch={onPatch} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     expect(screen.queryByTestId("doc-frontmatter-move-hint")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("doc-frontmatter-kind-select"));
@@ -321,17 +268,6 @@ describe("DocFrontmatterBlock", () => {
     );
     fireEvent.click(screen.getByText("저장"));
     await vi.waitFor(() => expect(onPatch).toHaveBeenCalledWith({ kind: "element" }));
-  });
-
-  // A misfiled entry resolves, so only this check can see it.
-  it("flags an entry listed under a list for another kind, which the dangling warning cannot see", () => {
-    found({ misfiled: [{ token: "elements/companion-memories", key: "capabilities", kind: "element" }] });
-    renderBlock("en");
-    const rows = screen.getAllByTestId("doc-frontmatter-issue");
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveAttribute("data-issue-code", "kind-list-mismatch");
-    expect(rows[0]).toHaveAttribute("data-severity", "warning");
-    expect(rows[0]).toHaveTextContent("elements/companion-memories (Component, in capabilities)");
   });
 
   it("names, before Save, each document whose list a kind change moves or leaves", async () => {
@@ -356,10 +292,9 @@ describe("DocFrontmatterBlock", () => {
     );
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={doc} canEdit onPatch={vi.fn()} kindChangeReferrers={kindChangeReferrers} />
+        <Sheet doc={doc} canEdit onPatch={vi.fn()} kindChangeReferrers={kindChangeReferrers} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
     expect(screen.queryByTestId("doc-frontmatter-kind-referrers")).not.toBeInTheDocument();
 
@@ -378,24 +313,6 @@ describe("DocFrontmatterBlock", () => {
     );
   });
 
-  it("offers the move the folder warning asks for", () => {
-    const onMoveToKindFolder = vi.fn();
-    found({ issues: [{ code: "slug-outside-kind-folder", severity: "warning" }] });
-    const misfiled: VaultDoc = {
-      ...doc,
-      frontmatter: { ...doc.frontmatter, kind: "element" },
-    };
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={misfiled} canEdit onPatch={vi.fn()} onMoveToKindFolder={onMoveToKindFolder} />
-      </IntlProvider>,
-    );
-    const move = screen.getByTestId("doc-frontmatter-move-to-kind-folder");
-    expect(move).toHaveTextContent("elements/");
-    fireEvent.click(move);
-    expect(onMoveToKindFolder).toHaveBeenCalledWith("elements/cli-developer-entry");
-  });
-
   it("does not offer the quick-patch action for a non-editable sentinel kind", () => {
     const readmeDoc: VaultDoc = {
       ...doc,
@@ -403,102 +320,28 @@ describe("DocFrontmatterBlock", () => {
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={readmeDoc} canEdit onPatch={vi.fn()} />
+        <Sheet doc={readmeDoc} canEdit onPatch={vi.fn()} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByText("종류 / 도메인 / 제목 / 이름 수정")).not.toBeInTheDocument();
   });
 
-  // Fails if a filter that hides errors returns.
-  it("surfaces validator ERRORS beside the file, not only warnings", () => {
-    found({ issues: [{ code: "missing-uid", severity: "error" }] });
-    const noUidDoc: VaultDoc = {
-      ...doc,
-      frontmatter: { kind: "capability", slug: doc.slug, title: doc.title, domain: "x" },
-    };
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={noUidDoc} />
-      </IntlProvider>,
-    );
-    const rows = screen.getAllByTestId("doc-frontmatter-issue");
-    expect(rows.map((row) => row.getAttribute("data-severity"))).toContain("error");
-    expect(within(rows[0]).getByText(/uid/)).toBeInTheDocument();
-  });
-
-  // A kind-less node candidate gets a compact diagnostic; a plain guide document shows nothing.
-  it("renders a compact diagnostic for a kind-less node candidate, and nothing for a plain doc", () => {
-    found({ issues: [{ code: "missing-kind", severity: "warning" }] });
-    const kindless: VaultDoc = {
-      ...doc,
-      frontmatter: { slug: doc.slug, title: doc.title, domain: "developer-experience" },
-    };
-    const { unmount } = render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={kindless} />
-      </IntlProvider>,
-    );
-    expect(screen.getByTestId("doc-frontmatter-block")).toHaveAttribute(
-      "data-variant",
-      "diagnostic",
-    );
-    expect(screen.getAllByTestId("doc-frontmatter-issue").length).toBeGreaterThan(0);
-    unmount();
-
-    // What it names is counted against it too, so a document with nothing else wrong still says so.
-    found({ dangling: ["capabilities/gone"] });
-    const referring = render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={kindless} />
-      </IntlProvider>,
-    );
-    expect(screen.getByTestId("doc-frontmatter-issue")).toHaveTextContent("capabilities/gone");
-    referring.unmount();
-
+  it("opens on the kind form when the page asks for it, and closes with it", () => {
     found({});
+    const onClose = vi.fn();
     const plainDoc: VaultDoc = { ...doc, frontmatter: { title: doc.title } };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={plainDoc} />
-      </IntlProvider>,
-    );
-    expect(screen.queryByTestId("doc-frontmatter-block")).toBeNull();
-  });
-
-  it("opens the kind form when the line above the text asks for it, even with nothing else to report", () => {
-    found({});
-    const onKindChosen = vi.fn();
-    const plainDoc: VaultDoc = { ...doc, frontmatter: { title: doc.title } };
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={plainDoc} canEdit onPatch={vi.fn()} choosingKind onKindChosen={onKindChosen} />
+        <Sheet doc={plainDoc} canEdit onPatch={vi.fn()} choosingKind onClose={onClose} />
       </IntlProvider>,
     );
     expect(screen.getByTestId("doc-frontmatter-kind-select")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: koMessages.docsVault.frontmatterBlock.editCancel }));
-    expect(onKindChosen).toHaveBeenCalledOnce();
-  });
-
-  it("surfaces a plain-language validator warning for a capability missing domain — no raw code exposed", () => {
-    found({ issues: [{ code: "missing-expected-field", severity: "warning" }] });
-    const noDomainDoc: VaultDoc = {
-      ...doc,
-      frontmatter: { kind: "capability", slug: doc.slug, title: doc.title },
-    };
-    render(
-      <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={noDomainDoc} />
-      </IntlProvider>,
-    );
-    const warnings = screen.getByTestId("doc-frontmatter-validator-warnings");
-    expect(within(warnings).getByText(/domain/)).toBeInTheDocument();
-    expect(within(warnings).queryByText("missing-expected-field")).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("offers a collapsed spec-example disclosure for a known kind, derived from the shared new-doc starter", async () => {
     renderBlock();
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByTestId("doc-frontmatter-example")).not.toBeInTheDocument();
 
     const toggle = await screen.findByTestId("doc-frontmatter-example-toggle");
@@ -511,21 +354,20 @@ describe("DocFrontmatterBlock", () => {
     expect(within(example).getByText(/domain: example-domain/)).toBeInTheDocument();
   });
 
-  it("surfaces the definition frontmatter as an always-visible read-mode lede", () => {
+  it("says the definition above the fields", () => {
     const docWithDefinition: VaultDoc = {
       ...doc,
       frontmatter: { ...doc.frontmatter, definition: "문의를 접수하고 답변하는 역량." },
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={docWithDefinition} />
+        <Sheet doc={docWithDefinition} />
       </IntlProvider>,
     );
     const lede = screen.getByTestId("doc-frontmatter-definition");
     expect(lede).toBeInTheDocument();
     expect(within(lede).getByText("문의를 접수하고 답변하는 역량.")).toBeInTheDocument();
     expect(within(lede).getByText("정의")).toBeInTheDocument();
-    expect(screen.queryByTestId("doc-frontmatter-dialog")).not.toBeInTheDocument();
   });
 
   it("omits the definition lede when no definition frontmatter exists", () => {
@@ -540,7 +382,7 @@ describe("DocFrontmatterBlock", () => {
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={noKindDoc} />
+        <Sheet doc={noKindDoc} />
       </IntlProvider>,
     );
     expect(screen.queryByTestId("doc-frontmatter-example-toggle")).not.toBeInTheDocument();
@@ -560,10 +402,9 @@ describe("DocFrontmatterBlock code location section", () => {
   it("expanding the block reveals a code-location row for each frontmatter `elements` path", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={docWithElements} />
+        <Sheet doc={docWithElements} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     const section = screen.getByTestId("doc-frontmatter-code-locations");
     expect(within(section).getByText("mcp/src/index.js")).toBeInTheDocument();
     expect(within(section).getByText("mcp/src/verify.mjs")).toBeInTheDocument();
@@ -572,7 +413,6 @@ describe("DocFrontmatterBlock code location section", () => {
 
   it("omits the section when the document has no `elements` frontmatter", () => {
     renderBlock();
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     expect(screen.queryByTestId("doc-frontmatter-code-locations")).not.toBeInTheDocument();
   });
 
@@ -586,10 +426,9 @@ describe("DocFrontmatterBlock code location section", () => {
     };
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={mixedDoc} />
+        <Sheet doc={mixedDoc} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     const section = screen.getByTestId("doc-frontmatter-code-locations");
     expect(within(section).getByText("mcp/src/index.js")).toBeInTheDocument();
     expect(within(section).queryByText("capabilities/mcp-server")).not.toBeInTheDocument();
@@ -600,10 +439,9 @@ describe("DocFrontmatterBlock code location section", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={docWithElements} />
+        <Sheet doc={docWithElements} />
       </IntlProvider>,
     );
-    fireEvent.click(screen.getByTestId("doc-frontmatter-summary"));
     const copyButtons = screen.getAllByTestId("doc-frontmatter-code-location-copy");
     fireEvent.click(copyButtons[0]);
     expect(writeText).toHaveBeenCalledWith("mcp/src/index.js");
@@ -662,7 +500,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   it("renders no subject row when neither a heartbeat nor a self-edit record exists (no fabrication)", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={doc} />
+        <Sheet doc={doc} />
       </IntlProvider>,
     );
     expect(screen.queryByTestId("last-edit-subject-row")).not.toBeInTheDocument();
@@ -671,7 +509,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   it("renders the AI agent subject when a fresh heartbeat names this doc", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={doc} agentActivityStatus={freshHeartbeatStatus()} />
+        <Sheet doc={doc} agentActivityStatus={freshHeartbeatStatus()} />
       </IntlProvider>,
     );
     const row = screen.getByTestId("last-edit-subject-row");
@@ -683,7 +521,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     const selfEditTimestamps = new Map([[doc.slug, Date.now() - 60_000]]);
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock
+        <Sheet
           doc={doc}
           agentActivityStatus={emptyAgentActivityStatus()}
           selfEditTimestamps={selfEditTimestamps}
@@ -698,7 +536,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   it("renders no conflict badge when the doc's mtime has not changed since it was opened", () => {
     render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={{ ...doc, mtime: 1000 }} agentActivityStatus={emptyAgentActivityStatus()} />
+        <Sheet doc={{ ...doc, mtime: 1000 }} agentActivityStatus={emptyAgentActivityStatus()} />
       </IntlProvider>,
     );
     expect(screen.queryByTestId("mtime-conflict-badge")).not.toBeInTheDocument();
@@ -708,7 +546,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     const changingDoc = { ...doc, mtime: 1000 };
     const { rerender } = render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={changingDoc} agentActivityStatus={emptyAgentActivityStatus()} />
+        <Sheet doc={changingDoc} agentActivityStatus={emptyAgentActivityStatus()} />
       </IntlProvider>,
     );
     expect(screen.queryByTestId("mtime-conflict-badge")).not.toBeInTheDocument();
@@ -716,7 +554,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     // Simulates the poller picking up an external edit while the panel stays mounted.
     rerender(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock doc={{ ...changingDoc, mtime: 2000 }} agentActivityStatus={emptyAgentActivityStatus()} />
+        <Sheet doc={{ ...changingDoc, mtime: 2000 }} agentActivityStatus={emptyAgentActivityStatus()} />
       </IntlProvider>,
     );
     expect(screen.getByTestId("mtime-conflict-badge")).toBeInTheDocument();
@@ -727,7 +565,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     const selfEditTimestamps = new Map([[doc.slug, Date.now() + 10_000]]);
     const { rerender } = render(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock
+        <Sheet
           doc={changingDoc}
           agentActivityStatus={emptyAgentActivityStatus()}
           selfEditTimestamps={new Map()}
@@ -736,7 +574,7 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
     );
     rerender(
       <IntlProvider locale="ko" messages={koMessages}>
-        <DocFrontmatterBlock
+        <Sheet
           doc={{ ...changingDoc, mtime: 2000 }}
           agentActivityStatus={emptyAgentActivityStatus()}
           selfEditTimestamps={selfEditTimestamps}
@@ -747,70 +585,9 @@ describe("DocFrontmatterBlock — last-edit provenance", () => {
   });
 });
 
-// A line the reader could not read must reach the person editing the document.
-describe("DocFrontmatterBlock unreadable parser lines", () => {
-  it("explains unreadable lines and unclosed quotes in plain words", () => {
-    found({
-      issues: [
-        { code: "malformed-frontmatter-line", severity: "error" },
-        { code: "malformed-quoted-scalar", severity: "error" },
-      ],
-    });
-    renderBlock("ko");
-
-    const rows = screen.getAllByTestId("doc-frontmatter-issue");
-    const text = rows.map((row) => row.textContent ?? "").join("\n");
-    expect(text).toContain("frontmatter의 한 줄을 읽지 못했어요");
-    expect(text).toContain("따옴표로 연 값이 닫히지 않았어요");
-    // An unknown code would fall back to the code string, so this also proves both entries exist.
-    expect(text).not.toContain("malformed-frontmatter-line");
-    expect(text).not.toContain("malformed-quoted-scalar");
-    for (const row of rows) expect(row).toHaveAttribute("data-severity", "error");
-  });
-
-  it("gives every finding a document can have its own sentence", () => {
-    const codes = [
-      "missing-kind", "empty-kind", "unknown-kind", "missing-expected-field", "missing-uid", "invalid-uid", "duplicate-uid",
-      "invalid-merged-uids", "non-canonical-merged-uids", "non-canonical-graph-array", "slug-outside-kind-folder", "duplicate-slug",
-      "orphaned-relation-note", "swallowed-relation-note", "definition-missing", "boundary-missing", "epistemic-exclusion", "uncertainty-missing",
-    ];
-    for (const locale of ["en", "ko"] as const) {
-      found({ issues: codes.map((code) => ({ code, severity: "warning" as const })) });
-      const { unmount } = renderBlock(locale);
-      const rows = screen.getAllByTestId("doc-frontmatter-issue");
-      expect(rows.length).toBeGreaterThan(0);
-      for (const row of rows) for (const code of codes) expect(row.textContent, locale).not.toContain(code);
-      unmount();
-    }
-  });
-
-  it("says one sentence once and how many findings it stands for", () => {
-    found({
-      issues: [
-        { code: "boundary-missing", severity: "warning" },
-        { code: "boundary-missing", severity: "warning" },
-        { code: "uncertainty-missing", severity: "warning" },
-      ],
-    });
-    renderBlock("en");
-    const rows = screen.getAllByTestId("doc-frontmatter-issue");
-    expect(rows.map((row) => [row.dataset.issueCode, /×\d+/.exec(row.textContent ?? "")?.[0]])).toEqual([
-      ["boundary-missing", "×2"],
-      ["uncertainty-missing", undefined],
-    ]);
-  });
-
-  it("renders no issue rows for a document with nothing wrong", () => {
-    found({});
-    renderBlock("ko");
-    expect(screen.queryByTestId("doc-frontmatter-issue")).not.toBeInTheDocument();
-  });
-});
-
 describe('recorded canonical graph declarations', () => {
   it.each(['domains', 'capabilities', 'elements', 'dependencies', 'relates', 'describes', 'broader'])('shows the stored %s key and exact target', key => {
     renderBlock('en', { frontmatter: { kind: 'capability', slug: 'capabilities/order-cancel', title: 'Order Cancellation', [key]: ['capabilities/stock-tracking'] } });
-    fireEvent.click(screen.getByTestId('doc-frontmatter-summary'));
     const field = screen.getByTestId(`doc-frontmatter-field-${key}`);
     expect(field).toHaveTextContent(`${key}:`);
     expect(field).toHaveTextContent('capabilities/stock-tracking');
@@ -819,8 +596,7 @@ describe('recorded canonical graph declarations', () => {
   it('uses the existing resolver for canonical dependencies and keeps unresolved targets plain', () => {
     const onNavigate = vi.fn();
     const resolveRef = (ref: string) => ref === 'capabilities/stock-tracking' ? ref : null;
-    render(<IntlProvider locale="en" messages={enMessages}><DocFrontmatterBlock doc={{ ...doc, frontmatter: { kind: 'capability', dependencies: ['capabilities/payment-cancel', 'capabilities/stock-tracking'] } }} resolveRef={resolveRef} onNavigate={onNavigate} /></IntlProvider>);
-    fireEvent.click(screen.getByTestId('doc-frontmatter-summary'));
+    render(<IntlProvider locale="en" messages={enMessages}><Sheet doc={{ ...doc, frontmatter: { kind: 'capability', dependencies: ['capabilities/payment-cancel', 'capabilities/stock-tracking'] } }} resolveRef={resolveRef} onNavigate={onNavigate} /></IntlProvider>);
     const field = screen.getByTestId('doc-frontmatter-field-dependencies');
     expect(field).toHaveTextContent('capabilities/payment-cancel');
     expect(within(field).queryByTestId('doc-frontmatter-ref-capabilities/payment-cancel')).toBeNull();
@@ -830,8 +606,7 @@ describe('recorded canonical graph declarations', () => {
 
   it('keeps mixed element code paths out of node navigation and exposes stored relation notes', () => {
     const onNavigate = vi.fn();
-    render(<IntlProvider locale="en" messages={enMessages}><DocFrontmatterBlock doc={{ ...doc, frontmatter: { kind: 'capability', elements: ['elements/reservation', 'src/reservation.ts'], relation_notes: { 'elements/reservation': 'Preserves held stock until the order commits.' } } }} resolveRef={ref => ref} onNavigate={onNavigate} /></IntlProvider>);
-    fireEvent.click(screen.getByTestId('doc-frontmatter-summary'));
+    render(<IntlProvider locale="en" messages={enMessages}><Sheet doc={{ ...doc, frontmatter: { kind: 'capability', elements: ['elements/reservation', 'src/reservation.ts'], relation_notes: { 'elements/reservation': 'Preserves held stock until the order commits.' } } }} resolveRef={ref => ref} onNavigate={onNavigate} /></IntlProvider>);
     const field = screen.getByTestId('doc-frontmatter-field-elements');
     expect(field).toHaveTextContent('src/reservation.ts');
     expect(within(field).queryByRole('button', { name: 'src/reservation.ts' })).toBeNull();

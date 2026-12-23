@@ -1,6 +1,5 @@
 {
   "blockedActions": "작업 {count}건을 막았어요.",
-  "ghostExample": "예: {name}",
   "toolActivity": "도구 기록",
   "showAll": "전체 보기",
   "showMoreRuns": "실행 {count}건 더 보기",
@@ -16,7 +15,7 @@
   "staleLabel": "리뷰 필요",
   "writtenLabel": "수정한 파일",
   "scopeLabel": "리뷰 범위",
-  "noNextRun": "일시 정지 중에는 실행하지 않아요",
+  "noNextRun": "일시 중지 중에는 실행하지 않아요",
   "nextRunAt": "다음 · {time}",
   "allowHere": {
     "waiting": "이 폴더에서는 켜져 있지만 이 컴퓨터에서는 아직 허용하지 않아서 여기서는 실행되지 않아요. 아래 내용 그대로 실행하려면 허용하세요.",
@@ -32,16 +31,13 @@
     "button": "이 컴퓨터에서 허용"
   },
   "title": "자동화",
-  "lede": "반복할 점검을 예약하고 결과를 확인해요. Atlas가 켜져 있는 동안 이 컴퓨터에서 실행돼요.",
-  "stageTitle": "예약 점검",
-  "stageBody": "코딩 에이전트가 정해진 때마다 문서를 쓴 뒤 코드가 바뀐 개념을 다시 읽고, 리뷰할 것만 남겨요.",
-  "stageNote": "점검은 아무것도 바꾸지 않아요. 다시 확인이 고친 내용은 실행 기록에 남고, 거기서 한 번 눌러 되돌려요.",
+  "lede": "반복할 일을 예약하고 결과를 확인해요. Atlas가 켜져 있는 동안 이 컴퓨터에서 실행돼요.",
   "tabsAria": "자동화 종류",
   "tabs": {
     "ontology": "온톨로지",
     "documents": "문서"
   },
-  "loadingTitle": "예약 점검을 불러오는 중",
+  "loadingTitle": "자동화를 불러오는 중",
   "malformedTitle": "예약 파일을 확인해야 해요",
   "malformedDescription": "로컬 예약 파일을 읽지 못해 그대로 두었어요. 고친 뒤 새로고침하세요.",
   "unavailableTitle": "이 폴더의 예약을 읽지 못했어요",
@@ -162,9 +158,6 @@
       "cadence": "주기",
       "last": "마지막 결과"
     }
-  },
-  "scene": {
-    "reviewTray": "리뷰 대기"
   },
   "runStopped": "이 실행은 끝나기 전에 멈췄어요.",
   "stage": {
@@ -562,5 +555,21 @@
     "handLine": "마지막으로 직접 바꾼 내용",
     "letGo": "닫기",
     "undoRefused": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
-  }
+  },
+  "start": {
+    "title": "정해진 시간에 무엇을 할까요?",
+    "body": "Atlas가 열려 있는 동안 이 컴퓨터에서 실행돼요. 시간은 다음 화면에서 골라요.",
+    "agent": {
+      "used": "에이전트 사용",
+      "missing": "에이전트 필요",
+      "none": "에이전트 없이"
+    },
+    "change": {
+      "commitsMarks": "확인 기록을 커밋해요",
+      "changesNothing": "아무것도 바꾸지 않아요",
+      "addsSourcesAndDrafts": "자료와 위키 초안을 더해요"
+    },
+    "onlyInGit": "Git 저장소에서만 돼요"
+  },
+  "noAgentShort": "에이전트 없음"
 }

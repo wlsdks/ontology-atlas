@@ -11,6 +11,19 @@ pub(crate) fn bounded_output(
         .map(|(_, stdout)| stdout)
 }
 
+/// The exit code beside the output, for a program whose codes tell "no" from "could not say".
+/// `None` when it did not end in time or was killed.
+#[cfg(target_os = "macos")]
+pub(super) fn bounded_exit(
+    command: std::process::Command,
+    limit: std::time::Duration,
+) -> Option<(i32, String)> {
+    let (status, stdout) =
+        crate::child_process::command_output::run_to_exit(command, limit, MAX_PROBE_OUTPUT_BYTES)
+            .ok()?;
+    Some((status.code()?, stdout))
+}
+
 /// `security add-generic-password` prints nothing either way, so only the exit status
 /// proves a write; a false yes would delete the working credential links.
 #[cfg(any(target_os = "macos", test))]

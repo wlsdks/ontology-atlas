@@ -1,22 +1,9 @@
-export interface SaveStatus {
-  tone: 'saving' | 'dirty' | 'saved' | 'clean';
-  labelKey: 'saving' | 'draftSaved' | 'dirty' | 'saved' | 'clean';
-  bodyKey: 'savingDetail' | 'draftSavedDetail' | 'dirtyDetail' | 'savedDetail' | 'cleanDetail';
-}
+/** How the text on screen stands against its file. */
+export type SaveState = 'saved' | 'unsaved' | 'saving' | 'failed';
 
-/** The save indicator's state: a write in flight outranks unsaved edits, which outrank the saved flash. */
-export function saveStatusOf(input: {
-  saving: boolean;
-  dirty: boolean;
-  savedFlash: boolean;
-  draftSavedAt: number | null;
-}): SaveStatus {
-  if (input.saving) return { tone: 'saving', labelKey: 'saving', bodyKey: 'savingDetail' };
-  if (input.dirty) {
-    return input.draftSavedAt
-      ? { tone: 'dirty', labelKey: 'draftSaved', bodyKey: 'draftSavedDetail' }
-      : { tone: 'dirty', labelKey: 'dirty', bodyKey: 'dirtyDetail' };
-  }
-  if (input.savedFlash) return { tone: 'saved', labelKey: 'saved', bodyKey: 'savedDetail' };
-  return { tone: 'clean', labelKey: 'clean', bodyKey: 'cleanDetail' };
+/** A write under way outranks the words not saved; a save that failed is told until the next one. */
+export function saveStateOf(input: { saving: boolean; dirty: boolean; failed: boolean }): SaveState {
+  if (input.saving) return 'saving';
+  if (!input.dirty) return 'saved';
+  return input.failed ? 'failed' : 'unsaved';
 }

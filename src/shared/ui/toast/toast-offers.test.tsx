@@ -2,7 +2,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-libr
 import { toast as sonnerToast } from 'sonner';
 import { afterEach, expect, it } from 'vitest';
 
-import { ToastProvider, useOffersLeaveWith, useToast } from './toast';
+import { ToastProvider, useOffersLeaveWith, useSaidElsewhere, useToast } from './toast';
 
 function Shell({ folder }: { folder: string }) {
   useOffersLeaveWith(folder);
@@ -45,4 +45,27 @@ it('withdraws a named offer from anywhere, and lets the next one take its place'
   act(() => elsewhere.dismiss('value-recorded'));
   await waitFor(() => expect(screen.queryByText('Recorded 12')).toBeNull());
   expect(screen.getByText('Saved in A')).toBeTruthy();
+});
+
+it('leaves a sentence to the notice that stands, and says it again once that is gone', async () => {
+  const Notice = ({ says }: { says: string | null }) => {
+    useSaidElsewhere(says);
+    return null;
+  };
+  const shell = (says: string | null) => <ToastProvider><Notice says={says} /></ToastProvider>;
+  const { rerender } = render(shell(null));
+  const api = renderHook(() => useToast()).result.current;
+  act(() => void api.show('The folder is gone', 'error'));
+  await screen.findByText('The folder is gone');
+  rerender(shell('The folder is gone'));
+  await waitFor(() => expect(screen.queryByText('The folder is gone')).toBeNull());
+  act(() => {
+    api.show('The folder is gone', 'error', undefined, { description: 'order.md' });
+    api.show('Not saved', 'error', undefined, { description: 'The folder is gone' });
+  });
+  expect(await screen.findByText('Not saved')).toBeTruthy();
+  expect(screen.queryByText('The folder is gone')).toBeNull();
+  rerender(shell(null));
+  act(() => void api.show('The folder is gone', 'error', undefined, { description: 'order.md' }));
+  expect(await screen.findByText('The folder is gone')).toBeTruthy();
 });

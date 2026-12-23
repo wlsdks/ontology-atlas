@@ -3,6 +3,10 @@
 //! `setup` joins them into the one plan the setup sheet shows and its Install runs.
 
 pub(crate) mod adapter;
+pub(crate) mod answers;
+pub(crate) mod child_run;
 pub(crate) mod cli;
+pub(crate) mod disk;
+pub(crate) mod failure;
 pub(crate) mod node;
 pub(crate) mod setup;

@@ -2,10 +2,9 @@ import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 import type { NeuralLabels } from "@/widgets/ontology-map";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import type { MapEvidence, MapEvidenceAvailability } from "@/features/vault-ontology";
+import { useToReviewCounts, type MapEvidence, type MapEvidenceAvailability } from "@/features/vault-ontology";
 import { ArcSwatch, KindDot } from "./map-legend-swatches";
 import { drawsAmber, markedCounts } from "./marked-evidence";
-import { useToReviewCounts } from "./use-to-review-counts";
 
 const NONE_DUE: ReadonlySet<string> = new Set();
 

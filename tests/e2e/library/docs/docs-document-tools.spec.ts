@@ -17,8 +17,8 @@ const REFUND = [
   "",
 ].join("\n");
 
-async function openRefund(page: Page) {
-  await installDesktopRailRuntime(page, { ...HEALTHY_VAULT, "capabilities/refund.md": REFUND }, undefined, { replaceFixture: true, writable: true });
+async function openRefund(page: Page, refund = REFUND) {
+  await installDesktopRailRuntime(page, { ...HEALTHY_VAULT, "capabilities/refund.md": refund }, undefined, { replaceFixture: true, writable: true });
   await mountDesktopVault(page, "en");
   await page.goto("/en/docs/?guides=off&slug=capabilities%2Frefund");
   await expect(page.getByTestId("docs-editor-path")).toHaveText("capabilities/refund.md", { timeout: 20_000 });
@@ -26,40 +26,98 @@ async function openRefund(page: Page) {
 }
 
 const editor = (page: Page) => page.getByLabel("Markdown editor");
-const mode = (page: Page, name: "Preview" | "Edit") => page.getByTestId("docs-editor-mode").getByText(name, { exact: true });
+const saveState = (page: Page) => page.getByTestId("docs-save-state");
 
 async function typeDraft(page: Page) {
-  await mode(page, "Edit").click();
+  await page.getByTestId("docs-edit").click();
   await expect(editor(page)).toHaveValue(/Money goes back/);
   await editor(page).press("Meta+ArrowDown");
   await editor(page).pressSequentially("A draft line nobody saved.");
+  await expect(saveState(page)).toHaveText("Not saved");
+  // The words are kept for the next start a moment after the last key.
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((kept) => kept.includes("A draft line nobody saved.")))).toBe(true);
+}
+
+/** The app closed and opened again: the document is read, and the words wait. */
+async function startAgain(page: Page) {
+  await page.reload();
+  await expect(page.getByTestId("docs-unsaved")).toHaveText("You have unsaved text", { timeout: 20_000 });
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
 }
 
 test("a renamed document keeps the text that was typed and not saved", async ({ page }) => {
   await openRefund(page);
   await typeDraft(page);
-  await mode(page, "Preview").click();
+  await startAgain(page);
   await page.getByTestId("docs-file-rename").click();
   await page.getByTestId("docs-rename-input").fill("refund-renamed");
   await page.getByTestId("docs-rename-confirm").click();
   await expect(page.getByTestId("docs-rename-dialog")).toBeHidden();
   await expect(page.getByTestId("docs-editor-path")).toHaveText("capabilities/refund-renamed.md");
-  if (!(await editor(page).isVisible())) await mode(page, "Edit").click();
+  await page.getByTestId("docs-edit").click();
   await expect(editor(page)).toHaveValue(/slug: capabilities\/refund-renamed[\s\S]*A draft line nobody saved\./);
   // The moved draft is an edit of the moved file: saving it asks nothing and refuses nothing.
   await editor(page).press("Meta+s");
-  await mode(page, "Preview").click();
-  await expect(page.getByTestId("docs-local-synced")).toBeVisible();
+  await expect(saveState(page)).toHaveText("Saved");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
+  await expect(page.getByTestId("docs-unsaved")).toHaveCount(0);
+});
+
+test("the reader draws the text that is not saved yet and says so", async ({ page }) => {
+  await openRefund(page);
+  await typeDraft(page);
+  await startAgain(page);
   await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
 });
 
-test("Preview draws the text that is not saved yet and does not call it synced", async ({ page }) => {
-  await openRefund(page);
+test("a concept written by hand saves twice, and the editor shows the uid its first save gave it", async ({ page }) => {
+  await openRefund(page, REFUND.replace(/^uid: .*\n/m, ""));
   await typeDraft(page);
-  await mode(page, "Preview").click();
-  await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved.");
-  await expect(page.getByTestId("docs-unsaved")).toBeVisible();
-  await expect(page.getByTestId("docs-local-synced")).toHaveCount(0);
+  await editor(page).press("Meta+s");
+  await expect(editor(page)).toHaveValue(/^uid: [0-9a-f-]{36}$/m);
+  await expect(editor(page)).toHaveValue(/A draft line nobody saved\.$/);
+  const uid = (await editor(page).inputValue()).match(/^uid: .*$/m)?.[0] ?? "";
+  // The caret is still by the last word typed, so typing goes on where it was.
+  await editor(page).pressSequentially(" And one more.");
+  await editor(page).press("Meta+s");
+  await expect(saveState(page)).toHaveText("Saved");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator("[data-docs-viewer]")).toContainText("A draft line nobody saved. And one more.");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(editor(page)).toHaveValue(new RegExp(`^${uid}$`, "m"));
+
+  // The uid line taken out comes back; another one is refused, and the notice says how to go on.
+  await editor(page).fill((await editor(page).inputValue()).replace(`${uid}\n`, ""));
+  await editor(page).press("Meta+s");
+  await expect(editor(page)).toHaveValue(new RegExp(`^${uid}$`, "m"));
+  await editor(page).fill((await editor(page).inputValue()).replace(uid, "uid: 88888888-8888-4888-8888-888888888888"));
+  await editor(page).press("Meta+s");
+  await expect(page.getByText("delete only that line and save", { exact: false })).toBeVisible();
+  // A block broken by accident is named, not a uid line nobody touched.
+  await editor(page).fill((await editor(page).inputValue()).replace(/^kind: .*\nslug: .*\n/m, "").replace(/^uid: .*\n/m, ""));
+  await editor(page).press("Meta+s");
+  await expect(page.getByText("Put back the kind line", { exact: false })).toBeVisible();
+});
+
+test("a line that cannot be read leads to its place in the editor, and saving it takes the message away", async ({ page }) => {
+  const broken = REFUND.replace("domain: orders", "domain: orders\nelements: [elements/record");
+  await installDesktopRailRuntime(page, { ...HEALTHY_VAULT, "capabilities/refund.md": broken }, undefined, { replaceFixture: true, writable: true });
+  await mountDesktopVault(page, "en");
+  await page.goto("/en/docs/?guides=off&slug=capabilities%2Frefund");
+  await expect(page.getByTestId("docs-band")).toContainText("Line 6 opens [ and never closes it", { timeout: 20_000 });
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
+  await page.getByTestId("docs-fix-line").click();
+  const selected = () => editor(page).evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd));
+  await expect.poll(selected).toBe("elements: [elements/record");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("]");
+  await page.keyboard.press("Meta+s");
+  await expect(saveState(page)).toHaveText("Saved");
+  await expect(page.getByTestId("docs-editor-note")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByTestId("docs-reading-title")).toBeVisible();
+  await expect(page.getByTestId("docs-band")).toHaveCount(0);
 });
 
 test("Find tags stays open on tags, and Shift with the search key opens the commands", async ({ page }) => {

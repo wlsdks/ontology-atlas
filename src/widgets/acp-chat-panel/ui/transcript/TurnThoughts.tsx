@@ -26,7 +26,7 @@ export function TurnThoughts({ events, knownSlugs, onHoverSlug, markdownComponen
         type="button"
         data-testid="acp-chat-turn-thoughts"
         onClick={() => setOpen(true)}
-        className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'self-start' })}
+        className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'shrink-0' })}
       >
         {t('open', { count: events.length })}
       </button>

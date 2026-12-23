@@ -33,14 +33,13 @@ import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-
 import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
 import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { useMapEvidenceStates } from "@/features/vault-ontology";
+import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
 import { useLastPlaceCameras } from "../../model/route-state/use-last-place";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 import { markedEvidence } from "../map-readouts/marked-evidence";
-import { useToReviewCounts } from "../map-readouts/use-to-review-counts";
 import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));

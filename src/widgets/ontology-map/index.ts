@@ -16,6 +16,7 @@ export type { OntologyMapNode, OntologyMapEdge, } from './ui/OntologyMap';
 export { OntologyMapDetailPanel } from './ui/OntologyMapDetailPanel';
 export type { ConceptReview } from './ui/detail-panel/detail-panel-props';
 export { OntologyMapEdgeHoverCard } from './ui/OntologyMapEdgeHoverCard';
+export { DOUBLE_TAP_SLOP_PX, DOUBLE_TAP_WINDOW_MS } from './ui/input/topology-pointer-release';
 export type { HoverAvoidRect } from './ui/input/topology-pointer-types';
 export { OntologyMapClusterHoverCard } from './ui/OntologyMapClusterHoverCard';
 export { OntologyMapContextMenu } from './ui/OntologyMapContextMenu';

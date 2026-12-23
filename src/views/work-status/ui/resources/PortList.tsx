@@ -2,14 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import type { ServerStop } from '@/shared/lib/work-status/tauri-work-status';
 import { Button, LiveAnnouncer } from '@/shared/ui';
 
 import type { Monitor, MonitorSession } from '../../model/monitor-view';
 import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
-import { useAgeWords } from '../sessions/use-age';
 import { useFrozen } from '../sessions/use-frozen';
 import { FolderName, ScriptName } from './ServerNames';
 import { portsText, withKeptLines, type PortLine } from './port-lines';
@@ -20,6 +18,7 @@ import { runningCommandOf } from './running-command';
 import { SMALL_BUTTON_CLASS } from './small-button';
 import { askToStop, leaveQuestion, standingOutcome, useStopRun, type StopAnswer } from './stop-run';
 import { StopQuestion } from './StopQuestion';
+import { useOpenFor } from './use-open-for';
 
 function useOutcomeWords() {
   const t = useTranslations('workStatus.act');
@@ -52,18 +51,6 @@ function PortNumbers({ ports, low }: { ports: readonly number[]; low: boolean })
       ) : null}
     </span>
   );
-}
-
-const DAY_MS = 24 * 3_600_000;
-
-/** How long the program has run; from a day on in whole days, since "day 2" would also mean the second one. */
-function useOpenFor() {
-  const t = useTranslations('workStatus.resources');
-  const ageWords = useAgeWords();
-  return (sinceMs: number, nowMs: number) => {
-    const days = Math.floor((nowMs - sinceMs) / DAY_MS);
-    return days >= 1 ? t('openDays', { days }) : t('openFor', { age: ageWords(stepAgeOf(sinceMs, nowMs, 'active').text) });
-  };
 }
 
 /** What the program is, then in which folder it runs, for whom and for how long. */

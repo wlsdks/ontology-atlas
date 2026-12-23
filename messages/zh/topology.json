@@ -222,8 +222,8 @@
     "activityGroupAriaLabel": "智能体活动"
   },
   "recheckLine": {
-    "due": "待审阅 {total} · 确认后有改动 {changed} · 需要决定 {raised}",
-    "raisedHint": "需要决定：这些概念还有问题等人回答。",
+    "due": "待审阅 {total} · 确认后有改动 {changed} · 待决定 {raised}",
+    "opensReview": "点击打开审阅",
     "unmeasured": "还没有与代码对照 · 连接代码文件夹",
     "dueShort": "待审阅 {total}",
     "connect": "连接代码文件夹"
@@ -382,6 +382,7 @@
   "manualWrite": {
     "undo": "撤销",
     "undone": "已撤销对“{name}”的更改，文件恢复原样。",
+    "undoneWithUid": "已撤销对“{name}”的更改。除了 Atlas 添加的 uid 行，文件恢复原样。",
     "undoChanged": "未撤销：那次更改之后，磁盘上的文件已被修改。",
     "undoUnsaved": "未撤销：还有未保存的文字，因此文档已保留。",
     "undoNotLatest": "只能撤销最近的一次更改。",
@@ -415,6 +416,7 @@
     "howTitle": "临时补丁如何统计",
     "howBody": "统计：把焦点或状态的设置推迟一帧或一个 tick、等待布局、等待另一个 store、跨多帧重试、把错误吞成 null 或空值、没有注释的空 catch，以及关闭的 lint 规则。即使为某一行关闭了 lint 规则，这一行也只计一次。不统计：动画循环、有名字的延迟，以及共享计时工具的内部；调用共享工具的地方，按它稍后做的事来计。文件属于代码位于同一文件夹的概念。Atlas 只读取这台电脑上的文件和 Git 历史，不发送任何内容。",
     "listTitle": "临时补丁最多的地方",
+    "listTitleEqual": "有临时补丁的地方",
     "rowGrowth": "8 周内 +{count, number}",
     "offMapRow": "不在地图上：{folder}",
     "offMapHint": "没有概念负责这个文件夹，所以没有地方写明这段代码不该做什么。",

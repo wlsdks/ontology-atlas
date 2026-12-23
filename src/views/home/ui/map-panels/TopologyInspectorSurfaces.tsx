@@ -21,10 +21,11 @@ import { MeaningEditorPanel } from "@/features/ontology-meaning-editor";
 import { useMapEvidenceStates } from "@/features/vault-ontology";
 import { Dialog, Surface, controlClass } from "@/shared/ui";
 import { morphName, runMorph } from "@/shared/motion/shared-element";
-import { type ConceptEditMode, OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapDetailPanel, OntologyMapEdgeHoverCard, OntologyMapEdgePanel, holderOf } from "@/widgets/ontology-map";
+import { type ConceptEditMode, OntologyMapClusterHoverCard, OntologyMapContextMenu, OntologyMapEdgeHoverCard, OntologyMapEdgePanel, holderOf } from "@/widgets/ontology-map";
 import { ProjectDrawer } from "@/widgets/project-drawer";
 import { CreateNodeForm } from "../create/CreateNodeForm";
 import { conceptMenuGroups } from "./concept-menu-groups";
+import { LeavingDetailPanel } from "./LeavingDetailPanel";
 import { useTranslations } from "use-intl";
 import { normalizeKindLabelKey } from "../../lib/inspector/topology-node-significance";
 import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
@@ -32,8 +33,10 @@ import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
+import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { CodeReader } from "@/widgets/code-reader";
+import { useWaitingQuestions } from "../../model/inspector/use-waiting-questions";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
 import type { CodeReaderRoom } from "../../model/inspector/use-code-reader-room";
@@ -73,6 +76,7 @@ interface TopologyInspectorSurfacesProps {
     | "setNeedsVaultReason"
     | "selectedOntologyNode"
     | "gitVaultPath"
+    | "vault"
     | "ontologyInsight"
     | "placeRoot"
   >;
@@ -132,6 +136,7 @@ interface TopologyInspectorSurfacesProps {
     | "conceptUnwritten"
     | "unreadableDocument"
     | "deleteReferrers"
+    | "deleteLeft"
     | "deleteConcept"
   >;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "t" | "tKinds" | "audiencePlain" | "activeLocale">;
@@ -158,7 +163,7 @@ export function TopologyInspectorSurfaces({
     heldMeaningEditorState, meaningEditorCandidates, setMeaningPreview, applyMeaningEditor,
     closeMeaningEditor, meaningEditorRelations, hoverEdgeCardModel, selectedEdge, clusterHoverCardModel, heldEdgePanelModel,
     edgePanelOpen, setSelectedEdge, createNode, closeCreateNode, createNodePlaces,
-    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteConcept
+    renameConcept, saveConceptDescription, conceptUnwritten, unreadableDocument, deleteReferrers, deleteLeft, deleteConcept
   } = topologyAuthoring;
   const conceptWritable = canCreateNode && nodeEditTarget !== null;
   // A description being written there asks before the sheet closes over it.
@@ -186,7 +191,7 @@ export function TopologyInspectorSurfaces({
     handleDatasheetHoverEvidence, setFullDetailSlug, contextMenuNode, closeContextMenu, FullDetailCard,
     fullDetailOpen
   } = topologyCanvasFocus;
-  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, ontologyInsight, placeRoot } = topologyVaultReadModel;
+  const { summaryFreshness, summaryHistoryUnavailable, setNeedsVaultReason, selectedOntologyNode, gitVaultPath, vault, ontologyInsight, placeRoot } = topologyVaultReadModel;
   const { projectSource } = topologySourceReadiness;
   const {
     projectSourceLabels, copyNodeHandoff, projectSourceErrorLabel,
@@ -206,13 +211,18 @@ export function TopologyInspectorSurfaces({
     [panelShown, nodeEditTarget],
   );
   const conceptReview = useConceptReview(reviewTarget);
-  const codeConcept = useMemo(
+  const waiting = useWaitingQuestions(gitVaultPath, reviewTarget?.slug ?? null, vault.manifest);
+  const chosenCodeConcept = useMemo(
     () => panelShown && nodeEditTarget
       ? { slug: nodeEditTarget.vaultSlug, mtime: nodeEditTarget.mtime }
       : null,
     [panelShown, nodeEditTarget],
   );
+  // The reader leaves with the panel, so its file is held for as long as the leaving panel is.
+  const heldCodeConcept = useHeldValue(chosenCodeConcept, chosenCodeConcept && `${chosenCodeConcept.slug}\0${chosenCodeConcept.mtime}`);
+  const codeConcept = panelShown && !selectedOntologyNode ? heldCodeConcept : chosenCodeConcept;
   const conceptCode = useConceptCodeReader({ concept: codeConcept, vaultPath: gitVaultPath });
+  const readerOpen = conceptCode.readerOpen && chosenCodeConcept !== null;
   // The same nodes as the map's walk, so this reads its answer instead of walking Git again.
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: true });
   const changedEvidenceOf = (nodeId: string | undefined) =>
@@ -229,10 +239,10 @@ export function TopologyInspectorSurfaces({
   );
   const intent = useFocusIntent();
   const { state: readerRoomState, hold: holdReaderRoom, release: releaseReaderRoom, seatSettled: readerSeatSettled } = codeReaderRoom;
-  const readerPlacement = useCodeReaderPlacement(conceptCode.readerOpen, nodePopoverPositionerRef, measurePanelWidth, holdReaderRoom);
-  const readerShown = conceptCode.readerOpen && readerPlacement !== null && conceptCode.target !== null;
+  const readerPlacement = useCodeReaderPlacement(readerOpen, nodePopoverPositionerRef, measurePanelWidth, holdReaderRoom);
+  const readerShown = readerOpen && readerPlacement !== null && conceptCode.target !== null;
   const readerReplacesList = readerShown && readerPlacement.mode === "replace";
-  const { readerOpen, close: closeConceptCode } = conceptCode;
+  const { close: closeConceptCode } = conceptCode;
   // The room goes back when the reader closes; the person taking it back closes the reader.
   useEffect(() => {
     if (readerOpen && readerRoomState === "withdrawn") closeConceptCode();
@@ -397,7 +407,7 @@ export function TopologyInspectorSurfaces({
               style={{ opacity: readerReplacesList ? 0 : 1 }}
               className="col-start-1 row-start-1 flex justify-end transition-opacity duration-[var(--motion-fast)] ease-[var(--motion-ease)]"
             >
-            <OntologyMapDetailPanel
+            <LeavingDetailPanel
               discoveryAction={grayAreaAction}
               closeButtonRef={detailCloseButtonRef}
               key={panelDatasheetModel.slug}
@@ -406,13 +416,13 @@ export function TopologyInspectorSurfaces({
                 if (!meaningEditorOpen) setNodePanelMounted(false);
               }}
               nodeId={panelDatasheetModel.nodeId}
-              slug={panelDatasheetModel.slug}
               title={panelDatasheetModel.title}
               kind={panelDatasheetModel.kind}
               owner={panelDatasheetModel.owner}
               definition={panelDatasheetModel.definition}
               definitionUnread={panelDatasheetModel.definitionUnread}
               review={conceptReview}
+              waiting={waiting}
               powered={panelDatasheetModel.powered}
               summaryStaleness={
                 summaryFreshness.has(panelDatasheetModel.slug)
@@ -497,7 +507,7 @@ export function TopologyInspectorSurfaces({
               onSaveDescription={(conceptWritable && !panelDatasheetModel.definitionUnread) || (canCreateNode && conceptUnwritten) ? saveConceptDescription : undefined}
               undocumented={panelDatasheetModel.undocumented}
               unreadableDocument={unreadableDocument ? docsVaultAddress({ slug: unreadableDocument, via: buildTopologyReturnMarker(panelDatasheetModel.nodeId) }) : null}
-              deleteConcept={conceptWritable ? { referrers: deleteReferrers, onDelete: deleteConcept } : undefined}
+              deleteConcept={conceptWritable ? { referrers: deleteReferrers, left: deleteLeft, onDelete: deleteConcept } : undefined}
               onAskAgent={() => askAgentAboutSelectedNode(changedEvidence)}
               suppressPrimaryAction={acpPresentationVisible}
               onClose={handleDatasheetClose}

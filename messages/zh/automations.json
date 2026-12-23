@@ -1,6 +1,5 @@
 {
   "blockedActions": "已拦截 {count} 个操作。",
-  "ghostExample": "例如：{name}",
   "toolActivity": "工具活动",
   "showAll": "显示全部",
   "showMoreRuns": "再显示 {count} 次运行",
@@ -32,16 +31,13 @@
     "button": "在这台电脑上允许"
   },
   "title": "自动化",
-  "lede": "安排定期检查，再查看每次运行的结果。Atlas 打开时，它们在这台电脑上运行。",
-  "stageTitle": "定时检查",
-  "stageBody": "编码智能体按计划重读文档写成后代码有改动的概念，只留下待审阅的内容。",
-  "stageNote": "检查什么也不改；重新检查所做的修改列在运行历史里，在那里按一次即可撤销。",
+  "lede": "安排定期要做的事，再查看每次运行的结果。Atlas 打开时，它们在这台电脑上运行。",
   "tabsAria": "自动化类型",
   "tabs": {
     "ontology": "本体",
     "documents": "文档"
   },
-  "loadingTitle": "正在加载定时检查",
+  "loadingTitle": "正在加载自动化",
   "malformedTitle": "计划文件需要处理",
   "malformedDescription": "Atlas 无法读取本地计划文件，已保持原样。请修复后刷新。",
   "unavailableTitle": "Atlas 无法读取此文件夹的计划",
@@ -162,9 +158,6 @@
       "cadence": "频率",
       "last": "上次结果"
     }
-  },
-  "scene": {
-    "reviewTray": "待审阅"
   },
   "runStopped": "此次运行在完成前已停止。",
   "stage": {
@@ -562,5 +555,21 @@
     "handLine": "你最近一次手动更改",
     "letGo": "关闭",
     "undoRefused": "无法撤销，没有更改任何内容。"
-  }
+  },
+  "start": {
+    "title": "到了设定的时间要做什么？",
+    "body": "Atlas 打开时在这台电脑上运行。时间在下一个画面选择。",
+    "agent": {
+      "used": "使用智能体",
+      "missing": "需要智能体",
+      "none": "不用智能体"
+    },
+    "change": {
+      "commitsMarks": "提交检查记录",
+      "changesNothing": "什么也不改",
+      "addsSourcesAndDrafts": "添加资料和草稿"
+    },
+    "onlyInGit": "只能在 Git 仓库中使用"
+  },
+  "noAgentShort": "没有智能体"
 }

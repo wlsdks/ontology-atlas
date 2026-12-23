@@ -135,15 +135,9 @@ function swappingVault(unmountPage: () => void) {
   return disk;
 }
 
-/** A starter card; FDE and Empty then show their creation step, Code its explainer. */
+/** A starter card; FDE and Empty then show their creation step, Code the system's folder window. */
 function chooseKind(kind: 'code-project' | 'organization' | 'empty') {
   fireEvent.click(screen.getByTestId(`first-run-${kind}`));
-}
-
-/** Code, past its explainer to the project picker. */
-async function chooseCode() {
-  chooseKind('code-project');
-  fireEvent.click(await screen.findByTestId('code-explainer-continue'));
 }
 
 /** Empty, with what it holds chosen, made in the home folder or a picked folder. */
@@ -187,13 +181,10 @@ describe('FirstRunPage', () => {
       render(<FirstRunPage />);
 
       chooseKind('code-project');
-      expect(await screen.findByTestId('code-explainer')).toBeInTheDocument();
-      expect(tauriFsMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
-      // The explainer opens on its one way forward, so Enter continues.
-      expect(screen.getByTestId('code-explainer-continue')).toHaveFocus();
-      fireEvent.click(screen.getByTestId('code-explainer-continue'));
-
-      expect(await screen.findByTestId('build-from-code-path')).toHaveTextContent('/Users/me/dev/shop/atlas');
+      expect(tauriFsMocks.pickTauriVaultDirectory).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId('build-from-code-path')).toHaveTextContent('~/dev/shop/atlas');
+      // The question opens on its one way forward, so Enter creates.
+      await waitFor(() => expect(screen.getByTestId('build-from-code-go')).toHaveFocus());
       expect(tauriFsMocks.ensureTauriChildDirectory).not.toHaveBeenCalled();
       expect(mocks.vault.openRecent).not.toHaveBeenCalled();
 
@@ -211,35 +202,38 @@ describe('FirstRunPage', () => {
       pickProject('/Users/me/dev/shop');
       // Without a login check the app reports a signed-in agent as unknown, never as ready.
       agentMocks.detectAcpRuntimes.mockImplementation(async (options?: { probeLogin?: boolean }) => [
-        { id: 'claude', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true, isolated: true },
+        { id: 'claude-acp', label: 'Claude Agent', state: options?.probeLogin ? 'ready' : 'login-unknown', verified: true, isolated: true },
       ]);
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);
 
-      await chooseCode();
-      fireEvent.click(await screen.findByTestId('build-from-code-go'));
+      chooseKind('code-project');
+      // Create starts the agent, so the question says who reads the code and where it goes.
+      expect(await screen.findByTestId('build-from-code-agent-reads')).toHaveTextContent('Claude Agent');
+      expect(screen.getByTestId('build-from-code-agent-reads')).toHaveTextContent('Anthropic');
+      fireEvent.click(screen.getByTestId('build-from-code-go'));
 
       await waitFor(() => {
         expect(agentMocks.queueAgentChatIntent).toHaveBeenCalledWith(
-          null,
+          'claude-acp',
           expect.stringContaining('/Users/me/dev/shop'),
           '/Users/me/dev/shop/atlas',
         );
       });
     });
 
-    it('explains itself first, and Escape closes it with nothing picked and focus back on Code', async () => {
-      tauriFsMocks.pickTauriVaultDirectory.mockClear();
+    it('a cancelled system window or question gives focus back to Code, however it was opened', async () => {
       render(<FirstRunPage />);
-
       fireEvent.keyDown(window, { key: '1' });
-      expect(await screen.findByTestId('code-explainer')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByTestId('first-run-code-project')).toHaveFocus());
+
+      pickProject('/Users/me/dev/shop');
+      fireEvent.keyDown(window, { key: '1' });
+      expect(await screen.findByTestId('build-from-code-confirm')).toBeInTheDocument();
       expect(screen.getByTestId('door-stage')).toHaveAttribute('data-stage-preview', 'code');
       fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-
-      await waitFor(() => expect(screen.queryByTestId('code-explainer')).toBeNull());
       await waitFor(() => expect(screen.getByTestId('first-run-code-project')).toHaveFocus());
-      expect(tauriFsMocks.pickTauriVaultDirectory).not.toHaveBeenCalled();
+      expect(tauriFsMocks.ensureTauriChildDirectory).not.toHaveBeenCalled();
     });
 
     it('opens the folder and leaves no request waiting when no coding agent is ready', async () => {
@@ -247,7 +241,7 @@ describe('FirstRunPage', () => {
       mocks.vault.openRecent = vi.fn(async () => ({ opened: true, starterWritten: 0, starterError: null }));
       render(<FirstRunPage />);
 
-      await chooseCode();
+      chooseKind('code-project');
       fireEvent.click(await screen.findByTestId('build-from-code-go'));
 
       await waitFor(() => expect(mocks.vault.openRecent).toHaveBeenCalledTimes(1));

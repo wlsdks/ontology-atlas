@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PortHolder, PortRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { sessionOf } from '../../model/monitor.fixture';
-import { portLinesOf, portsText, withKeptLines } from './port-lines';
+import { portLinesOf, portsText, serversLeftOn, withKeptLines } from './port-lines';
 
 const row = (port: number, holder: PortHolder, patch: Partial<PortRow> = {}): PortRow => ({ ports: [port], holder, tool: 'node', name: null, script: null, processes: 1, folder: [], startedAt: null, memoryBytes: null, stop: null, ...patch });
 const held = (port: number, pid: number, patch: Partial<PortRow> = {}) => row(port, { kind: 'session', pid }, { stop: { id: 1 }, ...patch });
@@ -11,6 +11,18 @@ const outside = (port: number, name: string | null) => row(port, { kind: 'outsid
 const sessions = [sessionOf(1), sessionOf(2)];
 
 describe('port lines', () => {
+  it('left on are programs with a script or a folder that no session here holds, never macOS, an app or an agent itself', () => {
+    const lines = portLinesOf([
+      row(80, { kind: 'macos' }, { name: 'Sample Service', folder: ['x'] }),
+      outside(11434, 'Sample Models'),
+      row(9000, { kind: 'outside' }, { folder: ['base'] }),
+      row(3500, { kind: 'outsideAgent' }, { script: 'vite.js' }),
+      row(3600, { kind: 'outsideAgent' }, { tool: 'agent', folder: ['base'] }),
+      held(5173, 301, { script: 'vite.js' }),
+    ], sessions);
+    expect(serversLeftOn(lines).map(line => line.ports[0])).toEqual([3500, 9000]);
+  });
+
   it('stand by whose they are, then by lowest port', () => {
     const lines = portLinesOf([
       row(80, { kind: 'macos' }, { name: 'Sample Service' }),

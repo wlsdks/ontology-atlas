@@ -13,7 +13,6 @@ type PresentationState = ReturnType<typeof usePresentation>;
 
 interface TranscriptOffersProps {
   t: ChatT;
-  stoppedTurn: 'beforeAnswer' | 'midway' | null;
   presentation: Pick<
     PresentationState,
     'presentationTrace' | 'presentationBlocked' | 'presentationVisible' | 'heldPresentationTrace' | 'openPresentation'
@@ -29,7 +28,6 @@ interface TranscriptOffersProps {
 
 export function TranscriptOffers({
   t,
-  stoppedTurn,
   presentation,
   presentationOfferRef,
   showPostTurnSuggestions,
@@ -42,15 +40,6 @@ export function TranscriptOffers({
   const { presentationTrace, presentationBlocked, presentationVisible, heldPresentationTrace, openPresentation } = presentation;
   return (
     <>
-      {stoppedTurn ? (
-        <p
-          data-testid="acp-turn-stopped"
-          role="status"
-          className="px-1 py-1 text-label leading-label text-[color:var(--color-text-tertiary)]"
-        >
-          {t(stoppedTurn === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
-        </p>
-      ) : null}
       <Surface
         as="section"
         open={presentationTrace !== null && !presentationVisible}

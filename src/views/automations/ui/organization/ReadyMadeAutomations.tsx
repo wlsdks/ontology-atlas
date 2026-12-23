@@ -9,7 +9,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { automationSentence } from '../../model/organization/automation-sentence';
 import type { ChainWords } from '../../model/organization/block-words';
-import { AutomationChainDrawing } from './AutomationChainDrawing';
+import { AutomationStartList, AutomationStartRow, AutomationStarts } from '../AutomationStarts';
+import { AutomationChainDrawing, KIND_ICONS } from './AutomationChainDrawing';
 
 type Judged = ListedAutomation & { answer: Extract<ListedAutomation['answer'], { state: 'judged' }> };
 
@@ -20,8 +21,8 @@ type AddFailure = { name: string; already: boolean };
 
 /**
  * The ready-made automations, each with its sentence and one button that adds its file to the folder.
- * In a folder with no automation yet (`first`) the one that fits an organization folder is drawn
- * large and the others as small chains; beside the folder's own automations all are small.
+ * In a folder with no automation yet (`first`) they are the rows every empty Automations screen
+ * offers; beside the folder's own automations each is a card with its small chain.
  */
 export function ReadyMadeAutomations({ readyMade, first, disabled, onAdd }: {
   readyMade: ListedAutomation[];
@@ -31,11 +32,10 @@ export function ReadyMadeAutomations({ readyMade, first, disabled, onAdd }: {
   onAdd: (automation: ListedAutomation) => Promise<void>;
 }) {
   const t = useTranslations('automations.organization');
+  const locale = useLocale();
   const [adding, setAdding] = useState<string | null>(null);
   const [failure, setFailure] = useState<AddFailure | null>(null);
   const judged = readyMade.filter(isJudged);
-  const fits = first ? judged[0] : undefined;
-  const others = first ? judged.slice(1) : judged;
 
   const add = async (automation: Judged) => {
     if (disabled || adding) return;
@@ -57,25 +57,32 @@ export function ReadyMadeAutomations({ readyMade, first, disabled, onAdd }: {
     onAdd: () => void add(automation),
   });
 
+  if (first) {
+    return (
+      <AutomationStarts testId="organization-automations-start" title={t('empty.title')} body={t('empty.lede')}>
+        <AutomationStartList>
+          {judged.map((automation) => {
+            const { busy, failure: failed, disabled: held, onAdd: start } = addProps(automation);
+            return <AutomationStartRow key={automation.name} testId="ready-made-add" dataName={automation.name}
+              Icon={KIND_ICONS[automation.answer.automation.blocks.at(-1)?.step.kind ?? 'start']}
+              name={automation.answer.automation.title}
+              does={automationSentence(t as ChainWords, locale, automation.answer.automation, automation.answer.sentence)}
+              facts={[busy ? t('adding') : t('add')]} busy={busy || held} adds
+              failure={failed ? (failed.already ? t('alreadyThere', { path: automation.path }) : t('addFailed')) : null}
+              onStart={start} />;
+          })}
+        </AutomationStartList>
+      </AutomationStarts>
+    );
+  }
+
   return (
     <div data-testid="organization-automations-ready-made" className="flex min-w-0 flex-col gap-10 pt-2">
-      {first ? <div className="flex min-w-0 flex-col gap-2">
-        <h2 className="text-title leading-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('empty.title')}</h2>
-        <p className="max-w-[var(--measure-stage-column)] break-words text-body leading-body text-[color:var(--color-text-secondary)]">{t('empty.lede')}</p>
-      </div> : null}
-      {fits ? (
-        <section aria-labelledby={`ready-made-${fits.name}`} data-testid="ready-made-fits" data-name={fits.name} className="flex min-w-0 flex-col gap-5">
-          <h3 id={`ready-made-${fits.name}`} className="text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{fits.answer.automation.title}</h3>
-          <AutomationChainDrawing automation={fits.answer.automation} layout={fits.answer.layout} size="large" label={t('chainLabel', { title: fits.answer.automation.title })} />
-          <ReadyMadeSentence automation={fits} className="max-w-[var(--measure-stage-column)] text-body-lg leading-body-lg text-[color:var(--color-text-primary)]" />
-          <AddAction {...addProps(fits)} />
-        </section>
-      ) : null}
-      {others.length > 0 ? (
+      {judged.length > 0 ? (
         <section aria-labelledby="ready-made-others" className="flex min-w-0 flex-col gap-4">
           <h3 id="ready-made-others" className="text-label leading-label font-[var(--font-weight-strong)] text-[color:var(--color-text-tertiary)]">{t('empty.others')}</h3>
           <ul className="grid min-w-0 grid-cols-1 gap-4 @[44rem]/automations:grid-cols-2 @[72rem]/automations:grid-cols-3">
-            {others.map((automation) => (
+            {judged.map((automation) => (
               <li key={automation.name} data-testid="ready-made-other" data-name={automation.name}
                 className="flex min-w-0 flex-col gap-4 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] p-[var(--card-pad)]">
                 <h4 className="text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{automation.answer.automation.title}</h4>

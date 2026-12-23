@@ -24,14 +24,14 @@ import { KNOWLEDGE_EDGE_TYPES } from '../../../src/entities/knowledge-graph/mode
 const ROOT = process.cwd();
 
 const SURFACE_FILES: ReadonlyArray<{ label: string; file: string }> = [
-  { label: 'map help relation guide (ShortcutSheet)', file: 'src/widgets/shortcut-sheet/ui/ShortcutSheet.tsx' },
+  { label: 'change review card', file: 'src/features/ontology-change-review/ui/OntologyChangeReview.tsx' },
   { label: 'data sheet (HomePage — nodeDatasheet labels)', file: 'src/views/home/model/use-topology-preferences.tsx' },
 ];
 
 const IMPORT_MARKERS = ['useRelationVocabulary'];
 
 describe('relation-vocabulary contract — a dictionary shared by 2 surfaces', () => {
-  it('the map legend and data sheet both import the shared dictionary (useRelationVocabulary)', () => {
+  it('the change review card and data sheet both import the shared dictionary (useRelationVocabulary)', () => {
     const missing: string[] = [];
     for (const surface of SURFACE_FILES) {
       const source = readFileSync(path.join(ROOT, surface.file), 'utf8');

@@ -258,14 +258,20 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
     [setOpen],
   );
 
-  /* ⌘O opens the switcher on every screen that names the open folder, so another folder is one key and one press away. */
+  /*
+   * ⌘O opens the switcher on every screen that names the open folder, so another folder is one key and
+   * one press away. Over the example it goes straight to the folder chooser, as the start screen's
+   * own ⌘O does.
+   */
   const named = Boolean(vault.handle) && vaultStatus === 'loaded' && !vault.example;
   useTypingShortcuts([
     {
       combo: { key: 'o', meta: true, withoutShift: true },
-      disabled: !named,
+      disabled: !named && !(vault.example && vaultStatus === 'loaded'),
       onFire: () => {
-        if (triggerRef.current && !blockingSurfaceOpen()) toggle();
+        if (!triggerRef.current || blockingSurfaceOpen()) return;
+        if (named) toggle();
+        else handlePick();
       },
     },
   ]);

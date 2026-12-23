@@ -27,28 +27,6 @@
       "script": "脚本"
     }
   },
-  "merge": {
-    "count": "已合并的变更 · 今天",
-    "concepts": {
-      "payment": {
-        "name": "支付批准",
-        "domain": "订单"
-      },
-      "stock": {
-        "name": "库存同步",
-        "domain": "目录"
-      },
-      "coupon": {
-        "name": "优惠券应用",
-        "domain": "订单"
-      },
-      "offMap": {
-        "name": "地图之外",
-        "domain": "没有概念的代码"
-      }
-    },
-    "touched": "{domain} · {count} 次"
-  },
   "workshop": {
     "working": "工作中 · {minutes} 分钟",
     "waiting": "等待回答 · {minutes} 分钟",

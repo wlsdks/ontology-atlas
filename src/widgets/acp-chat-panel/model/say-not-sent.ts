@@ -4,7 +4,7 @@ import { useToast } from '@/shared/ui';
 
 import type { NotSentReason } from './kept-panels';
 
-/** Says on whatever screen is open that a request never reached the agent; `named` tells which one. */
+/** Says on whatever screen is open that a request was not sent, or was cut off; `named` tells which one. */
 export function useSayNotSent(): (named: string | undefined, reason?: NotSentReason) => void {
   const t = useTranslations('acpChat');
   const toast = useToast();

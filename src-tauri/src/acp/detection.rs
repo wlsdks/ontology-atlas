@@ -5,7 +5,8 @@ pub(crate) mod search_path;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use super::isolation::isolation_for;
+use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
+use super::isolation::{ClaudeFolder, CurrentLogin, isolation_for};
 use super::launch::adapter_bin_name;
 use super::registry::{RegistryLaunch, registry};
 use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
@@ -140,6 +141,64 @@ pub(crate) fn detect_runtimes(
             }
         })
         .collect()
+}
+
+/// `detect_runtimes` for the app: with the programs Atlas installed, and with Claude signed in or
+/// not as a conversation started now would find it. Copies and changes nothing itself; `claude` may
+/// refresh its own files when asked whether it is signed in.
+pub(crate) fn detect_for_app(
+    home: Option<&Path>,
+    path_env: Option<&OsStr>,
+    probe: &FsProbe<'_>,
+    app_data_dir: Option<&Path>,
+) -> Vec<AcpRuntimeStatus> {
+    let managed_bin = app_data_dir.map(managed_cli_bin_dir);
+    let managed_node_bin = app_data_dir.and_then(managed_node_bin_dir);
+    let mut runtimes = detect_runtimes(
+        home,
+        path_env,
+        probe,
+        managed_bin.as_deref(),
+        managed_node_bin.as_deref(),
+    );
+    let Some(app_data_dir) = app_data_dir else {
+        return runtimes;
+    };
+    let Some(claude) = runtimes
+        .iter_mut()
+        .find(|runtime| runtime.id == "claude-acp")
+    else {
+        return runtimes;
+    };
+    // The terminal's own answer; a runtime nobody asked has none to correct.
+    let terminal_signed_in = match claude.state.as_str() {
+        "ready" => true,
+        "login-needed" => false,
+        _ => return runtimes,
+    };
+    let Some(cli) = claude.cli_path.as_deref().map(Path::new) else {
+        return runtimes;
+    };
+    let dirs = candidate_bin_dirs(
+        home,
+        path_env,
+        probe,
+        managed_bin.as_deref(),
+        managed_node_bin.as_deref(),
+    );
+    let child_path = search_path::joined_without_unjoinable(dirs.iter());
+    let folder = ClaudeFolder {
+        cli,
+        app_data_dir,
+        path_env: &child_path.to_string_lossy(),
+    };
+    claude.state = match folder.current_login(home, || Some(terminal_signed_in)) {
+        Some(CurrentLogin::SignedOut) => "login-needed",
+        Some(CurrentLogin::App | CurrentLogin::Terminal | CurrentLogin::Computer) => "ready",
+        None => "login-unknown",
+    }
+    .to_string();
+    runtimes
 }
 
 #[expect(

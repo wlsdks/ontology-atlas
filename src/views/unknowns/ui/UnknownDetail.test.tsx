@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import enMessages from '../../../../messages/en.json';
+import koMessages from '../../../../messages/ko.json';
 import { UnknownDetail } from './UnknownDetail';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -12,11 +13,11 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 /** A typed answer may not be recorded while the agent is still writing the same folder. */
 const question: RecordedUnknown = { slug: 'capabilities/invoice', line: 14, statement: 'Does a refund reissue the invoice?', state: 'question', paths: ['src/billing/refund.ts'] };
 
-function renderDetail(props: Partial<ComponentProps<typeof UnknownDetail>> = {}) {
+function renderDetail(props: Partial<ComponentProps<typeof UnknownDetail>> = {}, locale: 'en' | 'ko' = 'en') {
   const onAnswer = vi.fn();
   const onAnswerChange = vi.fn();
   render(
-    <IntlProvider locale="en" messages={enMessages}>
+    <IntlProvider locale={locale} messages={locale === 'ko' ? koMessages : enMessages}>
       <UnknownDetail
         row={question}
         reserved={false}
@@ -65,6 +66,15 @@ describe('UnknownDetail', () => {
     cleanup();
     renderDetail({ reserved: true });
     expect(screen.queryByLabelText('Your answer')).toBeNull();
+  });
+
+  it('shows the English mark as it is written, and tells another reader what it means', () => {
+    renderDetail({ answer: '네, 대변표를 먼저 내요.' }, 'ko');
+    expect(screen.getByTestId('unknowns-diff-added')).toHaveTextContent("(a person's answer, 2026-12-18)");
+    expect(screen.getByTestId('unknowns-diff-means')).toHaveTextContent('사람의 답, 2026-12-18');
+    cleanup();
+    renderDetail({ answer: 'Yes, a credit note first.' });
+    expect(screen.queryByTestId('unknowns-diff-means')).toBeNull();
   });
 
   it('puts a person who came to answer straight into the field', () => {

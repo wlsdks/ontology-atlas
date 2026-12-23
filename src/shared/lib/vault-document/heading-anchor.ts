@@ -1,3 +1,12 @@
+/** A heading's Markdown line as words: no code marks, emphasis or link targets. */
+export function plainHeadingText(heading: string): string {
+  return heading
+    .replace(/`/g, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__|\*/g, '')
+    .trim();
+}
+
 /**
  * The anchor id a heading gets, shared by a document's outline, which reads the Markdown line, and
  * the viewer, which reads the parsed heading; both pass through `headingAnchorSlug`, so inline
@@ -8,10 +17,7 @@
  * `tests/contract/vault-format/heading-anchor-parity.contract.test.ts`.
  */
 export function headingAnchorSlug(heading: string): string {
-  return heading
-    .replace(/`/g, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*|__|\*/g, '')
+  return plainHeadingText(heading)
     .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')

@@ -70,6 +70,11 @@ describe('outside sessions', () => {
     expect(outsideRowsOf(unread, [], 1).more!.cores).toBeNull();
   });
 
+  it('puts what is left first once it holds more than all the others, by cores or by memory', () => {
+    const outside = (cores: number, gb: number) => outsideRowsOf(sampleOf({ outsidePrograms: { programs: [program('Sample A', gb, cores)], rest: null } }), [], 5);
+    expect([outside(1.2, 6), outside(0.2, 6), outside(1.2, 1)].map(({ isSystemLargest }) => isSystemLargest)).toEqual([false, true, true]);
+  });
+
   it('names nothing when the programs were not read', () => {
     expect(outsideRowsOf(sampleOf({ outsidePrograms: null }), [], 5)).toMatchObject({ named: null, more: null });
   });

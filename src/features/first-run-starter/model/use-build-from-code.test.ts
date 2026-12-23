@@ -64,7 +64,6 @@ describe('offering a code folder', () => {
   it('makes the map inside a project that is itself named atlas', async () => {
     const offer = await offered('/Users/dana/atlas', CODE);
     expect(offer.location?.vaultRoot).toBe('/Users/dana/atlas/atlas');
-    expect(offer.pickedMapFolder).toBe(false);
   });
 
   it('refuses to create in an atlas folder that holds something else, which opening would show as an empty map', async () => {
@@ -89,9 +88,28 @@ describe('offering a code folder', () => {
 
   it('reads the project around a map that was picked by itself', async () => {
     const offer = await offered('/Users/dana/shop/docs/ontology', { ...CODE, map: '', isCode: false });
-    expect(offer.pickedMapFolder).toBe(true);
+    expect(offer.location?.projectRoot).toBe('/Users/dana/shop');
     expect(deps.handoff).toHaveBeenCalledWith(expect.objectContaining({ projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/docs/ontology' }));
   });
+});
+
+it('comes back to the question when the window for another folder is cancelled', async () => {
+  found.byPath['/Users/dana/shop'] = { ...CODE, atlasTaken: true };
+  const { result } = renderBuild();
+  await act(async () => { await result.current.offerProject('/Users/dana/shop'); });
+  await act(async () => { await result.current.chooseProject(); });
+  expect(result.current.stage).toBe('confirm');
+  expect(result.current.atlasTaken).toBe(true);
+});
+
+it('opens the project itself, unchanged and with no agent started, when its atlas folder is taken', async () => {
+  found.byPath['/Users/dana/shop'] = { ...CODE, atlasTaken: true };
+  const { result } = renderBuild();
+  await act(async () => { await result.current.offerProject('/Users/dana/shop'); });
+  await act(async () => { await result.current.openAsIs(); });
+  expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ desktopRootPath: '/Users/dana/shop' }));
+  expect(ensureChild).not.toHaveBeenCalled();
+  expect(deps.handoff).not.toHaveBeenCalled();
 });
 
 it('titles the system folder window in the language of the screen', async () => {

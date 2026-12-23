@@ -103,8 +103,7 @@ export function useTopologyIndexPresentation({
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
   const renderedIndexState = resolveContextualIndexState({
     baseState: baseRenderedIndexState,
-    meaningEditorOpen: Boolean(meaningEditorIntent),
-    selectionActive: topologySelectionActive,
+    selectionActive: topologySelectionActive || Boolean(meaningEditorIntent),
     // `?index=expanded` is an explicit deep-link contract that redirects carry.
     selectionManualExpand:
       indexManualExpandDuringSelection || indexState === "expanded",

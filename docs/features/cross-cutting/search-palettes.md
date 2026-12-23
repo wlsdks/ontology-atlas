@@ -81,14 +81,15 @@ see. Measured on the Storefront sample over thirty English queries: **97 of 317 
 slug and not its `kind:` prefix, because typing "element" returned twenty rows that
 were all just the kind — which the filter chips already select, properly; a query
 containing a colon is someone pasting a real id, and for that the whole id still
-answers. And the trailing column became the row's evidence: the summary when the name
+answers. And a line under the name holds the row's evidence: the summary when the name
 on screen carried the match, that other name when a name the screen is not showing
 did, the summary opened at the match when the description did, and the id's slug in
 mono when the id did. A mark therefore means exactly one thing — *this is what you
 typed* — which is why the context summary is drawn plain. Project rows use the same
 seat for the same job. Re-measured over the same thirty queries plus three Hangul
-ones: **0 of 276 rows unexplained, 0 marks clipped**, and the column has one text
-start line (`w-[14rem]`, after four rows of "policy" began at four different x).
+ones: **0 of 276 rows unexplained, 0 marks clipped**. Since 2026-12-23 that line takes the
+row's whole width under the name (it was a 14rem column that cut most descriptions), the count is
+said once, in the footer, and so is Escape.
 
 **One answer to the same typing, in every box** (2026-09-19). The map draws INDEX
 and the `⌘K` palette on the same screen, and the docs tree has a third field; each

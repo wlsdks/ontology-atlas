@@ -6,6 +6,7 @@ import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session'
 import { chatWaits } from '@/features/agent-attention';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { useToast } from '@/shared/ui';
 
@@ -109,18 +110,23 @@ export function ForYouPage() {
     onInHand: setInHand,
   });
   useShownWork(selectedKey, turns);
+  // The map's panel names the concept whose question it opens. Once its row stands open the name leaves
+  // the address, so coming back finds the row the person moved to.
+  const concept = useCommittedSearchText('concept');
   const onSelect = useCallback(
     (row: { key: string; index: number }) => {
       lastSelection = { rootPath, ...row };
       setSelectedKey(row.key);
       setInHand((was) => (was && asksQuestion(row.key, was.question) ? was : null));
+      if (concept !== undefined) void navigate({ to: '/$locale/for-you/', replace: true });
     },
-    [rootPath],
+    [concept, navigate, rootPath],
   );
 
   const loading = mode === 'local' && (vault.status === 'opening' || vault.status === 'loading');
   const state: ForYouState = loading ? 'reading' : mode === 'no-folder' ? 'no-folder' : reads.vault.status === 'pending' && rootPath ? 'reading' : 'ready';
-  const initialKey = lastSelection && lastSelection.rootPath === rootPath ? { key: lastSelection.key, index: lastSelection.index } : null;
+  const askedRow = concept === undefined || reads.vault.status !== 'ready' ? undefined : reads.vault.rows.find((row) => row.slug === concept);
+  const initialKey = askedRow ? { key: forYouRowKey(askedRow), index: 0 } : lastSelection && lastSelection.rootPath === rootPath ? { key: lastSelection.key, index: lastSelection.index } : null;
 
   return (
     <ForYouView

@@ -265,6 +265,22 @@ describe('useLocalVaultInternal: saveDoc conflict contract (regression guard aga
     return result;
   }
 
+  it('writes a hand-written concept with a uid, and puts back the one a text lacks', async () => {
+    const bare = '---\nkind: project\ntitle: A\n---\n\nbody';
+    const fh = fakeFileHandle({ text: bare, lastModified: 1000 });
+    const result = await loadedHookWithDoc(fh);
+    let written = '';
+    await act(async () => { written = await result.current.saveDoc('note', `${bare} longer`, { expectedText: bare }); });
+    expect(written.replace(/uid: \S+\n/, '')).toBe(`${bare} longer`);
+    expect(fh.write).toHaveBeenLastCalledWith(written);
+
+    const uid = 'uid: 01890f3e-7b5d-4c0a-8f14-123456789abc\n';
+    const known = fakeFileHandle({ text: bare.replace('---\n\n', `${uid}---\n\n`), lastModified: 1000 });
+    const again = await loadedHookWithDoc(known);
+    await act(async () => { written = await again.current.saveDoc('note', bare, { expectedText: bare.replace('---\n\n', `${uid}---\n\n`) }); });
+    expect(written).toContain(uid);
+  });
+
   it('rejects a whole-document saveDoc that changes the existing uid and merged_uids', async () => {
     const uid = '01890f3e-7b5d-4c0a-8f14-123456789abc';
     const mergedUid = '11890f3e-7b5d-4c0a-8f14-123456789abc';
@@ -472,11 +488,17 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
 
     await expect(
       act(async () => {
-        await result.current.createDoc('new', '---\nkind: project\ntitle: Missing UID\n---\n');
+        await result.current.createDoc('new', '---\nuid: mine\nkind: project\ntitle: No UID\n---\n');
       }),
     ).rejects.toThrow(/uid/i);
-
     expect(created.write).not.toHaveBeenCalled();
+
+    let written = '';
+    await act(async () => {
+      written = await result.current.createDoc('new', '---\nkind: project\ntitle: No UID\n---\n');
+    });
+    expect(written).toMatch(/^---\nkind: project\ntitle: No UID\nuid: [0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\n---\n$/);
+    expect(created.write).toHaveBeenCalledWith(written);
   });
 
   it('createDoc: does not write a new node that collides with an existing primary or merged UID', async () => {
@@ -627,6 +649,15 @@ describe('useLocalVaultInternal: protecting existing files (createDoc / renameDo
       new Set(),
     );
     expect(result.current.selfEditTimestamps.has('wiki/failed-create')).toBe(false);
+
+    // A file put back as it was is the app's own change, and no edit by the person.
+    act(() => result.current.markSelfWrite('wiki/put-back', { isEdit: false }));
+    expect(result.current.selfEditTimestamps.has('wiki/put-back')).toBe(false);
+    expect(result.current.consumeSelfWrittenSlugs(new Set(['wiki/put-back']))).toEqual(new Set(['wiki/put-back']));
+    // An edit made before it, taken back or not, is still theirs.
+    act(() => result.current.markSelfWrite('wiki/edited'));
+    act(() => result.current.unmarkSelfWrite('wiki/edited', { isEdit: false }));
+    expect(result.current.selfEditTimestamps.has('wiki/edited')).toBe(true);
   });
 });
 

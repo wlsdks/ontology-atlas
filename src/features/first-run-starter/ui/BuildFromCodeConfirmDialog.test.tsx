@@ -13,35 +13,37 @@ function confirmFor(atlasTaken: boolean): ReturnType<typeof useBuildFromCode> {
     stage: 'confirm',
     location: { projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/atlas', displayPath: '/Users/dana/shop/atlas' },
     reusesExisting: false,
-    pickedMapFolder: false,
     atlasTaken,
     errorText: null,
     chooseProject: vi.fn(async () => undefined),
     offerProject: vi.fn(async () => undefined),
     confirm: vi.fn(async () => undefined),
+    openAsIs: vi.fn(async () => undefined),
     reset: vi.fn(),
   };
 }
 
-function renderConfirm(atlasTaken: boolean, onOpenAsIs?: () => void) {
+function renderConfirm(atlasTaken: boolean, offerOpenAsIs = false) {
   return render(
     <IntlProvider locale="ko" messages={koMessages}>
-      <BuildFromCodeConfirmDialog build={confirmFor(atlasTaken)} onOpenAsIs={onOpenAsIs} />
+      <BuildFromCodeConfirmDialog build={confirmFor(atlasTaken)} offerOpenAsIs={offerOpenAsIs} />
     </IntlProvider>,
   );
 }
 
 describe('the confirm for a map beside the code', () => {
   it('lets a folder picked to open still open as it is', () => {
-    renderConfirm(false, vi.fn());
+    renderConfirm(false, true);
     expect(screen.getByTestId('build-from-code-open-as-is')).toBeInTheDocument();
     expect(screen.getByTestId('build-from-code-go')).toBeInTheDocument();
   });
 
   it('neither asks nor offers to create when the atlas folder already holds other files', () => {
-    renderConfirm(true, vi.fn());
-    expect(screen.getByTestId('build-from-code-atlas-taken')).toBeInTheDocument();
-    expect(screen.queryByText(koMessages.firstRunStarter.buildFromCodeWillCreate)).not.toBeInTheDocument();
+    renderConfirm(true);
+    expect(screen.getByTestId('build-from-code-sentence')).toHaveTextContent(koMessages.firstRunStarter.buildFromCodeAtlasTaken);
+    expect(screen.getByRole('heading')).toHaveTextContent(koMessages.firstRunStarter.buildFromCodeTakenTitle);
+    expect(screen.getByTestId('build-from-code-open-as-is')).toHaveTextContent('shop');
+    expect(screen.getByTestId('build-from-code-choose-another')).toHaveFocus();
     expect(screen.queryByTestId('build-from-code-go'), 'create would open a source folder as an empty map').not.toBeInTheDocument();
   });
 });

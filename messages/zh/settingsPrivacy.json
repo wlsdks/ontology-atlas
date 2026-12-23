@@ -47,9 +47,9 @@
   "updateChangeAria": "在“关于”中更改自动检查更新",
   "allowances": {
     "title": "允许列表",
-    "keywords": "同意 批准 允许 撤销 mcp 服务器 定时检查",
-    "empty": "还没有允许任何内容。文件夹中的 MCP 服务器和定时检查会等你允许后才运行。",
-    "counts": "{connectors, plural, =0 {} other {# 个 MCP 服务器}}{both, select, yes { · } other { }}{rounds, plural, =0 {} other {# 个定时检查}}",
+    "keywords": "同意 批准 允许 撤销 mcp 服务器 定时检查 自动化",
+    "empty": "还没有允许任何内容。文件夹中的 MCP 服务器和自动化会等你允许后才运行。",
+    "counts": "{connectors, plural, =0 {} other {# 个 MCP 服务器}}{both, select, yes { · } other { }}{rounds, plural, =0 {} other {# 个自动化}}",
     "forget": "撤销",
     "forgetArmed": "再按一次以撤销",
     "forgetAll": "全部撤销",

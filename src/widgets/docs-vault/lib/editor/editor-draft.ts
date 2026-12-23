@@ -99,7 +99,6 @@ export interface LoadedEditorContent {
   diskChangedSinceDraft: boolean;
   /** The file changed, and the draft carries no mtime to compare a save against. */
   legacyDraftConflict: boolean;
-  draftSavedAt: number | null;
   /** Texts of the person's own put aside, the next to come back first. */
   aside: readonly string[];
 }
@@ -124,7 +123,6 @@ export function resolveLoadedContent(
       diskChangedSinceDraft && typeof draft.diskMtime === 'number' ? draft.diskMtime : docMtime,
     diskChangedSinceDraft,
     legacyDraftConflict: diskChangedSinceDraft && typeof draft.diskMtime !== 'number',
-    draftSavedAt: shouldRestoreDraft ? draft.updatedAt : null,
     aside: draft?.aside ?? [],
   };
 }

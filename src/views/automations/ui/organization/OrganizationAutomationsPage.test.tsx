@@ -71,13 +71,15 @@ const offered = () => screen.queryAllByTestId('ready-made-other').map((card) => 
 
 it('says on every button that what it saves does not run yet', async () => {
   open();
-  await screen.findByTestId('ready-made-fits');
-  expect(screen.getAllByTestId('ready-made-add').map((button) => button.textContent)).toEqual(readyMade.map(() => 'Save as a plan (does not run yet)'));
+  await screen.findByTestId('organization-automations-start');
+  const rows = screen.getAllByTestId('ready-made-add');
+  expect(rows).toHaveLength(readyMade.length);
+  rows.forEach((row) => expect(row).toHaveAccessibleDescription('Save as a plan (does not run yet)'));
 });
 
 it("saves one as the app's own write, keeps offering the others, and takes it back with Undo", async () => {
   open();
-  await screen.findByTestId('ready-made-fits');
+  await screen.findByTestId('organization-automations-start');
   fireEvent.click(screen.getAllByTestId('ready-made-add')[1]);
   const file = await screen.findByTestId('organization-automation-open');
   // Otherwise the folder's change toasts announce it as added from outside.
@@ -86,13 +88,13 @@ it("saves one as the app's own write, keeps offering the others, and takes it ba
   expect(offered()).toEqual(['after-a-meeting']);
   await waitFor(() => expect(shown.at(-1)?.message).toBe(`Added as ${HANDOVER}`));
   await pressUndo();
-  await screen.findByTestId('ready-made-fits');
+  await screen.findByTestId('organization-automations-start');
   expect(folder.held.size).toBe(0);
 });
 
 it('keeps a saved plan that was edited since when Undo of its adding is pressed', async () => {
   open();
-  await screen.findByTestId('ready-made-fits');
+  await screen.findByTestId('organization-automations-start');
   fireEvent.click(screen.getAllByTestId('ready-made-add')[1]);
   await waitFor(() => expect(shown.at(-1)?.action).toBeDefined());
   folder.disk.write(HANDOVER, 'edited by the person');
@@ -103,7 +105,7 @@ it('keeps a saved plan that was edited since when Undo of its adding is pressed'
 
 it('keeps a saved plan the editor holds unsaved words for, and takes it back once they are gone', async () => {
   open();
-  await screen.findByTestId('ready-made-fits');
+  await screen.findByTestId('organization-automations-start');
   fireEvent.click(screen.getAllByTestId('ready-made-add')[1]);
   await waitFor(() => expect(shown.at(-1)?.action).toBeDefined());
   const undo = shown.at(-1)!.action!.onClick;
@@ -123,7 +125,7 @@ it('removes a plan after a question, offers it again, and Undo puts back the sam
   fireEvent.click(await screen.findByTestId('organization-automation-remove'));
   expect(folder.held.has(HANDOVER)).toBe(true);
   fireEvent.click(screen.getByTestId('automation-remove-confirm'));
-  await screen.findByTestId('ready-made-fits');
+  await screen.findByTestId('organization-automations-start');
   await pressUndo();
   await screen.findByTestId('organization-automation');
   expect(folder.disk.text(HANDOVER)).toBe('my own words');

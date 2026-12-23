@@ -154,7 +154,7 @@ function renderSidebar(
   const ui = () => (
     <IntlProvider locale="ko" messages={koMessages}>
       <DocsSidebarBody
-        reviewQueue={[]}
+        reviewCount={0}
         pinnedSlugs={[]}
         recentSlugs={[]}
         selectedSlug={null}

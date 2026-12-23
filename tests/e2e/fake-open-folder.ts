@@ -166,6 +166,7 @@ function installFakeOpenFolder({ commands, questions, unopened }: { commands: st
         const line: Record<string, unknown> = { ...asked, command };
         if (command === "read_listed_folder" || command === "read_picked_folder" || command === "read_project_outline") line.files = sent(await filesOf(asked.rootPath!));
         if (command === "vault_edit_check_text") {
+          line.uid = crypto.randomUUID();
           const notes = Object.entries(await filesOf(asked.rootPath!)).filter(([path]) => path.endsWith(".md"));
           line.files = Object.fromEntries(
             notes.map(([path, { content }]) => [path, Array.isArray(content) ? new TextDecoder().decode(Uint8Array.from(content)) : content]),

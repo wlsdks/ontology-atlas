@@ -7,12 +7,11 @@ import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 import { MAP_CHECK_REASONS, type RecheckGroup, type RecheckRow } from '../../model/recheck';
-import { canMarkStillTrue, rowKey, staleParts, type RecheckTriage, type TierName, type TriageGroup } from '../../model/recheck-triage';
+import { rowKey, staleParts, toDecide, type RecheckTriage, type TierName, type TriageGroup } from '../../model/recheck-triage';
 import type { PressPlace } from '../../model/recheck-desk';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import { CheckGroupList } from './CheckGroupList';
-import { HoldNote } from './HoldNote';
 import { MapCheckFindings } from './MapCheckFindings';
 import { RecheckDetailPane } from './RecheckDetailPane';
 import { shortDate, useGroupTitle, useKindLabel } from './recheck-copy';
@@ -27,7 +26,7 @@ type CheckGroup = RecheckGroup & { reason: 'names-gone' | 'area-behind' };
 const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REASONS.has(group.reason);
 
 /**
- * Recheck's first tab: how many parts of the map may be out of date and how many are settled, the
+ * Recheck's first tab: how many parts of the map to look at again and how many to decide, the
  * two tiers grouped by the change behind them, and the selected part in a side pane.
  */
 export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
@@ -57,6 +56,8 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
   const selection = useSelection(board, chosen, moveOnTo);
   const select = (row: RecheckRow) => setChosen(rowKey(row));
   const { gone, moved } = staleParts(triage);
+  const decide = toDecide(triage);
+  const lede = decide === 0 ? t('ledeRecheck', { count: remaining }) : decide === remaining ? t('ledeDecide', { count: decide }) : t('ledeBoth', { recheck: remaining - decide, decide });
   const onlyGone = remaining > 0 && gone === remaining;
   const isConnected = searched.some((source) => source.connected);
   /* More files missing than found says the map stands beside the wrong code before it says each file is gone. */
@@ -73,11 +74,11 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
     {remaining > 0 || allSettled ? <header className="flex flex-wrap items-end gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
         <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
-          {allSettled ? t('allSettled') : t(onlyGone ? 'ledeGone' : 'lede', { count: remaining })}
+          {allSettled ? t('allSettled') : onlyGone ? t('ledeGone', { count: remaining }) : lede}
         </h2>
         {allSettled || why === null ? null : <p className="mt-1.5 max-w-[46em] text-body-lg text-[color:var(--color-text-tertiary)]">{why}</p>}
       </div>
-      <Progress done={settled + board.checked} total={remaining + settled} />
+      {settled > 0 ? <Progress done={settled} total={remaining + settled} /> : null}
     </header> : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {doubtsFolder ? <div data-testid="recheck-right-folder" className="flex items-center justify-between gap-6 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-[var(--card-pad)]">
       <p className="min-w-0 text-body text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('rightFolder')}</p>
@@ -97,7 +98,6 @@ export function RecheckSection({ reading, board, onOpenFolder, onSeeMerged }: {
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>
         : onOpenFolder ? <Button variant="outline" size="md" className="flex-none" onClick={onOpenFolder}>{t('openOther')}</Button> : null}
     </div> : null}
-    {board.canWrite && board.hold !== null && listedRows(triage).some(({ row }) => canMarkStillTrue(row)) ? <HoldNote hold={board.hold} /> : null}
     {remaining > 0 ? <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <div ref={list} className="min-w-0 space-y-6">
         <TriageTierSection tier={triage.first} board={board} selectedKey={selection.key} onSelect={select} />
@@ -160,18 +160,14 @@ function useSelection(board: RecheckBoard, chosen: string | null, moveOnTo: (key
   return { key, row, place: { groupKey: group.key, tier, title: titleOf(group), meta } };
 }
 
+/** How far the person got. What is left stands in the tab and the headline, so only what is done is said here. */
 function Progress({ done, total }: { done: number; total: number }) {
   const t = useTranslations('changeBriefing.recheck');
-  const locale = useLocale();
-  const share = total > 0 ? done / total : 0;
   return <div data-testid="recheck-progress" className="w-[16.25rem] max-w-full flex-none">
-    <div className="flex items-baseline justify-between text-label">
-      <span className="text-[color:var(--color-text-tertiary)]">{t('progress', { done, total })}</span>
-      <span className="font-mono tabular-nums text-[color:var(--color-text-quaternary)]">{new Intl.NumberFormat(locale, { style: 'percent' }).format(share)}</span>
-    </div>
-    <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={t('progress', { done, total })}
+    <p className="text-label text-[color:var(--color-text-tertiary)]">{t('progress', { done })}</p>
+    <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={t('progressLabel', { done, total })}
       className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[color:var(--color-indigo-a16)]">
-      <div className="h-full origin-left bg-[color:var(--color-text-secondary)] transition-transform duration-[var(--motion-base)]" style={{ transform: `scaleX(${share})` }} />
+      <div className="h-full origin-left bg-[color:var(--color-text-secondary)] transition-transform duration-[var(--motion-base)]" style={{ transform: `scaleX(${done / total})` }} />
     </div>
   </div>;
 }

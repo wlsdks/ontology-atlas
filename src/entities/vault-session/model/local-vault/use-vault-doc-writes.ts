@@ -8,7 +8,7 @@ import { createFile, removeFile, replaceFile, versionOf } from '@/shared/lib/vau
 import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
 import { getTauriInvoke, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import {
-  checkNoteText,
+  noteTextToSave,
   createNodeFile,
   editBody,
   editFrontmatter,
@@ -63,6 +63,11 @@ interface FrontmatterWriteOptions extends SeenNote {
 /** The version a key edit or a move is checked against, as the commands take it. */
 function editOfSeen({ expectedMtime }: SeenNote): EditOf {
   return { seenAt: knownTime(expectedMtime) };
+}
+
+/** Whether a write the app makes is the person's edit of the document; it is unless said otherwise. */
+export interface OwnChange {
+  isEdit?: boolean;
 }
 
 /** A write that failed because its folder is gone says so: the system only names a missing file. */
@@ -147,16 +152,19 @@ export function useVaultDocWrites(
   const [selfEditTimestamps, setSelfEditTimestamps] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   );
-  const markSelfWrite = useCallback((slug: string) => {
+  /** `isEdit: false` for a removal, or a file put back as it was: the app's own, but no edit by the person. */
+  const markSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.add(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       const next = new Map(previous);
       next.set(slug, Date.now());
       return next;
     });
   }, []);
-  const unmarkSelfWrite = useCallback((slug: string) => {
+  const unmarkSelfWrite = useCallback((slug: string, { isEdit = true }: OwnChange = {}) => {
     selfWrittenSlugsRef.current.delete(slug);
+    if (!isEdit) return;
     setSelfEditTimestamps((previous) => {
       if (!previous.has(slug)) return previous;
       const next = new Map(previous);
@@ -235,11 +243,11 @@ export function useVaultDocWrites(
     if (!rootPath || !getTauriInvoke()) throw new Error('no-runtime: the editor saves only in the installed app');
     return rootPath;
   }, []);
-  /** A whole text's identity against the note it replaces and every other note, decided in Rust. */
-  const checkIdentity = useCallback(
+  /** A whole text with the identity it is saved under, decided in Rust against the note it replaces and every other note. */
+  const identified = useCallback(
     async (handle: FileSystemDirectoryHandle | null, slug: string, text: string, before: string | null) => {
       try {
-        await checkNoteText(nativeRootOrRefuse(handle), slug, text, before);
+        return await noteTextToSave(nativeRootOrRefuse(handle), slug, text, before);
       } catch (error) {
         throw editFailureOf(error, slug);
       }
@@ -269,50 +277,55 @@ export function useVaultDocWrites(
    * Rewrites one slug's markdown file, requesting readwrite permission first, then rescans.
    * `seen.expectedText` is the text `content` was made from: a file that no longer holds exactly it
    * throws `VaultConflictError` and nothing is written. `seen.expectedMtime` adds the version the
-   * person saw when that is an older one (the index's) than the text.
+   * person saw when that is an older one (the index's) than the text. Resolves to the text written:
+   * `content`, with a `uid:` line where a concept's text had none.
    */
   const saveDoc = useCallback(
     async (
       slug: string,
       content: string,
       seen: EditedText & Partial<SeenNote>,
-    ) => {
+    ): Promise<string> => {
       const live = openState();
       const fh = live.fileHandles.get(slug);
       if (!fh) throw new Error(`Local vault: no file handle for "${slug}"`);
-      await namingRefusedFile(slug, async () => {
+      const text = await namingRefusedFile(slug, async () => {
         await requireWritePermission(fh);
         const version = await readSeen(slug, fh, seen);
-        await checkIdentity(live.handle, slug, content, seen.expectedText);
-        await writingOver(slug, () => replaceFile(fh, content, version));
+        const written = await identified(live.handle, slug, content, seen.expectedText);
+        await writingOver(slug, () => replaceFile(fh, written, version));
+        return written;
       });
       markSelfWrite(slug);
       await reloadIfOpen(live);
+      return text;
     },
-    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, checkIdentity, writingOver],
+    [openState, reloadIfOpen, requireWritePermission, markSelfWrite, readSeen, identified, writingOver],
   );
 
+  /** Makes a note and resolves to the text written, as `saveDoc` does. */
   const createDoc = useCallback(
-    async (slug: string, content: string, options: { skipRefresh?: boolean } = {}) => {
+    async (slug: string, content: string, options: { skipRefresh?: boolean } & OwnChange = {}): Promise<string> => {
       const live = openState();
       if (live.fileHandles.has(slug)) {
         throw new Error(`Document already exists: "${slug}"`);
       }
-      await checkIdentity(live.handle, slug, content, null);
+      const text = await identified(live.handle, slug, content, null);
       const resolved = await getParentAndName(live.handle, slug, true);
       if (!resolved) throw new Error('Vault is not open');
       try {
-        await createFile(resolved.parent, resolved.fileName, content);
+        await createFile(resolved.parent, resolved.fileName, text);
       } catch (error) {
         if (!(error instanceof ChangedOnDiskError)) throw error;
         throw new Error(`Document already exists: "${slug}"`);
       }
-      markSelfWrite(slug);
+      markSelfWrite(slug, { isEdit: options.isEdit });
       // `opts.skipRefresh` lets a caller that creates several documents in a row (bootstrap)
       // reload only on the last write — same contract as `updateFrontmatter`.
       if (!options.skipRefresh) await reloadIfOpen(live);
+      return text;
     },
-    [openState, getParentAndName, checkIdentity, reloadIfOpen, markSelfWrite],
+    [openState, getParentAndName, identified, reloadIfOpen, markSelfWrite],
   );
 
   /**
@@ -326,10 +339,17 @@ export function useVaultDocWrites(
       if (!resolved) throw new Error('Vault is not open');
       const { parent, fileName } = resolved;
       const version = await readSeen(slug, await parent.getFileHandle(fileName), seen);
-      await writingOver(slug, () => removeFile(parent, fileName, version));
+      // Marked first: the folder may be read again before the removal answers.
+      markSelfWrite(slug, { isEdit: false });
+      try {
+        await writingOver(slug, () => removeFile(parent, fileName, version));
+      } catch (error) {
+        unmarkSelfWrite(slug, { isEdit: false });
+        throw error;
+      }
       await reloadIfOpen(live);
     },
-    [openState, getParentAndName, reloadIfOpen, readSeen, writingOver],
+    [openState, getParentAndName, reloadIfOpen, readSeen, writingOver, markSelfWrite, unmarkSelfWrite],
   );
 
   /**

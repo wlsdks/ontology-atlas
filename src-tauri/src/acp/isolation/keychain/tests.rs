@@ -318,6 +318,18 @@ fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
     );
 }
 
+/// Found by its bare name, a program a project's packages put first in the PATH would be handed the
+/// login, and could answer that a deletion worked.
+#[test]
+fn the_program_is_named_by_its_whole_path() {
+    let named: Vec<String> = string_literals(include_str!("../keychain.rs"))
+        .into_iter()
+        .map(|(_, text)| text)
+        .filter(|text| names_the_program(text))
+        .collect();
+    assert_eq!(named, [format!("/usr/bin/{PROGRAM}")]);
+}
+
 /// The verbs the program takes, pinned once: the isolation tests read theirs from the same
 /// constants, so a typo in one would otherwise pass. In pieces, like `PROGRAM`.
 #[cfg(target_os = "macos")]
@@ -335,7 +347,7 @@ fn each_verb_is_the_one_the_program_takes() {
 fn a_test_builds_keychain_command_runs_a_stand_in() {
     use super::test_support::KeychainStandIn;
 
-    assert_eq!(super::keychain_command().get_program(), "/usr/bin/false");
+    assert_eq!(super::keychain_command().get_program(), "/bin/sh");
 
     let stand_in = KeychainStandIn::install(&[]);
     let program = super::keychain_command().get_program().to_owned();
@@ -344,7 +356,7 @@ fn a_test_builds_keychain_command_runs_a_stand_in() {
         "the stand-in runs from the test's folder: {program:?}"
     );
     drop(stand_in);
-    assert_eq!(super::keychain_command().get_program(), "/usr/bin/false");
+    assert_eq!(super::keychain_command().get_program(), "/bin/sh");
 
     let again = KeychainStandIn::install(&[(&["probe", "-s", "item"], "answer")]);
     let output = super::keychain_command()

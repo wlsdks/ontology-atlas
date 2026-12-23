@@ -23,7 +23,8 @@ export function OntologyResetSettings() {
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const reset = useOntologyReset();
-  const { undoable } = reset;
+  const { undoable, run } = reset;
+  const runSaid = run && t(run.act === 'clear' ? 'clearingCount' : 'undoingCount', { done: run.done, total: run.total });
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const [askedCount, setAskedCount] = useState(0);
@@ -88,18 +89,18 @@ export function OntologyResetSettings() {
 
   return (
     <>
-      {reset.ready && (reset.conceptCount > 0 || undoable) ? (
+      {reset.ready && (reset.conceptCount > 0 || undoable || run) ? (
         <SettingsRow
           testId="app-settings-reset"
           settingId="folder-reset"
           label={t('label')}
           caption={
-            undoable
+            runSaid ?? (undoable
               ? t('captionUndo', {
                   count: undoable.moved.length,
                   when: format.dateTime(resetTime(undoable.stamp), { dateStyle: 'medium', timeStyle: 'short' }),
                 })
-              : t('caption')
+              : t('caption'))
           }
           control={
             <>
@@ -109,7 +110,7 @@ export function OntologyResetSettings() {
                   size="lg"
                   tone="secondary"
                   className={DETAIL_TOGGLE_CHIP}
-                  disabled={undoing}
+                  disabled={undoing || run !== null}
                   onClick={() => void undo(undoable)}
                 >
                   {t('undo')}
@@ -121,6 +122,7 @@ export function OntologyResetSettings() {
                   size="lg"
                   tone="secondary"
                   className={DETAIL_TOGGLE_CHIP}
+                  disabled={run !== null}
                   onClick={ask}
                 >
                   {t('action')}
@@ -165,7 +167,7 @@ export function OntologyResetSettings() {
             onClick={() => void confirm()}
             data-testid="app-settings-reset-confirm"
           >
-            {busy ? t('confirming') : t('confirm')}
+            {busy ? (runSaid ?? t('confirming')) : t('confirm')}
           </Button>
         </div>
       </Dialog>

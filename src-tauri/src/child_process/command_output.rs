@@ -1,6 +1,10 @@
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
+
+/// What a call waits past its limit for the program it ended to be gone.
+const ENDING: Duration = Duration::from_secs(1);
 
 #[derive(Debug, PartialEq)]
 pub(crate) enum CaptureError {
@@ -14,26 +18,46 @@ pub(crate) fn run(
     limit: Duration,
     max_bytes: u64,
 ) -> Result<(bool, String), CaptureError> {
+    run_to_exit(command, limit, max_bytes).map(|(status, stdout)| (status.success(), stdout))
+}
+
+/// As `run`, for a caller whose program says different things with different exit codes.
+pub(crate) fn run_to_exit(
+    command: Command,
+    limit: Duration,
+    max_bytes: u64,
+) -> Result<(ExitStatus, String), CaptureError> {
+    let (sender, captured) = mpsc::channel();
     // Synchronous callers also occupy Tauri's workers; this runtime drives its own I/O and timer.
     std::thread::Builder::new()
         .name("bounded-output".into())
         .spawn(move || {
-            tokio::runtime::Builder::new_current_thread()
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .map_err(|_| CaptureError::Unavailable)?
-                .block_on(capture(command, limit, max_bytes))
+            else {
+                return;
+            };
+            // Before the runtime is dropped: on Windows that waits for the read of a pipe a
+            // program left behind keeps open.
+            let _ = sender.send(runtime.block_on(capture(command, limit, max_bytes)));
         })
-        .map_err(|_| CaptureError::Unavailable)?
-        .join()
-        .map_err(|_| CaptureError::Unavailable)?
+        .map_err(|_| CaptureError::Unavailable)?;
+    // The thread is not joined: neither a start nor an end the system holds can be cut short from
+    // here. Left alone, it still holds the program to the limit once it starts.
+    captured
+        .recv_timeout(limit.saturating_add(ENDING))
+        .map_err(|error| match error {
+            RecvTimeoutError::Timeout => CaptureError::TimedOut,
+            RecvTimeoutError::Disconnected => CaptureError::Unavailable,
+        })?
 }
 
 async fn capture(
     command: Command,
     limit: Duration,
     max_bytes: u64,
-) -> Result<(bool, String), CaptureError> {
+) -> Result<(ExitStatus, String), CaptureError> {
     #[cfg(unix)]
     let command = {
         use std::os::unix::process::CommandExt;
@@ -52,7 +76,7 @@ async fn capture(
     let result = tokio::time::timeout(limit, async {
         let text = read_pipe(stdout, max_bytes).await?;
         let status = child.wait().await.map_err(|_| CaptureError::Unavailable)?;
-        Ok((status.success(), text))
+        Ok((status, text))
     })
     .await;
     let error = match result {
@@ -90,6 +114,7 @@ async fn read_pipe(reader: impl AsyncRead + Unpin, max_bytes: u64) -> Result<Str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     const MAX_OUTPUT_BYTES: u64 = 1024 * 1024;
 
@@ -115,14 +140,32 @@ mod tests {
         assert_eq!(stdout.len(), 256 * 1024);
     }
 
+    /// What the caller waits when it must not wait for `HELD`.
+    const SOON: Duration = Duration::from_secs(8);
+    const HELD: Duration = Duration::from_secs(20);
+
     #[test]
     fn an_inherited_stdout_pipe_does_not_escape_the_deadline() {
-        // Windows workers need detachment to survive parent exit; their finite lifetime detects hangs.
-        let command = node(
-            "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 2000)'], {detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}); child.unref(); process.stdout.write('parent done');",
-        );
+        // Windows workers need detachment to survive parent exit; a finite life ends a broken run.
+        let command = node(&format!(
+            "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {{}}, {})'], {{detached: process.platform === 'win32', stdio:['ignore', process.stdout, 'ignore']}}); child.unref(); process.stdout.write('parent done');",
+            HELD.as_millis()
+        ));
+        let asked = Instant::now();
         let result = run(command, Duration::from_millis(300));
         assert_eq!(result, Err(CaptureError::TimedOut));
+        assert!(asked.elapsed() < SOON, "waited for the pipe to close");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_start_the_system_holds_does_not_escape_the_deadline() {
+        let mut command = Command::new("true");
+        crate::system_calls::unix::hold_start(&mut command, HELD);
+        let asked = Instant::now();
+        let result = run(command, Duration::from_millis(300));
+        assert_eq!(result, Err(CaptureError::TimedOut));
+        assert!(asked.elapsed() < SOON, "waited for the program to start");
     }
 
     #[test]

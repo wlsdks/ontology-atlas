@@ -73,8 +73,8 @@ describe('how the open folder stands on the code it cites', () => {
     expect(shown()).toBe('reading');
     await waitFor(() => expect(shown()).toBe('measured list:current pay:stale ship:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40), source: AROUND });
-    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null, source: AROUND });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/pay.ts', gone: false, changedAt: CODE_TIME, documentChangedAt: DOC_TIME, commit: 'a'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
+    expect(stalePaths.get('capability:ship')).toEqual({ path: 'src/ship.ts', gone: true, changedAt: null, documentChangedAt: DOC_TIME, commit: null, source: AROUND, docSlug: 'capabilities/ship' });
     expect(movedPaths).toEqual(new Map([['capability:pay', 'src/pay.ts'], ['capability:ship', 'src/ship.ts']]));
   });
 
@@ -84,7 +84,7 @@ describe('how the open folder stands on the code it cites', () => {
     render(page());
     await waitFor(() => expect(shown()).toContain('pay:stale'));
     const { stalePaths, movedPaths } = drawn.at(-1)!;
-    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40), source: AROUND });
+    expect(stalePaths.get('capability:pay')).toEqual({ path: 'src/ledger.ts', gone: false, changedAt: LATER, documentChangedAt: DOC_TIME, commit: 'b'.repeat(40), source: AROUND, docSlug: 'capabilities/pay' });
     expect(movedPaths.get('capability:pay')).toBe('src/pay.ts');
   });
 

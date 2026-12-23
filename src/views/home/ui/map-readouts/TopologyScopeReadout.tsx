@@ -5,10 +5,10 @@ import { Tooltip } from "@/shared/ui/hints/tooltip";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
-import type { MapEvidence } from "@/features/vault-ontology";
+import { useToReviewCounts, type MapEvidence } from "@/features/vault-ontology";
+import { ArcSwatch } from "./map-legend-swatches";
 import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
 import { drawsAmber, markedCounts } from "./marked-evidence";
-import { useToReviewCounts } from "./use-to-review-counts";
 
 const NONE_DUE: ReadonlySet<string> = new Set();
 
@@ -114,6 +114,28 @@ function StaleKeySlot({ reading, stale, label }: { reading: boolean; stale: bool
         <KeySample shape="stale" />{label}
       </span>
     </span>
+  );
+}
+
+/** Every line the open view can draw, for the key sheet: the legend's own samples and words. The hex board draws none. */
+export function MapLineKey({ view }: { view: "flat" | "neural" }) {
+  const t = useTranslations("mapDial");
+  const key = "inline-flex items-center gap-1.5";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" data-map-line-key={view}>
+      {view === "neural" ? (
+        <>
+          <span className={key}><ArcSwatch ink="var(--map-graph-arc)" />{t("keyNeeds")}</span>
+          <span className={key}><ArcSwatch ink="var(--map-graph-reach)" />{t("keyNeededBy")}</span>
+          <span className={key}><ArcSwatch ink="var(--map-graph-reach)" strength="var(--map-neural-impact-mid)" />{t("keyNeededByIndirectly")}</span>
+        </>
+      ) : (
+        <>
+          <span className={key}><KeySample shape="rest" />{t("keyDomainLines")}</span>
+          {SELECTION_SHAPES.map(([shape, labelKey]) => <span key={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>)}
+        </>
+      )}
+    </div>
   );
 }
 

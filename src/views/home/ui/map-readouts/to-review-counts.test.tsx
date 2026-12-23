@@ -17,11 +17,8 @@ const evidence = {
   movedPaths: new Map(),
 } as unknown as MapEvidence;
 const rows = vi.hoisted(() => ({ reading: false, rows: [] as { slug: string; reason: string }[] }));
-vi.mock("@/features/vault-ontology", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/vault-ontology")>()),
-  useReviewRows: () => ({ reading: rows.reading, rows: rows.rows }),
-  useMapEvidenceStates: () => evidence,
-}));
+vi.mock("@/features/vault-ontology/model/use-review-rows", () => ({ useReviewRows: () => ({ reading: rows.reading, rows: rows.rows }) }));
+vi.mock("@/features/vault-ontology/model/use-map-evidence-states", () => ({ useMapEvidenceStates: () => evidence }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => vi.fn(),

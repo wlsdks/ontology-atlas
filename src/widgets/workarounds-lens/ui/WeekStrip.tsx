@@ -49,7 +49,11 @@ export function WeekStrip({
   const weekLabel = (index: number) => t('strip.week', { date: dateOf(weeks[index]!), count: totalOf(index) });
   const shown = replay.shown;
   const focusIndex = shown ?? last;
-  const placeholders = counting ? Math.max(0, WEEKS - weeks.length) : 0;
+  // While it counts, the weeks still to come follow; counted, a short history stands under its last label.
+  const spare = Math.max(0, WEEKS - weeks.length);
+  const waiting = Array.from({ length: spare }, (_, index) => (
+    <span key={`waiting-${index}`} aria-hidden data-testid="workarounds-week-spare" className="block h-px w-full bg-[color:var(--map-panel-divider)]" />
+  ));
   const large = size === 'large';
   const peak = peakOf(weeks.slice(0, -1));
 
@@ -109,6 +113,7 @@ export function WeekStrip({
         ) : null}
       </div>
       <div role="group" aria-label={t('strip.title')} className={cn('grid grid-cols-12 items-end', large ? 'h-[120px] gap-1.5' : 'h-12 gap-1')}>
+        {counting ? null : waiting}
         {weeks.map((week, index) => {
           const isNow = !counting && index === last;
           const selected = shown === index;
@@ -155,20 +160,21 @@ export function WeekStrip({
             </button>
           );
         })}
-        {Array.from({ length: placeholders }, (_, index) => (
-          <span key={`waiting-${index}`} aria-hidden className="block h-px w-full bg-[color:var(--map-panel-divider)]" />
-        ))}
+        {counting ? waiting : null}
       </div>
       {weeks.length > 0 ? (
         <div aria-hidden className="flex items-baseline justify-between gap-3 text-caption">
-          <span className="text-[color:var(--map-panel-text-quaternary)]">
-            <span className="font-mono tabular-nums">{format.number(weeks[0]!.total)}</span> · {dateOf(weeks[0]!)}
-          </span>
+          {/* Under the first bar; with too few weeks the two labels would meet, and the line below dates the start. */}
+          {counting || weeks.length > WEEKS / 2 ? (
+            <span className="text-[color:var(--map-panel-text-quaternary)]" style={counting ? undefined : { paddingLeft: `${(spare / WEEKS) * 100}%` }}>
+              <span className="font-mono tabular-nums">{format.number(weeks[0]!.total)}</span> · {dateOf(weeks[0]!)}
+            </span>
+          ) : null}
           {!counting ? (
-            <span className="text-right text-[color:var(--map-panel-text-primary)]">
+            <span className="ml-auto text-right text-[color:var(--map-panel-text-primary)]">
               {fixedWaiting > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('strip.fixed', { count: fixedWaiting })} · </span> : null}
               {mergedFewer > 0 ? <span className="text-[color:var(--map-panel-text-secondary)]">{t('result.merged', { count: mergedFewer })} · </span> : null}
-              {t('strip.thisWeek')} · <span className="font-mono tabular-nums">{format.number(now)}</span>
+              <span className="whitespace-nowrap">{t('strip.thisWeek')} · <span className="font-mono tabular-nums">{format.number(now)}</span></span>
             </span>
           ) : null}
         </div>

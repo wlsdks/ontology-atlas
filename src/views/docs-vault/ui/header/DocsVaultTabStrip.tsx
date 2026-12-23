@@ -138,7 +138,7 @@ export function DocsVaultTabStrip({
               ref={active ? activeTabRef : undefined}
               type="button"
               aria-current={active ? "page" : undefined}
-              title={tab.title}
+              title={`${tab.slug}.md`}
               onClick={() => onActivate(tab.slug)}
               // Middle-click closes; `auxclick` is blocked so it does not paste or autoscroll.
               onAuxClick={(event) => {

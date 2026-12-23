@@ -222,8 +222,8 @@
     "activityGroupAriaLabel": "Agent activity"
   },
   "recheckLine": {
-    "due": "{total, number} to review · {changed, number} changed after review · {raised, plural, one {# needs a decision} other {# need a decision}}",
-    "raisedHint": "Needs a decision means a question about the concept waits for a person’s answer.",
+    "due": "{total, number} to review · {changed, number} changed after review · {raised, number} to decide",
+    "opensReview": "Opens Review",
     "unmeasured": "Code not compared yet · Connect code folder",
     "dueShort": "{total, number} to review",
     "connect": "Connect code folder"
@@ -382,6 +382,7 @@
   "manualWrite": {
     "undo": "Undo",
     "undone": "Undid the change to “{name}”. The file is back as it was.",
+    "undoneWithUid": "Undid the change to “{name}”. The file is back as it was, plus the uid line Atlas added.",
     "undoChanged": "Not undone: the file changed on disk after that change.",
     "undoUnsaved": "Not undone: there is writing that is not saved yet, so the document stays.",
     "undoNotLatest": "Only the most recent change can be undone.",
@@ -415,6 +416,7 @@
     "howTitle": "How workarounds are counted",
     "howBody": "Counted: focus or state set a frame or a tick later, a wait for layout, a wait for another store, a retry over frames, an error swallowed into null or an empty value, an empty catch with no comment, and a lint rule turned off. A line counts once, even when a lint rule is turned off for it. Not counted: animation loops, delays with a name, and the inside of the shared timing helpers; a call to one counts by what it does later. A file belongs to the concept whose code sits in the same folder. Atlas reads the files and Git history on this computer and sends nothing.",
     "listTitle": "Most workarounds",
+    "listTitleEqual": "Where the workarounds are",
     "rowGrowth": "+{count, number} in 8 weeks",
     "offMapRow": "Not on the map: {folder}",
     "offMapHint": "No concept covers this folder, so nothing says what its code should not do.",

@@ -16,9 +16,9 @@ vi.mock("@/widgets/ontology-map", () => ({
 vi.mock("@/features/vault-ontology", () => ({
   useMapEvidenceStates: () => ({ availability: "app-only", states: new Map(), movedPaths: new Map() }),
   useRecheckedConcepts: () => new Set(),
+  useToReviewCounts: () => tiles.due,
 }));
 vi.mock("../../model/map-canvas/hex-board-placement-store", () => ({ useHexPlacement: () => ({ placement: null, onPlacement: () => {} }) }));
-vi.mock("../map-readouts/use-to-review-counts", () => ({ useToReviewCounts: () => tiles.due }));
 
 import { TopologyHexBoardSurface } from "./TopologyHexBoardSurface";
 

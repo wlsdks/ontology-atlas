@@ -223,15 +223,21 @@ export function staleParts(triage: RecheckTriage): { gone: number; moved: number
   return { gone, moved };
 }
 
+/** How many listed rows wait for a decision, which is not a part that fell behind. O(groups). */
+export function toDecide(triage: RecheckTriage): number {
+  return triage.first.groups.find((group) => group.reason === 'raised')?.rows.length ?? 0;
+}
+
 /** Whether a press of Still true can settle this row: code that moved under a document of its own. */
 export function canMarkStillTrue(row: RecheckRow): boolean {
   return row.reason === 'stale' && !row.pathGone && row.docSlug !== null;
 }
 
 /**
- * Whether a person's review of the document answers the row: what waits for a person, or a file no
- * mark can bring back. Moved code is answered by Still true.
+ * Whether a person's review of the document answers the row: a file no mark can bring back, or a
+ * document that changed since. Moved code is answered by Still true, and an open question only in the
+ * document, where the answer is written.
  */
 export function canMarkChecked(row: RecheckRow): boolean {
-  return row.docSlug !== null && (row.reason !== 'stale' || row.pathGone === true);
+  return row.docSlug !== null && row.reason !== 'raised' && (row.reason !== 'stale' || row.pathGone === true);
 }

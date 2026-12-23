@@ -14,7 +14,6 @@ export interface TurnActivity {
   kind: TurnActivityKind;
   label: ToolLabel | null;
   target: string | null;
-  steps: number;
   /** Distinct concepts and relations this turn's finished vault writes report as written. */
   written: TurnWrites;
   /** A first-map turn's step, from the calls it made; absent on any other turn. */
@@ -141,7 +140,6 @@ export function turnActivity(
    */
   textArriving: boolean,
 ): TurnActivity {
-  let steps = 0;
   const writtenSets: WrittenSets = { concepts: new Set(), relations: new Set() };
   let open: ToolEvent | null = null;
   let last: AcpEvent | null = null;
@@ -150,7 +148,6 @@ export function turnActivity(
     const event = events[index];
     last = event;
     if (event.kind !== 'tool') continue;
-    steps += 1;
     collectWrites(writtenSets, event, String(index));
     if (!finishing && FINISHING_TOOLS.has(parseAtlasToolCall(event.title, event.rawInput)?.name ?? '')) finishing = true;
     if (!SETTLED.has(event.status)) open = event;
@@ -165,9 +162,9 @@ export function turnActivity(
     const title = canonicalToolTitle(open.title, open.rawInput);
     const label = withKindFallback(toolLabel(title, vaultServerName, open.rawInput), title, vaultServerName, open.toolKind);
     const command = commandRowWords(label, readToolCommandArgument(open.rawInput));
-    if (command) return result({ kind: kindOf(open, command.label), label: command.label, target: command.target, steps, written });
-    return result({ kind: kindOf(open, label), label, target: isToolLookup(label) ? null : readToolFallbackTarget(open.rawInput)?.value ?? null, steps, written });
+    if (command) return result({ kind: kindOf(open, command.label), label: command.label, target: command.target, written });
+    return result({ kind: kindOf(open, label), label, target: isToolLookup(label) ? null : readToolFallbackTarget(open.rawInput)?.value ?? null, written });
   }
   const answering = textArriving && last?.kind === 'agent' && last.text.trim().length > 0;
-  return result({ kind: answering ? 'answering' : 'thinking', label: null, target: null, steps, written });
+  return result({ kind: answering ? 'answering' : 'thinking', label: null, target: null, written });
 }

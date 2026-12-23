@@ -43,17 +43,11 @@ export const ONTOLOGY_DESIGN_REQUIRED_SURFACE_MARKERS = [
     markers: [
       "function DocsVaultAuditModal",
       "sourceContract.filesLabel",
-      "sourceContract.filesChip",
       "sourceContract.graphLabel",
-      "sourceContract.graphChip",
-      "sourceContract.agentLabel",
-      "sourceContract.agentChip",
-      "SOURCE_VAULT_RUNTIME_REPLAY_MARKERS",
-      "pattern_walk/project_map",
-      "sourceContract.agentCopyGate",
+      "sourceContract.problemsLabel",
     ],
     reason:
-      "/docs must read as Workspace with Files / Graph / Agent execution contract and a copyable graph check.",
+      "The folder check says what was read (documents, map) and which documents need a correction.",
   },
   {
     id: "contextual-write-review-loop",

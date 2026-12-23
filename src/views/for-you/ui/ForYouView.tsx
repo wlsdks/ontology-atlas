@@ -394,6 +394,8 @@ function verbOf(event: KeyboardEvent): 'next' | 'previous' | 'open' | 'notNow' |
 const PANE_SIZES = cn(
   '[--for-you-gutter:max(2.5rem,min(4.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem)))]',
   '[--for-you-queue:18.75rem] [--for-you-pad:2rem]',
+  // Read inside an item, whose height `cqh` measures: 40px in the smallest window, 125px at 1084.
+  '[--for-you-top:clamp(2.5rem,calc(23.35cqh_-_7.4rem),8rem)]',
   '@min-[1101px]/for-you:[--for-you-queue:21.25rem] @min-[1101px]/for-you:[--for-you-pad:2.5rem]',
   '@min-[1421px]/for-you:[--for-you-queue:25rem] @min-[1421px]/for-you:[--for-you-pad:3rem]',
   '@min-[2000px]/for-you:[--for-you-queue:30rem] @min-[2000px]/for-you:[--for-you-pad:3.5rem]',
@@ -408,18 +410,18 @@ const QUEUE_LEAVE_MS = MOTION.base.duration * 1000;
  */
 function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead }: PanesProps) {
   const t = useTranslations('forYou');
-  const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, harness: GROUP_PAGE });
+  const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
   // typed words is never behind "more": quitting asks about them, so they must be found.
   const holdsWords = (row: ForYouRow) => row.kind === 'question' && answers.draftOf(row).trim() !== '';
   const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findLastIndex((row) => forYouRowKey(row) === selected?.key || holdsWords(row)) + 1);
-  const [stopped, questions, harness] = [reach('stopped'), reach('questions'), reach('harness')];
-  if (stopped > shown.stopped || questions > shown.questions || harness > shown.harness) setShown({ stopped, questions, harness });
+  const [stopped, questions, kept, harness] = [reach('stopped'), reach('questions'), reach('kept'), reach('harness')];
+  if (stopped > shown.stopped || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ stopped, questions, kept, harness });
   const drawn: QueueGroup[] = useMemo(() => {
-    const reached = { stopped, questions, harness };
+    const reached = { stopped, questions, kept, harness };
     return FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, reached[id]), rest: Math.max(0, groups[id].length - reached[id]) }));
-  }, [groups, stopped, questions, harness]);
+  }, [groups, stopped, questions, kept, harness]);
   const order = useMemo(() => drawn.flatMap((group) => group.rows), [drawn]);
   const calm = order.length === 0;
   const keys = useMemo(() => order.map(forYouRowKey), [order]);
@@ -644,11 +646,6 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     failed: failedAnswers,
   };
   const running = reads.working?.length ?? 0;
-  const privacy = (
-    <p data-testid="for-you-privacy" className="text-body leading-body text-[color:var(--color-text-tertiary)]">
-      {t('privacy')}
-    </p>
-  );
 
   return (
     <div ref={paneRef} className="@container/for-you flex min-h-0 flex-1 flex-col">
@@ -686,15 +683,12 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
                   />
                 ))}
               </PaneScroll>
-              <div className="flex flex-none flex-col gap-2.5 pt-4 pr-8 pb-4.5 pl-[var(--for-you-gutter)]">
-                {groups.stopped.length === 0 && running > 0 ? (
-                  <p data-testid="for-you-watch" className="flex items-center gap-2.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
-                    <AtlasIcon name="agents" className="size-5 flex-none" />
-                    {t('watch', { running })}
-                  </p>
-                ) : null}
-                {calm ? null : privacy}
-              </div>
+              {groups.stopped.length === 0 && running > 0 ? (
+                <p data-testid="for-you-watch" className="flex flex-none items-center gap-2.5 pt-4 pr-8 pb-4.5 pl-[var(--for-you-gutter)] text-body leading-body text-[color:var(--color-text-tertiary)]">
+                  <AtlasIcon name="agents" className="size-5 flex-none" />
+                  {t('watch', { running })}
+                </p>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -717,7 +711,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
                 {item.value ? (
                   <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} requests={requests} question={question} memoryPath={reads.ledger?.memoryPath ?? null} />
                 ) : (
-                  <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} privacy={leaving ? null : privacy} />
+                  <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} />
                 )}
               </div>
             );
