@@ -157,6 +157,34 @@ test("whose name the next commit carries stays in view under a result, a refusal
   await expect(name).toContainText(identity.email!);
 });
 
+for (const [when, isReadAtItsLines, says] of [
+  ["another file changes too", false, "Changed after it was shown: a.ts and 1 more"],
+  ["the named file was read at its lines and another one changes", true, "Changed after it was shown: b.ts"],
+] as const) {
+  test(`Read again beside a refusal renews only what the form names, when ${when}`, async ({ page }) => {
+    const edited = (row: (typeof rows)[number]) => ({ ...row, stamp: `${row.path} edited` });
+    const [a, b, c] = [rows[0]!, rows[1]!, rows[2]!];
+    await openForm(page, { commits: [{ answer: commitAnswer("changed since it was shown", { paths: [a.path] }), then: changesWith([edited(a), b, c], { branch: "main" }) }] });
+    for (const path of PATHS) await expect(page.locator(`[data-pane-file="${path}"]`).getByTestId("changed-lines")).toBeAttached();
+    await title(page).fill("fix(shop): count refunds");
+    await commit(page).click();
+    const place = page.getByTestId("git-commit-place");
+    const refusal = place.getByRole("alert").filter({ hasText: "Not committed. Changed after it was shown: a.ts" });
+    await expect(refusal.getByRole("button", { name: "Read again" })).toBeVisible();
+
+    if (isReadAtItsLines) {
+      await page.locator(`[data-pane-file="${a.path}"]`).getByRole("button", { name: "Read again" }).click();
+      await expect(place.getByRole("button", { name: "Read again" })).toHaveCount(0);
+    }
+    await nowAnswers(page, changesWith([edited(a), edited(b), c], { branch: "main" }));
+    await comeBackFromTerminal(page);
+    await expect(place).toContainText(says);
+    await expect(refusal).toBeVisible();
+    await expect(refusal.getByRole("button", { name: "Read again" })).toHaveCount(0);
+    await expect(place.getByRole("button", { name: "Read again" })).toHaveCount(1);
+  });
+}
+
 test("with nothing left the form goes, and what was committed stands over the past", async ({ page }) => {
   await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 3 }), then: recordedChanges("nothing changed") }] });
   await title(page).fill("fix(shop): count refunds");
