@@ -153,6 +153,11 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
     const observer = new ResizeObserver(() => {
+      if (lastClientHeight === 0 && scroller.clientHeight > 0) {
+        // Shown again after its screen was away: the browser set the box back to its top, not the person.
+        scroller.scrollTop = stateRef.current.lastTop;
+        stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
+      }
       const box = read();
       lastScrollHeight = box.scrollHeight;
       if (box.clientHeight !== lastClientHeight) {
