@@ -101,7 +101,7 @@ function marks(before, after) {
 }
 
 /** A patch as the lines the screen draws, with a gap between two places. */
-export function drawnLines(patch) {
+function drawnLines(patch) {
   const lines = [];
   let removed = [];
   let added = [];
