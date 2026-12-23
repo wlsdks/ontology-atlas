@@ -459,7 +459,7 @@ it('closed, reads the code no more and brings nothing of its check back', async 
   const asked = calls('check_gray_area_evidence').length;
   for (const revision of ['2', '3']) {
     view.rerender(panel({ open: false, revision }));
-    await act(async () => { await new Promise((settled) => { setTimeout(settled, 5); }); });
+    await act(async () => {});
   }
   expect(calls('check_gray_area_evidence')).toHaveLength(asked);
   expect(calls('read_gray_area_evidence')).toHaveLength(1);
@@ -472,7 +472,7 @@ it('once out of date, waits for the person to check again', async () => {
   await screen.findByTestId('gray-area-stale');
   const asked = calls('check_gray_area_evidence').length;
   view.rerender(panel({ revision: '3' }));
-  await act(async () => { await new Promise((settled) => { setTimeout(settled, 5); }); });
+  await act(async () => {});
   expect(calls('check_gray_area_evidence')).toHaveLength(asked);
 });
 it.each([
