@@ -10,6 +10,8 @@
 #              joins this one list by hand, and `pnpm review:facts` shows it to the reviewer
 #   kept_names R-NAME-4: commands named with a verb first. One that moves into the catalogue keeps its
 #              name, which a new operation could not take
+#   spelled_before_the_rules
+#              R-SER-1: types that crossed to the page before `#[wire(…)]`, each with its module and its old spelling
 #   modules    R11: the top-level modules, without `app_shell`, `transports` and `compositions`
 #   edges      R11: `a -> b` where the shipped code of module `a` names module `b`
 #   unowned_reads
@@ -349,6 +351,27 @@ kept_names = [
   "read_vault_binary_file",
   "read_vault_text_file",
   "read_vault_text_tail",
+]
+
+spelled_before_the_rules = [
+  "work_status::activity::WorktreeActivity",
+  "work_status::agent_sessions::SessionsRead",
+  "work_status::command_line::CommandLineRead",
+  "work_status::field::FieldLightsRead",
+  "work_status::field::FieldRead",
+  "work_status::file_pulse::PulseRead",
+  "work_status::load::LoadAnswer",
+  "work_status::operations::work_status_activity::WorkStatusActivityInput",
+  "work_status::operations::work_status_agent_sessions::WorkStatusAgentSessionsInput",
+  "work_status::operations::work_status_command_line::WorkStatusCommandLineInput",
+  "work_status::operations::work_status_field::WorkStatusFieldInput",
+  "work_status::operations::work_status_field_lights::WorkStatusFieldLightsInput",
+  "work_status::operations::work_status_field_names::WorkStatusFieldNamesInput",
+  "work_status::operations::work_status_file_pulse::WorkStatusFilePulseInput",
+  "work_status::operations::work_status_load::WorkStatusLoadInput",
+  "work_status::operations::work_status_read::WorkStatusSnapshot",
+  "work_status::operations::work_status_step_trail::WorkStatusStepTrailInput",
+  "work_status::step_trail::StepTrailRead",
 ]
 
 modules = [

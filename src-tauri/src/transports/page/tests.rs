@@ -7,9 +7,8 @@ use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, PageMint};
 use atlas_contract::{
-    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query,
+    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, wire,
 };
-use serde::Deserialize;
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, Channel, Invoke, InvokeBody, InvokeResponse, InvokeResponseBody};
 use tauri::test::MockRuntime;
@@ -32,13 +31,12 @@ fn register_shelf(_: &AppHandle<MockRuntime>, catalogue: &mut CatalogueBuilder) 
 
 struct Shelf;
 
-#[derive(Deserialize)]
+#[wire(input)]
 struct NoInput {}
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 struct ShelfBookInput {
-    shelf_position: usize,
+    shelf_position: u8,
 }
 
 struct NoBookThere;
@@ -62,15 +60,15 @@ impl Operation for ShelfBook {
 
 impl Query for ShelfBook {
     type Input = ShelfBookInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<ShelfBook> for Shelf {
-    fn answer(&self, input: ShelfBookInput) -> Result<&'static str, NoBookThere> {
+    fn answer(&self, input: ShelfBookInput) -> Result<String, NoBookThere> {
         ["Silas Marner", "Emma"]
-            .get(input.shelf_position)
-            .copied()
+            .get(usize::from(input.shelf_position))
+            .map(ToString::to_string)
             .ok_or(NoBookThere)
     }
 }
@@ -84,13 +82,13 @@ impl Operation for NamedTwice {
 
 impl Query for NamedTwice {
     type Input = NoInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = NoBookThere;
 }
 
 impl Answers<NamedTwice> for Shelf {
-    fn answer(&self, _: NoInput) -> Result<&'static str, NoBookThere> {
-        Ok("the catalogue")
+    fn answer(&self, _: NoInput) -> Result<String, NoBookThere> {
+        Ok("the catalogue".to_string())
     }
 }
 
@@ -153,16 +151,16 @@ impl Operation for ShelfOnADeadMount {
 impl Fetch for ShelfOnADeadMount {
     const DEADLINE: Duration = Duration::from_millis(50);
     type Input = NoInput;
-    type Output = ();
+    type Output = bool;
     type Failure = NoBookThere;
 }
 
 impl Fetches<ShelfOnADeadMount> for Shelf {
-    fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<NoBookThere>> {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<NoBookThere>> {
         HELD_BY_THE_MOUNT.fetch_add(1, SeqCst);
         let closed = MOUNT_OPENS.0.lock().unwrap();
         drop(MOUNT_OPENS.1.wait_while(closed, |open| !*open).unwrap());
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -464,13 +462,24 @@ fn a_query_answers_its_value_and_refuses_with_its_code() {
     );
     assert_eq!(
         ask(json!({ "shelfPosition": 9 }).into()),
-        Err(json!("no-book-there"))
+        Err(json!({ "code": "no-book-there", "class": "changed", "retry": { "kind": "never" } }))
     );
     for wrong in [
         InvokeBody::Json(json!({ "shelfPosition": 1, "shelfColour": "green" })),
+        InvokeBody::Json(json!({ "shelfPosition": "a secret" })),
+        InvokeBody::Json(json!({})),
+        InvokeBody::Json(json!(null)),
         InvokeBody::Raw(b"{\"shelfPosition\":1}".to_vec()),
+        InvokeBody::Raw(b"{\"shelfPosition\":".to_vec()),
     ] {
-        assert_eq!(ask(wrong), Err(json!("invalid-input")));
+        let refused = ask(wrong);
+        assert_eq!(
+            refused,
+            Err(
+                json!({ "code": "invalid-input", "class": "invalid", "retry": { "kind": "never" } })
+            ),
+            "[R-VAL-1] a transport hands every input on as it came"
+        );
     }
 }
 
@@ -493,7 +502,10 @@ fn a_read_that_never_returns_fails_on_time_and_every_other_read_still_answers() 
         let Ok(InvokeResponse::Err(refusal)) = ask.recv_timeout(Duration::from_secs(5)) else {
             panic!("[C5] the page was left waiting for a read that never returns");
         };
-        assert_eq!(refusal.0, json!("deadline-passed"));
+        assert_eq!(
+            refusal.0,
+            json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 60_000 } })
+        );
     }
     assert_eq!(HELD_BY_THE_MOUNT.load(SeqCst), 2);
     assert!(page.invoke("reader_thread", json!({})).reply.is_ok());

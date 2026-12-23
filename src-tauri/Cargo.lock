@@ -170,6 +170,7 @@ dependencies = [
  "icu_locale_core",
  "icu_normalizer",
  "icu_provider",
+ "iso-time",
  "ryu-js",
  "serde",
  "serde_json",
@@ -365,9 +366,11 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "atlas-contract",
+ "iso-time",
  "serde",
  "serde_json",
  "ts-rs",
+ "wire-shape",
 ]
 
 [[package]]
@@ -2982,6 +2985,10 @@ dependencies = [
  "is-docker",
  "once_cell",
 ]
+
+[[package]]
+name = "iso-time"
+version = "0.1.0"
 
 [[package]]
 name = "itertools"
@@ -7950,6 +7957,15 @@ checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "wire-shape"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

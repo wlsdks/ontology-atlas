@@ -33,7 +33,7 @@ impl Gate {
     }
 }
 
-fn two_each(altogether: usize) -> Slots {
+fn two_each(altogether: usize) -> Slots<String> {
     Slots::new(AtOnce {
         each_subject: 2,
         altogether,

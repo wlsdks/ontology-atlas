@@ -8,10 +8,10 @@ type Options = Parameters<typeof useTopologyIndexPresentation>[0];
 const nothing = () => {};
 
 /** The page round the list: `window` is the window's width, `selected` a concept whose panel is open. */
-function optionsOf({ folder = "/work/a", selected = false, creating = false }: { folder?: string; selected?: boolean; creating?: boolean }): Options {
+function optionsOf({ folder = "/work/a", selected = false, creating = false, asksFlows = false }: { folder?: string; selected?: boolean; creating?: boolean; asksFlows?: boolean }): Options {
   return {
     datasheetModel: selected ? { slug: "domain:orders" } : null, analysisMode: "overview", setRouteState: nothing,
-    routeState: { askIntent: null, askBusinessFlow: null }, meaningEditorIntent: false, indexState: null,
+    routeState: { askIntent: null, askBusinessFlow: asksFlows }, meaningEditorIntent: false, indexState: null,
     topologyAuthoring: { canCreateNode: true, createNodeOpen: creating, selectedEdge: null },
     homeWorkbenchController: { acpDockFrameOpen: false, vaultAgentOpen: false },
     topologyVaultReadModel: { ontologyInsight: { nodes: [{}] }, placeRoot: folder },
@@ -44,4 +44,11 @@ describe("a panel that takes the right rail", () => {
     };
     expect([listAt(1440), listAt(1280), listAt(1040)]).toEqual(["expanded", "expanded", "collapsed"]);
   });
+});
+
+it("folds the list from the first draw of an address that asks the agent for the main flows", () => {
+  width = 1440;
+  const states: string[] = [];
+  renderHook(() => states.push(useTopologyIndexPresentation(optionsOf({ asksFlows: true })).renderedIndexState));
+  expect(new Set(states)).toEqual(new Set(["collapsed"]));
 });

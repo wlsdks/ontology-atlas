@@ -7,7 +7,7 @@ import { useSessionRows } from './use-for-you-sources';
 import { useWholeCommands } from './use-whole-commands';
 
 const native = vi.hoisted(() => ({ readWorkStatus: vi.fn(), readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const BOARD = { status: 'ready', root: '/repo', whole: true, worktrees: [{ id: 'feat-a', branch: 'feat/a', path: '/repo/a' }] };
 const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
@@ -30,6 +30,17 @@ it('says the sessions were not read while the board is late, and shows who waits
   expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
   await settle(61_000);
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session', worktree: expect.anything() }] });
+});
+
+it.each([
+  ['the read failed', () => native.readWorkStatus.mockRejectedValue(new Error('atlas-defect'))],
+  ['the folder is unreadable', () => native.readWorkStatus.mockResolvedValue({ status: 'unreadable' })],
+  ['Git refused the folder', () => native.readWorkStatus.mockResolvedValue({ status: 'git-refused' })],
+])('says the sessions were not read, not that none waits, when %s', async (_why, answer) => {
+  answer();
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
 });
 
 it('says the sessions were not read, not that none waits, while the system refuses its processes', async () => {
@@ -65,7 +76,7 @@ it('keeps the sessions it shows when a later list is refused, and says why that 
 });
 
 it('still reads a command whose first read was late, and never sends the person elsewhere for it', async () => {
-  native.readCommandLine.mockImplementationOnce(lateAfter(5000));
+  native.readCommandLine.mockImplementationOnce(lateAfter(5000, 1000));
   const rows = [{ command: 'git push' }] as unknown as ForYouAskRow[];
   const { result } = renderHook(() => useWholeCommands(rows));
   await settle(5000);
@@ -75,7 +86,7 @@ it('still reads a command whose first read was late, and never sends the person 
 });
 
 it('stops asking about a command that no longer waits', async () => {
-  native.readCommandLine.mockImplementation(lateAfter(5000));
+  native.readCommandLine.mockImplementation(lateAfter(5000, 1000));
   const rows = [{ command: 'git push' }] as unknown as ForYouAskRow[];
   const { rerender } = renderHook((shown: ForYouAskRow[]) => useWholeCommands(shown), { initialProps: rows });
   await settle(5000);

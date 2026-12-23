@@ -1,7 +1,8 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
 //! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, R-LIFE-6 of every shipped
-//! crate, and the ratchets R1, R4 and R11, whose lists are `src-tauri/shrinking-lists.toml`.
+//! crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
+//! whose lists are `src-tauri/shrinking-lists.toml`.
 //!
 //! It does not see:
 //! - an operation's name in a test: a wrong one fails that test;
@@ -34,6 +35,8 @@ mod service_crates;
 mod shipped_source;
 #[path = "structure_rules/waits.rs"]
 mod waits;
+#[path = "structure_rules/wire_types.rs"]
+mod wire_types;
 #[path = "structure_rules/words.rs"]
 mod words;
 
@@ -82,6 +85,10 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
         .cloned()
         .collect();
     offences.extend(inputs::offences(&source.modules));
+    offences.extend(wire_types::offences(&source.modules));
+    let (before_the_rules, unread) = wire_types::before_the_rules(&source.modules);
+    app.now.spelled_before_the_rules = before_the_rules;
+    offences.extend(unread);
     offences.extend(app.misplaced);
     offences.extend(machine_reads::offences(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);

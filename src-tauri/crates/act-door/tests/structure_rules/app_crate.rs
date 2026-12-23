@@ -25,6 +25,8 @@ pub struct Lists {
     /// The names of commands that R-NAME-4 refuses to a new operation: one keeps its name when it
     /// moves into the catalogue.
     pub kept_names: BTreeSet<String>,
+    /// The types that crossed to the page before `#[wire(…)]`.
+    pub spelled_before_the_rules: BTreeSet<String>,
     pub modules: BTreeSet<String>,
     /// `from -> to`.
     pub edges: BTreeSet<String>,
@@ -49,6 +51,7 @@ impl Lists {
             commands: list("commands"),
             shell_commands: list("shell_commands"),
             kept_names: list("kept_names"),
+            spelled_before_the_rules: list("spelled_before_the_rules"),
             modules: list("modules"),
             edges: list("edges"),
             unowned_reads: list("unowned_reads"),
@@ -62,6 +65,7 @@ impl Lists {
             ("commands", &self.commands),
             ("shell_commands", &self.shell_commands),
             ("kept_names", &self.kept_names),
+            ("spelled_before_the_rules", &self.spelled_before_the_rules),
             ("modules", &self.modules),
             ("edges", &self.edges),
             ("unowned_reads", &self.unowned_reads),
@@ -83,6 +87,10 @@ impl Lists {
             commands: both(&self.commands, &other.commands),
             shell_commands: both(&self.shell_commands, &other.shell_commands),
             kept_names: both(&self.kept_names, &other.kept_names),
+            spelled_before_the_rules: both(
+                &self.spelled_before_the_rules,
+                &other.spelled_before_the_rules,
+            ),
             modules: both(&self.modules, &other.modules),
             edges: both(&self.edges, &other.edges),
             unowned_reads: both(&self.unowned_reads, &other.unowned_reads),
@@ -282,6 +290,26 @@ fn wait_offences(committed: &BTreeSet<String>, now: &BTreeSet<String>) -> Vec<St
     offences
 }
 
+fn spelling_offences(was: &BTreeSet<String>, is: &BTreeSet<String>) -> Vec<String> {
+    let mut offences: Vec<String> = is
+        .difference(was)
+        .map(|name| {
+            format!(
+                "[R-SER-1] `{name}` is new in `spelled_before_the_rules!`: write `#[wire(input)]` or \
+                 `#[wire(output)]` on it instead"
+            )
+        })
+        .collect();
+    let gone: Vec<&str> = was.difference(is).map(String::as_str).collect();
+    if !gone.is_empty() {
+        offences.push(format!(
+            "[R-SER-1] no longer spelled before the rules: {}: run {LOWER}",
+            gone.join(", ")
+        ));
+    }
+    offences
+}
+
 /// Each line of `now` the committed lists lack, and each committed line that is gone.
 pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
     let mut offences: Vec<String> = now
@@ -326,6 +354,10 @@ pub fn list_offences(committed: &Lists, now: &Lists) -> Vec<String> {
             unused.join(", ")
         ));
     }
+    offences.extend(spelling_offences(
+        &committed.spelled_before_the_rules,
+        &now.spelled_before_the_rules,
+    ));
     offences.extend(now.modules.difference(&committed.modules).map(|name| {
         format!(
             "[T20] `{name}` is a new module of the app crate: a new domain starts as a crate: \

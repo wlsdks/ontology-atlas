@@ -220,7 +220,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
         actions={(
           <>
             <Vitals monitor={monitor} />
-            <WorkStatusReads line={sessionListLine(monitor.sessionList)} choices={switches} />
+            <WorkStatusReads line={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} choices={switches} />
           </>
         )}
       />

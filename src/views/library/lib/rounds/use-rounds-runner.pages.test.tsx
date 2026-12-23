@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
 import { type RoundLedger, type RoundRecord, createMemoryRoundLedger, createMemoryRoundStore, parseRoundLedger, roundFingerprint } from '@/entities/library-round';
-import { replaceWikiFile } from '@/features/library';
+import { appendWikiLog, replaceWikiFile } from '@/features/library';
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
@@ -233,6 +233,11 @@ describe('a document pass judges each write against the page as its earlier writ
     ]);
     expect(decisions).toEqual(['write sources/refunds.md', 'write wiki/refunds.md']);
   });
+
+  it('tells a page the pass created from one it revised, in the wiki log', async () => {
+    await pass([write(PAGE, onDisk.replace('<the page name>', 'Plan')), write('/vault/wiki/refunds.md', onDisk)]);
+    expect(vi.mocked(appendWikiLog).mock.lastCall?.[1].summary).toBe('confluence → plan (revised), refunds (new)');
+  });
 });
 
 describe('after the turn, the pass reads back every page it wrote', () => {
@@ -298,13 +303,13 @@ describe('after the turn, the pass reads back every page it wrote', () => {
   });
 
   it.each([
-    ['a link filed as a page', { wiki: ['escape.md'] }, 'wiki/escape.md'],
-    ['a page under a linked folder', { wiki: ['elsewhere'] }, 'wiki/elsewhere/plan.md'],
-    ['a page under a linked wiki folder', { '': ['wiki'] }, 'wiki/plan.md'],
-    ['a page in a folder the pass never saw', {}, 'wiki/unseen/plan.md'],
-  ])('refuses %s, so a write never follows a link out of the folder', async (_case, links, path) => {
+    ['a link filed as a page', { wiki: ['escape.md'] }, 'wiki/escape.md', ['wiki/escape.md']],
+    ['a page under a linked folder', { wiki: ['elsewhere'] }, 'wiki/elsewhere/plan.md', ['wiki/elsewhere/plan.md']],
+    ['a page under a linked wiki folder', { '': ['wiki'] }, 'wiki/plan.md', ['wiki/plan.md']],
+    ['a page in a folder the pass never saw', {}, 'wiki/unseen/plan.md', ['wiki/plan.md']],
+  ])('refuses %s, so a write never follows a link out of the folder', async (_case, links, path, listed) => {
     h.links = links;
-    const decisions = await pass([write(`/vault/${path}`, onDisk)], { files: path === 'wiki/plan.md' ? {} : { 'wiki/plan.md': onDisk } });
+    const decisions = await pass([write(`/vault/${path}`, onDisk)], { files: Object.fromEntries(listed.map((page) => [page, onDisk])) });
     expect(decisions).toEqual([{ reject: path }]);
     expect(lines()[0]).toMatchObject({ written: [], refused: [path] });
   });

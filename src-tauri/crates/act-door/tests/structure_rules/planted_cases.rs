@@ -7,7 +7,7 @@ use crate::inputs;
 use crate::machine_reads;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
-use crate::{service_crates, waits};
+use crate::{service_crates, waits, wire_types};
 
 const LIST: &str = "ontology_atlas::shelf::operations";
 const BOOK: &str = "ontology_atlas::shelf::operations::shelf_book";
@@ -338,6 +338,8 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
     for nothing_to_refuse in [
         "#[derive(Deserialize)] struct A(u32);",
         "#[derive(Deserialize)] enum A { All, One }",
+        "#[wire(input)] struct A { row: u32 }",
+        "#[atlas_contract::wire(input)] enum A { All {}, One { row: u32 } }",
     ] {
         assert_eq!(with(nothing_to_refuse), Vec::<String>::new());
     }
@@ -358,8 +360,13 @@ fn an_input_refuses_what_it_does_not_know_at_every_depth() {
         ("use crate::desk::Row;", "ontology_atlas::desk"),
         ("use another_crate::desk::Row;", "another_crate::desk"),
     ] {
-        let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
-        only(&offences, "[T6] `Row`");
+        for nested in [
+            &nested,
+            &asking("#[wire(input)] struct A { rows: Option<Row> }"),
+        ] {
+            let offences = found(LISTED, &format!("{line}{nested}"), &[(place, row)]);
+            only(&offences, "[T6] `Row`");
+        }
     }
 }
 
@@ -392,6 +399,7 @@ fn an_input_this_test_cannot_read_is_refused() {
         "use outside::A;",
         "struct A; impl<'de> Deserialize<'de> for A {}",
         "#[derive(Serialize)] struct A { row: u32 }",
+        "#[wire(output)] struct A { row: u32 }",
         "#[cfg_attr(test, derive(Deserialize))] struct A { row: u32 }",
     ] {
         only(&found(LISTED, &asking(types), &[]), unread);
@@ -437,6 +445,82 @@ fn an_input_has_no_field_that_says_who_calls() {
     for field in ["caller: u32", "#[serde(rename = \"caller\")] by: u32"] {
         let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
         only(&found(LISTED, &input, &[]), "[I3] `A`");
+    }
+    let of_the_wire = asking("#[wire(input)] struct A { caller: u32 }");
+    only(&found(LISTED, &of_the_wire, &[]), "[I3] `A`");
+}
+
+#[test]
+fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
+    let list =
+        "atlas_contract::spelled_before_the_rules!(input: a::Asked, B; output: super::Row,);";
+    let (names, unread) = wire_types::before_the_rules(&planted(BOOK, list));
+    assert_eq!(unread, Vec::<String>::new());
+    assert_eq!(
+        names,
+        BTreeSet::from(
+            [
+                "shelf::operations::Row",
+                "shelf::operations::shelf_book::B",
+                "shelf::operations::shelf_book::a::Asked",
+            ]
+            .map(String::from)
+        ),
+        "a second type of the same name is another one"
+    );
+    let (_, unread) =
+        wire_types::before_the_rules(&planted(BOOK, &list.replace("input:", "input")));
+    only(&unread, "[R-SER-1] `spelled_before_the_rules!`");
+
+    let of = |names: &[&str]| Lists {
+        spelled_before_the_rules: names.iter().map(ToString::to_string).collect(),
+        ..Lists::default()
+    };
+    let (two, one) = (of(&["Asked", "Row"]), of(&["Asked"]));
+    only(
+        &app_crate::list_offences(&one, &two),
+        "[R-SER-1] `Row` is new",
+    );
+    only(&app_crate::list_offences(&two, &one), "[R-SER-1] no longer");
+    assert_eq!(two.shared_with(&one), one);
+    assert_eq!(Lists::read(&two.text("# head\n")), two);
+
+    for by_hand in [
+        "impl WireOutput for Row {}",
+        "impl atlas_contract::WireInput for super::Row {}",
+        "fn hidden() { impl Definite for Row {} }",
+    ] {
+        only(
+            &wire_types::offences(&planted(BOOK, by_hand)),
+            "[R-SER-1] `Row` implements",
+        );
+    }
+    for (hidden, wanted) in [
+        (
+            "use atlas_contract::{Reading, WireOutput as W}; impl W for Row {}",
+            "[R-SER-1] `WireOutput` goes by the name `W`",
+        ),
+        (
+            "macro_rules! cross { ($row:ty) => { impl $crate::WireOutput for $row {} } }",
+            "[R-SER-1] a macro implements `WireOutput`",
+        ),
+        (
+            "cross! { impl Definite for Row {} }",
+            "[R-SER-1] a macro implements `Definite`",
+        ),
+    ] {
+        only(&wire_types::offences(&planted(BOOK, hidden)), wanted);
+    }
+    let bound =
+        "fn told<T: WireOutput>(row: T) {} const _: () = { told::<Row>(row!(WireOutput)) };";
+    assert!(wire_types::offences(&planted(BOOK, bound)).is_empty());
+    for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
+        for place in [
+            "atlas_contract::wire",
+            "ontology_atlas::work_status::asked_repository",
+        ] {
+            assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { PULSE_ASK_MS, useFilePulse } from './use-file-pulse';
 
 const native = vi.hoisted(() => ({ readFilePulse: vi.fn(), pauseFilePulse: vi.fn(), setFilePulseRead: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const IDS = ['feat-a', 'feat-b'];

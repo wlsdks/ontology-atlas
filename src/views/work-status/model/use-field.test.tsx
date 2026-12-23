@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FieldLight, FieldLightsRead, FieldRead } from '@/shared/lib/work-status/tauri-work-status-field';
 
+import { lateRead } from '@/tests/helpers/late-read';
+
 import { NO_LIGHTS, useField, withLights } from './use-field';
 
 const native = vi.hoisted(() => ({ readField: vi.fn(), readFieldLights: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status-field', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status-field', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const light = (path: string, dot = 1): FieldLight => ({ dot, path, hands: [], uncommitted: [], isNew: false, isFolder: false });
 const lights = (patch: Partial<FieldLightsRead> = {}): FieldLightsRead => ({ generation: 1, serial: 1, whole: true, lights: [light('a.ts')], gone: [], more: 0, leftOut: [], ...patch });
@@ -111,7 +113,7 @@ describe('useField', () => {
     const { result } = renderHook(() => useField(ASK));
     await settle(0);
     const held = result.current;
-    native.readFieldLights.mockRejectedValueOnce('deadline-passed');
+    native.readFieldLights.mockRejectedValueOnce(lateRead());
     await settle(5_000);
     expect(result.current).toBe(held);
     expect(native.readField).toHaveBeenCalledTimes(1);

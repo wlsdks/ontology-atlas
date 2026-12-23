@@ -1101,7 +1101,8 @@ mod tests {
         std::fs::write(&store, NEWER).unwrap();
         {
             let _scope = EnforcedScope::restoring(&store, &sources);
-            for name in [&named, "/never/a/folder"] {
+            let never = folder.with_file_name("never-a-folder");
+            for name in [&*named, &*never.to_string_lossy()] {
                 let refused = forget_folder(name).unwrap_err();
                 assert!(refused.starts_with("folder-list-newer"), "{refused}");
             }
@@ -1128,7 +1129,7 @@ mod tests {
         std::fs::remove_dir_all(&*gone).unwrap();
         let records = crate::test_folder::TestFolder::plain("forget-undeleted-records");
         let store = records.join("granted-vault-roots.json");
-        let recorded = serde_json::to_vec_pretty(&[&folder]).unwrap();
+        let recorded = serde_json::to_vec_pretty(&[dunce::simplified(&folder)]).unwrap();
         std::fs::write(&store, &recorded).unwrap();
         let _scope = EnforcedScope::restoring(&store, &records.join("granted-source-roots.json"));
         let undo = crate::agent_undo::test_store_folder(&records, &folder);

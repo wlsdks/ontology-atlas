@@ -1,16 +1,18 @@
 use std::convert::Infallible;
 
-use atlas_contract::{Answers, Operation, Query};
-use serde::Deserialize;
+use atlas_contract::{Answers, Operation, Query, wire};
 
 use crate::the_domain::TheDomain;
 
 pub(crate) struct NewQuery;
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub(crate) struct NewQueryInput {}
+
+#[wire(output)]
+pub(crate) struct NewQueryOutput {
+    text: String,
+}
 
 impl Operation for NewQuery {
     const NAME: &'static str = "new_query";
@@ -19,12 +21,14 @@ impl Operation for NewQuery {
 
 impl Query for NewQuery {
     type Input = NewQueryInput;
-    type Output = String;
+    type Output = NewQueryOutput;
     type Failure = Infallible;
 }
 
 impl Answers<NewQuery> for TheDomain {
-    fn answer(&self, _: NewQueryInput) -> Result<String, Infallible> {
-        Ok(String::new())
+    fn answer(&self, _: NewQueryInput) -> Result<NewQueryOutput, Infallible> {
+        Ok(NewQueryOutput {
+            text: String::new(),
+        })
     }
 }

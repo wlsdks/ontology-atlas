@@ -112,8 +112,8 @@ impl<R: Runtime> PageTransport<R> {
 struct FailuresLogged(Mutex<HashSet<(String, &'static str)>>);
 
 impl FailuresLogged {
-    /// The page receives what a `#[tauri::command]` would send it: the value alone, or the code of
-    /// the failure as the rejection. The app log names the operation and the code; an error under
+    /// The page receives what a `#[tauri::command]` would send it: the value alone, or the
+    /// failure as the rejection. The app log names the operation and the code; an error under
     /// the failure is not written, since it can quote what the page sent.
     fn reply<R: Runtime>(&self, invoke: Invoke<R>, answer: Result<AnswerJson, Failure>) {
         let operation = invoke.message.command();
@@ -136,7 +136,7 @@ impl FailuresLogged {
                     };
                     log::log!(level, "operation {operation} failed: {code}");
                 }
-                invoke.resolver.reject(code);
+                invoke.resolver.reject(failure.told());
             }
         }
     }

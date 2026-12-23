@@ -28,7 +28,8 @@
       "late": "이 폴더가 제때 답하지 않았어요.",
       "failed": "{tool}가 오류로 끝났어요.",
       "unknownForm": "목록이 Atlas가 모르는 형식이에요. 새 {tool}에서 바뀌었을 수 있어요.",
-      "refused": "어떤 프로그램이 실행 중인지 읽지 못했어요."
+      "refused": "어떤 프로그램이 실행 중인지 읽지 못했어요.",
+      "atlasFailed": "Atlas 안에서 문제가 생겼어요."
     }
   },
   "reads": {

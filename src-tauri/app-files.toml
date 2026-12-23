@@ -579,7 +579,7 @@ cap = "4,000,000 characters"
 place = "vault"
 path = "agent-activity.json"
 owner = "src/views/home/lib/agent/acp-agent-heartbeat.ts"
-kind = "record"
+kind = "scratch"
 
 [[file]]
 place = "vault"

@@ -10,7 +10,7 @@ const MINUTE = 60_000;
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async original => ({
   ...(await original<object>()),
-  readAgentSessions: native.readAgentSessions,
+  ...(await import('@/tests/helpers/late-read')).asReplies(native),
   setAgentSessionsRead: async () => undefined,
   setSessionNamesRead: async () => undefined,
 }));

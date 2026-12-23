@@ -1,12 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createTranslator, IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const log = vi.hoisted(() => ({ exists: false, reveals: 0 }));
+const log = vi.hoisted(() => ({ exists: false }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', () => ({ tauriVaultFileExists: async () => log.exists }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', () => ({
   revealTauriVaultFile: async () => {
-    log.reveals += 1;
     throw new Error('not found');
   },
 }));
@@ -17,12 +16,14 @@ import { AgentConnectionBlock } from './AgentConnectionBlock';
 
 const t = createTranslator({ locale: 'en', messages: en, namespace: 'vaultAgentPanel' });
 
+const block = (connection: ReturnType<typeof directConnection>) => (
+  <IntlProvider locale="en" messages={en}>
+    <AgentConnectionBlock connection={connection} vaultPath="/vault" auditCount={0} />
+  </IntlProvider>
+);
+
 function renderFor(connection: ReturnType<typeof directConnection>) {
-  render(
-    <IntlProvider locale="en" messages={en}>
-      <AgentConnectionBlock connection={connection} vaultPath="/vault" auditCount={0} />
-    </IntlProvider>,
-  );
+  render(block(connection));
   return {
     kind: screen.getByTestId('agent-connection-identity').dataset.connectionKind,
     note: screen.getByTestId('agent-connection-note').textContent,
@@ -32,7 +33,6 @@ function renderFor(connection: ReturnType<typeof directConnection>) {
 
 beforeEach(() => {
   log.exists = false;
-  log.reveals = 0;
 });
 
 describe('AgentConnectionBlock says where what the agent reads goes', () => {
@@ -62,8 +62,21 @@ describe('AgentConnectionBlock says where what the agent reads goes', () => {
     });
   });
 
-  it('nothing connected: nothing is sent', () => {
-    expect(renderFor(directConnection(null, null))).toEqual({ kind: 'none', note: t('connection.noneNote'), badge: null });
-    expect(screen.queryByTestId('agent-connection-log')).not.toBeInTheDocument();
+  it('nothing connected: nothing is sent, and no log is offered though one exists', async () => {
+    log.exists = true;
+    const { rerender } = render(block(directConnection('anthropic', null)));
+    await screen.findByTestId('agent-connection-log');
+    rerender(block(directConnection(null, null)));
+    expect(screen.getByTestId('agent-connection-identity')).toHaveAttribute('data-connection-kind', 'none');
+    expect(screen.getByTestId('agent-connection-note')).toHaveTextContent(t('connection.noneNote'));
+    expect(screen.queryByTestId('agent-connection-badge')).toBeNull();
+    expect(screen.queryByTestId('agent-connection-log')).toBeNull();
+  });
+
+  it('a log Finder would not show: says so under the button', async () => {
+    log.exists = true;
+    renderFor(directConnection('anthropic', null));
+    fireEvent.click(await screen.findByTestId('agent-connection-log'));
+    expect(await screen.findByText(t('connection.logRevealFailed'), { exact: false })).toBe(screen.getByTestId('agent-connection-note'));
   });
 });

@@ -4,7 +4,8 @@ use std::thread;
 use std::time::Duration;
 
 use atlas_contract::{
-    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query,
+    Answers, Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Query, Subject,
+    WireInput, WireOutput, wire,
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
@@ -29,15 +30,14 @@ const SHORT: Duration = Duration::from_millis(50);
 
 struct Shelf;
 
-#[derive(Deserialize)]
+#[wire(input)]
 struct NoInput {}
 
 struct ShelfBook;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 struct ShelfBookInput {
-    shelf_position: usize,
+    shelf_position: u8,
 }
 
 #[derive(Debug)]
@@ -66,15 +66,15 @@ impl Operation for ShelfBook {
 
 impl Query for ShelfBook {
     type Input = ShelfBookInput;
-    type Output = &'static str;
+    type Output = String;
     type Failure = ShelfBookFailure;
 }
 
 impl Answers<ShelfBook> for Shelf {
-    fn answer(&self, input: ShelfBookInput) -> Result<&'static str, ShelfBookFailure> {
+    fn answer(&self, input: ShelfBookInput) -> Result<String, ShelfBookFailure> {
         ["Silas Marner", "Emma"]
-            .get(input.shelf_position)
-            .copied()
+            .get(usize::from(input.shelf_position))
+            .map(ToString::to_string)
             .ok_or(ShelfBookFailure::NoBookThere)
     }
 }
@@ -108,12 +108,12 @@ impl Operation for FallenShelf {
 
 impl Query for FallenShelf {
     type Input = NoInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 }
 
 impl Answers<FallenShelf> for Shelf {
-    fn answer(&self, _: NoInput) -> Result<(), ShelfBookFailure> {
+    fn answer(&self, _: NoInput) -> Result<bool, ShelfBookFailure> {
         panic!("the shelf fell")
     }
 }
@@ -127,6 +127,8 @@ impl Serialize for Unwritable {
         Err(serde::ser::Error::custom("torn"))
     }
 }
+
+impl WireOutput for Unwritable {}
 
 impl Operation for TornPage {
     const NAME: &'static str = "torn_page";
@@ -153,6 +155,8 @@ impl<'de> Deserialize<'de> for CursedInput {
     }
 }
 
+impl WireInput for CursedInput {}
+
 struct CursedQuery;
 
 impl Operation for CursedQuery {
@@ -162,13 +166,13 @@ impl Operation for CursedQuery {
 
 impl Query for CursedQuery {
     type Input = CursedInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 }
 
 impl Answers<CursedQuery> for Shelf {
-    fn answer(&self, _: CursedInput) -> Result<(), ShelfBookFailure> {
-        Ok(())
+    fn answer(&self, _: CursedInput) -> Result<bool, ShelfBookFailure> {
+        Ok(true)
     }
 }
 
@@ -182,13 +186,13 @@ impl Operation for CursedFetch {
 impl Fetch for CursedFetch {
     const DEADLINE: Duration = LONG;
     type Input = CursedInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 }
 
 impl Fetches<CursedFetch> for Shelf {
-    fn fetch(&self, _: CursedInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
-        Ok(())
+    fn fetch(&self, _: CursedInput, _: &Budget) -> Result<bool, Halt<ShelfBookFailure>> {
+        Ok(true)
     }
 }
 
@@ -202,12 +206,12 @@ impl Operation for FallenReader {
 impl Fetch for FallenReader {
     const DEADLINE: Duration = LONG;
     type Input = NoInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 }
 
 impl Fetches<FallenReader> for Shelf {
-    fn fetch(&self, _: NoInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
+    fn fetch(&self, _: NoInput, _: &Budget) -> Result<bool, Halt<ShelfBookFailure>> {
         panic!("the reader fell")
     }
 }
@@ -215,10 +219,9 @@ impl Fetches<FallenReader> for Shelf {
 /// Its dead shelves stand on a mount that answers nobody until the test opens it.
 struct DeadMount;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[wire(input)]
 struct DeadMountInput {
-    shelf: String,
+    is_dead: bool,
 }
 
 static MOUNT_OPENS: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
@@ -232,31 +235,30 @@ impl Operation for DeadMount {
 impl Fetch for DeadMount {
     const DEADLINE: Duration = SHORT;
     type Input = DeadMountInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 
-    fn subject(input: &DeadMountInput) -> Option<&str> {
-        Some(&input.shelf)
+    fn subject(input: &DeadMountInput) -> Option<Subject> {
+        Some(Subject::of(if input.is_dead { "dead" } else { "alive" }))
     }
 }
 
 impl Fetches<DeadMount> for Shelf {
-    fn fetch(&self, input: DeadMountInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
-        if input.shelf != "dead" {
-            return Ok(());
+    fn fetch(&self, input: DeadMountInput, _: &Budget) -> Result<bool, Halt<ShelfBookFailure>> {
+        if !input.is_dead {
+            return Ok(true);
         }
         HELD_BY_THE_MOUNT.fetch_add(1, SeqCst);
         let closed = MOUNT_OPENS.0.lock().unwrap();
         drop(MOUNT_OPENS.1.wait_while(closed, |open| !*open).unwrap());
-        Ok(())
+        Ok(true)
     }
 }
 
 /// Ends as its input says: when its time is up, or with a failure of its own.
 struct EndedReader;
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 struct EndedReaderInput {
     is_late: bool,
 }
@@ -268,13 +270,14 @@ impl Operation for EndedReader {
 
 impl Fetch for EndedReader {
     const DEADLINE: Duration = LONG;
+    const ASK_AGAIN: Duration = Duration::from_secs(7);
     type Input = EndedReaderInput;
-    type Output = ();
+    type Output = bool;
     type Failure = ShelfBookFailure;
 }
 
 impl Fetches<EndedReader> for Shelf {
-    fn fetch(&self, input: EndedReaderInput, _: &Budget) -> Result<(), Halt<ShelfBookFailure>> {
+    fn fetch(&self, input: EndedReaderInput, _: &Budget) -> Result<bool, Halt<ShelfBookFailure>> {
         if input.is_late {
             Budget::of(Duration::ZERO).left()?;
         }
@@ -336,7 +339,7 @@ fn a_reader_that_never_returns_fails_on_time_and_every_other_subject_still_answe
     let library = library();
     let asks: Vec<_> = (0..600)
         .map(|_| {
-            let asked = library.dispatch(&MINT.caller(), "dead_mount", &json!({ "shelf": "dead" }));
+            let asked = library.dispatch(&MINT.caller(), "dead_mount", &json!({ "isDead": true }));
             let Ok(Dispatched::Pending(fetch)) = asked else {
                 panic!("a fetch waits for its transport");
             };
@@ -346,11 +349,14 @@ fn a_reader_that_never_returns_fails_on_time_and_every_other_subject_still_answe
     for ask in asks {
         let told = RUNTIME.block_on(ask).expect("the ask ran");
         let failure = told.expect("[C5] an asker was left waiting").unwrap_err();
-        assert!(matches!(failure, Failure::DeadlinePassed), "{failure}");
+        assert!(
+            matches!(failure, Failure::DeadlinePassed { .. }),
+            "{failure}"
+        );
     }
     let held = HELD_BY_THE_MOUNT.load(SeqCst);
     let elsewhere = fetched(&library, "reader_thread", &json!({}));
-    let other_shelf = fetched(&library, "dead_mount", &json!({ "shelf": "alive" }));
+    let other_shelf = fetched(&library, "dead_mount", &json!({ "isDead": false }));
     *MOUNT_OPENS.0.lock().unwrap() = true;
     MOUNT_OPENS.1.notify_all();
     assert_eq!(
@@ -381,11 +387,52 @@ fn every_failure_of_the_door_says_who_must_act() {
             Failure::refused(&ShelfBookFailure::NoBookThere),
             FailureClass::Changed,
         ),
-        (Failure::DeadlinePassed, FailureClass::NotNow),
+        (
+            Failure::DeadlinePassed { ask_again: LONG },
+            FailureClass::NotNow,
+        ),
         (Defect::Panicked.into(), FailureClass::Defect),
     ] {
         assert_eq!(failure.class(), class, "[R-ERR-2] {failure}");
     }
+}
+
+#[test]
+fn a_failure_tells_whether_and_when_asking_again_can_help() {
+    let ended = |is_late: bool| {
+        let input = json!({ "isLate": is_late });
+        let failure = fetched(&library(), "ended_reader", &input).unwrap_err();
+        json!(failure.told())
+    };
+    assert_eq!(
+        ended(true),
+        json!({ "code": "deadline-passed", "class": "not-now", "retry": { "kind": "after", "afterMs": 7000 } }),
+        "a late read says its own pause"
+    );
+    assert_eq!(
+        ended(false),
+        json!({ "code": "no-book-there", "class": "changed", "retry": { "kind": "never" } })
+    );
+    for (class, retry) in [
+        (FailureClass::Invalid, json!({ "kind": "never" })),
+        (FailureClass::NotAllowed, json!({ "kind": "never" })),
+        (FailureClass::Changed, json!({ "kind": "never" })),
+        (FailureClass::Superseded, json!({ "kind": "never" })),
+        (
+            FailureClass::NotNow,
+            json!({ "kind": "after", "afterMs": 250 }),
+        ),
+        (FailureClass::Outside, json!({ "kind": "ask" })),
+        (FailureClass::Defect, json!({ "kind": "never" })),
+    ] {
+        let refused = Failure::Refused { code: "any", class };
+        assert_eq!(json!(refused.told())["retry"], retry, "{class:?}");
+    }
+}
+
+#[test]
+fn a_read_that_says_no_pause_is_asked_for_again_in_a_minute() {
+    assert_eq!(<ReaderThread as Fetch>::ASK_AGAIN, Duration::from_mins(1));
 }
 
 #[test]
@@ -403,6 +450,11 @@ fn a_field_the_input_does_not_declare_is_refused() {
     )
     .unwrap_err();
     assert_eq!(failure.code(), "invalid-input");
+    assert_eq!(
+        json!(failure.told()),
+        json!({ "code": "invalid-input", "class": "invalid", "retry": { "kind": "never" } }),
+        "[R-VAL-4] a refusal quotes nothing of what was sent"
+    );
     let Failure::InvalidInput(reason) = failure else {
         panic!("{failure}");
     };

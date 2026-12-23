@@ -8,7 +8,7 @@ const bridge = vi.hoisted(() => ({
   readWorkStatus: vi.fn(),
   readWorkStatusFingerprint: vi.fn(),
 }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => bridge);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(bridge));
 
 let visibility: DocumentVisibilityState = 'visible';
 
@@ -25,6 +25,17 @@ async function flush() {
 }
 
 describe('useWorkStatus', () => {
+  it('asks again after a read that failed at the pace of a refused one, not at every look', async () => {
+    bridge.readWorkStatus.mockRejectedValue(new Error('atlas-defect'));
+    const { result } = renderHook(() => useWorkStatus('/repo'));
+    await flush();
+    expect(result.current.failure).toBe('failed');
+    await act(() => vi.advanceTimersByTimeAsync(4900));
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(4100));
+    expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     visibility = 'visible';

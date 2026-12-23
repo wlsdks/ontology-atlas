@@ -8,7 +8,8 @@ import { projectFlickLanding, sampleReleaseVelocity } from "@/shared/lib/map-can
 import { EGO_NEIGHBOR_CHIP_ID, parseClusterMoreChipId } from "../../model/visibility/focus-state";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom } from "../../model/visibility/tier-visibility";
 import { hitTestEdges } from "./topology-edge-hit";
-import { clampOrbitReleaseVelocity, domeFacingYaws, projectOrbitLanding, snapOrbitLanding, ORBIT_PITCH_PER_PX, ORBIT_YAW_PER_PX } from "../../model/dome-view/camera/orbit";
+import { aimOrbitLanding, clampOrbitReleaseVelocity, ORBIT_PITCH_PER_PX, ORBIT_YAW_PER_PX } from "../../model/dome-view/camera/orbit";
+import { neuralGraphOf } from "../../model/dome-view/neural/neural-graph";
 import { INITIAL_POINTER_MACHINE_STATE, resolveClickAction, transitionPointerState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import { computeUnfocusedPanBounds } from "../camera/target/pan-leash";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
@@ -113,11 +114,8 @@ export function createPointerReleaseHandlers(
             if (release.isFlick) {
               dome.yawVel = clampOrbitReleaseVelocity(release.vx * ORBIT_YAW_PER_PX * dragSpeed);
               dome.pitchVel = clampOrbitReleaseVelocity(release.vy * ORBIT_PITCH_PER_PX * dragSpeed);
-              const landing = projectOrbitLanding(dome.yaw, dome.yawVel);
-              dome.yawSnap = snapOrbitLanding(landing, domeFacingYaws(dome.model));
-            }
-            else {
-              dome.yawSnap = null;
+              const world = worldRef.current;
+              if (world) dome.yawSnap = aimOrbitLanding(dome.model, neuralGraphOf(world.edges).domainIds, dome.yaw, dome.yawVel);
             }
           }
           return;

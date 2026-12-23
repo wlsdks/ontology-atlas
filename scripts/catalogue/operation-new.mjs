@@ -170,7 +170,7 @@ function firstOfComposition(root, at) {
 /** The app's line for a crate of its own. */
 const dependencyLine = (id) => `${id} = { path = "crates/${id}" }`;
 const withDependency = (id) => (text) => afterLast(text, /^[\w-]+ = \{ path = "crates\/[^}]*\}$/gm, [dependencyLine(id)]);
-const NEEDS = ['act-door', 'atlas-contract', 'serde'];
+const NEEDS = ['act-door', 'atlas-contract'];
 
 const firstOfCrate = (belongsTo) => (root, at) => {
   const first = firstOfAny(root, at, registeredByCrate(at));
@@ -369,7 +369,7 @@ export function nextSteps(made, ask) {
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
   return [
-    `${operation.path}: the fields it takes, what it answers${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''} and its body.${ask.kind === 'fetch' ? ' `subject` names what may hang alone, as one repository can: without one, delete it with its field.' : ''} A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
+    `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without,' : ''}, and its body.${ask.kind === 'fetch' ? ' A read of one repository takes it as `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum that implements \`FailureCode\`, with a sentence in each messages/<locale>/failures.json.`,
     `${tests.path}: two stubs that fail until you write them.`,
     ...(ask.kind === 'query' ? [`${MAIN_THREAD}: name \`${pascal(ask.name)}\` under QUERIES with why it never waits; if it can wait, it is a fetch.`] : []),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),

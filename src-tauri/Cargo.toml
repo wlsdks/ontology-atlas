@@ -54,6 +54,8 @@ members = [
   "crates/atlas-contract",
   "crates/act-door",
   "crates/actor-kit",
+  "crates/wire-shape",
+  "crates/iso-time",
   "crates/machine-calls",
   "crates/machine-facts",
   "crates/test-git-settings",

@@ -4,7 +4,7 @@ import { lateAfter } from '@/tests/helpers/late-read';
 import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
 const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
-vi.mock('@/shared/lib/work-status/tauri-work-status', () => native);
+vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -36,7 +36,7 @@ describe('useAgentSessions', () => {
 
     native.readAgentSessions.mockRejectedValueOnce(new Error('runtime gone'));
     await settle(SESSIONS_ASK_MS);
-    expect(result.current).toMatchObject({ status: 'failed', rows: WAITING.rows });
+    expect(result.current).toMatchObject({ status: 'atlasFailed', rows: WAITING.rows });
 
     await settle(SESSIONS_ASK_MS);
     expect(result.current.status).toBe('read');
@@ -47,12 +47,52 @@ describe('useAgentSessions', () => {
     native.setAgentSessionsRead.mockRejectedValueOnce(new Error('ipc closed'));
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
-    expect(result.current.status).toBe('failed');
+    expect(result.current.status).toBe('atlasFailed');
     expect(native.readAgentSessions).not.toHaveBeenCalled();
     await settle(SESSIONS_ASK_MS);
     expect(result.current.status).toBe('read');
     await settle(SESSIONS_ASK_MS);
     expect(native.setAgentSessionsRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for no list until Rust has heard that names are off, and sends that again before each ask', async () => {
+    const { result, rerender } = renderHook(({ names }) => useAgentSessions('/repo', true, names), { initialProps: { names: true } });
+    await settle(0);
+    native.readAgentSessions.mockClear();
+    native.setSessionNamesRead.mockClear();
+    native.setSessionNamesRead.mockRejectedValueOnce(new Error('ipc closed')).mockRejectedValueOnce(new Error('ipc closed'));
+    rerender({ names: false });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [false]]);
+    expect(native.readAgentSessions, 'Rust would read the names the page shows as off').not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ status: 'atlasFailed', rows: WAITING.rows });
+
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead).toHaveBeenCalledTimes(3);
+    expect(native.readAgentSessions).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('read');
+    await settle(SESSIONS_ASK_MS * 3);
+    expect(native.setSessionNamesRead).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends the newest choice of names when an older one was lost', async () => {
+    native.setSessionNamesRead.mockRejectedValueOnce(new Error('ipc closed'));
+    const { rerender } = renderHook(({ names }) => useAgentSessions('/repo', false, names), { initialProps: { names: false } });
+    await settle(0);
+    rerender({ names: true });
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it('never sends a lost choice of names again once its screen has gone, as another may have sent its own', async () => {
+    let lose = (_: Error) => {};
+    native.setSessionNamesRead.mockReturnValueOnce(new Promise((_, reject) => { lose = reject; }));
+    const { unmount } = renderHook(() => useAgentSessions('/repo', true, true));
+    await settle(0);
+    unmount();
+    lose(new Error('ipc closed'));
+    await settle(SESSIONS_ASK_MS);
+    expect(native.setSessionNamesRead.mock.calls).toEqual([[true]]);
   });
 
   it('asks nothing while the read is off, however long the screen stays open', async () => {

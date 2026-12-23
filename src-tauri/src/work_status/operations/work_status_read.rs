@@ -1,8 +1,8 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading};
-use serde::{Deserialize, Serialize};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Reading, Subject, wire};
+use serde::Serialize;
 
 use crate::work_status::asked_repository::AskedRepository;
 use crate::work_status::running::Running;
@@ -12,9 +12,7 @@ use crate::work_status::{agent_processes, load, pids_of};
 
 pub(crate) struct WorkStatusRead;
 
-#[derive(Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(optional_fields = nullable))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(input)]
 pub(crate) struct WorkStatusReadInput {
     pub(crate) repository_path: AskedRepository,
 }
@@ -79,8 +77,8 @@ impl Fetch for WorkStatusRead {
     type Output = WorkStatusSnapshot;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusReadInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusReadInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 

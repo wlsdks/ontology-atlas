@@ -5,7 +5,7 @@
  * a change there can make what must not compile compile. Every other library says `doctest = false`.
  */
 export const DOC_TESTED = Object.freeze({
-  'atlas-contract': ['act-door'],
+  'atlas-contract': ['act-door', 'iso-time', 'wire-shape'],
   'machine-calls': [],
 });
 

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { PROMPT_SOURCE_FILES } from '../benchmark/construction-prompts.mjs';
 import { RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand, rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { rules as SECURITY_RULES } from '../check-rules/security.mjs';
+import { suiteImportingAScript } from '../import-graph/suite-importing-a-script.mjs';
 
 import {
   CHECK_RULES_DIRECTORY,
@@ -611,8 +612,8 @@ describe('focused check suggestions', () => {
     assert.deepEqual(crateTests(['src-tauri/crates/ontology-graph/src/graph_recompiler.rs']), [
       'pnpm rust:test -p ontology-graph',
     ]);
-    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/answer-format/Cargo.toml']), [
-      'pnpm rust:test -p answer-format -p vault-index',
+    assert.deepEqual(crateTests(['src-tauri/crates/vault-index/tests/index.rs', 'src-tauri/crates/confined-files/Cargo.toml']), [
+      'pnpm rust:test -p confined-files -p vault-index',
     ]);
     assert.deepEqual(crateTests(['src-tauri/src/git/briefing/tests.rs']), [
       'pnpm rust:test -p ontology-atlas',
@@ -636,7 +637,7 @@ describe('focused check suggestions', () => {
   it('runs the doc-tests of a crate that has them when it or what they are written against changes', () => {
     const docTests = (path) => commandNames(suggestFocusedChecks([path])).filter((command) => command.includes('cargo test --doc'));
     const command = 'RUSTC_BOOTSTRAP=1 cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests';
-    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs']) {
+    for (const path of ['src-tauri/crates/atlas-contract/src/wrong_additions.rs', 'src-tauri/crates/atlas-contract/Cargo.toml', 'src-tauri/crates/act-door/src/caller.rs', 'src-tauri/crates/wire-shape/src/lib.rs', 'src-tauri/crates/iso-time/src/lib.rs']) {
       assert.deepEqual(docTests(path), [command], path);
     }
     assert.ok(isRustCrateTestCommand(command), 'the planner keeps it out of the lanes without a Rust toolchain');
@@ -931,14 +932,15 @@ describe('focused check suggestions', () => {
     assert.equal(result.commands.filter((item) => item.importGraph).length, 1);
 
     // Code outside src joins the Vitest rows when a suite reaches it.
-    const script = suggestFocusedChecks(['scripts/lib/records/record-ledgers.mjs']).commands.filter((item) => item.importGraph);
-    assert.match(script[0].command, /^pnpm exec vitest related .* scripts\/lib\/records\/record-ledgers\.mjs /);
-    assert.equal(script.length, 1);
+    const example = suiteImportingAScript();
+    const related = suggestFocusedChecks([example.script]).commands.filter((item) => item.importGraph);
+    assert.equal(related.length, 1);
+    assert.match(related[0].command, /^pnpm exec vitest related /);
+    assert.ok(related[0].command.split(' ').includes(example.script));
 
     // A deleted file is gone from Vitest's graph; the suites still importing it run by name.
-    const deleted = suggestFocusedChecks([], { deletedPaths: ['scripts/lib/records/record-ledgers.mjs'] }).commands;
-    const stale = 'src/views/gateway-doc/lib/vault-doc.test.ts';
-    assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(stale)));
+    const deleted = suggestFocusedChecks([], { deletedPaths: [example.script] }).commands;
+    assert.ok(deleted.some((item) => item.importGraph && item.command.split(' ').includes(example.suite)));
   });
 
   it('suggests lint, related suites and typecheck for app/source TypeScript files without sibling tests', () => {

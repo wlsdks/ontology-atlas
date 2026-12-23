@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { CancelDelay } from '@/shared/lib/scheduling/delays';
-import { COMMAND_AGAIN_MS, readUntilInTime } from '@/shared/lib/work-status/late-read';
+import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { readCommandLine } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { ForYouAskRow } from './for-you-row';
@@ -29,11 +29,10 @@ export function useWholeCommands(rows: readonly ForYouAskRow[]): ReadonlyMap<str
       asked.current.set(command, readUntilInTime({
         read: () => readCommandLine(command),
         answered: (read) => settle(read?.whole === true),
-        failed: (error) => {
-          reportWebviewError('unhandledrejection', error);
+        failed: ({ code }) => {
+          reportWebviewError('unhandledrejection', code);
           settle(false);
         },
-        pauseMs: COMMAND_AGAIN_MS,
       }));
     }
   }, [commands, whole]);

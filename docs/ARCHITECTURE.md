@@ -324,7 +324,8 @@ which says it is not whole, and is read again after a pause. What Git refuses is
 unknown too, and nothing is asked again for it. The page keeps what it showed
 through a late read, says that it is old, and asks again after a pause
 (`src/shared/lib/work-status/late-read.ts`). A panic in either fails that one call. The page receives the
-value alone, or the failure's code as the rejection, as a command sends them.
+value alone, or `{ code, class, retry }` as the rejection. `retry` says whether the same call can help
+later and is computed from the class in one place, `act-door/src/failure.rs`.
 The handler builds the catalogue on the first call, the first moment it holds
 the app. The root (`register_operations` in `lib.rs`) names each family, so the
 transport names none. The catalogue holds the twelve reads of Running
@@ -338,13 +339,19 @@ fetch took (design:
 `docs/architecture/acts.md`, section 2).
 
 The page asks the catalogue through one function,
-`src/shared/lib/atlas-client/call.ts`. Its names, inputs and answers are typed by
+`src/shared/lib/atlas-client/call.ts`, which never rejects: it answers `ok` with the value or `failed`
+with the failure. A failure's `retry` says whether to ask again, and `late-read.ts` acts on it for a
+read asked once; for a loop, which keeps its own pace, it only names the state (answered, late or failed). Its names, inputs and answers are typed by
 files written from the Rust operations into `src/shared/contract/` and
 committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
-from `atlas-contract`, whose `page_types` walks each operation's types in test
+and `failure.ts` from `atlas-contract`, whose `page_types` walks each operation's types in test
 builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
 list and the catalogue name different operations, so a renamed Rust field fails
 there and then in the page's typecheck. No line of either file is written by hand.
+A type that crosses is written with `#[wire(input)]` or `#[wire(output)]`
+(`wire-shape`), which writes its serde and TypeScript spelling and does not
+compile for a shape the page could misread; the types of Running that crossed
+before it stand on a list that only shrinks.
 
 `src-tauri/crates/confined-files/tests/family_boundary.rs` reads kinds, domains
 and edges from `cargo metadata`, fails for a crate with no kind or domain and
@@ -364,10 +371,12 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
 | `confined-files` | foundation | vault | `src-tauri/crates/confined-files` |
 | `hardened-git` | foundation | repository | `src-tauri/crates/hardened-git` |
+| `iso-time` | foundation | shared | `src-tauri/crates/iso-time` |
 | `machine-calls` | foundation | machine | `src-tauri/crates/machine-calls` |
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |

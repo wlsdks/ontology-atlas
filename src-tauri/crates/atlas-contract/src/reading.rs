@@ -1,8 +1,7 @@
-use serde::Serialize;
+use crate::wire;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(rename_all = "kebab-case")]
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Why {
     /// This system has nothing to read it from.
     NoSource,
@@ -17,9 +16,8 @@ pub enum Why {
 }
 
 /// Whether a fact could be read, or why Atlas cannot tell it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "typescript", derive(ts_rs::TS))]
-#[serde(tag = "kind", rename_all = "kebab-case")]
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reading {
     Known,
     Unknown { why: Why },

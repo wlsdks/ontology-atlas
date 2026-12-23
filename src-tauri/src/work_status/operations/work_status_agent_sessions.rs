@@ -1,7 +1,7 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation};
+use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject};
 use serde::Deserialize;
 
 use crate::work_status::agent_processes::of_now;
@@ -37,8 +37,8 @@ impl Fetch for WorkStatusAgentSessions {
     type Output = Option<SessionsRead>;
     type Failure = Infallible;
 
-    fn subject(input: &WorkStatusAgentSessionsInput) -> Option<&str> {
-        Some(input.repository_path.as_asked())
+    fn subject(input: &WorkStatusAgentSessionsInput) -> Option<Subject> {
+        Some(input.repository_path.subject())
     }
 }
 

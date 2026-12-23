@@ -4,7 +4,7 @@ import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { LATE, inTime, type Late } from '@/shared/lib/work-status/late-read';
+import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
@@ -97,8 +97,8 @@ export function useWorktreeLoad(
     let cancelled = false;
     /** Starting or sampling: two samples never run together. */
     let busy = false;
-    /** Rust last heard "on" from this screen; hiding tells it "off". */
-    let toldOn = false;
+    /** Rust refuses a sample while it holds "off", which hiding tells it. */
+    const load = createSwitchedRead(() => setLoadRead(true), LOAD_SAMPLE_MS);
     /** Whether a sample is shown, which a late one leaves as it is. */
     let isSampled = false;
     let sentPids: readonly number[] = NO_PIDS;
@@ -109,31 +109,21 @@ export function useWorktreeLoad(
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      let answer: Awaited<ReturnType<typeof readLoad>> | Late;
-      try {
-        if (!toldOn) {
-          // Rust refuses a sample while it holds "off", so it hears "on" first.
-          toldOn = true;
-          await setLoadRead(true);
-          if (!visible() || cancelled) return;
-        }
+      const reply = await load.ask(async () => {
+        if (!visible() || cancelled) return 'unwanted';
         const { pids, stepStartsMs: starts } = asked.current;
         sentPids = pids;
-        answer = await inTime(readLoad(root, pids, starts));
-      } catch {
-        // Telling Rust "on" or the sample failed: this sample failed, and the next tells "on" again.
-        toldOn = false;
-        answer = FAILED_SAMPLE;
-      }
-      if (cancelled || !visible()) return;
-      if (answer === LATE && isSampled) {
+        return readLoad(root, pids, starts);
+      });
+      if (cancelled || !visible() || reply.kind === 'unwanted') return;
+      if (reply.kind === 'late' && isSampled) {
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
-      if (answer === LATE) answer = FAILED_SAMPLE;
+      const answer = reply.kind === 'ok' ? reply.value : FAILED_SAMPLE;
+      // The sample failed, or Rust holds load off or runs another one: the next ask tells it "on" again.
+      if (reply.kind === 'failed' || answer === null) load.tellAgain();
       if (answer === null) {
-        // Rust holds load off or runs another sample: ask again after telling it "on".
-        toldOn = false;
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
@@ -173,7 +163,7 @@ export function useWorktreeLoad(
       if (!visible()) {
         timer?.();
         timer = undefined;
-        toldOn = false;
+        load.tellAgain();
         void setLoadRead(false);
         recordHistory(root, history => closedAt(history, Date.now()));
         forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);
