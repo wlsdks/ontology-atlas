@@ -248,5 +248,20 @@ allowance away at once.
 - **Make the write promise readable on the decision screen (2026-07-28; reworded 2026-11-29)** — The sentence on how edits apply (at once with undo, or each on a card with Ask before every write on) appears on **both** the screen deciding whether to entrust the API key and the consent sheet.
 - **"Unconfirmed words" warning only applies to the final answer of that turn (2026-07-28)** — Intermediate speech by the model before calling tools ("I'll read first") is not a claim about vault content. Thus, the highest-level warning repeated three times per turn was reduced to once.
 - **Way back when failing (2026-07-28; the shared error card with Ask again since 2026-12-15)** — Failure notifications are drawn with the same weight as the body (previously the least noticeable line on screen). A button is also attached that puts the just-sent message back into the input box — it only puts it there; it does not send it.
+- **Try again keeps the conversation (2026-12-23).** After a failed answer, or an agent that died in the
+  middle of one, **Try again** starts the agent on the same session with the transcript standing; it sends
+  nothing. A question the agent had not begun returns to an empty box; a request Atlas wrote (a map run, a
+  fix, an investigation) never does. When the agent refuses to reopen the session, one line says so and the
+  rows stay. When nothing had opened yet, the start is the first start again. The same trouble after a retry
+  names New chat, except a usage limit. A door pressed on a failed chat asks its request in that same chat.
+- **An agent that exits with nothing under way asks nothing (2026-12-23).** The chat stays as it was and the
+  box stays open. The next message, next step or door request starts the same session, waits in sight and is
+  sent once; if that start fails, the error card appears and a typed message returns to the box. Nothing else
+  starts the agent, so one that keeps exiting is not started in a loop. An exit in the middle of an answer or
+  while a permission card waits draws the error card.
+- **A Claude sign-in that ended (2026-12-23).** Only on that error the card asks whose sign-in it is. For one
+  made in Atlas, or none, **Sign in to Claude** comes first, and Try again follows by itself once the browser
+  sign-in worked; for the terminal's, or until the app knows, **Try again** comes first. Both are always
+  there, and they change places only while neither the pointer nor the focus is on the card.
 
 - Direct model responses with invalid JSON roots or malformed message/tool blocks end the turn as failed with an `invalid-provider-response` structure diagnostic. The diagnostic contains no response-body excerpt, no tool call from that malformed response executes, and the existing retry flow remains available. Local compatible endpoints share the same boundary; ACP uses its separate protocol.

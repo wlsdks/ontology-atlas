@@ -87,12 +87,15 @@ export function useAgentDoctor(
       setBusy(busyKey);
       setFailed(null);
       try {
-        setChecks(await change());
+        const after = await change();
+        setChecks(after);
         onChanged?.();
+        return after;
       } catch {
         setFailed('check');
         // It may have changed something before it stopped.
         onChanged?.();
+        return null;
       } finally {
         setBusy(null);
       }
@@ -117,6 +120,16 @@ export function useAgentDoctor(
     }
   }, [runtimeId, onChanged]);
   const waitsForKeychain = useKeychainWait(busy === 'reset' && runtimeId === 'claude-acp');
+
+  const signIn = useCallback(async () => {
+    const login = (await fix('login'))?.find((check) => check.id === 'login');
+    return login !== undefined && login.state !== 'problem';
+  }, [fix]);
+
+  const forget = useCallback(() => {
+    setChecks(null);
+    setFailed(null);
+  }, []);
 
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */
   const [installPlan, setInstallPlan] = useState<string | null>(null);
@@ -514,9 +527,12 @@ export function useAgentDoctor(
     result,
     scan: run,
     scanning: busy === 'scan',
-    /** The `login` fix without a scan first: the row already knows the folder is signed out. */
-    signIn: () => fix('login'),
+    /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers whether it worked. */
+    signIn,
+    /** Drops the last check, once what it found may no longer hold. */
+    forget,
     signingIn: busy === 'login',
+    reconnecting: busy === 'reset',
   };
 }
 

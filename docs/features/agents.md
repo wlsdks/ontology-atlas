@@ -146,7 +146,7 @@ conversation.
 
 While the agent starts, the conversation's centre says what happens next.
 A first-run download is its own stage: the title says the agent is being
-downloaded and that this happens once, a bar sweeps without a percentage
+downloaded and that this happens once for each new version, a bar sweeps without a percentage
 (Rust reports only the megabytes on disk), the megabytes received sit under
 it, and one sentence says the panel may close while the app stays open. The
 app, not the panel, owns that download: Rust fetches the pinned adapter into

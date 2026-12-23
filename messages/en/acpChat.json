@@ -23,7 +23,7 @@
     "stopped": "Stopped"
   },
   "firstRun": {
-    "title": "Downloading the agent. This happens only once.",
+    "title": "Downloading the agent. This happens once for each new version.",
     "body": "It can take a few minutes. You can close this panel: the download keeps going while the app is open.",
     "progress": "{mb} MB downloaded so far",
     "waiting": "Starting the download",
@@ -330,8 +330,15 @@
     },
     "auth": {
       "title": "Saved sign-in has expired",
-      "hint": "You do not need a separate sign-in. This app uses the same one you use in your terminal. What is in the way is a keychain entry from an earlier app-only sign-in: it hides the shared one and has already expired. Press \"Try again\" below and the app clears that entry and falls back to your real sign-in. If that still fails, paste the one-line command under \"Details\" into a terminal.",
-      "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Codex keeps no keychain entry here, so the app cannot repair it for you. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
+      "titleClaude": "Claude could not confirm your sign-in",
+      "hint": "Press \"Try again\"; if it fails again, press \"Sign in to Claude\".",
+      "hintApp": "Press \"Sign in to Claude\" and finish in your browser.",
+      "hintTerminal": "\"Try again\" uses the sign-in your terminal has now; if it fails again, press \"Sign in to Claude\".",
+      "kept": "This chat is kept.",
+      "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
+      "signIn": "Sign in to Claude",
+      "signInFailed": "The sign-in did not finish. You can press it again.",
+      "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
       "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below."
     },
     "install": {
@@ -357,11 +364,17 @@
     },
     "retry": "Try again",
     "details": "Details",
-    "diagnosticsLabel": "Error output"
+    "diagnosticsLabel": "Error output",
+    "exited": {
+      "title": "The agent stopped in the middle of answering",
+      "hint": "Press \"Try again\" to go on in this chat.",
+      "kept": "What it had done so far is kept."
+    },
+    "again": "If it keeps failing, press \"New chat\" below.",
+    "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it."
   },
   "notice": {
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
-    "diedMidTurn": "The agent stopped in the middle of answering. What you see is everything that arrived. Start a new chat above and ask again.",
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
     "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/features/agent-attention';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles, useOrganizationFolder } from '@/entities/vault-session';
@@ -84,7 +84,8 @@ import {
   turnClockPhaseOf,
   turnWorkPhaseOf,
 } from './chat-panel/turn/turn-state';
-import { troubleHintKeyOf } from './chat-panel/trouble-hint-key';
+import { useClaudeSignIn } from './chat-panel/use-claude-sign-in';
+import { useReturnedQuestion } from './chat-panel/composer/use-returned-question';
 import { useTurnClock, useTurnSilence } from './chat-panel/turn/use-turn-timing';
 import { useTurnEnd } from './chat-panel/turn/use-turn-end';
 
@@ -215,7 +216,8 @@ export function AcpChatPanelBody({
     runTurnStartRef,
   });
   const {
-    status,
+    status: sessionStatus,
+    resting,
     lastTurnUpdateAt,
     sessionId,
     agentPid,
@@ -225,6 +227,7 @@ export function AcpChatPanelBody({
     turnStopping,
     slashCommands,
     error,
+    failedAgain,
     diagnostics,
     download,
     pending,
@@ -242,6 +245,8 @@ export function AcpChatPanelBody({
     stopTurn: stopSessionTurn,
     stop,
     switchSession,
+    reopen,
+    retry,
     restOn,
   } = useAcpSession({
     runtimeId,
@@ -263,6 +268,7 @@ export function AcpChatPanelBody({
     rememberChoices: true,
     fixId,
   });
+  const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
 
   const [connectStopped, setConnectStopped] = useState(false);
@@ -300,7 +306,7 @@ export function AcpChatPanelBody({
   const trouble = error ? readAcpTrouble(error, diagnostics) : null;
   const canChooseAnotherTool = runtimes.length > 1 && Boolean(onRuntimeChange);
   const authRepair = authRepairOf(runtimeId);
-  const troubleHintKey = troubleHintKeyOf(trouble, canChooseAnotherTool, authRepair.tool);
+  const failed = useMemo(() => (error ? failedRequest(events, error) : null), [error, events]);
   const doctor = useAgentDoctor(runtimeId);
   const showDoctor = Boolean(runtimeId);
 
@@ -341,6 +347,8 @@ export function AcpChatPanelBody({
     draftStore,
     onDraftPresenceChange,
   });
+
+  useReturnedQuestion({ failed, draft, setDraft, setSeatedDetail, markTyped });
 
   const {
     pendingHeld,
@@ -386,7 +394,7 @@ export function AcpChatPanelBody({
   const { heldRequest, setHeldRequest, sendHeldRequest, returnHeld, giveHeldUp } = useHeldRequest({
     runtimeId,
     vaultRoot,
-    status,
+    status: sessionStatus,
     connectStopped,
     setDraft,
     setSeatedDetail,
@@ -404,11 +412,13 @@ export function AcpChatPanelBody({
     runtimeId,
     vaultRoot,
     liveOpeningRequest,
-    status,
+    status: sessionStatus,
+    resting,
     pending,
     send,
     sendInvestigation,
-    switchSession,
+    reopen,
+    appWritten: fixId !== null,
     connectStoppedRef,
     markConnectStopped,
     setHistoryOpen,
@@ -421,6 +431,12 @@ export function AcpChatPanelBody({
     onOpeningTakesTurn: giveHeldUp,
   });
 
+  /** The request waits in sight while the agent that had exited starts again, and goes out when it is ready. */
+  const sendOnceBack = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'seatedDetail'>) => {
+    setHeldRequest({ ...request, runtimeId, vaultRoot });
+    void reopen();
+  }, [reopen, runtimeId, setHeldRequest, vaultRoot]);
+
   const chooseSuggestion = (suggestion: ChatSuggestion, allowAppAction: boolean) => {
     if (allowAppAction && onSuggestionAction?.(suggestion)) return;
     const request = t(`suggest.${suggestion.kind}.prompt`, suggestion.params);
@@ -428,6 +444,10 @@ export function AcpChatPanelBody({
     if (!isSendableSuggestion(suggestion)) {
       setDraft(request);
       inputRef.current?.focus();
+      return;
+    }
+    if (resting) {
+      sendOnceBack({ text: request, lead: request, seatedDetail: null });
       return;
     }
     if (status !== 'ready') return;
@@ -440,6 +460,18 @@ export function AcpChatPanelBody({
   };
   const startOverRef = useLatestRef(startOver);
   useSessionStart({ sessionEnabled, resumeFirst, connectStoppedRef, startOverRef, start, restOn });
+
+  const tryAgain = () => {
+    setHistoryOpen(false);
+    markConnectStopped(false);
+    doctor.forget();
+    void retry();
+  };
+  const claudeSignIn = useClaudeSignIn({
+    needed: trouble?.kind === 'auth' && authRepair.tool === 'claude',
+    doctor,
+    retry: tryAgain,
+  });
 
   useEscapeLayer({ open: historyOpen && !putAway, onEscape: () => setHistoryOpen(false) });
 
@@ -459,10 +491,14 @@ export function AcpChatPanelBody({
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest });
 
   const submit = useCallback(() => {
-    const plan = planSubmit({ draft, status, connecting, seatedDetail });
+    const plan = planSubmit({ draft, status: sessionStatus, connecting: connecting || resting, seatedDetail });
     if (!plan) return;
     setDraft('');
     setSeatedDetail(null);
+    if (resting) {
+      sendOnceBack({ text: plan.text, lead: plan.lead, seatedDetail });
+      return;
+    }
     if (plan.hold) {
       returnHeld();
       setHeldRequest({ text: plan.text, lead: plan.lead, seatedDetail, runtimeId, vaultRoot });
@@ -470,7 +506,7 @@ export function AcpChatPanelBody({
     }
     setNextStepsDismissed(false);
     sendAsPerson(plan.text);
-  }, [connecting, draft, returnHeld, runtimeId, seatedDetail, sendAsPerson, setHeldRequest, setNextStepsDismissed, setSeatedDetail, status, vaultRoot]);
+  }, [connecting, draft, resting, returnHeld, runtimeId, seatedDetail, sendAsPerson, sendOnceBack, sessionStatus, setHeldRequest, setNextStepsDismissed, setSeatedDetail, vaultRoot]);
 
   const busy = status === 'thinking';
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
@@ -594,7 +630,7 @@ export function AcpChatPanelBody({
     folderName: vaultRoot ? folderNameOf(vaultRoot) : '',
     agent: runtimeLabel,
     session: {
-      status,
+      status: sessionStatus,
       waitingForAnswer: pending !== null,
       lastTurnUpdateAt,
       work: mappingWork,
@@ -850,13 +886,16 @@ export function AcpChatPanelBody({
           error={error}
           diagnostics={diagnostics}
           trouble={trouble}
-          troubleHintKey={troubleHintKey}
-          authRepairCommand={authRepair.command}
+          runtimeId={runtimeId}
+          authRepair={authRepair}
+          canChooseAnotherTool={canChooseAnotherTool}
+          failedAgain={failedAgain}
+          begun={failed?.begun === true}
+          claudeSignIn={claudeSignIn}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
-            setHistoryOpen(false);
-            markConnectStopped(false);
-            void switchSession(null);
+            tryAgain();
+            requestComposerFocus();
           }}
           showDoctor={showDoctor}
           doctor={doctor}

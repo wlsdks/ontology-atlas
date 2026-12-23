@@ -1,5 +1,6 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
+import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +103,28 @@ describe('agent doctor screen', () => {
     expect(card).toContain('https://nodejs.org/dist/');
     expect(card).toContain('89c682593d76');
     expect(screen.getByTestId('agent-doctor-install-node')).toBeVisible();
+  });
+});
+
+describe('signing in without a scan', () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>
+  );
+  const pressed = async () => {
+    const { result } = renderHook(() => useAgentDoctor('claude-acp'), { wrapper });
+    let worked: boolean | undefined;
+    await act(async () => { worked = await result.current.signIn(); });
+    return worked;
+  };
+
+  it('answers whether the folder is signed in now', async () => {
+    repairAgentCheck.mockResolvedValueOnce([ok('login')]);
+    expect(await pressed()).toBe(true);
+    repairAgentCheck.mockResolvedValueOnce([{ ...ok('login'), state: 'problem' }]);
+    expect(await pressed()).toBe(false);
+    repairAgentCheck.mockRejectedValueOnce('repair-failed:sign-in');
+    expect(await pressed()).toBe(false);
+    expect(repairAgentCheck).toHaveBeenCalledWith('claude-acp', 'login');
   });
 });
 
