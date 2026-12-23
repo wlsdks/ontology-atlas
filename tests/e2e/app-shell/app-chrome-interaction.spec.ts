@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
-import { waitForMapSettled, waitForMapStill } from '../settle';
+import { waitForMapSettled, waitForMapStill, waitFrames } from '../settle';
 
 test.describe('the vault switcher', () => {
   test.use({ viewport: { width: 1512, height: 949 } });
@@ -335,9 +335,9 @@ test.describe('settings', () => {
     });
     await page.waitForURL('**/ko/**');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-    await expect(sheet).toBeHidden();
-    // The note that reopened the sheet was read on the first frames of the new language.
-    await page.waitForTimeout(600);
+    // The switch leaves a note to reopen the sheet; once it is gone, nothing can reopen it later.
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ontology-atlas:settings-locale-focus'))).toBeNull();
+    await waitFrames(page, 2);
     await expect(sheet).toBeHidden();
     await expect(page.locator('[data-testid="app-settings-trigger"]:visible')).toHaveAttribute('aria-expanded', 'false');
   });
