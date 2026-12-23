@@ -763,3 +763,5 @@ None.
   is the worse harm; *a secret name never goes there* speaks of a changed text Atlas would copy. Slice 5.
 - 2026-12-23, ruled by the lead: a press on the agent line opens Monitor itself, not one session there, since only a session's state and worktree reach Git.
   Its words are shorter, so the branch name keeps more of its own, and with several sessions they say how many wait.
+- 2026-12-23, as built: the words of every state were read once in the built page and changed in four languages; `messages/*/atlasGit.json` is their
+  source, not the table above. A stopped merge says how to settle a text, what goes into which branch and what is left. Discard does not wait in a bisect.

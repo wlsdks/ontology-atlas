@@ -181,7 +181,7 @@ test("a file fixed in an editor is read again by itself, and only Git's fresh an
 test.describe("Finish that makes no commit says why beside the press, and the merge stands", () => {
   const cases: [string, NonNullable<MergeAnswers["finishes"]>, string[]][] = [
     ["a hook refuses", { answer: commitAnswer("refused by a hook", { output: ["the subject is too long"] }) }, ["the subject is too long"]],
-    ["a file still holds its marks", { answer: { state: "notReady", paths: [PAGE] } }, ["Resolve 1 more file to finish: orders.md"]],
+    ["a file still holds its marks", { answer: { state: "notReady", paths: [PAGE] } }, ["Not finished. Still unresolved: orders.md"]],
     ["a file changed since", { answer: { state: "changed", paths: [PAGE] } }, ["orders.md"]],
     ["the repository names a filter", { error: `git-repository-filter: ${PICTURE}` }, [PICTURE, "terminal"]],
   ];
@@ -201,14 +201,14 @@ test.describe("Finish that makes no commit says why beside the press, and the me
       const held = window as unknown as { __disagreed: boolean };
       held.__disagreed = false;
       new MutationObserver(() => {
-        const says = document.querySelector('[data-testid="git-stopped"]')?.textContent?.includes("to finish: orders.md");
+        const says = document.querySelector('[data-testid="git-stopped"]')?.textContent?.includes("unresolved: orders.md");
         const isSettled = document.querySelector(`[data-testid="git-conflict-row"][data-path="${path}"]`)?.hasAttribute("data-settled");
         if (says && isSettled) held.__disagreed = true;
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     }, PAGE);
     await mergeNow(page, { stopped: stoppedAt("some settled") });
     await finish(page).click();
-    await expect(place(page).getByRole("alert").first()).toContainText("Resolve 2 more files to finish: orders.md, both.ts");
+    await expect(place(page).getByRole("alert").first()).toContainText("Not finished. Still unresolved: orders.md, both.ts");
     await expect(conflictRow(page, PAGE)).not.toHaveAttribute("data-settled");
     expect(await page.evaluate(() => (window as unknown as { __disagreed: boolean }).__disagreed)).toBe(false);
   });
@@ -216,7 +216,7 @@ test.describe("Finish that makes no commit says why beside the press, and the me
   test("a file that no list here holds is named all the same", async ({ page }) => {
     await openStopped(page, { stopped: stoppedAt("all settled"), finishes: { answer: { state: "notReady", paths: ["docs/unlisted.md"] } } });
     await finish(page).click();
-    await expect(place(page).getByRole("alert").first()).toContainText("Resolve 1 more file to finish: unlisted.md");
+    await expect(place(page).getByRole("alert").first()).toContainText("Not finished. Still unresolved: unlisted.md");
   });
 
   test("the merge ended elsewhere, and the screen shows that without a failure", async ({ page }) => {
@@ -240,7 +240,7 @@ test.describe("Finish that makes no commit says why beside the press, and the me
 test("Abort names every file whose edits go, waits for a yes, and gives back what it could hold", async ({ page }) => {
   await openStopped(page, { stopped: stoppedAt("all settled"), asks: abortAsks("an edit on top of the merge"), aborts: abortComesTo("an edit on top of the merge") });
   await abort(page).click();
-  await expect(question(page)).toContainText("These changes cannot be recovered.Anything you resolved or edited in 5 conflicted files goes, and cannot be recovered.");
+  await expect(question(page)).toContainText("These changes cannot be recovered.Anything you resolved or edited in 5 conflicted files goes.");
   // Everything the question is not about steps back, and comes forward again with the answer.
   const beside = [page.getByTestId("git-conflicts"), page.getByRole("heading", { name: "6 files in conflict" }), page.getByTestId("git-commit-row").first(), page.getByTestId("git-lines")];
   for (const each of beside) expect(await opacityOf(each)).toBeCloseTo(0.4);
