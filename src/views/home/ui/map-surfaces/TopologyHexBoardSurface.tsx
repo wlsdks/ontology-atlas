@@ -47,6 +47,7 @@ export function TopologyHexBoardSurface({
 }) {
   const t = useTranslations("topology.hexBoard");
   const tr = useTranslations("mapRelief");
+  const tDial = useTranslations("mapDial");
   const relief = useHexRelief();
   const evidence = useMapEvidenceStates({ nodes: insightNodes, enabled: true });
   const measured = evidence.availability === "measured";
@@ -120,7 +121,7 @@ export function TopologyHexBoardSurface({
         {tally.changed > 0 || toReview > 0 ? (
           <span data-testid="hex-board-legend-changed" className={key}>
             <TrustSwatch fill="var(--map-hex-face-changed)" stroke="var(--color-status-warning)" strokeWidth={1.6} />
-            {toReview > tally.changed ? t("legendChangedPart", { count: tally.changed, total: toReview }) : t("legendChanged", { count: tally.changed })}
+            {review === null ? tDial("keyStale") : toReview > tally.changed ? t("legendChangedPart", { count: tally.changed, total: toReview }) : t("legendChanged", { count: tally.changed })}
           </span>
         ) : null}
         {checkFirst ? (

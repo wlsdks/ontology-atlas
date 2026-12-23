@@ -150,7 +150,7 @@ export function drawBoard(
       const facts = state.plateFacts.get(d.id);
       const n = counts?.region.get(d.id);
       const height: PlatePart[] = n == null ? [] : [{ mark: "height", text: String(n), keep: true }];
-      const parts = facts ? [...height, { text: facts.capabilities }, ...(facts.toReview ? [{ mark: "review" as const, text: facts.toReview }] : [])] : height;
+      const parts = facts ? [...height, facts.toReview ? { mark: "review" as const, text: `${facts.toReview}/${facts.capabilities}` } : { text: facts.capabilities }] : height;
       drawPlate(
         ctx,
         T,

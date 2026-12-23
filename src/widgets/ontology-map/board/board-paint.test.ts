@@ -269,8 +269,9 @@ describe("drawBoard at pitch 0", () => {
     const facts = new Map(layout.regions.map((r) => [r.domainId, { capabilities: "4", toReview: "2" }]));
     const { calls } = paint({ band: "regions", R: 20, plateFacts: facts });
     const inkOf = (text: string) => new Set(calls.filter((c) => c.op === "fillText" && c.args[0] === text).map((c) => c.fillStyle));
-    expect(inkOf("4")).toEqual(new Set([T.ink]));
-    expect(inkOf("2")).toEqual(new Set([T.staleInk]));
+    expect(inkOf("2/4"), "to review, of its capabilities: Flat counts every concept there").toEqual(new Set([T.staleInk]));
+    const calm = paint({ band: "regions", R: 20, plateFacts: new Map(layout.regions.map((r) => [r.domainId, { capabilities: "4", toReview: null }])) });
+    expect(new Set(calm.calls.filter((c) => c.op === "fillText" && c.args[0] === "4").map((c) => c.fillStyle))).toEqual(new Set([T.ink]));
     expect(inkOf("Atlas"), "the project's name").toEqual(inkOf("Domain a"));
     const names = paint().calls.filter((c) => c.op === "fillText" && (c.args[0] === "Atlas" || c.args[0] === "Domain a"));
     expect(new Set(names.map((c) => c.fillStyle)), "on their tiles too").toEqual(new Set([T.inkHi]));

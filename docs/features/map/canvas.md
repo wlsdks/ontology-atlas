@@ -282,7 +282,9 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   moved file, and recedes the rest; arrow keys move the selection to the
   neighbouring tile, crossing to the next region when there is none. The wheel scales
   the tiles (8–96 px): names appear once every name fits its face, before that a choice names every tile it lights whose name fits, title
-  names from 28 px, and below that each region is one nameplate; "Domain names
+  names from 28 px, and below that each region is one nameplate, with its count of capabilities
+  or, when some are to review, that many of them ("3/7"), since the board has no tile for an element
+  or a document Flat's captions also count; "Domain names
   only" holds that band. The address carries `?view=hex`.
   A pick that leaves or enters the Hex board carries each concept
   from where the old view drew it to where the new one draws it on the canvas
@@ -340,7 +342,7 @@ The Flat overview is the dial: [`flat-dial.md`](flat-dial.md).
   inferred layout, not a new domain or an accepted relation. A concept is a filled
   cell in the strong ink, a capability larger and with a dark nucleus, both growing
   with the square root of their dependency count; the domain is the ringed heart of
-  its cluster and the project the same neutral ink, named beside it at rest. In the app the cell of a concept to review is
+  its cluster and the project the same neutral ink, named at rest on a side of it no cell covers. In the app the cell of a concept to review is
   amber, by the rule the MCP server uses (one Git walk); a folder without Git history
   has nothing amber and the legend's quiet line says why. Kind is not drawn
   by colour, and containment is not drawn as a line: only declared `depends_on`

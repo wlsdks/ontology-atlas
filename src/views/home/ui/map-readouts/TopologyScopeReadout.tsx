@@ -7,7 +7,7 @@ import { useHeldFlag } from "../../model/map-readouts/use-held-flag";
 import { FLAT_LINE_BITS, type DependencyCensus } from "@/widgets/ontology-map";
 import type { MapEvidence } from "@/features/vault-ontology";
 import { useDrawnDomainLines, usePublishDrawnDomainLines } from "./drawn-domain-lines";
-import { markedCounts } from "./marked-evidence";
+import { drawsAmber, markedCounts } from "./marked-evidence";
 import { useToReviewCounts } from "./use-to-review-counts";
 
 const NONE_DUE: ReadonlySet<string> = new Set();
@@ -176,7 +176,7 @@ export function TopologyFlatKey({ evidence, nodes, concepts, selected, lineKinds
       {lines.map(([shape, labelKey]) => (
         <span key={shape} data-legend-key data-key-shape={shape} className={key}><KeySample shape={shape} />{t(labelKey)}</span>
       ))}
-      <StaleKeySlot reading={evidence.availability === "reading"} stale={whole > 0} label={t("keyStale")} />
+      <StaleKeySlot reading={evidence.availability === "reading"} stale={counts ? whole > 0 : drawsAmber(evidence, nodes, false)} label={t("keyStale")} />
       {/* What the walk's answer adds stands after the key it holds a place for, so no key moves. */}
       {whole > marked ? <span data-legend-key data-key-shape="unmarked" className={key}>{t("keyUnmarked", { count: whole - marked })}</span> : null}
       {uncompared ? <span data-legend-key data-key-shape="uncompared" className={key}><KeySample shape="uncompared" />{t("keyUncompared")}</span> : null}

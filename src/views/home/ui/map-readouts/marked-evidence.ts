@@ -35,3 +35,8 @@ export function markedCounts(
   }
   return { marked, uncompared };
 }
+
+/** Whether the map draws amber already, from the code comparison alone: a legend names it before the review queue says how many. O(nodes). */
+export function drawsAmber(evidence: MapEvidence, nodes: readonly { id: string; kind: string }[], drawsElements: boolean): boolean {
+  return nodes.some(({ id, kind }) => (drawsElements || kind !== "element") && evidence.states.get(id) === "stale");
+}

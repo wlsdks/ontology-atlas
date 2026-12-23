@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 
+import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { layOutFlatGraph } from "@/tests/helpers/flat-layout";
 import { mapModelOf } from "@/tests/helpers/map-model";
 import { LABELS, TOKENS } from "@/tests/helpers/map-motion/flat-frames";
@@ -17,8 +18,8 @@ const reachOf = (elements: number) =>
 
 /** A folder written one save at a time, each drawn before the next as a person watching sees it. */
 function writtenFolder(name: string) {
-  const nodes: { id: string; label: string; kind: string }[] = [{ id: "project:p", label: "Project", kind: "project" }];
-  const edges: { source: string; target: string; relationType: string }[] = [];
+  const nodes: MapConcept[] = [{ id: "project:p", label: "Project", kind: "project" }];
+  const edges: MapRelation[] = [];
   claimFlatGraphFolder(name);
   const save = (): { model: DialModel; layout: FittedLayout } => {
     const model = mapModelOf([...nodes], [...edges]);
@@ -35,7 +36,7 @@ function writtenFolder(name: string) {
     return { model, layout };
   };
   const add = (id: string, parent: string) => {
-    const kind = id.split(":")[0]!;
+    const kind = id.split(":")[0] as MapConcept["kind"];
     nodes.push({ id, label: id.slice(kind.length + 1), kind });
     edges.push({ source: parent, target: id, relationType: "contains" });
   };

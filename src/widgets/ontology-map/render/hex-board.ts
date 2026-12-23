@@ -83,7 +83,7 @@ export interface HexDrawState {
   /** Domain title lines (the counts line and the stale line) and the project's count line. */
   domainMeta: ReadonlyMap<string, { meta: string; stale: string | null }>;
   projectMeta: string | null;
-  /** What a region's nameplate says beside its name in the far band: its capabilities and, when some are, how many are to review. */
+  /** What a region's nameplate says beside its name in the far band: its capabilities or, when some are to review, how many of them. */
   plateFacts: ReadonlyMap<string, { capabilities: string; toReview: string | null }>;
   routes: readonly HexDrawRoute[];
   /** Arrival: ms since the board first drew, or null when it has fully arrived. */

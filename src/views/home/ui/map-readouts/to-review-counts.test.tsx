@@ -16,10 +16,10 @@ const evidence = {
   stalePaths: new Map(stale.map((id) => [id, {}])),
   movedPaths: new Map(),
 } as unknown as MapEvidence;
-const rows = vi.hoisted(() => ({ rows: [] as { slug: string; reason: string }[] }));
+const rows = vi.hoisted(() => ({ reading: false, rows: [] as { slug: string; reason: string }[] }));
 vi.mock("@/features/vault-ontology", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/vault-ontology")>()),
-  useReviewRows: () => ({ reading: false, rows: rows.rows }),
+  useReviewRows: () => ({ reading: rows.reading, rows: rows.rows }),
   useMapEvidenceStates: () => evidence,
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -44,6 +44,19 @@ describe("what the map calls to review", () => {
     expect(screen.getByTestId("topology-recheck-line")).toHaveTextContent("리뷰할 것 2");
     expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 2$/);
     expect(screen.getByTestId("topology-flat-key")).toHaveTextContent("리뷰할 것");
+  });
+
+  it("names the amber the map draws and gives no count until the review queue is read", () => {
+    rows.rows = [];
+    rows.reading = true;
+    const first = draw();
+    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것$/);
+    expect(screen.getByTestId("topology-neural-legend")).not.toHaveAttribute("data-evidence-stale");
+    expect(screen.getByTestId("topology-flat-key").querySelector('[data-legend-slot="stale"]')).toHaveAttribute("data-legend-key");
+    first.unmount();
+    rows.reading = false;
+    draw();
+    expect(screen.getByTestId("topology-neural-legend-stale")).toHaveTextContent(/^리뷰할 것 2$/);
   });
 
   it("names every kind of concept Flat draws, the largest rings included", () => {
