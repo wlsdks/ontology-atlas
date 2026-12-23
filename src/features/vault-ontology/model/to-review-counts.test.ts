@@ -15,6 +15,11 @@ const reviewRows: ReviewQueueRow[] = [
 describe("what is to review", () => {
   it("counts distinct concepts: one both raised and stale counts once in the total", () => {
     const stale = new Map([["capability:closure", {}], ["capability:checkout", {}]]);
-    expect(toReviewCounts(nodes, reviewRows, stale)).toEqual({ total: 3, changed: 1, raised: 1 });
+    expect(toReviewCounts(nodes, reviewRows, stale)).toEqual({
+      total: 3,
+      changed: 1,
+      raised: 1,
+      due: new Set(["capability:closure", "capability:checkout", "capability:refund"]),
+    });
   });
 });
