@@ -216,6 +216,16 @@ describe("useTopologyAuthoring — the body editor's refusal (D3)", () => {
     expect(saveDoc.mock.calls.map((call) => (call as unknown[])[2])).toEqual([{ expectedMtime: 1000, expectedText: RAW }]);
   });
 
+  it("rejects and says so when the text it was made from could not be read", async () => {
+    const saveDocBody = vi.fn(async () => {});
+    const { result, toast } = renderAuthoring({ saveDocBody });
+    expect(result.current.nodeBody).toBeNull();
+    await expect(result.current.saveNodeExplanation("My draft.")).rejects.toThrow("document-unread");
+    expect(saveDocBody).not.toHaveBeenCalled();
+    expect(toast.show).toHaveBeenCalledWith("explanationEdit.error", "error");
+    await waitFor(() => expect(result.current.nodeBody?.slug).toBe("capabilities/doctor"));
+  });
+
   it("keeps the generic sentence for a failure that is not a conflict", async () => {
     const saveDocBody = vi.fn(async () => {
       throw new Error("disk full");
