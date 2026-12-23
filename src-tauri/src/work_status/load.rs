@@ -331,7 +331,7 @@ pub(crate) fn sample(
     now: Instant,
     now_epoch_seconds: i64,
 ) -> Result<(LoadRead, Sample), ()> {
-    let listing = source.processes().ok_or(())?;
+    let listing = source.processes().map_err(|_| ())?;
     let by_pid = listing.by_pid();
     let folders_read = previous.map(|earlier| &earlier.folders);
     let scripts_read = previous.map(|earlier| &earlier.scripts);

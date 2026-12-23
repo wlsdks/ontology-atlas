@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use super::stop_log::{KEPT_LINES, StopLog};
 use super::{LOOKS_FOR_ANOTHER, LOOKS_FOR_ITS_END, ServerStop, stop_offered};
-use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::AgentTool;
 use crate::work_status::load::fake_mac::{FakeMac, MIB};
 use crate::work_status::load::source::LoadSource;
 use crate::work_status::process_signal::{SignalSender, StopTarget, Surroundings};
+use machine_calls::process_key::ProcessKey;
 
 const SESSION: u32 = 20;
 const SHELL: u32 = 21;
@@ -25,7 +25,7 @@ struct Recorder {
 }
 
 impl SignalSender for Recorder {
-    fn terminate(&mut self, _pid: u32, _started: StartTime) -> bool {
+    fn terminate(&mut self, _server: ProcessKey) -> bool {
         self.log_at_signal
             .push(std::fs::read_to_string(&self.log).unwrap_or_default());
         true
@@ -281,11 +281,11 @@ mod on_this_mac {
     use std::time::{Duration, Instant};
 
     use super::super::{LOOK_GAP, ServerStop, StopLog, stop_offered};
-    use crate::child_process::signal::{Signal, exit_uncollected, signal_group};
     use crate::work_status::load::offers::Offers;
     use crate::work_status::load::stand_ins::StandInsOnly;
     use crate::work_status::load::{Asked, sample};
     use crate::work_status::process_signal::KernelSignals;
+    use machine_calls::signal::{exit_uncollected, kill_group};
 
     const TEST_NAME: &str = "a_real_server_a_shell_started_is_stopped_and_its_agent_goes_on";
     const ROLE: &str = "ATLAS_STOP_TEST_ROLE";
@@ -296,8 +296,8 @@ mod on_this_mac {
 
     impl Drop for KilledWithItsGroup {
         fn drop(&mut self) {
-            // The group `process_group(0)` made for this child, named by its pid.
-            let _ = signal_group(self.0.id(), Signal::KILL);
+            // The group `process_group(0)` made for this child.
+            kill_group(&self.0);
             let _ = self.0.wait();
         }
     }

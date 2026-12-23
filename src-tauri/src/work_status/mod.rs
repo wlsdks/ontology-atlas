@@ -38,12 +38,12 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
 use crate::acp::session::AcpSessions;
-use crate::child_process::process_key::ProcessKey;
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
 use asked_repository::AskedRepository;
 pub(crate) use fingerprint::{common_dir, modified};
+use machine_calls::process_key::ProcessKey;
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.
 fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {

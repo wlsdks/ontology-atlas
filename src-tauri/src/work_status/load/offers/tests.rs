@@ -2,17 +2,17 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::{MAX_OFFERS, OFFER_LIFE, Offers};
-use crate::child_process::process_key::StartTime;
 use crate::work_status::agent_processes::Birth;
 use crate::work_status::load::attribute::ToolGroup;
 use crate::work_status::process_signal::StopTarget;
+use machine_calls::process_key::ProcessKey;
 
 const ROOT: &str = "/repo";
 const JUST_UNDER_ITS_LIFE: Duration = OFFER_LIFE.saturating_sub(Duration::from_secs(1));
 
 fn target(pid: u32) -> StopTarget {
     let birth = |pid: u32| Birth {
-        started: StartTime::fixture(u64::from(pid)),
+        key: ProcessKey::fixture_started(pid, u64::from(pid)),
         uid: 501,
     };
     StopTarget {

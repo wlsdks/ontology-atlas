@@ -413,6 +413,12 @@ jobs:
           RUSTC_BOOTSTRAP: "1"
         run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p atlas-contract --target-dir src-tauri/target/doc-tests
 
+      - name: Doc-tests, what no caller may do with a process
+        if: env.PLANNED == 'true'
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p machine-calls --target-dir src-tauri/target/doc-tests
+
       # Not planned on this push, and main lacks this job's exact key: build what the tests build.
       - name: Refresh main's Rust cache with the portable crates' test build
         if: env.PLANNED != 'true' && steps.rust-cache-lookup.outputs.cache-hit != 'true'

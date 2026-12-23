@@ -1,0 +1,5 @@
+# The workspace's own clippy.toml without the app crate's disallowed list, which sends raw signals
+# and listings here: Clippy reads the nearest file only.
+allow-unwrap-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true

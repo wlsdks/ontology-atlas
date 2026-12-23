@@ -3321,6 +3321,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "machine-calls"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "machine-calls",
+ "rustix",
+ "tempfile",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "macro_rules_attribute"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4116,6 +4127,7 @@ dependencies = [
  "keyring-core",
  "libc",
  "log",
+ "machine-calls",
  "map-analysis-record",
  "map-layout",
  "map-model",

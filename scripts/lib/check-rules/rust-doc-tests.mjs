@@ -6,6 +6,7 @@
  */
 export const DOC_TESTED = Object.freeze({
   'atlas-contract': ['act-door'],
+  'machine-calls': [],
 });
 
 /**

@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use machine_calls::processes::Unlisted;
+
 use super::attribute::ToolGroup;
 use super::source::{CpuTicks, LoadSource, MacMemory, MacSource, Usage};
 use crate::work_status::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
@@ -15,7 +17,7 @@ pub(crate) struct StandInsOnly {
 }
 
 impl LoadSource for StandInsOnly {
-    fn processes(&mut self) -> Option<Listing> {
+    fn processes(&mut self) -> Result<Listing, Unlisted> {
         let whole = MacSource.processes()?;
         let by_pid = whole.by_pid();
         let processes = whole
@@ -27,7 +29,7 @@ impl LoadSource for StandInsOnly {
             })
             .cloned()
             .collect();
-        Some(Listing {
+        Ok(Listing {
             processes,
             births: whole.births.clone(),
         })

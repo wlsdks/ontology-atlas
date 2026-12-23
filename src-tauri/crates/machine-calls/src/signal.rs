@@ -1,8 +1,17 @@
 //! Signals to a process group, and signal 0 to ask whether a process or group exists, through
-//! `rustix`'s safe `kill`. One process is signalled only through its
-//! [`ProcessKey`](super::process_key::ProcessKey), never by its number. A pid that is zero or
-//! does not fit a `pid_t` names no process: it is refused with `ESRCH` instead of turning into
-//! `kill(0, ..)` (this process's own group) or a negative group number.
+//! `rustix`'s safe `kill`. Outside this crate a process is signalled only through its
+//! [`ProcessKey`](super::process_key::ProcessKey), and a child's group also through the `Child`, which
+//! holds the number until it is collected; never by a number:
+//!
+//! ```
+//! let end = |child: &std::process::Child| machine_calls::signal::kill_group(child);
+//! ```
+//! ```compile_fail,E0308
+//! let end = |child: &std::process::Child| machine_calls::signal::kill_group(child.id());
+//! ```
+//!
+//! A pid that is zero or does not fit a `pid_t` names no process: it is refused with `ESRCH` instead
+//! of turning into `kill(0, ..)` (this process's own group) or a negative group number.
 
 use rustix::io::Errno;
 use rustix::process::{Pid, WaitId, WaitIdOptions};
@@ -10,9 +19,9 @@ use std::io;
 use std::process::Child;
 use std::time::{Duration, Instant};
 
-pub(crate) use rustix::process::Signal;
+pub use rustix::process::Signal;
 
-pub(super) fn pid(raw: u32) -> io::Result<Pid> {
+pub(crate) fn pid(raw: u32) -> io::Result<Pid> {
     i32::try_from(raw)
         .ok()
         .and_then(Pid::from_raw)
@@ -21,7 +30,7 @@ pub(super) fn pid(raw: u32) -> io::Result<Pid> {
 
 /// How a child ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Exit {
+pub enum Exit {
     /// It returned this code.
     Code(i32),
     /// A signal ended it.
@@ -32,7 +41,7 @@ pub(crate) enum Exit {
 /// `Child::wait` the exited child keeps its number, and the group it leads keeps that number
 /// too, so a signal to its group after this reaches no process that took the number since;
 /// `Child::try_wait` would collect it and let the number go.
-pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
+pub fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
     let status = rustix::process::waitid(
         WaitId::Pid(pid(child.id())?),
         WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
@@ -42,7 +51,7 @@ pub(crate) fn exit_uncollected(child: &Child) -> io::Result<Option<Exit>> {
 
 /// Waits until `child` has exited, without collecting it, so its number and its group's stay its own
 /// until `Child::wait`, as [`exit_uncollected`] reads it.
-pub(crate) fn wait_uncollected(child: &Child) -> io::Result<()> {
+pub fn wait_uncollected(child: &Child) -> io::Result<()> {
     let child = pid(child.id())?;
     rustix::io::retry_on_intr(|| {
         rustix::process::waitid(
@@ -58,22 +67,29 @@ pub(crate) fn signal_group(group: u32, signal: Signal) -> io::Result<()> {
     rustix::process::kill_process_group(pid(group)?, signal).map_err(io::Error::from)
 }
 
+/// Ends every process of the group `leader` leads at once, for a read that holds nothing worth
+/// saving. Asked before `leader` is collected, so its number is still its own; the group may be
+/// empty by then, which is no failure.
+pub fn kill_group(leader: &Child) {
+    let _ = signal_group(leader.id(), Signal::KILL);
+}
+
 /// How long [`end_group`] leaves a group to end by itself: a `git` told to end removes its locks and
 /// a hook puts back what it moved, in milliseconds even on a busy computer.
-pub(crate) const GROUP_END_WAIT: Duration = Duration::from_secs(5);
+pub const GROUP_END_WAIT: Duration = Duration::from_secs(5);
 
 /// Ends every process of the group `leader` leads: `TERM`, up to `wait` for the group to empty,
 /// then `KILL` for what is left: a process that does not listen, or one that was just being started
 /// and so was not reached. `TERM` goes out once, since a second one can cut a clean-up short. `KILL`
 /// alone would leave the lock files of a `git` on disk, and every later `git` would refuse to run
 /// beside them.
-pub(crate) fn end_group(leader: &mut Child, wait: Duration) {
+pub fn end_group(leader: &mut Child, wait: Duration) {
     let _ = signal_group(leader.id(), Signal::TERM);
     outwait_group(leader, wait);
 }
 
 /// The rest of [`end_group`], for a group that has had its `TERM`.
-pub(crate) fn outwait_group(leader: &mut Child, wait: Duration) {
+pub fn outwait_group(leader: &mut Child, wait: Duration) {
     let group = leader.id();
     let until = Instant::now() + wait;
     // An error says that no process is left which this one may signal.
@@ -92,7 +108,7 @@ pub(crate) fn outwait_group(leader: &mut Child, wait: Duration) {
 
 /// Signal 0: whether `pid` exists and may be signalled. `EPERM` means it exists but belongs
 /// to someone else.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", test, feature = "test-hooks"))]
 pub(crate) fn probe_process(raw: u32) -> io::Result<()> {
     rustix::process::test_kill_process(pid(raw)?).map_err(io::Error::from)
 }
@@ -103,8 +119,8 @@ pub(crate) fn probe_group(group: u32) -> io::Result<()> {
 }
 
 /// True when `pid` exists and this process may signal it.
-#[cfg(test)]
-pub(crate) fn process_is_signallable(raw: u32) -> bool {
+#[cfg(any(test, feature = "test-hooks"))]
+pub fn process_is_signallable(raw: u32) -> bool {
     probe_process(raw).is_ok()
 }
 

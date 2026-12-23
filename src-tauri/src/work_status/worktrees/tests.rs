@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 
-use crate::child_process::process_key::ProcessKey;
 #[cfg(unix)]
 use crate::git::test_support::PlantedPipe;
+use machine_calls::process_key::ProcessKey;
 
 use super::Unread;
 use super::lock::{

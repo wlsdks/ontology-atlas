@@ -1113,7 +1113,7 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
         .and_then(|text| text.trim().parse::<u32>().ok());
     if let Some(shell) = shell {
         let deadline = std::time::Instant::now() + Duration::from_secs(4);
-        while crate::child_process::signal::process_is_signallable(shell) {
+        while machine_calls::signal::process_is_signallable(shell) {
             assert!(
                 std::time::Instant::now() < deadline,
                 "the hook outlived its commit"

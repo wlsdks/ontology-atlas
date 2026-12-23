@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::app_crate::{self, Lists};
 use crate::inputs;
+use crate::machine_reads;
 use crate::operations::{self, OperationFile};
 use crate::shipped_source::{Module, planted};
 
@@ -423,4 +424,88 @@ fn an_input_has_no_field_that_says_who_calls() {
         let input = asking(&format!("{CLOSED} struct A {{ {field} }}"));
         only(&found(LISTED, &input, &[]), "[I3] `A`");
     }
+}
+
+#[test]
+fn a_process_listed_or_signalled_outside_its_crate_is_named_on_every_system() {
+    let of = |path: &str, text: &str| machine_reads::offences(&planted(path, text));
+    for (text, rule) in [
+        ("fn f(p: i32) { unsafe { libc::kill(p, 9) } }", "[R-LIFE-6]"),
+        ("use libc::kill; fn f(p: i32) { kill(p, 9) }", "[R-LIFE-6]"),
+        (
+            "fn f(p: Pid) { rustix::process::kill_process(p, T) }",
+            "[R-LIFE-6]",
+        ),
+        (
+            "use rustix::process::pidfd_send_signal as send;",
+            "[R-LIFE-6]",
+        ),
+        (
+            "#[cfg(windows)] fn f(h: H) { unsafe { TerminateProcess(h, 1) } }",
+            "[R-LIFE-6]",
+        ),
+        ("fn f() { Command::new(\"/bin/kill\"); }", "[R-LIFE-6]"),
+        ("fn f() { unsafe { libc::proc_listallpids(b, n) } }", "[R4]"),
+        ("#[cfg(windows)] use W::CreateToolhelp32Snapshot;", "[R4]"),
+        (
+            "#[cfg(target_os = \"linux\")] fn f() { std::fs::read_dir(\"/proc\") }",
+            "[R4]",
+        ),
+        ("fn f() { Path::new(\"/proc\").read_dir() }", "[R4]"),
+        ("fn f(p: u32) { read(format!(\"/proc/{p}/stat\")) }", "[R4]"),
+        ("fn f() { Command::new(\"ps\"); }", "[R4]"),
+    ] {
+        only(&of("ontology_atlas::shelf", text), rule);
+        assert_eq!(of("machine_calls::linux", text), Vec::<String>::new());
+    }
+    let allowed = "fn f(k: ProcessKey, c: &mut Child) {
+        k.signal(Signal::KILL);
+        c.kill();
+        std::fs::read_link(\"/proc/self/exe\");
+        let refused = [\"/proc\", \"/sys\"];
+        say(\"kill\");
+    }";
+    assert_eq!(of("ontology_atlas::shelf", allowed), Vec::<String>::new());
+}
+
+#[test]
+fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_list() {
+    let reads = |text: &str| {
+        let modules = planted("ontology_atlas::shelf", text);
+        Lists {
+            unowned_reads: machine_reads::unowned_reads(&modules),
+            ..Lists::default()
+        }
+    };
+    let none = Lists::default();
+    for (text, kind) in [
+        ("fn f() { KernelProcesses.own() }", "process listing"),
+        (
+            "fn f() { git(&[\"status\", \"--porcelain=v2\"]) }",
+            "git status",
+        ),
+        ("fn f() { git(PORCELAIN_STATUS) }", "git status"),
+        (
+            "fn f(home: &Path) { home.join(\"projects\") }",
+            "session files",
+        ),
+        (
+            "fn f(home: &Path) { home.join(\"sessions\") }",
+            "session files",
+        ),
+    ] {
+        let now = reads(text);
+        let rose = format!(
+            "[R4] files that run a process listing, `git status` or a session-file read outside \
+             their fact owner rose from 0 to 1: `{kind}: ontology_atlas::shelf` is new"
+        );
+        only(&app_crate::list_offences(&none, &now), &rose);
+        assert_eq!(app_crate::list_offences(&now, &now), Vec::<String>::new());
+        only(
+            &app_crate::list_offences(&now, &none),
+            "[R4] no longer read:",
+        );
+    }
+    let elsewhere = reads("fn f() { say(\"status\"); open(\"projects\") }");
+    assert!(elsewhere.unowned_reads.is_empty());
 }

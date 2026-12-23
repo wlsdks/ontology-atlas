@@ -817,7 +817,7 @@ mod the_call {
     fn assert_ended(pid: libc::pid_t) {
         let hang = Instant::now() + Duration::from_secs(10);
         // Signal 0 sends nothing; it only asks whether the pid names a process.
-        while crate::child_process::signal::process_is_signallable(pid.cast_unsigned()) {
+        while machine_calls::signal::process_is_signallable(pid.cast_unsigned()) {
             assert!(Instant::now() < hang, "process {pid} is still running");
             std::thread::sleep(Duration::from_millis(20));
         }

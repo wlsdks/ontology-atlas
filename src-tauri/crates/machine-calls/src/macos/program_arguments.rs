@@ -4,7 +4,8 @@
 /// Fills `block` with the argument count, the program's path, the arguments and the environment of
 /// `pid`; answers how many bytes were written. `None` when the kernel refuses, or when `block` is
 /// full: of a block too long for it the kernel writes the end, where the environment is.
-pub(crate) fn program_arguments(pid: libc::pid_t, block: &mut [u8]) -> Option<usize> {
+pub fn program_arguments(pid: u32, block: &mut [u8]) -> Option<usize> {
+    let pid = libc::pid_t::try_from(pid).ok()?;
     let mut name = [libc::CTL_KERN, libc::KERN_PROCARGS2, pid];
     let name_length = libc::c_uint::try_from(name.len()).ok()?;
     let mut size = block.len();

@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Reading, Why};
 use serde::Serialize;
 
-use crate::child_process::process_key::StartTime;
+use machine_calls::process_key::ProcessKey;
+use machine_calls::processes::{KernelProcesses, ProcessRecord, Processes, Unlisted};
 
 /// A command runs for seconds and the agent thinks between commands; this keeps the worktree
 /// credited through that pause instead of flickering away.
@@ -25,10 +26,6 @@ const MAX_ANCESTORS: usize = 64;
 /// launchd on macOS, init on Linux: what starts a background server, never a person's terminal.
 const SYSTEM_LAUNCHER_PID: u32 = 1;
 
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "linux")),
-    allow(dead_code, reason = "only macOS and Linux read agent processes")
-)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -109,16 +106,16 @@ pub(crate) struct ProcessFacts {
     pub(crate) name: String,
 }
 
-/// What tells a process from a later one with its number: when it started, in the kernel's own
-/// unit, and its user.
+/// What tells a process from a later one with its number: its key, and its user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Birth {
-    pub(crate) started: StartTime,
+    pub(crate) key: ProcessKey,
     pub(crate) uid: u32,
 }
 
-/// One listing of the person's own processes, without their working folders.
-#[derive(Clone, Default)]
+/// One listing of the person's own processes, without their working folders. No `Default`: a
+/// listing the system refused is no listing, never an empty one.
+#[derive(Clone)]
 pub(crate) struct Listing {
     pub(crate) processes: Vec<ProcessFacts>,
     /// By pid, for each of `processes`.
@@ -130,11 +127,11 @@ impl Listing {
         self.processes.iter().map(|fact| (fact.pid, fact)).collect()
     }
 
-    /// Whether the process `pid` that started at `started` still runs.
-    pub(crate) fn has(&self, pid: u32, started: StartTime) -> bool {
+    /// Whether the process `key` names still runs.
+    pub(crate) fn has(&self, key: ProcessKey) -> bool {
         self.births
-            .get(&pid)
-            .is_some_and(|birth| birth.started == started)
+            .get(&key.pid())
+            .is_some_and(|birth| birth.key == key)
     }
 }
 
@@ -153,10 +150,6 @@ pub(crate) fn self_and_ancestors<'a>(
 }
 
 /// Claude Code installs as `claude` or as `.../claude/versions/<version>`; Codex as `codex`.
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "linux")),
-    allow(dead_code, reason = "only macOS and Linux read agent processes")
-)]
 pub(crate) fn tool_for_executable(path: &Path) -> Option<AgentTool> {
     let name = path.file_name()?.to_str()?;
     match name {
@@ -172,7 +165,7 @@ pub(crate) fn tool_for_executable(path: &Path) -> Option<AgentTool> {
 
 /// The agent a process of kernel name `name` is. An upgrade deletes the file a running agent was
 /// started from, and macOS then tells no `executable`; the name alone decides that case.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(not(target_os = "linux"), test))]
 fn agent_tool(name: &str, executable: Option<&Path>) -> Option<AgentTool> {
     match (executable, name) {
         (Some(path), _) => tool_for_executable(path),
@@ -183,7 +176,7 @@ fn agent_tool(name: &str, executable: Option<&Path>) -> Option<AgentTool> {
 }
 
 /// Claude Code's program file is named by its version, such as `2.1.330`.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(not(target_os = "linux"), test))]
 fn is_claude_code_version(name: &str) -> bool {
     let parts: Vec<&str> = name.split('.').collect();
     parts.len() == 3
@@ -310,10 +303,6 @@ fn is_background_server(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFact
 
 /// The processes with an agent among themselves and their ancestors: the only ones whose working
 /// folder can be credited. O(processes × chain length).
-#[cfg_attr(
-    not(target_os = "macos"),
-    allow(dead_code, reason = "only macOS credits a working folder")
-)]
 pub(crate) fn under_agents(facts: &[ProcessFacts]) -> std::collections::HashSet<u32> {
     let by_pid: HashMap<u32, &ProcessFacts> = facts.iter().map(|fact| (fact.pid, fact)).collect();
     facts
@@ -332,8 +321,8 @@ type HopCache = HashMap<(u32, Option<i64>), Option<(u32, String)>>;
 #[cfg(target_os = "macos")]
 static HOPS: Mutex<Option<HopCache>> = Mutex::new(None);
 
-/// What the agent-process read answered: the agents at work, or that this system has no source to
-/// read them from, which is not the same as no agent at work.
+/// What the agent-process read answered: the agents at work, or why they could not be read, which is
+/// not the same as no agent at work.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ProcessesRead {
     Known(Vec<AgentProcess>),
@@ -341,7 +330,7 @@ pub(crate) enum ProcessesRead {
 }
 
 impl ProcessesRead {
-    /// The agents found; none when this system has no source, which is not the same as no agent.
+    /// The agents found; none when they could not be read, which `reading` tells apart.
     pub(crate) fn rows(&self) -> &[AgentProcess] {
         match self {
             Self::Known(rows) => rows,
@@ -359,7 +348,7 @@ impl ProcessesRead {
 
 /// Agents at work now, plus folders an agent that still runs worked in within `RECENT_GRACE`.
 pub(crate) fn agent_processes(acp_pids: &[u32]) -> ProcessesRead {
-    read_agent_processes(system_processes(), acp_pids)
+    read_agent_processes(own_processes(&KernelProcesses), acp_pids)
 }
 
 /// What a read on this system answers before any is made: whether it has a source at all.
@@ -371,10 +360,15 @@ pub(crate) const fn source_reading() -> Reading {
     }
 }
 
-/// `own` is the person's processes, or `None` on a system with no way to list them.
-fn read_agent_processes(own: Option<Vec<ProcessFacts>>, acp_pids: &[u32]) -> ProcessesRead {
-    let Some(facts) = own else {
-        return ProcessesRead::Unknown(Why::NoSource);
+/// `own` is the person's processes, or why there is no list of them.
+fn read_agent_processes(
+    own: Result<Vec<ProcessFacts>, Unlisted>,
+    acp_pids: &[u32],
+) -> ProcessesRead {
+    let facts = match own {
+        Ok(facts) => facts,
+        Err(Unlisted::NoSource) => return ProcessesRead::Unknown(Why::NoSource),
+        Err(Unlisted::Refused) => return ProcessesRead::Unknown(Why::Refused),
     };
     let live = credited_with_terminals(&facts, acp_pids);
     let alive: HashMap<u32, Option<i64>> = facts
@@ -452,8 +446,7 @@ fn leaves_listing_at(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFacts>)
 /// the person is its real user and it is named `login`. One kernel call; nothing else of it.
 #[cfg(target_os = "macos")]
 fn login_parent(pid: u32) -> Option<(u32, String)> {
-    let record =
-        crate::system_calls::macos::processes::short_record(libc::pid_t::try_from(pid).ok()?)?;
+    let record = machine_calls::macos::processes::short_record(pid)?;
     let own_uid = rustix::process::getuid().as_raw();
     (record.real_uid == own_uid && record.name == LOGIN).then_some((record.parent, record.name))
 }
@@ -483,196 +476,146 @@ pub(crate) fn remember(
     all
 }
 
-#[cfg(target_os = "macos")]
-fn own_processes() -> Vec<ProcessFacts> {
-    let Some(mut facts) = listed_processes().map(|listing| listing.processes) else {
-        return vec![];
-    };
-    // A working folder is a path lookup in the kernel; only an agent's own command tree needs one.
+/// The person's own processes; of them only an agent's own command tree has its working folder read,
+/// which is a path lookup in the kernel.
+fn own_processes(source: &impl Processes) -> Result<Vec<ProcessFacts>, Unlisted> {
+    let mut facts = listed_processes(source)?.processes;
     let wanted = under_agents(&facts);
     for fact in &mut facts {
         if wanted.contains(&fact.pid) {
-            fact.folder = mac_working_folder(fact.pid as libc::pid_t);
+            fact.folder = source.working_folder(fact.pid);
         }
     }
-    facts
+    Ok(facts)
 }
 
 /// Every one of the person's own processes with its working folder, for Workshop's cleanup on a
-/// press: a folder any of them works in, an idle shell's included, is never removed. `None` when
-/// the kernel refuses the listing or the system cannot tell a process's working folder.
+/// press: a folder any of them works in, an idle shell's included, is never removed.
 #[cfg(not(windows))]
-#[cfg_attr(
-    target_os = "linux",
-    expect(
-        clippy::unnecessary_wraps,
-        reason = "the macOS listing can be refused; one signature"
-    )
-)]
-pub(crate) fn processes_with_folders() -> Option<Vec<ProcessFacts>> {
-    #[cfg(target_os = "macos")]
-    {
-        let mut facts = listed_processes()?.processes;
-        for fact in &mut facts {
-            fact.folder = mac_working_folder(fact.pid as libc::pid_t);
-        }
-        Some(facts)
+pub(crate) fn processes_with_folders(
+    source: &impl Processes,
+) -> Result<Vec<ProcessFacts>, Unlisted> {
+    let mut facts = listed_processes(source)?.processes;
+    for fact in &mut facts {
+        fact.folder = source.working_folder(fact.pid);
     }
-    #[cfg(target_os = "linux")]
-    {
-        Some(own_processes())
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        None
+    Ok(facts)
+}
+
+/// The person's own processes without their working folders, from one listing.
+pub(crate) fn listed_processes(source: &impl Processes) -> Result<Listing, Unlisted> {
+    let own = source.own()?;
+    let births = own.iter().map(|record| {
+        let birth = Birth {
+            key: record.key,
+            uid: record.uid,
+        };
+        (record.key.pid(), birth)
+    });
+    Ok(Listing {
+        births: births.collect(),
+        processes: own
+            .into_iter()
+            .map(|record| facts_of(record, source))
+            .collect(),
+    })
+}
+
+fn facts_of(record: ProcessRecord, source: &impl Processes) -> ProcessFacts {
+    let tool = agent_of(&record, source);
+    ProcessFacts {
+        pid: record.key.pid(),
+        parent: record.parent,
+        started_at: start_told(record.key, tool),
+        tool,
+        folder: None,
+        name: record.name,
     }
 }
 
-/// The person's own processes without their working folders: one listing and one kernel record
-/// per process. The name is checked first, so only an agent-looking process pays for its path
-/// read. `None` when the kernel refuses the listing.
-#[cfg(target_os = "macos")]
-pub(crate) fn listed_processes() -> Option<Listing> {
-    let pids = crate::system_calls::macos::processes::all_process_ids()?;
-    let own_uid = rustix::process::getuid().as_raw();
-    let mut listing = Listing::default();
-    for pid in pids.into_iter().filter(|pid| *pid > 0) {
-        if let Some((facts, birth)) = mac_process(pid, own_uid) {
-            listing.births.insert(facts.pid, birth);
-            listing.processes.push(facts);
-        }
-    }
-    Some(listing)
-}
-
-#[cfg(target_os = "macos")]
-fn mac_process(pid: libc::pid_t, own_uid: libc::uid_t) -> Option<(ProcessFacts, Birth)> {
-    let info = crate::system_calls::macos::processes::bsd_info(pid)?;
-    if info.pbi_uid != own_uid {
+/// Linux derives a start from a file it reads for each one, and only an agent's is compared.
+fn start_told(key: ProcessKey, tool: Option<AgentTool>) -> Option<i64> {
+    if cfg!(target_os = "linux") && tool.is_none() {
         return None;
     }
-    let name = c_text(&info.pbi_comm);
+    key.started().unix_seconds()
+}
+
+/// The name is checked first, so only an agent-looking process pays for its path read.
+#[cfg(not(target_os = "linux"))]
+fn agent_of(record: &ProcessRecord, source: &impl Processes) -> Option<AgentTool> {
+    let name = record.name.as_str();
     let looks_like_agent = name == "claude"
         || name == "codex"
         || (!name.is_empty() && name.chars().all(|c| c.is_ascii_digit() || c == '.'));
-    let facts = ProcessFacts {
-        pid: pid.cast_unsigned(),
-        parent: info.pbi_ppid,
-        started_at: Some(info.pbi_start_tvsec.cast_signed()),
-        tool: looks_like_agent
-            .then(|| agent_tool(&name, mac_executable(pid).as_deref()))
-            .flatten(),
-        folder: None,
-        name,
-    };
-    let birth = Birth {
-        started: StartTime::of_record(&info),
-        uid: info.pbi_uid,
-    };
-    Some((facts, birth))
-}
-
-#[cfg(target_os = "macos")]
-fn c_text(bytes: &[libc::c_char]) -> String {
-    let bytes: Vec<u8> = bytes
-        .iter()
-        .take_while(|byte| **byte != 0)
-        .map(|byte| byte.cast_unsigned())
-        .collect();
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn mac_executable(pid: libc::pid_t) -> Option<PathBuf> {
-    let buffer = crate::system_calls::macos::processes::executable_path(pid)?;
-    Some(PathBuf::from(String::from_utf8(buffer).ok()?))
-}
-
-#[cfg(target_os = "macos")]
-pub(crate) fn mac_working_folder(pid: libc::pid_t) -> Option<PathBuf> {
-    let info = crate::system_calls::macos::processes::vnode_path_info(pid)?;
-    let path: Vec<libc::c_char> = info.pvi_cdir.vip_path.iter().flatten().copied().collect();
-    let text = c_text(&path);
-    (!text.is_empty()).then(|| PathBuf::from(text))
-}
-
-#[cfg(target_os = "linux")]
-fn own_processes() -> Vec<ProcessFacts> {
-    use std::os::unix::fs::MetadataExt;
-    let own_uid = rustix::process::getuid().as_raw();
-    let Ok(entries) = std::fs::read_dir("/proc") else {
-        return vec![];
-    };
-    entries
+    looks_like_agent
+        .then(|| agent_tool(name, source.executable(record.key.pid()).as_deref()))
         .flatten()
-        .filter_map(|entry| {
-            /// `ppid` is field 4; the fields after `comm`'s closing parenthesis begin at field 3.
-            const PARENT_FIELD_AFTER_COMM: usize = 4 - 3;
-            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
-            if entry.metadata().ok()?.uid() != own_uid {
-                return None;
-            }
-            let stat = std::fs::read_to_string(entry.path().join("stat")).ok()?;
-            let name = stat
-                .split_once('(')
-                .and_then(|(_, rest)| rest.rsplit_once(')'))
-                .map_or_else(String::new, |(name, _)| name.to_string());
-            let parent = stat
-                .rsplit_once(')')?
-                .1
-                .split_whitespace()
-                .nth(PARENT_FIELD_AFTER_COMM)?
-                .parse()
-                .ok()?;
-            let tool = std::fs::read_link(entry.path().join("exe"))
-                .ok()
-                .and_then(|path| tool_for_executable(&path));
-            // Only an agent's start is compared, so only an agent pays for reading it.
-            let started_at = tool.and_then(|_| match super::worktrees::lock::process_start(pid) {
-                super::worktrees::lock::ProcessStart::StartedAt(at) => Some(at),
-                _ => None,
-            });
-            Some(ProcessFacts {
-                pid,
-                parent,
-                started_at,
-                tool,
-                folder: std::fs::read_link(entry.path().join("cwd")).ok(),
-                name,
-            })
-        })
-        .collect()
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "Windows has no process source; one signature"
-)]
-fn system_processes() -> Option<Vec<ProcessFacts>> {
-    Some(own_processes())
-}
-
-/// Windows has no supported way to read another process's working folder.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn system_processes() -> Option<Vec<ProcessFacts>> {
-    None
+/// The program file alone decides.
+#[cfg(target_os = "linux")]
+fn agent_of(record: &ProcessRecord, source: &impl Processes) -> Option<AgentTool> {
+    tool_for_executable(&source.executable(record.key.pid())?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use machine_calls::scripted::{Scripted, ScriptedProcesses};
+
+    const fn unlisted(why: Unlisted) -> ScriptedProcesses {
+        ScriptedProcesses::unlisted(why)
+    }
+
+    #[test]
+    fn a_listing_the_system_refused_is_not_read_as_no_agent_at_work() {
+        let read = read_agent_processes(own_processes(&unlisted(Unlisted::Refused)), &[]);
+        assert_eq!(
+            read,
+            ProcessesRead::Unknown(Why::Refused),
+            "[R-STATE-6] source `process-list` was refused and answered a list"
+        );
+        assert_eq!(
+            serde_json::to_value(read.reading()).expect("serializes"),
+            serde_json::json!({ "kind": "unknown", "why": "refused" })
+        );
+    }
+
+    #[test]
+    fn an_agent_that_ends_after_the_listing_is_credited_with_no_folder() {
+        let key = ProcessKey::fixture(40);
+        let agent = Scripted {
+            record: ProcessRecord {
+                key,
+                parent: 20,
+                uid: 501,
+                name: "codex".into(),
+            },
+            executable: Some("/opt/codex".into()),
+            working_folder: Some("/repo".into()),
+        };
+        let mut source = ScriptedProcesses::running(501, vec![agent]);
+        let credited = |source: &ScriptedProcesses| {
+            let facts = own_processes(source).expect("a listing");
+            credit_to_agents(&facts, &[]).len()
+        };
+        assert_eq!(credited(&source), 1);
+        source.end_after_the_list(key);
+        assert_eq!(credited(&source), 0);
+    }
 
     #[test]
     fn a_system_with_no_process_source_answers_unknown_no_source_not_an_empty_list() {
-        let read = read_agent_processes(None, &[]);
+        let read = read_agent_processes(own_processes(&unlisted(Unlisted::NoSource)), &[]);
         assert_eq!(read, ProcessesRead::Unknown(Why::NoSource));
         assert!(read.rows().is_empty());
         assert_eq!(
             serde_json::to_value(read.reading()).expect("serializes"),
             serde_json::json!({ "kind": "unknown", "why": "no-source" })
         );
-        let known_and_empty = read_agent_processes(Some(vec![]), &[]);
+        let known_and_empty =
+            read_agent_processes(own_processes(&ScriptedProcesses::running(501, vec![])), &[]);
         assert_eq!(known_and_empty, ProcessesRead::Known(vec![]));
         assert_eq!(
             serde_json::to_value(known_and_empty.reading()).expect("serializes"),
@@ -708,7 +651,6 @@ mod tests {
             return;
         }
         let folder = tempfile::tempdir().expect("a temporary folder");
-        let own_uid = rustix::process::getuid().as_raw();
         for (name, tool) in [
             ("2.1.330", AgentTool::ClaudeCode),
             ("codex", AgentTool::Codex),
@@ -730,9 +672,14 @@ mod tests {
                 .spawn()
                 .expect("the stand-in starts");
             std::fs::remove_file(&program).expect("its file is deleted");
-            let pid = libc::pid_t::try_from(stand_in.id()).expect("a pid");
-            let path = mac_executable(pid);
-            let seen = mac_process(pid, own_uid).map(|(facts, _)| (facts.name, facts.tool));
+            let path = KernelProcesses.executable(stand_in.id());
+            let listed = listed_processes(&KernelProcesses)
+                .expect("a listing")
+                .processes;
+            let seen = listed
+                .into_iter()
+                .find(|facts| facts.pid == stand_in.id())
+                .map(|facts| (facts.name, facts.tool));
             stand_in.kill().expect("it ends");
             stand_in.wait().expect("it is collected");
             assert_eq!(path, None);

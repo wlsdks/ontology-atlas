@@ -4,7 +4,7 @@
 use super::AcpSessions;
 use super::ending::Ending;
 use super::registry::{Exchange, Holder, Opening, Turn};
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use std::borrow::Cow;
 

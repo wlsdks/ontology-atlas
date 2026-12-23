@@ -125,7 +125,7 @@ fn after_the_signal(
         wait();
         source
             .processes()
-            .is_some_and(|listing| !listing.has(offered.pid, offered.birth.started))
+            .is_ok_and(|listing| !listing.has(offered.birth.key))
     });
     if !ended {
         return ServerStop::StillRunning;
@@ -145,10 +145,10 @@ fn after_the_signal(
 
 /// Whether a process of the offer's session listens on a port the server held. O(processes × ancestor chain).
 fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids: &[u32]) -> bool {
-    let Some(listing) = source.processes() else {
+    let Ok(listing) = source.processes() else {
         return false;
     };
-    if !listing.has(offered.session_pid, offered.session_birth.started) {
+    if !listing.has(offered.session_birth.key) {
         return false;
     }
     let by_pid = listing.by_pid();
@@ -162,7 +162,7 @@ fn session_listens(source: &mut impl LoadSource, offered: &StopTarget, acp_pids:
 }
 
 fn any_process_listens(source: &mut impl LoadSource, held: &[u16]) -> bool {
-    source.processes().is_some_and(|listing| {
+    source.processes().is_ok_and(|listing| {
         listing.processes.iter().any(|process| {
             source
                 .listening_ports(process.pid)

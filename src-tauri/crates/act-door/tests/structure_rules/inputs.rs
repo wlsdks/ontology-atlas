@@ -16,6 +16,7 @@ use syn::{Attribute, Field, Fields, ImplItem, Item, Meta, Token, Type};
 
 use crate::names_in_use::{Names, last_part};
 use crate::shipped_source::Module;
+use crate::words::parts_of;
 
 struct Input<'a> {
     module: &'a str,
@@ -127,11 +128,6 @@ fn asked_in(module: &Module) -> Vec<(String, Vec<String>)> {
         }));
     }
     asked
-}
-
-fn parts_of(path: &syn::Path) -> Vec<String> {
-    let parts = path.segments.iter();
-    parts.map(|part| part.ident.to_string()).collect()
 }
 
 struct Paths(Vec<Vec<String>>);
