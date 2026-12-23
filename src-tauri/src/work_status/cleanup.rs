@@ -187,7 +187,7 @@ pub fn work_status_cleanup_plan(
         if held().running {
             return Err("cleanup-running".into());
         }
-        let toplevel = super::git_read::git_read(&chosen, &["rev-parse", "--show-toplevel"])
+        let toplevel = crate::git::lone_local_git_read(&chosen, &["rev-parse", "--show-toplevel"])
             .map_err(|_| "unreadable".to_string())?;
         let root =
             crate::canonical_source_root(toplevel.trim()).map_err(|_| "ungranted".to_string())?;

@@ -1,12 +1,14 @@
 use std::path::Path;
 
+use atlas_contract::Budget;
+
 use super::super::git_read::git_read;
 
 const SLUG_PART_MAX_LEN: usize = 100;
 
 /// The host and `owner/name` of `origin`, never its user information.
-pub(super) fn origin(root: &Path) -> (Option<String>, Option<String>) {
-    git_read(root, &["config", "--get", "remote.origin.url"])
+pub(super) fn origin(root: &Path, budget: &Budget) -> (Option<String>, Option<String>) {
+    git_read(root, &["config", "--get", "remote.origin.url"], budget)
         .ok()
         .map_or((None, None), |url| host_and_slug(url.trim()))
 }

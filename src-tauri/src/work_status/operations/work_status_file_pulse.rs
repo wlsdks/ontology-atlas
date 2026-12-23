@@ -37,7 +37,7 @@ impl Fetches<WorkStatusFilePulse> for Running {
     fn fetch(
         &self,
         input: WorkStatusFilePulseInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<PulseRead>, Halt<Infallible>> {
         #[cfg(target_os = "macos")]
         {
@@ -47,13 +47,13 @@ impl Fetches<WorkStatusFilePulse> for Running {
                     worktree_folders(&root),
                     &input.worktree_ids,
                     crate::app_shell::open_file_limit::soft_open_file_limit(),
-                    file_pulse::git_check,
+                    |batch| file_pulse::git_check(batch, budget),
                 )
             }))
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let _ = (input.repository_path, input.worktree_ids);
+            let _ = (input.repository_path, input.worktree_ids, budget);
             Ok(None)
         }
     }

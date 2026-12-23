@@ -8,6 +8,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
+use atlas_contract::{Budget, Late};
+
 use super::{Names, TrackedFiles, WORKTREES_LISTED};
 use crate::work_status::activity::{MAIN_ID, activity_stamps};
 use crate::work_status::agent_sessions::worktree_folders;
@@ -119,19 +121,26 @@ pub(super) fn asked_worktrees(root: &Path, worktree_ids: &[String]) -> Option<Ve
 
 impl Lists {
     /// These lists brought up to date for the main checkout and `worktree_ids`: one `git ls-files`
-    /// for each worktree that is due, one at a time.
-    pub(in crate::work_status) fn refreshed(self, worktree_ids: &[String]) -> Option<Self> {
+    /// for each worktree that is due, one at a time, until `budget` is spent. What Git listed by then
+    /// is in them, so the next ask starts where this one ended.
+    pub(in crate::work_status) fn refreshed(
+        self,
+        worktree_ids: &[String],
+        budget: &Budget,
+    ) -> Option<Self> {
         let asked = asked_worktrees(&self.root, worktree_ids)?;
-        Some(self.listing(asked, Instant::now(), names_git_tracks))
+        Some(self.listing(asked, Instant::now(), |folder| {
+            names_git_tracks(folder, budget)
+        }))
     }
 
     /// The first `WORKTREES_LISTED` of `asked` after the rules of when to list again; `list` is one
-    /// Git read.
+    /// Git read. One it was late for stays due, with the names held of it.
     pub(in crate::work_status) fn listing(
         self,
         mut asked: Vec<Asked>,
         now: Instant,
-        mut list: impl FnMut(&Path) -> Listing,
+        mut list: impl FnMut(&Path) -> Result<Listing, Late>,
     ) -> Self {
         let past_most: Vec<String> = asked
             .split_off(asked.len().min(WORKTREES_LISTED))
@@ -143,21 +152,24 @@ impl Lists {
         let mut changed = false;
         for (folder, id, stamp) in asked {
             let held = self.worktrees.iter().find(|held| held.id == id);
-            if let Some(held) = held.filter(|held| !held.is_due(&stamp, now)) {
-                worktrees.push(held.clone());
-                names.push((folder, id, Names::Kept));
-                continue;
-            }
-            changed = true;
+            let is_due = held.is_none_or(|held| held.is_due(&stamp, now));
             let listed_lately = self.departed.iter().find_map(|(departed, read_at)| {
                 (*departed == id && now.duration_since(*read_at) < LIST_AGAIN_AFTER)
                     .then_some(*read_at)
             });
-            let listing = if listed_lately.is_some() {
-                Err(Unlisted::TooSoon)
-            } else {
-                list(&folder)
+            let listing = match listed_lately {
+                _ if !is_due => None,
+                Some(_) => Some(Err(Unlisted::TooSoon)),
+                None => list(&folder).ok(),
             };
+            let Some(listing) = listing else {
+                if let Some(held) = held {
+                    worktrees.push(held.clone());
+                    names.push((folder, id, Names::Kept));
+                }
+                continue;
+            };
+            changed = true;
             worktrees.push(Listed {
                 id: id.clone(),
                 stamp,
@@ -215,10 +227,15 @@ impl Lists {
     }
 }
 
-fn names_git_tracks(folder: &Path) -> Listing {
-    let command =
-        crate::git::git_command(folder, &["ls-files", "-z"]).map_err(|_| Unlisted::Failed)?;
-    names_printed(command, NAMES_READ, LIST_DEADLINE)
+fn names_git_tracks(folder: &Path, budget: &Budget) -> Result<Listing, Late> {
+    let limit = budget.at_most(LIST_DEADLINE)?;
+    let listing = crate::git::git_command(folder, &["ls-files", "-z"])
+        .map_err(|_| Unlisted::Failed)
+        .and_then(|command| names_printed(command, NAMES_READ, limit));
+    if listing == Err(Unlisted::Failed) {
+        budget.left()?;
+    }
+    Ok(listing)
 }
 
 /// The NUL-ended names `command` prints; it is ended when it prints more than a list may hold or

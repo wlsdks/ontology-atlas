@@ -70,6 +70,8 @@ mod lists {
     use std::process::Command;
     use std::time::{Duration, Instant};
 
+    use atlas_contract::Late;
+
     use super::*;
     use crate::work_status::tracked_files::lists::{
         Asked, Listing, Lists, Unlisted, asked_worktrees, names_printed, names_up_to,
@@ -106,7 +108,7 @@ mod lists {
                 .to_string_lossy()
                 .into_owned();
             runs.push(id.clone());
-            Ok(vec![format!("{id}.ts"), "shared.ts".into()])
+            Ok(Ok(vec![format!("{id}.ts"), "shared.ts".into()]))
         });
         (lists, runs)
     }
@@ -161,9 +163,9 @@ mod lists {
         let inner = ".claude/worktrees/csv/a.ts";
         let lists = Lists::default().listing(worktrees, Instant::now(), |folder| {
             if folder == Path::new(ROOT) {
-                Ok(names(&["a.ts", inner]))
+                Ok(Ok(names(&["a.ts", inner])))
             } else {
-                Err(Unlisted::Failed)
+                Ok(Err(Unlisted::Failed))
             }
         });
         assert!(lists.any_read());
@@ -181,9 +183,9 @@ mod lists {
                 lists.listing(asked(&[("main", "1")]), at, |_| {
                     runs += 1;
                     if runs == 1 {
-                        Err(unlisted)
+                        Ok(Err(unlisted))
                     } else {
-                        Ok(names(&["a.ts"]))
+                        Ok(Ok(names(&["a.ts"])))
                     }
                 })
             };
@@ -195,6 +197,25 @@ mod lists {
             assert_eq!(lists.any_read(), again == 1, "{unlisted:?}");
             assert_eq!(runs, 1 + again);
         }
+    }
+
+    #[test]
+    fn a_late_ask_keeps_what_git_listed_and_the_next_one_lists_the_rest() {
+        let start = Instant::now();
+        let (lists, _) = listed(Lists::default(), &[("main", "1")], start);
+        let moved = [("main", "2"), ("csv", "1"), ("xml", "1")];
+        let later = start + TEN_SECONDS;
+        let mut turns = [Err(Late), Ok(names(&["csv.ts"])), Err(Late)].into_iter();
+        let lists = lists.listing(asked(&moved), later, |_| {
+            turns.next().expect("a turn").map(Ok)
+        });
+        assert_eq!(lists.worktree_ids().collect::<Vec<_>>(), ["main", "csv"]);
+        assert_eq!(held_names(&lists), ["csv.ts", "main.ts", "shared.ts"]);
+        assert!(lists.left_out().is_empty(), "late is not a failed list");
+
+        let (lists, runs) = listed(lists, &moved, later);
+        assert_eq!(runs, ["main", "xml"]);
+        assert_eq!(lists.worktree_ids().count(), 3);
     }
 
     /// Git's records of 70 worktrees beside a main checkout, without the files in them.
@@ -229,7 +250,7 @@ mod lists {
             assert_eq!(asked.len(), 71);
             lists.listing(asked, at, |_| {
                 runs += 1;
-                Ok(names(&["shared.ts"]))
+                Ok(Ok(names(&["shared.ts"])))
             })
         };
         let start = Instant::now();

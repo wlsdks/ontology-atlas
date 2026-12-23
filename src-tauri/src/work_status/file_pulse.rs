@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use atlas_contract::Late;
 use notify_debouncer_full::notify::event::{CreateKind, ModifyKind, RemoveKind};
 use notify_debouncer_full::notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
@@ -94,7 +95,7 @@ pub(crate) fn pulse_read(
     listed: Vec<(PathBuf, String)>,
     drawn: &[String],
     soft_open_file_limit: u64,
-    mut check: impl FnMut(&VerdictBatch) -> Option<Verdict>,
+    mut check: impl FnMut(&VerdictBatch) -> Result<Option<Verdict>, Late>,
 ) -> Option<PulseRead> {
     let _asking = held(&ASKING);
     let (roots, batches) = {
@@ -123,9 +124,12 @@ pub(crate) fn pulse_read(
         .pulse
         .mark_watched(|folder| accepted.iter().any(|root| folder.starts_with(root)));
     for (batch, verdict) in verdicts {
-        state
-            .pulse
-            .apply_verdicts(batch, verdict.as_ref(), now_ms());
+        match verdict {
+            Ok(verdict) => state
+                .pulse
+                .apply_verdicts(batch, verdict.as_ref(), now_ms()),
+            Err(Late) => state.pulse.wait_again(batch),
+        }
     }
     let worktrees = state.pulse.read(now_ms());
     Some(PulseRead { worktrees })
@@ -133,8 +137,16 @@ pub(crate) fn pulse_read(
 
 /// The real verdict: `git check-ignore` in the batch's worktree.
 #[cfg(target_os = "macos")]
-pub(crate) fn git_check(batch: &VerdictBatch) -> Option<Verdict> {
-    ignore_check::ignored_paths(&batch.folder, batch.relative_paths())
+pub(crate) fn git_check(
+    batch: &VerdictBatch,
+    budget: &atlas_contract::Budget,
+) -> Result<Option<Verdict>, Late> {
+    let limit = budget.at_most(ignore_check::TIME_LIMIT)?;
+    let verdict = ignore_check::ignored_paths(&batch.folder, batch.relative_paths(), limit);
+    if verdict.is_none() {
+        budget.left()?;
+    }
+    Ok(verdict)
 }
 
 /// Folders not inside another: a recursive watch on the outer one already sees the inner.

@@ -80,13 +80,13 @@ impl Fetches<WorkStatusRead> for Running {
     fn fetch(
         &self,
         input: WorkStatusReadInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<WorkStatusSnapshot, Halt<Infallible>> {
         let read = || {
-            let root = input.repository_path.granted()?;
+            let root = input.repository_path.granted().map_err(Halt::Refused)?;
             let agents = self.agent_roots();
             let processes = agent_processes::agent_processes(&pids_of(&agents));
-            let read = worktrees::read_repository(&root, &agents, processes.rows())?;
+            let read = worktrees::read_repository(&root, &agents, processes.rows(), budget)?;
             Ok(WorkStatusSnapshot {
                 status: SnapshotStatus::Ready,
                 root: read.root.to_string_lossy().into_owned(),
@@ -98,6 +98,10 @@ impl Fetches<WorkStatusRead> for Running {
                 worktrees: read.rows,
             })
         };
-        Ok(read().unwrap_or_else(WorkStatusSnapshot::unread))
+        match read() {
+            Err(Halt::Refused(why)) => Ok(WorkStatusSnapshot::unread(why)),
+            Err(Halt::Late) => Err(Halt::Late),
+            Ok(snapshot) => Ok(snapshot),
+        }
     }
 }

@@ -39,5 +39,6 @@ pub(crate) use runner::CONDITIONAL_SETTINGS;
 pub(crate) use runner::stand_in;
 pub(crate) use runner::{
     LocalReadFailure, LocalRun, Refusal, filtered_files, git_command, hardened_repository,
-    is_refused_by_settings, local_git_read, run_local, run_local_with_input, validate_vault_dir,
+    is_refused_by_settings, local_git_read, lone_local_git_read, run_local, run_local_with_input,
+    validate_vault_dir,
 };

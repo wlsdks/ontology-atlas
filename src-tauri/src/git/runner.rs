@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
+use atlas_contract::{Budget, Halt};
 use hardened_git::{GitOutput, GitRunError};
 
 use crate::acp::detection::command_lookup::{FsProbe, candidate_bin_dirs};
@@ -653,28 +654,40 @@ pub(crate) enum LocalReadFailure {
     Unstartable,
     /// Git printed more than a read may hold.
     TooLarge,
-    /// Git ran past [`LOCAL_GIT_READ_DEADLINE`] and was ended with the program it started.
-    TimedOut,
     /// Git ran and refused, or its config could not be read.
     Refused,
 }
 
 /// What a local read printed, through the hardened runner (no hooks, no fsmonitor, no bare
 /// repository planted in the tree, no lazy fetch or transport, no diff, textconv or signature
-/// program the repository names), ended at [`LOCAL_GIT_READ_DEADLINE`]. A config that cannot be
-/// read refuses the read.
-pub(crate) fn local_git_read(cwd: &Path, args: &[&str]) -> Result<String, LocalReadFailure> {
-    let terms = RunTerms::within(unless_stood_in(LOCAL_GIT_READ_DEADLINE));
+/// program the repository names), ended with the program it started when `budget` is spent. A
+/// config that cannot be read refuses the read.
+pub(crate) fn local_git_read(
+    cwd: &Path,
+    args: &[&str],
+    budget: &Budget,
+) -> Result<String, Halt<LocalReadFailure>> {
+    let terms = RunTerms::within(budget.left()?);
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
-        Ok(_) | Err(GitRunError::Hardening(_)) => Err(LocalReadFailure::Refused),
+        Ok(_) | Err(GitRunError::Hardening(_)) => Err(Halt::Refused(LocalReadFailure::Refused)),
         Err(GitRunError::Spawn(error)) if error.kind() == std::io::ErrorKind::NotFound => {
-            Err(LocalReadFailure::Missing)
+            Err(Halt::Refused(LocalReadFailure::Missing))
         }
-        Err(GitRunError::Spawn(_)) => Err(LocalReadFailure::Unstartable),
-        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(LocalReadFailure::TimedOut),
-        Err(GitRunError::OutputTooLarge) => Err(LocalReadFailure::TooLarge),
+        Err(GitRunError::Spawn(_)) => Err(Halt::Refused(LocalReadFailure::Unstartable)),
+        Err(GitRunError::TimedOut | GitRunError::Stopped) => Err(Halt::Late),
+        Err(GitRunError::OutputTooLarge) => Err(Halt::Refused(LocalReadFailure::TooLarge)),
     }
+}
+
+/// [`local_git_read`] for a caller whose own answer has no deadline: this one read has
+/// [`LOCAL_GIT_READ_DEADLINE`].
+pub(crate) fn lone_local_git_read(
+    cwd: &Path,
+    args: &[&str],
+) -> Result<String, Halt<LocalReadFailure>> {
+    let budget = Budget::of(unless_stood_in(LOCAL_GIT_READ_DEADLINE));
+    local_git_read(cwd, args, &budget)
 }
 
 pub(super) struct BoundedLines {

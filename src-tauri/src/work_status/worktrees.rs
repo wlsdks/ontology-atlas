@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
+use atlas_contract::{Budget, Halt};
 use serde::Serialize;
 
 use crate::child_process::process_key::ProcessKey;
@@ -188,9 +189,7 @@ pub(crate) fn standing_of(
 fn unread_after(failure: LocalReadFailure, folder: &Path) -> Unread {
     match failure {
         LocalReadFailure::Missing => Unread::GitMissing,
-        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge | LocalReadFailure::TimedOut => {
-            Unread::Unreadable
-        }
+        LocalReadFailure::Unstartable | LocalReadFailure::TooLarge => Unread::Unreadable,
         LocalReadFailure::Refused => match Refusal::of(folder.ancestors()) {
             Refusal::OfRepository => Unread::GitRefused,
             Refusal::NotRepository => Unread::NotRepository,
@@ -202,11 +201,12 @@ pub(super) fn read_repository(
     chosen: &Path,
     acp_roots: &[(ProcessKey, PathBuf)],
     processes: &[AgentProcess],
-) -> Result<RepositoryRead, Unread> {
+    budget: &Budget,
+) -> Result<RepositoryRead, Halt<Unread>> {
     let listing = if let Some(listing) = kept_listing::that_holds(chosen) {
         listing
     } else {
-        let listing = Arc::new(list_repository(chosen)?);
+        let listing = Arc::new(list_repository(chosen, budget)?);
         kept_listing::keep(Arc::clone(&listing));
         listing
     };
@@ -216,19 +216,25 @@ pub(super) fn read_repository(
     Ok(read)
 }
 
-fn list_repository(chosen: &Path) -> Result<Listing, Unread> {
+fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unread>> {
     let read_at = Instant::now();
-    let refused = |failure| unread_after(failure, chosen);
-    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"]).map_err(refused)?;
-    let root = crate::canonical_source_root(toplevel.trim()).map_err(|_| Unread::Ungranted)?;
+    let refused = |halt| match halt {
+        Halt::Late => Halt::Late,
+        Halt::Refused(failure) => Halt::Refused(unread_after(failure, chosen)),
+    };
+    let toplevel = git_read(chosen, &["rev-parse", "--show-toplevel"], budget).map_err(refused)?;
+    let root = crate::canonical_source_root(toplevel.trim())
+        .map_err(|_| Halt::Refused(Unread::Ungranted))?;
     let common_dir = git_read(
         &root,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+        budget,
     )
     .map_err(refused)?;
     let common_dir = PathBuf::from(common_dir.trim());
     let stamp = repository_stamp(&common_dir);
-    let listing = git_read(&root, &["worktree", "list", "--porcelain", "-z"]).map_err(refused)?;
+    let listing =
+        git_read(&root, &["worktree", "list", "--porcelain", "-z"], budget).map_err(refused)?;
     let entries = parse_porcelain(&listing);
     let pointers = entries
         .iter()
@@ -239,13 +245,14 @@ fn list_repository(chosen: &Path) -> Result<Listing, Unread> {
         })
         .collect();
 
-    let base = crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args).ok());
+    let base =
+        crate::git::base_line::base_line(&|args: &[&str]| git_read(&root, args, budget).ok());
     let base_head = base
         .as_ref()
-        .and_then(|line| verified_head(&root, &line.reference));
+        .and_then(|line| verified_head(&root, &line.reference, budget));
     let base_branch = base.map(|line| line.branch);
     let admin_ids = admin_ids_by_worktree(&common_dir);
-    let (host, slug) = remote::origin(&root);
+    let (host, slug) = remote::origin(&root, budget);
     let repository = slug.unwrap_or_else(|| folder_name(&root));
 
     let mut rows: Vec<WorktreeRow> = entries
@@ -279,7 +286,9 @@ fn list_repository(chosen: &Path) -> Result<Listing, Unread> {
         base_branch.as_deref(),
         base_head.as_deref(),
         &known_heads::from_last_read(),
+        budget,
     );
+    budget.left()?;
     known_heads::keep(KnownHeads::of(&rows, base_head.as_deref(), |row| {
         !stands_on_base_branch(row, base_branch.as_deref())
     }));
@@ -402,11 +411,15 @@ fn base_row(
     }
 }
 
-fn verified_head(root: &Path, reference: &str) -> Option<String> {
-    git_read(root, &["rev-parse", "--verify", "--quiet", reference])
-        .ok()
-        .map(|head| head.trim().to_string())
-        .filter(|head| !head.is_empty())
+fn verified_head(root: &Path, reference: &str, budget: &Budget) -> Option<String> {
+    git_read(
+        root,
+        &["rev-parse", "--verify", "--quiet", reference],
+        budget,
+    )
+    .ok()
+    .map(|head| head.trim().to_string())
+    .filter(|head| !head.is_empty())
 }
 
 /// Two reads per row `known` does not answer (commits beyond the base, and the last commit's time
@@ -419,13 +432,14 @@ fn measure_heads(
     base: Option<&str>,
     base_head: Option<&str>,
     known: &KnownHeads,
+    budget: &Budget,
 ) {
     let per_worker = rows.len().div_ceil(MEASURE_WORKERS).max(1);
     std::thread::scope(|scope| {
         for chunk in rows.chunks_mut(per_worker) {
             scope.spawn(move || {
                 for row in chunk {
-                    measure_head(root, row, base, base_head, known);
+                    measure_head(root, row, base, base_head, known, budget);
                 }
             });
         }
@@ -440,7 +454,7 @@ fn measure_heads(
         .iter()
         .any(|row| !is_base_row(row, base) && row.ahead == Some(0));
     let first_parent: Option<HashSet<String>> = if needs_line {
-        git_read(root, &["rev-list", "--first-parent", base_head])
+        git_read(root, &["rev-list", "--first-parent", base_head], budget)
             .ok()
             .map(|text| text.lines().map(str::to_string).collect())
     } else {
@@ -506,6 +520,7 @@ fn measure_head(
     base: Option<&str>,
     base_head: Option<&str>,
     known: &KnownHeads,
+    budget: &Budget,
 ) {
     let Some(head) = row.head.clone() else {
         return;
@@ -516,24 +531,24 @@ fn measure_head(
     } else if let Some(base_head) = base_head.filter(|_| base.is_some()) {
         row.ahead = known
             .ahead(base_head, &head)
-            .or_else(|| commits_beyond(root, base_head, &head));
+            .or_else(|| commits_beyond(root, base_head, &head, budget));
     }
     if let Some(last) = known
         .last_commit(&head)
-        .or_else(|| last_commit(root, &head))
+        .or_else(|| last_commit(root, &head, budget))
     {
         row.last_commit_at = Some(last.at);
         row.last_commit_author = last.author;
     }
 }
 
-fn commits_beyond(root: &Path, base_head: &str, head: &str) -> Option<u32> {
+fn commits_beyond(root: &Path, base_head: &str, head: &str, budget: &Budget) -> Option<u32> {
     let range = format!("{base_head}..{head}");
-    let count = git_read(root, &["rev-list", "--count", &range]).ok()?;
+    let count = git_read(root, &["rev-list", "--count", &range], budget).ok()?;
     count.trim().parse().ok()
 }
 
-fn last_commit(root: &Path, head: &str) -> Option<LastCommit> {
+fn last_commit(root: &Path, head: &str, budget: &Budget) -> Option<LastCommit> {
     let text = git_read(
         root,
         &[
@@ -544,6 +559,7 @@ fn last_commit(root: &Path, head: &str) -> Option<LastCommit> {
             head,
             "--",
         ],
+        budget,
     )
     .ok()?;
     let (time, author) = text

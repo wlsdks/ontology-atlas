@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use atlas_contract::{Budget, Halt};
+
 use crate::child_process::process_key::ProcessKey;
 
 use super::Unread;
@@ -26,6 +28,10 @@ fn git_arg(path: &Path) -> String {
     text.strip_prefix(r"\\?\")
         .map(str::to_owned)
         .unwrap_or(text)
+}
+
+fn unhurried() -> Budget {
+    Budget::of(Duration::from_mins(1))
 }
 
 struct Repo {
@@ -94,7 +100,7 @@ impl Repo {
     }
 
     fn rows(&self) -> Vec<WorktreeRow> {
-        read_repository(&self.main, &[], &[])
+        read_repository(&self.main, &[], &[], &unhurried())
             .expect("repository reads")
             .rows
     }
@@ -198,6 +204,7 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
             Some("main"),
             Some(base_head),
             &known,
+            &unhurried(),
         );
         let facts = |branch| {
             let row = row(&again, branch);
@@ -220,7 +227,7 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
 fn a_listing_holds_until_git_or_a_folder_changes() {
     let repo = Repo::new("kept-listing");
     let worktree = repo.worktree("feat/kept");
-    let listed = || list_repository(&repo.main).expect("repository reads");
+    let listed = || list_repository(&repo.main, &unhurried()).expect("repository reads");
     let holds = |listing: &Listing| listing.holds(&repo.main, listing.read_at);
 
     let listing = listed();
@@ -519,7 +526,7 @@ fn every_worktree_the_listing_reports_has_a_row() {
     );
 
     let started = std::time::Instant::now();
-    let read = read_repository(&repo.main, &[], &[]).expect("repository reads");
+    let read = read_repository(&repo.main, &[], &[], &unhurried()).expect("repository reads");
     let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
     for index in 0..12 {
@@ -669,6 +676,7 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
             process(8, &repo.main),
             process(9, &outside),
         ],
+        &unhurried(),
     )
     .expect("repository reads");
     let pids = |row: &WorktreeRow| {
@@ -701,7 +709,8 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
     let found = crate::work_status::agent_processes::agent_processes(&[]);
     let _ = child.kill();
     let _ = child.wait();
-    let read = read_repository(&repo.main, &[], found.rows()).expect("repository reads");
+    let read =
+        read_repository(&repo.main, &[], found.rows(), &unhurried()).expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row
@@ -795,6 +804,7 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
             folder: inside,
             terminal: None,
         }],
+        &unhurried(),
     )
     .expect("repository reads");
     assert!(read.rows.iter().all(|row| row.agent_processes.is_empty()));
@@ -805,14 +815,35 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     let repo = Repo::new("refused");
     let plain = repo.dir.join("plain");
     fs::create_dir_all(&plain).unwrap();
-    let status = |folder: &Path| read_repository(folder, &[], &[]).err();
+    let status = |folder: &Path| read_repository(folder, &[], &[], &unhurried()).err();
     assert_eq!(status(&repo.main), None);
-    assert_eq!(status(&plain), Some(Unread::NotRepository));
+    assert_eq!(status(&plain), Some(Halt::Refused(Unread::NotRepository)));
     let inner = repo.main.join("inner");
     fs::create_dir_all(&inner).unwrap();
     fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
-    assert_eq!(status(&repo.main), Some(Unread::GitRefused));
-    assert_eq!(status(&inner), Some(Unread::GitRefused));
+    assert_eq!(status(&repo.main), Some(Halt::Refused(Unread::GitRefused)));
+    assert_eq!(status(&inner), Some(Halt::Refused(Unread::GitRefused)));
+}
+
+/// A listing that ran late would show every worktree as unknown for a minute, so it is no answer.
+#[cfg(unix)]
+#[test]
+fn a_late_listing_is_not_kept_for_the_next_read() {
+    let repo = Repo::new("late");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&stand_ins, "--verify");
+    let budget = Duration::from_secs(1);
+    let late = {
+        let _installed = crate::git::stand_in::install(&stand_ins, budget);
+        read_repository(&repo.main, &[], &[], &Budget::of(budget)).err()
+    };
+    assert_eq!(late, Some(Halt::Late));
+    let rows = repo.rows();
+    assert_eq!(row(&rows, "feat/ahead").standing, Standing::Ahead);
+    assert!(row(&rows, "feat/ahead").last_commit_at.is_some());
 }
 
 mod terminal {
@@ -960,6 +991,7 @@ fn two_conversations_in_one_worktree_both_show() {
             (ProcessKey::fixture(43), outside),
         ],
         &[],
+        &unhurried(),
     )
     .expect("repository reads");
     let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();

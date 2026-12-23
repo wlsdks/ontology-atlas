@@ -325,6 +325,19 @@ impl Pulse {
         batches
     }
 
+    /// Puts back a batch Git had no time for, to be asked about at the next call.
+    pub(crate) fn wait_again(&mut self, batch: VerdictBatch) {
+        let room = self.rooms.get_mut(&batch.worktree_id);
+        let Some(room) = room.filter(|room| room.folder == batch.folder) else {
+            return;
+        };
+        for (relative, times) in batch.paths {
+            for at_ms in times {
+                room.wait_for_verdict(relative.clone(), at_ms);
+            }
+        }
+    }
+
     /// Git's answer for a batch, or `None` when it could not say, which counts nothing and
     /// remembers nothing. A refused path counts nothing and is not asked again until the
     /// worktree's `.gitignore` changes; the paths after it wait for the next call.

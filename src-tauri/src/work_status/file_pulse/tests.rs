@@ -407,9 +407,11 @@ mod with_the_watcher {
     use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
+    use atlas_contract::{Budget, Late};
     use notify_debouncer_full::notify::event::{CreateKind, DataChange, MetadataKind, ModifyKind};
     use notify_debouncer_full::notify::{Event, EventKind};
 
+    use super::super::ignore_check::TIME_LIMIT;
     use super::super::{
         PulseRead, git_check, pulse_read, set_ask_lapse, set_watching, state, stop_watching,
         take_notice, waiting_paths, watcher_is_alive,
@@ -475,7 +477,7 @@ mod with_the_watcher {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .push(batch.worktree_id.clone());
-                git_check(batch)
+                git_check(batch, &Budget::of(TIME_LIMIT))
             },
         )
     }
@@ -493,7 +495,7 @@ mod with_the_watcher {
         }
         poison(&super::super::ASKING);
         poison(state());
-        assert!(pulse_read(vec![], &[], soft_open_file_limit(), |_| None).is_some());
+        assert!(pulse_read(vec![], &[], soft_open_file_limit(), |_| Ok(None)).is_some());
     }
 
     /// The hardened runner reads pathspecs literally, which `check-ignore` refuses outright.
@@ -515,8 +517,9 @@ mod with_the_watcher {
             "new.tmp",
             "name with space.md",
         ];
-        let verdict = super::super::ignore_check::ignored_paths(&base, paths.into_iter())
-            .expect("Git gives a verdict");
+        let verdict =
+            super::super::ignore_check::ignored_paths(&base, paths.into_iter(), TIME_LIMIT)
+                .expect("Git gives a verdict");
         assert_eq!(verdict.refused, None);
         let mut ignored: Vec<String> = verdict.ignored.into_iter().collect();
         ignored.sort();
@@ -540,8 +543,9 @@ mod with_the_watcher {
             ":new.tmp",
             "logs/y",
         ];
-        let verdict = super::super::ignore_check::ignored_paths(&base, paths.into_iter())
-            .expect("no name fails the batch");
+        let verdict =
+            super::super::ignore_check::ignored_paths(&base, paths.into_iter(), TIME_LIMIT)
+                .expect("no name fails the batch");
         assert_eq!(verdict.refused, None);
         let mut ignored: Vec<String> = verdict.ignored.into_iter().collect();
         ignored.sort();
@@ -562,6 +566,7 @@ mod with_the_watcher {
         let verdict = super::super::ignore_check::ignored_paths(
             &repo,
             ["a.rs", "logs/x", "linked/y.rs", "z.rs"].into_iter(),
+            TIME_LIMIT,
         )
         .expect("Git names what it refused");
         assert_eq!(verdict.refused.as_deref(), Some("linked/y.rs"));
@@ -580,13 +585,35 @@ mod with_the_watcher {
         std::fs::create_dir_all(&base).expect("repo folder");
         git(&base, &["init", "-q", "-b", "main"]);
         crate::directory_handles::make_fifo(&base.join(".gitignore"));
-        let verdict = super::super::ignore_check::ignored_paths_within(
+        let verdict = super::super::ignore_check::ignored_paths(
             &base,
             ["a.rs"].into_iter(),
             Duration::from_millis(300),
         );
         let _ = std::fs::remove_dir_all(&base);
         assert_eq!(verdict, None);
+    }
+
+    /// An ask whose time ran out before Git was asked keeps the change for the next one.
+    #[test]
+    fn a_change_the_ask_had_no_time_for_waits_for_the_next_ask() {
+        let _turn = super::ONE_WATCHER_AT_A_TIME
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let folder_temp = tempfile::tempdir().expect("a temporary folder");
+        let folder = crate::verbatim::canonicalize(folder_temp.path()).expect("canonical");
+        let listed = vec![(folder.clone(), "late".to_string())];
+        let drawn = ["late".to_string()];
+        set_watching(true);
+        assert!(pulse_read(listed.clone(), &drawn, 0, |_| Ok(None)).is_some());
+        super::super::notice(&folder.join("a.rs"));
+        let late = Budget::of(Duration::ZERO);
+        assert_eq!(late.left(), Err(Late));
+        let read = pulse_read(listed, &drawn, 0, |batch| git_check(batch, &late));
+        let waiting = super::super::waiting_paths();
+        set_watching(false);
+        assert_eq!(read.map(|read| total(&read, "late")), Some(0));
+        assert_eq!(waiting, 1, "the change was dropped");
     }
 
     /// A page that stops asking without a pause leaves no watcher once the lapse has passed.
@@ -603,7 +630,7 @@ mod with_the_watcher {
         set_ask_lapse(Duration::from_millis(300));
         let drawn = ["lapse".to_string()];
         let listed = vec![(folder.clone(), "lapse".to_string())];
-        assert!(pulse_read(listed, &drawn, soft_open_file_limit(), |_| None).is_some());
+        assert!(pulse_read(listed, &drawn, soft_open_file_limit(), |_| Ok(None)).is_some());
         assert!(watcher_is_alive());
         let deadline = Instant::now() + Duration::from_secs(10);
         while watcher_is_alive() && Instant::now() < deadline {
@@ -637,7 +664,7 @@ mod with_the_watcher {
         // Half of this is one open file short of both rooms.
         let soft_open_file_limit = 2 * (super::watch_cost(&first) + super::watch_cost(&second)) - 1;
         set_watching(true);
-        let read = pulse_read(listed, &drawn, soft_open_file_limit, |_| None);
+        let read = pulse_read(listed, &drawn, soft_open_file_limit, |_| Ok(None));
         set_watching(false);
         let _ = std::fs::remove_dir_all(&base);
         let watched = |id: &str| {
@@ -663,7 +690,7 @@ mod with_the_watcher {
         let listed = vec![(folder.clone(), "paused".to_string())];
         let drawn = vec!["paused".to_string()];
         set_watching(true);
-        assert!(pulse_read(listed.clone(), &drawn, soft_open_file_limit(), |_| None).is_some());
+        assert!(pulse_read(listed.clone(), &drawn, soft_open_file_limit(), |_| Ok(None)).is_some());
         super::super::notice(&folder.join("held.rs"));
         assert_eq!(super::super::waiting_paths(), 1);
         stop_watching();
@@ -682,7 +709,7 @@ mod with_the_watcher {
             pulse_read(listed, &drawn, soft_open_file_limit(), |_| {
                 let _ = in_check.send(());
                 let _ = released.recv();
-                None
+                Ok(None)
             })
         });
         entered.recv().expect("the ask reached its Git check");

@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
+use atlas_contract::{Budget, Late};
+
 use super::drawing::{Drawing, drawn};
 use super::lights::{Lit, lit_files};
 use super::plan::Plan;
@@ -52,9 +54,10 @@ pub(in crate::work_status) fn read(
     worktree_ids: &[String],
     width: u32,
     height: u32,
-) -> Option<FieldRead> {
+    budget: &Budget,
+) -> Result<Option<FieldRead>, Late> {
     if cfg!(windows) {
-        return None;
+        return Ok(None);
     }
     let _asking = ASKING.lock().unwrap_or_else(PoisonError::into_inner);
     brought_up_to_date(
@@ -64,6 +67,7 @@ pub(in crate::work_status) fn read(
             width,
             height,
         },
+        budget,
         |field| field.answer(),
     )
 }
@@ -83,20 +87,23 @@ pub(in crate::work_status) fn lights(
     root: &Path,
     generation: u64,
     since: Option<u64>,
-) -> Option<FieldLightsRead> {
+    budget: &Budget,
+) -> Result<Option<FieldLightsRead>, Late> {
     if cfg!(windows) {
-        return None;
+        return Ok(None);
     }
-    let _asking = asking_unless_busy()?;
+    let Some(_asking) = asking_unless_busy() else {
+        return Ok(None);
+    };
     LEASE.renew();
     let shape = held_field()
         .as_ref()
         .filter(|field| field.root == root)
         .map(|field| field.shape.clone());
     let Some(shape) = shape else {
-        return Some(of_another_generation(0));
+        return Ok(Some(of_another_generation(0)));
     };
-    brought_up_to_date(root, shape, |field| {
+    brought_up_to_date(root, shape, budget, |field| {
         field.lights(generation, since, &opened_files(root))
     })
 }
@@ -113,16 +120,22 @@ fn of_another_generation(generation: u64) -> FieldLightsRead {
     }
 }
 
+/// Late leaves the field as it was and the lists as far as Git got.
 fn brought_up_to_date<T>(
     root: &Path,
     shape: Shape,
+    budget: &Budget,
     answer: impl FnOnce(&mut Field) -> T,
-) -> Option<T> {
+) -> Result<Option<T>, Late> {
+    budget.left()?;
     LEASE.renew();
-    let lists = tracked_files::held(root).refreshed(&shape.worktree_ids)?;
+    let Some(lists) = tracked_files::held(root).refreshed(&shape.worktree_ids, budget) else {
+        return Ok(None);
+    };
     let uncommitted = uncommitted::current(root);
     LEASE.renew();
     tracked_files::hold(lists.clone());
+    budget.left()?;
     let mut held = held_field();
     let field = held
         .take()
@@ -131,11 +144,11 @@ fn brought_up_to_date<T>(
             root: root.to_path_buf(),
             ..Field::default()
         });
-    Some(answer(held.insert(field.followed(
+    Ok(Some(answer(held.insert(field.followed(
         lists,
         uncommitted,
         shape,
-    ))))
+    )))))
 }
 
 /// What the page asked for last.

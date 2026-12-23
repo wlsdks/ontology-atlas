@@ -37,16 +37,19 @@ impl Fetches<WorkStatusField> for Running {
     fn fetch(
         &self,
         input: WorkStatusFieldInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<FieldRead>, Halt<Infallible>> {
         let side = |px: u32| px.clamp(MIN_SIDE_PX, MAX_SIDE_PX);
-        Ok(input.repository_path.granted().ok().and_then(|root| {
-            field::read(
-                &root,
-                &input.worktree_ids,
-                side(input.width),
-                side(input.height),
-            )
-        }))
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        let (width, height) = (side(input.width), side(input.height));
+        Ok(field::read(
+            &root,
+            &input.worktree_ids,
+            width,
+            height,
+            budget,
+        )?)
     }
 }

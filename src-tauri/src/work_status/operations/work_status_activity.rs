@@ -37,10 +37,17 @@ impl Fetches<WorkStatusActivity> for Running {
     fn fetch(
         &self,
         input: WorkStatusActivityInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<WorktreeActivity>, Halt<Infallible>> {
-        Ok(input.repository_path.granted().ok().and_then(|root| {
-            read_activity(&root, &input.worktree_id, input.base_branch.as_deref())
-        }))
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        let base_branch = input.base_branch.as_deref();
+        Ok(read_activity(
+            &root,
+            &input.worktree_id,
+            base_branch,
+            budget,
+        )?)
     }
 }

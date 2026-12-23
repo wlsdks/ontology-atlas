@@ -1,16 +1,22 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, Instant};
+
+use atlas_contract::{Budget, Halt, Late};
 
 use super::{
     COMMIT_READS, Change, Reading, SUBJECT_MAX_CHARS, Uncommitted, activity_stamps, clean_subject,
-    exclusively, join_git_path, last_changed_first, parse_log, parse_status, read_activity,
-    uncommitted,
+    exclusively, join_git_path, last_changed_first, parse_log, parse_status, uncommitted,
 };
 
 /// One read runs at a time across the app, and the commit reads are counted: the tests that
 /// read take turns.
 static READS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn read_activity(root: &Path, id: &str, base: Option<&str>) -> Option<super::WorktreeActivity> {
+    super::read_activity(root, id, base, &Budget::of(Duration::from_mins(1))).expect("in time")
+}
 
 const SEP: char = '\u{1f}';
 
@@ -354,7 +360,6 @@ fn a_read_that_panics_frees_the_next_read() {
 #[cfg(unix)]
 #[test]
 fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_still_answers() {
-    use std::time::{Duration, Instant};
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -384,39 +389,81 @@ fn a_git_read_that_never_ends_answers_within_its_deadline_and_the_next_read_stil
     crate::git::stand_in::git_that_never_finishes(&stand_ins, "log");
 
     let deadline = Duration::from_secs(1);
+    let commit_reads = COMMIT_READS.load(std::sync::atomic::Ordering::SeqCst);
     let (answers, answered) = std::sync::mpsc::channel();
+    let asked = main.clone();
     std::thread::spawn(move || {
         let _installed = crate::git::stand_in::install(&stand_ins, deadline);
-        for id in ["feat", "feat"] {
-            let started = Instant::now();
-            let read = read_activity(&main, id, Some("main"));
-            if answers.send((read, started.elapsed())).is_err() {
+        for _ in 0..2 {
+            let read = super::read_activity(&asked, "feat", Some("main"), &Budget::of(deadline));
+            if answers.send(read).is_err() {
                 return;
             }
         }
     });
     for round in 1..=2 {
-        let (read, took) = answered
+        let read = answered
             .recv_timeout(deadline + Duration::from_secs(5))
             .unwrap_or_else(|_| panic!("read {round} never answered"));
-        let read = read.unwrap_or_else(|| panic!("read {round} was turned away"));
-        assert_eq!(read.commits, None, "a read that timed out is unknown");
-        assert!(took < deadline + Duration::from_secs(5), "{took:?}");
+        assert_eq!(read, Err(Late), "read {round}");
     }
+    let read = read_activity(&main, "feat", Some("main")).expect("reads");
+    assert_eq!(
+        read.unpushed,
+        Some(2),
+        "a late read's unknown facts were kept"
+    );
+    let commit_reads = COMMIT_READS.load(std::sync::atomic::Ordering::SeqCst) - commit_reads;
+    assert_eq!(commit_reads, 3, "no late read was kept");
+}
+
+/// Git hangs in all of an activity read's five questions, and the caller waits one deadline.
+#[cfg(unix)]
+#[test]
+fn a_git_that_hangs_in_every_read_costs_one_deadline_and_not_five() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "user.email", "test@example.invalid"]);
+    git(&main, &["config", "user.name", "atlas test"]);
+    commit(&main, "base.md", "base");
+    let feat = git_arg(&dir.join("feat"));
+    git(&main, &["worktree", "add", "-q", "-b", "feat/x", &feat]);
+    let stand_ins = dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_never_finishes(&stand_ins, "--literal-pathspecs");
+
+    let deadline = Duration::from_secs(1);
+    let _installed = crate::git::stand_in::install(&stand_ins, deadline);
+    let started = Instant::now();
+    let read = super::read_activity(&main, "feat", Some("main"), &Budget::of(deadline));
+    let took = started.elapsed();
+    assert_eq!(read, Err(Late));
+    assert!(
+        took < 2 * deadline,
+        "[I10] one deadline covers the whole read, not {took:?}"
+    );
 }
 
 #[test]
-fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
+fn a_git_read_ended_by_its_budget_is_late_and_not_refused() {
     use super::super::git_read::git_read;
     use crate::git::LocalReadFailure;
     let dir_temp = tempfile::tempdir().expect("a temporary folder");
     let dir = crate::verbatim::canonicalize(dir_temp.path()).unwrap();
     git(&dir, &["init", "-q", "-b", "main"]);
-    assert!(git_read(&dir, &["rev-parse", "--git-dir"]).is_ok());
-    let _installed = crate::git::stand_in::install(&dir, std::time::Duration::ZERO);
+    let read = |args: &[&str], limit| git_read(&dir, args, &Budget::of(limit));
+    let git_dir = ["rev-parse", "--git-dir"];
+    assert!(read(&git_dir, Duration::from_mins(1)).is_ok());
+    assert_eq!(read(&git_dir, Duration::ZERO), Err(Halt::Late));
     assert_eq!(
-        git_read(&dir, &["rev-parse", "--git-dir"]),
-        Err(LocalReadFailure::TimedOut)
+        read(&["rev-parse", "--verify", "absent"], Duration::from_mins(1)),
+        Err(Halt::Refused(LocalReadFailure::Refused))
     );
 }
 
@@ -424,7 +471,6 @@ fn a_read_past_its_deadline_is_timed_out_and_not_refused() {
 #[cfg(unix)]
 #[test]
 fn a_pipe_planted_where_a_worktree_record_is_read_is_refused_and_the_next_read_still_answers() {
-    use std::time::Duration;
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

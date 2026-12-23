@@ -38,12 +38,11 @@ impl Fetches<WorkStatusFieldLights> for Running {
     fn fetch(
         &self,
         input: WorkStatusFieldLightsInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<Option<FieldLightsRead>, Halt<Infallible>> {
-        Ok(input
-            .repository_path
-            .granted()
-            .ok()
-            .and_then(|root| field::lights(&root, input.generation, input.since)))
+        let Ok(root) = input.repository_path.granted() else {
+            return Ok(None);
+        };
+        Ok(field::lights(&root, input.generation, input.since, budget)?)
     }
 }
