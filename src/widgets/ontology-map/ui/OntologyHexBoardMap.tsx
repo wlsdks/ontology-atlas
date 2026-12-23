@@ -22,6 +22,7 @@ import { hexNeighborInDirection, type HexWalkDirection } from "../model/board/he
 import { cameraOfKept, clampHexCamera, focusShift, keptOfCamera, regionFitCamera, restCameraAboveFooter, routeFrameOf, sameHexCamera, type BoardSelectionMove, type KeptHexCamera, type RouteFrame } from "../model/board/hex-camera";
 import { computeFocusPlan, type FocusJob } from "../model/board/hex-focus-plan";
 import { rankCheckFirst, tallyTrust, tileTrust, type TileTrust, type TrustTally } from "../model/board/trust-board";
+import { tileStandingFor } from "../model/board/hex-selection";
 import { pickFlatTile, placeHexTooltip } from "../model/board/hex-hover";
 import { useHexMeasure } from "../model/board/use-hex-measure";
 import { closedNodes, HexFocusRoutes } from "../model/board/routes/hex-routes";
@@ -117,7 +118,7 @@ const risenKeys = new Set<string>();
 export function OntologyHexBoardMap({
   nodes,
   edges,
-  selectedId,
+  selectedId: chosenId,
   evidence,
   evidenceMeasured,
   staleFiles,
@@ -160,7 +161,7 @@ export function OntologyHexBoardMap({
   const [band, setBand] = useState<HexBand>("names");
   /** The cell size last drawn, rounded — mirrored onto the root for measurement. */
   const [drawnR, setDrawnR] = useState<number | null>(null);
-  const selectedRef = useRef(selectedId);
+  const selectedRef = useRef(chosenId);
   const arrivalKeyRef = useLatestRef(arrivalKey);
   const camRef = useRef<Camera | null>(null);
   const restRef = useRef<Camera | null>(null);
@@ -174,7 +175,7 @@ export function OntologyHexBoardMap({
   const animRef = useRef<{ from: Camera; to: Camera; start: number } | null>(null);
   const zoomRef = useRef<{ from: Camera; toR: number; ax: number; ay: number; startMs: number } | null>(null);
   const pinchWheelRef = useRef(createPinchWheelStream());
-  const dimRef = useRef({ t: selectedId ? 1 : 0, target: selectedId ? 1 : 0 });
+  const dimRef = useRef({ t: chosenId ? 1 : 0, target: chosenId ? 1 : 0 });
   const sweepRef = useRef<number | null>(null);
   const arrivalRef = useRef<number | null>(null);
   const rowRef = useRef<number | null>(null);
@@ -223,6 +224,7 @@ export function OntologyHexBoardMap({
   const { laid, failure } = useHeldLayout(askLayout, onArrangeFailed);
   const layout = laid?.layout ?? null;
   const lattice = laid?.lattice ?? null;
+  const selectedId = useMemo(() => tileStandingFor(layout, chosenId), [layout, chosenId]);
   // What is drawn reads the graph its layout was asked with, which a newer one may already follow.
   const drawnNodes = laid?.nodes ?? nodes;
   useEffect(() => {
