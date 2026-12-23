@@ -20,15 +20,23 @@ from the start of the map.
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After
-the turn, the conversation shows **Changed this conversation**: each write group
-the turn made, with Undo per group and for the whole conversation. A group goes
-back whole, so a rename takes its referrers with it. A group holding a file that
+the turn, the conversation shows **Changed by this request** (since 2026-12-23): the
+files the latest request changed, one line per file, with one Undo for all of
+them. More than three stand behind the chevron. Files of earlier requests are
+behind a closed row, one list per request with its own Undo, and Undo all at the
+end. Undo puts a request's writes back one by one, the newest first, and stops at
+the first one it must refuse; the count then says what still stands. A write goes
+back whole, so a rename takes its referrers with it. A write holding a file that
 changed afterwards is refused, the file stays, and the panel says what changed
-it: an edit, or a later write in the list, which is undone first. A file the turn
+it: an edit, or a later write, which is undone first. The X folds the box to one
+line and confirms nothing: the files were already saved. The box is that line
+too while a request runs and after one that changed nothing. A request the app
+did not see start, as in a conversation opened again after a restart, counts as an
+earlier one. A file the turn
 made stays the same way while the editor holds unsaved words for it, and the panel
 says so. A rename of
 letter case alone is refused for that reason where the disk ignores case. An
-undo that stopped partway says so, and **Finish undo** on that write puts back
+undo that stopped partway says so, and **Finish undo** on that request puts back
 the rest. When Atlas closed during a turn, the conversation says that what no
 write lists cannot be undone here, and names the files that changed without
 saying who changed them. Undo waits while a turn runs. A

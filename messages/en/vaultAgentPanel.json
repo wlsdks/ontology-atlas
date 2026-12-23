@@ -24,7 +24,7 @@
     "recorded": "Every round trip is recorded in {path}, with each tool reply it carried.",
     "accept": "Got it",
     "cancel": "Not now",
-    "consent": "Edits apply as the agent makes them, and each one is listed under Changed this conversation, where you can undo it. With Ask before every write on, or while undo is not ready, each edit waits for you first."
+    "consent": "Edits apply as the agent makes them, and each one is listed under Changed by this request, where you can undo it. With Ask before every write on, or while undo is not ready, each edit waits for you first."
   },
   "promptDisclosure": {
     "summary": "See the instructions the agent receives",
@@ -89,7 +89,7 @@
     "apply": "{count, plural, one {Apply it} other {Apply all #}}",
     "applying": "Applying…",
     "cancel": "Cancel",
-    "applied": "Applied. Each change is listed under Changed this conversation.",
+    "applied": "Applied. Each change is listed under Changed by this request.",
     "cancelled": "Cancelled. Nothing was written.",
     "failed": "{count, plural, one {# change was not written.} other {# changes were not written.}}",
     "callFailed": "No longer waiting to be applied. Ask the agent again.",

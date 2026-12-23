@@ -1,13 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import type { UndoChangedGroup, UndoHeldBack } from '@/shared/lib/agent-undo';
-import { Button, controlClass } from '@/shared/ui';
+import { CloseButton, controlClass } from '@/shared/ui';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
+import { filesOfRequest, splitRequests, standingFiles, type RequestFile } from '../model/request-files';
+import { useRequestStart } from '../model/request-starts';
 
-/** The words for each reason: beside the file, on its group's disabled Undo, and after a refusal. */
+/** The words for each reason: beside the file, on its request's disabled Undo, and after a refusal. */
 const HELD_BACK_WORDS = {
   edited: { file: 'editedSince', button: 'keptEdit', refused: 'refused' },
   // Said only after a press: the list is made without asking the editor.
@@ -20,14 +25,14 @@ const REASONS = Object.keys(HELD_BACK_WORDS) as UndoHeldBack[];
 /** A notice names this many files and counts the rest. */
 const FILES_NAMED = 5;
 
-const filesOf = (groups: readonly UndoChangedGroup[]) => new Set(groups.flatMap((group) => group.files.map((file) => file.path))).size;
+/** A request that changed more files than this lists them behind the chevron: their rows stand just above. */
+const FILES_LISTED = 3;
 
 /**
- * Every file the conversation's agent turns changed, grouped by the write that changed them, with
- * Undo per group and for the whole conversation. A group goes back whole: a rename takes its
- * referrers with it. A file changed since is kept as it is, and its group says what changed it.
- * The files are already saved, and the panel says so; OK folds it to one line that reopens the
- * list. Folding writes nothing and undo stays offered as long as it would be open.
+ * The files the conversation's latest request changed, with one Undo for the request, and the
+ * earlier requests' files behind a row of their own. A request goes back write by write, the newest
+ * first, and stops at a write whose file was changed since. The files are already saved: closing the
+ * box confirms nothing, and the line it leaves opens it again.
  */
 export function ChangedThisConversation({
   rootPath,
@@ -40,35 +45,28 @@ export function ChangedThisConversation({
   turnRunning: boolean;
 }) {
   const t = useTranslations('agentUndo');
-  const { changes, undoing, refused, failure, undo } = useConversationChanges(rootPath, conversationId);
+  const { changes, undoing, refused, failure, undo, dismiss } = useConversationChanges(rootPath, conversationId);
+  const { start, chosen, choose } = useRequestStart(rootPath && conversationId ? `${rootPath}\n${conversationId}` : null, changes, turnRunning);
   const groups = changes?.groups ?? [];
-  // Folded for the list as it stood: a later write, or a word about undo, opens it again.
-  const [foldedAt, setFoldedAt] = useState<string | null>(null);
   // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
   const unrecorded = changes?.unrecorded === true;
   // The app closed during a turn: what no write lists is named, and cannot be undone.
   const cutShort = changes?.cutShort ?? null;
   if (groups.length === 0 && !unrecorded && !cutShort) return null;
 
+  const { latest, earlier } = splitRequests(groups, start);
   const standing = groups.filter((group) => !group.undone);
-  const fileCount = filesOf(groups);
-  const allUndone = groups.length > 0 && standing.length === 0 && !unrecorded;
-  const savedWords = allUndone ? t('allUndone') : standing.length < groups.length ? t('savedCount', { count: filesOf(standing) }) : t('savedInFolder');
   const blocked = turnRunning || undoing !== null;
-  const refusedFiles = refused.flatMap((group) => group.files);
-  // What the agent made leads; the file count and the saved state stay beside it.
-  const made = conceptsMade(groups);
-  const listKey = `${conversationId ?? ''}:${groups.map((group) => group.id).join(',')}`;
   // Said until it is finished, and left to the failure's own words right after a press.
   const unfinished = !blocked && failure === null
     && standing.some((group) => group.undoUnfinished && !group.files.some((file) => file.heldBack));
-  // Some of its files are back and some are not, so no count of saved files is true.
-  const halfUndone = standing.some((group) => group.undoUnfinished);
-  const needsWords = unrecorded || unfinished || refusedFiles.length > 0 || failure !== null;
-  const folded = foldedAt === listKey && !needsWords;
+  const needsWords = unrecorded || unfinished || refused.length > 0 || failure !== null;
+  // A new write, or the end of a turn, makes it another list: what the person chose was for the one they saw.
+  const list = `${turnRunning ? 'running' : 'idle'}:${groups.map((group) => group.id).join(',')}`;
+  const isOpen = needsWords || (chosen?.list === list ? chosen.open : cutShort !== null || (!turnRunning && latest.length > 0));
 
-  if (folded) {
-    const foldedWords = groups.length === 0 ? t('heading') : allUndone ? savedWords : t('savedCount', { count: filesOf(standing) });
+  if (!isOpen) {
+    const isAllUndone = groups.length > 0 && standing.length === 0;
     return (
       <section
         data-testid="agent-undo-changes"
@@ -76,11 +74,13 @@ export function ChangedThisConversation({
         aria-label={t('heading')}
         className="flex items-center justify-between gap-2 px-1 text-label tracking-label text-[color:var(--color-text-tertiary)]"
       >
-        <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">{foldedWords}</p>
+        <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">
+          {groups.length === 0 ? t('heading') : isAllUndone ? t('allUndone') : t('savedCount', { count: standingFiles(groups) })}
+        </p>
         <button
           type="button"
           data-testid="agent-undo-reopen"
-          onClick={() => setFoldedAt(null)}
+          onClick={() => choose(list, true)}
           className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'shrink-0 tracking-label' })}
         >
           {t('reopen')}
@@ -89,95 +89,247 @@ export function ChangedThisConversation({
     );
   }
 
+  const refusedFiles = refused.flatMap((group) => group.files);
+  const undoAll = (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        data-testid="agent-undo-all"
+        disabled={blocked || (standing.length === 0 && !unrecorded)}
+        onClick={() => void undo(null)}
+        className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
+      >
+        {undoing === 'all' ? t('undoing') : t('undoAll')}
+      </button>
+    </div>
+  );
   return (
     <section
       data-testid="agent-undo-changes"
       aria-label={t('heading')}
-      className="flex flex-col gap-2 rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] p-3"
+      className="flex min-h-0 flex-col rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] px-3 py-2.5"
     >
-      <header className="flex items-center justify-between gap-2">
-        <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">
-          {made
-            ? t('made', {
-                list: (['domains', 'capabilities', 'elements'] as const)
-                  .filter((kind) => made[kind] > 0)
-                  .map((kind) => t(`madeKind.${kind}`, { count: made[kind] }))
-                  .join(' · '),
-              })
-            : t('heading')}
-          {groups.length > 0 ? (
-            <>
-              <span className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
-                {t('fileCount', { count: fileCount })}
-              </span>
-              {halfUndone ? null : (
-                <span data-testid="agent-undo-saved" className="ml-2 text-label tracking-label font-normal text-[color:var(--color-text-tertiary)]">
-                  {savedWords}
-                </span>
-              )}
-            </>
-          ) : null}
-        </p>
-        {/* The panel's primary act, outlined: the conversation's Send keeps the one indigo fill. */}
-        <Button
-          variant="outline"
-          size="sm"
-          data-testid="agent-undo-ok"
-          disabled={needsWords || undoing !== null}
-          onClick={() => setFoldedAt(listKey)}
-          className="shrink-0"
-        >
-          {t('ok')}
-        </Button>
-      </header>
+      <ChangedFiles
+        latest={latest}
+        earlier={earlier}
+        blocked={blocked}
+        undoing={undoing}
+        onUndo={(ids) => void undo(ids)}
+        onClose={unrecorded || unfinished || undoing !== null ? null : () => {
+          dismiss();
+          choose(list, false);
+        }}
+        notices={(
+          <>
+            {cutShort ? (
+              <Notice testId="agent-undo-cut-short">
+                {t('cutShort')}
+                {cutShort.changed.length > 0 ? (
+                  <span className="mt-1 block [overflow-wrap:anywhere]">
+                    {t('cutShortFiles', {
+                      paths: cutShort.changed.slice(0, FILES_NAMED).join(', '),
+                      more: Math.max(0, cutShort.changed.length - FILES_NAMED),
+                    })}
+                  </span>
+                ) : null}
+              </Notice>
+            ) : null}
+            {unrecorded ? <Notice testId="agent-undo-unrecorded">{t('unrecorded')}</Notice> : null}
+            {REASONS.map((reason) => {
+              const paths = refusedFiles.filter((file) => file.reason === reason).map((file) => file.path);
+              if (paths.length === 0) return null;
+              return <Notice key={reason} testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
+            })}
+            {failure ? <Notice urgent>{t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}</Notice> : null}
+            {unfinished ? <Notice testId="agent-undo-unfinished">{t('unfinished')}</Notice> : null}
+          </>
+        )}
+        // With no earlier request its row is not there, yet a refused write must not keep the rest from going back.
+        undoAll={undoAll}
+        offersUndoAll={unrecorded || (earlier.length === 0 && refused.length > 0)}
+      />
+    </section>
+  );
+}
 
-      {cutShort ? (
-        <Notice testId="agent-undo-cut-short">
-          {t('cutShort')}
-          {cutShort.changed.length > 0 ? (
-            <span className="mt-1 block [overflow-wrap:anywhere]">
-              {t('cutShortFiles', {
-                paths: cutShort.changed.slice(0, FILES_NAMED).join(', '),
-                more: Math.max(0, cutShort.changed.length - FILES_NAMED),
-              })}
-            </span>
-          ) : null}
-        </Notice>
+function ChangedFiles({ latest, earlier, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
+  latest: readonly UndoChangedGroup[];
+  earlier: readonly (readonly UndoChangedGroup[])[];
+  blocked: boolean;
+  undoing: string | null;
+  onUndo: (groups: readonly string[]) => void;
+  /** Null while the box says something that is still true and still to do. */
+  onClose: (() => void) | null;
+  notices: ReactNode;
+  undoAll: ReactNode;
+  offersUndoAll: boolean;
+}) {
+  const t = useTranslations('agentUndo');
+  const id = useId();
+  const [showsFiles, setShowsFiles] = useState(false);
+  const [showsEarlier, setShowsEarlier] = useState(false);
+  const files = filesOfRequest(latest);
+  const earlierCount = filesOfRequest(earlier.toReversed().flat()).length;
+  const standing = files.filter((file) => !file.undone).length;
+  // Some of its files are back and some are not, so no count of saved files is true.
+  const isHalfUndone = latest.some((group) => !group.undone && group.undoUnfinished);
+  const made = conceptsMade(latest);
+  const isLong = files.length > FILES_LISTED;
+  const hasLatest = files.length > 0;
+  // With no files of its own to head the box, the earlier ones head it and stand open.
+  const earlierOpen = !hasLatest || showsEarlier;
+  const title = !hasLatest
+    ? earlier.length > 0 ? t('earlier', { count: earlierCount }) : t('heading')
+    : made
+      ? t('made', {
+          list: (['domains', 'capabilities', 'elements'] as const)
+            .filter((kind) => made[kind] > 0)
+            .map((kind) => t(`madeKind.${kind}`, { count: made[kind] }))
+            .join(' · '),
+        })
+      : t('thisRequest');
+  const heading = (
+    <>
+      <span className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{title}</span>
+      {hasLatest && !isHalfUndone ? (
+        <span data-testid="agent-undo-saved" className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">
+          {standing === 0 ? t('allUndone') : t('savedInFolder', { count: standing })}
+        </span>
       ) : null}
-      {unrecorded ? <Notice testId="agent-undo-unrecorded">{t('unrecorded')}</Notice> : null}
-      {REASONS.map((reason) => {
-        const paths = refusedFiles.filter((file) => file.reason === reason).map((file) => file.path);
-        if (paths.length === 0) return null;
-        return <Notice key={reason} testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
-      })}
-      {failure ? <Notice urgent>{t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}</Notice> : null}
-      {unfinished ? <Notice testId="agent-undo-unfinished">{t('unfinished')}</Notice> : null}
-
-      <ul className="flex max-h-48 list-none flex-col gap-1 overflow-y-auto">
-        {groups.map((group) => (
-          <ChangedGroupRow
-            key={group.id}
-            group={group}
-            blocked={blocked}
-            undoing={undoing === group.id}
-            onUndo={() => void undo(group.id)}
-          />
-        ))}
-      </ul>
-      {groups.length > 0 || unrecorded ? (
-        <div className="flex justify-end">
+    </>
+  );
+  return (
+    <>
+      <header className="flex min-h-8 shrink-0 items-center gap-2">
+        {isLong ? (
           <button
             type="button"
-            data-testid="agent-undo-all"
-            disabled={blocked || (standing.length === 0 && !unrecorded)}
-            onClick={() => void undo(null)}
-            className={controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'tracking-label' })}
+            data-testid="agent-undo-files-toggle"
+            aria-expanded={showsFiles}
+            aria-controls={`${id}-files`}
+            onClick={() => setShowsFiles(!showsFiles)}
+            className={controlClass({ shape: 'link', tone: 'default', hoverInk: 'strong', className: 'min-w-0 flex-wrap gap-x-2 text-left' })}
           >
-            {undoing === 'all' ? t('undoing') : t('undoAll')}
+            <Chevron open={showsFiles} />
+            {heading}
           </button>
-        </div>
-      ) : null}
-    </section>
+        ) : (
+          <p className="flex min-w-0 flex-wrap items-center gap-x-2">{heading}</p>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {standing > 0 ? (
+            <button
+              type="button"
+              data-testid="agent-undo-request-button"
+              disabled={blocked}
+              onClick={() => onUndo(latest.map((group) => group.id))}
+              className={UNDO_CHIP}
+            >
+              {undoing === latest[0]?.id ? t('undoing') : isHalfUndone ? t('finishUndo') : t('undoCount', { count: standing })}
+            </button>
+          ) : null}
+          {onClose ? <CloseButton data-testid="agent-undo-fold" label={t('collapse')} onClick={onClose} /> : null}
+        </span>
+      </header>
+      <div className="flex min-h-0 flex-col gap-2 overflow-y-auto">
+        {notices}
+        {hasLatest && (!isLong || showsFiles) ? <FileList id={`${id}-files`} files={files} /> : null}
+        {offersUndoAll ? undoAll : null}
+        {earlier.length > 0 ? (
+          <div className={cn('flex flex-col', hasLatest && 'border-t border-[color:var(--color-divider)] pt-1')}>
+            {hasLatest ? (
+              <button
+                type="button"
+                data-testid="agent-undo-earlier-toggle"
+                aria-expanded={earlierOpen}
+                aria-controls={`${id}-earlier`}
+                onClick={() => setShowsEarlier(!showsEarlier)}
+                className={controlClass({ shape: 'link', tone: 'default', hoverInk: 'strong', className: 'gap-2 self-start text-left tracking-label' })}
+              >
+                <Chevron open={earlierOpen} />
+                {t('earlier', { count: earlierCount })}
+              </button>
+            ) : null}
+            {earlierOpen ? (
+              <div id={`${id}-earlier`} className="flex flex-col gap-2">
+                <ul className="flex list-none flex-col gap-3 pt-1">
+                  {earlier.map((request) => (
+                    <EarlierRequest
+                      key={request[0]!.id}
+                      groups={request}
+                      blocked={blocked}
+                      undoing={undoing === request[0]!.id}
+                      onUndo={() => onUndo(request.map((group) => group.id))}
+                    />
+                  ))}
+                </ul>
+                {offersUndoAll ? null : undoAll}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+const UNDO_CHIP = controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverBorder: 'strong', className: 'shrink-0 tracking-label' });
+
+function Chevron({ open }: { open: boolean }) {
+  return <ChevronRight aria-hidden size={ICON_SIZE.sm} className={cn('shrink-0 text-[color:var(--color-text-tertiary)]', open && 'rotate-90')} />;
+}
+
+function FileList({ id, files }: { id?: string; files: readonly RequestFile[] }) {
+  const t = useTranslations('agentUndo');
+  return (
+    <ul id={id} className="flex min-w-0 list-none flex-col gap-0.5">
+      {files.map((file) => (
+        <li key={file.path} data-testid="agent-undo-file" data-undone={file.undone ? 'true' : 'false'} className="flex min-w-0 items-baseline gap-2 text-label tracking-label">
+          <span className="shrink-0 text-[color:var(--color-text-tertiary)]">{t(`change.${file.change}`)}</span>
+          <span
+            className={cn('min-w-0 truncate', file.undone ? 'text-[color:var(--color-text-tertiary)] line-through' : 'text-[color:var(--color-text-secondary)]')}
+            title={file.path}
+          >
+            {file.path}
+          </span>
+          {file.heldBack ? (
+            <span className="shrink-0 text-[color:var(--color-text-tertiary)]">{t(HELD_BACK_WORDS[file.heldBack].file)}</span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function EarlierRequest({ groups, blocked, undoing, onUndo }: {
+  groups: readonly UndoChangedGroup[];
+  blocked: boolean;
+  undoing: boolean;
+  onUndo: () => void;
+}) {
+  const t = useTranslations('agentUndo');
+  const files = filesOfRequest(groups);
+  const isUndone = files.every((file) => file.undone);
+  const heldBack = files.find((file) => file.heldBack)?.heldBack ?? null;
+  const isHalfUndone = groups.some((group) => !group.undone && group.undoUnfinished);
+  return (
+    <li data-testid="agent-undo-group" data-undone={isUndone ? 'true' : 'false'} className="flex items-start justify-between gap-2">
+      <FileList files={files} />
+      {isUndone ? (
+        <span className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">{t('undone')}</span>
+      ) : (
+        <button
+          type="button"
+          data-testid="agent-undo-group-button"
+          disabled={blocked || heldBack !== null}
+          title={heldBack ? t(HELD_BACK_WORDS[heldBack].button) : files.length > 1 ? t('undoTogether', { count: files.length }) : undefined}
+          onClick={onUndo}
+          className={UNDO_CHIP}
+        >
+          {undoing ? t('undoing') : t(isHalfUndone && !heldBack ? 'finishUndo' : 'undo')}
+        </button>
+      )}
+    </li>
   );
 }
 
@@ -191,58 +343,5 @@ function Notice({ testId, urgent = false, children }: { testId?: string; urgent?
     >
       {children}
     </p>
-  );
-}
-
-function ChangedGroupRow({
-  group,
-  blocked,
-  undoing,
-  onUndo,
-}: {
-  group: UndoChangedGroup;
-  blocked: boolean;
-  undoing: boolean;
-  onUndo: () => void;
-}) {
-  const t = useTranslations('agentUndo');
-  const heldBack = group.files.find((file) => file.heldBack)?.heldBack ?? null;
-  return (
-    <li
-      data-testid="agent-undo-group"
-      data-undone={group.undone ? 'true' : 'false'}
-      className="flex items-start justify-between gap-2 rounded-chip border border-[color:var(--color-border-soft)] px-2 py-1.5"
-    >
-      <ul className="flex min-w-0 list-none flex-col gap-0.5">
-        {group.files.map((file) => (
-          <li key={file.path} className="flex min-w-0 items-baseline gap-2 text-label tracking-label">
-            <span className="shrink-0 text-[color:var(--color-text-tertiary)]">{t(`change.${file.change}`)}</span>
-            <span
-              className={`min-w-0 truncate ${group.undone ? 'text-[color:var(--color-text-tertiary)] line-through' : 'text-[color:var(--color-text-secondary)]'}`}
-              title={file.path}
-            >
-              {file.path}
-            </span>
-            {file.heldBack ? (
-              <span className="shrink-0 text-[color:var(--color-text-tertiary)]">{t(HELD_BACK_WORDS[file.heldBack].file)}</span>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {group.undone ? (
-        <span className="shrink-0 text-label tracking-label text-[color:var(--color-text-tertiary)]">{t('undone')}</span>
-      ) : (
-        <button
-          type="button"
-          data-testid="agent-undo-group-button"
-          disabled={blocked || heldBack !== null}
-          title={heldBack ? t(HELD_BACK_WORDS[heldBack].button) : group.files.length > 1 ? t('undoTogether', { count: group.files.length }) : undefined}
-          onClick={onUndo}
-          className={controlClass({ shape: 'chip', size: 'sm', tone: 'secondary', hoverInk: 'strong', hoverBorder: 'strong', className: 'shrink-0 tracking-label' })}
-        >
-          {undoing ? t('undoing') : t(group.undoUnfinished && !heldBack ? 'finishUndo' : 'undo')}
-        </button>
-      )}
-    </li>
   );
 }

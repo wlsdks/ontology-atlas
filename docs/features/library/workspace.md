@@ -743,8 +743,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   verbatim and names `wiki-validate` as the acceptance test. Enabled only while some
   source is not compiled or stale. Beside it: the coding agent's provider traffic is not
   in `.ontology-atlas/llm-audit.jsonl`. A page under `wiki/` that fits the contract is
-  written without a card and the conversation says so in one line (2026-09-07, owner
-  direction: agents act, people can step in); Settings › *When the agent writes a wiki
+  written without a card (2026-09-07, owner direction: agents act, people can step in).
+  The conversation draws a page as one row, *Write page* or *Change page*, whose path
+  opens it; above a request's first page it says once that only wiki pages are saved
+  without asking, with *Ask me first*, the same setting (2026-12-23); Settings › *When the agent writes a wiki
   page* — "Write at once" / "Ask each time" — brings the card back for every page, a
   setting rather than a door because it governs every Compile, Fix and proposal (owner,
   2026-09-07: two chips beside the doors read as scattered). A page that does not fit,

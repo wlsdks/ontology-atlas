@@ -1,4 +1,5 @@
 import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import { isUndoReady, subscribeToUndoChanges, type UndoChangedGroup } from '@/shared/lib/agent-undo';
@@ -12,7 +13,7 @@ import { conversationRequests } from './conversation-request';
 import { folderAgents } from './folder-agents';
 import type { QuestionAnswer } from './question-answer';
 import { createStepLog, type AnswerStep } from './turn-steps';
-import { allUndone, groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
+import { groupsOfTurn, readTurnChanges, undoRecordClosed, undoTurnGroups, type TurnUndoStop } from './turn-undo';
 
 export type AnswerTurnPhase = 'connecting' | 'writing' | 'asking' | 'stopping' | 'reading' | 'settled' | 'undone';
 
