@@ -59,7 +59,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "localGraphProjects" | "resolvedSelectionSlug">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "audiencePlain" | "neural" | "hexBoard">;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen" | "directProvider">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"

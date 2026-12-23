@@ -1026,6 +1026,45 @@ fn a_reader_opened_as_another_model_replaces_the_store_leaves_the_new_one_whole(
     assert_eq!((status.passages, status.passages_stored), (80, 80));
 }
 
+/// The first two steps of a reset in place (`retire_file`, Windows), before its new tables, at the
+/// moment a reader has read which model the store is for and nothing else.
+fn empty_as_the_model_is_read(vault: &TempVault) {
+    let dir = vault_index::index_dir(&vault.root).unwrap();
+    let file = vectors_file(vault);
+    pause::at(Point::ModelRead, &dir, move || {
+        for step in [
+            "PRAGMA writable_schema=ON; BEGIN IMMEDIATE; DELETE FROM sqlite_schema;
+             PRAGMA user_version=0; COMMIT;",
+            "VACUUM;",
+        ] {
+            let conn = rusqlite::Connection::open(&file).unwrap();
+            conn.execute_batch(step).unwrap();
+        }
+    });
+}
+
+#[test]
+fn a_store_emptied_between_two_reads_is_read_as_it_was() {
+    let vault = TempVault::new("vectors-emptied-status");
+    write_sections(&vault, 20, 113);
+    prepare_all(&vault, &mut Vec::new());
+    empty_as_the_model_is_read(&vault);
+    let status = vectors::status(&vault.root, &model()).unwrap().unwrap();
+    assert_eq!((status.passages, status.passages_stored), (80, 80));
+    assert!(vectors::status(&vault.root, &model()).unwrap().is_none());
+}
+
+#[test]
+fn a_searcher_opened_as_its_store_is_emptied_says_the_store_went() {
+    let vault = TempVault::new("vectors-emptied-searcher");
+    write_sections(&vault, 20, 127);
+    prepare_all(&vault, &mut Vec::new());
+    empty_as_the_model_is_read(&vault);
+    let mut searcher = Searcher::open(&vault.root, &model()).unwrap().unwrap();
+    assert_eq!(searcher.vectors(), 80);
+    assert!(searcher.nearest(&fake("vault"), 8).unwrap().deleted);
+}
+
 /// Prepares with search.sqlite beside the vectors, deleting search by meaning during batch 2.
 #[test]
 fn a_delete_stops_a_running_build_and_leaves_nothing_stored() {

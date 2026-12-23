@@ -1,31 +1,47 @@
 {
   "card": {
-    "title": "ここでClaudeが答えられます",
+    "title": "Claudeを準備すると、ここで答えます",
     "factFound": "{thing}: このコンピュータにあります",
     "factMissing": "{thing}: まだありません",
+    "factUpdate": "{thing}: セキュリティ更新が必要です",
     "things": {
       "program": "Claude Code",
       "runtime": "Node.js（Claude Codeの実行に必要）",
-      "signIn": "サインイン"
+      "signIn": "サインイン",
+      "pastChats": "過去の会話"
     },
-    "account": "ClaudeのPro、Max、Ultra、Team、EnterpriseまたはConsoleアカウントが必要です。無料プランにはClaude Codeが含まれていません。",
+    "account": "Claudeの有料プラン（Pro、Max、Ultra、Team、Enterprise）が必要です。",
     "setUp": "Claudeを準備する",
-    "other": "ほかの方法で答える"
+    "other": "ほかの方法で答える",
+    "titleInstalling": "Claudeを準備しています",
+    "titleWaiting": "ブラウザでClaudeにサインインしてください",
+    "titleReady": "会話を開けます",
+    "openChat": "チャットを開く"
   },
   "sheet": {
     "title": "AtlasでClaudeを準備する",
-    "lede": "Atlas専用のフォルダにインストールします。システムとターミナルは変わらず、Atlasを削除すると一緒に削除されます。",
-    "stepNode": "nodejs.orgからNode.js {version}をダウンロード（{size}）し、公開されたファイルと一致するか確認",
-    "stepCli": "npmレジストリからClaude Code {version}をインストール",
-    "stepConnector": "Claude CodeがAtlasの中で答えるための接続ツールをダウンロード（{size}）",
-    "stepSignIn": "そのあとブラウザでClaudeにサインイン",
-    "leaves": "nodejs.orgとnpmレジストリにダウンロードのリクエストだけを送ります。フォルダの内容は送りません。",
+    "stepNode": "Node.js {version}",
+    "stepCli": "Claude Code {version}",
+    "stepConnector": "Claude CodeをAtlasにつなぐ接続ツール",
+    "stepSignIn": "Claudeにサインイン",
+    "leaves": "準備のあいだ、フォルダの内容は送りません。",
     "commands": "実際のコマンドを表示",
     "install": "インストール",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "fromNode": "nodejs.orgからダウンロードします。",
+    "deleteApp": "アプリを削除しても、すべてこのコンピュータに残ります",
+    "deleteAppHow": "プログラムとサインインも消すには、アプリを削除する前に、エージェント設定のClaude Codeで「削除…」を押してください。会話と接続ツールは、それでも残ります。",
+    "total": "合計で約{size}をダウンロードします。",
+    "thenSignIn": "終わるとブラウザが開くので、Claudeにサインインします。",
+    "terminal": "ターミナルはそのままです。",
+    "fromBoth": "Node.jsはnodejs.orgから、残りはお使いのnpmレジストリからダウンロードします。",
+    "fromNpm": "お使いのnpmレジストリからダウンロードします。",
+    "placePrograms": "プログラムはAtlas専用のフォルダに置きます。",
+    "placeConnector": "接続ツールはnpmのキャッシュに置きます。",
+    "signInGoes": "サインインはAnthropicに接続します。",
+    "deleteAppHowWindows": "アンインストール時に「Delete the application data」を選ぶと、プログラム、サインイン、会話も削除されます。接続ツールは、それでも残ります。"
   },
   "progress": {
-    "step": "ステップ{n}/{total}: {step} · {done}/{all} MB",
     "stepOnly": "ステップ{n}/{total}: {step}",
     "steps": {
       "node": "Node.js",
@@ -33,31 +49,86 @@
       "connector": "接続ツール"
     },
     "stop": "停止",
-    "starting": "開始しています…"
+    "starting": "開始しています…",
+    "stepSize": "ステップ{n}/{total}: {step} · {size}",
+    "browserNext": "終わると、ブラウザでサインインページが開きます。"
   },
   "checking": "このコンピュータでClaudeを探しています…",
   "signIn": {
     "action": "Claudeにサインイン",
     "again": "サインインページをもう一度開く",
-    "waiting": "ブラウザでサインインを完了してください。終わると自動で次に進みます。",
-    "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。"
+    "waiting": "サインインを終えると、自動で次に進みます。",
+    "notFinished": "サインインが完了しませんでした。Claudeはインストール済みです。準備ができたらサインインしてください。",
+    "stop": "サインインをやめる",
+    "stopping": "サインインを終了しています…"
   },
   "error": {
-    "hashMismatch": "ダウンロードしたNode.jsが公開ファイルと一致しなかったため削除しました。何もインストールしていません。もう一度お試しください。",
-    "network": "接続が切れてダウンロードが止まりました。何もインストールしていません。オンラインに戻ったらもう一度お試しください。",
-    "offline": "このコンピュータはオフラインです。Claudeの準備には約{size}のダウンロードが必要です。オンラインに戻ったらもう一度お試しください。",
-    "disk": "準備には{size}必要ですが、このディスクの空きは{free}です。空き容量を増やしてからもう一度お試しください。",
-    "installFailed": "Claudeを準備できませんでした。「もう一度試す」を押してください。",
+    "servers": {
+      "nodejs": "nodejs.org",
+      "npm": "npmレジストリ"
+    },
+    "offline": "{server}に接続できませんでした。新しくインストールしたものはありません。インターネットに接続しているか、VPNが必要なサーバーならVPNがオンかを確認してください。",
+    "dropped": "{server}からのダウンロード中に接続が切れました。新しくインストールしたものはありません。より安定したネットワークに切り替えてください。",
+    "timedOut": "{server}からのダウンロードに時間がかかりすぎたため終了しました。新しくインストールしたものはありません。より速いネットワークに切り替えてください。",
+    "refusedSignIn": "{server}はサインインを求めています（HTTP {status}）。新しくインストールしたものはありません。先にターミナルでnpm loginを実行してください。",
+    "refusedNotAllowed": "{server}がダウンロードを拒否しました（HTTP {status}）。新しくインストールしたものはありません。ネットワークまたはそのサーバーの管理者に許可を依頼してください。",
+    "refusedBusy": "{server}側で問題が起きています（HTTP {status}）。新しくインストールしたものはありません。数分お待ちください。",
+    "notFound": "Atlasがインストールするバージョンが{server}にありません。新しくインストールしたものはありません。そのサーバーの管理者に追加を依頼してください。",
+    "certificate": "{server}への安全な接続を確認できませんでした。新しくインストールしたものはありません。このコンピュータに必要な証明書をネットワークの管理者に確認してください。",
+    "proxy": "このコンピュータのプロキシが{server}からのダウンロードを通しませんでした。新しくインストールしたものはありません。プロキシのアドレスとサインインを確認してください。",
+    "hashMismatch": "{server}からダウンロードしたファイルが公開ファイルと一致しなかったため削除しました。新しくインストールしたものはありません。今のネットワークが内容を変えた可能性があるため、別のネットワークを使ってください。",
+    "disk": "準備には{size}必要ですが、Atlasのフォルダがあるディスクの空きは{free}です。何もインストールしていません。先にそのディスクの空きを増やしてください。",
+    "diskNpmCache": "接続ツールには{size}必要ですが、npmのキャッシュがあるディスクの空きは{free}です。何もインストールしていません。先にそのディスクの空きを増やしてください。",
+    "diskFull": "インストール中にディスクがいっぱいになったため、Atlasは追加したものを削除しました。先に空き容量を増やしてください。",
+    "noPermission": "インストール先のフォルダに、お使いのアカウントでは書き込めません。新しくインストールしたものはありません。詳細でどのフォルダかを確認し、書き込みを許可してください。",
+    "programDoesNotStart": "Claude Codeをインストールしましたが起動しなかったため、削除しました。セキュリティソフトまたはnpmのignore-scripts設定が妨げていないか確認してください。",
+    "nodeDoesNotStart": "Node.jsをインストールしましたが起動しなかったため、削除しました。このコンピュータのセキュリティソフトが妨げていないか確認してください。",
+    "installFailed": "Claudeを準備できませんでした。新しくインストールしたものはありません。止まった理由は詳細で確認してください。",
     "unsupported": "この種類のコンピュータでは、AtlasはまだClaudeを準備できません。ほかの方法で答えることはできます。",
     "tryAgain": "もう一度試す"
   },
   "codex": {
-    "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。"
+    "terminal": "Codexは今のところターミナルからサインインします。そこで一度サインインすれば、Atlasはそのサインインを使います。",
+    "setUp": "Codexを準備する",
+    "needsNode": "Codexはこのコンピュータにありますが、Node.jsが必要です。次の画面でインストールできます。"
   },
   "remove": {
-    "action": "Atlasがインストールしたものを削除",
-    "body": "Atlasが準備したNode.js、Claude Code、サインインを削除します。ご自身でインストールしたClaude Codeには触れません。",
+    "action": "削除…",
+    "body": "AtlasがインストールしたClaude CodeとNode.js、Atlasが保管するClaudeのサインインを削除します。開いている会話は終了します。",
+    "bodyProgramSignIn": "AtlasがインストールしたClaude Codeと、Atlasが保管するClaudeのサインインを削除します。開いている会話は終了します。",
+    "bodyNodeSignIn": "AtlasがインストールしたNode.jsと、Atlasが保管するClaudeのサインインを削除します。開いている会話は終了します。",
     "removing": "削除しています…",
-    "failed": "すべては削除できませんでした。残ったものはアプリのフォルダにあります。もう一度お試しください。"
+    "busy": "何も削除していません。Claudeが{folder}でまだ作業中か、あなたの返答を待っています。その会話を終えるか停止してから、もう一度押してください。",
+    "failed": "一部を削除できず、このコンピュータに残っています。もう一度押してください。",
+    "stays": "過去の会話は残ります。ご自身でインストールしたClaude Codeとそのサインインもそのままです。",
+    "more": "そのほかに削除するもの、残るもの",
+    "moreSettings": "Atlasのフォルダにある設定など、Claudeのほかのファイルも削除します。",
+    "moreNode": "ほかのエージェントに必要な場合、Node.jsは残ります。",
+    "moreConnector": "接続ツールはnpmのキャッシュに残ります。",
+    "installing": "何も削除していません。まだ{agent}をインストールしています。終わったらもう一度押してください。",
+    "failedSignIn": "Claudeのサインインを削除できず、ほかも残っています。開いていた会話は終了しました。もう一度押してください。",
+    "done": "削除しました。過去の会話は残してあります。",
+    "heldBoth": "Atlasが準備したClaude Codeとサインイン",
+    "heldNodeSignIn": "Atlasが準備したNode.jsとサインイン",
+    "heldPrograms": "AtlasがClaude用にインストールしたプログラム",
+    "heldSignIn": "Atlasが保管するClaudeのサインイン",
+    "title": "Atlasが準備したものを削除しますか？",
+    "titleSignIn": "Atlasが保管するサインインを削除しますか？",
+    "bodySignIn": "開いている会話は終了します。ターミナルでサインイン済みなら、次の会話はそのサインインをまた使います。",
+    "cancel": "そのままにする",
+    "confirm": "削除",
+    "failedFiles": "サインインは削除し、開いていた会話も終了しました。一部のファイルは削除できず、このコンピュータに残っています。もう一度押してください。",
+    "failedChat": "開いている会話の1つが止まらず、削除を最後まで進められませんでした。ほかの開いている会話は終了した可能性があります。もう一度押してください。",
+    "doneNode": "Node.jsは、ほかのエージェントが使っているため残しました。",
+    "doneNodeInUse": "古いNode.jsは、まだ使っているプログラムがあるため残しました。そのプログラムが終わったあと、この画面を開き直すと削除できます。",
+    "doneOwn": "ご自身でインストールしたClaude Codeで、ここで会話を続けられます。",
+    "bodyPrograms": "AtlasがインストールしたClaude CodeとNode.jsを削除します。開いている会話は終了します。",
+    "bodyProgram": "AtlasがインストールしたClaude Codeを削除します。開いている会話は終了します。",
+    "bodyNode": "AtlasがインストールしたNode.jsを削除します。開いている会話は終了します。",
+    "staysPrograms": "過去の会話は残ります。ご自身でインストールしたClaude Codeもそのままです。",
+    "waitingKeychain": "キーチェーンの応答を待っています。macOSにパスワードを求められたら、入力してください。",
+    "failedKeychain": "キーチェーンの許可が得られず、Claudeのサインインを削除できませんでした。ほかも残っています。開いていた会話は終了しました。もう一度押し、macOSにパスワードを求められたら入力してください。",
+    "heldFiles": "Atlasのフォルダ内のClaudeのファイル",
+    "bodyFiles": "Atlasのフォルダ内の、設定などClaudeのファイルを削除します。開いている会話は終了します。"
   }
 }

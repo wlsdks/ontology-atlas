@@ -203,7 +203,7 @@ export function DeliverablesPage() {
       ? t(listRead.state === 'failed' ? 'deliverables.listFailed' : 'deliverables.listReading')
       : dockReady ? null : agentConnecting ? tConnect('connecting') : tConnect('title');
 
-  const { start: startAgent, withdraw } = agent;
+  const { start: startAgent, withdraw, goesOn } = agent;
   const send = useCallback((next: StartingRequest, shown: string) => {
     startingRef.current = next;
     setStarting(next);
@@ -280,6 +280,11 @@ export function DeliverablesPage() {
       setTurnRootPath((current) => (current === startedIn ? null : current));
       try {
         if (!startedIn || openRootRef.current !== startedIn) return;
+        if (pending && goesOn(openingNonce)) {
+          startingRef.current = pending;
+          setStarting(pending);
+          return;
+        }
         await readNow();
         const after = await readDeliverablesNow();
         // The document the turn wrote is selected, as it now reads.
@@ -291,7 +296,7 @@ export function DeliverablesPage() {
         setWriting((current) => (current?.rootPath === startedIn ? null : current));
       }
     };
-  }, [agent.runtime?.label, folder, owner, readDeliverablesNow, readNow, setChosen, setPressed, vault.handle?.name]);
+  }, [agent.runtime?.label, folder, goesOn, openingNonce, owner, readDeliverablesNow, readNow, setChosen, setPressed, vault.handle?.name]);
   const observeWork = useCallback((work: TurnWorkReport | null) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());

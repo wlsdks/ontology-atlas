@@ -102,6 +102,8 @@ export function AcpChatPanelKeeper() {
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}
                   onOpeningRequestStuck={keptPanels.stuckReporter(panel.key)}
+                  onOpeningRequestUnsent={keptPanels.unsentReporter(panel.key)}
+                  onRuntimeChange={panel.seated && panel.props.onRuntimeChange ? keptPanels.toolPicker(panel.key) : undefined}
                   onTypedRequestChange={keptPanels.typedReporter(panel.key)}
                   onTypedRequestSettled={keptPanels.typedSettledReporter(panel.key)}
                   onStoppedRequest={keptPanels.stopReporter(panel.key)}

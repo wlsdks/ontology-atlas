@@ -94,9 +94,12 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 });
 
 /** The installed app's command channel: off unless a test stands in the app. */
-const native = vi.hoisted(() => ({ on: false, setupPlan: null as unknown }));
+const native = vi.hoisted(() => ({ on: false, setupPlan: null as unknown, calls: [] as string[] }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
-  nativeInvoke: () => (native.on ? vi.fn(async (command: string) => (command === 'acp_setup_plan' ? native.setupPlan : null)) : null),
+  nativeInvoke: () => (native.on ? vi.fn(async (command: string) => {
+    native.calls.push(command);
+    return command === 'acp_setup_plan' ? native.setupPlan : null;
+  }) : null),
 }));
 
 /** The maps whose code the app's server reads, each with the project the person opened. */
@@ -112,7 +115,7 @@ vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOrig
 /** Rust's plan for a Mac with neither Node.js nor Claude Code. */
 const FROM_NOTHING = {
   runtimeId: 'claude-acp',
-  facts: { program: false, runtime: false, signedIn: false, atlasInstalled: false },
+  facts: { program: false, runtime: 'missing', signIn: 'signed-out', atlasInstalled: false, removes: { program: false, node: false, signIn: 'none' }, pastChats: false },
   steps: [
     { kind: 'node', version: 'v24.22.1', size: { download: 53_062_778, disk: 209_072_128 }, commands: ['download https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz /app/runtimes/node/node.tar.gz'] },
     { kind: 'cli', version: '2.1.237', size: { download: 90_236_363, disk: 317_283_538 }, commands: ['/app/npm install --prefix /app/managed-node --global @anthropic-ai/claude-code@2.1.237'] },
@@ -121,6 +124,8 @@ const FROM_NOTHING = {
   downloadBytes: 143_299_141,
   diskBytes: 669_655_007,
   running: false,
+  signingIn: false,
+  lastFailure: null,
 };
 
 /** Whether the folder's audit log exists yet; a fresh folder has none. */
@@ -132,6 +137,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
+import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { useDirectConnections } from '@/shared/lib/llm-connection/use-direct-connections';
 import { VaultAgentPanel } from './VaultAgentPanel';
@@ -155,6 +163,7 @@ beforeEach(() => {
   detection.list = null;
   native.on = false;
   native.setupPlan = null;
+  native.calls.length = 0;
   logFile.exists = true;
   codeReach.finalizedAt = null;
 });
@@ -434,6 +443,52 @@ describe('VaultAgentPanel', () => {
     const codex = await screen.findByTestId('vault-agent-codex-terminal');
     expect(codex).toHaveTextContent(messages.agentSetup.codex.terminal);
     expect(within(codex).queryByRole('button')).toBeNull();
+    secrets.stored = true;
+  });
+
+  it('with Codex here and no Node.js, opens Codex on the Agents page instead of naming the terminal', async () => {
+    secrets.stored = false;
+    detection.list = [{ id: 'codex-acp', state: 'node-missing' }];
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('vault-agent-other-ways'));
+    const setUp = await screen.findByTestId('vault-agent-codex-set-up');
+    expect(setUp).toHaveTextContent(messages.agentSetup.codex.needsNode);
+    expect(screen.queryByTestId('vault-agent-codex-terminal')).toBeNull();
+    fireEvent.click(setUp);
+    expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
+    expect(readArrivalMemory(AGENTS_PAGE_SELECTION_KEY)).toBe('codex-acp');
+    secrets.stored = true;
+  });
+
+  it('offers Open chat when it finds Claude ready, and opens nothing until it is pressed', async () => {
+    secrets.stored = false;
+    native.on = true;
+    native.setupPlan = { ...FROM_NOTHING, facts: { ...FROM_NOTHING.facts, program: true, runtime: true, signIn: 'app' }, steps: [] };
+    const told = vi.fn();
+    const stop = onAcpRuntimesChanged(told);
+    renderPanel();
+    const press = await screen.findByTestId('agent-setup-open-chat');
+    expect(told).not.toHaveBeenCalled();
+    fireEvent.click(press);
+    expect(told).toHaveBeenCalledWith('claude-acp');
+    stop();
+    secrets.stored = true;
+  });
+
+  it('asks nothing about Claude while the dock is shut, and draws no card nobody can see', async () => {
+    secrets.stored = false;
+    native.on = true;
+    native.setupPlan = FROM_NOTHING;
+    const { rerender } = renderPanel({ open: false });
+    await screen.findByTestId('agent-choose-connection');
+    expect(native.calls).not.toContain('acp_setup_plan');
+    expect(screen.queryByTestId('agent-setup-card')).toBeNull();
+
+    rerender(panelElement({ open: true }));
+    await waitFor(() => expect(screen.getByTestId('agent-setup-card')).toHaveAttribute('data-setup-phase', 'offer'));
+    rerender(panelElement({ open: false }));
+    await waitFor(() => expect(screen.queryByTestId('agent-setup-card')).toBeNull());
+    expect(native.calls, 'shutting the dock stops no install').not.toContain('acp_setup_stop');
     secrets.stored = true;
   });
 

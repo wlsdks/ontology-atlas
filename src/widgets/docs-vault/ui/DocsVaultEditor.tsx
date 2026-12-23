@@ -27,7 +27,7 @@ import {
   stripFrontmatterBlock,
   wrapSelectionEdit,
 } from '../lib/editor/editor-text-edit';
-import { fromFirstDifference } from '../lib/editor/first-difference';
+import { firstDifference, fromFirstDifference } from '../lib/editor/first-difference';
 import { cycleIndex, matchMentionCandidates } from '../lib/editor/mention-candidates';
 import { saveFailureMessageKey } from '../lib/editor/save-failure';
 import { saveStateOf } from '../lib/editor/save-status';
@@ -53,13 +53,14 @@ interface Props {
   getDocContent: (slug: string) => Promise<string>;
   /**
    * Called on save. `expectedText` is the text the edit was made from: the source as this editor
-   * read it, or as its last save wrote it. Throws on failure.
+   * read it, or as its last save wrote it. Resolves to the text now in the file, which may hold a
+   * line `content` lacks (a concept's `uid:`). Throws on failure.
    */
   onSave: (
     slug: string,
     content: string,
     expectedText: string,
-  ) => Promise<void>;
+  ) => Promise<string>;
   onClose: () => void;
   allDocs?: VaultDoc[];
   /**
@@ -314,6 +315,17 @@ export function DocsVaultEditor({
     placeCaret(edit.selectionStart, edit.selectionEnd);
   }, [content, t, placeCaret]);
 
+  /** Shows what a save added, unless the person typed on meanwhile; the caret stays by the same words. */
+  const showWritten = useCallback((sent: string, written: string) => {
+    if (written === sent) return;
+    setContent((shown) => (shown === sent ? written : shown));
+    const field = taRef.current;
+    if (!field || field.value !== sent || document.activeElement !== field) return;
+    const added = firstDifference(sent, written);
+    const moved = (caret: number) => (caret >= added ? caret + written.length - sent.length : caret);
+    placeCaret(moved(field.selectionStart), moved(field.selectionEnd));
+  }, [placeCaret]);
+
   const doSave = useCallback(async (overwrite = false) => {
     if (saving || content === null || baseTextRef.current === undefined || !dirty) return;
     if (legacyDraftConflict && !overwrite) {
@@ -326,13 +338,14 @@ export function DocsVaultEditor({
     try {
       // Saving over the file's change is asked for by name, and still refused if it changes once more.
       const madeFrom = overwrite ? await getDocContent(doc.slug) : baseTextRef.current;
-      await onSave(doc.slug, content, madeFrom);
+      const written = await onSave(doc.slug, content, madeFrom);
       setConflict(false);
       // A text put aside is in no file yet: it outlives this save, unless it is the text just saved.
       const left = aside.filter((text) => text !== content);
       setAside(left);
-      baseTextRef.current = content;
-      setSavedContent(content);
+      baseTextRef.current = written;
+      setSavedContent(written);
+      showWritten(content, written);
       if (left.length === 0) clearEditorDraft(vaultScope, doc.slug);
       setLegacyDraftConflict(false);
     } catch (caughtError) {
@@ -351,7 +364,7 @@ export function DocsVaultEditor({
     } finally {
       setSaving(false);
     }
-  }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, t, vaultScope]);
+  }, [aside, content, dirty, doc.slug, failureSentence, getDocContent, legacyDraftConflict, onSave, saving, showWritten, t, vaultScope]);
 
   const showFileText = useCallback(async () => {
     const mine = content;

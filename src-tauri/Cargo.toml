@@ -117,8 +117,6 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.8.1", features = [] }
 
 [dev-dependencies]
-# Test folders the operating system names and removes when a test ends; already in the graph.
-tempfile = "3"
 tauri = { version = "2.13.1", features = ["test"] }
 # Writes the tiny synthetic `pytorch_model.bin` the conversion tests read; candle already uses it.
 zip = { version = "9", default-features = false }
@@ -140,6 +138,10 @@ serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 atlas-contract = { path = "crates/atlas-contract" }
 
 [dependencies]
+# An empty folder only this user can write, in which `claude` is asked whether the whole computer is
+# signed in: in a folder of a guessable name another user of a Linux computer could put settings
+# first. MIT OR Apache-2.0. The app already links this version, through its other crates.
+tempfile = "3"
 # 2.13 is the floor: the tray's `icon_templated` arrives there. Before 2.11.6 another webview could
 # read queued channel payloads (GHSA-w28w-mhc8-qvjv).
 # `macos-private-api` sets two private WebKit keys: `drawsBackground` off, so the window's canvas

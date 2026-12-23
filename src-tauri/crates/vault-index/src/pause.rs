@@ -13,6 +13,8 @@ pub enum Point {
     /// A reader of `vectors.sqlite`, after its file is open and before its first read, when SQLite
     /// opens the `-wal` and `-shm` beside it by name.
     ReaderOpened,
+    /// A reader of `vectors.sqlite`, after it read which model the store is for.
+    ModelRead,
     /// A removal of an index file, about to wait for a reader between its open and first read.
     RemovalWaits,
 }

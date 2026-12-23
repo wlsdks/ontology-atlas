@@ -2,7 +2,12 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use crate::acp::clearing::{NotCleared, Users, Why, once_nothing_runs};
 use crate::acp::install::adapter::{self, AdapterFetches, AdapterReadiness};
+use crate::acp::install::answers::AgentPrograms;
+use crate::acp::install::failure::InstallError;
+use crate::acp::install::setup::commands as setup;
+use crate::acp::isolation::SignInPress;
 use crate::acp::{self, doctor};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -18,8 +23,10 @@ pub(crate) fn acp_detect_runtimes(
     probe_login: Option<bool>,
 ) -> Vec<acp::detection::AcpRuntimeStatus> {
     crate::blocking::in_place(|| {
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let app_data = app.path().app_data_dir().ok();
+        let programs = AgentPrograms::here(app_data.as_deref());
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let skip = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
@@ -33,64 +40,18 @@ pub(crate) fn acp_detect_runtimes(
         };
         let home = crate::home::home_folder();
         let path = std::env::var_os("PATH");
-        // Include app installs, or the screen still says installation is required.
-        let app_data_for_paths = app.path().app_data_dir().ok();
-        let managed_bin = app_data_for_paths
-            .as_deref()
-            .map(acp::install::cli::managed_cli_bin_dir);
-        let managed_node_bin = app_data_for_paths
-            .as_deref()
-            .and_then(acp::install::node::managed_node_bin_dir);
-        let mut runtimes = acp::detection::detect_runtimes(
+        acp::detection::detect_for_app(
             home.as_deref(),
             path.as_deref(),
             &probe,
-            managed_bin.as_deref(),
-            managed_node_bin.as_deref(),
-        );
-        // Sessions run in the app's own folder, not the terminal's default one. A signed-out default
-        // folder is therefore not the answer: the folder gets what a session start gives it (the
-        // terminal login copied in, or the person's own sign-in kept), then that folder is asked.
-        if let Some(app_data) = app_data_for_paths.as_deref() {
-            let folder = app_data.join("agent-config").join("claude-acp");
-            let dirs = acp::detection::command_lookup::candidate_bin_dirs(
-                home.as_deref(),
-                path.as_deref(),
-                &probe,
-                managed_bin.as_deref(),
-                managed_node_bin.as_deref(),
-            );
-            let path_env = std::env::join_paths(dirs.iter())
-                .map_or_default(|joined| joined.to_string_lossy().to_string());
-            for runtime in &mut runtimes {
-                if runtime.id != "claude-acp" || runtime.state != "login-needed" {
-                    continue;
-                }
-                let Some(cli) = runtime.cli_path.as_deref().map(std::path::Path::new) else {
-                    continue;
-                };
-                let prepared = acp::isolation::prepare_isolated_config(
-                    "claude-acp",
-                    app_data,
-                    home.as_deref(),
-                    Some(cli),
-                    &path_env,
-                );
-                let signed_in = prepared.is_ok()
-                    && acp::isolation::probe_isolated_logged_out(cli, &folder, &path_env)
-                        == Some(false);
-                if signed_in {
-                    runtime.state = "ready".to_string();
-                }
-            }
-        }
-        runtimes
+            app_data.as_deref(),
+        )
     })
 }
 
 /// Only known values are sent: `received`/`total` for the Node download, npm's last
 /// actual line as `note`, never an invented percentage.
-#[derive(Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AcpInstallProgress {
     runtime_id: String,
@@ -120,6 +81,28 @@ pub(crate) struct AcpInstallProgressState {
     last: Mutex<HashMap<String, AcpInstallProgress>>,
 }
 
+impl AcpInstallProgress {
+    pub(crate) fn at_stage(runtime_id: &str, job: &'static str, stage: &'static str) -> Self {
+        Self {
+            runtime_id: runtime_id.to_string(),
+            job,
+            stage,
+            received: None,
+            total: None,
+            note: None,
+            step: None,
+            steps: None,
+            step_kind: None,
+            at: now_ms(),
+        }
+    }
+
+    /// The agent whose install this tells of; `None` for a chat's own fetch of its connector.
+    pub(crate) fn install_of(&self) -> Option<&str> {
+        (self.job != "adapter").then_some(&*self.runtime_id)
+    }
+}
+
 fn emit_install_progress(
     app: &tauri::AppHandle,
     runtime_id: &str,
@@ -129,21 +112,13 @@ fn emit_install_progress(
     total: Option<u64>,
     note: Option<String>,
 ) {
-    send_install_progress(
-        app,
-        AcpInstallProgress {
-            runtime_id: runtime_id.to_string(),
-            job,
-            stage,
-            received,
-            total,
-            note,
-            step: None,
-            steps: None,
-            step_kind: None,
-            at: now_ms(),
-        },
-    );
+    let progress = AcpInstallProgress {
+        received,
+        total,
+        note,
+        ..AcpInstallProgress::at_stage(runtime_id, job, stage)
+    };
+    send_install_progress(app, progress);
 }
 
 fn now_ms() -> u64 {
@@ -154,35 +129,34 @@ fn now_ms() -> u64 {
 
 /// The setup's progress on the same event: `job: "setup"`, the step and its place in the run,
 /// and the run's download bytes so far in `received`/`total`.
-pub(crate) fn emit_setup_progress(
-    app: &tauri::AppHandle,
+pub(crate) fn setup_progress(
     runtime_id: &str,
     stage: &'static str,
     progress: Option<&acp::install::setup::run::Progress>,
-) {
-    send_install_progress(
-        app,
-        AcpInstallProgress {
-            runtime_id: runtime_id.to_string(),
-            job: "setup",
-            stage,
-            received: progress.and_then(|p| p.done),
-            total: progress.and_then(|p| p.total),
-            note: progress.and_then(|p| p.note.clone()),
-            step: progress.map(|p| p.step),
-            steps: progress.map(|p| p.steps),
-            step_kind: progress.map(|p| p.kind.as_str()),
-            at: now_ms(),
-        },
-    );
+) -> AcpInstallProgress {
+    AcpInstallProgress {
+        runtime_id: runtime_id.to_string(),
+        job: "setup",
+        stage,
+        received: progress.and_then(|p| p.done),
+        total: progress.and_then(|p| p.total),
+        note: progress.and_then(|p| p.note.clone()),
+        step: progress.map(|p| p.step),
+        steps: progress.map(|p| p.steps),
+        step_kind: progress.map(|p| p.kind.as_str()),
+        at: now_ms(),
+    }
 }
 
-fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
+pub(crate) fn send_install_progress(app: &tauri::AppHandle, payload: AcpInstallProgress) {
     // Record first, or a screen asking right after the event reads a stale value.
     if let Some(state) = app.try_state::<AcpInstallProgressState>()
         && let Ok(mut last) = state.last.lock()
     {
         last.insert(payload.runtime_id.clone(), payload.clone());
+    }
+    if let Some(jobs) = app.try_state::<acp::install::setup::jobs::SetupJobs>() {
+        jobs.note_progress(&payload);
     }
     let _ = app.emit(ACP_INSTALL_PROGRESS_EVENT, payload);
 }
@@ -220,7 +194,7 @@ pub(crate) fn acp_install_node(
     app: tauri::AppHandle,
     runtime_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
-    crate::blocking::in_place(|| {
+    crate::blocking::in_place_to_the_end(|| {
         let app_data = app
             .path()
             .app_data_dir()
@@ -228,9 +202,12 @@ pub(crate) fn acp_install_node(
         let reporter = |stage: &'static str, received: Option<u64>, total: Option<u64>| {
             emit_install_progress(&app, &runtime_id, "node", stage, received, total, None);
         };
-        acp::install::node::ensure_managed_node(&app_data, &reporter).inspect_err(|_| {
-            emit_install_progress(&app, &runtime_id, "node", "failed", None, None, None);
-        })?;
+        setup::run_doctor_node_install(&app, &runtime_id, &app_data, &reporter).map_err(
+            |failure| {
+                emit_install_progress(&app, &runtime_id, "node", "failed", None, None, None);
+                failure.to_string()
+            },
+        )?;
         emit_install_progress(
             &app,
             &runtime_id,
@@ -243,7 +220,7 @@ pub(crate) fn acp_install_node(
         let after = doctor_context(&app, &runtime_id)?;
         emit_install_progress(&app, &runtime_id, "node", "done", None, None, None);
         Ok(doctor::diagnose(&after.borrow()))
-    })
+    })?
 }
 
 /// The screen shows the raw command before the press; `None` leaves only the guide link.
@@ -261,18 +238,17 @@ pub(crate) fn acp_install_cli(
     app: tauri::AppHandle,
     runtime_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
-    crate::blocking::in_place(|| {
+    crate::blocking::in_place_to_the_end(|| {
         let package = acp::install::cli::installable_package(&runtime_id)
             .ok_or_else(|| format!("not-installable:{runtime_id}"))?;
         let app_data = app
             .path()
             .app_data_dir()
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        let prefix = acp::install::cli::managed_cli_prefix(&app_data);
-        std::fs::create_dir_all(&prefix).map_err(|err| format!("prefix-failed:{err}"))?;
 
-        let (is_executable, list_dir, read_text, login_ok) =
-            acp::detection::login_probe::real_probe();
+        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+        let programs = AgentPrograms::here(Some(&app_data));
+        let is_executable = |path: &std::path::Path| programs.count(path);
         let probe = acp::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
             list_dir: &list_dir,
@@ -292,10 +268,12 @@ pub(crate) fn acp_install_cli(
         // Never by name: a GUI app's PATH differs from the shell's.
         let npm = acp::detection::command_lookup::resolve_command("npm", &dirs, &probe)
             .ok_or_else(|| "npm-missing".to_string())?;
+        acp::install::node::rely_on(&app_data, &npm);
         let child_path = std::env::join_paths(dirs.iter())
             .map_or_default(|joined| joined.to_string_lossy().to_string());
 
-        emit_install_progress(&app, &runtime_id, "cli", "installing", None, None, None);
+        let begun = AcpInstallProgress::at_stage(&runtime_id, "cli", "installing");
+        send_install_progress(&app, begun.clone());
 
         let mut command = Command::new(&npm);
         crate::child_process::no_console::hide_console(&mut command);
@@ -316,11 +294,9 @@ pub(crate) fn acp_install_cli(
                 Some(text.to_string()),
             );
         };
-        if let Err(failure) =
-            acp::install::setup::commands::run_doctor_install(&app, &runtime_id, command, &line)
-        {
+        if let Err(failure) = setup::run_doctor_install(&app, begun, &app_data, command, &line) {
             emit_install_progress(&app, &runtime_id, "cli", "failed", None, None, None);
-            return Err(failure);
+            return Err(failure.to_string());
         }
 
         // Report re-verifying, then the verified value.
@@ -336,7 +312,7 @@ pub(crate) fn acp_install_cli(
         let after = doctor_context(&app, &runtime_id)?;
         emit_install_progress(&app, &runtime_id, "cli", "done", None, None, None);
         Ok(doctor::diagnose(&after.borrow()))
-    })
+    })?
 }
 
 /// Fetches the pinned npx adapter into npx's cache before a session starts, so the session
@@ -361,7 +337,17 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
     let Some(fetches) = app.try_state::<AdapterFetches>() else {
         return Ok(AdapterReadiness::NotApplicable);
     };
-    let (is_executable, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
+    // Before the programs are looked for: a removal may be deleting the Node.js they would name.
+    let _preparing = fetches
+        .prepare(runtime_id)
+        .ok_or("adapter-fetch-failed:the app is closing")?;
+    let (_, list_dir, read_text, _) = acp::detection::login_probe::real_probe();
+    let app_data = app
+        .path()
+        .app_data_dir()
+        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
+    let programs = AgentPrograms::here(Some(&app_data));
+    let is_executable = |path: &std::path::Path| programs.count(path);
     let skip_login = |_: &str, _: &std::path::Path, _: &[&str], _: &str| None;
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
@@ -370,10 +356,6 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
         login_ok: &skip_login,
     };
     let home = crate::home::home_folder();
-    let app_data = app
-        .path()
-        .app_data_dir()
-        .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
     // A launch that cannot resolve is the session start's to report, with the words it has.
     let Ok(launch) = acp::launch::resolve_launch(
         runtime_id,
@@ -389,42 +371,51 @@ fn prepare_adapter(app: &tauri::AppHandle, runtime_id: &str) -> Result<AdapterRe
     else {
         return Ok(AdapterReadiness::NotApplicable);
     };
+    acp::install::node::rely_on(&app_data, &launch.program);
     let plan = adapter::FetchPlan {
         runtime_id: runtime_id.to_string(),
         launch: launch.clone(),
         entry,
+        home: home.clone(),
         working_dir: app_data,
     };
     let reporter = app.clone();
     let recorder = fetches.inner().clone();
-    fetches.ensure(
-        runtime_id,
-        || {
-            adapter::CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
-                &launch,
-                home.as_deref(),
-            ))
-        },
-        move || {
-            let id = plan.runtime_id.as_str();
-            emit_install_progress(&reporter, id, "adapter", "downloading", None, None, None);
-            let on_spawn = |key| recorder.record_process(id, key);
-            let outcome = adapter::run_fetch(&plan, &on_spawn, &|bytes| {
-                emit_install_progress(
-                    &reporter,
-                    id,
-                    "adapter",
-                    "downloading",
-                    Some(bytes),
-                    None,
-                    None,
-                );
-            });
-            let stage = if outcome.is_ok() { "done" } else { "failed" };
-            emit_install_progress(&reporter, id, "adapter", stage, None, None, None);
-            outcome
-        },
-    )
+    fetches
+        .ensure(
+            runtime_id,
+            || {
+                adapter::CacheCheck::from_preflight(&acp::launch::npx_cache::preflight_npx_cache(
+                    &launch,
+                    home.as_deref(),
+                ))
+            },
+            move || {
+                let id = plan.runtime_id.as_str();
+                emit_install_progress(&reporter, id, "adapter", "downloading", None, None, None);
+                let on_spawn = |key| recorder.record_process(id, key);
+                let outcome = adapter::run_fetch(&plan, &on_spawn, &|bytes| {
+                    emit_install_progress(
+                        &reporter,
+                        id,
+                        "adapter",
+                        "downloading",
+                        Some(bytes),
+                        None,
+                        None,
+                    );
+                });
+                let stage = if outcome.is_ok() { "done" } else { "failed" };
+                emit_install_progress(&reporter, id, "adapter", stage, None, None, None);
+                outcome
+            },
+        )
+        .map_err(|InstallError { reason, detail }| {
+            let said = detail.unwrap_or_else(|| format!("{reason:?}"));
+            // One line: the chat's Details quotes the code and what follows it.
+            let lines: Vec<&str> = said.lines().take(2).collect();
+            format!("adapter-fetch-failed:{}", lines.join(" · "))
+        })
 }
 
 /// Returns facts per step; the screen writes the sentences.
@@ -448,38 +439,73 @@ pub(crate) async fn acp_repair(
     runtime_id: String,
     check_id: String,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
+    // Known before anything is asked of this computer, so a Cancel ends it from here on.
+    let press = (check_id == "login")
+        .then(|| agent_folder(&app, &runtime_id))
+        .flatten()
+        .map(|folder| SignInPress::now(&folder));
     // A sign-in waits on the person's browser for minutes; it must not hold an async worker.
-    tauri::async_runtime::spawn_blocking(move || repair_blocking(&app, &runtime_id, &check_id))
-        .await
-        .map_err(|err| format!("repair-failed:{err}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        repair_blocking(&app, &runtime_id, &check_id, press)
+    })
+    .await
+    .map_err(|err| format!("repair-failed:{err}"))?
+}
+
+fn agent_folder(app: &tauri::AppHandle, runtime_id: &str) -> Option<PathBuf> {
+    let app_data = app.path().app_data_dir().ok()?;
+    acp::isolation::isolation_for(runtime_id).map(|spec| spec.dir(&app_data))
 }
 
 fn repair_blocking(
     app: &tauri::AppHandle,
     runtime_id: &str,
     check_id: &str,
+    press: Option<SignInPress>,
 ) -> Result<Vec<doctor::AcpCheck>, String> {
     let ctx = doctor_context(app, runtime_id)?;
     // A download in flight looks broken on disk; deleting it would pull the files from under npm.
     if check_id == "npx-cache" && ctx.adapter_fetching {
         return Err("repair-failed:downloading".to_string());
     }
-    doctor::repair(&ctx.borrow(), check_id)?;
+    doctor::repair(&ctx.borrow(), check_id, press)?;
     // Return the re-verified state, never a bare claim of success.
     let after = doctor_context(app, runtime_id)?;
     Ok(doctor::diagnose(&after.borrow()))
 }
 
-/// Returns the re-verified value, never a bare claim.
+/// Returns the re-verified value, never a bare claim. As Remove, refused while the agent works, and
+/// ends its idle conversations.
 #[tauri::command(async)]
 pub(crate) fn acp_reset_connection(
     app: tauri::AppHandle,
     runtime_id: String,
-) -> Result<Vec<doctor::AcpCheck>, String> {
+) -> Result<Vec<doctor::AcpCheck>, NotCleared> {
     crate::blocking::in_place(|| {
-        let ctx = doctor_context(&app, &runtime_id)?;
-        doctor::reset_connection(&ctx.borrow())?;
-        let after = doctor_context(&app, &runtime_id)?;
+        let failed = |detail| Why::Failed { detail };
+        let ctx = doctor_context(&app, &runtime_id).map_err(failed)?;
+        let chats_ended = match acp::isolation::isolation_for(&runtime_id) {
+            Some(spec) => {
+                let ((), chats_ended) = once_nothing_runs(
+                    Users::of(&app),
+                    &runtime_id,
+                    &spec.dir(&ctx.app_data_dir),
+                    || {
+                        doctor::reset_connection(
+                            &ctx.borrow(),
+                            acp::isolation::PASSWORD_DIALOG_TIME,
+                        )
+                    },
+                )?;
+                chats_ended
+            }
+            // Atlas made nothing for this agent, so nothing is deleted and nothing has to end.
+            None => false,
+        };
+        let after = doctor_context(&app, &runtime_id).map_err(|detail| NotCleared {
+            why: failed(detail),
+            chats_ended,
+        })?;
         Ok(doctor::diagnose(&after.borrow()))
     })
 }
@@ -516,7 +542,10 @@ impl OwnedDoctorContext {
 }
 
 fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDoctorContext, String> {
-    let (is_executable, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
+    let app_data_for_paths = app.path().app_data_dir().ok();
+    let programs = AgentPrograms::here(app_data_for_paths.as_deref());
+    let is_executable = |path: &std::path::Path| programs.count(path);
     let probe = acp::detection::command_lookup::FsProbe {
         is_executable: &is_executable,
         list_dir: &list_dir,
@@ -525,7 +554,6 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
     };
     let home = crate::home::home_folder();
     let path = std::env::var_os("PATH");
-    let app_data_for_paths = app.path().app_data_dir().ok();
     let managed_bin = app_data_for_paths
         .as_deref()
         .map(acp::install::cli::managed_cli_bin_dir);
@@ -571,18 +599,15 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
             .1;
         login_ok(runtime_id, path, args, &path_env)
     });
-    // Ask against the app-owned folder the session actually uses. Only Claude Code answers
-    // for a folder; Codex's folder links the terminal's login file, so it signs in as the terminal does.
     let isolated = app_data_dir.join("agent-config").join(runtime_id);
-    let isolated_logged_out = match runtime_id {
-        "claude-acp" => cli
-            .as_deref()
-            .and_then(|path| acp::isolation::probe_isolated_logged_out(path, &isolated, &path_env)),
-        _ if acp::isolation::config_env_for(runtime_id).is_some() => {
-            terminal_logged_in.map(|signed_in| !signed_in)
-        }
-        _ => None,
-    };
+    let isolated_logged_out = isolated_logged_out(
+        runtime_id,
+        cli.as_deref(),
+        home.as_deref(),
+        &app_data_dir,
+        &path_env,
+        terminal_logged_in,
+    );
     let shadow_present = acp::isolation::shadow_credentials_present(&isolated);
 
     Ok(OwnedDoctorContext {
@@ -599,6 +624,34 @@ fn doctor_context(app: &tauri::AppHandle, runtime_id: &str) -> Result<OwnedDocto
             .try_state::<AdapterFetches>()
             .is_some_and(|fetches| fetches.is_fetching(runtime_id)),
     })
+}
+
+/// Asks the app-owned folder a session uses. Only Claude Code answers for a folder; Codex's links
+/// the terminal's login file, so it signs in as the terminal does. Before the first conversation the
+/// folder holds no login yet, and the one a start would copy into it answers.
+fn isolated_logged_out(
+    runtime_id: &str,
+    cli: Option<&std::path::Path>,
+    home: Option<&std::path::Path>,
+    app_data_dir: &std::path::Path,
+    path_env: &str,
+    terminal_logged_in: Option<bool>,
+) -> Option<bool> {
+    acp::isolation::isolation_for(runtime_id)?;
+    if runtime_id != "claude-acp" {
+        return terminal_logged_in.map(|signed_in| !signed_in);
+    }
+    let folder = acp::isolation::ClaudeFolder {
+        cli: cli?,
+        app_data_dir,
+        path_env,
+    };
+    if acp::isolation::holds_app_login(runtime_id, app_data_dir) {
+        return folder.signed_in().map(|signed_in| !signed_in);
+    }
+    folder
+        .current_login(home, || terminal_logged_in)
+        .map(|login| login == acp::isolation::CurrentLogin::SignedOut)
 }
 
 #[cfg(test)]

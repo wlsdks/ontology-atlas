@@ -366,7 +366,7 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
             written = made.text;
             if (!container) return;
             // Only the container's own list says it holds the new concept. A container that refuses the
-            // line (no `uid:` yet, or changed since it was read) keeps the concept, and the notice says so.
+            // line (changed since it was read) keeps the concept, and the notice says so.
             try {
               await vault.updateFrontmatter(container.vaultSlug, {}, {
                 expectedMtime: container.mtime,
@@ -565,8 +565,15 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     async (edit: ConceptEdit, content: string, message: string) => {
       const slug = edit.target.vaultSlug;
       const expected = { expectedMtime: edit.target.mtime, expectedText: edit.raw };
+      let saved = content;
       try {
-        await runManualWrite({ slug, name: nameOf(edit.node), write: () => vault.saveDoc(slug, content, expected), written: content, message });
+        await runManualWrite({
+          slug,
+          name: nameOf(edit.node),
+          write: async () => { saved = await vault.saveDoc(slug, content, expected); },
+          written: () => saved,
+          message,
+        });
       } catch (error) {
         showNotSaved(error, slug);
         throw error;
