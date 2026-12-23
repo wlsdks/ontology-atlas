@@ -5,7 +5,9 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 
 import { changeNextCommit, nextCommitOf, type CommitRun, type CommitSaid, type PushStanding } from "./next-commit";
+import { takenAlong } from "./others-at-stop";
 import { forgetRead } from "./read-files";
+import { readRepository } from "./read-repository";
 
 /** A run that ends sooner shows no words of its own; words once shown stay long enough to read. */
 const WORDS_AFTER_MS = 200;
@@ -92,11 +94,29 @@ export function pushCommitted(vaultPath: string, head: string, way: Omit<PushWay
   });
 }
 
-/** Commits a merge whose conflicts are settled as `files` showed them. */
-export function finishMerge(vaultPath: string, asked: { files: readonly GitConflict[]; runsHooks: boolean; branch: string | null }): Promise<void> {
+/** Whether the merge's commit would take a file along that is not one of `named`. */
+async function takesUnnamed(vaultPath: string, named: readonly string[]): Promise<boolean> {
+  const now = await readRepository(vaultPath);
+  // A merge that ended elsewhere is for the press itself to say.
+  return now?.stopped ? !takenAlong(now)?.every((path) => named.includes(path)) : false;
+}
+
+/**
+ * Commits a merge whose conflicts are settled as `files` showed them. `named` are the other files the page
+ * said go in with it, `null` when it said so of all that is staged: one staged since stops the press once,
+ * and `showAgain` brings its name.
+ */
+export function finishMerge(
+  vaultPath: string,
+  asked: { files: readonly GitConflict[]; named: readonly string[] | null; runsHooks: boolean; branch: string | null; showAgain: () => Promise<unknown> },
+): Promise<void> {
   const files = asked.files.map(({ path, stamp }) => ({ path, stamp }));
   changeNextCommit(vaultPath, { notFinished: null });
   return runPress(vaultPath, { step: "commit", of: "merge", runsHooks: asked.runsHooks, leftOut: [] }, async () => {
+    if (asked.named && (await takesUnnamed(vaultPath, asked.named))) {
+      await asked.showAgain();
+      return null;
+    }
     const answer = await gitMergeFinish(vaultPath, files);
     return answer && { kind: "answered", answer, branch: asked.branch, push: { state: "unasked" }, endsMerge: true };
   });

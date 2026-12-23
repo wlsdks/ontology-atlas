@@ -182,9 +182,12 @@ files are left to resolve.
   person keeps the wanted lines in an editor and deletes the marks; once saved,
   the file shows as resolved, with its changes against this branch.
 - **A picture, or a file one side deleted,** is resolved by choosing a side.
+- **The person's other changes** are listed under the merge's own files. Each row
+  says whether it goes into the merge, which it does once it is staged.
 - **Finish merge** makes the merge's commit from everything staged and the
-  resolved files. It refuses while a file still holds conflict marks. Hooks run
-  as for any commit.
+  resolved files, and names the staged files that are not the merge's. One staged
+  after the page was read stops the press once, with its name in view. It refuses
+  while a file still holds conflict marks. Hooks run as for any commit.
 - **Abort merge** goes back to before the merge. It first names the files whose
   edits go: those in conflicted files are lost, later edits to the other files
   can be put back until Atlas closes. If Git stops halfway, the page names every

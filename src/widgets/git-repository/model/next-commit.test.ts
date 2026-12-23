@@ -185,7 +185,7 @@ it("drops a plain result at the next edit, and keeps one the person still has to
 
 it("finishes a merge with Git's own words, and leaves those of the next commit as they are", async () => {
   const before = nextCommitOf(REPO);
-  const finish = () => finishMerge(REPO, { files: [{ path: "a.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false }], runsHooks: true, branch: "main" });
+  const finish = () => finishMerge(REPO, { files: [{ path: "a.ts", stamp: "1", places: 0, shape: "marks", settled: "edited", sides: { ours: 1, theirs: 1 }, image: false }], named: null, runsHooks: true, branch: "main", showAgain: async () => undefined });
   const notReady = { state: "notReady", paths: ["a.ts"] };
   git.finish.mockResolvedValueOnce(notReady);
   await finish();

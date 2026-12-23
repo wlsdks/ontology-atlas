@@ -171,7 +171,7 @@ test("a file fixed in an editor is read again by itself, and only Git's fresh an
   await expect(howTo(page, PAGE)).toHaveCount(0);
   await expect(inPane(page, PAGE).getByTestId("changed-lines")).toBeVisible();
   await expect(inPane(page, PAGE)).toContainText("+2");
-  await expect(place(page)).toContainText("Commits the resolved files, the rest of the merge, and anything else staged.");
+  await expect(place(page)).toContainText("Commits the resolved files and the rest of the merge.");
   await finish(page).click();
   await expect(page.getByTestId("git-commit-made")).toHaveText(/^Merge finished\.\s*View commit$/);
   expect(await repositoryCalls(page, "git_merge_finish")).toEqual([expect.objectContaining({ files: [{ path: PAGE, stamp: `stamp of ${PAGE}` }] })]);
@@ -463,6 +463,61 @@ test("the files merged without a conflict open from their one row, with their li
   await first.getByRole("button").click();
   await expect(inPane(page, many[0]!).getByTestId("changed-lines")).toBeVisible();
   await expect(page.getByTestId("git-repository")).toContainText("and 12 more");
+});
+
+test("the person's own changes beside a merge are listed, and Finish names the staged ones", async ({ page }) => {
+  const own = [
+    rowLike("src/app.ts", "src/mine-edited.ts"),
+    rowLike("src/new.ts", "src/mine-new.ts"),
+    rowLike("src/app.ts", "src/mine-staged.ts", { staged: "whole", leftOut: "staged", startsTicked: false }),
+  ];
+  await openStopped(page, { stopped: stoppedAt("all settled"), finishes: { answer: finishComesTo("all settled") } }, { rows: own });
+  const group = page.getByTestId("git-merge-others");
+  await expect(group).toHaveText("3 other changes of yours");
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  const row = (path: string) => page.locator(`[data-testid="git-file-row"][data-path="${path}"]`);
+  await expect(row("src/mine-staged.ts")).toContainText("Goes into the merge");
+  await expect(row("src/mine-edited.ts")).toContainText("Left out");
+  await expect(row("src/mine-new.ts")).toContainText("New");
+  await expect(row("src/mine-new.ts")).toContainText("Left out");
+  await expect(page.getByTestId("git-repository").getByRole("checkbox")).toHaveCount(0);
+  await expect(place(page)).toContainText("Also goes in, staged by you or another program: mine-staged.ts");
+  await expect(place(page)).not.toContainText("the rest of the merge");
+
+  await row("src/mine-edited.ts").getByRole("button").click();
+  await expect(inPane(page, "src/mine-edited.ts").getByTestId("changed-lines")).toBeVisible();
+  await expect(inPane(page, "src/mine-edited.ts").getByRole("button", { name: /Discard/ })).toHaveCount(0);
+  await group.click();
+  await expect(row("src/mine-staged.ts")).toHaveCount(0);
+
+  await finish(page).click();
+  await expect(page.getByTestId("git-commit-made")).toContainText("Merge finished.");
+  expect(await repositoryCalls(page, "git_merge_finish")).toHaveLength(1);
+});
+
+test("a file staged after the page was read stops Finish once, with its name in view", async ({ page }) => {
+  const stopped = stoppedAt("all settled");
+  const mine = rowLike("src/app.ts", "src/mine.ts");
+  await openStopped(page, { stopped, finishes: { answer: finishComesTo("all settled") } }, { rows: [mine] });
+  await expect(page.getByTestId("git-merge-others")).toHaveText("1 other change of yours");
+  await expect(page.getByTestId("git-merge-others")).toHaveAttribute("aria-expanded", "false");
+  await expect(place(page)).toContainText("Commits the resolved files and the rest of the merge.");
+
+  await nowAnswers(page, during(stopped, [{ ...mine, staged: "whole", leftOut: "staged", startsTicked: false }]));
+  await finish(page).click();
+  await expect(place(page)).toContainText("Also goes in, staged by you or another program: mine.ts");
+  await expect(finish(page)).not.toHaveAttribute("aria-disabled", "true");
+  expect(await repositoryCalls(page, "git_merge_finish")).toEqual([]);
+
+  await finish(page).click();
+  await expect(page.getByTestId("git-commit-made")).toContainText("Merge finished.");
+});
+
+test("where the merge's own files are not all named, Finish says that all that is staged goes in", async ({ page }) => {
+  const stopped = stoppedAt("all settled", { clean: 5_001 });
+  await openStopped(page, { stopped }, { rows: [rowLike("src/app.ts", "src/mine.ts", { staged: "whole", leftOut: "staged" })] });
+  await expect(place(page)).toContainText("Commits the resolved files, the rest of the merge, and anything else staged.");
+  await expect(page.getByTestId("git-merge-others")).toHaveCount(0);
 });
 
 test("words typed before a merge, and an open question, stand after the screen was left", async ({ page }) => {

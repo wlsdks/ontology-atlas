@@ -45,14 +45,28 @@ export function useRowWords() {
   const t = useTranslations("atlasGit");
   const locale = useLocale();
   return useCallback(
-    (row: GitChangedRow, state: { ticked: boolean; late: boolean; stale: boolean }): RowWords => {
+    (row: GitChangedRow, state: { ticked: boolean; late: boolean; stale: boolean; atFinish?: boolean }): RowWords => {
       const size = row.bytes === null ? "" : fileSize(row.bytes, locale);
+      const leftOutFor = (why: NonNullable<GitChangedRow["leftOut"]>): string => {
+        switch (why) {
+          case "secret":
+            return t("files.secretShort");
+          case "partlyStaged":
+            return t("files.partlyStagedShort");
+          case "staged":
+            return t("files.stagedShort");
+          case "tooLarge":
+            return t("files.tooLargeShort", { size: fileSize(LARGE_FILE_BYTES, locale) });
+        }
+      };
       const reason = (): string | null => {
         if (state.stale) return t("files.changedSince");
         if (row.noTick) {
           const words = NO_TICK_WORDS[row.noTick];
           return words && t(`files.${words}`);
         }
+        // Its end says that it is left out, so only what it is stands here.
+        if (state.atFinish) return row.leftOut === "secret" || row.leftOut === "tooLarge" ? leftOutFor(row.leftOut) : null;
         if (state.ticked) return row.leftOut === "partlyStaged" ? t("files.partlyStagedTicked") : null;
         switch (row.leftOut) {
           case "secret":
@@ -68,19 +82,8 @@ export function useRowWords() {
         }
       };
       const shortReason = (): string | null => {
-        if (state.stale || state.ticked || row.noTick) return null;
-        switch (row.leftOut) {
-          case "secret":
-            return t("files.secretShort");
-          case "partlyStaged":
-            return t("files.partlyStagedShort");
-          case "staged":
-            return t("files.stagedShort");
-          case "tooLarge":
-            return t("files.tooLargeShort", { size: fileSize(LARGE_FILE_BYTES, locale) });
-          case null:
-            return null;
-        }
+        if (state.stale || state.ticked || state.atFinish || row.noTick) return null;
+        return row.leftOut && leftOutFor(row.leftOut);
       };
       const instead = (): RowWords["instead"] => {
         if (row.noTick) return null;

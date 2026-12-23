@@ -8,6 +8,7 @@ import { openConflicts } from "../../model/conflicts";
 import { fileActs } from "../../model/file-acts";
 import { abortDone, mergeActs } from "../../model/merge-acts";
 import { changeNextCommit, type NextCommit } from "../../model/next-commit";
+import { takenAlong } from "../../model/others-at-stop";
 import type { RepositoryRead } from "../../model/read-changes";
 import type { CommitName } from "../../model/use-commit-name";
 import { useMergeActs } from "../../model/use-merge-acts";
@@ -37,6 +38,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
   const intent = useFocusIntent();
   const { run, notFinished } = next;
   const branch = shown?.branch ?? null;
+  const takes = shown && takenAlong(shown);
   const focusIn = (find: string) => intent.focus(() => placeRef.current?.querySelector<HTMLElement>(find), { preventScroll: true });
   const forgetSaid = () => {
     fileActs.change(vaultPath, { asked: null, settling: null, said: null });
@@ -64,7 +66,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
     merge.forget();
     forgetSaid();
     name.forgetSaid();
-    void finishMerge(vaultPath, { files: stopped.files, runsHooks: shown?.hooks.commit ?? false, branch });
+    void finishMerge(vaultPath, { files: stopped.files, named: takes, runsHooks: shown?.hooks.commit ?? false, branch, showAgain: readAgain });
   };
   const done = abortDone(merge);
   return {
@@ -73,6 +75,7 @@ export function useStoppedMerge({ vaultPath, stopped, shown, name, next, placeRe
     ) : (
       <StoppedMerge
         stopped={stopped}
+        takes={takes}
         branch={branch}
         name={name}
         run={run}

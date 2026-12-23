@@ -170,14 +170,14 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   const [inView, setInView] = useArrivalMemory<string | null>(`${vaultPath}:git-in-view`, null);
   const filesRef = useRef<ListHandle | null>(null);
   const restRef = useRef<ListHandle | null>(null);
+  const ownRef = useRef<ListHandle | null>(null);
   const commitListRef = useRef<Pick<ListHandle, "focus"> | null>(null);
   const linesRef = useRef<PaneHandle | null>(null);
   /** The list follows the reading: a row out of sight is brought in, by a jump. */
   const readOn = useCallback(
     (path: string) => {
       setInView(path);
-      filesRef.current?.show(path);
-      restRef.current?.show(path);
+      for (const list of [filesRef, restRef, ownRef]) list.current?.show(path);
     },
     [setInView],
   );
@@ -205,12 +205,12 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const openInEditor = (path: string) => void gitOpenInEditor(vaultPath, path).catch((error: unknown) => toast.show(revealFailure(error), "error"));
-  const tickOf = (file: PaneFile) => (file.row === null || file.row.noTick ? null : { ticked: isTicked(ticks, file.row), onTick });
+  const tickOf = (file: PaneFile) => (file.row === null || file.row.noTick || operation !== null ? null : { ticked: isTicked(ticks, file.row), onTick });
   // A stale file says so in a whole sentence under its heading, so the row's short one stays out.
   const rowsByPath = useMemo(() => new Map(rows.map((row) => [row.path, row])), [rows]);
-  const atStop = useStoppedFiles(vaultPath, stopped, rows, rowsByPath);
+  const atStop = useStoppedFiles(vaultPath, shown, rowsByPath);
   const wordsOf = ({ row, path, conflict }: PaneFile) => {
-    if (row) return wordsOfRow(row, { ticked: isTicked(ticks, row), late: isLate(ticks, row), stale: false });
+    if (row) return wordsOfRow(row, { ticked: isTicked(ticks, row), late: isLate(ticks, row), stale: false, atFinish: operation !== null });
     const read = conflict ? undefined : rowsByPath.get(path);
     return read ? { ...wordsOfRow(read, { ticked: true, late: false, stale: false }), reason: null } : NO_WORDS;
   };
@@ -382,7 +382,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
         {operation !== null ? (
           <div ref={placeRef} className="shrink-0 pt-4 pr-7 @max-[1036px]/git:pr-5">
             {merge.place}
-            {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 ? (
+            {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 || atStop.own.length > 0 ? (
               <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", isAbortAsked && STEPS_BACK)}>
                 <h2 className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
                   {stopped && stopped.files.length > 0 ? t("merge.conflicts", { count: stopped.files.length }) : t("files.title")}
@@ -462,10 +462,14 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
                     <StoppedFiles
                       conflictsRef={filesRef}
                       restRef={restRef}
+                      ownRef={ownRef}
                       stopped={stopped}
                       rest={atStop.rest}
                       isRestOpen={atStop.isRestOpen}
                       onRestOpen={atStop.setRestOpen}
+                      own={atStop.own}
+                      isOwnOpen={atStop.isOwnOpen}
+                      onOwnOpen={atStop.setOwnOpen}
                       inView={commitShown === null ? inView : null}
                       room={room}
                       floor={hasHeld ? FLOOR + HELD_LINE : FLOOR}
@@ -557,8 +561,7 @@ export function RepositoryTab({ vaultPath, status, barActs, onActed, onPull }: {
             acts={conflicts.paneActs}
             onEscape={() => {
               if (inView === null) return;
-              filesRef.current?.focus(inView);
-              restRef.current?.focus(inView);
+              for (const list of [filesRef, restRef, ownRef]) list.current?.focus(inView);
             }}
           />
         ) : (

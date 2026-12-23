@@ -28,6 +28,8 @@ export interface FileRowProps {
   ticked: boolean;
   late: boolean;
   stale: boolean;
+  /** Beside a merge, where no file can be chosen: whether its commit takes this one, said at the row's end. */
+  atFinish?: "goesIn" | "leftOut";
   /** It stands at the top of the lines beside the list. */
   isInView: boolean;
   /** It went with the person's act and fades where it stood. */
@@ -42,11 +44,11 @@ export interface FileRowProps {
 
 /** One changed file: its tick, name, what happened to it and its lines, 28 high whatever it says. */
 export const FileRow = memo(function FileRow({
-  row, index, count, top, height, folder, isNameUnique, hasTick, ticked, late, stale, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
+  row, index, count, top, height, folder, isNameUnique, hasTick, ticked, late, stale, atFinish, isInView, isLeaving = false, room, tabIndex, onTick, onOpen, onRead, onFocus,
 }: FileRowProps) {
   const t = useTranslations("atlasGit");
   const canTick = hasTick && !row.noTick;
-  const words = useRowWords()(row, { ticked, late, stale });
+  const words = useRowWords()(row, { ticked, late, stale, atFinish: atFinish !== undefined });
   return (
     <ListLine
       top={top}
@@ -110,6 +112,7 @@ export const FileRow = memo(function FileRow({
           ) : row.noTick ? null : (
             <LineCounts added={row.added} removed={row.removed} quiet={!ticked} className="text-label" />
           )}
+          {atFinish ? <span className="text-label text-[color:var(--color-text-secondary)]">{t(`merge.${atFinish}`)}</span> : null}
         </span>
       </RowButton>
     </ListLine>
