@@ -355,7 +355,8 @@ export function useTopologyWorldLifecycle({
       focusLeashPxRef.current = back.leash;
       selectionCameraRef.current = back.selection && { ...back.selection.memory, gesture: back.selection.untouched ? cameraGestureRevisionRef.current : -1 };
     }
-    overviewScaleRef.current = computeOverviewFitScale(
+    const sameRoom = back !== null && back.fitted.width === width && back.fitted.height === height;
+    overviewScaleRef.current = sameRoom ? back.overviewScale : computeOverviewFitScale(
       fitBounds,
       width,
       height,

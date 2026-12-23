@@ -867,7 +867,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     },
   });
   useKeptLeftView({
-    dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, userDrivenCameraRef,
+    dataSourceKey: args.dataSourceKey ?? null, view3dRef, focusedSlugRef, viewportRef, worldRef, cameraTargetRef, overviewScaleRef, userDrivenCameraRef,
     selectionCameraRef, cameraGestureRevisionRef, focusLeashPxRef, domeRuntimeRef, hasInitializedRef, realmDataRef,
   });
   const onFreeCameraMoveRef = useLatestRef(args.onFreeCameraMove);
