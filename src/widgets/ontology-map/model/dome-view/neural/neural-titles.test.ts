@@ -94,6 +94,13 @@ describe('standingDomainTitles', () => {
     expect([...standingDomainTitles([nudged, { ...own, disc: { x: 825, y: 520, r: 66 } }]).keys()], 'over its own centre goes first').toEqual(['marketing']);
   });
 
+  it('drops a standing title\'s count line when it alone keeps another name off the map', () => {
+    // 결제 and 적립·멤버십 side by side at 1040 px: the first one's longer count line reaches the second one's name.
+    const long: TitleCandidate = { id: 'pay', box: { minX: 0, minY: 0, maxX: 180, maxY: 40 }, nameOnly: { minX: 70, minY: 5, maxX: 110, maxY: 30 }, disc: { x: 90, y: 200, r: 10 }, depth: -5 };
+    const name: TitleCandidate = { id: 'points', box: { minX: 170, minY: 0, maxX: 290, maxY: 40 }, nameOnly: { minX: 172, minY: 5, maxX: 288, maxY: 30 }, disc: { x: 230, y: 200, r: 10 }, depth: 5 };
+    expect([...standingDomainTitles([long, name])]).toEqual([['pay', 'name'], ['points', 'name']]);
+  });
+
   it('drops the count line before the name where only the name fits', () => {
     const nearer: TitleCandidate = { id: 'near', box: { minX: 0, minY: 0, maxX: 100, maxY: 40 }, disc: { x: 50, y: 200, r: 10 }, depth: -5 };
     const wide: TitleCandidate = {

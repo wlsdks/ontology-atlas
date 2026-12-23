@@ -34,22 +34,33 @@ const UNMOVED_PX = 1;
  * moved past its own cluster never stands, since it would name whatever it landed on; those over
  * their own centre choose first, then nearest first. One gives way when it would sit on another
  * cluster's disc, on a title already standing or on a fixed label such as the project's, first by
- * dropping its count line. O(k² + k·f).
+ * dropping its count line. A name outranks a count line, so where only another title's count line is
+ * in the way, that line goes. O(k² + k·f).
  */
 export function standingDomainTitles(candidates: readonly TitleCandidate[], fixedLabels: readonly TitleBox[] = []): Map<string, "whole" | "name"> {
   const moved = (c: TitleCandidate) => (shiftOf(c.nameOnly ?? c.box, c.disc) > UNMOVED_PX ? 1 : 0);
   const order = candidates.toSorted((a, b) => moved(a) - moved(b) || a.depth - b.depth);
-  const taken: TitleBox[] = [];
+  const taken = new Map<TitleCandidate, TitleBox>();
   const standing = new Map<string, "whole" | "name">();
+  const stand = (c: TitleCandidate, box: TitleBox) => {
+    taken.set(c, box);
+    standing.set(c.id, box === c.box ? "whole" : "name");
+  };
   for (const c of order) {
-    const fits = (box: TitleBox) => shiftOf(box, c.disc) <= c.disc.r
-      && !taken.some((other) => boxesMeet(other, box))
+    const offClusters = (box: TitleBox) => shiftOf(box, c.disc) <= c.disc.r
       && !fixedLabels.some((label) => boxesMeet(label, box))
       && !candidates.some((o) => o.id !== c.id && boxMeetsDisc(box, o.disc));
-    const box = fits(c.box) ? c.box : c.nameOnly && fits(c.nameOnly) ? c.nameOnly : null;
-    if (box === null) continue;
-    taken.push(box);
-    standing.set(c.id, box === c.box ? "whole" : "name");
+    const metBy = (box: TitleBox) => [...taken].filter(([, other]) => boxesMeet(other, box)).map(([other]) => other);
+    const box = [c.box, c.nameOnly].find((b) => b !== undefined && offClusters(b) && metBy(b).length === 0);
+    if (box) {
+      stand(c, box);
+      continue;
+    }
+    const name = c.nameOnly ?? c.box;
+    const inWay = offClusters(name) ? metBy(name) : [];
+    if (inWay.length === 0 || !inWay.every((other) => other.nameOnly !== undefined && !boxesMeet(other.nameOnly, name))) continue;
+    for (const other of inWay) stand(other, other.nameOnly!);
+    stand(c, name);
   }
   return standing;
 }
