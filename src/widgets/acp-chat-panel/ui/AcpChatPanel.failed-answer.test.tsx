@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, replyTo, resetPanelHarness, startUserTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -109,6 +109,19 @@ describe('an answer that failed', () => {
     expect(box().value).toBe('Later: list the fees.');
   });
 
+  it('keeps the returned question for the dock that opens next', async () => {
+    let kept = { text: '', prefillNonce: null as number | null };
+    const draftStore = { read: () => kept, write: (draft: typeof kept) => { kept = draft; } };
+    await bootSession({ draftStore });
+    await startUserTurn('What is a refund?');
+    await failWith('fetch failed');
+    cleanup();
+    bridge.sent = [];
+    await bootSession({ draftStore });
+    expect(box().value).toBe('What is a refund?');
+    expect(count('session/prompt')).toBe(0);
+  });
+
   it('returns a folded app block folded', async () => {
     const text = 'Check this concept.\n\nScope:\n- capabilities/refund';
     const { rerenderPanel } = await bootSession();
@@ -201,6 +214,11 @@ describe('a Claude sign-in that ended', () => {
     expect(count('session/prompt')).toBe(1);
     expect(box().value).toBe('What is a refund?');
     expect(screen.queryByTestId('acp-chat-error')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(count('session/prompt')).toBe(2));
+    await failWith(AUTH);
+    expect(screen.queryByTestId('agent-doctor'), 'the check the first sign-in ended with').toBeNull();
   });
 
   it('stays on the card when the sign-in did not finish', async () => {

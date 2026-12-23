@@ -453,6 +453,7 @@ export function AcpChatPanelBody({
   const tryAgain = () => {
     setHistoryOpen(false);
     markConnectStopped(false);
+    doctor.forget();
     void retry();
   };
   const claudeSignIn = useClaudeSignIn({

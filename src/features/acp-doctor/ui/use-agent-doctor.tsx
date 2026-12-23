@@ -111,6 +111,11 @@ export function useAgentDoctor(
     return login !== undefined && login.state !== 'problem';
   }, [fix]);
 
+  const forget = useCallback(() => {
+    setChecks(null);
+    setFailed(false);
+  }, []);
+
   /** Asked only when the tool is missing, so a healthy tool gets no install offer. */
   const [installPlan, setInstallPlan] = useState<string | null>(null);
   const toolMissing = useMemo(
@@ -497,6 +502,8 @@ export function useAgentDoctor(
     scanning: busy === 'scan',
     /** The `login` fix without a scan first: the row already knows the folder is signed out. Answers whether it worked. */
     signIn,
+    /** Drops the last check, once what it found may no longer hold. */
+    forget,
     signingIn: busy === 'login',
   };
 }
