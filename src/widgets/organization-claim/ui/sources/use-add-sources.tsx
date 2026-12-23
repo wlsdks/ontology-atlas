@@ -15,8 +15,8 @@ import { AddSourcesDialog } from './AddSourcesDialog';
 
 /**
  * Adding sources from any screen of an organization folder: one dialog adds a note or files, closes
- * once something went in and returns focus to its opener, and what went in opens to be read inside
- * the app. `dialogs` is drawn once by the screen.
+ * once something went in and returns focus to its opener. A note opens to be read from its notice;
+ * files are taken back from theirs. `dialogs` is drawn once by the screen.
  */
 export function useAddSources({ rootPath, readNow, drops }: {
   rootPath: string | null;
@@ -35,7 +35,10 @@ export function useAddSources({ rootPath, readNow, drops }: {
   const openAdding = useCallback(() => setAdding(true), []);
   const closeAdding = useCallback(() => setAdding(false), []);
   const openSource = useCallback((path: string) => setReading({ rootPath, path, open: true }), [rootPath]);
-  const sources = useOrganizationSources(rootPath, readNow, { onAdded: closeAdding, openSource, drops });
+  const closeTaken = useCallback((paths: readonly string[]) => {
+    setReading((current) => (current && paths.includes(current.path) ? null : current));
+  }, []);
+  const sources = useOrganizationSources(rootPath, readNow, { onAdded: closeAdding, onTaking: closeTaken, drops });
 
   /*
    * A note is a source like a file: written once under `sources/notes/`, never over another. The

@@ -39,7 +39,7 @@ export async function importTauriSourceFiles(
 export interface SourceImportUndoReport {
   removed: string[];
   /** `replaced`: the import wrote over an earlier copy, whose text is gone. */
-  kept: { relativePath: string; reason: 'changed' | 'gone' | 'original-gone' | 'replaced' | 'unremovable' }[];
+  kept: { relativePath: string; reason: 'changed' | 'gone' | 'original-gone' | 'original-changed' | 'replaced' | 'unremovable' }[];
 }
 
 /** Removes the copies the folder's last import wrote, each only while it holds the bytes Atlas wrote. */

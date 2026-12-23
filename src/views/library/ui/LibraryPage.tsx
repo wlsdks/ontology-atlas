@@ -17,6 +17,7 @@ import {
   useLibraryModel,
   useSourceCopy,
   useTakeBackImport,
+  type NoticeUndo,
 } from "@/features/library";
 import { isRunActive, useActiveTurn, useTurnStage, useWorkRunSnapshot, workCardHoldsSeat, workRuns } from "@/features/work-run";
 import { SourcesOverview } from "@/widgets/library-sources-overview";
@@ -213,10 +214,12 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     arrive(added);
     setSelected({ kind: "source", path: added[0]!.path }, "sources");
   }, [arrive, setSelected]);
-  const takeBackRef = useRef(() => {});
+  // Whether an import may go is known only after its sources and turns are, so the notice asks through this.
+  const noticeUndoRef = useRef<NoticeUndo>(() => undefined);
+  const askNoticeUndo = useCallback<NoticeUndo>((root, id) => noticeUndoRef.current(root, id), []);
   const sources = useLibrarySources({
     t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded: showAdded,
-    onCopied: mark, onTakeBack: () => takeBackRef.current(),
+    onCopied: mark, noticeUndo: askNoticeUndo,
   });
   const {
     findOpen, setFindOpen, discovery, declinedCount, sourceImportFeedback, handleAddFiles,
@@ -339,21 +342,18 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
     invalidateDeskReport, filingAnswer, fileAnswerNote, judgeWrite, handleFileAnswer,
     handleFileReport, autoDecide, handleTurnStarted, compileBlocked,
   } = turns;
-  const { offer: importUndo, takeBack } = useTakeBackImport({
+  const { offer, noticeUndo } = useTakeBackImport({
     rootPath: nativeVaultRootPath, copyScope: sourceCopyScope, refresh: localVault.refresh, t, toast,
     // A page written from a copy cites it, so from then on it is a source like any other.
-    canTakeBack: (paths) => {
-      const rows = model.sources.filter((row) => paths.includes(row.path));
-      return !compileRunning && rows.length > 0 && rows.every((row) => row.citedBy.length === 0);
-    },
+    canTakeBack: (paths) => !compileRunning && model.sources.every((row) => row.citedBy.length === 0 || !paths.includes(row.path)),
     onTaking: (paths) => {
       const open = latestSelectedRef.current;
       if (open?.kind === "source" && paths.includes(open.path)) setSelected(null, "sources");
     },
   });
   useEffect(() => {
-    takeBackRef.current = takeBack;
-  }, [takeBack]);
+    noticeUndoRef.current = noticeUndo;
+  }, [noticeUndo]);
   const [, setAskedOutside] = useKeptDeskState<string | null>(workVaultScope, 'askedOutside', null);
   const [, setDeskQuestion] = useKeptDeskState(workVaultScope, 'question', '');
   const askInside = (question: string) => {
@@ -545,7 +545,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
         handle={handle} nativeVaultRootPath={nativeVaultRootPath}
         searchHost={searchHost} setSearchHost={setSearchHost} 
         runningSources={runningSources} homeTellsSources={sourcesHomeShown && writingScreen !== null} newAnswers={newAnswers} justAdded={justAdded.marked}
-        importUndo={justAdded.band === null ? importUndo : null}
+        importUndo={justAdded.band === null ? offer : null}
         lintRunning={lintRunning}
         reportUnseen={reportUnseen} choose={choose} busy={busy} model={model}
         openImport={openImport}
@@ -714,7 +714,7 @@ export function LibraryPage({ segment, search, goTo, toolsHost = null, placesHos
               compileSources={compileSources} reader={reader} writing={writing} sources={sources} turns={turns}
               agentDoor={agentDoor} templateProblems={templateProblems}
               reducedMotion={reducedMotion} landingRef={landingRef} onOpenLinkedPage={openLinkedPage}
-              addedBand={justAdded.band} importUndo={importUndo}
+              addedBand={justAdded.band} importUndo={offer}
               trailBack={activeTrail.length > 0 ? { title: activeTrail.at(-1)!.title, onPress: backAlongTrail } : null}
               onOpenConcept={openConcept}
             />

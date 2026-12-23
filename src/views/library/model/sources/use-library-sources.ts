@@ -15,6 +15,7 @@ import {
   reportCopiedSources,
   startSourceCopy,
   type CopyRequest,
+  type NoticeUndo,
 } from "@/features/library";
 import type { SourceCandidate, SourceDiscoveryReport } from "@/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import { discoverTauriSourceCandidates, revealTauriSourcesFolder } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
@@ -48,7 +49,7 @@ function folderCounts(candidates: readonly SourceCandidate[], folderName: string
 }
 
 export function useLibrarySources({
-  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded, onCopied, onTakeBack,
+  t, toast, localVault, handle, manifest, nativeVaultRootPath, busy, setBusy, onAdded, onCopied, noticeUndo,
 }: {
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
@@ -62,8 +63,7 @@ export function useLibrarySources({
   onAdded: (added: AddedSource[]) => void;
   /** The copies of a background copy that landed, once the folder lists them. */
   onCopied: (added: AddedSource[]) => void;
-  /** The notice's own press: takes the copies back. */
-  onTakeBack: () => void;
+  noticeUndo: NoticeUndo;
 }) {
   const vaultScope = useVaultIdentityScope();
   const [findOpen, setFindOpen] = useState(false);
@@ -139,10 +139,10 @@ export function useLibrarySources({
       await localVault.refresh();
       const copied = addedSources(job.results);
       if (copied.length > 0) onCopied(copied);
-      reportCopiedSources(job, { t, toast }, onTakeBack);
+      reportCopiedSources(job, { t, toast }, noticeUndo(request.plan.rootPath, job.id));
       void runDiscovery();
     });
-  }, [localVault, onCopied, onTakeBack, runDiscovery, t, toast, vaultScope]);
+  }, [localVault, noticeUndo, onCopied, runDiscovery, t, toast, vaultScope]);
 
   const copyAllRequest = useCallback((): CopyRequest | null => {
     if (!nativeVaultRootPath || found.inFolder.length === 0) return null;
@@ -163,11 +163,11 @@ export function useLibrarySources({
       void (async () => {
         try {
           const absolute = chosen.map((candidate) => `${candidate.rootPath}/${candidate.relativePath}`);
-          const results = await importSources(nativeVaultRootPath, absolute);
-          reportAddedSources({ results, cancelled: false }, { t, toast }, { isAddedShown: true });
+          const outcome = await importSources(nativeVaultRootPath, absolute);
+          reportAddedSources(outcome, { t, toast }, { isAddedShown: true });
           setFindOpen(false);
           await localVault.refresh();
-          const added = addedSources(results);
+          const added = addedSources(outcome.results);
           if (added.length > 0) onAdded(added);
         } catch (error) {
           reportAddSourcesFailure(error, { t, toast });

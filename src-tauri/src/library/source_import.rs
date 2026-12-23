@@ -55,6 +55,9 @@ pub fn import_source_files(
     import_id: String,
 ) -> Result<Vec<SourceImportResult>, String> {
     crate::blocking::in_place(|| {
+        let Some(_folder) = ImportingFolder::claim(canonical_root(&root_path)?) else {
+            return Err("import-already-running".into());
+        };
         import_sources(
             &root_path,
             &source_paths,

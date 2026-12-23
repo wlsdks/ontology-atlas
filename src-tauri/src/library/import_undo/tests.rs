@@ -53,7 +53,13 @@ fn an_import_is_taken_back_whole_twice_and_the_files_it_came_from_stay() {
 fn a_copy_somebody_changed_moved_or_now_owns_alone_is_kept_and_named() {
     let (fixture, vault) = fixture_with_vault("undo-kept");
     let root = Path::new(&vault);
-    let names = ["alone.txt", "edited.txt", "moved.txt", "same.txt"];
+    let names = [
+        "alone.txt",
+        "edited.txt",
+        "moved.txt",
+        "older.txt",
+        "same.txt",
+    ];
     for name in names {
         plant_file(&fixture.join(name), 90);
     }
@@ -62,6 +68,8 @@ fn a_copy_somebody_changed_moved_or_now_owns_alone_is_kept_and_named() {
         .to_vec();
     import(&vault, "kept", picked);
     fs::remove_file(fixture.join("alone.txt")).unwrap();
+    // The next version of the original, so the copy holds the only one of the last.
+    fs::write(fixture.join("older.txt"), [b'y'; 90]).unwrap();
     // The same length, so only the bytes tell.
     let edited = root.join("sources/edited.txt");
     let mut bytes = fs::read(&edited).unwrap();
@@ -82,11 +90,32 @@ fn a_copy_somebody_changed_moved_or_now_owns_alone_is_kept_and_named() {
             ("sources/alone.txt", "original-gone"),
             ("sources/edited.txt", "changed"),
             ("sources/moved.txt", "gone"),
+            ("sources/older.txt", "original-changed"),
         ]
     );
     assert_eq!(fs::read(&edited).unwrap(), bytes);
     assert!(root.join("sources/alone.txt").is_file());
     assert!(root.join("sources/elsewhere.txt").is_file());
+}
+
+/// A file refused by its name never went in, so taking the import back names nothing of it.
+#[test]
+fn a_file_the_import_refused_is_in_no_part_of_the_undo() {
+    let (fixture, vault) = fixture_with_vault("undo-refused");
+    for name in ["one.txt", "passwords.txt"] {
+        plant_file(&fixture.join(name), 90);
+    }
+    let picked = vec![
+        offer_as_picked(&fixture.join("one.txt")),
+        fixture.join("passwords.txt").to_string_lossy().into_owned(),
+    ];
+    let rows = import_source_files(vault.clone(), picked, "refused".into()).unwrap();
+    assert_eq!(rows[1].reason.as_deref(), Some("source-secret-name"));
+
+    let report = undo(&vault, "refused");
+    assert_eq!(report.removed, ["sources/one.txt"]);
+    assert!(report.kept.is_empty());
+    assert!(fixture.join("passwords.txt").is_file());
 }
 
 #[test]
@@ -109,6 +138,20 @@ fn what_the_folder_held_before_stays_and_only_the_last_import_is_taken_back() {
     undo_source_import(vault.clone(), "c".into()).unwrap_err();
     assert_eq!(undo(&vault, "b").removed, ["sources/later.txt"]);
     assert!(root.join("sources/first.txt").is_file());
+}
+
+/// Two imports into one folder would race for the same free names.
+#[test]
+fn an_import_waits_for_the_one_that_is_running() {
+    let (fixture, vault) = fixture_with_vault("undo-busy");
+    plant_file(&fixture.join("one.txt"), 90);
+    let picked = vec![offer_as_picked(&fixture.join("one.txt"))];
+    let running = ImportingFolder::claim(canonical_root(&vault).unwrap()).unwrap();
+    let refused = import_source_files(vault.clone(), picked.clone(), "busy".into());
+    assert_eq!(refused.unwrap_err(), "import-already-running");
+    assert!(!Path::new(&vault).join("sources/one.txt").exists());
+    drop(running);
+    assert_eq!(import(&vault, "free", picked), ["added"]);
 }
 
 /// `sources/` with nothing in it was the person's before the import.

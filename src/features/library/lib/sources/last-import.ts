@@ -4,12 +4,12 @@ import {
   type TauriSourceImportResult,
 } from "@/shared/lib/vault-folder/native-vault/tauri-library-sources";
 
-import { hasLanded } from "./landed-copy";
+import { isNewCopy } from "./landed-copy";
 
-/** The last import into a folder that wrote anything, which can still be taken back. */
+/** The last import into a folder that brought in a new copy, which can still be taken back. */
 export interface LastImport {
   id: string;
-  /** The copies it wrote, below the open folder. */
+  /** The new copies it wrote, below the open folder. One it wrote over an earlier copy cannot come back. */
   paths: readonly string[];
 }
 
@@ -28,9 +28,9 @@ function put(rootPath: string, last: LastImport | null) {
   for (const listener of listeners) listener();
 }
 
-/** An import that wrote nothing leaves the offer of the one before it, as the app does. */
+/** An import without a new copy leaves the offer of the one before it, as the app does. */
 export function rememberImport(rootPath: string, id: string, results: readonly TauriSourceImportResult[]): void {
-  const paths = results.flatMap((row) => (hasLanded(row.status) && row.relativePath !== null ? [row.relativePath] : []));
+  const paths = results.flatMap((row) => (isNewCopy(row.status) && row.relativePath !== null ? [row.relativePath] : []));
   if (paths.length > 0) put(rootPath, { id, paths });
 }
 

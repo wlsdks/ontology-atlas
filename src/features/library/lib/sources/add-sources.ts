@@ -18,6 +18,8 @@ import { newImportId, rememberImport } from "./last-import";
 export interface AddSourcesOutcome {
   /** Rows in the order the person picked them. */
   results: TauriSourceImportResult[];
+  /** The import, by which it may be taken back; `null` when none ran. */
+  importId: string | null;
   /** True when the picker was dismissed without choosing anything. */
   cancelled: boolean;
 }
@@ -26,7 +28,7 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const EMPTY: AddSourcesOutcome = { results: [], cancelled: true };
+const EMPTY: AddSourcesOutcome = { results: [], importId: null, cancelled: true };
 
 /** Picks files with the app's native dialog and copies them below `sources/`; nothing outside the app. */
 export async function addSources({
@@ -42,15 +44,15 @@ export async function addSources({
   const picked = await pickTauriSourceFiles(dialogTitle);
   if (!picked || picked.length === 0) return EMPTY;
   try { onImportStart?.(); } catch { /* Feedback cannot change the file operation. */ }
-  return { results: await importSources(vaultRootPath, picked), cancelled: false };
+  return importSources(vaultRootPath, picked);
 }
 
 /** Copies files the app offered below `sources/`, as an import that can be taken back. */
-export async function importSources(vaultRootPath: string, paths: readonly string[]): Promise<TauriSourceImportResult[]> {
+export async function importSources(vaultRootPath: string, paths: readonly string[]): Promise<AddSourcesOutcome> {
   const id = newImportId();
   const results = (await importTauriSourceFiles(vaultRootPath, paths, id)) ?? [];
   rememberImport(vaultRootPath, id, results);
-  return results;
+  return { results, importId: id, cancelled: false };
 }
 
 /** One sentence naming what happened, for the toast the person actually reads. */

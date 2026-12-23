@@ -392,6 +392,7 @@
       "changed": "添加后内容有改动",
       "gone": "已不在添加的位置",
       "originalGone": "原文件已不存在，这是唯一的一份",
+      "originalChanged": "原文件已更改，当时的内容只剩这一份",
       "replaced": "是之前添加过、这次更新的文件",
       "unremovable": "无法删除"
     }

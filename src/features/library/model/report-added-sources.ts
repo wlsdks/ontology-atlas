@@ -3,7 +3,7 @@ import type { useTranslations } from 'use-intl';
 import type { useToast } from '@/shared/ui';
 
 import { copyFailureWord } from '../lib/sources/copy-failure-word';
-import { IMPORT_OFFER } from './use-take-back-import';
+import { importOfferOf } from './use-take-back-import';
 import { summarizeAddSources, type AddSourcesOutcome, type SourceCopyJob } from '../lib/sources/add-sources';
 
 interface SourceToasts {
@@ -14,10 +14,16 @@ interface SourceToasts {
 /** A failed Add files names this many files, then counts the rest. */
 const FAILED_NAMES_SHOWN = 5;
 
+/** One press fits a notice, and it is Undo: the one that runs out. */
+function showAdded(count: number, importId: string | null, undo: (() => void) | undefined, { t, toast }: SourceToasts): void {
+  const action = undo && { label: t('sources.takeBack'), onClick: undo };
+  toast.show(t('sources.added', { count }), 'success', action, importId === null ? undefined : { offer: importOfferOf(importId) });
+}
+
 /** What a finished Add files says (without the added count where the screen itself says it): how many were added, were already there, or could not be copied, each of those by name with its reason. */
-export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts, { isAddedShown = false } = {}): void {
+export function reportAddedSources(outcome: AddSourcesOutcome, { t, toast }: SourceToasts, { isAddedShown = false, undo }: { isAddedShown?: boolean; undo?: () => void } = {}): void {
   const { added, duplicate, failed } = summarizeAddSources(outcome);
-  if (added > 0 && !isAddedShown) toast.show(t('sources.added', { count: added }), 'success');
+  if (added > 0 && !isAddedShown) showAdded(added, outcome.importId, undo, { t, toast });
   if (duplicate > 0) {
     const first = outcome.results.find((row) => row.status === 'duplicate');
     toast.show(t('sources.duplicate', { count: duplicate, path: first?.relativePath ?? '' }), 'info');
@@ -35,7 +41,7 @@ export function reportAddSourcesFailure(error: unknown, { t, toast }: SourceToas
   toast.show(t('sources.failedReason', { reason: t(`drop.failureReasons.${copyFailureWord(error)}`) }), 'error');
 }
 
-/** What a finished drop or Copy all says once its last file lands, with the way to take it back where the screen has one; skips and failures stay on its line. */
-export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts, takeBack?: () => void): void {
-  if (job.added > 0) toast.show(t('sources.added', { count: job.added }), 'success', takeBack && { label: t('sources.takeBack'), onClick: takeBack }, { offer: IMPORT_OFFER });
+/** What a finished drop or Copy all says once its last file lands, with the way to take it back; skips and failures stay on its line. */
+export function reportCopiedSources(job: SourceCopyJob, { t, toast }: SourceToasts, undo: (() => void) | undefined): void {
+  if (job.added > 0) showAdded(job.added, job.id, undo, { t, toast });
 }

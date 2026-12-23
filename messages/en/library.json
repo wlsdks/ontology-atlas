@@ -392,6 +392,7 @@
       "changed": "changed since it was added",
       "gone": "no longer where it was added",
       "originalGone": "the file it came from is gone, so this is the only one",
+      "originalChanged": "the file it came from has changed, so this is the only copy of that version",
       "replaced": "brought before, and updated this time",
       "unremovable": "could not be removed"
     }
@@ -884,7 +885,7 @@
         "changed": "A source changed since this answer",
         "missing": "A source this answer cites is gone",
         "pages": "A page this answer links was rewritten",
-        "mixed": "The sources moved on since this answer"
+        "mixed": "Some sources changed since this answer"
       },
       "names": "{names} and {count, number} more",
       "writing": {

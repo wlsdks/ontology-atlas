@@ -1,6 +1,7 @@
 //! Takes back what the last import into a folder wrote: each copy while it still holds the bytes
 //! Atlas wrote, then the folders the import made, once they are empty. The files a person brought
-//! are never touched, and a copy whose own file is gone is kept, since it is then the only one.
+//! are never touched, and a copy whose own file is gone or holds something else now is kept, since it
+//! is then the only one of what it holds.
 //!
 //! The page names an import, never a path: what may be removed is what this process wrote. It is
 //! kept in memory alone, so a quit ends the offer.
@@ -78,15 +79,15 @@ struct LastImport {
     written: WrittenByImport,
 }
 
-/// The last import of each open folder that wrote anything.
+/// The last import of each open folder that brought in a new copy.
 fn last_imports() -> &'static Mutex<HashMap<PathBuf, LastImport>> {
     static LAST: OnceLock<Mutex<HashMap<PathBuf, LastImport>>> = OnceLock::new();
     LAST.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// An import that wrote no copy leaves the offer of the one before it standing.
+/// An import without a new copy leaves the offer of the one before it standing.
 pub(super) fn remember_import(root: &Path, id: &str, written: WrittenByImport) {
-    if written.copies.is_empty() && written.replaced.is_empty() {
+    if written.copies.is_empty() {
         return;
     }
     last_imports()
@@ -112,7 +113,7 @@ pub struct ImportUndoReport {
 #[serde(rename_all = "camelCase")]
 pub struct KeptCopy {
     pub relative_path: String,
-    /// `changed` · `gone` · `original-gone` · `replaced` · `unremovable`.
+    /// `changed` · `gone` · `original-gone` · `original-changed` · `replaced` · `unremovable`.
     pub reason: &'static str,
 }
 
@@ -175,6 +176,14 @@ fn take_back(root_path: &str, root: &Path, written: WrittenByImport) -> ImportUn
 fn remove_copy(root_path: &str, root: &Path, copy: &WrittenCopy) -> Result<(), &'static str> {
     if !copy.original.is_file() {
         return Err("original-gone");
+    }
+    match super::file_hashing::hash_path(&copy.original) {
+        Ok(hash) if hash == copy.sha256 => {}
+        Ok(_) => return Err("original-changed"),
+        Err(error) => {
+            log::warn!("an imported copy stays, its own file could not be read: {error}");
+            return Err("unremovable");
+        }
     }
     if fs::symlink_metadata(root.join(&copy.relative)).is_ok_and(|found| !found.is_file()) {
         return Err("changed");

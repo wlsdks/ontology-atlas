@@ -201,8 +201,8 @@ report is saved on the desk only.
 
 **Retained questions and explicit revisions.** The Library landing lists saved
 questions, each with its current answer. **An answer asks for a review only when
-something about it moved**: a source it cites, a page it links, or a new source about its
-question, which the folder's own search decides in Rust. One band in the answer then holds the
+something about it moved**: a source it cites, a page it links, or a new source that shares a
+word with its question, which Rust decides. A source that says it in other words marks nothing. One band in the answer then holds the
 whole exchange: what came in, the agent at work with its Stop, and the new answer's first
 sentence under the earlier one's with *Use the new answer* and *Keep the earlier one*. The
 conversation stays shut unless the agent asks for permission or cannot be reached. Under the band the
@@ -449,10 +449,12 @@ over the first added file, and as a row under **Add sources** (*Undo adding 3 so
 after the notice is gone and after the person left the Library and came back. The notice holds one
 press, and Undo has it because it is the one that runs out; writing pages stays on the Sources home
 and in the band. Rust removes only the copies that import wrote, each only while it holds the bytes
-Atlas wrote (compared by sha256 right before the removal), then the folders the import made, where
+Atlas wrote (compared by sha256 right before the removal) and its original still holds them, then the folders the import made, where
 they are empty. The notice names what stayed and why: changed since, no longer there, the file it
-came from is gone so the copy is the only one, an earlier copy this import wrote over, or not
-removable. The files the person brought are never touched. The offer ends with the next import,
+came from is gone or has changed so the copy is the only one of its version, an earlier copy this import wrote over, or not
+removable. The files the person brought are never touched. On Organization, whose Add files and drop are
+the same import, Undo stands in the notice. A notice takes back only its own import and goes with the
+offer. An Obsidian vault that only updated earlier copies offers none. The offer ends with the next import,
 while a page is being written, once a page cites one of the copies, and when the app quits.
 
 **With content, guidance is a compact stepper.** **What to do next** in the page header

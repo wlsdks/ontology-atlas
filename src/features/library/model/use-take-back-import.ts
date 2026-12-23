@@ -8,8 +8,8 @@ import { dismissSourceCopy } from "../lib/sources/add-sources";
 import { copyFailureWord } from "../lib/sources/copy-failure-word";
 import { readLastImport, subscribeLastImport, takeBackImport } from "../lib/sources/last-import";
 
-/** The import's notice, so an Undo pressed elsewhere takes it away too. */
-export const IMPORT_OFFER = "sources-imported";
+/** The name of one import's notice, so whatever ends its offer takes that notice away and no other. */
+export const importOfferOf = (importId: string) => `sources-imported:${importId}`;
 /** A notice names this many kept copies, then counts the rest. */
 const KEPT_NAMES_SHOWN = 5;
 
@@ -17,6 +17,7 @@ const KEPT_WORDS = {
   "changed": "changed",
   "gone": "gone",
   "original-gone": "originalGone",
+  "original-changed": "originalChanged",
   "replaced": "replaced",
   "unremovable": "unremovable",
 } as const satisfies Record<SourceImportUndoReport["kept"][number]["reason"], string>;
@@ -27,9 +28,13 @@ export interface TakeBackImport {
   press: () => void;
 }
 
+/** Undo for the notice of one import; none once a later import, another folder or a page in the making took its place. */
+export type NoticeUndo = (rootPath: string, importId: string) => (() => void) | undefined;
+
 /**
  * Offers to take the folder's last import back while `canTakeBack` holds of the copies it wrote.
- * `takeBack` reads the import as it is pressed, so a notice left standing never undoes a later one.
+ * Each press names its own import and asks again whether it may still go, so a notice left standing
+ * never takes back a later import, another folder's, or a source a page is being written from.
  */
 export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, onTaking, t, toast }: {
   rootPath: string | null;
@@ -38,44 +43,54 @@ export function useTakeBackImport({ rootPath, copyScope, canTakeBack, refresh, o
   canTakeBack: (paths: readonly string[]) => boolean;
   refresh: () => Promise<unknown>;
   /** Before the copies go, so what shows one of them can leave it. */
-  onTaking: (paths: readonly string[]) => void;
+  onTaking?: (paths: readonly string[]) => void;
   t: ReturnType<typeof useTranslations<"library">>;
   toast: ReturnType<typeof useToast>;
-}): { offer: TakeBackImport | null; takeBack: () => void } {
+}): { offer: TakeBackImport | null; noticeUndo: NoticeUndo } {
   const last = useSyncExternalStore(subscribeLastImport, () => readLastImport(rootPath), () => null);
-  const page = useRef({ refresh, onTaking });
+  const page = useRef({ rootPath, canTakeBack, refresh, onTaking });
   useEffect(() => {
-    page.current = { refresh, onTaking };
+    page.current = { rootPath, canTakeBack, refresh, onTaking };
   });
 
-  const id = last?.id ?? null;
-  const takeBack = useCallback(async () => {
-    const pressed = readLastImport(rootPath);
-    if (!rootPath || !pressed) return;
-    toast.dismiss(IMPORT_OFFER);
-    page.current.onTaking(pressed.paths);
+  /** The import when it may go now, by what the screen shows now. */
+  const standing = useCallback((root: string, importId: string) => {
+    const held = page.current.rootPath === root ? readLastImport(root) : null;
+    return held?.id === importId && page.current.canTakeBack(held.paths) ? held : null;
+  }, []);
+  const takeBack = useCallback(async (root: string, importId: string) => {
+    const pressed = standing(root, importId);
+    if (!pressed) return;
+    page.current.onTaking?.(pressed.paths);
+    let report: SourceImportUndoReport | null;
     try {
-      const report = await takeBackImport(rootPath, pressed.id);
-      if (!report) return;
-      dismissSourceCopy(copyScope);
-      await page.current.refresh();
-      reportTakenBack(report, t, toast);
+      report = await takeBackImport(root, importId);
     } catch (error) {
       toast.show(t(copyFailureWord(error) === "busy" ? "sources.takeBackBusy" : "sources.takeBackFailed"), "error");
+      return;
     }
-  }, [copyScope, rootPath, t, toast]);
+    if (!report) return;
+    dismissSourceCopy(copyScope);
+    reportTakenBack(report, t, toast);
+    // The copies are gone whether or not the folder could be read again.
+    await page.current.refresh().catch(() => toast.show(t("localCompile.refreshFailed"), "error"));
+  }, [copyScope, standing, t, toast]);
+  const noticeUndo = useCallback<NoticeUndo>(
+    (root, importId) => (standing(root, importId) ? () => void takeBack(root, importId) : undefined),
+    [standing, takeBack],
+  );
 
-  const isOffered = last !== null && canTakeBack(last.paths);
-  const offered = useRef<string | null>(null);
+  const offered = rootPath !== null && last !== null && canTakeBack(last.paths) ? last : null;
+  const offeredId = offered?.id ?? null;
+  // The notice goes with its offer: with a later import, another folder, a page being written, or this screen.
   useEffect(() => {
-    // The notice goes with the offer: once a page is being written from the copies, taking them back is no undo.
-    if (offered.current !== null && !isOffered) toast.dismiss(IMPORT_OFFER);
-    offered.current = isOffered ? id : null;
-  }, [id, isOffered, toast]);
+    if (offeredId === null) return undefined;
+    return () => toast.dismiss(importOfferOf(offeredId));
+  }, [offeredId, rootPath, toast]);
 
   return {
-    offer: isOffered ? { count: last.paths.length, press: () => void takeBack() } : null,
-    takeBack: () => void takeBack(),
+    offer: offered && rootPath !== null ? { count: offered.paths.length, press: () => void takeBack(rootPath, offered.id) } : null,
+    noticeUndo,
   };
 }
 
