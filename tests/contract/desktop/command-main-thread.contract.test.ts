@@ -252,10 +252,13 @@ const MAIN_THREAD_DEBT: { file: string; fn: string; because: string }[] = [
 ];
 const MAIN_THREAD_DEBT_BASELINE = 5;
 
+/** Both hand the worker on; the second also makes a quit wait for the body. */
+const HANDS_ON = /\bin_place(?:_to_the_end)?\(/;
+
 /**
  * `(async)` commands whose every call stays in the app's memory, so they run on the runtime's
- * worker as they are. Any other hands the worker on with `crate::blocking::in_place` before it
- * waits: once as many commands wait as the runtime has workers, nothing else on it moves.
+ * worker as they are. Any other hands the worker on with `crate::blocking::in_place`, or with
+ * `in_place_to_the_end` where a quit has to wait for it, before it waits: once as many commands wait as the runtime has workers, nothing else on it moves.
  * This file sees a wait only in the command's own file, one call deep. A wait in another file, or
  * a lock another thread keeps while it waits, is for whoever adds a name here to rule out.
  */
@@ -387,7 +390,7 @@ function onlyAnswersAConstant(own: string, fn: string): boolean {
 function bodiesHoldingAWorker(body: string, fn: string): { waits: string[] }[] {
   const bodies = functionBodies(body, fn);
   return bodies
-    .filter((own) => !/\bin_place\(/.test(codeOnly(own)) && !onlyAnswersAConstant(own, fn))
+    .filter((own) => !HANDS_ON.test(codeOnly(own)) && !onlyAnswersAConstant(own, fn))
     .map((own) => {
       const withoutItsTwins = bodies.filter((twin) => twin !== own).reduce((text, twin) => text.replace(twin, ''), body);
       return { waits: blockingCallsOf(withoutItsTwins, fn) };
@@ -510,7 +513,7 @@ describe('a command that waits hands its async worker on', () => {
     );
 
     const handsOnElsewhere = NEVER_WAIT_ON_A_WORKER.filter(({ file, fn }) =>
-      functionBodies(source(file), fn).some((own) => /\bin_place\(/.test(codeOnly(own))),
+      functionBodies(source(file), fn).some((own) => HANDS_ON.test(codeOnly(own))),
     ).map(({ file, fn }) => `${file}::${fn}`);
 
     expect(stale, 'these hand the worker on, or are no `(async)` command on a plain fn; drop them from the list').toEqual([]);
@@ -537,6 +540,7 @@ describe('a command that waits hands its async worker on', () => {
     ].join('\n');
 
     expect(bodiesHoldingAWorker(handsOn, 'read')).toEqual([]);
+    expect(bodiesHoldingAWorker(handsOn.replace('in_place(', 'in_place_to_the_end('), 'read')).toEqual([]);
     expect(bodiesHoldingAWorker(holds, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
     expect(bodiesHoldingAWorker(builtPerPlatform, 'read')).toEqual([{ waits: ['read waits on the disk'] }]);
   });
