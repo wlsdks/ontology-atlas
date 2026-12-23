@@ -25,7 +25,6 @@ use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::grants::EnforcedScope;
 use crate::work_status::running::Running;
-#[cfg(target_os = "macos")]
 use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;
 use crate::work_status::{
