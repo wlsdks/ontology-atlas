@@ -116,4 +116,4 @@ export type HeadingRename = { previous: string, next: string, };
 /**
  * Why a save was refused, as the code a screen branches on; the words follow after `: `.
  */
-export type EditErrorCode = "identity-uid" | "identity-history" | "already-exists" | "case-only-rename" | "invalid-title" | "edit-refused";
+export type EditErrorCode = "identity-uid" | "identity-history" | "identity-kind" | "already-exists" | "case-only-rename" | "invalid-title" | "edit-refused";

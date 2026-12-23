@@ -108,6 +108,7 @@ export function useManualWriteUndo({
         steps.push({ slug: file.slug, step });
       }
       const writer = vaultRef.current;
+      let gotUid = false;
       try {
         for (const { slug, step } of steps) {
           if (step.action === "delete") {
@@ -116,13 +117,17 @@ export function useManualWriteUndo({
               removalFailed();
               throw error;
             });
-          } else if (step.action === "create") await writer.createDoc(slug, step.content);
-          else await writer.saveDoc(slug, step.content, { expectedText: step.written });
+          } else {
+            const put = step.action === "create"
+              ? await writer.createDoc(slug, step.content)
+              : await writer.saveDoc(slug, step.content, { expectedText: step.written });
+            gotUid ||= put !== step.content;
+          }
           write.files = write.files.filter((file) => file.slug !== slug);
         }
         lastWriteRef.current = null;
         withdrawUndoToast();
-        toast.show(t("manualWrite.undone", { name: write.name }), "info");
+        toast.show(t(gotUid ? "manualWrite.undoneWithUid" : "manualWrite.undone", { name: write.name }), "info");
       } catch {
         // A file already put back is out of `write`, so another Undo tries only what is left.
         toast.show(t(write.files.length < steps.length ? "manualWrite.undoPartly" : "manualWrite.undoFailed"), "error");
