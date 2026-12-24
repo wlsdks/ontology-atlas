@@ -108,18 +108,18 @@ export function finishedWork(git, { landed = [], quick = false, now = Date.now()
 }
 
 /** Whether a row still says what it said when it was listed; null, or what changed. */
-export function changedSince(git, row) {
+export function changedSince(git, row, places = processPlaces()) {
   if (!row.path) return null;
   const trees = parseWorktrees(git.out('worktree', 'list', '--porcelain'));
   const tree = trees.find((each) => each.path === row.path);
   if (!tree || !existsSync(tree.path)) return 'it is gone already';
   if (makeGit(tree.path).out('rev-parse', 'HEAD') !== row.head) return 'its head moved';
-  return inUse(tree, { trees, places: processPlaces() });
+  return inUse(tree, { trees, places });
 }
 
 /** Removes a `worktree` or `branch` row. Null, or why it stayed. */
-export function removeFinished(git, row) {
-  const changed = changedSince(git, row);
+export function removeFinished(git, row, places) {
+  const changed = changedSince(git, row, places);
   if (changed) return changed;
   if (row.path) {
     if (row.unlock) git.try('worktree', 'unlock', row.path);
@@ -132,6 +132,24 @@ export function removeFinished(git, row) {
   return dropped.status === 0 ? null : dropped.stderr;
 }
 
+/** `pnpm pr:land` as `ps` shows it: `node <folder>/pnpm pr:land 12`, or pnpm's own program. */
+const LANDING_RUNNER = /^(?:\S*\/)?(?:node \S*\/)?pnpm(?:\.c?js)? (?:.* )?pr:land(?: |$)/;
+
+/**
+ * The pnpm that started this landing, which ends with it. Pnpm stands in the folder the landing was
+ * started from. Whatever started pnpm, a person's shell or an agent session, goes on and still counts.
+ */
+function landingRunners() {
+  const pids = new Set();
+  for (let pid = process.ppid; pid > 1 && !pids.has(String(pid));) {
+    const [, parent, command] = /^\s*(\d+) (.*)/.exec(spawnSync('ps', ['-ww', '-o', 'ppid=,args=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '') ?? [];
+    if (!LANDING_RUNNER.test(command ?? '')) break;
+    pids.add(String(pid));
+    pid = Number(parent);
+  }
+  return pids;
+}
+
 /**
  * What a landing leaves on this computer: the branch it merged, the slices an integration branch
  * merged, and their worktrees. Each is removed, or named with the reason it stays.
@@ -142,9 +160,11 @@ export function clearLanded(git, branch, log) {
   const plan = prunePlanFor(git, branch);
   if (plan.refused) return void log(`kept ${plan.refused}`);
   const landed = plan.actions.map((action) => action.branch);
-  for (const row of finishedWork(git, { landed }).filter((each) => landed.includes(each.branch))) {
+  const runners = landingRunners();
+  const others = () => processPlaces()?.filter(({ pid }) => !runners.has(pid)) ?? null;
+  for (const row of finishedWork(git, { landed, places: others() }).filter((each) => landed.includes(each.branch))) {
     const place = row.path ? ` and its worktree ${row.path}` : '';
-    const kept = row.keep ?? (row.remove === 'build' ? row.why : removeFinished(git, row));
+    const kept = row.keep ?? (row.remove === 'build' ? row.why : removeFinished(git, row, others()));
     log(kept ? `kept ${row.branch}${place}: ${kept}` : `cleared ${row.branch}${place}`);
   }
 }

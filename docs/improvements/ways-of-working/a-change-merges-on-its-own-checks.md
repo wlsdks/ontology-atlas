@@ -21,7 +21,9 @@ First (2026-11-18) a pull request that touches no file others had changed merges
 Then (2026-12-11) one that is behind main may do the same, if a trial merge passes the tests that
 reach both sides, as the imports show them. Since 2026-12-19 it also passes every contract test (a
 guard of a rule over the whole repository), because imports do not show which files those read.
-Otherwise the queue is used as before. The code is in `scripts/lib/landing/pr-land/direct-merge.mjs`.
+Otherwise the queue was used as before. On 2026-12-24 [the queue was
+removed](a-pull-request-lands-without-waiting-for-others.md): every green pull request now merges this way,
+also when both sides changed one file. The code is in `scripts/lib/landing/pr-land/merge-green.mjs`.
 
 ## What it saved
 
@@ -36,12 +38,11 @@ Testing every pull request again with the newest main, which is the safest way a
 
 Two changes that touch different files and still do not fit, in a way no contract and no shared test
 shows. The
-whole browser suite before a release is the net behind it. Return to the queue if main breaks this
-way more than rarely.
+run on `main` after each merge and the whole browser suite before a release are the nets behind it.
 
 ## Where the idea came from
 
-Merge queues solve the same problem by testing in order; ours stays for the remaining cases.
+Merge queues solve the same problem by testing in order.
 
 ## Commits or pull requests
 
