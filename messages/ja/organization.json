@@ -16,7 +16,7 @@
   "gapSame": "{basis, select, written {文書} said {発言} other {見たこと}}同士が食い違う箇所{count}件",
   "paperOutOfDate": "古くなった文書",
   "drawingCaption": "文書、人の話、直接見たことが食い違うところです。数字を押すと一覧が出ます。",
-  "secondhand": "又聞き",
+  "secondhand": "又聞きの立場",
   "notKnown": "まだ分からないこと",
   "pastDue": "期限切れの約束",
   "showEverything": "すべて表示",

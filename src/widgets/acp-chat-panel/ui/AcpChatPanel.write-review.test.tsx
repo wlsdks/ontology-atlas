@@ -21,7 +21,8 @@ import {
 } from '@/tests/helpers/acp-chat-panel-harness';
 import type { TaskBaselineCaptureResult } from '@/features/acp-session';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { AcpChatPanel, type AcpOntologyRelationPreview } from './AcpChatPanel';
+import { AcpChatPanel } from './AcpChatPanel';
+import type { AcpOntologyRelationPreview } from './chat-panel/chat-panel-props';
 
 afterEach(resetPanelHarness);
 

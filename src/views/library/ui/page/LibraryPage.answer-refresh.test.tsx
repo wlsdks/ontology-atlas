@@ -1,4 +1,4 @@
-import { openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
+import { askForSummary, openLibrary, pathsUnder, press, prompted } from '@/tests/helpers/library-page-harness';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -237,9 +237,7 @@ describe('Library retained answer refresh', () => {
       press(await screen.findByTestId('library-questions-open'));
       press(await screen.findByTestId('answer-refresh-again'));
     } else if (kind === 'report') {
-      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
-      press(screen.getByTestId('question-desk-search'));
-      press(await screen.findByTestId('question-desk-summarize'));
+      await askForSummary('How long are records kept?');
     } else {
       press(await screen.findByTestId('library-progress-continue'));
     }
@@ -267,9 +265,7 @@ describe('Library retained answer refresh', () => {
       press(await screen.findByTestId('library-questions-open'));
       press(await screen.findByTestId('answer-refresh-again'));
     } else {
-      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
-      press(screen.getByTestId('question-desk-search'));
-      press(await screen.findByTestId('question-desk-summarize'));
+      await askForSummary('How long are records kept?');
     }
     await prompted(page.bridge);
     page.bridge.agent.read();
