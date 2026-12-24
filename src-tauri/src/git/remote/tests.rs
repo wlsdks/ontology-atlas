@@ -587,12 +587,19 @@ fn a_pull_merges_what_it_received_into_the_branch_it_received_it_for() {
     let vault = GrantedVault::named_or_code(&scratch.vault()).unwrap();
     let received = receive(&a_turn(), &vault).unwrap();
 
-    scratch.git(&["switch", "-q", "-c", "other"]);
-    let refused = merge_received(&a_turn(), &vault, &received).unwrap_err();
-    assert!(refused.starts_with("pull-branch-changed"), "{refused}");
-    assert_eq!(scratch.git(&["rev-parse", "other"]), ours);
-
+    let is_refused = || {
+        let refused = merge_received(&a_turn(), &vault, &received).unwrap_err();
+        assert!(refused.starts_with("pull-branch-changed"), "{refused}");
+        assert_eq!(scratch.git(&["rev-parse", "HEAD"]), ours);
+    };
+    scratch.git(&["switch", "-q", "-c", "other", "--track", "origin/main"]);
+    scratch.git(&["reset", "-q", "--hard", &ours]);
+    is_refused();
     scratch.git(&["switch", "-q", "main"]);
+    scratch.git(&["branch", "-q", "--set-upstream-to", "other"]);
+    is_refused();
+    scratch.git(&["branch", "-q", "--set-upstream-to", "origin/main"]);
+
     scratch.git(&["reflog", "expire", "--expire=now", "--all"]);
     scratch.git(&["gc", "-q", "--prune=now"]);
     merge_received(&a_turn(), &vault, &received).unwrap();
