@@ -547,7 +547,7 @@ its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus), and each press after a
-cleanup of this repository that Atlas closed on, until its Remove or the row's Dismiss
+cleanup of this repository that Atlas closed on (or of a branch of that name in a folder that may have been moved), until its Remove or the row's Dismiss
 in Needs you; the plan lasts ten minutes. Other presses remove at once, one item at a time, oldest last
 commit first, and each step reaches the page as it happens. Cleaning up and Put back
 are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line

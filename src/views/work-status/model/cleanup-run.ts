@@ -204,11 +204,20 @@ export function useCleanup(): CleanupState {
 
 const REMOVALS: Partial<Record<Removal, true>> = { work_status_cleanup: true };
 
-/** The removals that Atlas closed on, of this repository or of one their line does not say. */
+/** The removals that Atlas closed on, in any repository. */
 async function cutOffRemovals(repositoryPath: string): Promise<CutOffAct[] | 'unread'> {
   const answer = await call('acts_cut_off', { codeFolder: repositoryPath });
   if (answer.kind === 'failed') return 'unread';
-  return answer.value.filter(({ act, isOfANewerAtlas, inCodeFolder }) => Object.hasOwn(REMOVALS, act) && !isOfANewerAtlas && inCodeFolder !== false);
+  return answer.value.filter(({ act, isOfANewerAtlas }) => Object.hasOwn(REMOVALS, act) && !isOfANewerAtlas);
+}
+
+const mayBeHere = ({ inCodeFolder }: CutOffAct) => inCodeFolder !== false;
+
+/** Of another folder by its line, which a repository that was moved reads too: then its branch is here. */
+function asksAgain(cutOff: CutOffAct[] | 'unread', plan: CleanupPlan): boolean {
+  if (cutOff === 'unread') return true;
+  const branches = new Set([...plan.remove, ...plan.kept.map(({ item }) => item)].map(({ branch }) => branch));
+  return cutOff.some(row => mayBeHere(row) || (row.on !== null && branches.has(row.on)));
 }
 
 /** Whether a removal of this repository was cut off, or may have been, so that a branch may stand without its folder. */
@@ -218,7 +227,7 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
     if (!enabled) return undefined;
     let isCurrent = true;
     void cutOffRemovals(repositoryPath).then((found) => {
-      if (isCurrent && found.length > 0) setCutOffIn(repositoryPath);
+      if (isCurrent && (found === 'unread' || found.some(mayBeHere))) setCutOffIn(repositoryPath);
     });
     return () => {
       isCurrent = false;
@@ -227,12 +236,17 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
   return cutOffIn === repositoryPath;
 }
 
-async function startRun(offered: Offer<Removal>): Promise<void> {
+async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = []): Promise<void> {
   cleanupPlanSeen.write('seen');
   set({ ...state, phase: 'removing', open: true, plan: offered.shown, rows: rowsOf(offered.shown) });
   const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
-  if (answer.kind === 'failed') set({ ...state, phase: 'failed', failure: answer.failure.code });
-  else set(endRemoval(state, answer.kind === 'ok' ? answer.value : [], Date.now()));
+  if (answer.kind === 'failed') {
+    set({ ...state, phase: 'failed', failure: answer.failure.code });
+    return;
+  }
+  // The question named what was left of them, and its Remove was carried out.
+  for (const row of answersFor) cutOffActs.dismiss(row).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+  set(endRemoval(state, answer.kind === 'ok' ? answer.value : [], Date.now()));
 }
 
 /**
@@ -257,7 +271,7 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
   const plan = answer.value.shown;
   if (plan.remove.length === 0) {
     set({ ...state, phase: 'nothing', plan, rows: [] });
-  } else if (cleanupPlanSeen.read() === 'unseen' || cutOff.length > 0) {
+  } else if (cleanupPlanSeen.read() === 'unseen' || asksAgain(cutOff, plan)) {
     asksOf = cutOff === 'unread' ? [] : cutOff;
     set({ ...state, phase: 'confirm', plan, rows: rowsOf(plan) });
   } else {
@@ -267,11 +281,7 @@ export async function pressCleanup(repositoryPath: string): Promise<void> {
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
-  // The question named what was left of them.
-  for (const row of asksOf.filter(({ inCodeFolder }) => inCodeFolder === true)) {
-    cutOffActs.dismiss(row).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
-  }
-  void startRun(held);
+  void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
 }
 
 export function hideCleanup() {

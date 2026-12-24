@@ -12,6 +12,10 @@ import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 
 const rust = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: () => true }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), ...rust }));
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
 vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
 

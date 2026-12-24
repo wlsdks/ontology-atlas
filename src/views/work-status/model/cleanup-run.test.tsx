@@ -94,7 +94,8 @@ describe('the cleanup run', () => {
     ['of this repository', [cutOffRow], true, true],
     ['of a repository its line does not say', [{ ...cutOffRow, inCodeFolder: null }], true, false],
     ['in a log that could not be read', 'unread', true, false],
-    ['of another repository', [{ ...cutOffRow, inCodeFolder: false }], false, false],
+    ['of another repository', [{ ...cutOffRow, on: 'three', inCodeFolder: false }], false, false],
+    ['of another folder, whose branch is here', [{ ...cutOffRow, inCodeFolder: false }], true, false],
     ['of a server', [{ ...cutOffRow, act: 'server_stop' }], false, false],
   ])('after a cut-off removal %s it asks (or not), and Remove answers for that row alone', async (_whose, rows, asks, answers) => {
     cutOff = rows;
@@ -107,6 +108,15 @@ describe('the cleanup run', () => {
     await act(async () => confirmCleanup());
     expect(statuses()).toEqual(['removed', 'removed']);
     expect(dismissed.mock.calls).toEqual(answers ? [[{ id: 'o1', n: 0 }]] : []);
+  });
+
+  it('keeps the row of a cut-off removal when the Remove that answers it was refused', async () => {
+    cutOff = [cutOffRow];
+    rust({ work_status_cleanup: { offer: () => ({ shown: plan }), press: () => ({ refused: { code: 'offer-expired', class: 'changed', retry: { kind: 'never' } } }) } });
+    await act(() => pressCleanup(REPOSITORY));
+    await act(async () => confirmCleanup());
+    expect(shown().phase).toBe('failed');
+    expect(dismissed).not.toHaveBeenCalled();
   });
 
   it('tells a repository alone in its folder that a removal was cut off there', async () => {

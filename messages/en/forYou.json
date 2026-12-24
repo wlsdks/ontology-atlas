@@ -63,7 +63,7 @@
   "cutOff": {
     "title": "Atlas closed before it recorded how a change ended",
     "look": "Look at what it was about, and do it again if it is not done. Atlas repeats nothing by itself.",
-    "elsewhere": "It was in another folder than the one open now. Open that folder in Atlas to look at it.",
+    "elsewhere": "It was in another folder than the one open now, or in this one before it was moved. Look at it in the folder it was in, or dismiss it.",
     "unknown": "Atlas did not record which folder it was in, so it may be another than the one open now. Open the folder it was in to look at it.",
     "newer": {
       "title": "A newer Atlas closed before it recorded how a change ended",
