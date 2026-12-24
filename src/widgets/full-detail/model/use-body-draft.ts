@@ -76,10 +76,16 @@ export function useBodyDraft({ vaultScope, slug, raw, body, mtime, isGone }: Bod
   }, [body, mtime, raw, slug, vaultScope]);
   const forget = useCallback(() => clearEditorDraft(vaultScope, slug), [slug, vaultScope]);
   const settle = useCallback((saved: string) => {
+    // The kept file text may end in blanks its body, as it was offered, does not.
+    const isSaved = known?.draft?.text === saved && (known.draft.aside ?? saved) === saved;
+    if (isSaved && known.stamp === stampOf(vaultScope, slug)) {
+      clearEditorDraft(vaultScope, slug);
+      return;
+    }
     const file = storedDraftOf({ raw, body }, { text: saved, startedFrom: body, aside: null });
     if (file) settleSavedDraft(vaultScope, slug, file.content, file.content);
     else clearEditorDraft(vaultScope, slug);
-  }, [body, raw, slug, vaultScope]);
+  }, [body, known, raw, slug, vaultScope]);
   const hold = useCallback(() => holdEditorText(vaultScope, slug), [slug, vaultScope]);
 
   const draft = known?.draft ?? null;
