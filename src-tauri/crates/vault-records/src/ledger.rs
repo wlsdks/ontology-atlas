@@ -620,10 +620,7 @@ fn map_check_counts(counts: &Fields) -> MapCheckCounts {
             Some(Value::Null) => None,
             _ => Some(counts.count("foundConcepts")),
         },
-        changed_concepts: match counts.get("changedConcepts") {
-            None | Some(Value::Null) => None,
-            _ => Some(counts.count("changedConcepts")),
-        },
+        changed_concepts: counts.whole_number("changedConcepts").map(Count::of),
         new_concepts: counts.count("newConcepts"),
         too_many: counts.is_true("tooMany"),
         is_first: counts.is_true("isFirst"),
