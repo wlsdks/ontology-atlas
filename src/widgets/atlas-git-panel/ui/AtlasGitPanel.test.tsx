@@ -966,6 +966,58 @@ describe("AtlasGitPanel follows the folder while open", () => {
     expect(tauriApiMock.invoke.mock.calls.filter(([c]) => writes.includes(c))).toHaveLength(0);
   });
 
+  it("reads the open document again when its text changed, and not when the list only read the same", async () => {
+    const patch = (text: string) =>
+      ["diff --git a/docs/elements/bar.md b/docs/elements/bar.md", "--- a/docs/elements/bar.md", "+++ b/docs/elements/bar.md", "@@ -1 +1,2 @@", " kept", `+${text}`, ""].join("\n");
+    const disk = { text: "first text", readAt: 1, isListDiffSent: true };
+    const later: { answer: (() => void) | null } = { answer: null };
+    installDesktopGit({
+      diff: () => ({
+        ...DIFF_WITH_CHANGES,
+        files: [{ ...DIFF_WITH_CHANGES.files[1], readAt: disk.readAt }],
+        diff: disk.isListDiffSent ? patch(disk.text) : "",
+        tooLarge: !disk.isListDiffSent,
+      }),
+      documentDiff: () => {
+        const answer = { diff: patch(disk.text), tooLarge: false };
+        if (disk.text !== "third text") return answer;
+        return new Promise((resolve) => (later.answer = () => resolve(answer)));
+      },
+    });
+    renderPanel(<Panel vaultPath="/repo/vault" />);
+    const pane = await screen.findByTestId("atlas-git-diff-pre");
+    await waitFor(() => expect(pane).toHaveTextContent("first text"));
+    const reads = (command: string) => tauriApiMock.invoke.mock.calls.filter(([name]) => name === command).length;
+    const listReadsAgain = async () => {
+      const before = reads("git_diff");
+      act(() => tauriEventMock.handlers.forEach((handler) => handler({ payload: null })));
+      await waitFor(() => expect(reads("git_diff")).toBeGreaterThan(before));
+      await act(async () => {});
+    };
+
+    await listReadsAgain();
+    expect(reads("git_document_diff"), "nothing changed").toBe(1);
+
+    // Same time of the file, another text: only the list's own diff tells.
+    disk.text = "second text";
+    await listReadsAgain();
+    await waitFor(() => expect(pane).toHaveTextContent("second text"));
+    expect(pane).not.toHaveTextContent("first text");
+    expect(reads("git_document_diff")).toBe(2);
+
+    // The list's diff is too long to send: only the file's time tells. The lines stand until the answer.
+    disk.isListDiffSent = false;
+    await listReadsAgain();
+    disk.readAt = 2;
+    disk.text = "third text";
+    await listReadsAgain();
+    await waitFor(() => expect(later.answer).not.toBeNull());
+    expect(pane).toHaveTextContent("second text");
+    await act(async () => later.answer!());
+    expect(pane).toHaveTextContent("third text");
+    expect(screen.getByTestId("atlas-git-diff-pre"), "the same pane, so its scroll place stays").toBe(pane);
+  });
+
   it("follows a change notice received during a write once the write ends", async () => {
     // The write's own re-read misses a save made while it ran, so the deferred notice must follow.
     let finishRestore = (_: unknown) => {};
