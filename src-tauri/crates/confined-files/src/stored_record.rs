@@ -11,8 +11,9 @@ use std::path::Path;
 use serde::de::Error as _;
 use thiserror::Error;
 
-use crate::durable_write::{FolderFlush, write_file_durably_with};
+use crate::durable_write::{FolderFlush, flush_folder, write_file_durably_with};
 use crate::fault_points::{Operation, perform, perform_read, write_whole};
+use crate::literal_path::literal_path;
 use crate::plain_file;
 use crate::set_aside::set_aside;
 use crate::stored_format::reads_as_newer;
@@ -213,6 +214,28 @@ pub fn replace_stored<T>(
     Ok(flushed)
 }
 
+/// Removes the file `record` was read from. One a newer Atlas wrote, and one that is no longer the
+/// version that was read, stay.
+pub fn remove_stored<T>(path: &Path, record: StoredRecord<T>) -> Result<(), StoredError> {
+    let found = match record {
+        StoredRecord::Absent => return Ok(()),
+        StoredRecord::Newer => return Err(StoredError::WrittenByNewerAtlas),
+        StoredRecord::Own(kept) => kept.replaces,
+        StoredRecord::Damaged(damage) => damage.found,
+    };
+    if version_at(path)? != found {
+        return Err(StoredError::Changed);
+    }
+    perform(Operation::Remove, path, || {
+        std::fs::remove_file(literal_path(path))
+    })?;
+    if let Some(folder) = path.parent() {
+        // Without the flush a power loss can bring the record back, and it is removed again then.
+        let _ = flush_folder(folder);
+    }
+    Ok(())
+}
+
 /// What stands at `path` now, as a save over it would name it.
 fn version_at(path: &Path) -> io::Result<Replaces> {
     match plain_file::open_read(path) {
@@ -358,6 +381,30 @@ mod tests {
         assert!(matches!(save(&path, &mut kept), Err(StoredError::Changed)));
         assert_eq!(text(&path), r#"["theirs"]"#);
         assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn only_the_version_that_was_read_is_removed_and_never_a_newer_one() {
+        for text_now in [r#"["a"]"#, "["] {
+            let (_folder, path) = placed(text_now);
+            let found = read(&path).unwrap();
+            fs::write(&path, r#"["theirs"]"#).unwrap();
+            assert!(matches!(
+                remove_stored(&path, found),
+                Err(StoredError::Changed)
+            ));
+            assert_eq!(text(&path), r#"["theirs"]"#);
+            fs::write(&path, text_now).unwrap();
+            remove_stored(&path, read(&path).unwrap()).unwrap();
+            assert!(!path.exists());
+            remove_stored(&path, read(&path).unwrap()).unwrap();
+        }
+        let (_folder, path) = placed(r#"{"format":2}"#);
+        assert!(matches!(
+            remove_stored(&path, read(&path).unwrap()),
+            Err(StoredError::WrittenByNewerAtlas)
+        ));
+        assert!(path.exists());
     }
 
     #[cfg(unix)]
