@@ -11,6 +11,7 @@ import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 import { invokeOf, type OperationFakes } from "@/tests/helpers/fake-operations";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -144,7 +145,7 @@ describe("the bar over both tabs", () => {
     expect(screen.getByTestId("git-branch")).toHaveTextContent("fix/walk-seams");
   });
 
-  it("lets the time since the last fetch go on while nothing is read", async () => {
+  it("lets the time since the last fetch go on while no read answers", async () => {
     const start = Date.parse("2026-12-25T00:00:00Z");
     vi.useFakeTimers({ now: start, toFake: ["Date", "setInterval", "clearInterval"] });
     try {
@@ -153,11 +154,10 @@ describe("the bar over both tabs", () => {
       expect(await facts()).toContain("마지막 페치 방금");
       fireEvent.click(await screen.findByTestId("atlas-git-behind-row"));
       expect(await screen.findByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 방금");
-      const reads = called("git_status").length;
+      answerWith({ git_status: () => new Promise(() => undefined), git_incoming: () => new Promise(() => undefined) });
       act(() => vi.advanceTimersByTime(3 * 60_000));
       expect(await facts()).toContain("마지막 페치 3분 전");
       expect(screen.getByTestId("atlas-git-pull-scope")).toHaveTextContent("마지막 페치 3분 전");
-      expect(called("git_status").length).toBe(reads);
     } finally {
       vi.useRealTimers();
     }
@@ -385,6 +385,18 @@ describe("a branch and its remote", () => {
     await waitFor(() => expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true"));
     await press(kind);
     await waitFor(() => expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled"));
+  });
+
+  it("reads again when history moves elsewhere, with the window never left", async () => {
+    let ahead = 0;
+    answerWith({ git_status: () => ({ ...TRACKING, ahead }) });
+    await openPage();
+    await press("push");
+    expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.nothingToPush);
+    const reads = called("git_status").length;
+    ahead = 1;
+    await act(async () => void lookAtGitAgain());
+    await waitFor(() => expect(called("git_status").length).toBeGreaterThan(reads));
   });
 
   it("asks for no pull once a terminal sent the refused commit", async () => {

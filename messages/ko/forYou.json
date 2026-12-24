@@ -33,6 +33,7 @@
   "stoppedFor": "멈춘 지 {age}",
   "stoppedForAtLeast": "멈춘 지 {age} 넘음",
   "stoppedJustSeen": "멈춘 것을 방금 봤어요",
+  "stoppedJustNow": "방금 멈췄어요",
   "ageAtLeast": "{age} 넘음",
   "ask": {
     "execute": "{agent}가 명령을 실행하려고 해요",

@@ -790,9 +790,10 @@ export function AcpChatPanelBody({
     answering: runningActivity?.kind === 'answering',
     last: events.at(-1),
     stopped: stoppedTurn,
+    isWatched: !canSend || watchedTurnId === lastUserEventId,
     took: turnTookLabel,
   });
-  const tailMounted = (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
+  const tailMounted = tail.kind === 'unanswered' || (lastUserEventId !== null && watchedTurnId === lastUserEventId) || thoughts.lastTurn.length > 0;
   const awaitingToolId = status === 'thinking' ? pending?.request.toolCallId ?? null : null;
   const emptyStage = events.length === 0 && !connecting && !connectStopped && !folderBusy;
   const mappingOnStage = emptyStage && mapping.run === null;
@@ -912,6 +913,9 @@ export function AcpChatPanelBody({
                 {t(tail.how === 'midway' ? 'stoppedMidway' : 'stoppedBeforeAnswer')}
               </p>
             ) : null}
+            {tail.kind === 'unanswered' ? (
+              <p data-testid="acp-turn-unanswered" className="mr-1.5 min-w-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">{t('unanswered')}</p>
+            ) : null}
             {tail.kind === 'took' ? (
               <span data-testid="acp-turn-took" className="mr-1.5 shrink-0 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
                 {t('work.took', { elapsed: tail.elapsed })}
@@ -1019,8 +1023,11 @@ export function AcpChatPanelBody({
                 'pointer-events-none absolute right-3 top-3 bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-quaternary)]',
             })}
           >
-            {t('composerHint')}
+            {t(busy ? 'composerWaits' : 'composerHint')}
           </span>
+        ) : null}
+        {composerFocused && busy && draft.trim().length > 0 ? (
+          <p role="status" data-testid="acp-chat-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>
         ) : null}
 
         {slashOpen ? (

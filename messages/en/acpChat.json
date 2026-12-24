@@ -10,6 +10,7 @@
   "stop": "Stop",
   "stoppedBeforeAnswer": "Stopped before the agent answered. Nothing was written.",
   "stoppedMidway": "Stopped. What you see is everything that arrived.",
+  "unanswered": "No answer is kept for this. Send it again if you still need it.",
   "turnSilent": "The agent has not responded for {minutes, plural, one {# minute} other {# minutes}}",
   "turnSilentHint": "It may still be working, or it may have finished without saying so. Press Stop to type again.",
   "status": {
@@ -223,6 +224,7 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
   "newChat": "New chat",

@@ -33,6 +33,7 @@
   "stoppedFor": "已停 {age}",
   "stoppedForAtLeast": "已停超过 {age}",
   "stoppedJustSeen": "刚看到它停下",
+  "stoppedJustNow": "刚刚停下",
   "ageAtLeast": "超过 {age}",
   "ask": {
     "execute": "{agent} 想运行一条命令",

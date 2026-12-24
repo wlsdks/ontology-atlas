@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "このフォルダには文書が{count}件ありますが、検索できる概念はまだありません。",
     "openDocuments": "文書を開く",
+    "emptyCustomerFolder": "ここでは画面を名前で探せます。メモや文書の中の言葉はWikiで検索できます。",
+    "openWiki": "Wikiを開く",
     "screens": {
       "heading": "画面",
       "names": {

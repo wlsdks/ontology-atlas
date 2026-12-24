@@ -33,6 +33,7 @@
   "stoppedFor": "停止から{age}",
   "stoppedForAtLeast": "停止から{age}以上",
   "stoppedJustSeen": "停止しているのをいま確認しました",
+  "stoppedJustNow": "たった今停止しました",
   "ageAtLeast": "{age}以上",
   "ask": {
     "execute": "{agent}がコマンドを実行しようとしています",

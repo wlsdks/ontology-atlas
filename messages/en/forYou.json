@@ -33,6 +33,7 @@
   "stoppedFor": "Stopped {age}",
   "stoppedForAtLeast": "Stopped over {age}",
   "stoppedJustSeen": "Seen stopped just now",
+  "stoppedJustNow": "Stopped just now",
   "ageAtLeast": "over {age}",
   "ask": {
     "execute": "{agent} wants to run a command",

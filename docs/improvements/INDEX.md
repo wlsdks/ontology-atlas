@@ -42,6 +42,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A test keeps no record of who made an element](checks/a-test-keeps-no-record-of-who-made-an-element.md): screen tests take a fifth less processor time: 90 s before and 72 s after, on 48 files (2026-12-25)
 - [A test brings about what it expects Git to do](checks/a-test-makes-git-do-what-it-counts-on.md): with Git 2.56.1 the test failed 5 of 5 times before, and passed 20 of 20 after (2026-12-24)
 - [A landing names the test that failed once](checks/a-test-that-failed-once-is-named.md): not measured; an unsteady test met while landing can now be found and repaired (2026-12-24)
+- [A text starts only the desktop tests that read one](checks/a-text-starts-only-the-desktop-tests-that-read-one.md): 8 test files instead of 67 for a changed text; the step took 33 to 82 s on four of five pull requests (2026-12-25)
 - [A change that makes a check weaker is named to its reviewer](checks/a-weakened-check-is-named.md): 46 places named in a change of 334 files (2026-12-19)
 - [All tests run in one time zone, like the CI machines](checks/all-tests-run-in-one-time-zone.md): a fault that only CI could see now shows on the own machine (2026-12-15)
 - [An edit makes only its own machine code again](checks/an-edit-makes-only-its-own-machine-code.md): building the app's tests after a small edit takes 35 to 48% fewer instructions (2026-12-25)

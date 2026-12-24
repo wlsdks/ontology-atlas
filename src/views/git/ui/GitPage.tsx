@@ -1,4 +1,4 @@
-import { useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/cn";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import type { GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 import { PageHeaderBar, TabBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
@@ -29,6 +30,9 @@ import { GitDataFolder, NotInitialized, NotInstalled, Unreadable } from "./setup
 import { NoVaultSetup } from "./setup/setup-panels";
 
 type GitStage = "no-vault" | "loading" | "not-installed" | "error" | "git-data" | "not-initialized" | "ready";
+
+/** The window's return raises the shared look a moment after its focus, which has read already. */
+const SAME_RETURN_MS = 500;
 
 /**
  * Git: one bar to sync from and two tabs under it, the whole repository first and the folder's
@@ -76,13 +80,25 @@ export function GitPage({ search }: { search: GitSearch }) {
   const refreshAfterAct = useCallback(() => refreshAll(true), [refreshAll]);
   const readOnArrival = useEffectEvent(() => void readAll());
   // Before the tab's own effects, so the files are not read once for the tab and once for the page.
+  const returnedAt = useRef(0);
   useLayoutEffect(() => {
     readOnArrival();
     // A commit in a terminal changes no file.
-    const again = () => readOnArrival();
+    const again = () => {
+      returnedAt.current = Date.now();
+      readOnArrival();
+    };
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [vaultPath]);
+  // Raised when history moves or a merge stops elsewhere, once a minute, and by the return just read above.
+  const look = useGitLook();
+  const seenLook = useRef(look);
+  useEffect(() => {
+    if (seenLook.current === look) return;
+    seenLook.current = look;
+    if (Date.now() - returnedAt.current > SAME_RETURN_MS) readOnArrival();
+  }, [look]);
   const { running, wordsFor, message, run, tell, forget } = useSyncActs({
     vaultPath,
     state,
