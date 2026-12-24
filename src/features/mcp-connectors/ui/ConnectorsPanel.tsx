@@ -240,7 +240,7 @@ export function ConnectorsPanel({
         </p>
       ) : null}
 
-      {!isEmpty && discovery.status !== 'done' ? (
+      {!isEmpty && !isUntold && discovery.status !== 'done' ? (
         <p
           role="status"
           data-testid={
@@ -274,7 +274,7 @@ export function ConnectorsPanel({
       />
 
       {/* The standing disclosure, once, below the rows it is about: where traffic goes and who is not recording it, what a token can do, and which sessions carry connectors; below, so it is not a toll gate before the first row. */}
-      {isEmpty ? null : (
+      {isEmpty || isUntold ? null : (
         <div
           data-testid={`${testIdPrefix}-transfer`}
           className="mt-4 max-w-[var(--measure-prose)] break-keep border-l border-[color:var(--color-border-strong)] pl-2.5 text-label leading-prose text-[color:var(--color-text-quaternary)]"

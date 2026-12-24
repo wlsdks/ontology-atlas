@@ -685,6 +685,7 @@ describe('connectors panel explains what runs before enabling', () => {
     await waitFor(() => expect(screen.getByTestId(`connectors-${status}`)).toHaveTextContent(sentence));
     expect(screen.queryByTestId('connectors-empty')).toBeNull();
     expect(screen.queryByTestId('connectors-add-open')).toBeNull();
+    expect(screen.getByTestId('connectors-panel')).toHaveTextContent(new RegExp(`^${RegExp.escape(sentence)}$`));
   });
 
   it('keeps the dialog open and states why when saving fails', async () => {
