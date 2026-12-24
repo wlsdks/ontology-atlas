@@ -116,10 +116,12 @@ impl Opened {
     /// The repository `path` lies in, or `None` when the folder or the repository's top is not
     /// granted, or no repository is there.
     fn granted(path: &str) -> Option<Self> {
-        let chosen = crate::canonical_source_root(path).ok()?;
+        let chosen = crate::vault::GrantedSource::named(path).ok()?;
         let top = crate::git::find_repo_root(&chosen).ok()??;
         Some(Self {
-            root: crate::canonical_source_root(&top.to_string_lossy()).ok()?,
+            root: crate::vault::GrantedSource::named(&top.to_string_lossy())
+                .ok()?
+                .into_path(),
             environment: crate::git::environment_before_hardening(),
         })
     }

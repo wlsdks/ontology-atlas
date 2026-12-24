@@ -9,11 +9,9 @@ use agent_undo::{ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWr
 use confined_files::folded_name;
 
 use crate::blocking::run_blocking;
-use crate::vault::save_over::Over;
-use crate::vault::undo_store::{store_key, store_of, stores_root};
-use crate::vault::write::{
-    ensure_vault_directory_blocking, remove_vault_entry_blocking, vault_path_exists_blocking,
-    write_vault_bytes_blocking,
+use crate::vault::{
+    Over, ensure_vault_directory_blocking, remove_vault_entry_blocking, store_key, store_of,
+    stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
 };
 
 /// A reload never sends the end of a turn its page began.
@@ -212,8 +210,8 @@ pub(crate) async fn agent_undo_undo(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vault::grants::EnforcedScope;
-    use crate::vault::undo_store::initialize;
+    use crate::vault::EnforcedScope;
+    use crate::vault::initialize_undo_store as initialize;
 
     /// A rename that emptied a folder is put back through the person's writer, which must make the
     /// folder again and delete the file the turn created.
@@ -327,21 +325,21 @@ mod tests {
         let root_path = vault.to_string_lossy().into_owned();
         let (store, _) = store_of(&root_path).unwrap();
         let turn = store.begin_turn("saving", false).unwrap().turn_id;
-        let over = || crate::vault::save_over::SaveOver::Text("before\n".into());
-        block_on(crate::vault::write::write_vault_text_file(
+        let over = || crate::vault::SaveOver::Text("before\n".into());
+        block_on(crate::vault::write_vault_text_file_checked(
             root_path.clone(),
             "saved.md".into(),
             "the person's\n".into(),
             over(),
         ))
         .unwrap();
-        block_on(crate::vault::write::remove_vault_entry(
+        block_on(crate::vault::remove_vault_entry_checked(
             root_path.clone(),
             "./removed.md".into(),
             over(),
         ))
         .unwrap();
-        let created = block_on(crate::vault::create::create_vault_text_file(
+        let created = block_on(crate::vault::create_vault_text_file(
             root_path.clone(),
             "created.md".into(),
             "the person's\n".into(),
@@ -381,21 +379,21 @@ mod tests {
         for name in ["saved.md", "removed.md", "created.md"] {
             std::fs::write(vault.join(name), "the agent's\n").unwrap();
         }
-        let over = || crate::vault::save_over::SaveOver::Text("before\n".into());
-        block_on(crate::vault::write::write_vault_text_file(
+        let over = || crate::vault::SaveOver::Text("before\n".into());
+        block_on(crate::vault::write_vault_text_file_checked(
             root_path.clone(),
             "saved.md".into(),
             "the person's\n".into(),
             over(),
         ))
         .unwrap_err();
-        block_on(crate::vault::write::remove_vault_entry(
+        block_on(crate::vault::remove_vault_entry_checked(
             root_path.clone(),
             "removed.md".into(),
             over(),
         ))
         .unwrap_err();
-        let created = block_on(crate::vault::create::create_vault_text_file(
+        let created = block_on(crate::vault::create_vault_text_file(
             root_path.clone(),
             "created.md".into(),
             "the person's\n".into(),

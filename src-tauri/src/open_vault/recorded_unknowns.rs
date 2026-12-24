@@ -4,7 +4,7 @@
 
 use super::pool::{Pool, run_on};
 
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 /// Every unknown of the granted folder at `root_path`. A document that cannot be read is
 /// counted in the answer; only a folder that is not granted or cannot be opened fails the call.
@@ -12,8 +12,8 @@ use crate::vault::scope::canonical_root;
 pub(crate) async fn recorded_unknowns(
     root_path: String,
 ) -> Result<vault_document::RecordedUnknowns, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(vault_document::recorded_unknowns(&vault))
     })
@@ -35,8 +35,8 @@ pub(crate) fn recorded_unknowns_in_texts(
 pub(crate) async fn recorded_unknown_counts(
     root_path: String,
 ) -> Result<vault_document::RecordedUnknownCounts, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(vault_document::recorded_unknown_counts(&vault))
     })
@@ -46,7 +46,7 @@ pub(crate) async fn recorded_unknown_counts(
 #[cfg(test)]
 mod tests {
     use super::{recorded_unknown_counts, recorded_unknowns};
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     #[test]
     fn an_ungranted_folder_is_refused_and_a_granted_one_answers() {

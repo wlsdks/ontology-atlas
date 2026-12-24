@@ -4,7 +4,7 @@
 
 use super::pool::{Pool, run_on};
 
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 /// The questions and dated answers of the document `slug` in the granted folder at `root_path`.
 /// `null` for a slug `recorded_unknowns` would not read; only a folder that is not granted or
@@ -14,8 +14,8 @@ pub(crate) async fn document_answers(
     root_path: String,
     slug: String,
 ) -> Result<Option<vault_document::DocumentAnswers>, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = confined_files::VaultRoot::open(&root).map_err(|error| error.to_string())?;
+    let root = GrantedVault::named(&root_path)?;
+    let vault = root.open().map_err(|error| error.to_string())?;
     Ok(run_on(Pool::Read, move || {
         Ok(vault_document::document_answers(&vault, &slug))
     })
@@ -25,7 +25,7 @@ pub(crate) async fn document_answers(
 #[cfg(test)]
 mod tests {
     use super::document_answers;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     #[test]
     fn an_ungranted_folder_is_refused_and_a_granted_one_answers_only_for_its_own_documents() {

@@ -1,7 +1,8 @@
 use super::*;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
 use std::fs;
 use std::process::Command;
+
+use crate::vault::{EnforcedScope, grant_source_root};
 
 /// A Git work tree at `<base>/project` holding an Atlas-made `atlas/` folder: the folder granted as
 /// a vault and the project as a source root, either of which `project_root` counts as granted.
@@ -61,11 +62,11 @@ fn binding_file_for(project: &str) -> String {
 fn an_unbound_project_reads_the_work_tree_its_atlas_folder_lives_in() {
     let project = Project::new("unbound");
     assert_eq!(
-        enclosing(&project.vault, "storefront"),
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
         Enclosing::WorkTree(project.root.clone())
     );
     assert_eq!(
-        enclosing(&project.vault, ""),
+        enclosing(&GrantedVault::at(&project.vault), ""),
         Enclosing::WorkTree(project.root.clone()),
         "a folder with no project node"
     );
@@ -76,7 +77,7 @@ fn a_binding_file_that_records_only_other_projects_leaves_the_project_unbound() 
     let project = Project::new("other-project");
     project.write_binding_file(&binding_file_for("billing"));
     assert_eq!(
-        enclosing(&project.vault, "storefront"),
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
         Enclosing::WorkTree(project.root.clone())
     );
 }
@@ -85,7 +86,10 @@ fn a_binding_file_that_records_only_other_projects_leaves_the_project_unbound() 
 fn a_recorded_binding_keeps_its_own_answer_even_when_it_cannot_be_read() {
     let project = Project::new("bound");
     project.write_binding_file(&binding_file_for("storefront"));
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+    assert_eq!(
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
+        Enclosing::Nothing
+    );
 }
 
 #[test]
@@ -100,7 +104,7 @@ fn a_binding_file_that_cannot_be_parsed_is_never_guessed_past() {
     ] {
         project.write_binding_file(text);
         assert_eq!(
-            enclosing(&project.vault, "storefront"),
+            enclosing(&GrantedVault::at(&project.vault), "storefront"),
             Enclosing::Nothing,
             "{text}"
         );
@@ -116,7 +120,7 @@ fn any_folder_inside_a_granted_work_tree_reads_it() {
     ] {
         let project = Project::with_vault(label, below);
         assert_eq!(
-            enclosing(&project.vault, "storefront"),
+            enclosing(&GrantedVault::at(&project.vault), "storefront"),
             Enclosing::WorkTree(project.root.clone()),
             "{label}"
         );
@@ -128,12 +132,12 @@ fn a_project_git_does_not_track_is_named_so_the_page_can_say_where_git_would_sta
     let project = Project::new("no-git");
     fs::remove_dir_all(project.root.join(".git")).unwrap();
     assert_eq!(
-        enclosing(&project.vault, "storefront"),
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
         Enclosing::UntrackedProject(project.root.clone())
     );
     project.write_binding_file(&binding_file_for("storefront"));
     assert_eq!(
-        enclosing(&project.vault, "storefront"),
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
         Enclosing::Nothing,
         "a recorded binding still keeps its own answer"
     );
@@ -144,14 +148,20 @@ fn a_git_entry_git_refuses_is_history_the_person_has_not_a_project_without_git()
     let project = Project::new("broken-git");
     fs::remove_dir_all(project.root.join(".git")).unwrap();
     fs::write(project.root.join(".git"), "gitdir: /nowhere\n").unwrap();
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+    assert_eq!(
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
+        Enclosing::Nothing
+    );
 }
 
 #[test]
 fn an_ungranted_project_folder_is_not_read() {
     let project = Project::new("ungranted");
     let _narrow = EnforcedScope::granting(std::slice::from_ref(&project.vault));
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+    assert_eq!(
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
+        Enclosing::Nothing
+    );
 }
 
 fn vault_text(project: &Project) -> String {
@@ -198,7 +208,7 @@ fn a_press_starts_git_in_the_untracked_project_and_adds_nothing_else() {
         "no commit"
     );
     assert_eq!(
-        enclosing(&project.vault, "storefront"),
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
         Enclosing::WorkTree(project.root.clone()),
         "Merged now reads the project"
     );
@@ -280,7 +290,10 @@ fn a_bare_repository_around_the_folder_is_never_a_project_without_git() {
     assert!(out.status.success(), "git init --bare");
     let before = entries(&project.root);
 
-    assert_eq!(enclosing(&project.vault, "storefront"), Enclosing::Nothing);
+    assert_eq!(
+        enclosing(&GrantedVault::at(&project.vault), "storefront"),
+        Enclosing::Nothing
+    );
     assert!(git_init_project(vault_text(&project), "storefront".into()).is_err());
     assert_eq!(entries(&project.root), before, "nothing written");
 }
@@ -290,17 +303,25 @@ fn the_just_start_container_is_never_taken_for_a_project() {
     let project = Project::new("container");
     fs::remove_dir_all(project.root.join(".git")).unwrap();
     assert_eq!(
-        enclosing_beside(&project.vault, "storefront", None),
+        enclosing_beside(&GrantedVault::at(&project.vault), "storefront", None),
         Enclosing::UntrackedProject(project.root.clone())
     );
     assert_eq!(
-        enclosing_beside(&project.vault, "storefront", Some(&project.root)),
+        enclosing_beside(
+            &GrantedVault::at(&project.vault),
+            "storefront",
+            Some(&project.root)
+        ),
         Enclosing::Nothing,
         "a folder named atlas in ~/Ontology Atlas leaves the container alone"
     );
     let tracked = Project::new("container-tracked");
     assert_eq!(
-        enclosing_beside(&tracked.vault, "storefront", Some(&tracked.root)),
+        enclosing_beside(
+            &GrantedVault::at(&tracked.vault),
+            "storefront",
+            Some(&tracked.root)
+        ),
         Enclosing::Nothing,
         "nor is a container someone keeps in Git one project's history"
     );

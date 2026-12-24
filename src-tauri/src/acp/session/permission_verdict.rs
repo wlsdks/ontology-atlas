@@ -1,5 +1,8 @@
 use super::{AcpSessions, fix_scope};
-use std::path::{Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf, Prefix};
+
+use crate::vault::GrantedVault;
 
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
 /// wording varies. No path means ask.
@@ -25,6 +28,9 @@ pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> 
     };
     // A root replaced by a link after start is refused: the boundary never moves mid-session.
     if root != vault_root || !root.is_dir() || root.parent().is_none() {
+        return PermissionVerdict::Ask;
+    }
+    if is_on_another_computer(raw, [root.as_path()]) {
         return PermissionVerdict::Ask;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -62,6 +68,9 @@ pub(crate) fn inside_code_folder(source_root: &Path, file_path: Option<&str>) ->
             .components()
             .any(|part| matches!(part, std::path::Component::ParentDir))
     {
+        return false;
+    }
+    if is_on_another_computer(raw, [source_root]) {
         return false;
     }
     let Some(resolved) = resolve_for_comparison(raw) else {
@@ -199,6 +208,30 @@ pub(super) fn secret_word_in_file_name(name: &str) -> bool {
     })
 }
 
+/// Whether `path` is on a network share of a computer that none of `roots` is on, so in none of them.
+/// Asked before the disk is: looking there signs the person in to a computer the agent named.
+pub(super) fn is_on_another_computer<'a>(
+    path: &Path,
+    roots: impl IntoIterator<Item = &'a Path>,
+) -> bool {
+    share_host(path).is_some_and(|host| {
+        !roots
+            .into_iter()
+            .filter_map(share_host)
+            .any(|root| root.eq_ignore_ascii_case(host))
+    })
+}
+
+fn share_host(path: &Path) -> Option<&OsStr> {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return None;
+    };
+    match prefix.kind() {
+        Prefix::UNC(host, _) | Prefix::VerbatimUNC(host, _) => Some(host),
+        _ => None,
+    }
+}
+
 /// Canonicalizes the deepest existing ancestor and re-appends the rest: a new file
 /// cannot be canonicalized (`/var` vs `/private/var`), yet an inside link pointing
 /// outside must resolve. None when an entry on the way is there but does not resolve: a link
@@ -291,12 +324,12 @@ pub(super) fn permission_verdict_for_session(
 /// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
 /// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
 pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
-    let projects = bound_projects(vault_root);
+    let vault = GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
+    let projects = bound_projects(&vault);
     match projects.as_slice() {
-        [] => crate::vault::opened_project::project_root(vault_root),
+        [] => crate::vault::project_root(&vault),
         [project] => {
-            crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project)
-                .ok()
+            crate::harness_source::authorized_source_root(&vault.to_string_lossy(), project).ok()
         }
         _ => None,
     }
@@ -304,11 +337,8 @@ pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
 
 /// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
 /// or unreadable.
-fn bound_projects(vault_root: &Path) -> Vec<String> {
-    let Ok(text) = crate::vault::read::read_text_without_links(
-        vault_root,
-        Path::new(".ontology-atlas/project-sources.json"),
-    ) else {
+fn bound_projects(vault: &GrantedVault) -> Vec<String> {
+    let Ok(text) = vault.read_text(Path::new(".ontology-atlas/project-sources.json")) else {
         return Vec::new();
     };
     let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {

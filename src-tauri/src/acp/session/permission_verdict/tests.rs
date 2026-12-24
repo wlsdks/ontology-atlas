@@ -391,3 +391,20 @@ fn a_padded_or_invisible_character_path_asks_since_the_tool_reads_another_file()
         "a zero-width character asks"
     );
 }
+
+#[cfg(windows)]
+#[test]
+fn a_share_is_looked_at_only_on_a_computer_a_root_is_on() {
+    use super::is_on_another_computer;
+    let strange = Path::new(r"\\strange\share\note.md");
+    let roots = [Path::new(r"C:\map"), Path::new(r"\\?\UNC\Files\maps\shop")];
+    assert!(is_on_another_computer(strange, roots));
+    assert!(!is_on_another_computer(
+        Path::new(r"\\files\maps\shop\note.md"),
+        roots
+    ));
+    assert!(!is_on_another_computer(
+        Path::new(r"C:\elsewhere\note.md"),
+        roots
+    ));
+}

@@ -25,7 +25,7 @@ use tokio::runtime::{Builder, Runtime};
 use super::register;
 use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 use crate::work_status::running::Running;
 use crate::work_status::running::offers_of;
 use crate::work_status::start_no_program;

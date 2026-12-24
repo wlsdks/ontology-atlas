@@ -27,7 +27,7 @@ impl Fixture {
             source: crate::verbatim::canonicalize(&source).unwrap(),
             clock: std::cell::Cell::new(START),
         };
-        crate::vault::grants::grant_source_root(&f.source);
+        crate::vault::grant_source_root(&f.source);
         f
     }
     fn commit(&self, subject: &str) -> String {

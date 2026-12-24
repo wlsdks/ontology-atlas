@@ -7,7 +7,7 @@ use super::{
     MAX_TOTAL_BYTES, TaskBaselineReply, capture,
 };
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 fn vault(label: &str) -> (TestFolder, EnforcedScope) {
     let folder = TestFolder::canonical(&format!("task-baseline-{label}"));

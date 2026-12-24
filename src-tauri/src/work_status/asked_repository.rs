@@ -4,7 +4,7 @@ use atlas_contract::{Definite, PageType, Subject, WireInput};
 use serde::Deserialize;
 
 use super::unread::Unread;
-use crate::vault::grants::SourceRefusal;
+use crate::vault::SourceRefusal;
 
 /// The repository a caller names. Its folder is reached only through its grant, which is asked
 /// when a read runs and never while the input decodes: decoding runs on the main thread, where a
@@ -24,7 +24,9 @@ impl AskedRepository {
 
     /// The repository the page chose, or the one its open vault lives in; both are source grants.
     pub(super) fn granted(&self) -> Result<PathBuf, Unread> {
-        crate::canonical_source_root(&self.0).map_err(|refusal| SourceRefusal::of(refusal).into())
+        crate::vault::GrantedSource::named(&self.0)
+            .map(crate::vault::GrantedSource::into_path)
+            .map_err(|refusal| SourceRefusal::of(refusal).into())
     }
 }
 
@@ -46,7 +48,7 @@ mod tests {
     #[test]
     fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
         let folder = crate::test_folder::TestFolder::canonical("running-newer-grants");
-        let _scope = crate::vault::grants::EnforcedScope::beside_newer_sources(&folder, &[]);
+        let _scope = crate::vault::EnforcedScope::beside_newer_sources(&folder, &[]);
         let asked = AskedRepository::from(folder.to_string_lossy().into_owned());
         assert_eq!(asked.granted(), Err(Unread::UngrantedNewer));
     }

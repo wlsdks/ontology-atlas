@@ -216,6 +216,18 @@ fn code_stays_while_a_listed_map_cannot_say_what_it_reads() {
     }
 }
 
+#[test]
+fn a_listed_folder_nobody_granted_is_told_alike_whatever_is_in_it() {
+    let desk = Desk::new("not-granted");
+    let [code, empty] = ["code/atlas", "empty/atlas"].map(|name| desk.folder(name));
+    std::fs::write(code.join("Cargo.toml"), "").unwrap();
+    let _launch = desk.launch();
+    for folder in [code, empty] {
+        let likely = super::code_of(&folder).likely().to_vec();
+        assert_eq!(likely, [folder.parent().unwrap()], "{}", folder.display());
+    }
+}
+
 /// The rows leave one after another, so one still listed keeps code from the row before it.
 #[test]
 fn missing_rows_forgotten_together_lose_what_they_are_told() {

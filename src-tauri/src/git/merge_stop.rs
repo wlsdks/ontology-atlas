@@ -20,7 +20,7 @@ use super::repository_commit::GitCommitAnswer;
 use super::repository_files::printed;
 use super::runner::git_command;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod abort;
 mod conflicts;
@@ -193,7 +193,7 @@ pub fn git_conflict_image(
 }
 
 fn picture(vault_path: &str, path: &str, side: ConflictSide) -> Result<Vec<u8>, String> {
-    let repo_root = require_repo_root(&validate_vault_dir(vault_path)?)?;
+    let repo_root = require_repo_root(&GrantedVault::named_or_code(vault_path)?)?;
     let none = || coded("git-no-picture", "");
     let stopped = Stopped::read(&repo_root)?.ok_or_else(none)?;
     let shown = conflicts(&repo_root, &stopped)?;
@@ -445,5 +445,5 @@ pub fn git_merge_finish(
 }
 
 fn repository_of(vault_path: &str) -> Result<Option<PathBuf>, String> {
-    find_repo_root(&validate_vault_dir(vault_path)?)
+    find_repo_root(&GrantedVault::named_or_code(vault_path)?)
 }

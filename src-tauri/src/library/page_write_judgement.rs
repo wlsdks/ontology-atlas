@@ -22,7 +22,7 @@ use wiki_pages::{
     wiki_page_path_of,
 };
 
-use crate::canonical_root;
+use crate::vault::GrantedVault;
 
 /// Folders whose documents are kept between requests: the open one and the one before it.
 const KEPT_FOLDERS: usize = 2;
@@ -106,9 +106,11 @@ pub(crate) fn judge(
     else {
         return Ok(None);
     };
-    let root =
-        canonical_root(&request.root_path).map_err(|_| PageJudgementError::VaultRootNotGranted)?;
-    let vault = VaultRoot::open(&root).map_err(|_| PageJudgementError::FolderUnreadable)?;
+    let root = GrantedVault::named(&request.root_path)
+        .map_err(|_| PageJudgementError::VaultRootNotGranted)?;
+    let vault = root
+        .open()
+        .map_err(|_| PageJudgementError::FolderUnreadable)?;
     let write = tool_write(&request.raw_input);
     let now = match &request.held {
         Some(held) => PageNow::Held(held.page.clone()),
