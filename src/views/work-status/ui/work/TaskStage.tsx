@@ -61,6 +61,10 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
   const wordsOf = useRefusalWords();
   const isStopping = state.stopping.has(task.id);
   const t = useTranslations('workStatus.startWork');
+  const placeWords = usePlaceWords();
+  const lost = lostPlaceOf(task);
+  // The stage itself offers it then, beside the reason.
+  const takesOffBelow = lost !== null && placeWords(task, lost).next === 'takeOff';
   const agent = agentTerminalOf(task);
   // Claude Code stands first and stays there, or a row of plain terminals would push it out of sight.
   const terminals = agent ? [agent, ...task.terminals.filter((terminal) => terminal !== agent)] : task.terminals;
@@ -120,7 +124,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
             />
           </div>
         ) : null}
-        {task.phase.is === 'ready' ? (
+        {task.phase.is === 'ready' && lost === null ? (
           <IconButton label={t('terminal')} title={t('terminal')} data-testid="work-add-terminal" hoverInk="strong" hoverSurface="lift" onClick={() => void desk.openTerminal(task.id)}>
             <Plus size={ICON_SIZE.lg} aria-hidden />
           </IconButton>
@@ -130,7 +134,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, hasAnswered,
           <span role="status" data-testid="work-stopping" className="flex-none text-body leading-body text-[color:var(--color-text-secondary)]">{t('stopping')}</span>
         ) : isOpen(task) ? (
           <Button size="sm" variant="ghost" data-testid="work-end" className={QUIET_CLASS} onClick={() => void end()}>{t('end')}</Button>
-        ) : (
+        ) : takesOffBelow ? null : (
           <Button size="sm" variant="ghost" data-testid="work-take-off" className={QUIET_CLASS} onClick={() => desk.takeOff(task.id)}>{t('takeOff')}</Button>
         )}
         {asking === 'end' ? (
@@ -228,7 +232,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, ha
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={task.setUp.said} /> : null}
-      {shown.agent && (shown.agent.is === 'starting' || shown.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
+      {shown.isRunning && shown.agent && (shown.agent.is === 'starting' || shown.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
       {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
       <div role="tabpanel" id={`${idPrefix}-tabpanel-${shown.id}`} data-terminal={shown.id} aria-labelledby={`${idPrefix}-tab-${shown.id}`} onKeyDownCapture={onKeyDownCapture} className="flex min-h-0 flex-1 flex-col">
         <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${tab}`} isEndSaid={ended} onLeave={onLeave} />

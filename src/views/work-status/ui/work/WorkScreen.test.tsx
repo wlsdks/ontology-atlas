@@ -253,6 +253,8 @@ it.each<[NonNullable<StartedTask['place']>, string, string | null]>([
   expect(stage).toHaveTextContent(text);
   expect([...stage.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(step ? [step] : []);
   expect(screen.queryByTestId('work-continue')).toBeNull();
+  expect(screen.queryByTestId('work-add-terminal'), 'no terminal opens there').toBeNull();
+  expect(screen.queryAllByText(words.takeOff), 'offered once').toHaveLength(1);
   if (place.is === 'moved') expect(stage.querySelector('pre')).toHaveTextContent("git -C '/sample/shop' worktree move '/sample/it'\\''s here' '/sample/refund-notes'");
 });
 
@@ -298,4 +300,17 @@ it('says in the row that a task could not be taken off', async () => {
   await act(() => workDesk.forget('first'));
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.stayedListed);
   expect(screen.getByTestId('work-resting')).toHaveTextContent(words.fail.lineStays);
+});
+
+it('says nothing of a folder that is gone when its task is taken off', async () => {
+  await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  fireEvent.click(screen.getByTestId('work-take-off-lost'));
+  expect(screen.getByTestId('work-taken-off').querySelector('p')).toHaveTextContent(/^Off the list\.$/);
+});
+
+it('speaks of no trust question once the terminal it was asked in has ended', async () => {
+  const [claude] = startedTask.terminals;
+  await drawKept({ terminals: [{ ...claude!, isRunning: false }] });
+  expect(screen.getByTestId('work-agent-ended')).toBeVisible();
+  expect(screen.queryByTestId('work-trust')).toBeNull();
 });

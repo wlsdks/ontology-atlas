@@ -16,6 +16,7 @@ import { ComputerLine } from './ComputerLine';
 import { useHandHold } from './use-hand-hold';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
 import { TakenOffRow } from './TakenOffRow';
+import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
@@ -85,7 +86,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, continues
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 [scrollbar-width:none]">
         <ul>
           {rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
-            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
+            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
           ) : (
             <WorkRowItem
               key={row.key}

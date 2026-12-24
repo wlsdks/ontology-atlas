@@ -628,6 +628,7 @@
       "unreadable": "Earlier tasks could not be read, so some may be missing here. Open Atlas again to try once more. Folders and branches are still there.",
       "clear": "Clear these notes",
       "notCleared": "The damaged notes could not be cleared. Try again in a moment."
-    }
+    },
+    "takenOffAlone": "Off the list."
   }
 }
