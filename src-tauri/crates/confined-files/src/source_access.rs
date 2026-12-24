@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::confined_root::resolve_path;
 use crate::private_names::{is_credential_name, is_hidden_name};
+use crate::stable_read::FileStamp;
 
 /// What a path is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -138,6 +139,13 @@ pub trait SourceFiles {
 
     /// The text of a regular file, as Node's `readFileSync(path, 'utf8')` decodes it.
     fn read_text(&self, path: &Path) -> Result<Cow<'_, str>, SourceReadError>;
+
+    /// The stamp of a regular file this source would open, from one look and no open; `None` when
+    /// there is none or the source keeps no stamps. A reading kept under a stamp needs the one
+    /// taken before the file was read, settled then ([`FileStamp::is_settled_at`]).
+    fn stamp(&self, _path: &Path) -> Option<FileStamp> {
+        None
+    }
 
     /// The names in a directory, in byte order of the name; hidden and credential names are
     /// not among them.

@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 use rayon::prelude::*;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
-use confined_files::{Refusal, SourceFiles, SourceReadError};
+use confined_files::{FileStamp, Refusal, SourceFiles, SourceReadError, now_nanoseconds};
 
 use crate::file_reading::{FileReading, read_file};
 use crate::go_imports::GO_FILE_MAX_BYTES;
@@ -40,20 +40,35 @@ fn reading_pool() -> Option<&'static ThreadPool> {
     .as_ref()
 }
 
-/// One file waiting to be read: its text, or why it has none to read.
+/// What there is to read of a file.
+enum Pending {
+    /// The reading an earlier scan made of the same file.
+    Kept(FileReading),
+    Text {
+        text: String,
+        /// The file's stamp before it was read, when an equal one later proves the same text.
+        stamp: Option<FileStamp>,
+    },
+    Unreadable(UnresolvedReason),
+}
+
+/// One file waiting to be read.
 pub struct PendingFile {
     pub path: PathBuf,
     /// The path relative to the scan root, as the answer names it.
     pub from: String,
     pub language: SourceLanguage,
     pub max_bytes: usize,
-    pub text: Result<String, UnresolvedReason>,
+    pending: Pending,
 }
 
 impl PendingFile {
     /// The bytes the batch holds for this file.
     pub fn weight(&self) -> usize {
-        self.text.as_ref().map_or(0, String::len)
+        match &self.pending {
+            Pending::Text { text, .. } => text.len(),
+            Pending::Kept(_) | Pending::Unreadable(_) => 0,
+        }
     }
 }
 
@@ -71,19 +86,27 @@ pub fn pending_file(
         SourceLanguage::Rust | SourceLanguage::Go => GO_FILE_MAX_BYTES,
         _ => SOURCE_FILE_MAX_BYTES,
     };
-    let text = match files.read_text(file) {
-        Ok(text) if text.len() <= max_bytes => Ok(text.into_owned()),
-        Ok(_) | Err(SourceReadError::Refused(Refusal::FileOverSizeLimit)) => {
-            Err(UnresolvedReason::FileTooLarge)
-        }
-        Err(_) => return None,
+    let looked_at = now_nanoseconds();
+    let stamp = files.stamp(file);
+    let pending = match stamp.and_then(|stamp| kept_readings::of_file(file, stamp)) {
+        Some(reading) => Pending::Kept(reading),
+        None => match files.read_text(file) {
+            Ok(text) if text.len() <= max_bytes => Pending::Text {
+                text: text.into_owned(),
+                stamp: stamp.filter(|stamp| stamp.is_settled_at(looked_at)),
+            },
+            Ok(_) | Err(SourceReadError::Refused(Refusal::FileOverSizeLimit)) => {
+                Pending::Unreadable(UnresolvedReason::FileTooLarge)
+            }
+            Err(_) => return None,
+        },
     };
     Some(PendingFile {
         path: file.to_path_buf(),
         from,
         language,
         max_bytes,
-        text,
+        pending,
     })
 }
 
@@ -129,20 +152,32 @@ pub fn read_in_batches(
 /// of its source, whichever thread finishes first. Without a pool (the system refused the
 /// threads) the files are read one after another.
 fn read_batch(files: &[PendingFile]) -> Vec<FileReading> {
-    match reading_pool() {
+    let is_text = |file: &PendingFile| matches!(file.pending, Pending::Text { .. });
+    // Waking the pool costs more than parsing the one file an edit touched.
+    let pool = (files.iter().filter(|file| is_text(file)).count() > 1)
+        .then(reading_pool)
+        .flatten();
+    match pool {
         Some(pool) => pool.install(|| files.par_iter().map(read_pending).collect()),
         None => files.iter().map(read_pending).collect(),
     }
 }
 
 fn read_pending(file: &PendingFile) -> FileReading {
-    match &file.text {
-        Ok(text) => {
+    match &file.pending {
+        Pending::Kept(reading) => reading.clone(),
+        Pending::Text { text, stamp } => {
             let name = file.from.rsplit('/').next().unwrap_or(&file.from);
             let key = TextKey::of(file.language, name, text);
-            kept_readings::reading(key, || read_file(file.language, name, text, file.max_bytes))
+            let reading = kept_readings::reading(key.clone(), || {
+                read_file(file.language, name, text, file.max_bytes)
+            });
+            if let Some(stamp) = stamp {
+                kept_readings::keep_file(&file.path, *stamp, key);
+            }
+            reading
         }
-        Err(reason) => FileReading::Unreadable(*reason),
+        Pending::Unreadable(reason) => FileReading::Unreadable(*reason),
     }
 }
 
@@ -156,7 +191,10 @@ mod tests {
             from: format!("src/{name}"),
             language: SourceLanguage::TypeScript,
             max_bytes: 1024,
-            text: Ok(text.to_string()),
+            pending: Pending::Text {
+                text: text.to_string(),
+                stamp: None,
+            },
         }
     }
 
@@ -164,7 +202,7 @@ mod tests {
     fn a_file_without_text_keeps_its_place_and_its_reason() {
         let mut files = vec![pending("a.ts", "import './a';")];
         files.push(PendingFile {
-            text: Err(UnresolvedReason::FileTooLarge),
+            pending: Pending::Unreadable(UnresolvedReason::FileTooLarge),
             ..pending("b.ts", "")
         });
         files.push(pending("c.ts", "import './c';"));

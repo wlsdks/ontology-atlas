@@ -15,7 +15,9 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use confined_files::{EntryKind, Refusal, SourceFiles, SourceReadError, sha256_digest};
+use confined_files::{
+    EntryKind, FileStamp, Refusal, SourceFiles, SourceReadError, now_nanoseconds, sha256_digest,
+};
 use rayon::prelude::*;
 use source_scan::{
     DEFAULT_IGNORE, Declaration, DeclaredMember, Entry, Flow, SourceLanguage, WalkLimits,
@@ -82,6 +84,8 @@ pub struct SurveyedFile {
     pub reading: Option<ProductReading>,
     /// The SHA-256 of the text all this was read from; `None` for a file that gave no text.
     pub digest: Option<[u8; 32]>,
+    /// The file's stamp before it was read, when an equal one later proves the same text.
+    pub stamp: Option<FileStamp>,
 }
 
 /// A file as an earlier survey found it.
@@ -279,6 +283,13 @@ fn survey_file(
     absolute: &Path,
     earlier: Option<&SurveyedFile>,
 ) -> SurveyedFile {
+    let looked_at = now_nanoseconds();
+    let stamp = source
+        .stamp(absolute)
+        .filter(|stamp| stamp.is_settled_at(looked_at));
+    if let Some(same) = earlier.filter(|file| stamp.is_some() && file.stamp == stamp) {
+        return same.clone();
+    }
     let text = match source.read_text(absolute) {
         Ok(text) => text.into_owned(),
         Err(error) => {
@@ -292,13 +303,17 @@ fn survey_file(
                 lines: 0,
                 reading: None,
                 digest: None,
+                stamp: None,
             };
         }
     };
     // What a file is taken for depends on its path and its text alone.
     let digest = Some(sha256_digest(text.as_bytes()));
     if let Some(same) = earlier.filter(|file| file.digest == digest) {
-        return same.clone();
+        return SurveyedFile {
+            stamp,
+            ..same.clone()
+        };
     }
     let class = class_of(&path, &text);
     let lines = count_lines(&text);
@@ -316,6 +331,7 @@ fn survey_file(
         lines,
         reading,
         digest,
+        stamp,
     }
 }
 
