@@ -1,0 +1,14 @@
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"plan","entries":[{"content":"Read the code","priority":"high","status":"completed"},{"content":"Write the page","priority":"medium","status":"in_progress"}]}}}
+= {"update":"plan","sessionId":"s1","plan":{"total":2,"done":1,"replanned":false}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"usage_update","used":53000,"size":200000,"cost":{"amount":0.045,"currency":"USD"}}}}
+= {"update":"usage_update","sessionId":"s1","context":{"usedTokens":53000,"windowTokens":200000},"cost":{"amount":0.045,"currency":"USD"}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"usage_update","used":53000,"_meta":{"_claude/rateLimit":{"rateLimitType":"five_hour","utilization":0.4,"resetsAt":1790000000}}}}}
+= {"update":"usage_update","sessionId":"s1","context":null,"cost":null}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"current_mode_update","currentModeId":"plan"}}}
+= {"update":"current_mode_update","sessionId":"s1","modeId":"plan"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Shorten the conversation","input":{"hint":"what to keep"}},{"name":"review"}]}}}
+= {"update":"available_commands_update","sessionId":"s1","commands":[{"name":"compact","description":"Shorten the conversation"},{"name":"review","description":""}]}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"tool_call","toolCallId":"toolu_1","title":"Edit two files","kind":"edit","status":"in_progress","content":[{"type":"diff","path":"/work/launch/new.md","oldText":null,"newText":"# New\n"},{"type":"diff","path":"/work/launch/old.md","oldText":"a","newText":"b"}],"locations":[{"path":"/work/launch/new.md"},{"path":"/work/launch/old.md","line":12}]}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_1","title":"Edit two files","toolKind":"edit","status":"in_progress","locations":[{"path":"/work/launch/new.md","line":null},{"path":"/work/launch/old.md","line":12}]}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"tool_call_update","toolCallId":"toolu_1","status":"failed","rawOutput":{"error":"refused"},"content":[{"type":"terminal","terminalId":"term-1"}]}}}
+= {"update":"tool_call_update","sessionId":"s1","toolCallId":"toolu_1","title":"","toolKind":"","status":"failed","rawOutput":{"error":"refused"}}

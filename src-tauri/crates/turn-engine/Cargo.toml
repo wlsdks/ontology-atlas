@@ -1,0 +1,25 @@
+[package]
+name = "turn-engine"
+version = "0.1.0"
+description = "Every conversation with an agent and its turns; today only the lines of the agent protocol, read and written"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "service"
+domain = "conversations"
+
+[lib]
+doctest = false
+
+[dependencies]
+# The lines are JSON-RPC. `raw_value` keeps what an agent nests in a line as the text it sent, unread
+# until something wants it. The published `agent-client-protocol-schema` is not used: it switches on
+# `serde_json`'s `preserve_order` for the whole app and refuses lines the app accepts today.
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+
+[lints]
+workspace = true
