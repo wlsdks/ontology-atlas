@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -168,25 +169,12 @@ fn result_line(old: &str, new: &str) -> String {
 }
 
 /// The agent's own sandbox keeps Git's folders closed, so its changes are uncommitted when its
-/// turn ends; preparing the check commits them on the fix branch, a hook the fix adds unrun.
+/// turn ends; preparing the check commits them on the fix branch.
 #[test]
 fn prepare_commits_what_the_agent_left_on_the_fix_branch() {
     let fixture = Fixture::new();
     fixture.remove_late_focus();
     fixture.add_test();
-    let hook = fixture.repo.join(".git/hooks/pre-commit");
-    write(
-        &fixture.worktree,
-        "scripts/hooks/pre-commit",
-        "#!/bin/sh
-touch ran
-",
-    );
-    // A hooks folder the fix itself adds; `.husky/` would be left out as settings.
-    git(
-        &fixture.repo,
-        &["config", "core.hooksPath", "scripts/hooks"],
-    );
     fixture.prepare().unwrap();
     assert_eq!(git(&fixture.worktree, &["status", "--porcelain"]), "");
     let shown = git(
@@ -197,11 +185,74 @@ touch ran
         shown.contains("input.focus();") && !shown.contains(LATE_FOCUS),
         "{shown}"
     );
-    assert!(!fixture.worktree.join("ran").exists() && !hook.exists());
     // Nothing changed since: no second commit.
     let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
     fixture.prepare().unwrap();
     assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
+}
+
+/// Writes a program at `path` that adds a line with `name` to `ran`, then does `then`.
+fn plant(path: &Path, name: &str, ran: &Path, then: &str) {
+    let ran = ran.to_string_lossy().replace('\\', "/");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, format!("#!/bin/sh\necho {name} >> '{ran}'\n{then}\n")).unwrap();
+    // Without this Git skips a hook, whatever Atlas does; Windows has no such mark.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// The repository's settings may lead to files of the worktree, which an agent wrote: a commit
+/// Atlas makes itself starts none of them. A commit made by hand starts every one, so none was
+/// planted in vain.
+#[test]
+fn a_commit_atlas_makes_itself_starts_no_program_of_the_repository() {
+    const HOOKS: [&str; 6] = [
+        "commit-msg",
+        "post-commit",
+        "post-index-change",
+        "pre-commit",
+        "prepare-commit-msg",
+        "reference-transaction",
+    ];
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    let ran = fixture.fixes.join("ran");
+    let started = || {
+        let lines = fs::read_to_string(&ran).unwrap_or_default();
+        let names = lines.lines().map(str::to_string);
+        names.collect::<BTreeSet<_>>()
+    };
+    let scripts = fixture.worktree.join("scripts");
+    for hook in HOOKS {
+        plant(&scripts.join("hooks").join(hook), hook, &ran, "");
+    }
+    plant(
+        &scripts.join("sign"),
+        "sign",
+        &ran,
+        "cat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho signature",
+    );
+    for (key, value) in [
+        ("core.hooksPath", "scripts/hooks"),
+        ("gpg.program", "./scripts/sign"),
+        ("commit.gpgsign", "true"),
+    ] {
+        git(&fixture.repo, &["config", key, value]);
+    }
+
+    fixture.prepare().unwrap();
+
+    assert_eq!(started(), BTreeSet::new());
+    assert_eq!(git(&fixture.worktree, &["status", "--porcelain"]), "");
+    fixture.add_test();
+    git(&fixture.worktree, &["add", TEST]);
+    let by_hand = ["-c", "commit.gpgsign=true", "commit", "-qm", "by hand"];
+    git(&fixture.worktree, &by_hand);
+    let all = HOOKS.iter().chain(&["sign"]).map(ToString::to_string);
+    assert_eq!(started(), all.collect());
 }
 
 #[test]

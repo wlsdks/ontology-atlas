@@ -33,7 +33,7 @@ mod text_files;
 mod touch_history;
 mod working_tree;
 
-pub use argv::{subcommand_of, with_diff_family_guard};
+pub use argv::{as_own_run, subcommand_of, with_diff_family_guard};
 pub use config_overrides::repository_network_program;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
