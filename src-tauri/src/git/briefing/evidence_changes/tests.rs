@@ -6,12 +6,11 @@ use crate::git::briefing::git_source_briefing_patch;
 use crate::test_folder::TestFolder;
 use crate::vault::{EnforcedScope, grant_source_root};
 
-const DOCUMENT: &str =
-    "---\nkind: capability\ntitle: Pay\npath: src/pay\nelements:\n  - elements/till\n---\n\nPay.\n";
-const ELEMENT: &str = "---\nkind: element\ntitle: Till\npath: lib/till.ts\n---\n\nTill.\n";
+const DOCUMENT: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay\nelements:\n  - lib/till.ts\n  - elements/payroll\n---\n\nPay.\n";
+const ELEMENT: &str = "---\nkind: element\ntitle: Payroll\npath: src/payroll.ts\n---\n\nPayroll.\n";
 
-/// A repository with an ontology folder in it whose one capability cites a folder and, through its
-/// element, a file.
+/// A repository with an ontology folder in it whose one capability cites a folder and a file, and
+/// lists an element, which answers for its own code.
 struct Fixture {
     root: TestFolder,
 }
@@ -33,7 +32,7 @@ impl Fixture {
             "base",
             &[
                 ("atlas/capabilities/pay.md", DOCUMENT),
-                ("atlas/elements/till.md", ELEMENT),
+                ("atlas/elements/payroll.md", ELEMENT),
                 ("src/pay/refund.ts", "one\n"),
                 ("src/payroll.ts", "one\n"),
                 ("lib/till.ts", "one\n"),
@@ -129,6 +128,28 @@ fn each_commit_is_told_with_the_cited_files_alone_and_only_those_open() {
             .contains("+two")
     );
     assert_eq!(patch("src/payroll.ts")["status"], "unavailable");
+}
+
+#[test]
+fn a_change_of_a_cited_file_is_told_under_the_name_a_commit_gave_it_since() {
+    let (f, _scope) = Fixture::new();
+    f.git(&["mv", "lib/till.ts", "lib/register.ts"]);
+    let moved = f.commit("refactor: name the till a register", &[]);
+    let edited = f.commit("fix: register", &[("lib/register.ts", "two\n")]);
+    let EvidenceChanges::Found { changes } = f.read(&[&edited, &moved]) else {
+        panic!("not read")
+    };
+    let told: Vec<_> = changes
+        .iter()
+        .map(|change| (change.subject.as_str(), change.files[0].path.as_str()))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("fix: register", "lib/register.ts"),
+            ("refactor: name the till a register", "lib/register.ts"),
+        ]
+    );
 }
 
 #[test]
