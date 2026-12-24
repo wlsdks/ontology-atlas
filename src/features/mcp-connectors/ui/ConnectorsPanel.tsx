@@ -351,7 +351,7 @@ export function ConnectorsPanel({
         isShown={store.isShown}
         placesNamed={store.placesNamed}
         isAllowedElsewhere={store.isAllowedElsewhere}
-        onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
+        onEdit={(connector, to) => sayIfRefused(store.edit(connector, to))}
         onRename={(connector, name) => sayIfRefused(store.rename(connector, name))}
         onChangeLine={(connector, line) => sayIfRefused(store.changeLine(connector, line))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */

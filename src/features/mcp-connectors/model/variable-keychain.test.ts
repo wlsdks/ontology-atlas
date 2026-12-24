@@ -4,7 +4,7 @@ import { createConnectorStore } from '@/shared/lib/connectors/connector-store';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import { connectorsText } from '@/tests/helpers/fake-connectors-vault';
 
-import { keepInKeychain, letGoOfKeychain, type MovesToken } from './variable-keychain';
+import { keepInKeychain, letGoOfKeychain, withVariable, type MovesToken } from './variable-keychain';
 
 const PLACE = 'connector:c1:GH_PAT';
 const keychain = new Map<string, string>();
@@ -40,7 +40,7 @@ async function folder(...rows: object[]) {
     const moves: MovesToken = {
       ...store,
       isAllowedElsewhere: (id) => allowedElsewhere.includes(id),
-      onUpsert: store.upsert,
+      onEdit: store.edit,
     };
     return { moves, shown: (await store.read()).connectors as ConnectorRecord[] };
   };
@@ -66,23 +66,23 @@ describe('no press loses a token that something still uses', () => {
     const { file, screen } = await folder(row({ env: [typed] }));
     const { moves, shown } = await screen();
     // Another window, which wrote the same value and was first to save.
-    const onUpsert: MovesToken['onUpsert'] = async (connector) => {
+    const onEdit: MovesToken['onEdit'] = async (connector, to) => {
       file.text = fileOf(row({ env: [kept] }));
-      return moves.onUpsert(connector);
+      return moves.onEdit(connector, to);
     };
-    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onUpsert });
+    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onEdit });
     expect(keychain.get(PLACE)).toBe('the-old-one');
   });
 
   it('when a save is refused after a newer one was typed', async () => {
     const { file, screen } = await folder(row({ env: [typed] }));
     const { moves, shown } = await screen();
-    const onUpsert: MovesToken['onUpsert'] = async (connector) => {
+    const onEdit: MovesToken['onEdit'] = async (connector, to) => {
       file.text = fileOf(row({ command: '/bin/theirs', env: [typed] }));
       keychain.set(PLACE, 'newer');
-      return moves.onUpsert(connector);
+      return moves.onEdit(connector, to);
     };
-    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onUpsert });
+    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onEdit });
     expect(keychain.get(PLACE)).toBe('newer');
   });
 
@@ -97,6 +97,18 @@ describe('no press loses a token that something still uses', () => {
     expect(await letGoOfKeychain(shown[0]!, 'env', shown[0]!.env[0]!, moves)).toBeNull();
     expect(keychain.get(PLACE)).toBe('in-use');
   });
+});
+
+it('puts no reference over a value saved from the same drawing, and takes its token back', async () => {
+  const { file, screen } = await folder(row({ env: [{ name: 'REGION', value: 'eu' }] }));
+  const { moves, shown } = await screen();
+  const newer = { name: 'REGION', value: 'us' };
+  await Promise.all([
+    moves.onEdit(shown[0]!, withVariable('env', shown[0]!.env[0]!, newer)),
+    keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, moves),
+  ]);
+  expect(JSON.parse(file.text).connectors).toMatchObject([{ env: [newer] }]);
+  expect(keychain.size).toBe(0);
 });
 
 describe('a token another folder on this Mac was allowed to use', () => {
@@ -114,11 +126,11 @@ describe('a token another folder on this Mac was allowed to use', () => {
     allowedElsewhere = ['c1'];
     const { file, screen } = await folder(row({ env: [typed] }));
     const { moves, shown } = await screen();
-    const onUpsert: MovesToken['onUpsert'] = async (connector) => {
+    const onEdit: MovesToken['onEdit'] = async (connector, to) => {
       file.text = fileOf(row({ command: '/bin/theirs', env: [typed] }));
-      return moves.onUpsert(connector);
+      return moves.onEdit(connector, to);
     };
-    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onUpsert });
+    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onEdit });
     expect(keychain.size).toBe(0);
   });
 });

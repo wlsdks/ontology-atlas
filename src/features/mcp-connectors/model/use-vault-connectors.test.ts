@@ -184,7 +184,7 @@ describe('useVaultConnectors', () => {
     expect(servers()).toEqual([expect.objectContaining({ command: '/usr/local/bin/npx' })]);
   });
 
-  it('carries no consent to another address when a name is saved over the same drawing', async () => {
+  it.each(['the address first', 'the name first'] as const)('makes two saves pressed over one drawing, %s, and carries no consent to the other address', async (order) => {
     const remote = record({
       transport: 'http', command: undefined, url: 'https://mcp.old.example/mcp', enabled: true,
       headers: [{ name: 'Authorization', secretRef: 'connector:c1:Authorization' }],
@@ -195,7 +195,9 @@ describe('useVaultConnectors', () => {
     const [shown] = result.current.connectors as [ConnectorRecord];
     act(() => { result.current.allowHere(shown); });
     const { changeLine, rename } = result.current;
-    await act(async () => { await Promise.all([changeLine(shown, 'https://mcp.new.example/mcp'), rename(shown, 'billing')]); });
+    const saves = [() => changeLine(shown, 'https://mcp.new.example/mcp'), () => rename(shown, 'billing')];
+    if (order === 'the name first') saves.reverse();
+    await act(async () => { await Promise.all(saves.map((save) => save())); });
 
     expect(result.current.connectors).toMatchObject([{ name: 'billing', url: 'https://mcp.new.example/mcp' }]);
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);

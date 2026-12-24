@@ -380,7 +380,9 @@ vault server.
   keychain, where nobody can read it any more.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
   changed since is refused, the row then shows what it is now, and the keychain is left as it
-  was. A value never moves over one the keychain already holds, and a token is deleted only
+  was. Each field is saved by a press, a value in the file too, and is written into the row as
+  it stands in its turn, so two saves from one drawing never undo each other; in a server's
+  settings the other saves wait while one runs. A value never moves over one the keychain already holds, and a token is deleted only
   once no row of the file names it and no other folder on this Mac was allowed to use a
   server of the same id, as a copy of the folder is; the question before a removal says
   which of the two will happen. A server with one name twice in a list is not edited here.

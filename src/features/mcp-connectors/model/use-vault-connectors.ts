@@ -4,6 +4,7 @@ import type { UnreadRows } from '@/shared/contract/vault';
 import { allowConnector, approvesLine } from '@/shared/lib/connectors/connector-consent';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import {
+  type ConnectorEdit,
   type ConnectorReadResult,
   type ConnectorStore,
   type ConnectorWriteResult,
@@ -48,7 +49,9 @@ export interface VaultConnectorsState extends TokenUses {
   reload: () => Promise<void>;
   isShown: (connector: ConnectorRecord) => Promise<boolean>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
+  /** A new server; what one becomes is an `edit`, made on the row as it stands in its turn. */
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
+  edit: (connector: ConnectorRecord, to: ConnectorEdit) => Promise<ConnectorWriteResult | null>;
   rename: (connector: ConnectorRecord, name: string) => Promise<ConnectorWriteResult | null>;
   /** Another command or address, which this computer has not allowed. */
   changeLine: (connector: ConnectorRecord, line: string) => Promise<ConnectorWriteResult | null>;
@@ -226,7 +229,8 @@ export function useVaultConnectors(
     },
     upsert: (connector) => run((s) => s.upsert(connector)),
     rename: (connector, name) => run((s) => s.rename(connector, name)),
-    changeLine: (connector, line) => run((s) => s.upsert(withLine(connector, line))),
+    edit: (connector, to) => run((s) => s.edit(connector, to)),
+    changeLine: (connector, line) => run((s) => s.edit(connector, (now) => withLine(now, line))),
     remove: (connector) => run((s) => s.remove(connector), (after) => {
       if (!after.some(({ id }) => id === connector.id)) forgetApproval('connector', vaultRoot, connector.id);
     }),

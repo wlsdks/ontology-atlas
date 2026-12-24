@@ -6,18 +6,26 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Chip } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
 
+import type { OneSave } from '../model/use-one-save';
+
 /** A field of the server saved by a press: half a value written at each key would be another server to an agent. */
-export function SavedField({ label, saved, problemOf, isAskedFor, hint = null, onSave, testId }: {
+export function SavedField({ label, saved, placeholder, problemOf, isAskedFor = false, hint = null, control, saves, onType, onSave, testId, className }: {
   label: string;
   saved: string;
+  placeholder?: string;
   /** The sentence of what is wrong with a value, as it stands or as it is typed; it is not saved. */
-  problemOf: (value: string) => string | null;
+  problemOf?: (value: string) => string | null;
   /** Opened to change this one, so the field takes the focus. */
-  isAskedFor: boolean;
+  isAskedFor?: boolean;
   /** What saving a changed value brings with it. */
   hint?: string | null;
+  /** Its name among the controls whose saves wait for each other. */
+  control: string;
+  saves: OneSave;
+  onType?: (value: string) => void;
   onSave: (value: string) => Promise<ConnectorWriteResult | null>;
   testId: string;
+  className?: string;
 }) {
   const t = useTranslations('connectors');
   const [draft, setDraft] = useState(saved);
@@ -28,16 +36,16 @@ export function SavedField({ label, saved, problemOf, isAskedFor, hint = null, o
     field.current?.select();
   }, [isAskedFor]);
   const value = draft.trim();
-  const problem = problemOf(value);
+  const problem = problemOf?.(value) ?? null;
   const canSave = value !== saved.trim() && problem === null;
   const save = () => {
     if (!canSave) return;
-    void onSave(value).then((result) => {
-      if (result?.status === 'saved') field.current?.focus();
+    saves.run(control, async () => {
+      if ((await onSave(value))?.status === 'saved') field.current?.focus();
     });
   };
   return (
-    <div className="mt-4">
+    <div className={className}>
       <div className="flex items-end gap-2">
         <Input
           ref={field}
@@ -47,14 +55,18 @@ export function SavedField({ label, saved, problemOf, isAskedFor, hint = null, o
           autoComplete="off"
           spellCheck={false}
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          placeholder={placeholder}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            onType?.(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !isImeComposing(event)) save();
           }}
           data-testid={testId}
           className="w-full"
         />
-        <Chip onClick={save} disabled={!canSave} data-testid={`${testId}-save`} className="shrink-0">
+        <Chip onClick={save} disabled={!canSave || saves.waits(control)} data-testid={`${testId}-save`} className="shrink-0">
           {t('secretSave')}
         </Chip>
       </div>

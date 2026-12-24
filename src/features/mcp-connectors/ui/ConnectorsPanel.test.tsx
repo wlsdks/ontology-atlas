@@ -594,9 +594,47 @@ describe('connectors panel explains what runs before enabling', () => {
     fireEvent.change(screen.getByTestId('connectors-item-variable-value'), {
       target: { value: '2022-06-28' },
     });
+    expect(vault.writes, 'half a value would be another server to an agent').toHaveLength(0);
+    fireEvent.click(screen.getByTestId('connectors-item-variable-value-save'));
     await waitFor(() =>
       expect(vault.files.get('.ontology-atlas/connectors.json') ?? '').toContain('2022-06-28'),
     );
+  });
+
+  it('keeps the other saves of a server waiting while one is written, and then makes each', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'REGION', value: 'eu' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    const fields = { 'connectors-item-name': 'notes', 'connectors-item-line': '/usr/local/bin/npx', 'connectors-item-variable-value': 'us' };
+    for (const [field, value] of Object.entries(fields)) fireEvent.change(await screen.findByTestId(field), { target: { value } });
+    const save = (field: string) => screen.getByTestId(`${field}-save`);
+    const others = () => [save('connectors-item-name'), save('connectors-item-variable-value'), screen.getByTestId('connectors-item-variable-keychain')];
+
+    const letGo = vault.hold();
+    fireEvent.click(save('connectors-item-line'));
+    await waitFor(() => { for (const other of others()) expect(other).toBeDisabled(); });
+    fireEvent.keyDown(screen.getByTestId('connectors-item-name'), { key: 'Enter' });
+    await act(async () => letGo());
+    await waitFor(() => expect(save('connectors-item-name')).toBeEnabled());
+    expect(vault.writes).toHaveLength(1);
+
+    fireEvent.click(save('connectors-item-name'));
+    await waitFor(() => expect(save('connectors-item-variable-value')).toBeEnabled());
+    fireEvent.click(save('connectors-item-variable-value'));
+    await waitFor(() => expect(vault.writes).toHaveLength(3));
+    expect(JSON.parse(vault.writes[2]!).connectors).toMatchObject([{ name: 'notes', command: '/usr/local/bin/npx', env: [{ name: 'REGION', value: 'us' }] }]);
+  });
+
+  it('loses no value that was typed and not saved when the keychain is ticked', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'OPENAPI_MCP_HEADERS' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    openDetail();
+    fireEvent.change(await screen.findByTestId('connectors-item-variable-value'), { target: { value: 'typed first' } });
+    fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
+    expect(await screen.findByTestId('connectors-item-secret-input')).toHaveValue('typed first');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('typed first');
   });
 
   it('gives no input for a credential name with the keychain off and states why', async () => {
