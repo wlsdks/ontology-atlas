@@ -164,6 +164,10 @@ macro_rules! quantity {
             pub fn of(value: u64) -> Self {
                 Self(value.min(EXACT))
             }
+
+            pub const fn get(self) -> u64 {
+                self.0
+            }
         }
 
         impl WireOutput for $name {}

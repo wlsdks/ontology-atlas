@@ -1,5 +1,6 @@
 //! What the page asks with and is told.
 
+use act_door::Record;
 use atlas_contract::{ByteSize, FailureClass, FailureCode, Moment, lists_codes, wire};
 
 /// How much a press clears.
@@ -41,7 +42,7 @@ pub(crate) enum WhyNotOffered {
     System,
     /// The repository is on a disk that cannot say how much a file holds alone.
     Volume,
-    /// The folder is not granted, not there or no repository.
+    /// The folder is not granted or not there.
     Unread,
 }
 
@@ -99,6 +100,19 @@ pub(crate) struct ClearedFolder {
     pub(super) free_bytes: Option<ByteSize>,
     /// Atlas quit before the whole folder was gone.
     pub(super) is_cut_short: bool,
+}
+
+impl ClearedFolder {
+    pub(crate) fn is_cut_short(&self) -> bool {
+        self.is_cut_short
+    }
+
+    pub(crate) fn recorded(&self) -> Record {
+        let free = self.free_bytes.map(ByteSize::get);
+        free.map_or_else(Record::default, |free| {
+            Record::default().number("free-bytes", free)
+        })
+    }
 }
 
 /// Why nothing, or one folder, was not cleared. A folder that stays never ends the press.

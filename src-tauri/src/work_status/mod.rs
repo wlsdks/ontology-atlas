@@ -14,7 +14,7 @@ mod activity;
 mod agent_processes;
 mod agent_sessions;
 pub(crate) mod asked_repository;
-mod build_output;
+pub(crate) mod build_output;
 pub(crate) mod cleanup;
 mod command_line;
 #[cfg(test)]

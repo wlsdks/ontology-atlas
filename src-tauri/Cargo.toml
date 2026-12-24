@@ -247,6 +247,8 @@ vault-index = { path = "crates/vault-index" }
 act-door = { path = "crates/act-door" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
+# Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
+build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
 # The one owner of which processes run, for everything that shows them (`src/work_status/`).
