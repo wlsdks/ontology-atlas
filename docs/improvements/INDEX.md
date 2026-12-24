@@ -177,12 +177,31 @@ What these files are and how to write one: [README.md](README.md).
 - [A screen says there is nothing only after it looked](reliability/unread-is-never-said-to-be-nothing.md): not measured; ten screens no longer call an unread answer empty (2026-12-19)
 - [Unsaved words stay, or Atlas asks before they go](reliability/unsaved-words-stay-or-atlas-asks.md): not measured; five ways to lose typed or finished text without a word are closed (2026-12-19)
 
+## Architecture
+
+- [A failed read says whether asking again can help](architecture/a-failure-says-whether-to-ask-again.md): not measured; the page no longer keeps its own list of failures that pass (2026-12-24)
+- [A folder taken off the list stays off](architecture/a-folder-off-the-list-stays-off.md): not measured; a removed folder is no longer allowed again at the next start (2026-12-24)
+- [A read that is late answers what it has and says what is missing](architecture/a-late-read-answers-what-it-has.md): with one commit that cannot be opened: from 30.0 s and no answer to 5.2 s and every other row (2026-12-24)
+- [A log says how many lines it could not show](architecture/a-log-says-what-it-cannot-show.md): 100 MB of log: 114 ms and 260 KiB in one pass; lines of a newer Atlas are counted, not dropped (2026-12-24)
+- [An older Atlas leaves the files of a newer one alone](architecture/a-newer-file-is-left-alone.md): not measured; 38 kinds of files had no answer for a newer version, and seven are left (2026-12-24)
+- [A program is stopped only while it is still the same program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): not measured; a program is no longer stopped by its number alone (2026-12-22)
+- [A rule about the structure is held by a check, and old offenders can only get fewer](architecture/a-rule-of-the-structure-has-a-check.md): not measured in time; rules held by a check went from 25 to 44 in one slice, and a later slice added eleven (2026-12-24)
+- [A message the page could misread does not compile](architecture/a-wrong-message-does-not-compile.md): 23 wrong shapes are refused by the compiler; nineteen of them compiled before (2026-12-24)
+- [An agent whose question no screen can show is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): not measured; a reload no longer leaves agents that wait until the app quits (2026-12-22)
+- [A question the page asks is described once, and one command starts it](architecture/an-operation-is-written-in-one-place.md): a new read went from 7 files and about 64 lines by hand to 5 files and about 46; the page types are generated (2026-12-24)
+- [No part of the app crate depends on itself through others](architecture/no-module-of-the-app-reaches-itself.md): 19 of 45 modules in one circle, now none; links between modules from 219 to 196 (2026-12-24)
+- [The page names a folder, and only its permission opens it](architecture/the-page-names-a-folder-and-not-a-file.md): not measured; a command can no longer forget to ask for permission (2026-12-24)
+- [The programs of this computer are listed once for every part of a screen](architecture/the-programs-of-a-computer-are-listed-once.md): one look at Monitor lists the programs once, not three times, and a refused list no longer reads as nobody at work (2026-12-24)
+- [What this computer spends is read once and kept when you change repository](architecture/what-the-computer-spends-is-read-once.md): not timed; two questions at once are both answered, and the CPU figure stays when the repository changes (2026-12-24)
+- [On Windows, a stop reaches everything that was started, and a save stays in its folder](architecture/windows-ends-and-writes-what-it-was-asked-to.md): not measured; on Windows a stop left helper programs running, and Monitor said nothing it could not see (2026-12-22)
+
 ## Ways of working
 
 - [A pull request merges on its own checks when nothing it touches has moved](ways-of-working/a-change-merges-on-its-own-checks.md): half of them merge within 0.4 minutes after CI; in the queue it was 17 (2026-12-11)
 - [Nobody watches a merge that reports its own end](ways-of-working/a-landing-is-not-watched.md): effect not measured yet; watching was about a fifth of what the lead agents cost (2026-12-22)
 - [A merge conflict arrives as one short page](ways-of-working/a-merge-conflict-arrives-as-one-page.md): 39 lines to read in the middle case, not 829 (2026-12-12)
 - [A merged lockfile is installed before its checks run](ways-of-working/a-merged-lockfile-installs-before-its-checks.md): two false failures in one day, each costing a rerun; none since the install step (2026-12-21)
+- [A plan is read against the code again before its large steps](ways-of-working/a-plan-is-read-against-the-code.md): one review found a circle of 19 modules and 288 of 291 old commands that no step had named (2026-12-24)
 - [A designer, a planner and a content designer draw a screen before it is built](ways-of-working/design-trio-draws-before-the-build.md): replaced on 2026-12-22 by one led maker: preferred 14 to 8 at the same money, and both screens the trio approved were refused in the app (2026-12-20)
 - [A new version of a JavaScript package waited seven days before we took it](ways-of-working/javascript-packages-wait-seven-days.md): not measured; in use for a month, dropped because an official release is to be used at once (2026-11-19, no longer in use)
 - [Main keeps merging while a release is being made](ways-of-working/main-keeps-merging-during-a-release.md): main had stood still about 57 minutes a release (v2.17.6 to v2.17.10); now it does not, not yet measured on a release (2026-12-20)
@@ -192,4 +211,5 @@ What these files are and how to write one: [README.md](README.md).
 - [Research opens only pages an agent may read, and keeps the terms of each](ways-of-working/research-opens-only-what-it-may-read.md): 89 sites carry a verdict a hook enforces; ten trials with a planted trap, none failed (2026-12-19)
 - [A new version of a Rust library waited seven days before we took it](ways-of-working/rust-crates-wait-seven-days.md): not measured; tried for two days, dropped because an official release is to be used at once (2026-12-21, no longer in use)
 - [The app is measured while nobody sees it](ways-of-working/the-app-is-measured-out-of-sight.md): a measuring run no longer takes the screen, with the same 120 frames a second (2026-12-18)
+- [The new structure was tried against the old one, and lost](ways-of-working/the-plan-was-tried-and-lost.md): more lines by hand in all three changes (a new failure: 68 added against 42); 4 of 5 planted mistakes caught against 2 (2026-12-24)
 - [Two sessions learn early that they change the same file](ways-of-working/two-sessions-learn-that-they-share-a-file.md): not measured after; 12 of 63 changed files were shared on one day (2026-12-12)
