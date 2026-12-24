@@ -26,9 +26,10 @@ import {
   conceptDegrees,
   containmentParents,
   predictMapLayoutTarget,
+  requestOntologyMapFrame,
   type FlatDialState,
 } from "@/widgets/ontology-map";
-import { lazy, useCallback, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-label-font";
@@ -161,6 +162,18 @@ export function TopologyMapRenderer({
     pathLensEdgeIds, pathExpandedParents, allExpandedParentIds, realmCaption, clusterBarLabels, dialLabels,
   } = topologySceneControls;
   const { setFullDetailSlug, handleContextMenuNode, panelHoverNodeIdRef } = topologyCanvasFocus;
+  /** The far end of a line pressed from the chosen concept: the map keeps that concept and lights this end. */
+  const relationEndRead = selectedEdge?.openedFromId === undefined ? null
+    : selectedEdge.sourceId === selectedEdge.openedFromId ? selectedEdge.targetId : selectedEdge.sourceId;
+  useEffect(() => {
+    if (relationEndRead === null) return undefined;
+    const pointAt = (id: string | null) => {
+      panelHoverNodeIdRef.current = id;
+      requestOntologyMapFrame();
+    };
+    pointAt(relationEndRead);
+    return () => pointAt(null);
+  }, [panelHoverNodeIdRef, relationEndRead]);
   const { constellationFitToken, routedConstellation, spotlightExpandedParents } = topologyExplorationLenses;
   const { renderedIndexState } = topologyIndexPresentation;
   const { openCreateNode } = topologyCreateIntent;
@@ -318,7 +331,7 @@ export function TopologyMapRenderer({
               setSelectedEdge(selectedOntologyNode ? { ...edge, openedFromId: selectedOntologyNode.id } : edge);
             }}
             onHoverEdge={handleHoverEdge}
-            selectedEdge={selectedEdge ? { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId, relationType: selectedEdge.relationType } : null}
+            selectedEdge={selectedEdge && relationEndRead === null ? { sourceId: selectedEdge.sourceId, targetId: selectedEdge.targetId, relationType: selectedEdge.relationType } : null}
             previewEdge={mapRelationPreview}
             onSelect={select}
             onOpen={handleExpandRequest}

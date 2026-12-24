@@ -294,6 +294,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     dustySlugs,
     selectedProject,
     selectedOntologyNodeId: selectedOntologyNode?.id ?? null,
+    relationOpenedFromId: topologyAuthoring.selectedEdge?.openedFromId ?? null,
     selectedSlug,
     deeplinkSourceReady,
     projectsLoaded: projectsQuery.loaded,
