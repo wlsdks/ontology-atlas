@@ -79,6 +79,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The structure rules read the source fewer times](checks/structure-rules-read-the-source-less.md): the two tests that read all the Rust source take 8.5 s of processor time instead of 17 (2026-12-24)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
+- [The programs our tests start are compiled together, once](checks/test-programs-are-compiled-together.md): compiling them for a Rust change: 245 s of processor time instead of about 580, partly calculated, on one Mac (2026-12-25)
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
 - [Tests that need no screen run without an imitation of a browser](checks/tests-without-a-screen-skip-the-browser-imitation.md): 1,017 test files went from 108.4 s to 33.9 s (2026-12-11)
 - [The app's Rust library is built only in the form the desktop uses](checks/the-app-library-is-built-in-one-form.md): each build after an edit writes 1.2 GB in place of 4.4 (2026-12-19)
