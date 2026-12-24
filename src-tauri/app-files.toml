@@ -628,6 +628,16 @@ newer_case = "a_newer_acp_work_line_is_kept_as_it_is"
 
 [[file]]
 place = "cache"
+path = "workaround-weeks/1/<folder key>.json"
+owner = "ontology_atlas::workarounds::count::kept_weeks"
+written_by = ["write"]
+kind = "derived"
+format = 1
+cap = "12 commits a folder"
+newer_case = "a_newer_workaround_weeks_file_is_kept_as_it_is"
+
+[[file]]
+place = "cache"
 path = "vault-index/<index format>/<vault key>/search.sqlite"
 owner = "vault_index::lifecycle"
 written_by = [

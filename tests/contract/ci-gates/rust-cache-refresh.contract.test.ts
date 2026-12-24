@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 
 /**
- * Only main saves a Rust cache (`Swatinem/rust-cache`), so a job that a push to main can skip, by its
+ * Only main saves a Rust cache (`Swatinem/rust-cache`), so a job that main's own run can skip, by its
  * plan or a reused verdict, must still refresh its exact key there, or pull requests build from an
  * ever older partial match. On 2026-12-12 the test and lint jobs' newest entries were a day and two
  * lockfile changes old. Read as text: the repository has no YAML parser (`workflow-budgets`).
@@ -90,7 +90,7 @@ function keyInputs(step: Step): string {
   return [...step.with].filter(([name]) => name !== "save-if" && name !== "lookup-only").sort().map(([name, value]) => `${name}=${value}`).join("\n");
 }
 
-/** The lookup step that lets this cache step run on a push that skips the job's own work, if any. */
+/** The lookup step that lets this cache step run on a run of main that skips the job's own work, if any. */
 function refreshPath(job: Job, cache: Step): string | null {
   const index = job.steps.indexOf(cache);
   const lookup = job.steps.slice(0, index).find((step) => step.uses.startsWith(RUST_CACHE) && isLookup(step));
@@ -103,8 +103,8 @@ function refreshPath(job: Job, cache: Step): string | null {
   }
   const builds = job.steps.slice(index + 1).filter((step) => step.run && step.if.includes(missed));
   if (builds.length === 0) return `${job.workflow}:${job.key}: nothing builds when the lookup misses`;
-  if (/needs\.[\w-]+\.outputs/.test(job.if) && !job.if.endsWith("|| github.event_name == 'push' }}")) {
-    return `${job.workflow}:${job.key}: the plan can skip the job on a push, and with it the lookup`;
+  if (/needs\.[\w-]+\.outputs/.test(job.if) && !job.if.endsWith("|| github.event_name == 'repository_dispatch' }}")) {
+    return `${job.workflow}:${job.key}: the plan can skip the job on main, and with it the lookup`;
   }
   return null;
 }
@@ -131,15 +131,15 @@ describe("main's Rust caches", () => {
     }
   });
 
-  it("refreshes every Rust cache a push to main can skip, in the job or in one that always runs", () => {
+  it("refreshes every Rust cache a run of main can skip, in the job or in one that always runs", () => {
     for (const { job, step } of cacheSteps) {
       const skippable = /needs\.[\w-]+\.outputs/.test(job.if) || step.if !== "";
       if (!skippable) continue;
       const own = refreshPath(job, step);
       if (own === null) continue;
-      // A scheduled run on main starts every job of its workflow, whatever the pushes between planned.
+      // A scheduled run on main starts every job of its workflow, whatever the hourly runs between planned.
       if (/^ {2}schedule:\n {4}- cron: /m.test(workflows.find(({ name }) => name === job.workflow)!.source)) continue;
-      // A shared key may be refreshed by another job of the workflow that every push starts.
+      // A shared key may be refreshed by another job of the workflow that every hourly run starts.
       const shared = step.with.get("shared-key");
       const sibling = cacheSteps.find(
         (other) =>
@@ -155,14 +155,14 @@ describe("main's Rust caches", () => {
     }
   });
 
-  it("never cancels a push to main that has begun, so the next merge cannot cancel a save", () => {
+  it("never cancels a run of main that has begun, so the next one cannot cancel a save", () => {
     for (const name of new Set(cacheSteps.map(({ job }) => job.workflow))) {
       const source = workflows.find((workflow) => workflow.name === name)!.source;
-      if (!/^ {2}push:/m.test(source)) continue;
-      // One group for every push drops only a waiting run, which saved nothing yet.
-      if (source.includes("\n  cancel-in-progress: ${{ github.event_name != 'push' }}\n")) continue;
+      if (!/^ {2}repository_dispatch:/m.test(source)) continue;
+      // One group for every such run drops only a waiting run, which saved nothing yet.
+      if (source.includes("\n  cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}\n")) continue;
       const group = /^ {2}group: (.*)$/m.exec(source)?.[1] ?? "";
-      expect(group, `${name}: pushes share a group`).toContain("github.event_name == 'push' && format('push-{0}', github.run_id)");
+      expect(group, `${name}: runs of main share a group`).toContain("github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id)");
     }
   });
 });

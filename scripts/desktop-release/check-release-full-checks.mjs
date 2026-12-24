@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * The full-set gate of a release: the newest finished `Checks` run on the release commit, or a manual
- * one on its exact Git tree, that ran every lane must have concluded `success`. A push to `main` plans
- * what changed since the last commit whose own run was green, or reuses a pull request's verdict, so it
- * never counts.
+ * one on its exact Git tree, that ran every lane must have concluded `success`. Main's own hourly
+ * run plans what changed since the last commit whose own run was green, or reuses a pull request's
+ * verdict, so it never counts.
  *
  * A run counts when it ran the full set: a manual run whose title says so, or a scheduled run from
  * before schedules were retired (decision 9e98e3bf); `checks.yml`'s `run-name` titles a dispatch
@@ -49,7 +49,7 @@ export function judgeFullChecksRuns({ runs }) {
       ok: false,
       state: "absent",
       run: null,
-      message: "no finished full-set Checks run exists on this commit; push runs test only what their change affects.",
+      message: "no finished full-set Checks run exists on this commit; main's own runs test only what changed.",
     };
   }
   const where = finished.url ? ` (${finished.url})` : "";

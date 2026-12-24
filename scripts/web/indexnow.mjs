@@ -10,7 +10,7 @@
  *   node scripts/web/indexnow.mjs submit --urls='<JSON array>' --base=https://ontologyatlas.com
  *     After deploy: posts them to api.indexnow.org.
  *
- * Only changed pages are sent, because the site deploys on every merge and IndexNow is for change.
+ * Only changed pages are sent, because the site deploys after most merges and IndexNow is for change.
  * The key is public by design: an engine fetches `/<key>.txt` to prove the host is ours.
  */
 import { createHash } from 'node:crypto';

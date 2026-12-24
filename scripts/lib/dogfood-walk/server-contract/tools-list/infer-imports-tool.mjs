@@ -38,7 +38,7 @@ export function inferImportsToolSchemaFailure(tools) {
     inferMaxFilesSchema?.type !== 'integer' ||
     inferMaxFilesSchema.minimum !== 1 ||
     inferMaxFilesSchema.maximum !== 50000 ||
-    !/default 5000/i.test(inferMaxFilesSchema.description || '') ||
+    !/default 50000/i.test(inferMaxFilesSchema.description || '') ||
     !/avoid pathological monorepos/i.test(inferMaxFilesSchema.description || '')
   ) {
     return 'infer_imports maxFiles hard-stop guidance drift';
@@ -127,10 +127,7 @@ export function inferImportsToolSchemaFailure(tools) {
   if (
     importCoverageSchema?.type !== 'object' ||
     !sameArray(importCoverageSchema.properties?.contract?.enum, ['importScanCoverage:v1']) ||
-    !sameArray(
-      importCoverageSchema.properties?.detectedUnsupportedLanguages?.items?.enum,
-      ['c'],
-    ) ||
+    importCoverageSchema.properties?.detectedUnsupportedLanguages?.items?.type !== 'string' ||
     importCoverageSchema.properties?.allDetectedLanguagesSupported?.type !== 'boolean' ||
     Object.hasOwn(importCoverageSchema.properties ?? {}, 'completeForDetectedLanguages') ||
     !sameArray(importCoverageSchema.properties?.zeroEdgesMeaning?.enum, [

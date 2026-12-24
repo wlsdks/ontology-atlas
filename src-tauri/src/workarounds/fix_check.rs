@@ -18,7 +18,6 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
-use workaround_count::classify::classify_file;
 use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
@@ -45,7 +44,7 @@ impl FixVerdicts {
     }
 }
 
-/// Reads a file's workarounds; the app's is `classify_file`, a test's its own.
+/// Reads a file's workarounds; the app's is `in_written_code`, a test's its own.
 type Classify<'a> = &'a dyn Fn(&str, &str) -> Vec<WorkaroundFinding>;
 
 pub(crate) fn prepare(app: &AppHandle, fix_id: &str) -> Result<CheckPrepared, String> {
@@ -64,7 +63,7 @@ pub(crate) fn judge(
         &fixes_root(app)?,
         fix_id,
         check_line,
-        &classify_file,
+        &super::count::in_written_code,
     )?;
     app.state::<FixVerdicts>().keep(fix_id, &verdict);
     Ok(verdict)

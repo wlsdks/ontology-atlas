@@ -209,7 +209,21 @@ fn the_risks_come_in_the_plans_order_and_leave_each_neighbour_out() {
     ] {
         assert!(!about_any.contains(&neighbour), "{neighbour}");
     }
-    assert_eq!(today.risks[6].reasons.len(), 4);
+    // Two seats say they decide the refund limit, so neither alone holds it.
+    let held: Vec<&str> = today.risks[6]
+        .about
+        .iter()
+        .map(|about| about.slug.trim_start_matches("organization/"))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            "roles/finance-lead",
+            "decisions/budget",
+            "decisions/vendor",
+            "systems/ledger"
+        ]
+    );
     assert_eq!(today.risks[7].linked_from, 4);
     for risk in &today.risks {
         for ask in &risk.ask {

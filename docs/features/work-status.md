@@ -238,7 +238,7 @@ one second after; a new wait then shows as a button on the list's first line.
 While the list is scrolled, new steps wait behind **2 new steps**. An opened row
 holds the newest steps, the files read and not committed, each list opening to
 the last 15 minutes, its commits, its subagents and background jobs, and the map
-concepts that cite its files.
+concepts that cite its files by path.
 
 **With no session on the page** the list and the field give way to what the last
 agents left behind; a finished session still listed counts as one. **No agent is
@@ -313,10 +313,15 @@ rest. A program's child that listens on the same port has no row of its own.
 Programs outside sessions that run a script of one name in one folder for one holder,
 started within a minute, share a row that counts them (**2 programs**) and gives the older time.
 
-Then the programs of each session, and last the largest outside sessions by name,
+Then the programs of each session. **Agents in other folders** follow, one row for
+each agent and folder: the folder's name, its cores and memory with everything it
+runs, Claude Code or Codex, and the kinds of program. They cannot be pressed or
+stopped, and the largest come first. Last come the largest programs outside sessions by name,
 with what no name covers as **macOS and everything else**. That row comes first of them
-once it holds more cores or more memory than all the named ones together. A program under an
-agent this page does not list has no name there. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
+once it holds more cores or more memory than all the named ones together. At most 20 rows; what
+is past them, and an agent this page does not list whose folder lies in a worktree Git
+lists, counts in that last row. An agent whose worktree was removed under it has a row. Why: the decisions on [where and whose](../records/decisions/2026-12-22-port-rows-say-where-and-whose-05d8f261-26c0-49ca-923d-1d5a82cedc63.md)
+on [agents in other folders](../records/decisions/2026-12-25-monitor-names-agents-of-other-folders-c7fa3bb3-9136-44a6-b195-3661d60adb1d.md)
 and on [the script's name](../records/decisions/2026-12-22-monitor-names-a-servers-script-f3b4bb8a-7185-4d25-bdf8-9e7413c0339d.md).
 
 **Stop server** stands on a port only when a session's agent started the server
@@ -568,8 +573,8 @@ Work status draws no Moru.
 
 ## Not yet
 
-Ending an agent, stopping a program outside sessions, agents of other
-repositories, a file's diff, leftover processes, hooks and disk, pre-push and CI
+Ending an agent, stopping a program outside sessions, the sessions of agents in
+other folders, a file's diff, leftover processes, hooks and disk, pre-push and CI
 are not here. A waiting Codex session has no list to read. A process's command
 line is not read, so Node.js is not told into Vitest or Vite, and a server its
 session detached stands outside sessions. Nothing is read while Monitor is

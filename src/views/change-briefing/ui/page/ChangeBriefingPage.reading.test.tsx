@@ -81,7 +81,7 @@ describe('Changes page reading modes', () => {
     press(citation());
     press(within(await screen.findByTestId('briefing-original')).getByRole('button', { name: 'Show code changes for the whole period' }));
     expect(screen.getByTestId('briefing-source-browser')).toHaveAttribute('aria-checked', 'true');
-    press(await screen.findByTestId('briefing-group-capabilities/checkout'));
+    press(await screen.findByTestId('briefing-group-elements/checkout-service'));
     press(screen.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts' }));
     await waitFor(() => expect(screen.getByTestId('briefing-patch')).toHaveTextContent('+limit = 20'));
   });

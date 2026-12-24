@@ -27,6 +27,7 @@ export type HarnessImproveReason = 'notFound' | 'denied' | 'notRegular' | 'unrea
 
 export const HARNESS_IMPROVE_WRITE_ERRORS = [
   'changedSince',
+  'noMemoryFolder',
   'writeFailed',
   'undoChanged',
   'noteEdited',

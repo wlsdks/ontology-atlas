@@ -8,7 +8,7 @@ use super::location::default_vault_parent_dir;
 use super::{last_place, undo_store};
 
 pub(crate) use super::grants::grant_launch_vault_root;
-pub(crate) use super::index::ImproveHistory;
+pub(crate) use super::index::KeptOfFolders;
 pub(crate) use super::vectors::stop_all_on_exit;
 
 /// Reads the person's grants from `app_data` and grants the app's own folder of vaults. Every launch

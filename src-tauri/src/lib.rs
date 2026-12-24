@@ -291,8 +291,9 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(app_shell::own_pages::plugin())
         .manage(VaultWatcherState::telling(open_vault::folder_changed))
-        .manage(vault::launch::ImproveHistory {
-            forget: harness_improve::runtime::forget,
+        .manage(vault::launch::KeptOfFolders {
+            forget_improve_history: harness_improve::runtime::forget,
+            forget_workaround_weeks: workarounds::count::forget,
         })
         .manage(app_shell::deep_link::WaitingInstallLink::default())
         .manage(app_shell::quit::QuitQuestion::default())
@@ -1087,7 +1088,8 @@ mod startup_tests {
         let code = shipped_code();
         let hooks = [
             "VaultWatcherState::telling(open_vault::folder_changed))",
-            "vault::launch::ImproveHistory{forget:harness_improve::runtime::forget,})",
+            "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
+             forget_workaround_weeks:workarounds::count::forget,})",
             "workarounds::fix_worktree::FixConversations{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",

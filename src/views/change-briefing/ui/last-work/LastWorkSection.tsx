@@ -5,14 +5,14 @@ import { useOntologyInsight } from '@/features/vault-ontology';
 import type { FinishedWork } from '@/shared/contract/git';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { titleWithoutHead } from '../../model/change-digest';
-import { pressed, readingOf, type WorkFiles, type WorkReading } from '../../model/last-work';
+import { listedFiles, pressed, readingOf, type WorkFiles, type WorkReading } from '../../model/last-work';
 import type { LastWorkState } from '../../model/use-last-work';
 import { LastWorkFiles } from './LastWorkFiles';
 import { LastWorkPane } from './LastWorkPane';
 
 const LINE = 'text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]';
 
-/** The last work that changed code: which of its files a concept on the map cites, which none does, and the changed lines in place. */
+/** The last work that changed code: which of its files concepts on the map cite, which none does, and the changed lines in place. */
 export function LastWorkSection({ last, saysCodeUnreached, asked, onReview }: {
   last: LastWorkState;
   /** The page already says that the code folder cannot be read. */
@@ -55,12 +55,13 @@ function FoundWork({ work, files, asked, onReview }: { work: FinishedWork; files
   const when = useMoment();
   const { insight } = useOntologyInsight();
   const nodes = useMemo(() => new Map((insight?.nodes ?? []).map((node) => [node.id, node])), [insight]);
+  const nameOf = (id: string) => nodes.get(id)?.display ?? nodes.get(id)?.title ?? id;
   const [kept, setKept] = useArrivalMemory<WorkReading | null>(`${useVaultSessionIdentityScope()}:last-work`, null);
   const reading = readingOf(kept, work.tip, files);
-  const chosen = [...files.cited, ...files.uncited].find((file) => file.path === reading.chosen) ?? null;
+  const chosen = listedFiles(files).find((file) => file.path === reading.chosen) ?? null;
   const cited = files.cited.length;
   const uncited = files.uncited.length;
-  const listed = cited + uncited;
+  const listed = listedFiles(files).length;
   const total = listed + work.filesLeftOut;
   return <section aria-labelledby={headingId} data-testid="last-work" className="space-y-5">
     <header>
@@ -71,15 +72,15 @@ function FoundWork({ work, files, asked, onReview }: { work: FinishedWork; files
         {titleWithoutHead(work.subject, work.message)}
       </h2>
       <p data-testid="last-work-sentence" className="mt-1.5 text-body-lg text-[color:var(--color-text-primary)] [word-break:keep-all]">
-        {work.filesLeftOut > 0 ? t('mostChanged', { total, listed, cited, uncited })
+        {work.filesLeftOut > 0 || files.notLookedAt.length > 0 ? t('mostChanged', { total, listed, cited, uncited })
           : cited === 0 ? t('noneCited', { total }) : uncited === 0 ? t('allCited', { total }) : t('someCited', { total, cited, uncited })}
         {work.passedOver > 0 ? <span data-testid="last-work-passed-over" className="text-[color:var(--color-text-tertiary)]"> {t('passedOver', { count: work.passedOver })}</span> : null}
       </p>
     </header>
     <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
-      <LastWorkFiles work={work} files={files} reading={reading} nameOf={(id) => nodes.get(id)?.display ?? nodes.get(id)?.title ?? id}
+      <LastWorkFiles work={work} files={files} reading={reading} nameOf={nameOf}
         onPress={(path) => setKept(pressed(reading, path))} onShowAll={() => setKept({ ...reading, showsAllUncited: true })} />
-      {chosen ? <LastWorkPane file={chosen} nodes={nodes} asked={asked} onReview={onReview} /> : null}
+      {chosen ? <LastWorkPane file={chosen} nameOf={nameOf} notLookedAt={files.notLookedAt.includes(chosen)} nodes={nodes} asked={asked} onReview={onReview} /> : null}
     </div>
   </section>;
 }
