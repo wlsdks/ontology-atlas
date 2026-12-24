@@ -247,7 +247,7 @@ read alone would leave two copies of its rule.
 | Owns | `src-tauri/src/llm_audit.rs` and its folder; the shared fixture |
 | Needs | S28d: today's page would show each request twice |
 | Keeps | `v` 1; older lines read as before |
-| Fails today | of two requests in flight one meets `audit-log-busy`; a cut last line swallows the next record |
+| Fails today | of two requests in flight one meets `audit-log-busy` |
 | Record | the file is one people keep in Git |
 | Rollback | revert; an older reader skips the new line and shows the request as "unknown" |
 | Deletes | `finalize`, the rewrite in place |
@@ -816,6 +816,8 @@ pass the door (S10).
   no screen says the number yet.
 - 2026-12-24: S28d, as built, is in the same Revisions. T22 of `llm-audit.jsonl` counts the lines of a
   newer format, and the Models screen says the number, and that of the damaged ones.
+  The writer adds to the reserved line instead of writing it again, and a cut last line no longer
+  swallows the next record, so S28e has only the closing line of its own.
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a

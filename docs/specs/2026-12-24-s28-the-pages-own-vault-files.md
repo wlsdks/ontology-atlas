@@ -421,7 +421,7 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     took the last five lines and could show fewer. A run's end is matched to its start by the id.
   - Damaged lines are told on the screen beside the newer ones. This list is how a person checks what left
     the computer, and a line nobody can read may be a request. A log with only such lines says
-    "0 transfers" and not "nothing sent yet".
+    how many they are and gives no count of transfers: neither "0" nor "nothing sent yet" is known.
   - A last line without its newline that does not read is damaged too, once a second read finds it still
     cut: the app writes a request's line whole before it sends, so a line that stays cut is most likely a
     request whose end was being written.
@@ -429,11 +429,17 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     outcome in the list, and is told that a line is missing from it.
   - A name over 4 KiB, the most the app sends, makes its line damaged, which bounds the answer. No
     question, note or tool name crosses.
-  - `finalize` cuts the last line and appends it again, with the same bytes up to the closing brace. A read
-    across that is told: it meets an early end (`changed`) or a last line that does not read, and reads
-    again. One thing it cannot tell, until S28e: a read that opens the file between the cut and the append
-    finds a whole log without that request.
-  - A run's end whose start is in no line above adds a row and is not in the count, as before.
+  - The writer changed with it, ahead of S28e. `finalize` cut the whole reserved line and appended the
+    longer one, so a read, a crash or a full disk between the two left a log without the request, and a
+    folder's first request read as "nothing sent yet". It now takes off the closing brace alone and appends
+    from the comma: whoever reads in between meets a line without its end, reads again, and otherwise counts
+    it as damaged. A finished line has the same bytes as before. An outcome that does not only add to the
+    reserved line cuts nothing and fails. A request reserved after a line left cut starts a line of its own.
+    The closing line of its own stays in S28e.
+  - A run's end whose start is in no line above is counted as a request, so the count is never below the rows.
+  - An amount that is missing or is no whole number makes its line damaged; the page used to say 0. Every
+    build since the first (`050a5f5d03`) wrote both amounts of `scope` on every line, and since the first
+    embedding run (`c5b2d4dca6`) all of a run's amounts on its two.
   - Failures: `sent-log-changed`, `sent-log-unreadable`, and those of the vault. The three sentences of the
     page are as they were.
   - The path constant is in `src/shared/lib/llm-connection/sent-log.ts`, as the chat names the file too.
