@@ -262,6 +262,10 @@ export type MapCheckCounts = { concepts: Count, compared: Count, notDated: Count
  */
 foundConcepts: Count | null,
 /**
+ * Those whose code changed, which Review counts; none when `tooMany` or not written.
+ */
+changedConcepts: Count | null,
+/**
  * Distinct concepts with a new one.
  */
 newConcepts: Count, tooMany: boolean,

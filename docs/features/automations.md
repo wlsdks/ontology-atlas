@@ -234,7 +234,7 @@ folder; a connected folder that cannot be read counts as not compared, never as 
 Its row reads the outcome in one word with the time, and a full-width strip always open under the row
 says the whole result, so a state changes the words and never the row's height or place: not run yet,
 waiting for a busy computer, checking, how many concepts were compared with what is new and what this
-check found in all, then one sentence for each thing left out (concepts that could not be compared,
+check found in all, how many of those Review's count leaves out because their code did not change, then one sentence for each thing left out (concepts that could not be compared,
 folders that were not read, a folder with no code, more than 5,000 findings, another branch). A
 run that was stopped, ran over five minutes, could compare no concept (with the next step under it: Link a code file, a draft in the map's
 conversation, when no concept names one, else Open Git, since only committed documents and code are

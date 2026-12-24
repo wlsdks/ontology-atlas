@@ -2,6 +2,7 @@
   "title": "作業状況",
   "tool": {
     "acp": "Atlas内のエージェント",
+    "hosted": "Atlas内の{agent}",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "エージェント"
@@ -441,7 +442,7 @@
     "elsewhere": "{branch} {count}件",
     "servers": "起動したままの開発サーバー",
     "inResources": "リソースで見る",
-    "nothing": "未コミットのファイルも、起動したままの開発サーバーもありません。",
+    "nothing": "未コミットのファイルも、起動したままのNode.js・Python・Javaサーバーもありません。",
     "noFiles": "未コミットのファイルはありません。"
   }
 }

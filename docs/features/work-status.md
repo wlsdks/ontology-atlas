@@ -146,7 +146,7 @@ stalls or panics holds no place against the worktree reads that follow:
 - A worktree that an Atlas agent session (ACP) works in sits under
   **Agent in Atlas**; so does the main checkout while such a session
   works there. Each session is its own agent, so two conversations in one
-  worktree show as two (`acpPids` on the worktree's row). One that just ended is
+  worktree show as two (`acpAgents` on the worktree's row, which names each one's program). One that just ended is
   never taken for an agent outside Atlas, though the shared listing still names it.
 
 ## Waiting for you
@@ -246,8 +246,8 @@ working in this folder now** stands over the command that starts one there
 (`cd ~/dev/shop && claude`, else `codex`), with **Copy command**, and the last commit
 of the main checkout. Then two lists: the main checkout's uncommitted files, each
 changed, deleted or new, with the other worktrees' counts in a line under them; and
-the servers a program with a script or a folder of its own still holds open, never
-macOS or an app. Eight rows each, and the rest is a count. **See in Git** stands only
+the servers a script, or a Node.js, Python or Java program with a folder of its own, still
+holds open, never macOS or an app. Eight rows each, and the rest is a count. **See in Git** stands only
 while the open folder lies in the main checkout, since that is what Git opens.
 Files, commit and servers come from the reads every tab shares; the one look of its
 own is which coding agents are installed. The headline claims only what is read: with

@@ -180,7 +180,7 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
     assert_eq!(read["baseBranch"], "main");
     assert_eq!(read["whole"], true);
     assert_eq!(read["worktrees"][0]["branch"], "main");
-    assert_eq!(read["worktrees"][0]["acpPids"], json!([]));
+    assert_eq!(read["worktrees"][0]["acpAgents"], json!([]));
 
     let root = crate::verbatim::canonicalize(folder.path()).expect("the folder's real path");
     reads
@@ -188,7 +188,10 @@ fn a_snapshot_names_the_worktree_and_an_agent_started_after_the_catalogue() {
         .state::<AcpSessions>()
         .insert("acp-1".into(), 4242, root, std::io::sink())
         .expect("registers");
-    assert_eq!(ask(folder.path())["worktrees"][0]["acpPids"], json!([4242]));
+    assert_eq!(
+        ask(folder.path())["worktrees"][0]["acpAgents"],
+        json!([{ "pid": 4242, "tool": "claudeCode" }])
+    );
 
     assert_eq!(ask(&folder.path().join("gone")), unread("unreadable"));
     let plain = tempfile::tempdir().expect("a folder");
@@ -233,9 +236,12 @@ fn an_atlas_conversation_that_just_ended_is_no_agent_outside_atlas() {
     let row = || {
         let board = reads.about(folder.path(), "work_status_read", &json!({}));
         let row = &board["worktrees"][0];
-        (row["acpPids"].clone(), row["agentProcesses"].clone())
+        (row["acpAgents"].clone(), row["agentProcesses"].clone())
     };
-    assert_eq!(row(), (json!([77]), json!([])));
+    assert_eq!(
+        row(),
+        (json!([{ "pid": 77, "tool": "claudeCode" }]), json!([]))
+    );
     sessions.end_stand_in("acp-1").expect("ends");
     assert_eq!(row(), (json!([]), json!([])));
     assert_eq!(computer.listings(), 1, "the second ask shared the table");

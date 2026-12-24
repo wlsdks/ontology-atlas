@@ -23,7 +23,7 @@ const boardOf = (root: string, pids: { acpPids?: number[]; agents?: number[] }, 
   agentProcessesRead: refused ? { kind: 'unknown', why: 'refused' } : { kind: 'known' },
   worktrees: [{
     id: 'a', path: root, branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null,
-    acpPids: pids.acpPids ?? [], agentProcesses: (pids.agents ?? []).map(pid => ({ pid, tool: 'claudeCode', startedAt: (NOW - 30 * MINUTE) / 1000, terminal: null })),
+    acpAgents: (pids.acpPids ?? []).map(pid => ({ pid, tool: 'claudeCode' })), agentProcesses: (pids.agents ?? []).map(pid => ({ pid, tool: 'claudeCode', startedAt: (NOW - 30 * MINUTE) / 1000, terminal: null })),
   }],
 }) as unknown as WorkStatusSnapshot;
 const open = (root: string, snapshot: WorkStatusSnapshot, heldSinceMs: number | null = null) =>

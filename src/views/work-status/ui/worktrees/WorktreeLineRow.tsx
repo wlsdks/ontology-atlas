@@ -10,6 +10,7 @@ import { sessionColour } from '../bar/session-colour';
 import { BranchName } from '../BranchName';
 import { SessionTile } from '../SessionTile';
 import { RunningChip } from '../sessions/StateWord';
+import { useCommitAge } from '../use-commit-age';
 import { justChanged } from './file-squares';
 import { FileSquares } from './FileSquares';
 
@@ -62,6 +63,7 @@ export interface WorktreeLineRowProps {
 export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect, nowMs }: WorktreeLineRowProps) {
   const t = useTranslations('workStatus');
   const ageOf = useAge(nowMs);
+  const commitAge = useCommitAge();
   const { worktree, left, sessions } = line;
   const marked = selected !== null && sessions.some(({ session }) => session.key === selected.key);
   const only = sessions.length === 1 ? sessions[0].session : null;
@@ -76,7 +78,7 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
   };
   const standing = [
     activity?.behind && baseBranch ? t('trees.behind', { count: activity.behind, base: baseBranch }) : null,
-    worktree.lastCommitAt === null ? null : t('trees.lastCommit', { age: t('age.ago', { age: ageOf(worktree.lastCommitAt * 1000) }) }),
+    worktree.lastCommitAt === null ? null : t('trees.lastCommit', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
   ].filter(Boolean).join(', ');
   const readAtMs = activity?.readAtMs;
 
