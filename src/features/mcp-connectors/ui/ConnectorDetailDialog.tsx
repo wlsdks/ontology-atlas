@@ -9,6 +9,7 @@ import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connecto
 
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
 import type { KeychainAnswer } from '../model/use-connector-secret-presence';
+import type { MovesToken } from '../model/variable-keychain';
 import { VariableFields } from './VariableFields';
 
 /** A blocking `Dialog` because it holds credential fields and only it owns focus trap, Escape and restoration (`.claude/rules/design.md`). */
@@ -17,6 +18,7 @@ export function ConnectorDetailDialog({
   on,
   keychain,
   onClose,
+  isShown,
   onUpsert,
   onRemove,
   testIdPrefix,
@@ -25,7 +27,8 @@ export function ConnectorDetailDialog({
   on: boolean;
   keychain: ReadonlyMap<string, KeychainAnswer>;
   onClose: () => void;
-  onUpsert: (connector: ConnectorRecord) => void;
+  isShown: MovesToken['isShown'];
+  onUpsert: MovesToken['onUpsert'];
   /** The whole record, not an id: what must be forgotten is written on it. */
   onRemove: (connector: ConnectorRecord) => void;
   testIdPrefix: string;
@@ -101,6 +104,7 @@ export function ConnectorDetailDialog({
           <VariableFields
             connector={connector}
             keychain={keychain}
+            isShown={isShown}
             onUpsert={onUpsert}
             testIdPrefix={testIdPrefix}
           />
