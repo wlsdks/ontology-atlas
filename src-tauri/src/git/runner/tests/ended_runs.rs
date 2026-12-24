@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::a_turn;
 
 #[test]
 fn a_run_reads_its_input_whole_and_sees_it_end() {
@@ -37,6 +38,7 @@ fn ends_in(hook: &str, records: bool) {
     let before = scratch.git(&["rev-parse", "HEAD"]);
 
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-m", "제목", "--", "one.md"],
         Duration::from_secs(3),

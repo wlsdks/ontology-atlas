@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -10,9 +11,11 @@ use vault_document::Document;
 
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::discard::take_up_unfinished;
-use super::held_text::{Left, OnlyAct};
+use super::held_text::Left;
 use super::repo::{require_repo_root, unfinished, vault_pathspec};
+use super::repository_commit::running::Doing;
 use super::runner::{filtered_files, refuse_filtered, run_git};
+use super::turn::in_turn;
 use crate::app_shell::trash::system_trash;
 use crate::coded_error::coded;
 use crate::vault::GrantedVault;
@@ -22,7 +25,6 @@ use withheld::{FileOnDisk, GuardedChange, Withheld, is_secret_name, read_without
 mod replacing;
 #[cfg(test)]
 mod tests;
-pub(super) mod version_text;
 pub(super) mod withheld;
 
 #[derive(Debug, Serialize)]
@@ -467,122 +469,131 @@ fn refuse_unfinished(repo_root: &Path) -> Result<(), String> {
 /// stopped in a merge, rebase, cherry-pick or revert or this one is in conflict, whose incoming
 /// side a restore would drop, and one a filter only the repository's own config names would have to
 /// write. Confirm-button only.
-#[tauri::command(async)]
-pub fn git_restore_file(
+#[tauri::command]
+pub async fn git_restore_file(
     vault_path: String,
     relative_path: String,
     source: String,
     over: RestoreOver,
 ) -> Result<GitRestoreResult, String> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
-        let repo_root = require_repo_root(&vault_dir)?;
-        let vault_spec = vault_pathspec(&repo_root, &vault_dir);
-        let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
-        let src = validate_restore_source(&source)?;
-        let only_act = OnlyAct::wait(&repo_root);
-        take_up_unfinished(&repo_root, &only_act);
-        refuse_unfinished(&repo_root)?;
-        // First, because the checks below would read the stored form as another document.
-        let name = std::slice::from_ref(&repo_rel);
-        refuse_filtered(&filtered_files(
-            &repo_root,
-            &[],
-            hardened_git::Filtered::Written(name),
-        )?)?;
-        let file = repo_root.join(&repo_rel);
-        let read_at = file_time(&file);
-        let seen = Left::read(&repo_root, &repo_rel);
+    in_turn(vault_path, Doing::File, move |turn, vault| {
+        restore_file(turn, vault, &relative_path, &source, over)
+    })
+    .await
+}
 
-        let FolderChanges {
-            rows, uncompared, ..
-        } = get_folder_changes(&repo_root, &repo_rel)?;
-        // No row, yet it may hold an edit no commit has.
-        refuse_filtered(&uncompared)?;
-        let row = rows.iter().find(|r| r.path == repo_rel);
-        // A squash merge, `cherry-pick -n` or stash pop stops on a conflict without a marker file.
-        if row.is_some_and(is_unmerged) {
-            return Err(coded("restore-during-operation", "conflict"));
-        }
-        if row.is_none() && read_at.is_some() && !status_watches(&repo_root, &repo_rel)? {
-            return Err(coded("restore-hidden-change", ""));
-        }
-        let previous_status = row.map(|r| classify_change(r).to_string());
-        if src == "HEAD"
-            && let Some(r) = row
-            && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
-        {
-            return Err(coded("restore-untracked", ""));
-        }
-        // The restore replaces the index and the file; the page shows only the file's text.
-        if row.is_some_and(staged_text_differs) {
-            return Err(coded("restore-staged-differs", ""));
-        }
+pub(super) fn restore_file(
+    turn: &Turn,
+    vault: &GrantedVault,
+    relative_path: &str,
+    source: &str,
+    over: RestoreOver,
+) -> Result<GitRestoreResult, String> {
+    let repo_root = require_repo_root(vault)?;
+    let vault_spec = vault_pathspec(&repo_root, vault);
+    let repo_rel = vault_document_path(relative_path, &vault_spec)?;
+    let src = validate_restore_source(source)?;
+    take_up_unfinished(turn, &repo_root);
+    refuse_unfinished(&repo_root)?;
+    // First, because the checks below would read the stored form as another document.
+    let name = std::slice::from_ref(&repo_rel);
+    refuse_filtered(&filtered_files(
+        &repo_root,
+        &[],
+        hardened_git::Filtered::Written(name),
+    )?)?;
+    let file = repo_root.join(&repo_rel);
+    let read_at = file_time(&file);
+    let seen = Left::read(&repo_root, &repo_rel);
 
-        // Git restores everything below a folder's name, past the checks made for one document.
-        let is_file =
-            is_file_at(&repo_root, &src, &repo_rel).is_ok_and(|found| found == Some(true));
-        let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
-        if !is_file || !show.success {
-            return Err(coded("restore-source-missing", ""));
-        }
-        match fs::read_to_string(&file) {
-            Ok(current) => {
-                if let Some(difference) =
-                    identity_difference(&read_identity(&current), &read_identity(&show.stdout))
-                {
-                    return Err(coded("restore-identity-mismatch", difference));
-                }
+    let FolderChanges {
+        rows, uncompared, ..
+    } = get_folder_changes(&repo_root, &repo_rel)?;
+    // No row, yet it may hold an edit no commit has.
+    refuse_filtered(&uncompared)?;
+    let row = rows.iter().find(|r| r.path == repo_rel);
+    // A squash merge, `cherry-pick -n` or stash pop stops on a conflict without a marker file.
+    if row.is_some_and(is_unmerged) {
+        return Err(coded("restore-during-operation", "conflict"));
+    }
+    if row.is_none() && read_at.is_some() && !status_watches(&repo_root, &repo_rel)? {
+        return Err(coded("restore-hidden-change", ""));
+    }
+    let previous_status = row.map(|r| classify_change(r).to_string());
+    if src == "HEAD"
+        && let Some(r) = row
+        && ((r.index == '?' && r.worktree == '?') || r.index == 'A')
+    {
+        return Err(coded("restore-untracked", ""));
+    }
+    // The restore replaces the index and the file; the page shows only the file's text.
+    if row.is_some_and(staged_text_differs) {
+        return Err(coded("restore-staged-differs", ""));
+    }
+
+    // Git restores everything below a folder's name, past the checks made for one document.
+    let is_file = is_file_at(&repo_root, &src, &repo_rel).is_ok_and(|found| found == Some(true));
+    let show = run_git(&repo_root, &["show", &format!("{src}:{repo_rel}")])?;
+    if !is_file || !show.success {
+        return Err(coded("restore-source-missing", ""));
+    }
+    match fs::read_to_string(&file) {
+        Ok(current) => {
+            if let Some(difference) =
+                identity_difference(&read_identity(&current), &read_identity(&show.stdout))
+            {
+                return Err(coded("restore-identity-mismatch", difference));
             }
-            // A deleted document has no identity to disagree with.
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
-            // Any other read failure means the identity guard did not run, so the write stops.
-            Err(err) => return Err(coded("restore-identity-check-failed", err)),
         }
+        // A deleted document has no identity to disagree with.
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        // Any other read failure means the identity guard did not run, so the write stops.
+        Err(err) => return Err(coded("restore-identity-check-failed", err)),
+    }
 
-        let as_shown = match over {
-            RestoreOver::ReadAt(shown) | RestoreOver::Unheld { read_at: shown, .. } => {
-                read_at == Some(shown)
-            }
-            RestoreOver::Deleted => read_at.is_none(),
-            RestoreOver::Unchanged => row.is_none(),
-        };
-        if !as_shown || file_time(&file) != read_at {
-            return Err(coded("restore-changed-since", ""));
+    let as_shown = match over {
+        RestoreOver::ReadAt(shown) | RestoreOver::Unheld { read_at: shown, .. } => {
+            read_at == Some(shown)
         }
+        RestoreOver::Deleted => read_at.is_none(),
+        RestoreOver::Unchanged => row.is_none(),
+    };
+    if !as_shown || file_time(&file) != read_at {
+        return Err(coded("restore-changed-since", ""));
+    }
 
-        let staged = match row.map(|row| row.index) {
-            None | Some(' ' | '?') => Staged::Nothing,
-            Some('A') => Staged::New,
-            Some(_) => Staged::Changed,
-        };
-        let guard = GuardedChange::uncommitted(&repo_root, &vault_dir, &vault_spec);
-        let replacing = Replacing {
-            repo_root: &repo_root,
-            path: &repo_rel,
-            source: &src,
-            seen,
-            staged,
-            over,
-            is_withheld: is_secret_name(&repo_rel)
-                || guard.map_or(true, |guard| guard.would_print(&repo_rel)),
-        };
-        let done = match replacing.run(&*system_trash())? {
-            Replaced::Done(done) => done,
-            Replaced::NoRoom(goes) => return Ok(GitRestoreResult::NoRoom { goes }),
-        };
-        // The document is written by now, so a status that cannot be read is no failure of the restore.
-        let uncommitted = get_folder_changes(&repo_root, &repo_rel)
-            .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
-        Ok(GitRestoreResult::Done {
-            restored: done.is_another,
-            uncommitted,
-            path: repo_rel,
-            source: src,
-            previous_status,
-            put_back: done.put_back,
-            trashed: done.is_trashed,
-            still_staged: done.is_still_staged,
-        })
+    let staged = match row.map(|row| row.index) {
+        None | Some(' ' | '?') => Staged::Nothing,
+        Some('A') => Staged::New,
+        Some(_) => Staged::Changed,
+    };
+    let guard = GuardedChange::uncommitted(&repo_root, vault, &vault_spec);
+    let replacing = Replacing {
+        turn,
+        repo_root: &repo_root,
+        path: &repo_rel,
+        source: &src,
+        seen,
+        staged,
+        over,
+        is_withheld: is_secret_name(&repo_rel)
+            || guard.map_or(true, |guard| guard.would_print(&repo_rel)),
+    };
+    let done = match replacing.run(&*system_trash())? {
+        Replaced::Done(done) => done,
+        Replaced::NoRoom(goes) => return Ok(GitRestoreResult::NoRoom { goes }),
+    };
+    // The document is written by now, so a status that cannot be read is no failure of the restore.
+    let uncommitted = get_folder_changes(&repo_root, &repo_rel)
+        .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
+    Ok(GitRestoreResult::Done {
+        restored: done.is_another,
+        uncommitted,
+        path: repo_rel,
+        source: src,
+        previous_status,
+        put_back: done.put_back,
+        trashed: done.is_trashed,
+        still_staged: done.is_still_staged,
     })
 }

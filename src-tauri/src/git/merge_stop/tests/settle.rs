@@ -437,7 +437,7 @@ mod on_unix {
     }
 
     fn held(planted: &Planted) -> usize {
-        let held = crate::git::held_text::git_held_texts(planted.vault());
+        let held = crate::git::test_support::presses::git_held_texts(planted.vault());
         held.unwrap().unwrap().len()
     }
 

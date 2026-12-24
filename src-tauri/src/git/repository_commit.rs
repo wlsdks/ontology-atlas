@@ -3,23 +3,19 @@
 //! It takes each file as it was shown or none, and says what else went in: a hook may edit or stage,
 //! and another program may write meanwhile. Nothing here sends a commit.
 
-#![expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take owned arguments"
-)]
-
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 
-use super::repo::{find_repo_root, unfinished};
+use super::repo::unfinished;
 use super::repository_files::{Listing, NoTick, joined, judge, look_at, side_by_side};
 use super::runner::{GitRun, StoppableRun, replaces_a_filter, run_git, run_git_until_stopped};
+use super::turn::in_turn_until_stopped;
 use crate::coded_error::coded;
-use crate::vault::GrantedVault;
 
 mod chosen;
 mod entries;
@@ -28,7 +24,7 @@ mod intended;
 mod made;
 pub(in crate::git) mod merge;
 mod refusal;
-mod running;
+pub(in crate::git) mod running;
 #[cfg(test)]
 mod tests;
 
@@ -122,36 +118,38 @@ pub enum GitCommitAnswer {
 
 /// Commits `files` as they were shown on `branch`, or says why it did not. `None` outside a
 /// repository. It lasts as long as the hooks do; [`git_commit_stop`] ends it.
-#[tauri::command(async)]
-pub fn git_commit_chosen(
+#[tauri::command]
+pub async fn git_commit_chosen(
     vault_path: String,
     subject: String,
     description: Option<String>,
     branch: Option<String>,
     files: Vec<FileChosen>,
 ) -> Result<Option<GitCommitAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
-        let Some(message) = Message::written(&subject, description.as_deref()) else {
-            return Ok(Some(GitCommitAnswer::NoSubject));
-        };
-        let Some(repo_root) = find_repo_root(&vault_dir)? else {
-            return Ok(None);
-        };
-        let commit = |press: &Press<'_>| press.commit(branch.as_deref(), &files);
-        Press::begin(&repo_root, message, commit).map(Some)
+    in_turn_until_stopped(vault_path, move |turn, running| {
+        let written = (subject.as_str(), description.as_deref());
+        commit_chosen(turn, running, written, branch.as_deref(), &files)
     })
+    .await
 }
 
-/// Ends the commit that runs in the repository around the open folder, hooks included, and says
-/// whether one ran. What it came to is the answer of [`git_commit_chosen`].
-#[tauri::command(async)]
-pub fn git_commit_stop(vault_path: String) -> Result<bool, String> {
-    crate::blocking::in_place(|| {
-        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
-        let repo_root = find_repo_root(&vault_dir)?;
-        Ok(repo_root.is_some_and(|repo_root| running::stop(&repo_root)))
-    })
+pub(super) fn commit_chosen(
+    turn: &Turn,
+    running: &Running,
+    (subject, description): (&str, Option<&str>),
+    branch: Option<&str>,
+    files: &[FileChosen],
+) -> Result<GitCommitAnswer, String> {
+    let Some(message) = Message::written(subject, description) else {
+        return Ok(GitCommitAnswer::NoSubject);
+    };
+    let press = Press {
+        turn,
+        repo_root: running.repo_root(),
+        message,
+        running,
+    };
+    press.commit(branch, files)
 }
 
 enum Message<'a> {
@@ -190,9 +188,10 @@ impl<'a> Message<'a> {
 }
 
 struct Press<'a> {
+    turn: &'a Turn,
     repo_root: &'a Path,
     message: Message<'a>,
-    running: Running,
+    running: &'a Running,
 }
 
 /// What the end of Git's run says of a commit.
@@ -232,26 +231,7 @@ trait Commit {
     fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String>;
 }
 
-impl<'a> Press<'a> {
-    /// `press`, unless another commit of Atlas runs in the repository.
-    fn begin(
-        repo_root: &'a Path,
-        message: Message<'a>,
-        press: impl FnOnce(&Self) -> Result<GitCommitAnswer, String>,
-    ) -> Result<GitCommitAnswer, String> {
-        let Some(running) = Running::start(repo_root) else {
-            return Ok(GitCommitAnswer::Locked {
-                file: index_lock(repo_root)?,
-                still_staged: Vec::new(),
-            });
-        };
-        press(&Self {
-            repo_root,
-            message,
-            running,
-        })
-    }
-
+impl Press<'_> {
     fn commit(
         &self,
         branch: Option<&str>,
@@ -306,7 +286,7 @@ impl<'a> Press<'a> {
         if self.running.is_stopped() {
             return Ok(stopped(Vec::new()));
         }
-        let ended = match commit.intended.add(self.repo_root) {
+        let ended = match commit.intended.add(self.turn, self.repo_root) {
             Ok(run) if run.success => {
                 let names = commit.chosen.given_to_git(self.repo_root);
                 with_names(self.repo_root, vec!["--only"], &names)
@@ -322,7 +302,9 @@ impl<'a> Press<'a> {
         // A name or an email that Git would make up from the computer's.
         let start = ["-c", "user.useConfigOnly=true", "commit", "--quiet"];
         let args = [&start[..], &self.message.args(), how].concat();
-        run_git_until_stopped(self.repo_root, &args, stdin, &|| self.running.is_stopped())
+        run_git_until_stopped(self.turn, self.repo_root, &args, stdin, &|| {
+            self.running.is_stopped()
+        })
     }
 
     /// The answer of a commit on `head` that Git `ended`.
@@ -442,12 +424,12 @@ impl Commit for ChosenCommit<'_> {
     }
 
     fn undo(&self) -> Vec<String> {
-        self.intended.undo(self.press.repo_root)
+        self.intended.undo(self.press.turn, self.press.repo_root)
     }
 
     fn made(&self, commit: &Since, is_stopped: bool) -> Result<GitCommitAnswer, String> {
         made::answer(
-            self.press.repo_root,
+            self.press,
             self.head,
             commit,
             self.chosen,
@@ -482,13 +464,6 @@ fn answer(refusal: Refusal, still_staged: Vec<String>) -> GitCommitAnswer {
 fn is_signed(repo_root: &Path) -> Result<bool, String> {
     let ask = ["config", "--type=bool", "--get", "commit.gpgSign"];
     Ok(run_git(repo_root, &ask)?.stdout.trim() == "true")
-}
-
-/// The lock that a Git which writes the index holds. A linked worktree has its own.
-fn index_lock(repo_root: &Path) -> Result<String, String> {
-    let git_dir = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
-    let lock = Path::new(git_dir.stdout.trim_end_matches(['\r', '\n'])).join("index.lock");
-    Ok(lock.to_string_lossy().into_owned())
 }
 
 /// `args` with `names` on standard input, whose bytes nothing changes on the way and whose number

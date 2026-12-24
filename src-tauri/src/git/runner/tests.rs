@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::repo::find_repo_root;
+use crate::git::test_support::presses::a_turn;
 use std::collections::HashMap;
 #[cfg(unix)]
 use std::time::Instant;
@@ -16,6 +17,7 @@ fn a_waited_command_drains_output_larger_than_a_pipe_buffer() {
     scratch.git(&["add", "big.md"]);
     scratch.git(&["commit", "-qm", "big"]);
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["show", "HEAD:big.md"],
         std::time::Duration::from_secs(20),
@@ -427,7 +429,8 @@ fn the_snapshot_commit_still_runs_a_rejecting_pre_commit_hook() {
 
     // As the snapshot starts it: a commit through `run_git` is one Atlas makes by itself.
     let minute = std::time::Duration::from_secs(60);
-    let run = run_git_with_deadline(&repo, &["commit", "-m", "snapshot"], minute).unwrap();
+    let run =
+        run_git_with_deadline(&a_turn(), &repo, &["commit", "-m", "snapshot"], minute).unwrap();
     assert!(
         marker.exists(),
         "the commit must run the user's pre-commit hook"
@@ -613,6 +616,7 @@ fn a_job_a_hook_leaves_running_does_not_hold_the_answer() {
 
     let started = std::time::Instant::now();
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(60),
@@ -665,6 +669,7 @@ fn a_commit_hook_runs_in_the_callers_locale() {
     std::fs::write(scratch.work.join("two.md"), "two").unwrap();
     scratch.git(&["add", "two.md"]);
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(60),
@@ -709,6 +714,7 @@ fn on_windows_a_timed_out_git_leaves_no_program_behind() {
 
     let started = std::time::Instant::now();
     let run = run_git_with_deadline(
+        &a_turn(),
         &scratch.work,
         &["commit", "-q", "-m", "two"],
         std::time::Duration::from_secs(4),
@@ -763,7 +769,7 @@ fn a_git_that_never_answers_ends_every_kind_of_local_run_with_its_own_code() {
     let on_index = run_git_on_index(work, &["ls-files", HUNG], Path::new("index"), b"");
     let on_index = on_index.unwrap_err();
     assert!(on_index.starts_with("git-read-timeout:"), "{on_index}");
-    let write = run_git_write(work, &["add", HUNG]).unwrap_err();
+    let write = run_git_write(&a_turn(), work, &["add", HUNG]).unwrap_err();
     assert!(write.starts_with("git-timeout:"), "{write}");
     assert!(asked.elapsed() < Duration::from_secs(30), "one waited on");
 }

@@ -201,6 +201,7 @@
   "calm": {
     "clean": "Nothing to commit"
   },
+  "turnWait": "Waiting: this starts as soon as {behind, select, commit {the commit under way ends} pull {the pull ends} push {the push ends} fetch {the fetch ends} file {the change to a file ends} merge {the merge is given up} settings {the change to the Git settings ends} recheck {Atlas has committed the checked concepts} other {Atlas ends a fix or a worktree cleanup}}.",
   "bar": {
     "toPull": "{count, plural, one {# commit} other {# commits}} to pull",
     "toPush": "{count, plural, one {# unpushed commit} other {# unpushed commits}}",
@@ -395,6 +396,7 @@
     "stillStaged": "Git was busy, so these may still look staged: {names}",
     "copyUnstage": "Copy the unstage command",
     "running": "Committing · {time}",
+    "waiting": "Waiting to commit · {time}",
     "notAllowed": "Not committed. These cannot be committed from here: {name}{more, plural, =0 {} other { and # more}}",
     "changedMeanwhile": "{count, plural, one {# file} other {# files}} changed while committing",
     "chosenFiles": "{count, plural, one {# file} other {# files}} you chose"

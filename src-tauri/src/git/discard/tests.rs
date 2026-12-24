@@ -9,9 +9,12 @@ use super::case::{Open, Reason, Refusal};
 use super::*;
 use crate::app_shell::trash::Trash;
 use crate::app_shell::trash::stand_in::{StandIn, install};
-use crate::git::held_text::{self, Act, Aside, MOST_HELD, Standing, Taking, git_put_back};
+use crate::git::held_text::{Act, Aside, MOST_HELD, Standing, Taking};
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_files::test_support::{Planted, numbered};
+use crate::git::test_support::presses::{
+    a_turn, git_discard, git_discard_ask, git_held_texts, git_put_back,
+};
 
 mod at_once;
 #[cfg(target_os = "macos")]
@@ -595,7 +598,7 @@ fn a_text_written_while_the_act_starts_is_not_lost() {
     planted.write("gone.txt", "newer\n");
     let before = planted.world();
     for open in [changed, gone] {
-        let answer = act::discard(&planted.work, open, &StandIn::Refuses);
+        let answer = act::discard(&a_turn(), &planted.work, open, &StandIn::Refuses);
         assert_eq!(answer, Ok(GitDiscardAnswer::Changed));
         assert_eq!(planted.world(), before);
     }
@@ -622,12 +625,12 @@ fn a_git_that_fails_leaves_the_file_the_index_and_the_store_as_they_were() {
         let before = planted.world();
         let trash = StandIn::Folder(planted.beside("trash"));
         for open in opened {
-            let failed = act::discard(&planted.work, open, &trash).unwrap_err();
+            let failed = act::discard(&a_turn(), &planted.work, open, &trash).unwrap_err();
             assert!(failed.contains("git-discard-failed"), "{failed}");
             assert_eq!(planted.world(), before);
         }
         assert_eq!(planted.text("large.txt"), large);
-        let held = held_text::git_held_texts(planted.vault()).unwrap().unwrap();
+        let held = git_held_texts(planted.vault()).unwrap().unwrap();
         assert!(held.is_empty());
     }
 }
@@ -680,7 +683,7 @@ fn an_index_that_is_locked_once_the_file_is_gone_is_told() {
         taken: Cell::new(0),
     };
     let open = planted.open("new.txt");
-    let answer = act::discard(&planted.work, open, &trash).unwrap();
+    let answer = act::discard(&a_turn(), &planted.work, open, &trash).unwrap();
     assert!(
         matches!(answer, GitDiscardAnswer::Done { trashed: Some(_), still_staged, .. } if still_staged == ["new.txt"])
     );
@@ -708,7 +711,7 @@ fn a_file_that_the_trash_keeps_is_said_to_be_there() {
             taken: Cell::new(0),
         };
         let open = planted.open("a.txt");
-        let error = act::discard(&planted.work, open, &trash).unwrap_err();
+        let error = act::discard(&a_turn(), &planted.work, open, &trash).unwrap_err();
         if is_told {
             assert_ne!(error, "git-discard-in-trash: a.txt");
             assert_eq!(planted.text("a.txt"), mine);
@@ -740,7 +743,7 @@ fn an_index_locked_half_way_leaves_nothing_of_the_last_commit() {
     let trash = StandIn::Folder(planted.beside("trash"));
     let open = planted.open("a.txt");
     let _other = crate::test_git::stand_in::install(&programs, std::time::Duration::from_secs(60));
-    let error = act::discard(&planted.work, open, &trash).unwrap_err();
+    let error = act::discard(&a_turn(), &planted.work, open, &trash).unwrap_err();
     assert_ne!(error, "git-discard-in-trash: a.txt");
     assert_eq!(planted.text("a.txt"), mine, "the file is back at its place");
 }

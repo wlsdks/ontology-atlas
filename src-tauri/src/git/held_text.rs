@@ -16,14 +16,16 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use act_door::Turn;
 use serde::Serialize;
 
-use super::discard::take_up_when_idle;
+use super::discard::take_up_unfinished;
 use super::repo::find_repo_root;
+use super::repository_commit::running::Doing;
+use super::turn::{at_once, in_turn};
 use crate::vault::GrantedVault;
 
 mod aside;
-mod only_act;
 mod put_back;
 mod standing;
 #[cfg(test)]
@@ -31,7 +33,6 @@ mod tests;
 mod version;
 
 pub(super) use aside::{Aside, is_free, is_on_the_disk_of_git, move_exclusively, on_another_disk};
-pub(super) use only_act::OnlyAct;
 pub(super) use standing::{Left, Standing};
 pub(super) use version::Version;
 
@@ -238,15 +239,22 @@ pub struct GitHeldFile {
 /// What can be put back in the repository around the open folder, the latest act first; `None`
 /// outside one. A file that an earlier run of Atlas left in the middle of an act is put back in its
 /// place, or is among them.
-#[tauri::command(async)]
-pub fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, String> {
-    crate::blocking::in_place(|| {
-        let Some(root) = repository_of(&vault_path)? else {
-            return Ok(None);
-        };
-        take_up_when_idle(&root);
-        Ok(Some(listed(&root)))
-    })
+#[tauri::command]
+pub async fn git_held_texts(vault_path: String) -> Result<Option<Vec<GitHeldAct>>, String> {
+    at_once(vault_path, |turn, vault| held_texts(turn.as_ref(), vault)).await
+}
+
+pub(super) fn held_texts(
+    turn: Option<&Turn>,
+    vault: &GrantedVault,
+) -> Result<Option<Vec<GitHeldAct>>, String> {
+    let Some(root) = find_repo_root(vault)? else {
+        return Ok(None);
+    };
+    if let Some(turn) = turn {
+        take_up_unfinished(turn, &root);
+    }
+    Ok(Some(listed(&root)))
 }
 
 fn listed(repo_root: &Path) -> Vec<GitHeldAct> {
@@ -338,13 +346,25 @@ pub enum GitPutBackAnswer {
 
 /// Writes back the text of one file, or of every file of one act, by the number an answer or the
 /// list gave. `None` outside a repository.
-#[tauri::command(async)]
-pub fn git_put_back(vault_path: String, put_back: u32) -> Result<Option<GitPutBackAnswer>, String> {
-    crate::blocking::in_place(|| {
-        let root = repository_of(&vault_path)?;
-        root.map(|root| put_back::put_back(&root, put_back))
-            .transpose()
+#[tauri::command]
+pub async fn git_put_back(
+    vault_path: String,
+    put_back: u32,
+) -> Result<Option<GitPutBackAnswer>, String> {
+    in_turn(vault_path, Doing::File, move |turn, vault| {
+        put_back_held(turn, vault, put_back)
     })
+    .await
+}
+
+pub(super) fn put_back_held(
+    turn: &Turn,
+    vault: &GrantedVault,
+    number: u32,
+) -> Result<Option<GitPutBackAnswer>, String> {
+    let root = find_repo_root(vault)?;
+    root.map(|root| put_back::put_back(turn, &root, number))
+        .transpose()
 }
 
 fn repository_of(vault_path: &str) -> Result<Option<PathBuf>, String> {
