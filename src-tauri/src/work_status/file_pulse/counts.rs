@@ -128,12 +128,11 @@ impl Room {
         }
         let times = self.pending.entry(relative).or_default();
         let step = at_ms.div_euclid(STEP_MS);
-        if times.len() < PENDING_TIMES_CAP
-            && times
-                .last()
-                .is_none_or(|last| last.div_euclid(STEP_MS) != step)
-        {
-            times.push(at_ms);
+        let is_full = times.len() >= PENDING_TIMES_CAP;
+        match times.last_mut() {
+            // One time a step is enough to count it, and the newest says when the file last changed.
+            Some(last) if is_full || last.div_euclid(STEP_MS) == step => *last = at_ms.max(*last),
+            _ => times.push(at_ms),
         }
     }
 

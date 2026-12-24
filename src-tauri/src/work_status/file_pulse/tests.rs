@@ -343,6 +343,20 @@ fn a_room_no_longer_drawn_loses_its_counts_and_an_hour_old_step_is_dropped() {
     assert_eq!(counts(&mut pulse), []);
 }
 
+/// The page reads a worktree when its last change is newer than its last read.
+#[test]
+fn a_second_save_in_one_step_moves_the_last_change_though_it_waits_for_git() {
+    let (mut pulse, _) = forty_worktrees();
+    let mut calls = 0;
+    for at_ms in [NOW_MS, NOW_MS + 6_000] {
+        pulse.notice(Path::new("/repo/.worktrees/w8/src/lib.rs"), at_ms);
+    }
+    judge(&mut pulse, Instant::now(), &[], &mut calls);
+    let read = pulse.read(NOW_MS + 6_000);
+    assert_eq!(read["w8"].last_change_at_ms, Some(NOW_MS + 6_000));
+    assert_eq!(counts(&mut pulse), [("w8".to_string(), 1)]);
+}
+
 /// The Git screen asks for the open folder's worktree alone, and Monitor's hour stays.
 #[test]
 fn a_screen_that_asks_for_one_worktree_leaves_the_counts_of_the_others() {
