@@ -126,9 +126,9 @@ fn a_turn_is_lent_to_the_threads_of_a_scope() {
     let folder = tempfile::tempdir().unwrap();
     let turns = Turns::shared_with_nobody();
     let turn = turns.wait(repository(folder.path())).unwrap();
-    let writes = |turn: &Turn| turn.number;
+    let writes = |turn: &Turn| turn.number();
     let lent = thread::scope(|scope| scope.spawn(|| writes(&turn)).join());
-    assert_eq!(lent.unwrap(), turn.number);
+    assert_eq!(lent.unwrap(), turn.number());
 }
 
 /// Only what is not `Send` leaves one meaning to `<T as Stays<_>>`.
@@ -186,4 +186,25 @@ fn a_wait_the_computer_slept_through_ends() {
     };
     assert_eq!(asked(LONGEST_WAIT * 2), Some(DoorCode::Busy));
     assert_eq!(asked(LONGEST_WAIT / 2), None);
+}
+
+#[test]
+fn whoever_steps_aside_lets_others_change_the_same_and_holds_it_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let turns = Turns::shared_with_nobody();
+    let taken_beside =
+        |claims| thread::scope(|scope| scope.spawn(|| turns.now(claims).is_ok()).join().unwrap());
+    let mine = turns.wait(repository(folder.path())).unwrap();
+    let (went, held) = mine.step_aside(|| {
+        let still_runs = turns.drain(Instant::now()) == Drained::SomeStillRun;
+        (taken_beside(repository(folder.path())), still_runs)
+    });
+    assert_eq!((went, held), ((true, true), Ok(())));
+    assert!(mine.is_held() && !taken_beside(repository(folder.path())));
+
+    let ((), held) = mine.step_aside(|| turns.close());
+    assert_eq!(held, Err(DoorCode::AppClosing));
+    assert!(!mine.is_held());
+    drop(mine);
+    assert_eq!(turns.drain(Instant::now()), Drained::All);
 }

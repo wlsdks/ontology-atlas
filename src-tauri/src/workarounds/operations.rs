@@ -4,8 +4,8 @@ use super::fix_worktree::deletion::Fixes;
 mod generated_types_tests;
 
 pub(super) use fix_worktree_delete::{
-    FixCommit, FixDeleteFailure, FixWorktreeDelete, FixWorktreeDeleteInput, FixWorktreeDeleted,
-    FixWorktreeLoss, LostPaths,
+    FixCommit, FixDeleteFailure, FixStands, FixWorktreeDelete, FixWorktreeDeleteInput,
+    FixWorktreeDeleted, FixWorktreeLoss, LostPaths,
 };
 
 act_door::operations! {

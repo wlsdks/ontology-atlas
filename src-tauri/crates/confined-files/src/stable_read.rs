@@ -65,6 +65,22 @@ impl FileStamp {
         self.size
     }
 
+    /// Which file this is, whatever it holds: the same for each of its names, and for no other file
+    /// while it stands.
+    pub fn identity(self) -> (u64, u64) {
+        self.identity
+    }
+
+    /// This version without the time at which its names or rights last changed: deleting one name
+    /// of a file moves that time for every other.
+    #[must_use]
+    pub fn of_its_content(self) -> Self {
+        Self {
+            changed_ns: 0,
+            ..self
+        }
+    }
+
     /// The modification time of this version, as Node reports `mtimeMs`.
     pub fn modified_time(self) -> ModifiedTime {
         ModifiedTime::from_nanoseconds(self.modified_ns)

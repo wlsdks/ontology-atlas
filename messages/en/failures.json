@@ -188,7 +188,6 @@
   "cleanup-branch-taken": "Another branch has this name now, so Atlas did not put the old one back. Rename the new branch, then put back again.",
   "cleanup-folder-taken": "Something else is where this folder was, so Atlas did not put it back. Move it away, then put back again.",
   "fix-unknown": "This fix is no longer there.",
-  "fix-worktree-gone": "The worktree of this fix is no longer where Atlas made it, so nothing was deleted.",
   "fix-operation-open": "A rebase, merge or another Git command stopped half way in this worktree, so Atlas left it alone. Finish or cancel it there, then try again.",
   "fix-head-elsewhere": "This worktree is no longer on the branch of the fix, and commits made in it could be lost, so Atlas left it alone. Switch it back to that branch, then try again.",
   "fix-branch-in-use": "Another worktree is using the branch of this fix, so Atlas left both alone. Switch that one to another branch, then try again.",
@@ -197,5 +196,8 @@
   "fix-unreadable": "Atlas could not read everything in this worktree, so it deleted nothing.",
   "fix-agent-still-running": "Atlas could not stop the agent that works in this worktree, so it deleted nothing. Stop the agent, then try again.",
   "fix-changed-since": "Something in this worktree changed after you saw what would be lost, so Atlas deleted nothing. Look again.",
-  "fix-worktree-partly-deleted": "Only a part of the worktree could be deleted. The rest and the branch are still there. Close any program that uses a file in it, then try again."
+  "fix-worktree-partly-deleted": "Only a part of the worktree could be deleted. The rest and the branch are still there. Close any program that uses a file in it, then try again.",
+  "fix-worktree-locked": "This worktree is locked in Git, so Atlas left it alone. Unlock it with git worktree unlock, then try again.",
+  "fix-worktree-in-use": "Atlas could not move this worktree aside to delete it, so it deleted nothing. Close any program that uses a file in it, then try again.",
+  "fix-new-files-kept": "Something was saved in this worktree while Atlas was deleting it. Atlas kept that and the branch, and the rest is deleted. Look again to see what is left."
 }

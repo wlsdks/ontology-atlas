@@ -22,6 +22,8 @@ pub struct ProbeActInput {
 pub enum Does {
     Add,
     AddWhenLetThrough,
+    /// Lets others have their turn until it is let through.
+    AddOnceItHasItsTurnAgain,
     DieBeforeTheChange,
     PanicInTheChange,
     CannotTell,
@@ -155,6 +157,15 @@ impl Performs<ProbeAct> for World {
             Does::CannotTell => return Became::Unknown,
             _ => {}
         }
+        let cleared = if cleared.target().does == Does::AddOnceItHasItsTurnAgain {
+            let ((), again) = cleared.out_of_turn(|| self.wait_at_the_gate());
+            let Ok(cleared) = again else {
+                return Became::Unknown;
+            };
+            cleared
+        } else {
+            cleared
+        };
         self.add(cleared.turn());
         Became::Done(cleared.target().n)
     }

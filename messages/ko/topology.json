@@ -452,9 +452,18 @@
       "merged": "머지됨: 이번 주 {count, number}곳 줄었어요",
       "seeChange": "바뀐 곳 보기",
       "discard": "고침 버리기",
-      "discardConfirm": "이 고침의 워크트리와 브랜치를 지울까요? 워크트리 {path} · 브랜치 {branch}. 지금 체크아웃은 건드리지 않아요.",
-      "discardYes": "워크트리와 브랜치 지우기",
-      "removeWorktree": "워크트리 정리하기",
+      "confirm": {
+        "whole": "이 고침의 워크트리와 브랜치를 지울까요? 워크트리 {path} · 브랜치 {branch}. 지금 체크아웃은 건드리지 않아요.",
+        "half-deleted": "Atlas가 이 워크트리를 지우다가 도중에 멈췄어요. 나머지와 브랜치를 지울까요? 워크트리 {path} · 브랜치 {branch}.",
+        "branch-only": "워크트리가 원래 자리에 없어요: {path}. 브랜치 {branch}를 지울까요? 워크트리를 직접 옮겼다면 그 폴더는 건드리지 않아요."
+      },
+      "confirmYes": {
+        "whole": "워크트리와 브랜치 지우기",
+        "half-deleted": "나머지와 브랜치 지우기",
+        "branch-only": "브랜치 지우기"
+      },
+      "removeWorktree": "워크트리와 브랜치 지우기",
+      "deleteRest": "남은 것 지우기",
       "nothingRemoved": "세지 않음: 바뀐 코드가 센 우회 코드를 하나도 없애지 않았어요.",
       "noCheck": "세지 않음: 검사를 더하지 않아서 우회 코드가 다시 생길 수 있어요.",
       "checkPassesOld": "세지 않음: {check} 검사가 옛 코드에서도 통과해서 우회 코드를 잡지 못해요.",
@@ -475,23 +484,34 @@
       "stopped": "에이전트가 끝내기 전에 멈췄어요. 바꾼 내용은 {branch}에 남아 있어요.",
       "startFailed": "Atlas가 이 고침의 워크트리를 만들지 못해서 {agent}가 시작하지 않았어요.",
       "openAgents": "에이전트 설정 열기",
-      "worktreeGone": "워크트리가 없어져서 이 고침을 확인할 수 없어요: {path}. 브랜치 {branch}가 남아 있다면 그대로 둬요.",
+      "worktreeGone": "워크트리가 없어져서 이 고침을 확인할 수 없어요: {path}. 브랜치 {branch}는 직접 지울 때까지 남아 있어요.",
       "agentExited": "{agent}가 일을 받기 전에 끝났어요.",
       "looking": "사라질 것을 확인하는 중…",
       "deleting": "Atlas가 워크트리와 브랜치를 지우고 있어요.",
       "emptyDeleted": "새 워크트리에는 바뀐 것이 없어서 지웠어요.",
       "worktreeStays": "워크트리를 그대로 두었어요. 다른 곳에 없는 작업이 들어 있어요: {path}",
-      "branchKept": "워크트리는 지웠어요. Git이 브랜치 {branch}를 지우지 않아서 브랜치는 남아 있어요.",
+      "branchKept": "워크트리는 없어졌어요. Atlas가 브랜치 {branch}를 지우지 못해서 브랜치는 남아 있어요.",
       "notDeleted": "워크트리를 지우지 않았어요.",
       "deletionUnknown": "모두 지워졌는지 Atlas가 확인하지 못했어요. 터미널에서 git worktree list와 git branch로 {branch}가 남아 있는지 확인해 주세요.",
       "nothingLost": "사라지는 것이 없어요. 이 브랜치에만 있는 커밋도, 커밋하지 않은 파일도 없어요.",
       "lost": "사라지는 것",
       "lossMore": "외 {count, number}개",
+      "noWayBack": "되돌릴 수 없어요.",
+      "alreadyDeleted": "{count, plural, other {파일 #개는 이미 워크트리에서 지워졌고, Git에는 남아 있어요.}}",
       "loss": {
-        "commits": "{count, plural, other {이 브랜치에만 있는 커밋 #개가 사라져요:}}",
-        "uncommitted": "{count, plural, other {커밋하지 않은 파일 #개가 사라져요:}}",
-        "leftOut": "{count, plural, other {Atlas가 고침에서 뺀 파일 #개가 사라져요:}}",
-        "ignored": "{count, plural, other {Git이 무시하는 파일이나 폴더 #개가 사라져요:}}"
+        "commits": "{count, plural, other {이 브랜치에만 있는 커밋 #개가 사라져요.}}",
+        "uncommitted": "{count, plural, other {커밋하지 않은 파일 #개가 사라져요.}}",
+        "leftOut": "{count, plural, other {Atlas가 고침에서 뺀 파일 #개가 사라져요.}}",
+        "ignored": "{count, plural, other {Git이 무시하는 파일이나 폴더 #개가 사라져요.}}",
+        "checked": "{count, plural, other {이 고침을 확인하면서 바뀐 파일 #개가 사라져요.}}",
+        "unnamedCommits": "{count, plural, other {여기서 만들었지만 이제 어느 브랜치에도 없는 커밋 #개가 사라져요.}}"
+      },
+      "lossNames": {
+        "commits": "커밋",
+        "uncommitted": "커밋하지 않은 파일",
+        "leftOut": "고침에서 뺀 파일",
+        "ignored": "Git이 무시하는 것",
+        "checked": "확인하면서 바뀐 파일"
       }
     },
     "empty": {

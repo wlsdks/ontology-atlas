@@ -1,13 +1,16 @@
 //! The act as the page asks for it, on real repositories.
 
+use std::path::Path;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, Turns};
 use serde_json::{Value, json};
 use tokio::runtime::{Builder, Runtime};
 use workaround_count::{FixStarted, FixState};
 
-use super::super::tests::{FOLDER, SHAPE, Scene};
+use super::super::repository::recorded_admin;
+use super::super::tests::{FOLDER, SHAPE, Scene, turn_in};
 use super::*;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -49,11 +52,15 @@ struct Fix {
 
 impl Fix {
     fn started() -> Self {
+        Self::started_with(Turns::shared_with_nobody())
+    }
+
+    fn started_with(turns: Turns) -> Self {
         let scene = Scene::new();
         // Before the start, so the fix ignores them too.
         fs::write(
             scene.repo.join(".gitignore"),
-            "/target/\n/notes/\n.env.local\n",
+            "/target/\n/notes/\n.env.local\n*.log\n",
         )
         .unwrap();
         scene.git(&["add", ".gitignore"]);
@@ -65,7 +72,7 @@ impl Fix {
             as_it_ends: Mutex::new(Box::new(|| Ok(()))),
         });
         let data = TestFolder::canonical("fix-acts");
-        let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
+        let door = Door::with_log_in(data.to_path_buf(), turns);
         let mut catalogue = CatalogueBuilder::with_door(door);
         catalogue.act::<FixWorktreeDelete>(Fixes(app.clone()));
         Self {
@@ -137,6 +144,36 @@ impl Fix {
         self.git(&["commit", "-qm", &format!("change {name}")]);
     }
 
+    /// A worktree as its check has one.
+    fn check(&self) -> PathBuf {
+        let place = super::super::new_check_place(&self.worktree).unwrap();
+        let path = place.to_string_lossy();
+        self.scene
+            .git(&["worktree", "add", "-q", "--detach", &path]);
+        place
+    }
+
+    /// So many that they are still being deleted while a test does something.
+    fn holds_many_files(&self) {
+        for n in 0..4_000 {
+            self.write(&format!("target/{n}"), "");
+        }
+    }
+
+    /// Where the worktree is while it is being deleted.
+    fn aside(&self) -> PathBuf {
+        let name = self.worktree.file_name().unwrap().to_str().unwrap();
+        self.worktree.with_file_name(format!("deleting-{name}"))
+    }
+
+    fn place(&self) -> FixPlace {
+        FixPlace {
+            group: group_of(&self.scene.fixes, &self.scene.repo),
+            repo_root: self.scene.repo.clone(),
+            branch: self.started.branch.clone(),
+        }
+    }
+
     fn stands_whole(&self) -> bool {
         self.worktree.join(".git").is_file() && self.scene.has_branch(&self.started.branch)
     }
@@ -151,9 +188,10 @@ fn a_fix_that_holds_nothing_names_no_loss_and_goes_whole() {
     assert_eq!(
         offer["shown"],
         json!({
-            "worktree": fix.started.worktree,
-            "commits": [], "moreCommits": 0,
-            "uncommitted": nothing, "leftOut": nothing, "ignored": nothing,
+            "stands": "whole", "worktree": fix.started.worktree,
+            "commits": [], "moreCommits": 0, "unnamedCommits": 0,
+            "uncommitted": nothing, "leftOut": nothing, "ignored": nothing, "checked": nothing,
+            "deleted": 0,
         })
     );
     assert_eq!(fix.pressed(&offer), "whole");
@@ -183,13 +221,18 @@ fn the_question_names_all_that_stands_nowhere_else() {
     fix.write(".claude/settings.json", "{}");
     fix.write(".env.local", "KEY=1\n");
     fix.write("notes/today.md", "mine\n");
+    fix.write("target/z", "");
+    fix.write("run.log", "");
     let offer = fix.offer();
     let shown = &offer["shown"];
     assert_eq!(shown["commits"][0]["subject"], "change b.ts");
     assert_eq!(shown["commits"].as_array().unwrap().len(), 1);
-    assert_eq!(shown["uncommitted"]["paths"], json!(["a.ts", "new.ts"]));
+    assert_eq!(shown["uncommitted"]["paths"], json!(["new.ts", "a.ts"]));
     assert_eq!(shown["leftOut"]["paths"], json!([".claude/settings.json"]));
-    assert_eq!(shown["ignored"]["paths"], json!([".env.local", "notes/"]));
+    assert_eq!(
+        shown["ignored"]["paths"],
+        json!([".env.local", "run.log", "notes/", "target/"])
+    );
     assert_eq!(fix.pressed(&offer), "whole");
     assert!(!fix.worktree.exists() && !fix.scene.has_branch(&fix.started.branch));
 }
@@ -210,7 +253,7 @@ fn a_merged_fix_and_one_another_branch_holds_lose_no_commit() {
 #[test]
 fn what_was_written_after_the_question_opened_keeps_all() {
     type Change = fn(&Fix);
-    let changes: [(&str, Change); 7] = [
+    let changes: [(&str, Change); 8] = [
         ("one more line in a changed file", |fix| {
             fix.write("a.ts", "changed\nand more\n");
         }),
@@ -222,6 +265,9 @@ fn what_was_written_after_the_question_opened_keeps_all() {
             fix.write("notes/deep/later.md", "mine\n");
         }),
         ("a commit", |fix| fix.commit("b.ts", "fixed\n")),
+        ("a file of the check", |fix| {
+            fs::write(check_of(fix).join("late.ts"), "mine\n").unwrap();
+        }),
         ("a settings file", |fix| fix.write(".mcp.json", "{}")),
         ("another branch no longer holds its commit", |fix| {
             fix.scene.git(&["branch", "-qD", "kept"]);
@@ -233,6 +279,7 @@ fn what_was_written_after_the_question_opened_keeps_all() {
         fix.scene.git(&["branch", "kept", &fix.started.branch]);
         fix.write("a.ts", "changed\n");
         fix.write("notes/deep/first.md", "mine\n");
+        fix.check();
         let offer = fix.offer();
         change(&fix);
         assert_eq!(fix.pressed(&offer), "target-changed", "{what}");
@@ -257,7 +304,7 @@ fn what_an_agent_writes_until_its_conversation_ends_keeps_all() {
 #[test]
 fn a_fix_that_holds_more_than_its_own_files_is_kept_with_the_reason() {
     type Holds = fn(&Fix);
-    let cases: [(&str, &str, Holds); 10] = [
+    let cases: [(&str, &str, Holds); 13] = [
         ("another worktree", "fix-holds-repository", |fix| {
             let inner = fix.worktree.join("notes/inner");
             fix.git(&[
@@ -279,6 +326,18 @@ fn a_fix_that_holds_more_than_its_own_files_is_kept_with_the_reason() {
         ),
         ("a `.git` file there", "fix-holds-repository", |fix| {
             fix.write("target/deps/x/.git", "gitdir: /elsewhere");
+        }),
+        ("a repository in its check", "fix-holds-repository", |fix| {
+            fs::create_dir_all(fix.check().join("deps/x/.git")).unwrap();
+        }),
+        ("a lock", "fix-worktree-locked", |fix| {
+            fix.scene.git(&["worktree", "lock", &fix.started.worktree]);
+        }),
+        ("a move by Git", "fix-branch-in-use", |fix| {
+            let moved = fix.scene.elsewhere.join("moved");
+            let moved = moved.to_string_lossy();
+            fix.scene
+                .git(&["worktree", "move", &fix.started.worktree, &moved]);
         }),
         ("a rebase", "fix-operation-open", |fix| {
             conflict(fix);
@@ -333,6 +392,11 @@ fn a_fix_that_holds_more_than_its_own_files_is_kept_with_the_reason() {
     }
 }
 
+fn check_of(fix: &Fix) -> PathBuf {
+    let places = super::super::repository::places(fix.worktree.parent().unwrap(), "check-");
+    places.unwrap().remove(0)
+}
+
 /// Runs Git where it is meant to stop on the way.
 fn git_stops(cwd: &Path, args: &[&str]) {
     let mut git = std::process::Command::new("git");
@@ -370,32 +434,184 @@ fn only_a_fix_atlas_made_is_looked_at() {
 }
 
 #[test]
-fn a_worktree_moved_or_deleted_by_hand_is_gone_and_its_branch_stays() {
-    type Moves = fn(&Fix);
-    let cases: [(&str, Moves); 3] = [
+fn a_fix_whose_worktree_is_gone_leaves_a_branch_that_can_go_too() {
+    type Goes = fn(&Fix);
+    let cases: [(&str, Goes); 2] = [
         ("deleted", |fix| {
             fs::remove_dir_all(&fix.worktree).unwrap();
-        }),
-        ("moved by Git", |fix| {
-            let moved = fix.scene.elsewhere.join("moved");
-            let moved = moved.to_string_lossy();
-            fix.scene
-                .git(&["worktree", "move", &fix.started.worktree, &moved]);
         }),
         ("renamed", |fix| {
             fs::rename(&fix.worktree, fix.scene.elsewhere.join("renamed")).unwrap();
         }),
     ];
-    for (what, moves) in cases {
+    for (what, goes) in cases {
         let fix = Fix::started();
-        moves(&fix);
-        assert_eq!(fix.refusal(), "fix-worktree-gone", "{what}");
-        assert_eq!(
-            fix.scene.state_of(&fix.started.fix_id),
-            FixState::WorktreeGone
-        );
-        assert!(fix.scene.has_branch(&fix.started.branch), "{what}");
+        fix.commit("a.ts", "fixed\n");
+        goes(&fix);
+        let gone = fix.scene.state_of(&fix.started.fix_id);
+        assert_eq!(gone, FixState::WorktreeGone);
+        let offer = fix.offer();
+        assert_eq!(offer["shown"]["stands"], "branch-only", "{what}");
+        assert_eq!(offer["shown"]["commits"][0]["subject"], "change a.ts");
+        assert_eq!(fix.pressed(&offer), "whole", "{what}");
+        assert!(!fix.scene.has_branch(&fix.started.branch), "{what}");
     }
+}
+
+#[test]
+fn what_no_status_of_git_names_is_named() {
+    let fix = Fix::started();
+    fix.commit("b.ts", "stashed\n");
+    let tip = fix.git(&["rev-parse", "HEAD"]);
+    fix.scene.git(&["update-ref", "refs/stash", tip.trim()]);
+    fix.git(&["checkout", "-q", "--detach"]);
+    fix.commit("c.ts", "on no branch\n");
+    fix.git(&["checkout", "-q", &fix.started.branch]);
+    fix.write("a.ts", "unseen\n");
+    fix.write("b.ts", "stashed\n");
+    fix.git(&["update-index", "--assume-unchanged", "a.ts"]);
+    fix.git(&["update-index", "--skip-worktree", "b.ts"]);
+    let check = fix.check();
+    fs::write(check.join("a.ts"), "by the check\n").unwrap();
+    fs::write(check.join("copied.test.ts"), "of the fix\n").unwrap();
+    fix.commit("copied.test.ts", "of the fix\n");
+    fix.scene.git_in(&check, &["add", "copied.test.ts"]);
+
+    let shown = &fix.offer()["shown"];
+    let subjects: Vec<_> = shown["commits"].as_array().unwrap().iter().collect();
+    assert_eq!(subjects.len(), 2, "a stash holds none: {subjects:?}");
+    assert_eq!(shown["unnamedCommits"], 1);
+    assert_eq!(shown["uncommitted"]["paths"], json!(["a.ts"]));
+    assert_eq!(shown["checked"]["paths"], json!(["a.ts"]));
+}
+
+/// What a stop of Atlas left, at each of the steps of a deletion.
+#[test]
+fn a_deletion_that_stopped_on_the_way_says_what_is_left_and_goes_on() {
+    type Stops = fn(&Fix, &Path);
+    let steps: [(&str, Stops, u32); 4] = [
+        (
+            "before the record was written",
+            |fix, aside| {
+                fs::rename(&fix.worktree, aside).unwrap();
+            },
+            0,
+        ),
+        ("before the first file", |_, _| {}, 0),
+        (
+            "on the way",
+            |_, aside| fs::remove_file(aside.join("a.ts")).unwrap(),
+            1,
+        ),
+        (
+            "after Git forgot the worktree",
+            |fix, aside| {
+                fs::remove_file(aside.join(".git")).unwrap();
+                fix.scene.git(&["worktree", "prune", "--expire=now"]);
+            },
+            0,
+        ),
+    ];
+    for (what, stops, deleted) in steps {
+        let fix = Fix::started();
+        fix.write("unsaved.ts", "mine\n");
+        let aside = fix.aside();
+        if !what.starts_with("before the record") {
+            let record = recorded_admin(&fix.scene.repo.join(".git"), &fix.worktree);
+            let turn = turn_in(&fix.scene.repo);
+            let moved = set_aside(&turn, &fix.worktree, record.as_deref()).unwrap();
+            assert_eq!(moved, aside);
+        }
+        stops(&fix, &aside);
+        let offer = fix.offer();
+        let shown = &offer["shown"];
+        assert_eq!(shown["stands"], "half-deleted", "{what}");
+        assert_eq!(shown["worktree"], json!(aside), "{what}");
+        assert_eq!(shown["deleted"], deleted, "{what}");
+        assert!(
+            shown["uncommitted"]["paths"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("unsaved.ts")),
+            "{what}"
+        );
+        assert_eq!(fix.pressed(&offer), "whole", "{what}");
+        assert!(!aside.exists() && !fix.scene.has_branch(&fix.started.branch));
+        let listed = fix.scene.git(&["worktree", "list", "--porcelain"]);
+        assert_eq!(listed.matches("worktree ").count(), 1, "{what}");
+    }
+}
+
+#[test]
+fn what_is_saved_as_the_folder_gets_its_new_name_brings_all_of_it_back() {
+    let fix = Fix::started();
+    let holdings = fix.place().read().unwrap();
+    let aside = Aside::of(&turn_in(&fix.scene.repo), &holdings.folders[0]).unwrap();
+    assert!(!fix.worktree.exists());
+    fs::write(aside.path.join("late.ts"), "mine\n").unwrap();
+    assert_eq!(delete(&[aside]), Err(FixDeleteFailure::ChangedSince));
+    assert!(fix.stands_whole() && fix.worktree.join("late.ts").is_file());
+    assert_eq!(fix.offer()["shown"]["stands"], "whole");
+}
+
+#[test]
+fn what_is_saved_while_the_folder_is_deleted_stays_and_is_told() {
+    let fix = Fix::started();
+    fix.holds_many_files();
+    let offer = fix.offer();
+    let aside = fix.aside();
+    let told = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let count = || fs::read_dir(aside.join("target")).map_or(4_000, Iterator::count);
+            while count() == 4_000 {
+                std::thread::yield_now();
+            }
+            fs::write(aside.join("late.ts"), "mine\n").unwrap();
+        });
+        fix.pressed(&offer)
+    });
+    assert_eq!(told, "fix-new-files-kept");
+    assert!(fix.scene.has_branch(&fix.started.branch));
+    let offer = fix.offer();
+    let shown = &offer["shown"];
+    assert_eq!(shown["stands"], "half-deleted");
+    assert_eq!(shown["uncommitted"]["paths"], json!(["late.ts"]));
+    assert_eq!(fix.pressed(&offer), "whole");
+}
+
+#[test]
+fn others_change_the_repository_while_the_folder_is_deleted_and_the_branch_waits_for_them() {
+    let turns = Turns::waiting_at_most(Duration::from_millis(20));
+    let fix = Fix::started_with(turns.clone());
+    fix.commit("a.ts", "fixed\n");
+    fix.holds_many_files();
+    let offer = fix.offer();
+    let (aside, repo_root) = (fix.aside(), &fix.scene.repo);
+    let (is_over, over) = std::sync::mpsc::channel::<()>();
+    let told = std::thread::scope(|scope| {
+        scope.spawn(move || {
+            while !aside.exists() {
+                std::thread::yield_now();
+            }
+            let others = loop {
+                if let Ok(others) = turns.now([Claim::repository(repo_root)]) {
+                    break others;
+                }
+                std::thread::yield_now();
+            };
+            let _ = over.recv();
+            drop(others);
+        });
+        let told = fix.pressed(&offer);
+        drop(is_over);
+        told
+    });
+    assert_eq!(told, "branch-kept");
+    assert!(!fix.aside().exists() && fix.scene.has_branch(&fix.started.branch));
+    let offer = fix.offer();
+    assert_eq!(offer["shown"]["stands"], "branch-only");
+    assert_eq!(fix.pressed(&offer), "whole");
+    assert!(!fix.scene.has_branch(&fix.started.branch));
 }
 
 /// A link a job left in the worktree, or in place of it or of a check worktree, goes as a link.
@@ -420,7 +636,7 @@ fn no_link_is_followed() {
     let renamed = fix.scene.elsewhere.join("renamed");
     fs::rename(&fix.worktree, &renamed).unwrap();
     symlink(&renamed, &fix.worktree).unwrap();
-    assert_eq!(fix.refusal(), "fix-worktree-gone");
+    assert_eq!(fix.refusal(), "fix-branch-in-use");
     assert!(renamed.join(".git").is_file());
 }
 
@@ -428,14 +644,14 @@ fn no_link_is_followed() {
 fn the_worktree_of_its_check_goes_with_it_and_another_fixs_stays() {
     let fix = Fix::started();
     let other = fix.scene.start("folder:src/widgets", SHAPE).unwrap();
-    let check_of = |worktree: &str| {
+    let made_for = |worktree: &str| {
         let place = super::super::new_check_place(Path::new(worktree)).unwrap();
         let path = place.to_string_lossy();
         fix.scene.git(&["worktree", "add", "-q", "--detach", &path]);
         fs::write(place.join("copied.test.ts"), "check\n").unwrap();
         place
     };
-    let [own, others] = [&fix.started.worktree, &other.worktree].map(|path| check_of(path));
+    let [own, others] = [&fix.started.worktree, &other.worktree].map(|path| made_for(path));
     assert_eq!(fix.pressed(&fix.offer()), "whole");
     assert!(!own.exists() && others.exists());
 }
@@ -458,7 +674,14 @@ fn a_folder_that_went_half_way_says_so_keeps_its_branch_and_can_be_asked_again()
     let mode = |mode| fs::set_permissions(&shut, fs::Permissions::from_mode(mode)).unwrap();
     mode(0o500);
     assert_eq!(fix.pressed(&fix.offer()), "fix-worktree-partly-deleted");
-    assert!(fix.stands_whole() && shut.join("held.md").is_file());
+    let aside = fix.aside();
+    let held = shut.strip_prefix(&fix.worktree).unwrap().join("held.md");
+    assert!(aside.join(".git").is_file() && fix.scene.has_branch(&fix.started.branch));
+    assert_eq!(fix.offer()["shown"]["uncommitted"]["paths"], json!([held]));
+    let mode = |mode| {
+        let shut = aside.join(held.parent().unwrap());
+        fs::set_permissions(shut, fs::Permissions::from_mode(mode)).unwrap();
+    };
     mode(0o700);
     assert_eq!(fix.pressed(&fix.offer()), "whole");
 }
@@ -480,14 +703,9 @@ fn a_git_that_stopped_is_told_by_what_is_there_and_unknown_only_when_nobody_can_
     use std::time::Duration;
 
     use crate::test_git::stand_in;
-    use crate::workarounds::fix_worktree::tests::turn_in;
 
     let fix = Fix::started();
-    let place = FixPlace {
-        group: group_of(&fix.scene.fixes, &fix.scene.repo),
-        repo_root: fix.scene.repo.clone(),
-        branch: fix.started.branch.clone(),
-    };
+    let place = fix.place();
     let turn = turn_in(&fix.scene.repo);
     let tip = fix.scene.git(&["rev-parse", &place.branch]);
     let deleted_with = |never_ends: &str| {

@@ -3,6 +3,7 @@
 //! command that keeps what it changes, and so needs no offer, holds one with a line of its own.
 
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, ThreadId};
 use std::time::{Duration, Instant, SystemTime};
@@ -13,6 +14,9 @@ use crate::Claim;
 
 /// A change made long after its press would surprise whoever pressed.
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
+
+/// Of no place: the first has 1.
+const HOLDS_NOTHING: u64 = 0;
 
 /// Whether the changes under way ended in time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,10 +29,10 @@ pub enum Drained {
 #[derive(Clone)]
 pub struct Turns(Arc<Table>);
 
-#[derive(Default)]
 struct Table {
     line: Mutex<Line>,
     moved: Condvar,
+    longest_wait: Duration,
 }
 
 /// Everyone who holds or waits, in the order they came.
@@ -52,14 +56,38 @@ struct InLine {
 #[must_use = "the turn ends as this is dropped"]
 pub struct Turn {
     turns: Turns,
-    number: u64,
+    /// Another one once it stepped aside.
+    number: AtomicU64,
     /// `Sync` and not `Send`.
     stays: PhantomData<MutexGuard<'static, ()>>,
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        self.turns.leave(self.number);
+        self.turns.leave(self.number());
+    }
+}
+
+impl Turn {
+    fn number(&self) -> u64 {
+        self.number.load(Ordering::Relaxed)
+    }
+
+    /// Lets others change what it claimed while `work` runs, then waits for it again as
+    /// [`Turns::wait`] does. Refused, it holds nothing any more. A quit still waits for `work`.
+    pub(crate) fn step_aside<T>(&self, work: impl FnOnce() -> T) -> (T, Result<(), DoorCode>) {
+        let claims = self.turns.lay_down(self.number());
+        let answer = work();
+        self.turns.leave(self.number());
+        let until = Instant::now() + self.turns.0.longest_wait;
+        let again = self.turns.place_until(claims, until, SystemTime::now());
+        self.number
+            .store(*again.as_ref().unwrap_or(&HOLDS_NOTHING), Ordering::Relaxed);
+        (answer, again.map(drop))
+    }
+
+    pub(crate) fn is_held(&self) -> bool {
+        self.number() != HOLDS_NOTHING
     }
 }
 
@@ -73,7 +101,16 @@ impl Turns {
     /// A table of its own: what takes a turn here never meets a change of the app. For tests, and for
     /// a door that changes nothing.
     pub fn shared_with_nobody() -> Self {
-        Self(Arc::default())
+        Self::waiting_at_most(LONGEST_WAIT)
+    }
+
+    /// A table of its own whose waits end sooner, for a test of what comes after one.
+    pub fn waiting_at_most(longest_wait: Duration) -> Self {
+        Self(Arc::new(Table {
+            line: Mutex::default(),
+            moved: Condvar::new(),
+            longest_wait,
+        }))
     }
 
     /// Never on the main thread or an async worker, which would stop everything else there.
@@ -85,7 +122,7 @@ impl Turns {
     /// `atlas-defect`, and so is one that claims nothing. A thread it started is a stranger here, since nothing in Rust says who started
     /// a thread, and waits out the 30 seconds if its starter waits for it.
     pub fn wait(&self, claims: impl Into<Arc<[Claim]>>) -> Result<Turn, DoorCode> {
-        let until = Instant::now() + LONGEST_WAIT;
+        let until = Instant::now() + self.0.longest_wait;
         self.wait_until(claims.into(), until, SystemTime::now())
     }
 
@@ -102,6 +139,21 @@ impl Turns {
         until: Instant,
         asked_at: SystemTime,
     ) -> Result<Turn, DoorCode> {
+        let number = self.place_until(claims, until, asked_at)?;
+        Ok(Turn {
+            turns: self.clone(),
+            number: number.into(),
+            stays: PhantomData,
+        })
+    }
+
+    /// The number of the place that holds `claims` now.
+    fn place_until(
+        &self,
+        claims: Arc<[Claim]>,
+        until: Instant,
+        asked_at: SystemTime,
+    ) -> Result<u64, DoorCode> {
         if claims.is_empty() {
             return Err(DoorCode::AtlasDefect);
         }
@@ -123,16 +175,12 @@ impl Turns {
                 break DoorCode::AppClosing;
             }
             let waited = asked_at.elapsed().unwrap_or_default();
-            if waited > LONGEST_WAIT {
+            if waited > self.0.longest_wait {
                 break DoorCode::Busy;
             }
             if line.is_next(number) {
                 line.hold(number, me);
-                return Ok(Turn {
-                    turns: self.clone(),
-                    number,
-                    stays: PhantomData,
-                });
+                return Ok(number);
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
@@ -180,6 +228,16 @@ impl Turns {
     fn leave(&self, number: u64) {
         self.line().leave(number);
         self.0.moved.notify_all();
+    }
+
+    /// The place stays and claims nothing. Answers what it claimed.
+    fn lay_down(&self, number: u64) -> Arc<[Claim]> {
+        let mut line = self.line();
+        let mine = line.places.iter_mut().find(|it| it.number == number);
+        let claims = mine.map_or_default(|mine| std::mem::take(&mut mine.claims));
+        drop(line);
+        self.0.moved.notify_all();
+        claims
     }
 
     fn line(&self) -> MutexGuard<'_, Line> {
