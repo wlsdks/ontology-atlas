@@ -105,7 +105,9 @@ An all-row completed and byte-matched terminal snapshot may say
 `accepted_complete`; this means the bounded meaning writer/readback completed.
 It requires the exact observed structured MCP correlation and allowed execution;
 synthetic or unavailable correlation can be at most `accepted_partial` even when
-the supplied row bytes match.
+the supplied row bytes match. An agent that never states the chain (Claude
+today) is recorded that way, with `executionPermission: unknown`; a chain that names
+another server or tool, or that only the receipt states, records nothing.
 Code checks, merge, deployment and authentication remain separate explicit
 unknowns in this slice, and task-owned source diff remains outside this format's
 current live integration.

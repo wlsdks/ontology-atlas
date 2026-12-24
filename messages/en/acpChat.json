@@ -153,11 +153,11 @@
       "canonicalPreviewNote": "The writer reconstructs formatting and comments. Review these complete bytes before accepting meaning.",
       "previewUnavailable": "Exact writer output is unavailable. Meaning acceptance requires an existing UID and a valid single-document patch.",
       "decisionSave": {
-        "unsaved": "This decision has not been saved to history.",
+        "unsaved": "This decision has not been saved.",
         "saved": "Meaning decision saved. Execution, code checks, merge and deployment remain separate.",
         "failed": "The meaning decision could not be saved. Check the vault and try again."
       },
-      "terminalSaveFailed": "The meaning decision is retained, but its latest execution result could not be saved. History may still show it as unverified.",
+      "terminalSaveFailed": "The meaning decision is retained, but its latest execution result could not be saved. The saved record still says unverified.",
       "noSemanticDelta": "This request does not change the parsed meaning. No meaning decision record is needed.",
       "rationale": "Why accept this interpretation? (optional)",
       "bodyInDetails": "The rest of the body change is shown in full under Details.",
