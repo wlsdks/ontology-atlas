@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Halt};
 
-#[cfg(unix)]
 use crate::acp::session::HostedAgent;
+#[cfg(unix)]
 use crate::test_git::PlantedPipe;
 use machine_calls::process_key::ProcessKey;
 

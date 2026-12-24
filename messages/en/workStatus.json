@@ -442,7 +442,7 @@
     "elsewhere": "{branch} {count, plural, one {# file} other {# files}}",
     "servers": "Development servers still on",
     "inResources": "See in Resources",
-    "nothing": "No uncommitted files and no development server left on.",
+    "nothing": "No uncommitted files, and no Node.js, Python or Java server left on.",
     "noFiles": "No uncommitted files."
   }
 }
