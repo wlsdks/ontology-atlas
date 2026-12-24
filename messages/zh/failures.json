@@ -170,5 +170,16 @@
   "tools-wrote-nothing": "Atlas 的 MCP 服务器回答没有做任何更改，因此没有写入任何内容。请让智能体检查地图后重试。",
   "reveal-failed": "无法在所在文件夹中显示。没有改动任何内容。它可能已被移动或删除，请确认它仍在，然后重试。",
   "write-refused": "未保存。没有更改此文件的权限。请解除锁定或允许写入，然后重新保存。",
-  "source-damaged-pdf": "这个文件无法作为 PDF 打开。它已损坏，或没有下载完整。"
+  "source-damaged-pdf": "这个文件无法作为 PDF 打开。它已损坏，或没有下载完整。",
+  "repository-ungranted": "Atlas 已无法访问此仓库的文件夹。请重新选择该文件夹，然后重试。",
+  "repository-ungranted-newer": "较新版本的 Atlas 保存了文件夹列表，此版本无法读取。请打开较新版本，或重新选择文件夹，在退出前可以使用。",
+  "repository-unreadable": "无法读取此仓库。请确认文件夹存在，并且其中可以运行 git status，然后重试。",
+  "no-base": "Atlas 没有找到可供比较的主分支，因此没有删除任何内容。请在终端从 origin 获取主分支，然后重试。",
+  "cleanup-already-gone": "它已不存在，因此没有可删除的内容。再清理一次即可查看剩下的内容。",
+  "cleanup-changed": "Atlas 检查之后它发生了变化，因此已保留。再清理一次即可查看当前状态。",
+  "cleanup-git-stopped": "Git 拒绝了这一步，因此这里没有变化。请在终端运行 git worktree list 查看状态，然后重试。",
+  "cleanup-unsupported": "在此系统上 Atlas 无法判断哪些文件夹正在使用，因此不能清理工作树。请在终端运行 git worktree remove 删除。",
+  "cleanup-nothing-to-put-back": "Atlas 已不再保留这次清理所删除内容的记录。提交仍在主分支中，您可以在终端用它们重新创建分支。",
+  "cleanup-branch-taken": "现在已有另一个同名分支，因此没有放回原来的分支。请重命名新分支，然后再放回一次。",
+  "cleanup-folder-taken": "此文件夹原来的位置现在有别的内容，因此没有放回。请移走后再放回一次。"
 }

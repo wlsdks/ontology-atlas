@@ -229,7 +229,10 @@
       "gone": "이미 없음",
       "branchOnly": "브랜치만",
       "puttingBack": "되돌리는 중…",
-      "putBack": "되돌림"
+      "putBack": "되돌림",
+      "branchLeft": "폴더는 지웠고 브랜치는 Git이 남겼어요. 브랜치를 지우기 전에 확인해 주세요.",
+      "unknown": "이 폴더가 지워졌는지 Atlas가 알 수 없어요. 저장소의 {place} 폴더를 확인한 뒤 다시 정리해 주세요.",
+      "unknownBranch": "이 브랜치가 지워졌는지 Atlas가 알 수 없어요. 터미널에서 git branch로 확인한 뒤 다시 정리해 주세요."
     },
     "freed": "디스크 공간 약 {size} 확보",
     "kept": {
@@ -254,16 +257,24 @@
       "base": "{base} 브랜치예요",
       "noWork": "따로 남은 커밋이 없어요. 아직 커밋하지 않았거나 {base}에 그대로 이어졌어요.",
       "folderGone": "폴더가 없어졌는데 Git 목록에는 남아 있어요. 터미널에서 git worktree prune을 실행하세요.",
-      "unmatched": "Git의 기록과 짝을 맞추지 못했어요"
+      "unmatched": "Git의 기록과 짝을 맞추지 못했어요",
+      "holdsWorktree": "안에 다른 워크트리가 있어요: {paths}. 그 워크트리를 먼저 옮기거나 지워 주세요.",
+      "unchecked": "무시된 파일이 너무 많아서 Atlas가 다 확인하지 못했어요. 직접 살펴본 뒤 터미널에서 git worktree remove로 지워 주세요.",
+      "inProgress": "리베이스나 병합 같은 Git 작업이 아직 끝나지 않았어요. 끝내거나 취소한 뒤 다시 정리해 주세요."
     },
     "putBack": {
       "button": "되돌리기",
       "note": "되돌리기는 브랜치와 폴더를 다시 만들어요. node_modules나 target 같은 빌드 폴더는 다음 설치나 빌드 때 다시 생겨요.",
       "done": "{count}개를 되돌렸어요",
-      "partly": "되돌리지 못했어요. {name} 이름의 브랜치나 폴더가 지금 있어요."
+      "partly": "되돌리지 못했어요. {name} 이름의 브랜치나 폴더가 지금 있어요.",
+      "folderTaken": "브랜치는 되돌렸지만 폴더는 못 되돌렸어요. 지금 {place} 자리에 다른 것이 있어요. 옮긴 뒤 다시 되돌려 주세요.",
+      "folderStopped": "브랜치는 되돌렸지만 Git이 폴더를 다시 만들지 못했어요. 다시 되돌리거나, 터미널에서 git worktree add를 실행해 이유를 확인해 주세요.",
+      "unknown": "되돌려졌는지 Atlas가 알 수 없어요. 저장소의 {place} 폴더를 확인해 주세요.",
+      "unknownBranch": "이 브랜치가 되돌려졌는지 Atlas가 알 수 없어요. 터미널에서 git branch로 확인해 주세요."
     },
     "header": {
-      "running": "정리 중 · {total}개 중 {done}개"
+      "running": "정리 중 · {total}개 중 {done}개",
+      "done": "정리 결과 · {count}개"
     },
     "cancel": "취소",
     "failed": "이 저장소의 워크트리를 읽지 못했어요. 다시 정리해 주세요."

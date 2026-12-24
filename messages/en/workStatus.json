@@ -229,7 +229,10 @@
       "gone": "Already gone",
       "branchOnly": "Branch only",
       "puttingBack": "Putting back…",
-      "putBack": "Put back"
+      "putBack": "Put back",
+      "branchLeft": "The folder is removed. Git kept the branch, so check it before you delete it.",
+      "unknown": "Atlas could not tell whether this folder was removed. Look at {place} in your repository, then clean up again.",
+      "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again."
     },
     "freed": "About {size} of disk space freed",
     "kept": {
@@ -254,16 +257,24 @@
       "base": "It is on {base} itself",
       "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
       "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
-      "unmatched": "Atlas could not match it to Git's own record"
+      "unmatched": "Atlas could not match it to Git's own record",
+      "holdsWorktree": "Another worktree is inside it: {paths}. Move or remove that one first.",
+      "unchecked": "It holds more ignored files than Atlas can look through. Look through it yourself, then remove it with git worktree remove in a terminal.",
+      "inProgress": "A rebase, merge or other Git operation is not finished here. Finish it or cancel it, then clean up again."
     },
     "putBack": {
       "button": "Put back",
       "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
       "done": "Put back {count}",
-      "partly": "Not put back: a branch or folder named {name} exists now."
+      "partly": "Not put back: a branch or folder named {name} exists now.",
+      "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
+      "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",
+      "unknown": "Atlas could not tell whether this was put back. Look at {place} in your repository.",
+      "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see."
     },
     "header": {
-      "running": "Cleaning up · {done} of {total}"
+      "running": "Cleaning up · {done} of {total}",
+      "done": "Cleaned up · {count}"
     },
     "cancel": "Cancel",
     "failed": "Atlas could not read this repository's worktrees. Try cleaning up again."

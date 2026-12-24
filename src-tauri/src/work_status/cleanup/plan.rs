@@ -4,14 +4,16 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-
 use super::super::git_read::read_first_line;
 use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use super::super::worktrees::{
     PorcelainEntry, admin_ids_by_worktree, is_plain_ref_name, normalize, parse_porcelain,
 };
 use crate::git::lone_local_git_read;
+use crate::work_status::operations::{FetchState, KeptReason};
+use hardened_git::{
+    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held, repositories_inside,
+};
 use machine_facts::ProcessFacts;
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -27,71 +29,11 @@ const SHELL_NAMES: &[&str] = &[
 /// A parent chain longer than this is not followed.
 const MAX_ANCESTORS: usize = 64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum FetchState {
-    /// `git fetch --prune origin` succeeded on this press.
-    Fetched,
-    /// It failed: the plan used `origin/<base>` as last fetched, which can only keep more.
-    Failed,
-    /// No `origin`: the plan used the local base branch.
-    NoRemote,
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct FetchOutcome {
-    pub(crate) state: FetchState,
+#[derive(Debug, Clone, Copy)]
+pub(super) struct FetchOutcome {
+    pub(super) state: FetchState,
     /// Milliseconds since the epoch of the fetch the plan judged from, when known.
-    pub(crate) at: Option<u64>,
-}
-
-/// Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub(crate) enum KeptReason {
-    NotInBase,
-    InOther {
-        branch: String,
-    },
-    Uncommitted,
-    Agent,
-    Terminal,
-    Program,
-    LiveLock,
-    Files {
-        paths: Vec<String>,
-        more: usize,
-    },
-    Secret {
-        paths: Vec<String>,
-        more: usize,
-    },
-    /// Only the repository's own config names the filter that writes these, so Put back could not
-    /// make the worktree again.
-    Filtered {
-        paths: Vec<String>,
-        more: usize,
-    },
-    /// Some settings of the repository's own hold only under a condition, so putting the
-    /// worktree back is no run whose programs were all looked at.
-    Settings,
-    OriginAhead,
-    Outside,
-    Changed,
-    GitStopped,
-    /// The main checkout, which is never a candidate.
-    Main,
-    /// A worktree on the base branch itself.
-    Base,
-    /// Its head is on the base's own line, or never moved since it was made: nothing says that
-    /// work was done here and merged.
-    NoWork,
-    /// Git still lists the worktree, and its folder is not there.
-    FolderGone,
-    /// Git's record of the worktree could not be told: no administrative id, no head, or a branch
-    /// checked out in two worktrees.
-    Unmatched,
+    pub(super) at: Option<u64>,
 }
 
 /// The checks that keep an item. Tests switch one off to prove it is the one that holds.
@@ -124,11 +66,26 @@ pub(super) struct Holder {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct WorktreeTarget {
+pub(crate) struct WorktreeTarget {
     pub(super) path: PathBuf,
     /// Git's administrative id.
     pub(super) id: String,
     pub(super) stale_lock: bool,
+}
+
+impl WorktreeTarget {
+    /// As Git takes it, which reads no Windows verbatim path.
+    pub(super) fn arg(&self) -> String {
+        let text = self.path.to_string_lossy().into_owned();
+        text.strip_prefix(r"\\?\")
+            .map(str::to_owned)
+            .unwrap_or(text)
+    }
+
+    pub(super) fn folder_name(&self) -> String {
+        let name = self.path.file_name();
+        name.map_or_default(|name| name.to_string_lossy().into_owned())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,6 +128,8 @@ pub(super) struct Census {
     entries: Vec<(PorcelainEntry, Option<String>)>,
     branches: Vec<(String, String, Option<i64>)>,
     origin: HashMap<String, String>,
+    /// Held by an unfinished operation, whose worktree Git lists without a branch.
+    held: HashSet<String>,
     holders: Option<Vec<Holder>>,
     off: HashSet<Guard>,
 }
@@ -247,6 +206,19 @@ pub(super) fn last_fetch_at(root: &Path) -> Option<u64> {
         .modified()
         .ok()?;
     u64::try_from(::confined_files::epoch_milliseconds(modified)).ok()
+}
+
+/// The branches that operations in any worktree hold; `None` when one could not be read.
+fn held_by_operations(common_dir: &Path) -> Option<HashSet<String>> {
+    let mut held = branches_held(common_dir).ok()?;
+    let own = match std::fs::read_dir(common_dir.join("worktrees")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(held),
+        found => found.ok()?,
+    };
+    for git_dir in own {
+        held.extend(branches_held(&git_dir.ok()?.path()).ok()?);
+    }
+    Some(held)
 }
 
 impl Census {
@@ -337,6 +309,7 @@ impl Census {
             ))
         })
         .collect();
+        let held = held_by_operations(&common_dir).ok_or("unreadable")?;
         Ok(Self {
             main,
             common_dir,
@@ -346,6 +319,7 @@ impl Census {
             entries,
             branches,
             origin,
+            held,
             holders,
             off: HashSet::new(),
         })
@@ -460,6 +434,9 @@ impl Census {
     }
 
     fn judge(&self, item: &Item, entry: Option<&PorcelainEntry>) -> Verdict {
+        if self.is_in_operation(item) {
+            return Verdict::Keep(KeptReason::InProgress);
+        }
         let root = &self.main;
         let ahead = read(
             root,
@@ -494,6 +471,9 @@ impl Census {
             if self.on(Guard::Outside) && !path.starts_with(&self.main) {
                 return Verdict::Keep(KeptReason::Outside);
             }
+            if let Some(reason) = self.worktrees_inside(&path) {
+                return Verdict::Keep(reason);
+            }
             if self.on(Guard::Lock) && entry.locked.is_some() && !target.stale_lock {
                 return Verdict::Keep(KeptReason::LiveLock);
             }
@@ -527,6 +507,30 @@ impl Census {
             }
         }
         Verdict::Remove
+    }
+
+    fn is_in_operation(&self, item: &Item) -> bool {
+        let branch = item.branch.as_ref();
+        let own = item.worktree.as_ref();
+        branch.is_some_and(|name| self.held.contains(name))
+            || own.is_some_and(|worktree| {
+                let git_dir = self.common_dir.join("worktrees").join(&worktree.id);
+                OperationInProgress::in_git_dir(&git_dir).is_some()
+            })
+    }
+
+    /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.
+    fn worktrees_inside(&self, worktree: &Path) -> Option<KeptReason> {
+        let inside: Vec<String> = self
+            .entries
+            .iter()
+            .map(|(entry, _)| normalize(&entry.path))
+            .filter_map(|path| Some(path.strip_prefix(worktree).ok()?.to_path_buf()))
+            .filter(|path| !path.as_os_str().is_empty())
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        let (paths, more) = shortened(inside);
+        (!paths.is_empty()).then_some(KeptReason::HoldsWorktree { paths, more })
     }
 
     /// Why a worktree without a commit of its own stays: who works there or what is not committed
@@ -658,10 +662,14 @@ impl Census {
                 return Some(KeptReason::Uncommitted);
             }
         }
-        let secret: Vec<String> = ignored
+        let mut secret: Vec<String> = ignored
             .iter()
             .flat_map(|path| secret_paths(worktree, path))
             .collect();
+        match repositories_inside(worktree, ENTRIES_LOOKED_AT) {
+            Ok(found) => secret.extend(found.iter().map(|path| path.to_string_lossy().into())),
+            Err(Unfinished) => return Some(KeptReason::Unchecked),
+        }
         if self.on(Guard::Secret) && !secret.is_empty() {
             return Some(listed(
                 KeptReason::Secret {
@@ -715,7 +723,7 @@ impl Census {
     }
 }
 
-/// An ignored entry that names a secret, is Claude Code's local settings, or holds a `.git`.
+/// An ignored entry that names a secret, is Claude Code's local settings, or is a `.git`.
 fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     let name_says = crate::code_reader::refusal::path_refusal(path)
         == Some(crate::code_reader::SECRET)
@@ -727,9 +735,6 @@ fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     }
     let full = worktree.join(path);
     let mut found = Vec::new();
-    if full.is_dir() && std::fs::symlink_metadata(full.join(".git")).is_ok() {
-        found.push(format!("{path}/.git"));
-    }
     if full.is_dir()
         && std::fs::symlink_metadata(full.join("settings.local.json")).is_ok()
         && path.ends_with(".claude")
@@ -739,15 +744,46 @@ fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
     found
 }
 
-fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
+fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {
     paths.sort();
-    let more = paths.len().saturating_sub(PATHS_SHOWN);
+    let more = u32::try_from(paths.len().saturating_sub(PATHS_SHOWN)).unwrap_or(u32::MAX);
     paths.truncate(PATHS_SHOWN);
+    (paths, more)
+}
+
+fn listed(kind: KeptReason, paths: Vec<String>) -> KeptReason {
+    let (paths, more) = shortened(paths);
     match kind {
         KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
         KeptReason::Filtered { .. } => KeptReason::Filtered { paths, more },
         _ => KeptReason::Files { paths, more },
     }
+}
+
+/// Fetches, then judges. The fetch only ever adds to what `origin/<base>` holds, so a failed
+/// one keeps more, never less.
+pub(super) fn fetch_and_plan(
+    root: &Path,
+    holders: Option<Vec<Holder>>,
+) -> Result<Plan, &'static str> {
+    let fetch = if !has_origin(root) {
+        FetchOutcome {
+            state: FetchState::NoRemote,
+            at: None,
+        }
+    } else if crate::git::fetch_prune_origin(root) == Ok(true) {
+        FetchOutcome {
+            state: FetchState::Fetched,
+            at: last_fetch_at(root),
+        }
+    } else {
+        FetchOutcome {
+            state: FetchState::Failed,
+            at: last_fetch_at(root),
+        }
+    };
+    let census = Census::read(root, holders, fetch.state)?;
+    Ok(plan(root, &census, fetch))
 }
 
 /// The plan: every candidate, those to remove oldest last commit first.
@@ -783,7 +819,7 @@ pub(super) fn plan(root: &Path, census: &Census, fetch: FetchOutcome) -> Plan {
     }
 }
 
-fn upstream_of(root: &Path, branch: &str) -> Option<(String, String)> {
+pub(super) fn upstream_of(root: &Path, branch: &str) -> Option<(String, String)> {
     let remote = trimmed(
         root,
         &["config", "--get", &format!("branch.{branch}.remote")],

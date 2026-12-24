@@ -14,8 +14,7 @@ use crate::shown;
 /// The lines with no newer-build case yet, by the slice of `docs/architecture/migration.md` that
 /// gives them one. An entry goes with its case, and `the_allowance_only_shrinks` holds how many
 /// are left; none is added.
-pub const NO_CASE_YET: [(&str, &[&str]); 3] = [
-    ("S10", &["workshop-cleanup.log"]),
+pub const NO_CASE_YET: [(&str, &[&str]); 2] = [
     (
         "S19",
         &[

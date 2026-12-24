@@ -523,19 +523,25 @@ folder is gone included; a branch without a worktree that never moved is left ou
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
 ten minutes. Later presses remove at once, one item at a time, oldest last
-commit first, on a thread of their own with each step sent over a channel.
-Before each act Rust writes a line (time, action, branch, head sha, result; no
-path; the last 1,000 in `<app data>/workshop-cleanup.log`), reads the item
+commit first, and each step reaches the page as it happens. Cleaning up and Put back
+are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line
+(time, branch, head sha, number of worktrees; no path) in `<app data>/acts.log` and its
+result after, and an item whose line cannot be written is not touched. It reads the item
 again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
 `git worktree remove` without `--force`, and deletes the branch only while it
 still points at the checked sha; no branch on origin is deleted. Rows read
 Waiting, Removing… and Removed · sha; the removing row wears the run-stage
 pulse, still under Reduce Motion, and the count and the time left (from the
 items that finished) count up. **Hide** closes the dialog and the button reads
-`cleanup.header.running`; pressing it reopens the dialog. At the end the dialog
-shows the disk space this disk gained, every kept item by name under its reason,
-and **Put back**, which recreates each branch at its sha and each worktree at
-its path until **Close**; a name taken meanwhile is skipped and named. Ignored
+`cleanup.header.running`, then `cleanup.header.done`; pressing it reopens the dialog
+with the run or its result, never a second removal. When Atlas cannot tell whether an item
+was removed, or the answer of the press was lost, its row says so and names the folder to
+look at; the next removal starts from a new plan. An item that was not removed says why.
+At the end the dialog shows the disk space this disk gained, every kept item by name under
+its reason, and **Put back**, which recreates each branch at its sha and each worktree at
+its path. An item comes back whole, or its branch comes back without its folder (something
+stands there now, or Git stopped), and Put back is offered again until every item is
+whole or the dialog is closed with **Close**. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:
 [one-press cleanup](../specs/2026-12-20-workshop-one-press-cleanup.md).
