@@ -1,6 +1,6 @@
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
 import { segmentsBelow, TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
-import type { FileAnswer, FileMark } from '@/shared/lib/open-vault/evidence-protocol';
+import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
@@ -80,12 +80,10 @@ interface Turn {
 }
 
 interface Answer {
-  /** Every concept the file touches. */
-  marks: readonly FileMark[];
+  /** Each concept whose note the file is, or that cites it by path; a likeness marks none. */
+  concepts: readonly string[];
   revision: string;
 }
-
-type Touched = Pick<AgentChange, 'concept' | 'reach'>;
 
 interface Folder {
   graph: FolderGraph;
@@ -290,7 +288,7 @@ export class AgentWork {
     const need = (path: string, again: boolean) => {
       const answer = folder.answers.get(path);
       // A file just written may be a concept the folder holds only from its next revision on.
-      if (!answer || (again && answer.marks.length === 0 && answer.revision !== revision)) paths.add(path);
+      if (!answer || (again && answer.concepts.length === 0 && answer.revision !== revision)) paths.add(path);
     };
     for (const turn of folder.turns.values()) {
       for (const call of turn.calls) for (const path of call.paths) need(path, call.editsPaths);
@@ -312,7 +310,7 @@ export class AgentWork {
       if (now?.openId === at.openId) {
         paths.forEach((file, i) => {
           const answer = answers?.[i];
-          folder.answers.set(file, { marks: answer?.kind === 'touches' ? answer.marks : [], revision: revisionOf(at) });
+          folder.answers.set(file, { concepts: answer?.kind === 'touches' ? answer.marks.filter(({ reason }) => reason.kind === 'document' || reason.kind === 'path').map(({ concept }) => concept) : [], revision: revisionOf(at) });
         });
       }
       this.settle(path, folder);
@@ -359,11 +357,8 @@ export class AgentWork {
   }
 
   /** The concepts a file touches as the screen holds them; `undefined` until it is known. */
-  private touchedBy(folder: Folder, path: string): Touched[] | undefined {
-    return folder.answers.get(path)?.marks.flatMap(({ concept, reason }) => {
-      const id = folder.graph.ids.get(concept);
-      return id === undefined ? [] : [{ concept: id, reach: reason.kind === 'document' || reason.kind === 'path' ? 'itself' as const : 'inside' as const }];
-    });
+  private touchedBy(folder: Folder, path: string): string[] | undefined {
+    return folder.answers.get(path)?.concepts.flatMap((concept) => folder.graph.ids.get(concept) ?? []);
   }
 
   private idsOf(folder: Folder, slugs: readonly string[]): string[] {
@@ -372,7 +367,7 @@ export class AgentWork {
 
   private callOf(folder: Folder, call: TurnCall): AgentCall {
     const found = call.paths.map((path) => this.touchedBy(folder, path));
-    const places = found.includes(undefined) ? null : [...new Set([...this.idsOf(folder, call.slugs), ...found.flatMap((touched) => (touched ?? []).map(({ concept }) => concept))])];
+    const places = found.includes(undefined) ? null : [...new Set([...this.idsOf(folder, call.slugs), ...found.flatMap((touched) => touched ?? [])])];
     return { id: call.id, verb: call.verb, status: call.status, places, file: call.paths.length === 1 ? lastPart(call.paths[0]!) : null };
   }
 
@@ -382,21 +377,20 @@ export class AgentWork {
     for (const call of turn.calls) {
       const order = turn.finished.get(call.id);
       if (call.status !== 'done' || order === undefined) continue;
-      for (const concept of this.idsOf(folder, call.writes)) told.push({ concept, reach: 'itself', order, tracked: true });
+      for (const concept of this.idsOf(folder, call.writes)) told.push({ concept, order, tracked: true });
       if (call.editsPaths) for (const path of call.paths) {
-        for (const touched of this.touchedBy(folder, path) ?? []) told.push({ ...touched, order, tracked: correction.tracked.has(path) });
+        for (const concept of this.touchedBy(folder, path) ?? []) told.push({ concept, order, tracked: correction.tracked.has(path) });
       }
     }
-    const said = told.map(({ concept, reach, order }): AgentChange => ({ concept, reach, order }));
+    const said = told.map(({ concept, order }): AgentChange => ({ concept, order }));
     if (correction.groups === null) return said;
     const stood = correction.standing.map((path) => this.touchedBy(folder, path));
     // Until every file has its answer the list cannot say what it lacks.
     if (stood.includes(undefined)) return said;
-    const standing = new Map<string, AgentChange['reach']>();
-    for (const { concept, reach } of stood.flatMap((touched) => touched ?? [])) if (standing.get(concept) !== 'itself') standing.set(concept, reach);
+    const standing = new Set(stood.flatMap((touched) => touched ?? []));
     const kept = said.filter((change, i) => !told[i]!.tracked || !correction.complete || standing.has(change.concept));
     const known = new Set(kept.map((change) => change.concept));
-    const missed = [...standing].filter(([concept]) => !known.has(concept));
-    return [...kept, ...missed.map(([concept, reach]): AgentChange => ({ concept, reach, order: correction.order }))];
+    const missed = [...standing].filter((concept) => !known.has(concept));
+    return [...kept, ...missed.map((concept): AgentChange => ({ concept, order: correction.order }))];
   }
 }

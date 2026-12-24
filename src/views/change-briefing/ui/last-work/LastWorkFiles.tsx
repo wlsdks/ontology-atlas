@@ -5,10 +5,10 @@ import { cn } from '@/shared/lib/cn';
 import { pathName } from '@/shared/lib/path-name';
 import { RowButton } from '@/shared/ui';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import type { CappedGroup, WorkFile, WorkFiles, WorkReading } from '../../model/last-work';
+import type { WorkFile, WorkFiles, WorkReading } from '../../model/last-work';
 import { ChangedLines } from './ChangedLines';
 
-const CAPPED_SHOWN = 5;
+const UNCITED_SHOWN = 5;
 const DIVIDED = 'border-t border-[color:var(--color-border-soft)] first:border-t-0';
 
 export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll }: {
@@ -17,27 +17,20 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
   reading: WorkReading;
   nameOf: (concept: string) => string;
   onPress: (path: string) => void;
-  onShowAll: (group: CappedGroup) => void;
+  onShowAll: () => void;
 }) {
   const t = useTranslations('changeBriefing.lastWork');
+  const uncited = reading.showsAllUncited ? files.uncited : files.uncited.slice(0, UNCITED_SHOWN);
+  const undrawn = files.uncited.length - uncited.length;
   const rowsOf = (rows: readonly WorkFile[]) => rows.map((file) => <FileRow key={file.path} work={work} file={file} nameOf={nameOf}
     isChosen={reading.chosen === file.path} isOpen={reading.open.includes(file.path)} onPress={() => onPress(file.path)} />);
-  const cappedRowsOf = (group: CappedGroup) => {
-    const rows = files[group];
-    const drawn = reading.whole.includes(group) ? rows : rows.slice(0, CAPPED_SHOWN);
-    const undrawn = rows.length - drawn.length;
-    return <>
-      {rowsOf(drawn)}
-      {undrawn > 0 ? <li className={DIVIDED}>
-        <RowButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid={group === 'near' ? 'last-work-more-near' : 'last-work-more'} className="min-h-9 px-3 text-label" onClick={() => onShowAll(group)}>{t('moreFiles', { count: undrawn })}</RowButton>
-      </li> : null}
-    </>;
-  };
   return <div className="min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
     {files.cited.length > 0 ? <FileGroup title={t('citedHeader')} count={files.cited.length} testId="last-work-cited">{rowsOf(files.cited)}</FileGroup> : null}
-    {files.near.length > 0 ? <FileGroup title={t('nearHeader')} note={t('nearNote')} count={files.near.length} testId="last-work-near">{cappedRowsOf('near')}</FileGroup> : null}
     {files.uncited.length > 0 ? <FileGroup title={t('uncitedHeader')} note={t('uncitedNote')} count={files.uncited.length} testId="last-work-uncited">
-      {cappedRowsOf('uncited')}
+      {rowsOf(uncited)}
+      {undrawn > 0 ? <li className={DIVIDED}>
+        <RowButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid="last-work-more" className="min-h-9 px-3 text-label" onClick={onShowAll}>{t('moreFiles', { count: undrawn })}</RowButton>
+      </li> : null}
     </FileGroup> : null}
     {files.notLookedAt.length > 0 ? <FileGroup title={t('notLookedAtHeader')} note={t('notLookedAtNote')} count={files.notLookedAt.length} testId="last-work-not-looked-at">{rowsOf(files.notLookedAt)}</FileGroup> : null}
     {work.filesLeftOut > 0 ? <p data-testid="last-work-left-out" className={cn(DIVIDED, 'px-3 py-2.5 text-label text-[color:var(--color-text-tertiary)]')}>{t('leftOut', { count: work.filesLeftOut })}</p> : null}
@@ -71,7 +64,7 @@ function FileRow({ work, file, nameOf, isChosen, isOpen, onPress }: {
           <span className="max-w-[70%] flex-none truncate font-mono text-label text-[color:var(--color-text-primary)]">{name}</span>
           <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)] [direction:rtl]"><bdi>{folder.replace(/\/$/, '')}</bdi></span>
         </> : <>
-          <span className="max-w-[60%] flex-none truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{nameOf(first.id)}{others.length > 0 ? ` ${t('otherConcepts', { count: others.length })}` : ''}</span>
+          <span className="max-w-[60%] flex-none truncate text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{nameOf(first)}{others.length > 0 ? ` ${t('otherConcepts', { count: others.length })}` : ''}</span>
           <span className="min-w-0 truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{name}</span>
         </>}
       </span>

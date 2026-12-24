@@ -32,18 +32,18 @@
     "noLines": "No line changed. Only its name or permissions did.",
     "paneLabel": "What the map says about {file}",
     "noConcept": "No concept cites this file.",
-    "moreConcepts": "{count, plural, one {# more concept is} other {# more concepts are}} marked for this file.",
+    "moreConcepts": "{count, plural, one {# more concept cites} other {# more concepts cite}} this file.",
     "mostChanged": "{total, plural, one {# code file} other {# code files}} changed. Of the {listed, number} that changed most, {cited, plural, one {# is} other {# are}} cited on the map and {uncited, plural, one {# is} other {# are}} not.",
     "uncitedNote": "A concept usually cites only the file it starts in. Add to the map only if this work brought a new behaviour.",
     "older": "{count, plural, one {# place} other {All # places}} to check",
     "historyCut": "Only the newest commits of this repository were cloned, so what the last work changed is not known here.",
     "newEmpty": "This file is new and empty.",
     "goneEmpty": "This empty file was deleted.",
-    "nearHeader": "Near a concept",
-    "nearNote": "No concept cites these files. Each stands with the concept whose code is nearest, which may not be about it.",
     "notLookedAtHeader": "Not looked for",
     "notLookedAtNote": "Atlas does not know which code folder of this map the file belongs to, so it did not look for it on the map.",
-    "namedInText": "No concept cites this file by its path. {count, plural, one {The document of {names} names it in its text.} other {The documents of {names} name it in their text.}}"
+    "namedInText": "No concept cites this file by its path. {count, plural, one {The document of {names} names it in its text.} other {The documents of {names} name it in their text.}}",
+    "near": "No concept cites this file. The nearest code on the map is that of {name} in {folder}, which may be unrelated.",
+    "nearTop": "No concept cites this file. The nearest code on the map is that of {name} at the top of the folder, which may be unrelated."
   },
   "recheck": {
     "title": "To review",
@@ -257,10 +257,5 @@
   "groupFiles": "Files in this group",
   "findFile": "Find a changed file",
   "fileMatches": "{count} of {total, plural, one {# file} other {# files}}",
-  "noMatchingFiles": "No matching files. Change or clear the search.",
-  "markReason": {
-    "near": "Its document does not name this code. Its own code in {folder} is the nearest on the map.",
-    "nearTop": "Its document does not name this code. Its own code at the top of the folder is the nearest on the map.",
-    "nearShort": "nearby code"
-  }
+  "noMatchingFiles": "No matching files. Change or clear the search."
 }

@@ -1,7 +1,6 @@
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { localDate } from './briefing-model';
-import { isCited, mergedMarks, type ConceptMark, type MarkReason } from './concept-mark';
 
 const MERGE_PREFIX = /^Merge #(\d+)(?: #\d+)*:\s*/i;
 const HOSTED_MERGE = /^Merge pull request #(\d+) from \S+/i;
@@ -17,7 +16,7 @@ export interface DigestChange {
   commit: BriefingCommit;
   number: number | null;
   files: number;
-  concepts: ConceptMark[];
+  concepts: string[];
   /** A file of it could not be looked for on the map, so that no concept is named says nothing. */
   notLookedAt: boolean;
   /** It changed a concept's own document, so the map changed with it. */
@@ -35,24 +34,18 @@ export interface DigestGroup {
   /** The label or top-level directory as written; '' for the other group, '.' for repository root files. */
   name: string;
   changes: DigestChange[];
-  concepts: ConceptMark[];
+  concepts: string[];
 }
 
 export type NotableReason = { kind: 'revert' } | { kind: 'breaking' } | { kind: 'reach'; count: number } | { kind: 'size'; count: number };
 export interface NotableChange { change: DigestChange; reason: NotableReason }
 
 /**
- * The changes that touched each concept, first the one most changes cite; of the rest, those that
+ * The changes that touched each concept, busiest concept first; of the rest, those that
  * edited concept documents, those with a file not looked for, and those no concept cites. Each list
  * newest first.
  */
-export interface MapReach { concepts: ReachedConcept[]; documents: DigestChange[]; notLookedAt: DigestChange[]; offMap: DigestChange[] }
-export interface ReachedConcept extends ConceptMark { changes: DigestChange[] }
-
-/** Why a change marks a concept it is listed under. */
-export function reasonIn(change: DigestChange, concept: string): MarkReason | null {
-  return change.concepts.find(mark => mark.id === concept)?.reason ?? null;
-}
+export interface MapReach { concepts: { id: string; changes: DigestChange[] }[]; documents: DigestChange[]; notLookedAt: DigestChange[]; offMap: DigestChange[] }
 
 export interface ChangeDigest {
   changes: number;
@@ -173,21 +166,14 @@ function newestFirst(changes: readonly DigestChange[]) {
   return changes.map((change, index) => ({ change, index })).sort((a, b) => time(b.change) - time(a.change) || a.index - b.index).map(entry => entry.change);
 }
 
-/** The concepts of `newest`: a likeness never ranks one above a concept whose document names the code. */
-function reachedConcepts(newest: readonly DigestChange[]): ReachedConcept[] {
-  const members = new Map<string, { changes: DigestChange[]; cited: number }>();
-  for (const change of newest) {
-    for (const mark of change.concepts) {
-      let member = members.get(mark.id);
-      if (!member) members.set(mark.id, (member = { changes: [], cited: 0 }));
-      member.changes.push(change);
-      if (isCited(mark)) member.cited += 1;
-    }
-  }
-  const countsOf = (id: string) => members.get(id) ?? { changes: [], cited: 0 };
-  return mergedMarks(newest.flatMap(change => change.concepts))
-    .map(mark => ({ ...mark, changes: countsOf(mark.id).changes }))
-    .sort((a, b) => countsOf(b.id).cited - countsOf(a.id).cited || b.changes.length - a.changes.length || compareText(a.id, b.id));
+function conceptCounts(changes: readonly DigestChange[]) {
+  const counts = new Map<string, number>();
+  for (const change of changes) for (const concept of change.concepts) counts.set(concept, (counts.get(concept) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || compareText(a[0], b[0]));
+}
+
+function rankedConcepts(changes: readonly DigestChange[]) {
+  return conceptCounts(changes).map(([concept]) => concept);
 }
 
 /** O(changes × concepts + concepts log concepts). */
@@ -195,8 +181,16 @@ export function mapReach(changes: readonly DigestChange[]): MapReach {
   const newest = newestFirst(changes);
   const rest = newest.filter(change => change.concepts.length === 0);
   const unedited = rest.filter(change => !change.editsDocuments);
+  const members = new Map<string, DigestChange[]>();
+  for (const change of newest) {
+    for (const concept of change.concepts) {
+      const list = members.get(concept);
+      if (list) list.push(change);
+      else members.set(concept, [change]);
+    }
+  }
   return {
-    concepts: reachedConcepts(newest),
+    concepts: conceptCounts(changes).map(([id]) => ({ id, changes: members.get(id) ?? [] })),
     documents: rest.filter(change => change.editsDocuments),
     notLookedAt: unedited.filter(change => change.notLookedAt),
     offMap: unedited.filter(change => !change.notLookedAt),
@@ -219,8 +213,7 @@ function pickNotable(changes: readonly DigestChange[]): NotableChange[] {
   const byMost = (count: (change: DigestChange) => number) => (a: DigestChange, b: DigestChange) => count(b) - count(a);
   take(newest.filter(change => isRevert(change.commit)), () => ({ kind: 'revert' }));
   take(newest.filter(change => isMarkedBreaking(change.commit)), () => ({ kind: 'breaking' }));
-  const cited = (change: DigestChange) => change.concepts.filter(isCited).length;
-  take(newest.filter(change => cited(change) >= 2).sort(byMost(cited)), change => ({ kind: 'reach', count: cited(change) }));
+  take(newest.filter(change => change.concepts.length >= 2).sort(byMost(change => change.concepts.length)), change => ({ kind: 'reach', count: change.concepts.length }));
   take(newest.filter(change => change.files >= sizeFloor).sort(byMost(change => change.files)), change => ({ kind: 'size', count: change.files }));
   return picked;
 }
@@ -229,12 +222,12 @@ function pickNotable(changes: readonly DigestChange[]): NotableChange[] {
  * Groups by the label in each title, or by top-level directory when under half the titles carry one;
  * the seven largest are named and the rest join one last group. O(changes × paths + groups log groups).
  */
-export function buildChangeDigest(commits: readonly BriefingCommit[], marksByPath: ReadonlyMap<string, readonly ConceptMark[]>, conceptDocuments: ReadonlySet<string> = new Set(), isLookedAt: (path: string) => boolean = () => true): ChangeDigest {
+export function buildChangeDigest(commits: readonly BriefingCommit[], conceptsByPath: ReadonlyMap<string, readonly string[]>, conceptDocuments: ReadonlySet<string> = new Set(), isLookedAt: (path: string) => boolean = () => true): ChangeDigest {
   const changes: DigestChange[] = commits.map(commit => ({
     commit,
     number: pullRequestNumber(commit.subject),
     files: new Set(commit.paths).size,
-    concepts: mergedMarks(commit.paths.flatMap(path => marksByPath.get(path) ?? [])).sort((a, b) => Number(isCited(b)) - Number(isCited(a))),
+    concepts: [...new Set(commit.paths.flatMap(path => conceptsByPath.get(path) ?? []))],
     notLookedAt: !commit.paths.every(isLookedAt),
     editsDocuments: commit.paths.some(path => conceptDocuments.has(path)),
     type: commitType(commit.subject, commit.message),
@@ -257,7 +250,7 @@ export function buildChangeDigest(commits: readonly BriefingCommit[], marksByPat
   const rest = [...ranked.slice(NAMED_GROUP_LIMIT).flatMap(([, bucket]) => bucket), ...unnamed];
   const group = (kind: DigestGroupKind, name: string, members: DigestChange[]): DigestGroup => {
     const ordered = newestFirst(members);
-    return { key: `${kind}:${name}`, kind, name, changes: ordered, concepts: reachedConcepts(ordered).map(({ id, reason }) => ({ id, reason })) };
+    return { key: `${kind}:${name}`, kind, name, changes: ordered, concepts: rankedConcepts(ordered) };
   };
   const groups = named.map(([name, members]) => group(grouping, name, members));
   if (rest.length) groups.push(group('other', '', rest));

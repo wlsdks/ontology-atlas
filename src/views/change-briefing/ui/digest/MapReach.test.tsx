@@ -21,7 +21,7 @@ function commit(subject: string, paths: string[]): BriefingCommit {
   return { hash: sequence.toString(16).padStart(40, '0'), subject, committedAt: `2026-12-09T09:${String(sequence).padStart(2, '0')}:00Z`, paths };
 }
 
-const concepts = new Map([['src/checkout/a.ts', [{ id: 'capabilities/checkout', reason: { kind: 'path' as const } }]]]);
+const concepts = new Map([['src/checkout/a.ts', ['capabilities/checkout']]]);
 const digest = buildChangeDigest([
   commit('fix(checkout): keep the total visible', ['src/checkout/a.ts']),
   commit('fix(checkout): round the tax', ['src/checkout/a.ts']),
@@ -54,20 +54,8 @@ it('opens a listed change in the full list and sends the outside card to every c
   expect(props.onSeeAll).toHaveBeenCalledOnce();
 });
 
-it('says what a concept rests on when no path names the code, and marks a surer one\'s weaker change', () => {
-  const near = { kind: 'near' as const, folder: 'src/pay' };
-  const [first, second] = digest.reach.concepts[0].changes;
-  const weak = { ...second, concepts: [{ id: 'cited', reason: near }] };
-  const reach = { concepts: [{ id: 'near', reason: near, changes: [] }, { id: 'cited', reason: { kind: 'path' as const }, changes: [first, weak] }], documents: [], notLookedAt: [], offMap: [] };
-  draw({ reach, conceptTitle: id => id });
-  const card = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!);
-  expect(card('near').getByText('near src/pay')).toBeVisible();
-  expect(card('cited').queryByTestId('mark-reason')).toBeNull();
-  expect(card('cited').getAllByText('nearShort')).toHaveLength(1);
-});
-
 it('draws five concepts, then shows the rest on request', () => {
-  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, reason: { kind: 'path' as const }, changes: digest.reach.concepts[0].changes })), documents: [], notLookedAt: [], offMap: [] };
+  const many = { concepts: Array.from({ length: 7 }, (_, index) => ({ id: `c${index}`, changes: digest.reach.concepts[0].changes })), documents: [], notLookedAt: [], offMap: [] };
   draw({ reach: many, conceptTitle: id => id, conceptDomain: () => null });
   expect(screen.getAllByRole('link', { name: /^reach.showOnMapLabel/ })).toHaveLength(5);
   fireEvent.click(screen.getByRole('button', { name: 'reach.showMore 2' }));

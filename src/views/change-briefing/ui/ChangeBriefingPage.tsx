@@ -35,7 +35,6 @@ import { useEnclosingRepository } from '../model/use-enclosing-repository';
 import { useStartProjectGit } from '../model/use-start-project-git';
 import { historyRead, historySource } from '@/shared/lib/project-source/history-source';
 import { useChangeDigest } from '../model/use-change-digest';
-import { useMarkReason } from './mark-reason';
 import { useReleaseReading } from '../model/use-release-reading';
 import { BriefingPatch } from './sources/BriefingPatch';
 import { BriefingFileList } from './sources/BriefingFileList';
@@ -215,7 +214,6 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const loading = byRelease ? releases.spanLoading : dated.loading;
   const error = byRelease ? releases.spanError : dated.error;
   const refresh = byRelease ? releases.refresh : dated.refresh;
-  const why = useMarkReason();
   const { conceptGroups, conceptTitles, conceptDomains, digest } = useChangeDigest(data, sourceChoice ? NO_DOCS : docs, locale, project, vaultPath, { digest: view === 'digest', files: section === 'files' });
   const grouped = section === 'files' ? conceptGroups : null;
   const scopeKey = JSON.stringify([root, readProject, range?.startEpoch, range?.endEpoch, data?.snapshot, data?.head, data?.base, data?.tip]);
@@ -691,7 +689,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 space-y-1">
                 <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
-                <p className="text-label text-[color:var(--color-text-secondary)]">{[t('groupCounts', { commits: readingGroup.commits.length, files: readingGroup.paths.length }), selected.reason && why.sentence(selected.reason)].filter(Boolean).join(' · ')}</p>
+                <p className="text-label text-[color:var(--color-text-secondary)]">{t('groupCounts', { commits: readingGroup.commits.length, files: readingGroup.paths.length })}</p>
               </div>
               <Button variant="ghost" size="sm" onClick={back}>{t('back')}</Button>
             </div>

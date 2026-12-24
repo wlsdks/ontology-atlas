@@ -59,16 +59,20 @@ const touching = (...marks: [string, FileReason['kind']][]): FileAnswer => ({
 describe('concept evidence grouping', () => {
   const docs = [doc('capabilities/search'), doc('capabilities/browse')];
   const answers = new Map([
-    ['src/search.ts', touching(['capabilities/search', 'near'])],
-    ['src/shared/query.ts', touching(['capabilities/search', 'path'], ['capabilities/browse', 'near'])],
+    ['src/search.ts', touching(['capabilities/search', 'path'])],
+    ['src/shared/query.ts', touching(['capabilities/search', 'path'], ['capabilities/browse', 'path'])],
+    ['src/near.ts', touching(['capabilities/browse', 'near'])],
     ['src/named.ts', touching(['capabilities/browse', 'text'])],
     ['docs/map/capabilities/search.md', touching(['capabilities/search', 'document'])],
   ]);
-  it('gives a group the surest reason of its files, and none to a concept only its text or its own document ties to one', () => {
+  it('groups a file by the concepts that cite it by path, never by a text, a folder nearby or a document of its own', () => {
     const paths = [...answers.keys()];
     const result = groupBriefing([{ hash: 'a', subject: '', paths }], docs, 'en', answers);
-    expect(result.groups.map(({ id, reason }) => [id, reason?.kind ?? null])).toEqual([['capabilities/search', 'path'], ['capabilities/browse', 'near'], ['unmapped', null]]);
-    expect(result.groups.at(-1)?.paths).toEqual(['src/named.ts', 'docs/map/capabilities/search.md']);
+    expect(result.groups.map(({ id, paths: held }) => [id, held])).toEqual([
+      ['capabilities/search', ['src/search.ts', 'src/shared/query.ts']],
+      ['capabilities/browse', ['src/shared/query.ts']],
+      ['unmapped', ['src/near.ts', 'src/named.ts', 'docs/map/capabilities/search.md']],
+    ]);
   });
   it('preserves multiple memberships, deleted paths, Hangul and unmapped files without additive totals', () => {
     const commits = [{ hash: 'one', subject: 'claim: everything is safe', paths: ['src/search.ts', 'src/shared/query.ts', 'src/sharedly/no.ts', '한글/삭제.ts'] }, { hash: 'two', subject: 'revert', paths: ['src/shared/query.ts'] }];
@@ -94,7 +98,7 @@ describe('concept evidence grouping', () => {
   it('partitions unmapped paths into literal source areas without losing evidence', () => {
     const paths = ['README.md', '한글.md', 'src/widgets/map/draw.ts', 'src/widgets/map/input.ts', 'src/short.ts', 'mcp/src/tools/read.mjs', '한글/경로.ts'];
     const commits = [{ hash: 'a', subject: 'unverified', paths }];
-    const areas = groupSourceAreas({ id: 'unmapped', title: '', reason: null, paths, commits });
+    const areas = groupSourceAreas({ id: 'unmapped', title: '', paths, commits });
     expect(areas.flatMap(area => area.paths).sort()).toEqual([...paths].sort());
     expect(areas.find(area => area.id === 'src/widgets/map')?.paths).toHaveLength(2);
     expect(areas.find(area => area.id === '.')?.paths).toEqual(['README.md', '한글.md']);

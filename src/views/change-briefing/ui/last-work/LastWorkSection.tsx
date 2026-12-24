@@ -14,7 +14,7 @@ import { LastWorkPane } from './LastWorkPane';
 
 const LINE = 'pt-6 text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]';
 
-/** The last work that changed code: which of its files concepts on the map touch and why, which none does, and the changed lines in place. */
+/** The last work that changed code: which of its files concepts on the map cite, which none does, and the changed lines in place. */
 export function LastWorkSection({ last, board, saysCodeUnreached, older, onSeeOlder }: {
   last: LastWorkState;
   board: RecheckBoard;
@@ -63,7 +63,7 @@ function FoundWork({ work, files, board, older, onSeeOlder }: { work: FinishedWo
   const reading = readingOf(kept, work.tip, files);
   const chosen = listedFiles(files).find((file) => file.path === reading.chosen) ?? null;
   const cited = files.cited.length;
-  const uncited = files.near.length + files.uncited.length;
+  const uncited = files.uncited.length;
   const listed = listedFiles(files).length;
   const total = listed + work.filesLeftOut;
   return <section aria-labelledby={headingId} data-testid="last-work" className="space-y-5 pt-6">
@@ -85,7 +85,7 @@ function FoundWork({ work, files, board, older, onSeeOlder }: { work: FinishedWo
     </header>
     <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
       <LastWorkFiles work={work} files={files} reading={reading} nameOf={nameOf}
-        onPress={(path) => setKept(pressed(reading, path))} onShowAll={(group) => setKept({ ...reading, whole: [...reading.whole, group] })} />
+        onPress={(path) => setKept(pressed(reading, path))} onShowAll={() => setKept({ ...reading, showsAllUncited: true })} />
       {chosen ? <LastWorkPane file={chosen} nameOf={nameOf} notLookedAt={files.notLookedAt.includes(chosen)} nodes={nodes} board={board} /> : null}
     </div>
   </section>;

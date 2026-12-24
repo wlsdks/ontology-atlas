@@ -32,18 +32,18 @@
     "noLines": "没有改动任何行，只改了名称或权限。",
     "paneLabel": "地图上关于 {file} 的内容",
     "noConcept": "没有概念写到这个文件。",
-    "moreConcepts": "还有 {count, number} 个概念标在这个文件上。",
+    "moreConcepts": "还有 {count, number} 个概念写到这个文件。",
     "mostChanged": "改动了 {total, number} 个代码文件。在改动最多的 {listed, number} 个里，{cited, number} 个写在地图的概念里，{uncited, number} 个没有写。",
     "uncitedNote": "概念通常只写它开始的那个文件。只有这次工作带来新行为时，才需要补充到地图。",
     "older": "全部待复查处 {count, number} 处",
     "historyCut": "这个仓库只下载了最近的历史。缺少前一个提交，因此无法知道最近一次工作改动了什么。",
     "newEmpty": "这是新建的空文件。",
     "goneEmpty": "删除了一个空文件。",
-    "nearHeader": "靠近某个概念的代码",
-    "nearNote": "没有概念写到这些文件。这里列出代码离得最近的概念，它们不一定相关。",
     "notLookedAtHeader": "未能在地图上查找的代码",
     "notLookedAtNote": "不清楚这个文件属于这张地图的哪个代码文件夹，因此没有在地图上查找。",
-    "namedInText": "没有概念按路径写到这个文件。{names} 的文档在正文中提到了它。"
+    "namedInText": "没有概念按路径写到这个文件。{names} 的文档在正文中提到了它。",
+    "near": "没有概念写到这个文件。地图上离得最近的是“{name}”在 {folder} 中的代码，它们不一定相关。",
+    "nearTop": "没有概念写到这个文件。地图上离得最近的是“{name}”在最上层文件夹中的代码，它们不一定相关。"
   },
   "recheck": {
     "title": "待审阅",
@@ -257,10 +257,5 @@
   "groupFiles": "此分组中的文件",
   "findFile": "查找更改的文件",
   "fileMatches": "共 {total} 个文件，匹配 {count} 个",
-  "noMatchingFiles": "没有匹配的文件。请更改或清除搜索词。",
-  "markReason": {
-    "near": "这个概念的文档没有写到这段代码。它在 {folder} 中的代码是地图上离得最近的。",
-    "nearTop": "这个概念的文档没有写到这段代码。它在最上层文件夹中的代码是地图上离得最近的。",
-    "nearShort": "邻近代码"
-  }
+  "noMatchingFiles": "没有匹配的文件。请更改或清除搜索词。"
 }

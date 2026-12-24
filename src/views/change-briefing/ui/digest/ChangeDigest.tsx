@@ -147,7 +147,7 @@ function NotableCards({ notable, conceptTitle, formatTime, onReveal }: { notable
             className="mt-3 line-clamp-2 break-words text-left text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] after:absolute after:inset-0 after:rounded-panel focus-visible:text-[color:var(--color-indigo-text-soft)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-[color:var(--color-indigo-focus-ring)]">{plain}</button>
           <p className="mt-2 font-mono text-label tabular-nums text-[color:var(--color-text-tertiary)]">{[change.number !== null ? `#${change.number}` : null, formatTime(commit.committedAt)].filter(Boolean).join(' · ')}</p>
           {change.concepts.length > 0 && <div className="relative mt-auto flex flex-wrap gap-2 pt-4">
-            <ConceptLinks marks={change.concepts} conceptTitle={conceptTitle} />
+            <ConceptLinks ids={change.concepts} conceptTitle={conceptTitle} />
           </div>}
         </li>;
       })}

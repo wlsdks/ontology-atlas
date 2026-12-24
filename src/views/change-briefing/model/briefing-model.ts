@@ -1,7 +1,7 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import { compareText } from '@/shared/lib/locale-text/text-order';
-import { marksOf, surerOf, type ConceptMark, type MarkReason } from './concept-mark';
+import { citedBy } from './cited-concepts';
 
 export type BriefingPeriod = 'day' | 'week' | 'month' | 'year' | 'custom';
 export interface BriefingRange { start: string; end: string; startEpoch: number; endEpoch: number }
@@ -47,8 +47,7 @@ export function periodLabel(period: BriefingPeriod, range: BriefingRange, locale
 }
 
 export interface BriefingCommit { hash: string; subject: string; message?: string; messageComplete?: boolean; paths: string[] }
-/** `reason` is the surest one its files have; null for a group that is no concept. */
-export interface ConceptGroup { id: string; title: string; reason: MarkReason | null; paths: string[]; commits: BriefingCommit[] }
+export interface ConceptGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
 
 /** Each group's commits, in commit order: the commits touching any of its paths. O(commits × paths). */
 function attachCommits(groups: Iterable<ConceptGroup>, commits: readonly BriefingCommit[]): void {
@@ -73,38 +72,36 @@ export function changedPaths(commits: readonly BriefingCommit[]): string[] {
 }
 
 /**
- * The commits by the concepts they touched, as `answers` says of each changed path
- * (`useFileConcepts`); a path may touch more than one, and one that touches none is unmapped.
+ * The commits by the concepts that cite what they changed, as `answers` says of each changed path
+ * (`useFileConcepts`); several may cite one path, and one that none cites is unmapped.
  * O(docs + commits × paths).
  */
 export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, answers: ReadonlyMap<string, FileAnswer>) {
   const bySlug = new Map(docs.map(doc => [doc.slug, doc]));
   const groups = new Map<string, ConceptGroup>();
   const allPaths = changedPaths(commits);
-  const marksByPath = new Map<string, ConceptMark[]>();
+  const conceptsByPath = new Map<string, string[]>();
   let unmapped = 0;
   for (const path of allPaths) {
-    const marks = marksOf(answers.get(path), 'note').filter(mark => bySlug.has(mark.id));
-    if (marks.length) marksByPath.set(path, marks); else unmapped++;
-    const owners: readonly { id: string; reason: MarkReason | null }[] = marks.length ? marks : [{ id: 'unmapped', reason: null }];
-    for (const { id, reason } of owners) {
+    const concepts = citedBy(answers.get(path), 'note').filter(slug => bySlug.has(slug));
+    if (concepts.length) conceptsByPath.set(path, concepts); else unmapped++;
+    for (const id of concepts.length ? concepts : ['unmapped']) {
       const doc = bySlug.get(id);
       const display = doc?.frontmatter[`display_${locale}`];
       let group = groups.get(id);
-      if (!group) { group = { id, title: typeof display === 'string' ? display : doc?.title ?? '', reason, paths: [], commits: [] }; groups.set(id, group); }
-      if (reason) group.reason = surerOf(group.reason ?? undefined, reason);
+      if (!group) { group = { id, title: typeof display === 'string' ? display : doc?.title ?? '', paths: [], commits: [] }; groups.set(id, group); }
       group.paths.push(path);
     }
   }
   attachCommits(groups.values(), commits);
   const emptyCommits = commits.filter(commit => !commit.paths.length);
   if (emptyCommits.length) {
-    const unmappedGroup = groups.get('unmapped') ?? { id: 'unmapped', title: '', reason: null, paths: [], commits: [] };
+    const unmappedGroup = groups.get('unmapped') ?? { id: 'unmapped', title: '', paths: [], commits: [] };
     unmappedGroup.commits.push(...emptyCommits);
     groups.set('unmapped', unmappedGroup);
   }
   const rows = [...groups.values()].sort((a, b) => a.id === 'unmapped' ? 1 : b.id === 'unmapped' ? -1 : b.paths.length - a.paths.length || compareText(a.id, b.id));
-  return { groups: rows, files: allPaths.length, mapped: allPaths.length - unmapped, unmapped, marksByPath };
+  return { groups: rows, files: allPaths.length, mapped: allPaths.length - unmapped, unmapped, conceptsByPath };
 }
 
 /** Literal location buckets partition unmapped paths; they make no capability claim. */
@@ -116,7 +113,7 @@ export function groupSourceAreas(group: ConceptGroup): ConceptGroup[] {
     const paths = buckets.get(area) ?? [];
     paths.push(path); buckets.set(area, paths);
   }
-  const areas = [...buckets].map(([id, paths]): ConceptGroup => ({ id, title: id, reason: null, paths, commits: [] }));
+  const areas = [...buckets].map(([id, paths]): ConceptGroup => ({ id, title: id, paths, commits: [] }));
   attachCommits(areas, group.commits);
   return areas.sort((a, b) => b.paths.length - a.paths.length || compareText(a.id, b.id));
 }

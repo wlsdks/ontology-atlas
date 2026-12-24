@@ -82,6 +82,13 @@ One section, one command and one bridge. Removing them returns the page to today
 - 2026-12-24: one rule for every screen. Last work and Merged named different concepts on 49 of 273
   merges of this repository, since Merged asked only for capabilities. `concepts-of` now gives every
   concept a file touches with its reason (its document, by path, in its text, or near and in which
-  folder), that none does, or why it was not looked at. `concepts-citing` and `cited-by` are gone. A file only near a
-  concept stands in its own group and counts as not cited. A file only a text names marks nothing on
-  either tab, since over the last 20 merges such marks nearly doubled the concepts Merged names.
+  folder), that none does, or why it was not looked at. `concepts-citing` and `cited-by` are gone. Only a
+  path marks a concept in a list or a count. Text marks were built and held back: over the last 20
+  merges they took the concepts Merged names from 23 to 42.
+- 2026-12-24: near marks built, measured and held back. Thirty merges of this repository were given an
+  answer key before any rule ran. Path marks alone: 9 right, 3 wrong, 26 missed. With near marks: 14
+  right, 9 wrong, 21 missed. The near marks by themselves: 5 right, 6 wrong. Two of the wrong ones
+  are release chores that only moved the version in `src/views/download`. The sample is small, but a list
+  called changed concepts cannot be wrong more often than right. The rule still answers near, and the
+  pane of the one file tells it with its folder. Marks in lists may return when a larger key shows
+  near marks right at least as often as path marks, which were right 9 times of 12.

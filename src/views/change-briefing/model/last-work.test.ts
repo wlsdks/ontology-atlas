@@ -9,16 +9,18 @@ const NONE: FileAnswer = { kind: 'no-concept' };
 const FILES = filesByCitation([file('a.ts'), file('b.ts'), file('c.ts')], [NONE, touches(['element:b', { kind: 'path' }]), NONE]);
 
 describe('the files of a work', () => {
-  it('keeps what a concept cites apart from what is only near one, named in a text alone, and not looked for', () => {
+  it('lists as cited only what a path cites, and keeps a text or the nearest folder as a hint of the one file', () => {
     const near: FileReason = { kind: 'near', folder: 'src' };
     const files = filesByCitation(['path.ts', 'near.ts', 'text.ts', 'other.ts'].map(file), [
       touches(['element:a', { kind: 'path' }], ['element:b', { kind: 'text' }]), touches(['element:a', near]), touches(['element:b', { kind: 'text' }]), { kind: 'not-looked-at', why: 'outside-code' },
     ]);
     expect(files).toMatchObject({
-      cited: [{ path: 'path.ts', concepts: [{ id: 'element:a', reason: { kind: 'path' } }] }],
-      near: [{ path: 'near.ts', concepts: [{ id: 'element:a', reason: near }] }],
-      uncited: [{ path: 'text.ts', concepts: [], namedBy: ['element:b'] }],
-      notLookedAt: [{ path: 'other.ts', concepts: [] }],
+      cited: [{ path: 'path.ts', concepts: ['element:a'], hint: null }],
+      uncited: [
+        { path: 'near.ts', concepts: [], hint: { kind: 'near', concept: 'element:a', folder: 'src' } },
+        { path: 'text.ts', concepts: [], hint: { kind: 'text', concepts: ['element:b'] } },
+      ],
+      notLookedAt: [{ path: 'other.ts', concepts: [], hint: null }],
     });
   });
 });

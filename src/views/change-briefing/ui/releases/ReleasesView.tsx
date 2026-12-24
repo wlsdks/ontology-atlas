@@ -15,8 +15,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 import { isReadFailure, needsSourceChoice, type BriefingStatus } from '../../model/briefing-status';
 import { briefingRange, localDate, type ConceptGroup } from '../../model/briefing-model';
-import type { MarkReason } from '../../model/concept-mark';
-import { useMarkReason } from '../mark-reason';
 import type { ChangeDigest as Digest } from '../../model/change-digest';
 import { timelineUnit } from '../../model/digest-timeline';
 import { filterRows, sequencesOf, type ReleaseRow } from '../../model/release-list';
@@ -200,17 +198,14 @@ function ReleasePane({ reading, branch, formatDate, digest, groups, showConcepts
   </section>;
 }
 
-const isLikeness = ({ reason }: { reason: MarkReason | null }) => reason?.kind === 'near';
-
-/** Concepts whose code the span changed, most changes first and those only near it last. */
+/** Recorded concepts whose implementation paths the span changed, most changes first. */
 function ReleaseConcepts({ groups }: { groups: readonly ConceptGroup[] | null }) {
   const t = useTranslations('releases');
   const locale = useLocale();
-  const why = useMarkReason();
   const [expanded, setExpanded] = useState(false);
   const concepts = useMemo(() => (groups ?? []).filter(group => group.id !== 'unmapped')
-    .map(group => ({ id: group.id, title: group.title || group.id, reason: group.reason, count: group.commits.length }))
-    .sort((a, b) => Number(isLikeness(a)) - Number(isLikeness(b)) || b.count - a.count || nameOrder(locale)(a.title, b.title)), [groups, locale]);
+    .map(group => ({ id: group.id, title: group.title || group.id, count: group.commits.length }))
+    .sort((a, b) => b.count - a.count || nameOrder(locale)(a.title, b.title)), [groups, locale]);
   const shown = expanded ? concepts : concepts.slice(0, CONCEPTS_SHOWN);
   return <section aria-label={t('concepts.title')} data-testid="release-concepts" className="space-y-3">
     <h3 className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]">{t('concepts.title')}</h3>
@@ -218,7 +213,7 @@ function ReleaseConcepts({ groups }: { groups: readonly ConceptGroup[] | null })
       {shown.map(concept => <Link key={concept.id} aria-label={t('concepts.chip', { concept: concept.title, count: concept.count })} data-release-concept={concept.id}
         {...topologyReturnAddress(concept.id)}
         className={controlClass({ shape: 'chip', size: 'sm', hoverSurface: 'lift', hoverInk: 'strong', className: 'gap-2 border-[color:var(--color-border-soft)]' })}>
-        <span>{concept.title}</span>{concept.reason && why.short(concept.reason) ? <span className="text-[color:var(--color-text-tertiary)]">{why.short(concept.reason)}</span> : null}<span className="font-mono tabular-nums text-[color:var(--color-text-tertiary)]">{concept.count.toLocaleString()}</span>
+        <span>{concept.title}</span><span className="font-mono tabular-nums text-[color:var(--color-text-tertiary)]">{concept.count.toLocaleString()}</span>
       </Link>)}
       {!expanded && concepts.length > CONCEPTS_SHOWN && <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>{t('concepts.more', { count: concepts.length - CONCEPTS_SHOWN })}</Button>}
     </div>}

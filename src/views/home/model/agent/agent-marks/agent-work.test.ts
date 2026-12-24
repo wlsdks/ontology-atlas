@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
-import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
+import type { FileAnswer, FileReason } from '@/shared/lib/open-vault/evidence-protocol';
 import type { UndoChangedGroup, UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { agentMarksOf, type AgentMarks } from '@/widgets/ontology-map';
 
@@ -12,7 +12,7 @@ const FOLDER = '/work/shop/ontology';
 const AT = { openId: 1, revision: 1 } as never;
 const ids = (...slugs: string[]) => new Map(slugs.map((slug) => [slug, `id:${slug}`]));
 
-const touching = (concept: string, kind: 'path' | 'text'): FileAnswer => ({ kind: 'touches', marks: [{ concept, note: concept, reason: { kind } }] });
+const touching = (concept: string, kind: FileReason['kind'] = 'path'): FileAnswer => ({ kind: 'touches', marks: [{ concept, note: concept, reason: kind === 'near' ? { kind, folder: 'r' } : { kind } }] });
 const user = (id: string): AcpEvent => ({ kind: 'user', id, text: 'go' });
 type Tool = Extract<AcpEvent, { kind: 'tool' }>;
 const atlas = (id: string, tool: string, rawInput: unknown, status = 'in_progress'): Tool => ({ kind: 'tool', id, title: `mcp__atlas-vault__${tool}`, toolKind: 'other', status, rawInput });
@@ -76,14 +76,14 @@ describe('a turn on the map', () => {
     expect(marks().changed.size).toBe(0);
     expect(marks().read.size).toBe(0);
     report([user('1'), done(write)]);
-    expect(marks().changed).toEqual(new Map([['id:a', 'itself']]));
+    expect(marks().changed).toEqual(new Set(['id:a']));
   });
 
   it('a relation changes the concept it starts from and reads the other', () => {
     const { work, report, marks } = setUp();
     work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 0 });
     report([user('1'), done(atlas('w', 'add_relation', { from: 'a', to: 'b' }))]);
-    expect([...marks().changed.keys()]).toEqual(['id:a']);
+    expect([...marks().changed]).toEqual(['id:a']);
     expect([...marks().read.keys()]).toEqual(['id:a', 'id:b']);
   });
 
@@ -94,7 +94,7 @@ describe('a turn on the map', () => {
     expect(marks().rings[0]!.concept).toBe('id:domain');
     expect(marks().changed.size).toBe(0);
     work.setGraph(FOLDER, { ids: ids('domain', 'new'), at: AT, look: 0 });
-    expect([...marks().changed.keys()]).toEqual(['id:new']);
+    expect([...marks().changed]).toEqual(['id:new']);
   });
 
   it('a concept that leaves the folder takes its marks with it', () => {
@@ -114,7 +114,7 @@ describe('a turn on the map', () => {
     report(events, { running: false, sessionId: null });
     expect(marks().rings).toEqual([]);
     expect(marks().read.size).toBe(0);
-    expect([...marks().changed.keys()]).toEqual(['id:a']);
+    expect([...marks().changed]).toEqual(['id:a']);
   });
 
   it('the next request clears what the last one changed', () => {
@@ -163,7 +163,7 @@ describe('a turn on the map', () => {
     work.leaveGraph(FOLDER);
     work.setGraph('/work/other', { ids: ids('a'), at: AT, look: 0 });
     expect(marks('/work/other')).toEqual(NO_AGENT_MARKS);
-    expect([...marks().changed.keys()]).toEqual(['id:a']);
+    expect([...marks().changed]).toEqual(['id:a']);
   });
 
   it('a folder left at rest is told its concepts again, and its marks never leave meanwhile', () => {
@@ -190,14 +190,14 @@ describe('a turn on the map', () => {
     work.leaveGraph(FOLDER);
     work.setGraph('/work/other', { ids: ids('a'), at: AT, look: 0 });
     report([user('1'), done(atlas('r', 'get_concept', { slug: 'a' })), done(atlas('w', 'patch_concept', { slug: 'b' }))]);
-    expect([...marks().changed.keys()]).toEqual(['id:b']);
+    expect([...marks().changed]).toEqual(['id:b']);
   });
 });
 
 describe('a file and its concept', () => {
   it('asks once for all files, holds the ring meanwhile, and never marks a file no concept holds', async () => {
     const { work, report, marks, files, conceptsOf, arrive } = setUp();
-    files.set('src/cart.ts', touching('a', 'path'));
+    files.set('src/cart.ts', touching('a'));
     work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 3 });
     const before = done(atlas('r', 'get_concept', { slug: 'b' }));
     report([user('1'), before, file('f', 'src/cart.ts')]);
@@ -210,13 +210,13 @@ describe('a file and its concept', () => {
     expect(conceptsOf.mock.calls.map((call) => call[2])).toEqual([['src/cart.ts'], ['src/unknown.ts']]);
   });
 
-  it('a likeness changes something inside the concept, its own file the concept itself', async () => {
+  it('marks what a path ties to the file, never a name in a text or a folder nearby', async () => {
     const { work, report, marks, files, arrive } = setUp();
-    files.set('/r/a.ts', touching('a', 'path')).set('/r/b.ts', touching('b', 'text'));
-    work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 0 });
-    report([user('1'), done(file('f', '/r/a.ts', 'edit')), done(file('g', '/r/b.ts', 'edit'))]);
+    files.set('/r/a.ts', touching('a')).set('/r/b.ts', touching('b', 'text')).set('/r/c.ts', touching('c', 'near')).set('/r/d.md', touching('d', 'document'));
+    work.setGraph(FOLDER, { ids: ids('a', 'b', 'c', 'd'), at: AT, look: 0 });
+    report([user('1'), ...['a.ts', 'b.ts', 'c.ts', 'd.md'].map((name) => done(file(name, `/r/${name}`, 'edit')))]);
     await arrive();
-    expect(marks().changed).toEqual(new Map([['id:a', 'itself'], ['id:b', 'inside']]));
+    expect(marks().changed).toEqual(new Set(['id:a', 'id:d']));
   });
 
   it('a command and a search have no place', async () => {
@@ -230,7 +230,7 @@ describe('a file and its concept', () => {
 
   it('drops an answer about a folder opened anew meanwhile, and asks that one', async () => {
     const { work, report, marks, files, conceptsOf, arrive } = setUp();
-    files.set('a.ts', touching('a', 'path'));
+    files.set('a.ts', touching('a'));
     work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
     report([user('1'), file('f', 'a.ts')]);
     work.setGraph(FOLDER, { ids: ids('a'), at: { openId: 2, revision: 1 } as never, look: 0 });
@@ -246,10 +246,10 @@ describe('a file and its concept', () => {
     report([user('1'), done(file('f', `${FOLDER}/new.md`, 'edit'))]);
     await arrive();
     expect(marks().changed.size).toBe(0);
-    files.set(`${FOLDER}/new.md`, touching('new', 'path'));
+    files.set(`${FOLDER}/new.md`, touching('new'));
     work.setGraph(FOLDER, { ids: ids('a', 'new'), at: { openId: 1, revision: 2 } as never, look: 0 });
     await arrive();
-    expect([...marks().changed.keys()]).toEqual(['id:new']);
+    expect([...marks().changed]).toEqual(['id:new']);
   });
 });
 
@@ -258,8 +258,8 @@ describe('the undo list has the last word', () => {
     const at = setUp();
     at.undo.closed = true;
     at.undo.list = list(group('old', 1, ['z.md']));
-    for (const slug of ['a', 'b', 'c', 'z']) at.files.set(`${FOLDER}/${slug}.md`, touching(slug, 'path'));
-    at.files.set('/r/code.ts', touching('c', 'path'));
+    for (const slug of ['a', 'b', 'c', 'z']) at.files.set(`${FOLDER}/${slug}.md`, touching(slug));
+    at.files.set('/r/code.ts', touching('c'));
     at.work.setGraph(FOLDER, { ids: ids('a', 'b', 'c', 'z'), at: AT, look: 0 });
     const events = [user('1'), done(atlas('1', 'patch_concept', { slug: 'a' })), done(file('2', '/r/code.ts', 'edit'))];
     at.report(events);
@@ -273,18 +273,18 @@ describe('the undo list has the last word', () => {
 
   it('adds what the calls missed, removes what was not written, and leaves files it does not keep', async () => {
     const { marks } = await ended(list(group('old', 1, ['z.md']), group('w', 2, ['b.md'])));
-    expect([...marks().changed.keys()].sort()).toEqual(['id:b', 'id:c']);
+    expect([...marks().changed].sort()).toEqual(['id:b', 'id:c']);
     expect(marks().runs[0]!.phase).toBe('ended');
   });
 
   it('keeps what the calls said when there is no list', async () => {
     const { marks } = await ended(null);
-    expect([...marks().changed.keys()].sort()).toEqual(['id:a', 'id:c']);
+    expect([...marks().changed].sort()).toEqual(['id:a', 'id:c']);
   });
 
   it('clears an undone write, but not a file another standing write touched, nor a half-finished undo', async () => {
     const { marks, undo, arrive } = await ended(list(group('w1', 2, ['a.md', 'b.md']), group('w2', 2, ['b.md'])));
-    expect([...marks().changed.keys()].sort()).toEqual(['id:a', 'id:b', 'id:c']);
+    expect([...marks().changed].sort()).toEqual(['id:a', 'id:b', 'id:c']);
     const undoing = async (more: Partial<UndoChangedGroup>) => {
       undo.list = list(group('w1', 2, ['a.md', 'b.md'], more), group('w2', 2, ['b.md']));
       undo.listeners.forEach((listener) => listener('s'));
@@ -293,7 +293,7 @@ describe('the undo list has the last word', () => {
     await undoing({ undone: true, undoUnfinished: true });
     expect(marks().changed.has('id:a')).toBe(true);
     await undoing({ undone: true });
-    expect([...marks().changed.keys()].sort()).toEqual(['id:b', 'id:c']);
+    expect([...marks().changed].sort()).toEqual(['id:b', 'id:c']);
   });
 });
 

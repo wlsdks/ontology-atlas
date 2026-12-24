@@ -2,7 +2,7 @@
   "purpose": "用通俗的话说明合并进代码的变更，以及它们触及了地图上的哪些概念。",
   "headline": "已合并的变更 · {files} 个文件",
   "story": {
-    "onMap": "{count} 项变更改动了地图上 {names} 的代码，或其邻近的代码。",
+    "onMap": "{count} 项变更改动了地图上 {names} 背后的代码。",
     "offMap": "{count} 项变更只改动了没有任何概念按路径写到的代码。",
     "documents": "{count} 项变更编辑了地图上的概念文档。",
     "mapUnchanged": "没有变更改动地图上概念写到的代码，地图保持不变。",
@@ -60,7 +60,7 @@
   "close": "关闭",
   "reach": {
     "title": "地图上变化的地方",
-    "caption": "这些概念写到的代码，或其邻近的代码，发生了变化。打开概念，确认它的文档。",
+    "caption": "这些概念所描述的代码发生了变化。打开概念，确认它的文档。",
     "count": "{count, number} 项",
     "named": "{first}、{second}、{third} 等 {count, number} 个概念",
     "showMore": "再显示 {count, number} 个概念",

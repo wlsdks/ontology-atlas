@@ -26,7 +26,7 @@ describe('Changes page by release', () => {
     await openByRelease(SMALL_HISTORY);
     press(await findRow('v1.1.1'));
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.1'));
-    await waitFor(() => expect(screen.getByTestId('release-concepts')).toHaveTextContent('No file that changed in this release is cited by a concept or near one.'));
+    await waitFor(() => expect(screen.getByTestId('release-concepts')).toHaveTextContent('No concept cites a file that changed in this release.'));
     expect(within(screen.getByTestId('release-concepts')).queryAllByRole('link')).toHaveLength(0);
     press(row('v1.1.0'));
     expect(row('v1.1.0')).toHaveAttribute('aria-selected', 'true');

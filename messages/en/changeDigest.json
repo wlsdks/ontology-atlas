@@ -2,7 +2,7 @@
   "purpose": "What was merged into the code, in plain words, and which concepts on the map it touched.",
   "headline": "{count, plural, one {change merged} other {changes merged}} · {files, plural, one {# file} other {# files}}",
   "story": {
-    "onMap": "{count, plural, one {# change} other {# changes}} touched code of {names} on the map, or code near it.",
+    "onMap": "{count, plural, one {# change} other {# changes}} touched code behind {names} on the map.",
     "offMap": "{count, plural, one {# change} other {# changes}} touched only code no concept cites by path.",
     "documents": "{count, plural, one {# change} other {# changes}} edited concept documents on the map.",
     "mapUnchanged": "No change touched code a concept on the map cites, so the map is unchanged.",
@@ -60,7 +60,7 @@
   "close": "Close",
   "reach": {
     "title": "On the map",
-    "caption": "Code these concepts cite, or code near it, changed. Open a concept to check its document.",
+    "caption": "The code these concepts describe changed. Open a concept to check its document.",
     "count": "{count, plural, one {# change} other {# changes}}",
     "named": "{first}, {second}, {third} and {count, plural, offset:3 one {# more concept} other {# more concepts}}",
     "showMore": "Show {count, plural, one {# more concept} other {# more concepts}}",

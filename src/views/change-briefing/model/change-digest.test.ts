@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
 import { buildChangeDigest, changeBody, changeTitle, commitType, directoryCounts, kindCounts, titleWithoutHead, latestChangeDay, mainDirectory, pullRequestNumber, titleLabel } from './change-digest';
-import type { ConceptMark } from './concept-mark';
 
 let sequence = 0;
 function change(subject: string, options: { files?: number; paths?: string[]; message?: string; at?: string } = {}): BriefingCommit {
@@ -10,8 +9,7 @@ function change(subject: string, options: { files?: number; paths?: string[]; me
   return { hash: sequence.toString(16).padStart(40, '0'), subject, message: options.message, committedAt: options.at ?? `2026-11-13T09:${String(sequence % 60).padStart(2, '0')}:00Z`, paths };
 }
 const ordinary = (count: number, label = 'map') => Array.from({ length: count }, (_, index) => change(`fix(${label}): ordinary ${index}`));
-const noConcepts = new Map<string, ConceptMark[]>();
-const cited = (...ids: string[]): ConceptMark[] => ids.map(id => ({ id, reason: { kind: 'path' } }));
+const noConcepts = new Map<string, string[]>();
 
 describe('title parsing', () => {
   it.each([
@@ -92,7 +90,7 @@ describe('worth a look', () => {
     const two = change('fix(map): two', { paths: ['a.ts', 'b.ts'] });
     const three = change('fix(map): three', { paths: ['a.ts', 'b.ts', 'c.ts'] });
     const one = change('fix(map): one', { paths: ['a.ts'] });
-    const concepts = new Map([['a.ts', cited('camera')], ['b.ts', cited('search')], ['c.ts', cited('index', 'camera')]]);
+    const concepts = new Map([['a.ts', ['camera']], ['b.ts', ['search']], ['c.ts', ['index', 'camera']]]);
     const digest = buildChangeDigest([one, two, three, ...ordinary(3, 'cli')], concepts);
     expect(digest.notable.map(entry => [entry.change.commit, entry.reason])).toEqual([[three, { kind: 'reach', count: 3 }], [two, { kind: 'reach', count: 2 }]]);
   });
@@ -126,9 +124,9 @@ describe('groups', () => {
   it('orders a group newest first and ranks its recorded concepts by changes touched', () => {
     const early = change('fix(map): early', { paths: ['a.ts'], at: '2026-11-13T08:00:00Z' });
     const late = change('fix(map): late', { paths: ['a.ts', 'b.ts'], at: '2026-11-13T18:00:00Z' });
-    const digest = buildChangeDigest([early, late, ...ordinary(1, 'cli')], new Map([['a.ts', cited('camera')], ['b.ts', cited('search')]]));
+    const digest = buildChangeDigest([early, late, ...ordinary(1, 'cli')], new Map([['a.ts', ['camera']], ['b.ts', ['search']]]));
     expect(digest.groups[0].changes.map(entry => entry.commit)).toEqual([late, early]);
-    expect(digest.groups[0].concepts).toEqual(cited('camera', 'search'));
+    expect(digest.groups[0].concepts).toEqual(['camera', 'search']);
   });
 
   it('groups by the top-level directory holding most files when under half the titles carry a label', () => {
@@ -212,22 +210,17 @@ describe('one change opened where it is listed', () => {
 });
 
 describe('where on the map the changes landed', () => {
-  it('ranks a likeness after a citation, and names no change off the map that has a file not looked for', () => {
-    const near = [1, 2].map(n => change(`fix(map): near ${n}`, { paths: ['src/near.ts'] }));
-    const named = change('fix(map): named', { paths: ['src/named.ts', 'src/near.ts'] });
-    const [unread, outside] = [change('fix: unread', { paths: ['other/a.ts'] }), change('fix: outside', { paths: ['tools/a.ts'] })];
-    const marks = new Map([['src/near.ts', [{ id: 'close', reason: { kind: 'near' as const, folder: 'src' } }]], ['src/named.ts', [{ id: 'said', reason: { kind: 'path' as const } }]]]);
-    const { reach, notable } = buildChangeDigest([...near, named, unread, outside], marks, new Set(), path => path !== 'other/a.ts');
-    expect(reach.concepts.map(({ id, reason, changes }) => [id, reason.kind, changes.length])).toEqual([['said', 'path', 1], ['close', 'near', 3]]);
+  it('names no change off the map that has a file not looked for', () => {
+    const [cited, unread, outside] = [change('fix: cited', { paths: ['src/a.ts', 'other/a.ts'] }), change('fix: unread', { paths: ['other/a.ts'] }), change('fix: outside', { paths: ['tools/a.ts'] })];
+    const { reach } = buildChangeDigest([cited, unread, outside], new Map([['src/a.ts', ['map']]]), new Set(), path => path !== 'other/a.ts');
     expect([reach.notLookedAt, reach.offMap].map(list => list.map(entry => entry.commit))).toEqual([[unread], [outside]]);
-    expect(notable).toEqual([]);
   });
 
   it('counts the changes that touched each recorded concept, most first, and those that touched none', () => {
     const one = change('fix(map): one', { paths: ['src/map/a.ts'] });
     const two = change('fix(map): two', { paths: ['src/map/a.ts', 'src/library/b.ts'] });
     const three = change('fix(cli): three', { paths: ['scripts/c.mjs'] });
-    const concepts = new Map([['src/map/a.ts', cited('map')], ['src/library/b.ts', cited('library')]]);
+    const concepts = new Map([['src/map/a.ts', ['map']], ['src/library/b.ts', ['library']]]);
     const reach = buildChangeDigest([one, two, three], concepts).reach;
     expect(reach.concepts.map(concept => [concept.id, concept.changes.map(entry => entry.commit)])).toEqual([['map', [two, one]], ['library', [two]]]);
     expect(reach.offMap.map(entry => entry.commit)).toEqual([three]);

@@ -63,12 +63,14 @@ counted in the sentence under the title. With several connected code folders the
   its text; no concept cites it and one has its code nearest, with the folder that rests on; no concept
   cites it; or it was not looked for, because Atlas does not know which code folder of the map it is in.
   A project's text names what the map does not cover yet, so it is not read for this.
-- The files a concept cites come first, by the concept's name, then the files only near a concept,
-  then those none cites, each of the two five before Show more, then any not looked for. The pane
-  gives the folder a near mark rests on. Nearness is a likeness: the sentence counts such a file as
-  not cited. A file only a document's text names is listed as not cited, and its pane says which
-  document names it: as marks, over the last 20 merges of this repository, they took Merged from 23
-  concepts to 42 and led its list. Neither reason says that a document is behind. When a work
+- Only a citation by path marks a concept: in the lists and counts of Last work, Merged and Releases,
+  on the map and in Work status. The files a concept cites come first, by the concept's name, then
+  those none cites, five before Show more, then any not looked for. The two weaker reasons are told
+  in the pane of the one file: which document's text names it, or whose code is nearest and in which
+  folder, which may be unrelated. Both were built as marks, measured on this repository and held
+  back. Nearness: on 30 merges judged before any rule ran, path marks were right 9 times and wrong 3,
+  near marks alone right 5 and wrong 6. Text: over the last 20 merges its marks took Merged from 23
+  concepts to 42 and led its list. Neither says that a document is behind. When a work
   changed more files than are listed, the sentence counts only those listed and says so. CSS, shell
   and SQL files are not counted as code (`names_written_code` in
   `src-tauri/crates/repository-survey`).
@@ -210,8 +212,8 @@ reads from the plain story down to the raw commits.
 - **Story.** One number, the changes merged in the period, with the count of
   distinct files they touched. Beside it a line saying what the page is for, then
   the period in sentences built only from the read: how many changes touched
-  code of which concepts on the map, or code near it (up to three named, the
-  rest counted), how many edited concept documents of the open folder, how many
+  code behind which concepts on the map (up to three named, the rest
+  counted), how many edited concept documents of the open folder, how many
   touched only code no concept cites by path, that the documents of those concepts
   deserve a check, how many hold files that could not be looked for, and how
   many changes are worth a look. When no change touched a concept or edited a
@@ -224,9 +226,7 @@ reads from the plain story down to the raw commits.
   type with no plain word shows as written. The line is not drawn when under
   half the titles carry a type.
 - **On the map.** One card per concept the period's changes touched, by the rule
-  Last work uses, first the one most changes cite, those only near its code
-  last, five before Show more. A card whose mark no path backs says what it
-  rests on, and so does a change listed for a weaker reason than its card. A card
+  Last work uses, the busiest first, five before Show more. A card
   names the concept, the domain its document names, its change count and its
   three newest changes in plain titles (the type and label removed), then two
   next steps: Show on the map and Open document. Pressing a listed change
@@ -266,8 +266,7 @@ reads from the plain story down to the raw commits.
 - One group is always selected, the first on arrival; arrow keys, Home and End
   move the selection. Beside the list the selected group shows its kinds of
   work, names up to three
-  concepts its files touch, each linking to the map with what a mark rests on
-  when no path backs it, and lists its changes (time, title, kind of work, `#number`) newest
+  concepts its files touch, each linking to the map, and lists its changes (time, title, kind of work, `#number`) newest
   first, 40 at a time. On narrow screens the list sits above the selected group.
 - Pressing a change shows its detail (description, changed files, read commit)
   beside the whole list where the selected group's pane is at least 820px wide,

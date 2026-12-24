@@ -34,7 +34,7 @@ export function useAgentNotes(folder: string | null): ReadonlyMap<string, string
   const { rings, read, changed } = useAgentMarks(folder);
   return useMemo(() => new Map([
     ...[...read.keys()].map((concept) => [concept, t('keyRead')] as const),
-    ...[...changed.keys()].map((concept) => [concept, t('keyChanged')] as const),
+    ...[...changed].map((concept) => [concept, t('keyChanged')] as const),
     ...rings.map((ring) => [ring.concept, t('keyNow')] as const),
   ]), [rings, read, changed, t]);
 }

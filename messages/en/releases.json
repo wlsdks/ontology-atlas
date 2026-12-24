@@ -32,7 +32,7 @@
   "concepts": {
     "title": "Concepts whose code changed",
     "chip": "{concept}: {count, plural, one {# change} other {# changes}}",
-    "none": "No file that changed in this release is cited by a concept or near one.",
+    "none": "No concept cites a file that changed in this release.",
     "more": "Show {count, plural, one {# more concept} other {# more concepts}}"
   },
   "nothingUnreleased": "Nothing was merged into {branch} after {release}.",
@@ -51,6 +51,6 @@
   "basis": {
     "tags": "Tags are read from the copy of this repository on this computer. Atlas does not fetch, so a tag that exists only on the remote is not listed.",
     "range": "A release holds the changes merged into {branch} after the previous tag whose name starts the same way, up to its own tag. A release that is not a pre-release also counts the changes of its own pre-releases.",
-    "concepts": "Concepts are matched by the code their documents name today, or by the nearest code folder, not by how the documents stood when the release was tagged."
+    "concepts": "Concepts are matched by the code paths their documents name today, not by how the documents stood when the release was tagged."
   }
 }

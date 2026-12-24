@@ -245,8 +245,7 @@ function ConceptsOf({ files }: { files: readonly OpenedFile[] }) {
     const count = new Map<string, number>();
     for (const answer of answers?.values() ?? []) {
       if (answer.kind !== 'touches') continue;
-      // The line gives no reason, so a likeness has no place in it.
-      for (const { note, reason } of answer.marks) if (reason.kind !== 'near') count.set(note, (count.get(note) ?? 0) + 1);
+      for (const { note, reason } of answer.marks) if (reason.kind === 'path') count.set(note, (count.get(note) ?? 0) + 1);
     }
     return [...count].map(([slug, cited]) => ({ slug, title: titles.get(slug) ?? slug, cited })).sort((a, b) => b.cited - a.cited);
   }, [answers, docs]);

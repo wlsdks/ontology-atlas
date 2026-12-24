@@ -6,12 +6,8 @@
 
 export type AgentVerb = "reading" | "editing" | "adding" | "relating" | "unrelating" | "removing" | "renaming";
 
-/** `itself`: the concept's own note or its own file; `inside`: something it holds, or a likeness to it. */
-export type AgentChangeReach = "itself" | "inside";
-
 export interface AgentChange {
   concept: string;
-  reach: AgentChangeReach;
   /** Its place in the order of everything the folder heard, so opening the concept can come after it. */
   order: number;
 }
@@ -73,13 +69,13 @@ export interface AgentRun {
 
 export interface AgentMarks {
   read: ReadonlyMap<string, "newest" | "earlier">;
-  changed: ReadonlyMap<string, AgentChangeReach>;
+  changed: ReadonlySet<string>;
   rings: readonly AgentRing[];
   bursts: readonly AgentBurst[];
   runs: readonly AgentRun[];
 }
 
-export const NO_AGENT_MARKS: AgentMarks = { read: new Map(), changed: new Map(), rings: [], bursts: [], runs: [] };
+export const NO_AGENT_MARKS: AgentMarks = { read: new Map(), changed: new Set(), rings: [], bursts: [], runs: [] };
 
 /** Marks of a longer past would turn a long turn's whole map white and say nothing. */
 export const READ_KEPT_CALLS = 8;
@@ -125,15 +121,14 @@ function addReads(read: Map<string, "newest" | "earlier">, turn: AgentTurn): voi
 /** `openedAt`: when the person last opened each concept, in the same order the changes carry. */
 export function agentMarksOf(turns: readonly AgentTurn[], openedAt: ReadonlyMap<string, number>): AgentMarks {
   const read = new Map<string, "newest" | "earlier">();
-  const changed = new Map<string, AgentChangeReach>();
+  const changed = new Set<string>();
   const runs: AgentRun[] = [];
   const bursts: AgentBurst[] = [];
   const working = turns.filter((turn) => turn.phase === "running").length;
   for (const turn of turns) {
     addReads(read, turn);
     for (const change of turn.changes) {
-      if (change.order <= (openedAt.get(change.concept) ?? -1)) continue;
-      if (changed.get(change.concept) !== "itself") changed.set(change.concept, change.reach);
+      if (change.order > (openedAt.get(change.concept) ?? -1)) changed.add(change.concept);
     }
     if (turn.phase === "running") {
       for (const call of turn.calls) if (call.status === "open" && call.places && call.places.length > 1) bursts.push({ callId: call.id, places: call.places });
