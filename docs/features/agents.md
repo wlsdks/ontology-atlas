@@ -158,7 +158,8 @@ nothing else in it is removed, which the sentence above the button says) and off
 anything else wrote the file or another folder is open. An entry unlike the one Atlas writes says so
 before the button. An entry named twice and a file that is a link are left alone, in words. Codex's file
 has no Disconnect yet. A `.mcp.json` that names only other servers says it has no entry for this folder
-and hands over the one member to add inside `mcpServers`; Connect writes one that holds nothing (`{}`).
+and hands over the one member to add inside `mcpServers`; a Codex `config.toml` of other settings says
+the same and hands over the tables to add at its end. Connect writes one that holds nothing (`{}`).
 A target reads connected only when the file read back from disk holds
 the entry **and** the agent is detected on this computer; a file written for an agent that is
 absent reads "Written. Connects once <agent> is installed". Atlas neither writes nor reads back Cursor's
