@@ -1,12 +1,13 @@
-/** The document the reader or the editor stands on, so nothing offers to open what is already open. */
-let shown: string | null = null;
+/** The documents the open screen stands on, one entry for each surface drawing one: what changes there is seen there. */
+const shown: string[] = [];
 
-/** Says which document is on screen; the returned call ends that. */
+/** Says which document a surface shows; the returned call ends that. */
 export function showDocument(slug: string): () => void {
-  shown = slug;
+  shown.push(slug);
   return () => {
-    if (shown === slug) shown = null;
+    const at = shown.indexOf(slug);
+    if (at >= 0) shown.splice(at, 1);
   };
 }
 
-export const isDocumentShown = (slug: string): boolean => shown === slug;
+export const isDocumentShown = (slug: string): boolean => shown.includes(slug);

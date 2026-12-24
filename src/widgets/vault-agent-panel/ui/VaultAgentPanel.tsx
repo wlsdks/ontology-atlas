@@ -70,6 +70,7 @@ export function VaultAgentPanel({
   resizeHandle = null,
   takesFocusOnOpen = true,
   putAway = false,
+  onWaitingDraft,
 }: {
   open: boolean;
   onClose: () => void;
@@ -101,6 +102,8 @@ export function VaultAgentPanel({
   takesFocusOnOpen?: boolean;
   /** Closed only to make room for another surface; the answer being written keeps running. */
   putAway?: boolean;
+  /** What is written while nobody can answer, for the conversation that opens once an agent is ready. */
+  onWaitingDraft?: (text: string) => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tWorkbench = useTranslations('analysisWorkbench');
@@ -213,6 +216,14 @@ export function VaultAgentPanel({
 
   const applying = agent.approval?.status === 'applying';
   const stage = agentPanelStage({ vaultPath: readableVaultPath, provider, scopeAccepted });
+  const waitsForAnswerer = stage.kind === 'no-key';
+  const toldWaitingRef = useRef(false);
+  useEffect(() => {
+    // An empty box says nothing until it has said something, or opening it would erase a kept draft.
+    if (!waitsForAnswerer || (draft === '' && !toldWaitingRef.current)) return;
+    toldWaitingRef.current = true;
+    onWaitingDraft?.(draft);
+  }, [draft, onWaitingDraft, waitsForAnswerer]);
   const canSend = canSendDraft({ stage, running: agent.running, applying, draft });
 
   // Computed locally, with the To-do queue's judgement; no model is called.
@@ -224,6 +235,7 @@ export function VaultAgentPanel({
           missingDefinition: (title) => t('firstWords.missingDefinition', { title }),
           missingDomain: (title) => t('firstWords.missingDomain', { title }),
           missingRelations: (title) => t('firstWords.missingRelations', { title }),
+          impact: (title) => t('firstWords.impact', { title }),
           codeChanged: (title, path) => t('firstWords.codeChanged', { title, path }),
           codeGone: (title, path) => t('firstWords.codeGone', { title, path }),
           mapReview: t('firstWords.mapReview'),
@@ -254,6 +266,8 @@ export function VaultAgentPanel({
     ) : null;
 
   function submit() {
+    // Enter with nobody to answer goes to the press that makes somebody ready.
+    if (waitsForAnswerer) contentRef.current?.querySelector<HTMLElement>('[data-testid="agent-setup-card"] button:not(:disabled)')?.focus();
     if (!canSend) return;
     const text = draft.trim();
     // The bubble sits down in the frame Send was pressed; the network is not waited on.
@@ -389,7 +403,7 @@ export function VaultAgentPanel({
             />
             </div>
           </ChatTranscriptPane>
-          {stage.kind === 'chat' ? (
+          {stage.kind === 'chat' || waitsForAnswerer ? (
             <AgentComposer
               inputRef={inputRef}
               mirrorRef={mirrorRef}
@@ -401,7 +415,7 @@ export function VaultAgentPanel({
               hidesTop={composerHidesTop}
               onHidesTopChange={setComposerHidesTop}
               subject={subjectTitle}
-              seat={answererSelect ?? seat}
+              seat={waitsForAnswerer ? t('locked.draftWaits') : answererSelect ?? seat}
               status={status}
               elapsedSeconds={agent.elapsedSeconds}
               running={agent.running}

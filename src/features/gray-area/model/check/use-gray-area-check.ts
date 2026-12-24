@@ -10,6 +10,7 @@ import {
   type GrayAreaScopePreview,
   type GrayAreaSnapshot,
 } from '@/shared/lib/project-source/tauri-gray-area';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 
 import { checkMemoryKey } from './forget';
@@ -17,6 +18,8 @@ import { checkMemoryKey } from './forget';
 export interface GrayAreaSelection {
   projectSlug: string;
   projectUid?: string;
+  /** What the project whose code is compared is called. */
+  projectName: string;
   uids: string[];
   /** The chosen concepts by name. */
   names: string[];
@@ -24,6 +27,8 @@ export interface GrayAreaSelection {
   label: string | null;
   /** One per opening of the panel: what the panel holds lives under it. */
   key: string;
+  /** The code folder a press already agreed to, for a scope chosen again: read without another. */
+  agreed?: string | null;
 }
 
 /** What a finished check holds while the person is on another screen; nothing of it outlives the app's run. */
@@ -148,12 +153,12 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     }
   }, [projectSlug, read, store, vaultPath]);
 
+  const agreed = useRef<string | null>(kept?.scope.sourcePath ?? selection.agreed ?? null);
   useEffect(() => {
-    if (!latest.current) void open(null);
+    if (!latest.current) void open(agreed.current);
     return () => { turn.current += 1; };
   }, [open]);
 
-  const agreed = useRef<string | null>(kept?.scope.sourcePath ?? null);
   const check = useCallback(async () => {
     if (!scope) return;
     agreed.current = scope.sourcePath;
@@ -169,6 +174,14 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   }, [read, scope, store]);
   /** Checks once more; a folder the person has not agreed to yet is shown first. */
   const checkAgain = useCallback(() => open(agreed.current), [open]);
+  const shownNow = useLatestRef(shown);
+  /** Goes on with the folder a press has just connected; a panel closed meanwhile reads nothing. */
+  const connected = useCallback((rootPath: string) => {
+    if (!shownNow.current) return;
+    agreed.current = rootPath;
+    void open(rootPath);
+  }, [open, shownNow]);
+  const agreedFolder = useCallback(() => agreed.current, []);
 
   /** Reads the result again after this panel's own write; what stands stays on screen meanwhile. */
   const settle = useCallback(() => {
@@ -298,7 +311,7 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   return {
     scope, error, access, checking, checkingFor, stale, sourceSelection,
     snapshot: kept?.snapshot ?? null,
-    check, checkAgain, current, readChange, selectSource,
+    check, checkAgain, connected, agreedFolder, current, readChange, selectSource,
   };
 }
 

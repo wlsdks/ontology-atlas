@@ -11,5 +11,8 @@
   "discardAndQuit": "放弃并退出",
   "discardAndRestart": "放弃并重启",
   "quitBodyDrafts": "有些输入的内容尚未保存或发送，退出后会丢失。文档编辑器中写的内容会作为草稿保留。",
-  "restartBodyDrafts": "有些输入的内容尚未保存或发送，重启后会丢失。文档编辑器中写的内容会作为草稿保留。"
+  "restartBodyDrafts": "有些输入的内容尚未保存或发送，重启后会丢失。文档编辑器中写的内容会作为草稿保留。",
+  "waiting": "有未保存的文字：{name}",
+  "waitingSeveral": "有未保存的文字：{name} 等另外 {count, number} 个",
+  "waitingOpen": "继续写"
 }

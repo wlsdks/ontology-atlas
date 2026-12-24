@@ -7,7 +7,7 @@ import { savedFolderOfDocs, type WrittenNote } from "@/tests/helpers/ontology-th
 import { useTopologyGraphProjection } from "../use-topology-graph-projection";
 const empty = new Set<string>();
 const base = { projects: [], localGraphRoot: null, insight: { nodes: [], edges: [] } as unknown as KnowledgeProjectInsight, heldGraph: null, census: null, spotlightOn: false, recentNodeIds: empty, changedSlugs: empty, dustySlugs: empty,
-  selectedProject: null, selectedOntologyNodeId: null, selectedSlug: "capability:d0c0", deeplinkSourceReady: true, projectsLoaded: true, realmSlug: "domain:d0" };
+  selectedProject: null, selectedOntologyNodeId: null, relationOpenedFromId: null, selectedSlug: "capability:d0c0", deeplinkSourceReady: true, projectsLoaded: true, realmSlug: "domain:d0" };
 const DOMAINS = 4;
 const CAPABILITIES = 6;
 const doc = (slug: string, title: string, frontmatter: Record<string, unknown>): WrittenNote => ({ slug, frontmatter: { title, description: "What it does.", ...frontmatter } });
@@ -33,6 +33,14 @@ describe("what the map's address names", () => {
     expect(result.current.canvasSelectedGraphNode?.kind).toBe("capability");
     expect(result.current.resolvedRealmSlug).toBe("domain:d0");
     expect(result.current.ontologyMapGraph.nodes.some((node) => node.id === result.current.canvasSelectedSlug)).toBe(true);
+  });
+  it("stays the concept whose line is being read, so the map does not leave it", async () => {
+    const insight = await openFolder()(folder());
+    const reading = { ...base, insight, selectedSlug: null, relationOpenedFromId: "capability:d0c1" as string | null };
+    const { result, rerender } = renderHook(useTopologyGraphProjection, { initialProps: reading });
+    expect(result.current.canvasSelectedSlug).toBe("capability:d0c1");
+    rerender({ ...reading, relationOpenedFromId: null });
+    expect(result.current.canvasSelectedSlug).toBeNull();
   });
   it("is nothing when the folder does not", async () => {
     const empty = renderHook(() => useTopologyGraphProjection(base));

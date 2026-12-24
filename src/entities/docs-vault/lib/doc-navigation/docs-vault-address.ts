@@ -1,4 +1,5 @@
-import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 
 interface DocsVaultAddressInput {
   slug?: string | null;
@@ -21,7 +22,7 @@ export const openedFromProject = (slug: string) => `project:${slug}`;
 /** The project whose Domains page `via` names, or null. */
 export const parseOpenedFromProject = (via: string | null | undefined): string | null => OPENED_FROM_PROJECT.exec(via ?? '')?.[1] ?? null;
 
-/** A document in the reader at `/docs/`, the map's Documents view. */
+/** A document where it is read: a wiki page in the Wiki, any other at `/docs/`, the map's Documents view. */
 export function docsVaultAddress({
   slug,
   hash,
@@ -30,6 +31,9 @@ export function docsVaultAddress({
 }: DocsVaultAddressInput = {}): AppAddress {
   const normalizedSlug = slug?.trim();
   const normalizedHash = hash?.trim().replace(/^#/, '');
+  if (!dogfood && normalizedSlug?.startsWith('wiki/')) {
+    return { ...withSearch(DESTINATION_ADDRESS.library, { tab: 'wiki', page: normalizedSlug }), ...(normalizedHash ? { hash: normalizedHash } : {}) };
+  }
   const search: Record<string, string> = {};
   if (normalizedSlug) search.slug = normalizedSlug;
   if (dogfood) search.dogfood = '1';

@@ -65,6 +65,7 @@ export {
   TOOL_LOOKUPS,
   isToolLookup,
   toolLabel,
+  withActInWords,
   withKindFallback,
   type ToolLabel,
 } from './model/tool-calls/tool-label';

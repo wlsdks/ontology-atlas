@@ -267,7 +267,6 @@
       "review": {
         "raisedHeader": "To decide · {count}",
         "changedHeader": "Changed after review · {count}",
-        "changedPlain": "Checked once, and it changed afterwards",
         "docChipRaised": "To decide",
         "unverifiableHeader": "Could not be checked · {count}",
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",

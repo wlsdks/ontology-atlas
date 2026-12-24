@@ -27,7 +27,7 @@ export function BuildFromCodeConfirmDialog({
 }) {
   const t = useTranslations('firstRunStarter');
   const failureSentence = useFailureSentence();
-  const { location, atlasTaken, reusesExisting } = build;
+  const { location, atlasTaken, reusesExisting, holdsConcepts } = build;
   const waiting = build.stage !== 'confirm';
   const failure = build.errorText !== null ? failureSentence(build.errorText, t('buildFromCodeFailed')) : null;
   const project = location ? projectFolderName(location) : '';
@@ -40,7 +40,7 @@ export function BuildFromCodeConfirmDialog({
   }, [asked, focusIntent]);
 
   const title = atlasTaken ? 'buildFromCodeTakenTitle' : reusesExisting ? 'buildFromCodeReuse' : 'buildFromCodeWillCreate';
-  const sentence = atlasTaken ? 'buildFromCodeAtlasTaken' : reusesExisting ? 'buildFromCodeSafetyReuse' : 'buildFromCodeSafety';
+  const sentence = atlasTaken ? 'buildFromCodeAtlasTaken' : holdsConcepts ? 'buildFromCodeSafetyFound' : reusesExisting ? 'buildFromCodeSafetyReuse' : 'buildFromCodeSafety';
 
   return (
     <Dialog
@@ -75,7 +75,7 @@ export function BuildFromCodeConfirmDialog({
 
       {location ? <NewFolderPath vaultRoot={location.vaultRoot} projectRoot={location.projectRoot} /> : null}
 
-      {agent !== null && !atlasTaken ? (
+      {agent !== null && !atlasTaken && !holdsConcepts ? (
         <p data-testid="build-from-code-agent-reads" className="mt-3 break-keep text-body text-[color:var(--color-text-tertiary)]">
           {t('buildFromCodeAgentReads', {
             agent: agent.label,
@@ -106,7 +106,7 @@ export function BuildFromCodeConfirmDialog({
           </Button>
         ) : (
           <Button ref={leadRef} size="sm" data-testid="build-from-code-go" busy={build.stage === 'creating'} disabled={waiting} busyLabel={t('buildFromCodeCreating')} onClick={() => void build.confirm()}>
-            {reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
+            {holdsConcepts ? t('buildFromCodeFoundGo') : reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
           </Button>
         )}
       </div>

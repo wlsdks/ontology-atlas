@@ -534,3 +534,35 @@ describe("a domain selection's zoom", () => {
     expect(landed.tscale, "the frame zooms in").toBeGreaterThan(1);
   });
 });
+
+/** The storefront beside two small projects, as a folder of a company's services holds them. */
+function besideTwoProjects(vault: VaultOntologyDerivation): VaultOntologyDerivation {
+  const nodes: unknown[] = [...vault.nodes];
+  const edges: unknown[] = [...vault.edges];
+  for (const project of ["lessons", "tickets"]) {
+    nodes.push({ id: project, kind: "project", title: project });
+    for (let d = 0; d < 4; d += 1) {
+      const domain = `${project}-d${d}`;
+      nodes.push({ id: domain, kind: "domain", title: domain });
+      edges.push({ from: project, to: domain, type: "contains" });
+      for (let c = 0; c < 2; c += 1) {
+        nodes.push({ id: `${domain}-c${c}`, kind: "capability", title: `${domain}-c${c}` });
+        edges.push({ from: domain, to: `${domain}-c${c}`, type: "contains" });
+      }
+    }
+  }
+  return { ...vault, nodes, edges } as unknown as VaultOntologyDerivation;
+}
+
+describe("a selection in a folder of several projects", () => {
+  it("zooms as it does in a folder of its project alone, so its neighbours never stand in a knot", () => {
+    const viewport = { width: 1728, height: 1084 };
+    const alone = vaultMap(storefrontVault, viewport);
+    const several = vaultMap(besideTwoProjects(storefrontVault), viewport);
+    const ids = alone.model.domains.flatMap((d) => d.capabilityIds);
+    const zoomed = (map: typeof alone) => ids.map((id) => (map.frame(id, map.rest) ?? map.rest).tscale);
+    const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+    expect(several.rest.tscale).toBeLessThan(alone.rest.tscale);
+    expect(median(zoomed(several))).toBeGreaterThan(median(zoomed(alone)) * 0.85);
+  });
+});

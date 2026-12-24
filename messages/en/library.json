@@ -360,7 +360,8 @@
       }
     },
     "added": "{count, plural, one {# source added} other {# sources added}}",
-    "duplicate": "{count, plural, one {# was already here} other {# were already here}}. Same bytes, so nothing was copied.",
+    "duplicate": "{count, number} files were not added: the folder already holds the same content",
+    "duplicateOne": "“{file}” was not added: “{same}” holds the same content",
     "failed": "{count, plural, one {# could not be copied} other {# could not be copied}}",
     "failedReason": "Could not add: {reason}",
     "revealFailed": "Could not show it in {fileManagerName}.",
@@ -846,8 +847,8 @@
     "unseen": "new"
   },
   "search": {
-    "placeholder": "Find by name",
-    "matches": "{sources, plural, one {# source} other {# sources}} ({passages, plural, one {# passage} other {# passages}}) · {pages, plural, one {# page} other {# pages}} matched",
+    "placeholder": "Find by name or text",
+    "matches": "{sources, plural, one {# source} other {# sources}}{passages, plural, =0 {} one { (# passage)} other { (# passages)}} · {pages, plural, one {# page} other {# pages}} matched",
     "noneHere": "None in this list.",
     "nothing": "Nothing matches “{needle}” in the sources or the pages. Try another word.",
     "nothingByName": "Nothing named or described with “{needle}”.",
@@ -886,7 +887,13 @@
         "changed": "A source changed since this answer",
         "missing": "A source this answer cites is gone",
         "pages": "A page this answer links was rewritten",
-        "mixed": "Some sources changed since this answer"
+        "mixed": "This answer may no longer match the sources"
+      },
+      "moved": {
+        "missing": "Gone: {names}",
+        "changed": "Changed: {names}",
+        "arrived": "New: {names}",
+        "pages": "Page rewritten: {names}"
       },
       "names": "{names} and {count, number} more",
       "writing": {

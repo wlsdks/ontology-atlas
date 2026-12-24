@@ -360,7 +360,8 @@
       }
     },
     "added": "자료 {count, number}개를 넣었어요",
-    "duplicate": "{count, number}개는 이미 있어요. 내용이 같아서 복사하지 않았어요.",
+    "duplicate": "{count, number}개는 이미 있는 파일과 내용이 같아서 넣지 않았어요",
+    "duplicateOne": "“{file}” 파일은 “{same}” 파일과 내용이 같아서 넣지 않았어요",
     "failed": "{count, number}개는 복사하지 못했어요",
     "failedReason": "넣지 못했어요: {reason}",
     "revealFailed": "{fileManagerName}에서 보여 주지 못했어요.",
@@ -846,8 +847,8 @@
     "unseen": "새로 나옴"
   },
   "search": {
-    "placeholder": "이름으로 찾기",
-    "matches": "자료 {sources, number}개(구절 {passages, number}개) · 문서 {pages, number}개 일치",
+    "placeholder": "이름이나 내용으로 찾기",
+    "matches": "자료 {sources, number}개{passages, plural, =0 {} other {(구절 #개)}} · 문서 {pages, number}개 일치",
     "noneHere": "이 목록에는 없어요.",
     "nothing": "「{needle}」와 맞는 자료도 문서도 없어요. 다른 말로 찾아보세요.",
     "nothingByName": "이름·요약·태그에는 「{needle}」와 맞는 것이 없어요.",
@@ -886,7 +887,13 @@
         "changed": "이 답을 쓴 뒤 자료가 바뀌었어요",
         "missing": "이 답이 인용한 자료가 폴더에 없어요",
         "pages": "이 답이 가리키는 위키 문서를 다시 썼어요",
-        "mixed": "이 답을 쓴 뒤 자료가 달라졌어요"
+        "mixed": "이 답은 지금 자료와 다를 수 있어요"
+      },
+      "moved": {
+        "missing": "없어진 자료: {names}",
+        "changed": "바뀐 자료: {names}",
+        "arrived": "새 자료: {names}",
+        "pages": "다시 쓴 위키 문서: {names}"
       },
       "names": "{names} 외 {count, number}개",
       "writing": {

@@ -23,6 +23,8 @@ export interface BuildFromCodeState {
   /** The folder chosen in the picker, which is the map itself when one was picked. */
   picked: string | null;
   reusesExisting: boolean;
+  /** The map found stands under a name of its own and holds concepts already, so no agent is asked for a first map. */
+  holdsConcepts: boolean;
   /** An `atlas/` there holds something that is no map, so none can be made in it. */
   atlasTaken: boolean;
   errorText: string | null;
@@ -39,6 +41,7 @@ const IDLE: BuildFromCodeState = {
   location: null,
   picked: null,
   reusesExisting: false,
+  holdsConcepts: false,
   atlasTaken: false,
   errorText: null,
 };
@@ -54,7 +57,8 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     // Reading needs no consent.
     // eslint-disable-next-line no-restricted-syntax -- confirm still shows the path, and the create below reports a permission problem
     const folder = picked ? await readPickedFolder(picked).catch(() => null) : null;
-    const map = folder?.map ?? null;
+    const elsewhere = folder?.mapElsewhere ?? null;
+    const map = folder?.map ?? elsewhere;
     // The map itself was picked, so the code is the project it stands in.
     const project = picked && map === '' && !folder?.isCode ? projectAroundMap(picked) : null;
     const location = projectVaultLocation(picked, map ?? undefined);
@@ -67,6 +71,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       location: project ? { ...location, projectRoot: project } : location,
       picked,
       reusesExisting: map !== null,
+      holdsConcepts: elsewhere !== null,
       atlasTaken: map === null && folder?.atlasTaken === true,
       errorText: null,
     });
@@ -106,13 +111,13 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
         createdAt: now,
         lastAccessedAt: now,
       }, { picked: state.picked });
-      handoff(location);
+      if (!state.holdsConcepts) handoff(location);
       setState(IDLE);
     } catch (error) {
       // Staying on `confirm` keeps the path and button, so a fixable failure is one press from retry.
       setState((s) => ({ ...s, stage: 'confirm', errorText: failureCodeOrEmpty(error) }));
     }
-  }, [state.location, state.picked, state.stage, state.reusesExisting, state.atlasTaken, openRecord, handoff]);
+  }, [state.location, state.picked, state.stage, state.reusesExisting, state.holdsConcepts, state.atlasTaken, openRecord, handoff]);
 
   /** Opens the project folder itself, unchanged: a docs site, or a folder whose `atlas` holds something else. */
   const openAsIs = useCallback(async () => {

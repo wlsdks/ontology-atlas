@@ -25,9 +25,9 @@ const ORGANIZATION_ONLY = new Set(['today', 'organizationMap', 'flow', 'organiza
 const CODEBASE_RAIL = DESTINATION_IDS.filter((id) => !ORGANIZATION_ONLY.has(id));
 
 describe('destinationsForVaultShape', () => {
-  it('hides the map group for a wiki without a map while keeping the standalone destinations', () => {
+  it('keeps the map, where the first one is made, for a wiki without a map, and hides what only a map fills', () => {
     expect([...destinationsForVaultShape(shape({ wiki: true }))].sort()).toEqual(
-      ['agents', 'automations', 'git', 'library'].sort(),
+      ['agents', 'automations', 'git', 'library', 'map'].sort(),
     );
   });
 

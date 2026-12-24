@@ -698,6 +698,24 @@ describe("the two tabs", () => {
     expect(screen.getByTestId("git-repository")).toBeInTheDocument();
   });
 
+  it("opens the document an address names over the tab left open, though the list kept from before lacks it, and drops the name", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    folder.vaultPath = "/repo/map";
+    const clean = await openPage();
+    await screen.findByTestId("git-repository");
+    await waitFor(() => expect(called("git_repository_changes")).not.toHaveLength(0));
+    fireEvent.click(screen.getByTestId("git-tab-ontology"));
+    await waitFor(() => expect(addressOf(clean.router)).toBe("/ko/git/?tab=ontology"));
+    clean.unmount();
+
+    answerWith({ git_repository_changes: recordedChanges.find((each) => each.state === "every kind")!.answer! });
+    const { router } = await openPage("/ko/git/?document=orders");
+    const files = await screen.findByTestId("git-files");
+    expect(await within(files).findByRole("button", { current: true })).toHaveTextContent("map/orders.md");
+    await waitFor(() => expect(addressOf(router)).toBe("/ko/git/"));
+  });
+
   it("ties each panel to its tab", async () => {
     await openPage("/ko/git/?tab=ontology");
     await screen.findByTestId("git-sync");

@@ -9,6 +9,7 @@ import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Button, CloseButton, IconButton, Surface } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -49,7 +50,12 @@ export interface GrayAreaInspectorProps {
   onClose: () => void;
   onExited?: () => void;
   onFocus: (row: GrayAreaCandidate) => void;
-  onNarrowScope: () => void;
+  /** Asks for other concepts; `agreed` is the code folder a press already let the check read. */
+  onNarrowScope: (agreed: string | null) => void;
+  /** Draws the way to connect the project's code folder; `onConnected` hears which one it is now. */
+  connectCode?: (way: { isChecking: boolean; onConnected: (rootPath: string) => void }) => ReactNode;
+  /** Whether the check stands, or a failure is all the panel has to say. */
+  onStands?: (stands: boolean) => void;
   onEdit: (slug: string) => void;
   onStillRight: (slug: string, name: string) => void;
   onAddRelation?: (row: GrayAreaCandidate) => void;
@@ -81,12 +87,15 @@ export function GrayAreaInspector(props: GrayAreaInspectorProps) {
 
 function Panel({
   open, vaultPath, selection, revision, reviews, reviewing, history, agent, nameOf, onClose, onExited, onFocus, onNarrowScope,
-  onEdit, onStillRight, onAddRelation, onAnalyze, onPrepare, asSent = plain,
+  connectCode, onStands, onEdit, onStillRight, onAddRelation, onAnalyze, onPrepare, asSent = plain,
 }: GrayAreaInspectorProps) {
   const t = useTranslations('grayArea');
   const panelRef = useInspectorClearance();
   const check = useGrayAreaCheck({ shown: open, vaultPath, selection, revision, ownWrites: reviews, writing: reviewing });
   const { snapshot, stale } = check;
+  const failed = check.error !== null;
+  const tellStands = useLatestRef(onStands);
+  useEffect(() => { if (open) tellStands.current?.(!failed); }, [failed, open, tellStands]);
   const [view, setView] = useArrivalMemory<View>(vaultPath ? viewMemoryKey(selection) : null, FIRST_VIEW);
   const names = useConceptNames(snapshot, nameOf);
   const [asking, setAsking] = useState(false);
@@ -201,7 +210,12 @@ function Panel({
   if (!vaultPath) {
     body = <NoFolder />;
   } else if (check.error) {
-    body = <CheckFailed check={check} onNarrowScope={onNarrowScope} />;
+    body = (
+      <CheckFailed
+        check={check} projectName={selection.projectName} onNarrowScope={() => onNarrowScope(check.agreedFolder())}
+        connect={connectCode?.({ isChecking: check.checking, onConnected: check.connected })}
+      />
+    );
   } else if (!snapshot) {
     body = <FirstStep check={check} selection={selection} />;
   } else if (page) {

@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
@@ -21,6 +21,7 @@ import {
   subscribeUnsavedText,
   type MoveEnd,
 } from '@/shared/lib/navigation/unsaved-text';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { Button, Dialog } from '@/shared/ui';
 
@@ -41,6 +42,21 @@ const WORDS_WITH_DRAFTS = {
   quit: { ...WORDS.quit, body: 'quitBodyDrafts' },
   restart: { ...WORDS.restart, body: 'restartBodyDrafts' },
 } as const;
+
+const TEXT_FIELD = 'textarea, input:not([type="checkbox"], [type="radio"], [type="button"]), [contenteditable="true"]';
+
+/** The text field the person last wrote in, wherever focus has gone since. */
+function useLastWrittenIn() {
+  const field = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const note = ({ target }: Event) => {
+      if (target instanceof HTMLElement && target.matches(TEXT_FIELD)) field.current = target;
+    };
+    document.addEventListener('input', note, true);
+    return () => document.removeEventListener('input', note, true);
+  }, []);
+  return field;
+}
 
 /** Rust holds a quit back only while it knows words are held, and asks here before it lets them go. */
 function useQuitAsks() {
@@ -71,7 +87,11 @@ export function LeaveQuestion() {
     disabled: !unsaved,
     enableBeforeUnload: false,
   });
+  const intent = useFocusIntent();
+  const lastWrittenIn = useLastWrittenIn();
   const stay = () => {
+    // A press on a link takes focus off the text before the question opens, so the dialog has nothing to give it back to.
+    intent.focus(lastWrittenIn, { preventScroll: true });
     // The move they turned back from may have been the way to a replay on the map.
     dropGrowthReplayRequest();
     if (closing) answerAskedClose(false);

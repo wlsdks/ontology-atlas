@@ -40,12 +40,13 @@ function renderPanel(overrides: Partial<ComponentProps<typeof MeaningEditorPanel
     onClose: vi.fn(),
     ...overrides,
   };
-  render(
+  const panel = (now: Partial<ComponentProps<typeof MeaningEditorPanel>> = {}) => (
     <IntlProvider locale={locale} messages={locale === 'en' ? enMessages : koMessages}>
-      <MeaningEditorPanel {...props} />
-    </IntlProvider>,
+      <MeaningEditorPanel {...props} {...now} />
+    </IntlProvider>
   );
-  return props;
+  const { rerender } = render(panel());
+  return Object.assign(props, { change: (now: Partial<ComponentProps<typeof MeaningEditorPanel>>) => rerender(panel(now)) });
 }
 
 function pickTarget(query: string) {
@@ -105,6 +106,33 @@ describe('picking the connected concept', () => {
 
 describe('the list and one relation', () => {
   const rows = () => screen.getAllByTestId('meaning-editor-relation-row');
+  const rewritten = WRITTEN.map((row) => (row.why === 'Both write notes.' ? { ...row, why: 'Theirs.' } : row));
+  const openNotesRow = () => fireEvent.click(rows().find((row) => row.textContent?.includes('MCP Server'))!);
+
+  it('shows a reason that changed in the document when nobody typed one here', () => {
+    const { change } = renderPanel({ relations: WRITTEN });
+    openNotesRow();
+    change({ relations: rewritten });
+    expect(screen.getByTestId('meaning-editor-why')).toHaveValue('Theirs.');
+  });
+
+  it('saves a typed reason over a changed one only on the button that says so', async () => {
+    const { change, onApply } = renderPanel({ relations: WRITTEN });
+    openNotesRow();
+    const why = screen.getByTestId('meaning-editor-why');
+    fireEvent.change(why, { target: { value: 'Mine.' } });
+    change({ relations: rewritten });
+    fireEvent.keyDown(why, { key: 'Enter' });
+    expect(onApply).not.toHaveBeenCalled();
+    const { conflictTakeFile, conflictBackToMine, conflictKeepMine } = enMessages.vaultWidgets.editor;
+    fireEvent.click(screen.getByRole('button', { name: conflictTakeFile }));
+    expect(why).toHaveValue('Theirs.');
+    fireEvent.click(screen.getByRole('button', { name: conflictBackToMine }));
+    fireEvent.change(why, { target: { value: 'Mine, again.' } });
+    change({ relations: rewritten.map((row) => (row.why === 'Theirs.' ? { ...row, why: 'Theirs, again.' } : row)) });
+    fireEvent.click(screen.getByRole('button', { name: conflictKeepMine }));
+    await waitFor(() => expect(vi.mocked(onApply).mock.calls.map(([request]) => request.why)).toEqual(['Mine, again.']));
+  });
   const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
 
   it('opens on the list, by which document holds each relation, with no form in it', () => {

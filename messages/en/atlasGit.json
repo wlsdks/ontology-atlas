@@ -350,6 +350,10 @@
     "unreadable": "Could not read this file's lines",
     "onlyRenamed": "Only the name changed. It was {path}.",
     "secret": "May hold secrets, so Atlas does not read it.",
+    "narrow": "File or document name",
+    "documentsOnly": "Documents only",
+    "tickOnly": "Select only {count, plural, one {this #} other {these #}}",
+    "noMatch": "No file matches",
     "noLines": "No lines to show for this file"
   },
   "history": {

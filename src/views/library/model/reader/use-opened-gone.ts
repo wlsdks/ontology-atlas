@@ -3,6 +3,7 @@ import type { useTranslations } from "use-intl";
 
 import { useTimeout } from "@/shared/lib/scheduling/use-timeout";
 import type { useToast } from "@/shared/ui";
+import { documentNotice } from "@/shared/ui/toast/document-notice";
 
 import type { LibrarySelection } from "../library-selection";
 
@@ -33,10 +34,10 @@ export function useOpenedGone({ opened, title, isHeld, reading, onGone, t, toast
   const seenRef = useRef<{ name: string; title: string } | null>(null);
   const isMissing = name !== null && title === null && !reading && !isHeld;
   const leave = () => {
-    const seen = seenRef.current?.name === name ? seenRef.current?.title : undefined;
+    const seen = seenRef.current?.name === name ? seenRef.current : null;
     seenRef.current = null;
-    const said = seen ?? name!.slice(name!.lastIndexOf("/") + 1);
-    toast.show(opened?.kind === "wiki" ? t("wikiIndex.pageGone", { title: said }) : t("sources.gone", { name: said }), "info");
+    const said = seen?.title ?? name!.slice(name!.lastIndexOf("/") + 1);
+    toast.show(opened?.kind === "wiki" ? t("wikiIndex.pageGone", { title: said }) : t("sources.gone", { name: said }), "info", undefined, { offer: documentNotice(name!) });
     onGone();
   };
   useEffect(() => {

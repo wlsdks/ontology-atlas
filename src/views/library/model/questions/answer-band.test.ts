@@ -32,13 +32,13 @@ describe("answerNews", () => {
   const title = (slug: string) => `The ${slug} page`;
 
   it("names the files or pages of the one thing that moved", () => {
-    expect(answerNews(asks({ arrived: ["sources/b/new.md"] }), title)).toEqual({ kind: "arrived", names: ["new"] });
-    expect(answerNews(asks({ pages: ["wiki/refunds"] }), title)).toEqual({ kind: "pages", names: ["The wiki/refunds page"] });
+    expect(answerNews(asks({ arrived: ["sources/b/new.md"] }), title)).toEqual([{ kind: "arrived", names: ["new"] }]);
+    expect(answerNews(asks({ pages: ["wiki/refunds"] }), title)).toEqual([{ kind: "pages", names: ["The wiki/refunds page"] }]);
   });
 
-  it("counts everything as one when several things moved, what is gone first", () => {
+  it("says of each thing how it moved, what is gone first", () => {
     expect(answerNews(asks({ arrived: ["new.md"], missing: ["gone.md"], changed: ["old.md"] }), title))
-      .toEqual({ kind: "mixed", names: ["gone", "old", "new"] });
+      .toEqual([{ kind: "missing", names: ["gone"] }, { kind: "changed", names: ["old"] }, { kind: "arrived", names: ["new"] }]);
   });
 });
 

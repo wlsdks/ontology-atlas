@@ -101,6 +101,7 @@ interface Scene {
  */
 export class AgentMotion {
   private marks: AgentMarks = NO_AGENT_MARKS;
+  private changedLatestFirst: readonly string[] = [];
   private readonly inks = new Map<string, PlaceInks>();
   private readonly rings = new Map<string, RingState>();
   private readonly wanted = new Map<string, { call: AgentRing; toldAt: number; overAt: number | null }>();
@@ -160,6 +161,11 @@ export class AgentMotion {
     return this.marks.changed.get(concept) === "itself";
   }
 
+  /** The concepts agents' last requests changed themselves, the latest first; the same array until the marks change. */
+  get changedItself(): readonly string[] {
+    return this.changedLatestFirst;
+  }
+
   /** Shows `marks` as they stand, with nothing arriving: the map was just opened, or its folder changed. */
   rest(marks: AgentMarks): void {
     this.inks.clear();
@@ -173,6 +179,7 @@ export class AgentMotion {
     this.started = [];
     this.busy = false;
     this.marks = NO_AGENT_MARKS;
+    this.changedLatestFirst = [];
     this.still = true;
     this.pending = { marks, at: 0 };
     this.clock.ask();
@@ -235,6 +242,7 @@ export class AgentMotion {
       send(inks.core, 0, at, ms(MS.settle), true);
     }
     this.marks = marks;
+    this.changedLatestFirst = [...marks.changed].flatMap(([concept, reach]) => (reach === "itself" ? [concept] : [])).reverse();
   }
 
   /** Counts the calls that named a place, which is what makes a turn busy; a new turn starts the count over. */

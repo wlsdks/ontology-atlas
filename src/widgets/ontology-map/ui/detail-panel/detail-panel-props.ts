@@ -54,7 +54,8 @@ export interface OntologyMapDetailPanelLabels {
 export interface ConceptReview {
   /** `review_state: human_decides`, with `review_note` as written. */
   raised: { note: string | null } | null;
-  changedSinceReview: boolean;
+  /** Who said it was right and when, as written, once the document changed after that. */
+  changedSinceReview: { by: string | null; on: string | null } | null;
   /** Confirmed, but the file could not be read to tell whether it changed since. */
   unverifiable: boolean;
   /** `reviewed_at` as written, only while the confirmation still matches the file. */

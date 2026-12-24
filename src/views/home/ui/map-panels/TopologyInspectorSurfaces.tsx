@@ -106,7 +106,7 @@ interface TopologyInspectorSurfacesProps {
     | "heldFullDetailModel"
     | "fullDetailModel"
   >;
-  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect" | "handleDatasheetClose">;
+  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleClose" | "handleSelect" | "handleDatasheetClose" | "closeRelation">;
   topologyKeyboard: Pick<ReturnType<typeof useTopologyKeyboard>, "handleSelectImpactMode">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
@@ -181,7 +181,7 @@ export function TopologyInspectorSurfaces({
   };
   const closeFullDetail = () => closeKeepingUnsavedText(() => setFullDetailSlug(null));
   const { handleSelectImpactMode } = topologyKeyboard;
-  const { handleClose, handleSelect, handleDatasheetClose } = topologyNavigationActions;
+  const { handleClose, handleSelect, handleDatasheetClose, closeRelation } = topologyNavigationActions;
   const {
     nodePanelMounted, panelDatasheetModel, panelOpen, meaningEditorOpen, setNodePanelMounted, heldContextMenu,
     contextMenuModel, handleSetPathSource, heldFullDetailModel, fullDetailModel
@@ -660,7 +660,7 @@ export function TopologyInspectorSurfaces({
             setSelectedEdge(null);
             handleSelect(id);
           }}
-          onClose={() => setSelectedEdge(null)}
+          onClose={closeRelation}
           className="pointer-events-auto"
         />
       </Surface>
@@ -721,6 +721,7 @@ export function TopologyInspectorSurfaces({
           codeLocations={heldFullDetailModel.codeLocations}
           codePath={heldFullDetailModel.codePath}
           changedEvidence={changedEvidenceOf(heldFullDetailModel.node.id)}
+          changedSinceReview={heldFullDetailModel.node.id === panelDatasheetModel?.nodeId ? conceptReview.changedSinceReview : null}
           projectSource={projectSource.view}
           projectSourceLabels={projectSourceLabels}
           projectSourceBusy={projectSource.busy}

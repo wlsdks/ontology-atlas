@@ -39,11 +39,12 @@ export function answerBandState({ replacedBy, rewrite, asks, readsDraft, isUnpla
   }
 }
 
-/** What moved since an answer was written, as one sentence names it, with the names it stands for. */
-export interface AnswerNews {
-  kind: "arrived" | "changed" | "missing" | "pages" | "mixed";
-  names: string[];
-}
+/** The ways what an answer rests on moves, the one that hurts it most first. */
+const NEWS_KINDS = ["missing", "changed", "arrived", "pages"] as const;
+export type NewsKind = (typeof NEWS_KINDS)[number];
+
+/** What moved since an answer was written, by how it moved. */
+export type AnswerNews = { kind: NewsKind; names: string[] }[];
 
 export function answerNews(asks: AnswerReview, pageTitle: (slug: string) => string): AnswerNews {
   const names = {
@@ -52,10 +53,7 @@ export function answerNews(asks: AnswerReview, pageTitle: (slug: string) => stri
     arrived: asks.arrived.map((path) => citedFileName(path, asks.arrived)),
     pages: asks.pages.map(pageTitle),
   };
-  const moved = (["missing", "changed", "arrived", "pages"] as const).filter((kind) => names[kind].length > 0);
-  return moved.length === 1
-    ? { kind: moved[0]!, names: names[moved[0]!] }
-    : { kind: "mixed", names: moved.flatMap((kind) => names[kind]) };
+  return NEWS_KINDS.flatMap((kind) => names[kind].length > 0 ? [{ kind, names: names[kind] }] : []);
 }
 
 /** The one source a rewrite is named after: a new one before one that changed. */

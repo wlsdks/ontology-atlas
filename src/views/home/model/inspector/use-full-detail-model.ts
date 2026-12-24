@@ -27,6 +27,8 @@ export interface UseFullDetailModelArgs {
   vaultScope: string;
   /** The concept's document left the folder while words for it were being typed. */
   documentLost: boolean;
+  /** The document left the folder and nothing is being typed: the page shows what it last said. */
+  documentGone: boolean;
   /** Off for a folder that is not loaded and for the read-only example. */
   bodyWritable: boolean;
   onSaveExplanation: (next: string) => void | Promise<void>;
@@ -43,6 +45,7 @@ export function useFullDetailModel({
   nodeEditTarget,
   vaultScope,
   documentLost,
+  documentGone,
   bodyWritable,
   onSaveExplanation,
   datasheet,
@@ -88,6 +91,7 @@ export function useFullDetailModel({
       : null;
     const explanationEdit =
       nodeEditTarget &&
+      !documentGone &&
       bodyWritable &&
       nodeBody &&
       nodeBody.slug === nodeEditTarget.vaultSlug
@@ -105,6 +109,7 @@ export function useFullDetailModel({
         ownerTitle:
           datasheet?.nodeId === selectedOntologyNode.id ? datasheet.owner?.title ?? null : null,
         slug,
+        isGone: documentGone,
         ...(() => {
           const target = resolveNodeAgentTarget(selectedOntologyNode);
           return { agentSlug: target.ref, documented: target.documented };
@@ -146,6 +151,7 @@ export function useFullDetailModel({
     nodeEditTarget,
     vaultScope,
     documentLost,
+    documentGone,
     bodyWritable,
     onSaveExplanation,
     datasheet,

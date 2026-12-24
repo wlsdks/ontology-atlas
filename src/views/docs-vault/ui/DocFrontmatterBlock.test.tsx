@@ -194,6 +194,30 @@ describe("DocFrontmatterBlock", () => {
     });
   });
 
+  it("writes the typed field alone when another one changed in the file, and asks when it is the same one", async () => {
+    const onPatch = vi.fn().mockResolvedValue(undefined);
+    const sheet = (title: string, domain: string) => (
+      <IntlProvider locale="ko" messages={koMessages}>
+        <Sheet doc={{ ...doc, title, frontmatter: { ...doc.frontmatter, title, domain } }} canEdit onPatch={onPatch} />
+      </IntlProvider>
+    );
+    const { rerender } = render(sheet("Entry", "domains/one"));
+    fireEvent.click(screen.getByText("종류 / 도메인 / 제목 / 이름 수정"));
+    fireEvent.change(screen.getByDisplayValue("Entry"), { target: { value: "Mine" } });
+    rerender(sheet("Entry", "domains/two"));
+    fireEvent.click(screen.getByText("저장"));
+    await vi.waitFor(() => expect(onPatch.mock.calls).toEqual([[{ title: "Mine" }]]));
+
+    fireEvent.click(await screen.findByText("종류 / 도메인 / 제목 / 이름 수정"));
+    fireEvent.change(screen.getByDisplayValue("Entry"), { target: { value: "Mine" } });
+    rerender(sheet("Theirs", "domains/two"));
+    const { conflictTakeFile, conflictKeepMine } = koMessages.vaultWidgets.editor;
+    expect(screen.getByRole("button", { name: conflictKeepMine })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: conflictTakeFile }));
+    expect(screen.getByDisplayValue("Theirs")).toBeInTheDocument();
+    expect(onPatch).toHaveBeenCalledTimes(1);
+  });
+
   it("says a refused save in the reader's language and keeps the thrown English off the page", async () => {
     const { VaultConflictError } = await import("@/entities/vault-session");
     const onPatch = vi

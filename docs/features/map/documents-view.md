@@ -41,7 +41,9 @@ scope; the generic All/Guides/Ontology chooser is absent.
 `/docs` without a slug, with a missing slug, or with an ontology-node slug opens the concept
 documents. An exact existing non-ontology slug remains readable and editable in a
 single-document reader labelled **Document**, with no unrelated document list or creation
-action, and **Back to concept documents** reopens the list without that slug.
+action, and **Back to concept documents** reopens the list without that slug. A slug
+under `wiki/` opens that page in `/library` instead
+(`src/app/routes/-redirects/wiki-page-in-documents.ts`).
 
 #### Crumbs row (2026-07-18, engraved vault census — always visible, above header)
 - Back-to-workspace link · `Workspace` label · right-aligned engraved census (`concepts · relations`, mono numerals, sm+)

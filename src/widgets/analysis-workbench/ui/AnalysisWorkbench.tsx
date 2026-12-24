@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { analysisArchiveWritable, appendAnalysisRecord, serializeAnalysisRecord } from '@/entities/analysis-record';
 import type { AnalysisCaptureContext, AnalysisSaveState } from '@/features/acp-session';
+import { focusWhenDrawn } from '@/shared/lib/focus-intent/focus-when-drawn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useSaveTextFile } from '@/features/save-text-file';
@@ -20,6 +21,9 @@ const announcedSaveIds = new Set<string>();
 function InlineAlert({ children }: { children: ReactNode }) {
   return <p role="alert" className="rounded-card border border-[color:var(--color-danger-a32)] bg-[color:var(--color-danger-a08)] px-3 py-2 text-label leading-label text-[color:var(--color-danger-text)]">{children}</p>;
 }
+
+const WAITS_FOR_PERSON = '[data-waits-for-person]';
+const MESSAGE_BOX = '[data-acp-composer] textarea:not(:disabled)';
 
 /**
  * The map dock's frame around the coding-agent conversation: its subject, its close button and the
@@ -53,8 +57,18 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
     const active = document.activeElement;
     const origin = active instanceof HTMLElement && !isPageContainer(active) && !panel?.contains(active)
       ? active : null;
-    closeRef.current?.focus({ preventScroll: true });
+    // The message box takes the cursor, so what is typed next is a message and Enter never closes the
+    // conversation just opened; the close button holds it until the box can.
+    const land = () => {
+      const target = panel?.querySelector<HTMLElement>(WAITS_FOR_PERSON) ?? panel?.querySelector<HTMLElement>(MESSAGE_BOX);
+      target?.focus({ preventScroll: true });
+      if (target && document.activeElement === target) return true;
+      if (!panel?.contains(document.activeElement)) closeRef.current?.focus({ preventScroll: true });
+      return false;
+    };
+    const stopWaiting = panel ? focusWhenDrawn(panel, land) : () => {};
     return () => {
+      stopWaiting();
       /*
        * Restore once the panel is gone or put away and the target is focusable, as the page's DOM
        * changes, and again if a route container takes focus back from it; stand down once focus moves
