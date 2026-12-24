@@ -134,7 +134,7 @@
   },
   "kept": {
     "undone": "已将 {file} 恢复原样。",
-    "beforeAvg": "保留前 20 个会话的平均值",
+    "beforeAvg": "{count, plural, =0 {保留前没有可比较的会话} other {保留前 # 个会话的平均值}}",
     "afterAvg": "之后 {count} 个会话的平均值",
     "exact": "会话开始时 · 精确值",
     "undoHint": "把笔记和目录行原样恢复",
@@ -351,7 +351,7 @@
     "perSession": "每次开始会话时",
     "bytes": "+{bytes} · {from} → {to}",
     "raw": "查看文件原文",
-    "measure": "保留后会在 15 个会话中把“{figure}”与现在（平均 {value}）比较。"
+    "measure": "保留后会把 15 个会话的“{figure}”与保留前的会话比较，出现该问题的那一周不计入。"
   },
   "last": {
     "kicker": "上次检查",

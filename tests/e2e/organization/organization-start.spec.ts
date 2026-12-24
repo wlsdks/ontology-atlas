@@ -121,7 +121,7 @@ test("a switch to a folder whose menu lacks Automations or the Wiki opens its ma
   const codebaseRoot = "/Users/probe/storefront";
   await installDesktopRailRuntime(page, {}, undefined, {
     replaceFixture: true,
-    folders: { [DESKTOP_VAULT_ROOT]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT }, [codebaseRoot]: storefrontFiles() },
+    folders: { [DESKTOP_VAULT_ROOT]: { "organization/_template.md": TEMPLATE, [`${LEAD}.md`]: LEAD_TEXT }, [codebaseRoot]: { ...storefrontFiles(), "wiki/refund-limit.md": "---\ntitle: Refund limit\n---\n\n# Refund limit\n\nRefunds stop at 500.\n" } },
     vaultPick: DESKTOP_VAULT_ROOT,
   });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW);
@@ -139,6 +139,9 @@ test("a switch to a folder whose menu lacks Automations or the Wiki opens its ma
 
   await page.getByTestId("app-nav-rail-item-library").click();
   await page.waitForURL(/\/en\/library\//);
+  // The switch closes the open page, which rewrites the address of the same visit.
+  await page.getByRole("button", { name: "Refund limit" }).first().click();
+  await expect(page).toHaveURL(/refund-limit/);
   await openFolder(DESKTOP_VAULT_ROOT);
   await expect(page).toHaveURL(/\/en\/organization-map\/$/, { timeout: 30_000 });
   await expect(page.locator(toast).filter({ hasText: "has no Wiki in its menu, so this opened its map." })).toBeVisible();

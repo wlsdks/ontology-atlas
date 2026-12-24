@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { BrushCleaning } from 'lucide-react';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { worktreeGroupsOf } from '@/shared/lib/work-status/signals/worktree-groups';
+import { cleanableCount, worktreeGroupsOf } from '@/shared/lib/work-status/signals/worktree-groups';
 import { isCleanupAvailable } from '@/shared/lib/work-status/tauri-cleanup';
 import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -68,7 +68,7 @@ export function WorktreesTab({ monitor, conflicts }: { monitor: Monitor; conflic
                 {t('header.conflicts', { count: conflicts })}
               </Link>
             ) : null}
-            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} merged={lines.length} /> : null}
+            {key === 'merged' && canClean ? <CleanupButton root={root} baseBranch={baseBranch ?? 'main'} merged={cleanableCount(lines, worktrees)} /> : null}
           </GroupHeading>
           <ul className="flex flex-col gap-1">
             {lines.map(line => (
