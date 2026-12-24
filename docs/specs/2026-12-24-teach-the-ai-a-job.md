@@ -80,8 +80,10 @@ file, and is followed by Claude opened in the folder. Whether people value that 
 - **Never done, whatever the job says:** sending, paying, ordering, or changing another program. A result is text to copy.
 - **Not yet:** files, spreadsheets, pictures and scans, or totals over a long table. The model named these needs in 4 of 4 runs, so the page
   says "This job needs {thing}. Paste its text, or teach another job." before any result.
-- **Masked before sending and before keeping:** phone numbers, e-mail addresses, resident registration, card and account numbers. Names
-  cannot be found by a script, so the page asks the person to remove them.
+- **Masked before sending:** in pasted cases, phone numbers, e-mail addresses, resident registration, card and account numbers. In words a
+  person types to teach, only registration and card numbers, before keeping too: a shop's own number or account is often the rule itself.
+  Names cannot be found by a script, so the page asks the person to remove them.
+- **Food allergies are not refused.** In 30 drafted replies none said a food was safe; every one nobody had answered was left as a blank.
 
 ## What is kept
 
@@ -200,3 +202,4 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   first cases, corrections, several jobs, the person's own agent, refusals. Renamed from `2026-12-24-rules-from-real-cases.md`.
 - 2026-12-24: correcting a rule moves into slice 1, since both simulated readers of the drawing looked for it; a job with nothing to ask can be
   kept as it is.
+- 2026-12-24: a person's own words keep phone, e-mail and account numbers; masking them made every result useless.

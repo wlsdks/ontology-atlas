@@ -56,9 +56,11 @@ exist, shows that case with no result and says so.
 - It never sends, pays, orders or changes another program. A result is text to
   copy. Files, spreadsheets, pictures and scans are not read yet.
 - The job's own file and the cases go to the person's agent program, in a session
-  with no tools. Phone numbers, e-mail addresses, resident registration, card
-  and account numbers are masked before sending and before keeping; a name cannot
-  be found by a script, so the page asks the person to remove it. With Codex the
+  with no tools. In a pasted case, phone numbers, e-mail addresses, resident
+  registration, card and account numbers are masked before sending. In the words
+  a person types to teach, only registration and card numbers are, because a
+  shop's own number is often the rule. A name cannot be found by a script, so the
+  page asks the person to remove it. With Codex the
   conversation text stays on the computer, and the page says so.
 
 ## What is kept
