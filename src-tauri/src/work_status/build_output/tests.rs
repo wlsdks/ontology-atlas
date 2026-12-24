@@ -744,6 +744,25 @@ fn the_log_says_what_went_and_nothing_of_where() {
 }
 
 #[test]
+fn a_folder_the_person_named_is_no_platform_in_the_log() {
+    for (named, told) in [
+        ("acme-login", "other"),
+        ("aarch64-acme-login", "other"),
+        ("x86_64", "other"),
+        ("wasm32-wasip1", "wasm32-wasip1"),
+        ("", "host"),
+    ] {
+        let desk = desk();
+        built(
+            &desk.main().join("target").join(named).join("debug"),
+            3 * HOUR,
+        );
+        assert_eq!(desk.clear("incremental"), ["done"]);
+        assert_eq!(desk.log()[0]["will"]["platform"], told, "{named}");
+    }
+}
+
+#[test]
 fn a_stop_ends_the_press_after_the_folder_that_goes() {
     let desk = desk();
     let main = built(&desk.main().join("target/debug"), 3 * HOUR);

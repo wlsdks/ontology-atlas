@@ -166,10 +166,16 @@ impl Folder {
             .number("unused-min", unused.unwrap_or_default().as_secs() / 60);
         let below = place.profile.strip_prefix(place.target()).ok();
         let platform = below.and_then(Path::parent);
-        record = match platform.filter(|platform| platform.file_name().is_some()) {
-            Some(platform) => record.place("platform", platform),
-            None => record.name("platform", "host"),
-        };
+        let platform = platform.and_then(Path::to_str).unwrap_or("?");
+        record = record.name(
+            "platform",
+            match platform {
+                "" => "host",
+                named if is_platform(named) => named,
+                // A name the person gave: `CARGO_TARGET_DIR=target/acme` ends up here.
+                _ => "other",
+            },
+        );
         if let Some(free) = self.press.free() {
             record = record.number("free-bytes", free);
         }
@@ -383,6 +389,56 @@ impl Ends {
             self.of.measure(&self.root);
         }
     }
+}
+
+/// Whether each word of `name` is one that Rust builds its platform names of, `aarch64-apple-darwin`.
+fn is_platform(name: &str) -> bool {
+    const PROCESSORS: [&str; 14] = [
+        "aarch64",
+        "arm",
+        "arm64e",
+        "armv7",
+        "i586",
+        "i686",
+        "riscv32imac",
+        "riscv64gc",
+        "thumbv6m",
+        "thumbv7em",
+        "wasm32",
+        "wasm32v1",
+        "x86_64",
+        "x86_64h",
+    ];
+    const OTHERS: [&str; 22] = [
+        "android",
+        "androideabi",
+        "apple",
+        "darwin",
+        "eabi",
+        "eabihf",
+        "gnu",
+        "gnueabihf",
+        "ios",
+        "linux",
+        "macabi",
+        "msvc",
+        "musl",
+        "none",
+        "pc",
+        "sim",
+        "unknown",
+        "wasip1",
+        "wasip2",
+        "windows",
+        "elf",
+        "freebsd",
+    ];
+    let mut words = name.split('-');
+    words
+        .next()
+        .is_some_and(|first| PROCESSORS.contains(&first))
+        && words.all(|word| OTHERS.contains(&word))
+        && name.contains('-')
 }
 
 fn read_note(path: &Path) -> Option<Vec<u8>> {
