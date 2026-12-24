@@ -49,6 +49,9 @@ crosses! {
 impl WireOutput for &'static str {}
 impl Definite for &'static str {}
 
+/// `null`: an act that was made and has no more to tell. Not `Definite`, so no `Option` holds it.
+impl WireOutput for () {}
+
 impl<T: WireOutput + Definite> WireOutput for Option<T> {}
 impl<T: WireOutput> WireOutput for Vec<T> {}
 impl<T: WireOutput> WireOutput for BTreeMap<String, T> {}

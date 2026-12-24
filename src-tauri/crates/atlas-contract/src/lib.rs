@@ -16,7 +16,7 @@ mod wrong_shapes;
 
 pub use budget::{Budget, Halt, Late};
 pub use failure::{DoorCode, FailureClass, FailureCode, OperationFailure, Retry};
-pub use operation::{Answers, Cue, Fetch, Fetches, Gives, Operation, Query};
+pub use operation::{Act, Answers, Cue, Fetch, Fetches, Gives, Operation, Query};
 pub use reading::{Reading, Why};
 pub use subject::Subject;
 pub use wire::{

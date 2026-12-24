@@ -60,3 +60,17 @@ pub trait Fetches<F: Fetch> {
     /// Every wait on something outside takes its limit from `budget`.
     fn fetch(&self, input: F::Input, budget: &Budget) -> Result<F::Output, Halt<F::Failure>>;
 }
+
+/// A change to a file, a program, a repository or another computer. It is asked in two calls: the
+/// offer reads and names each exact target, and a press names the offer. `act_door::Performs` is
+/// what its domain writes.
+pub trait Act: Operation {
+    /// How long the offer may read. A press has none: a change is carried to its end.
+    const DEADLINE: Duration = Duration::from_secs(30);
+    type Input: WireInput + Send + 'static;
+    /// What a person is shown before the press; `()` when the button itself says it all.
+    type Shown: WireOutput;
+    /// What one target became, where the change was made.
+    type Did: WireOutput;
+    type Failure: FailureCode;
+}
