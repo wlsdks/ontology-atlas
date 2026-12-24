@@ -251,6 +251,11 @@ hand is cut off, and agents are not ended. Its `on_before_exit` hook is set on e
 page's check makes its updater inside the plugin, whose own builder offers no such hook. Closing the gap
 takes a check of our own in Rust that sets it.
 
+**A long change may let its turn go.** `Cleared::out_of_turn` runs the slow part on what nobody else can
+reach any more, as a folder under a new name, and then waits for the same turn again. An act that is not
+given it makes no further change: it answers with what it did so far, and a later target of the same press
+is `act-busy`. A quit waits for the slow part as for any change.
+
 **Planned, for later slices.** The seven steps below are the plan this door is a part of. Where a step
 differs from the text above, the text above is what runs.
 
