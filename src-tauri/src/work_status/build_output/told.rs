@@ -150,7 +150,7 @@ impl ClearedFolder {
 
 /// Why nothing, or one folder, was not cleared. A folder that stays never ends the press.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum NotCleared {
+pub(crate) enum FolderNotCleared {
     /// The repository could not be read, or clearing is not offered for it.
     NotOffered,
     /// No folder qualifies now.
@@ -164,7 +164,7 @@ pub(crate) enum NotCleared {
 }
 
 #[lists_codes]
-impl FailureCode for NotCleared {
+impl FailureCode for FolderNotCleared {
     fn code(&self) -> &'static str {
         match self {
             Self::NotOffered => "build-output-not-offered",

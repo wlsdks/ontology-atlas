@@ -28,7 +28,7 @@ use computer::Computer;
 use measuring::GivenUp;
 pub(super) use told::{
     BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputStep, ClearEnding,
-    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, LastBuildOutputClear, NotCleared,
+    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
     WhyNotOffered,
 };
 

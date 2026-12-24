@@ -45,6 +45,9 @@ export async function replyOf<Value, Code extends string = SharedCode>(answer: P
   }
 }
 
+/** Sends one ask of an act; `press.ts` holds the two there are. */
+export const sendAct = <Value, Code extends string>(name: ActName, ask: Record<string, unknown>) => replyOf<Value, Code>(invoke<Value>(name, ask));
+
 /**
  * Asks the app's catalogue by an operation's name. The app log already holds the code of a failure
  * under that name, once until the operation answers again: report no code twice. Only a call Rust
