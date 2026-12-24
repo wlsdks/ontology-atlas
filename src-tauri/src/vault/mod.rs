@@ -12,6 +12,7 @@ pub(crate) mod last_place;
 pub(crate) mod library_collections;
 pub(crate) mod location;
 pub(crate) mod map_analysis_record;
+mod newer_sidecars;
 pub(crate) mod note_texts;
 pub(crate) mod operations;
 pub(crate) mod read;

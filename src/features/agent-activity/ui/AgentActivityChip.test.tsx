@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { AgentActivityChip } from './AgentActivityChip';
 
-const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] } }));
+const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, newerLines: 0 }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: null, acpWorkReceipts: [], manifest: null, status: 'idle' }),
+  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: null, acpWork: { receipts: [], newerLines: session.newerLines }, manifest: null, status: 'idle' }),
   useVaultIdentityScope: () => 'test',
   heldFolderOf: () => null,
 }));
@@ -33,5 +33,14 @@ describe('the bell over an activity log', () => {
     fireEvent.click(screen.getByTestId('agent-activity-bell'));
     expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.activityLogUnreadable);
     localStorage.clear();
+  });
+
+  it('is drawn for work a newer Atlas wrote, and opens on how many lines that is', () => {
+    session.log = { kind: 'absent' };
+    session.newerLines = 3;
+    render(chip());
+    fireEvent.click(screen.getByTestId('agent-activity-bell'));
+    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent('3 lines of .ontology-atlas/acp-work.jsonl were written by a newer Atlas');
+    session.newerLines = 0;
   });
 });

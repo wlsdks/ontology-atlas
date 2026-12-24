@@ -10,6 +10,7 @@ import {
   type LocalFsHandleRecord,
 } from '@/entities/local-fs-handle';
 import type { RecordedFolderContents } from '@/shared/lib/vault-folder/folder-contents';
+import { NO_ACP_WORK } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import {
   pickTauriVaultDirectory,
@@ -388,7 +389,7 @@ export function useVaultChoice({
               agentConfigStatus: null,
               agentActivityStatus: emptyAgentActivityStatus(),
               agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-              acpWorkReceipts: [],
+              acpWork: NO_ACP_WORK,
               mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
               fileHandles: new Map(),
               imageHandles: new Map(),
@@ -436,7 +437,7 @@ export function useVaultChoice({
           agentConfigStatus: null,
           agentActivityStatus: emptyAgentActivityStatus(),
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-          acpWorkReceipts: [],
+          acpWork: NO_ACP_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),
           imageHandles: new Map(),
@@ -464,7 +465,7 @@ export function useVaultChoice({
           agentConfigStatus: null,
           agentActivityStatus: emptyAgentActivityStatus(),
           agentActivityLog: ABSENT_AGENT_ACTIVITY_LOG,
-          acpWorkReceipts: [],
+          acpWork: NO_ACP_WORK,
           mapAnalysisRecord: ABSENT_MAP_ANALYSIS_RECORD,
           fileHandles: new Map(),
           imageHandles: new Map(),

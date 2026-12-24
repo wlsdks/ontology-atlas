@@ -914,6 +914,8 @@
     "loadingDescription": "Atlas is checking this ontology folder for saved concept sets.",
     "unavailableTitle": "Open an ontology folder to see its concept sets",
     "unavailableDescription": "Concept sets stay with the folder where you created them.",
+    "newerTitle": "A newer Atlas saved these concept sets",
+    "newerDescription": "This Atlas cannot read them, so it keeps the file as it is. Update Atlas to see and change them.",
     "errorTitle": "The concept set file needs attention",
     "errorDescription": "Atlas could not read the saved concept set file. It was left unchanged.",
     "retry": "Refresh",

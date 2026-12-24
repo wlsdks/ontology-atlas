@@ -50,7 +50,9 @@ describe('library collection model', () => {
 
   it('preserves corrupt and unknown-version bytes for callers', () => {
     expect(parseLibraryCollections('{oops')).toMatchObject({ status: 'corrupt', raw: '{oops' });
-    const raw = '{"schema":"ontology-atlas/library-collections/v2"}\n';
+    const newer = '{"schema":"ontology-atlas/library-collections/v2"}\n';
+    expect(parseLibraryCollections(newer)).toMatchObject({ status: 'newer', raw: newer });
+    const raw = '{"schema":"another/v2"}\n';
     expect(parseLibraryCollections(raw)).toEqual({ status: 'unsupported', raw, reason: 'The collection file uses an unsupported schema version.' });
   });
 

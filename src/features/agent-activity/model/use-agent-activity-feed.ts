@@ -94,6 +94,8 @@ export interface AgentActivityFeed {
   /** The activity log is there but could not be read: `sessions` is empty for a failure, not for a quiet folder. */
   activityLogUnreadable: boolean;
   workReceipts: AcpWorkReceipt[];
+  /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
+  newerWorkLines: number;
   unreadCount: number;
   readAt: number;
   notificationsEnabled: boolean;
@@ -103,7 +105,7 @@ export interface AgentActivityFeed {
 }
 
 export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null): AgentActivityFeed {
-  const { agentActivityLog, agentActivityStatus, acpWorkReceipts, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'acpWorkReceipts', 'manifest', 'status');
+  const { agentActivityLog, agentActivityStatus, acpWork, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'acpWork', 'manifest', 'status');
   const locale = useLocale();
   const statusEnabled = useAgentActivityStatusEnabled();
   const notificationsEnabled = useAgentNotificationsEnabled();
@@ -268,7 +270,8 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     notifications: notificationsEnabled ? notifications : [],
     sessions,
     activityLogUnreadable: agentActivityLog?.kind === 'unreadable',
-    workReceipts: acpWorkReceipts ?? [],
+    workReceipts: acpWork.receipts,
+    newerWorkLines: acpWork.newerLines,
     unreadCount: notificationsEnabled ? countUnread(notifications, readAt) : 0,
     readAt,
     notificationsEnabled,

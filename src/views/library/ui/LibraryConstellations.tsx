@@ -119,6 +119,16 @@ export function LibraryConstellations({
         tone="solid"
       />
     );
+  } else if (saved.status === 'newer') {
+    content = (
+      <EmptyState
+        title={t('newerTitle')}
+        description={t('newerDescription')}
+        icon={<TriangleAlert />}
+        tone="solid"
+        className="border-[color:var(--color-amber-source-a35)]"
+      />
+    );
   } else if (saved.status === 'corrupt' || saved.status === 'unsupported' || saved.status === 'error') {
     content = (
       <EmptyState
