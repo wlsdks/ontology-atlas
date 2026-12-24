@@ -143,7 +143,7 @@ fn focus_answer(scan: &ImportScan, request: &Request) -> Result<ToolOutput, Tool
         },
     )?;
     if !scan.coverage.is_whole() {
-        focus_review.interpretation.push_str(" Source files of this repository were left unread (`coverage.limitations` counts them), so every count here is a lower bound.");
+        focus_review.interpretation.push_str(" Source files of this repository were left unread (`coverage.limitations` says which), so every count here is a lower bound.");
     }
     let package_evidence = package_evidence(scan, request);
     if package_evidence.is_some() {
