@@ -133,11 +133,11 @@
     "bodyFiles": "删除 Atlas 文件夹中的 Claude 文件，例如设置。打开的对话会结束。"
   },
   "ownSignIn": {
+    "ask": "请登录一次 Claude",
+    "why": "对话与终端分开登录。选择后会打开浏览器。",
     "plan": "Claude 订阅",
-    "console": "Anthropic Console（按用量付费）",
     "sso": "组织登录（SSO）",
-    "consoleWarn": "登录 Anthropic Console 可能会结束这台电脑上的 Claude 订阅登录，终端中的登录也包括在内。",
-    "ask": "对话需要登录一次 Claude",
-    "why": "Atlas 不再复制你终端中的登录。选择登录方式后，浏览器会打开 Claude 自己的登录页面。只需登录一次，只有当 Claude 结束登录时才需要再次登录。过去的对话会保留，删除复制的登录也不会影响你的终端。"
+    "console": "Anthropic Console",
+    "consoleWhat": "按用量付费。可能会结束这台电脑上的 Claude 订阅登录。"
   }
 }
