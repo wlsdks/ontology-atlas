@@ -55,6 +55,7 @@ struct Script {
     gone: Vec<ProcessKey>,
     uncollected: Vec<ProcessKey>,
     uses: HashMap<u32, ScriptedUse>,
+    terminals: Vec<(u32, u32)>,
     computer: Result<ComputerUse, Unmeasured>,
     /// The next read of the computer waits for it.
     held: Option<Receiver<()>>,
@@ -110,6 +111,7 @@ impl ScriptedProcesses {
             gone: Vec::new(),
             uncollected: Vec::new(),
             uses: HashMap::new(),
+            terminals: Vec::new(),
             computer: Ok(Self::AT_REST),
             held: None,
             reads: Reads::default(),
@@ -148,6 +150,11 @@ impl ScriptedProcesses {
     /// The computer runs `answer` from now on, or tells why it lists nothing.
     pub fn becomes(&self, answer: Result<Vec<Scripted>, Unlisted>) {
         self.script().answer = answer;
+    }
+
+    /// The terminal of `pid` is `device`.
+    pub fn runs_on(&self, pid: u32, device: u32) {
+        self.script().terminals.push((pid, device));
     }
 
     pub fn uses(&self, pid: u32, what: ScriptedUse) {
@@ -274,6 +281,12 @@ impl Processes for ScriptedProcesses {
         let script = self.script();
         let record = &script.still_running(pid)?.record;
         (record.name == "login").then_some(record.parent)
+    }
+
+    fn on_terminal(&self, device: u32) -> Vec<u32> {
+        let script = self.script();
+        let on = script.terminals.iter().filter(|(_, on)| *on == device);
+        on.map(|(pid, _)| *pid).collect()
     }
 
     fn is_there(&self, process: ProcessKey) -> bool {

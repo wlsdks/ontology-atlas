@@ -45,6 +45,10 @@ pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
 }
 
 /// A terminal starts its shell without `login` here.
+pub(crate) const fn on_terminal(_: u32) -> Vec<u32> {
+    Vec::new()
+}
+
 pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }

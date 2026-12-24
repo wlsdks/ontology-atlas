@@ -117,6 +117,31 @@ pub(crate) fn login_parent(pid: u32) -> Option<u32> {
         .then_some(record.pbsi_ppid)
 }
 
+/// The processes the kernel lists for the terminal `device`.
+pub(crate) fn on_terminal(device: u32) -> Vec<u32> {
+    /// `PROC_TTY_ONLY` in `<sys/proc_info.h>`, which `libc` does not name.
+    const OF_A_TERMINAL: u32 = 3;
+    let mut room = 64;
+    loop {
+        let mut pids = vec![0 as libc::pid_t; room];
+        let Ok(bytes) = libc::c_int::try_from(room * size_of::<libc::pid_t>()) else {
+            return Vec::new();
+        };
+        // SAFETY: the buffer holds `bytes` bytes of pids, the size the call is told.
+        let written =
+            unsafe { libc::proc_listpids(OF_A_TERMINAL, device, pids.as_mut_ptr().cast(), bytes) };
+        let count = usize::try_from(written).unwrap_or(0) / size_of::<libc::pid_t>();
+        if count < room {
+            pids.truncate(count);
+            return pids
+                .into_iter()
+                .filter_map(|pid| u32::try_from(pid).ok())
+                .collect();
+        }
+        room *= 2;
+    }
+}
+
 /// The executable's path as the kernel stores it.
 fn executable_path(pid: libc::pid_t) -> Option<Vec<u8>> {
     /// `PROC_PIDPATHINFO_MAXSIZE` in `<libproc.h>`.
