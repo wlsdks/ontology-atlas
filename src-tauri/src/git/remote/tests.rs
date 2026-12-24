@@ -1,5 +1,6 @@
 use super::*;
 use crate::git::test_support::Scratch;
+use crate::git::test_support::presses::{git_fetch, git_pull, git_push_only};
 
 mod in_way;
 
@@ -144,9 +145,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
         let vault = || scratch.vault();
         crate::git::status::git_status(vault()).unwrap();
         crate::git::commits::git_diff(vault(), Some(false)).unwrap();
-        crate::git::passages::git_passages(vault(), None).unwrap();
         crate::git::commits::git_history(vault(), Some(60), None).unwrap();
-        crate::git::passages::git_passages(vault(), Some(base.clone())).unwrap();
         serde_json::to_value(crate::git::incoming::git_incoming(vault()).unwrap()).unwrap()
     };
     assert_eq!(open_page()["total"], 0);
@@ -170,7 +169,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
     );
 
     let head = scratch.git(&["rev-parse", "HEAD"]);
-    crate::git::snapshot::git_push_only(
+    git_push_only(
         scratch.vault(),
         "main".into(),
         head.clone(),
@@ -185,7 +184,7 @@ fn only_a_push_moves_the_remote_and_only_its_own_branch() {
     };
     assert_eq!(
         (remote("refs/heads/main"), remote("refs/heads/other")),
-        (head, base.clone())
+        (head, base)
     );
     assert_eq!(
         scratch.git(&["ls-remote", "origin"]).lines().count(),

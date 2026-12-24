@@ -36,6 +36,8 @@ export interface ConnectorValueEntry {
    * alone: no screen shows it. Without one, a keychain place wins over what the file holds.
    */
   exposed?: boolean;
+  /** An exposed `value` with only the secret in it masked; none when all of it is to be hidden. */
+  shown?: string;
   /** Rust writes no new value in plain text under this name. */
   secretName?: boolean;
 }
@@ -169,6 +171,12 @@ export function connectorProblems(
 export function runsHiddenCharacter(record: ConnectorRecord): boolean {
   const names = [...record.env, ...record.headers].map((entry) => entry.name);
   return [record.command ?? '', ...record.args, record.url ?? '', ...names].some((text) => HIDDEN_IN_CONNECTOR_TEXT.test(text));
+}
+
+/** As `runsHiddenCharacter`, of the values too, which a form lets a person write over lines. */
+export function allowsHiddenCharacter(record: ConnectorRecord): boolean {
+  return runsHiddenCharacter(record)
+    || [...record.env, ...record.headers].some(({ value }) => HIDDEN_IN_CONNECTOR_TEXT.test(value ?? ''));
 }
 
 /**

@@ -13,7 +13,7 @@ use super::occupants::{Holder, held_by};
 use crate::git::lone_local_git_read;
 use crate::work_status::operations::{FetchState, KeptReason};
 use hardened_git::{
-    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held, found_inside,
+    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
 };
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -157,22 +157,6 @@ pub(super) fn last_fetch_at(root: &Path) -> Option<u64> {
     u64::try_from(::confined_files::epoch_milliseconds(modified)).ok()
 }
 
-/// The branches that operations in any worktree hold; `None` when one could not be read.
-fn held_by_operations(common_dir: &Path) -> Option<HashSet<String>> {
-    let mut held = branches_held(common_dir).ok()?;
-    let own = match std::fs::read_dir(common_dir.join("worktrees")) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(held),
-        found => found.ok()?,
-    };
-    for entry in own {
-        let entry = entry.ok()?;
-        if entry.file_type().ok()?.is_dir() {
-            held.extend(branches_held(&entry.path()).ok()?);
-        }
-    }
-    Some(held)
-}
-
 impl Census {
     /// One read of the repository. `Err` with a status when it cannot be judged at all.
     pub(super) fn read(
@@ -256,7 +240,7 @@ impl Census {
             ))
         })
         .collect();
-        let held = held_by_operations(&common_dir).ok_or("unreadable")?;
+        let held = branches_held_in_any(&common_dir, None).map_err(|_| "unreadable")?;
         Ok(Self {
             main,
             common_dir,
@@ -790,7 +774,8 @@ pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[Stri
 /// cannot be told is in use.
 pub(super) fn is_branch_in_use(root: &Path, branch: &str) -> bool {
     let asked = ["worktree", "list", "--porcelain", "-z"];
-    let held = common_dir_of(root).and_then(|common_dir| held_by_operations(&common_dir));
+    let held =
+        common_dir_of(root).and_then(|common_dir| branches_held_in_any(&common_dir, None).ok());
     let (Some(listed), Some(held)) = (read(root, &asked), held) else {
         return true;
     };

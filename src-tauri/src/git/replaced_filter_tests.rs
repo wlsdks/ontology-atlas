@@ -8,13 +8,11 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::document::{RestoreOver, git_document_diff, git_restore_file};
-use super::remote::git_pull;
+use super::document::{RestoreOver, git_document_diff};
 use super::repository_changes::git_repository_changes;
-use super::repository_commit::git_commit_chosen;
-use super::snapshot::git_push_only;
 use super::status::git_status;
 use super::test_support::Scratch;
+use super::test_support::presses::{git_commit_chosen, git_pull, git_push_only, git_restore_file};
 
 const REFUSAL: &str = "git-repository-filter";
 const PLAIN: &str = "the plan is secret\n";

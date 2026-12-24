@@ -45,7 +45,7 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
   const calls = [];
   const events = [];
   let clock = Date.parse('2026-09-26T10:00:00Z');
-  const pulls = new Map(prs.map((pr) => [pr.number, { ...pr, comments: [] }]));
+  const pulls = new Map(prs.map((pr) => [pr.number, { ...pr }]));
   const call = (name, callback) => (...args) => {
     calls.push([name, ...args]);
     return callback(...args);
@@ -68,7 +68,6 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
     readChangedFiles: (number) => pulls.get(number).files,
     readRequiredContexts: () => ({ contexts: REQUIRED_CONTEXTS, failure: null }),
     readMainRun: (...args) => (mainRun ? mainRun(...args) : { conclusion: 'success', createdAt: new Date(clock).toISOString(), url: 'https://x/green' }),
-    comment: call('comment', (number, body) => pulls.get(number).comments.push({ body })),
     mergePr: call('mergePr', (number) => {
       pulls.get(number).state = 'MERGED';
       return { ok: true, detail: '{"merged":true}' };
@@ -85,7 +84,7 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
       if (attempt === null) return null;
       if (!everyAttempt) return runJobs(Number(runId), attempt);
       const attempts = Array.from({ length: attempt }, (_, index) => runJobs(Number(runId), index + 1));
-      return attempts.includes(null) ? null : attempts.flat().map((job) => ({ created_at: '2026-09-26T10:00:00Z', ...job }));
+      return attempts.includes(null) ? null : attempts.flat();
     }),
     readRunAttempt: (runId) => {
       const pr = [...pulls.values()].find((candidate) => holdsRun(candidate, runId));

@@ -65,7 +65,7 @@ and its pull request names any that moved since.
     keeps saying what runs today.
 11. **It lands within a day of being ready.** Other work changes the same files every day. A slice
     that takes longer lands in parts. Slices that stand on each other and are ready the same day share
-    one pull request, at most four, because CI's macOS machines are what a landing waits for.
+    one pull request, at most four.
 12. **A family is finished before the next begins.** Its old commands and its edges reach zero, so
     two ways to do one thing never stand side by side for longer than one family.
 13. **A new check follows a real fault.** A lint or the compiler is asked first. A rule that only
@@ -1264,3 +1264,35 @@ pass the door (S10).
     notice that an agent outside Atlas waits.
   - Limits: the roll is in memory, so an agent that left before Atlas started is not told; it holds the
     last 64 to leave; and the page still names an outside agent by its process number alone.
+- 2026-12-24: what other projects learned goes into the slices that are not built yet. The sources, with
+  their licences, are in [the research](../research/2026-12-24-open-projects-for-the-unbuilt-agent-parts.md);
+  no library fits, and no code is copied.
+  - **S16.** After every `session/load` the runner sets the mode the person last saw, reads the program's
+    answer, and only then sends a prompt; without that answer it sends none. The Claude adapter Atlas pins
+    can come back in a mode that never asks. An over-long notification, or an answer whose id can be read,
+    does not end the turn.
+  - **S17.** Once a stop began, no new question is let in. Ending a group's members one by one is not
+    needed: in seven groups tried on macOS 27.2, the group signal was refused only when nobody was left.
+  - **S19.** Wait a little after the computer wakes; start missed runs of different schedules one after
+    another; report a due time that has passed from outside the scheduler; resume only when today's
+    permissions equal the saved ones.
+  - **S20 and S21** stay behind their trigger: three projects with such a program each had grave faults with
+    it. If it fires, a signed copy started by launchd is the first plan, not the fallback.
+  - **S22.** A stop works on an abandoned attempt too; the limit of agents at once is reserved in one step;
+    the base is checked before an attempt is counted.
+- 2026-12-24: the trial the plan asks for before S15 ran with the real Claude adapter (0.119.2, 22 prompts):
+  the actor, the two runners and the pure judge stand, and a cancel keeps the process alive. Codex was not
+  signed in on that computer, so all its cases are open; they are needed before S16 takes Codex.
+- 2026-12-24: S15 is cut in slices, and the first, built now, holds no Rust: the built-in agent's
+  conversation moves from the map's page to a store beside the pages
+  (`src/widgets/vault-agent-panel/model/conversation-store.ts`), one for each folder.
+  - It comes before the entry's first test, the reload, because of what ends a turn in use. The app
+    reloads its page only from an error's button; leaving the map ended a turn every time, and a Build
+    from code turn sends up to 24 requests. How often a person leaves during one is not known.
+  - Nothing of it is thrown away: a turn that Rust keeps across a reload changes who fills the store,
+    not who reads it.
+  - A turn no page watches needs its permission watched elsewhere. A keeper in the app's layout ends it
+    when the folder is left or unlisted, the key cleared or the local address changed, and
+    `turn-engine.md` 2.3.2's row for a cleared key holds in the page until the engine takes it over.
+  - The app's reload still ends the turn, the gate is still decided in the page, and events still have
+    no bound.

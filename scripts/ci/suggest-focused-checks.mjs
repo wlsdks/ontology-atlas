@@ -798,7 +798,7 @@ export function suggestFocusedChecksUsage() {
   pnpm checks:changed -- <path...>
   pnpm checks:changed -- --run          # run every recommendation, stopping at the first failure
   pnpm checks:changed -- --run --slice  # a parallel slice: everything but the slow and repo-wide checks
-  pnpm checks:changed -- --run --wide   # also what CI runs: every unit test the imports reach, every crate
+  pnpm checks:changed -- --run --wide   # every unit test the imports reach, every crate
   pnpm checks:changed -- --run --keep-going  # list every failure at the end; only a failed build ends it
   pnpm checks:changed -- --run --fresh  # ignore the records of steps that already passed
   pnpm checks:changed -- --run --also="pnpm knip"  # add a command unless the plan has it
@@ -807,8 +807,9 @@ Options: --run, --slice, --wide, --keep-going, --fresh, --also=<command>,
 --deleted=<path>, --help and -h. The unit tests are the changed ones and those
 nearest to each changed file along its importers; the Rust tests are those of
 the changed crates and app modules, with the direct users of a changed file that
-holds macOS code. The pull request's CI runs everything further; --wide runs it
-here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
+holds macOS code. The pull request's CI runs the unit tests further away and the
+portable crates; the other Rust tests run on main, up to four hours after the
+merge. --wide runs them all here. --slice leaves the slow steps (browser specs, builds, the Windows Rust lint, the MCP comparison, program size and desktop
 readiness), knip and the test:mcp suites to the one run of integration:pr;
 per-file gates, the unit tests above, every contract test, typecheck and the
 touched crates' tests and clippy still run. --deleted names a path that is gone, so the

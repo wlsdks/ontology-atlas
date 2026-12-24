@@ -43,6 +43,7 @@ export interface VaultConnectorsState {
   /** Both take the row that was pressed: an id may stand on two of them. */
   allowHere: (connector: ConnectorRecord) => boolean;
   reload: () => Promise<void>;
+  isShown: (connector: ConnectorRecord) => Promise<boolean>;
   setEnabled: (connector: ConnectorRecord, enabled: boolean) => Promise<ConnectorWriteResult | null>;
   upsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
   remove: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
@@ -219,6 +220,7 @@ export function useVaultConnectors(
     changedSinceAllowed,
     allowHere,
     reload,
+    isShown: async (connector) => (await store?.isShown(connector)) ?? false,
     setEnabled: (connector, enabled) => {
       // Before the write, so the row never reads "waiting" between the two.
       if (enabled) allowHere(connector);

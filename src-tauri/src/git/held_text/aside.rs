@@ -8,6 +8,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use act_door::Turn;
 use confined_files::next_unguessable_temporary_name;
 
 use super::{Act, Left, Standing};
@@ -65,7 +66,12 @@ pub(in super::super) struct Aside {
 
 impl Aside {
     /// Takes the file at `path` out of its place for `act`.
-    pub(in super::super) fn take(repo_root: &Path, path: &str, act: Act) -> io::Result<Self> {
+    pub(in super::super) fn take(
+        _turn: &Turn,
+        repo_root: &Path,
+        path: &str,
+        act: Act,
+    ) -> io::Result<Self> {
         let id = uuid::Uuid::new_v4().simple();
         let folder = found::git_dir(repo_root)?.join(format!("{FOLDER}{}-{id}", act.mark()));
         fs::create_dir(&folder)?;

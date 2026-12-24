@@ -18,7 +18,8 @@ import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, lazy } from "react";
+import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
@@ -28,8 +29,6 @@ import { followSession } from "../../model/agent/agent-marks/use-agent-work";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { useShownFixConversation } from "@/features/workarounds-fix";
-
-const VaultAgentPanel = lazy(() => import("@/widgets/vault-agent-panel").then((m) => ({ default: m.VaultAgentPanel })));
 
 interface TopologyAgentDockProps {
   /** What the Map's start screen hears of the turn that makes the first map. */

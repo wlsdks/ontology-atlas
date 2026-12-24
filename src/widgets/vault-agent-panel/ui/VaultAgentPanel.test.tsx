@@ -137,6 +137,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-files', async (impor
 
 import { applyHeldWrite } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
 import { runAgentTurn } from '@/shared/lib/llm-connection/tauri-agent-turn';
+import { conversations } from '../model/conversation-store';
 import { AGENTS_PAGE_SELECTION_KEY } from '@/shared/lib/agent-chat/agents-page-selection';
 import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { readArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
@@ -227,6 +228,7 @@ function loadQueueFolder() {
 
 describe('VaultAgentPanel', () => {
   beforeEach(() => {
+    conversations.reset();
     conceptGaps.gaps = { documents: new Set(), definition: new Set(), domain: new Set() };
     gitBridge.commits = [];
   });
@@ -311,9 +313,8 @@ describe('VaultAgentPanel', () => {
 
       view.unmount();
       renderPanel({ vaultPath: '/project/atlas' });
-      fireEvent.click(await screen.findByTestId('agent-scope-accept'));
-      expect(await screen.findByTestId('agent-empty-stage')).toBeInTheDocument();
-      expect(unfinished()).toBeInTheDocument();
+      expect(await screen.findByTestId('agent-turn')).toHaveAttribute('data-turn-status', 'done');
+      expect(await screen.findByTestId('agent-build-unfinished')).toBeInTheDocument();
 
       fireEvent.click(await screen.findByTestId('construction-action'));
       await waitFor(() => expect(runAgentTurn).toHaveBeenCalledTimes(2));
@@ -773,6 +774,23 @@ describe('VaultAgentPanel', () => {
       await waitFor(() => expect(input).toHaveFocus());
       fireEvent.click(screen.getByTestId('agent-ask-again'));
       expect(input.value).toBe('결제 처리의 규칙을 확인해 줘');
+      expect(runAgentTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps writing it when the page goes, and the page that comes back needs no second consent', async () => {
+      const { view, finish, aborted } = await startAnswer();
+      view.unmount();
+      // The map draws its dock shut first, then opens it.
+      const back = renderPanel({ open: false });
+      back.rerender(panelElement({ open: true }));
+      expect(aborted()).toBe(false);
+      expect(await screen.findByTestId('vault-agent-stop')).toBeInTheDocument();
+      await act(async () => finish());
+      expect(await screen.findAllByText(ANSWER)).toHaveLength(1);
+      fireEvent.change(screen.getByTestId('vault-agent-input'), { target: { value: '다음 질문' } });
+      back.unmount();
+      renderPanel();
+      expect(await screen.findByTestId('vault-agent-input')).toHaveValue('다음 질문');
       expect(runAgentTurn).toHaveBeenCalledTimes(1);
     });
 

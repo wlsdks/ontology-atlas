@@ -11,7 +11,9 @@ use std::io::{self, Read};
 
 use atlas_contract::wire;
 use confined_files::{FormatStanding, number_standing, sha256_hex};
-use secret_text::{holds_secret, is_secret_variable, names_a_credential};
+use secret_text::{
+    holds_secret, is_secret_value, is_secret_variable, mask_for_consent, names_a_credential,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -113,6 +115,9 @@ pub struct ConnectorVariable {
     /// As the file holds it. None beside a keychain place, which wins over it, and none under a
     /// credential's name.
     pub value: Option<String>,
+    /// `value` as a person who is asked to allow it may read it, only the secret in it masked. None
+    /// where the whole of it is to be hidden, for its name says that it is a secret.
+    pub shown: Option<String>,
     /// The file holds a value in plain text under a credential's name, so its server is not started.
     pub has_plain_secret: bool,
     /// The file holds a secret in plain text and its server still starts: the page may hand `value` on,
@@ -210,11 +215,13 @@ fn shows_a_secret(value: &Value) -> bool {
         }
         Value::Object(entries) => {
             let text = |key: &str| entries.get(key).and_then(Value::as_str).unwrap_or_default();
-            let is_named = is_secret_variable(text("name")) && !text("value").is_empty();
+            let is_secret =
+                |name: &str, value: &str| !value.is_empty() && is_secret_value(name, value);
+            let is_named = is_secret(text("name"), text("value"));
             let is_keyed = |(key, value): (&String, &Value)| {
                 key != "secretRef"
                     && (shows_a_secret(value)
-                        || is_secret_variable(key) && value.as_str().is_some_and(|v| !v.is_empty()))
+                        || value.as_str().is_some_and(|value| is_secret(key, value)))
             };
             is_named || entries.iter().any(is_keyed)
         }
@@ -240,10 +247,15 @@ impl ConnectorTransport {
 }
 
 impl Connector {
+    /// None too when its variables stand by name in an object, as other tools write them: read as no
+    /// variables, the server would start without them.
     fn read(row: &str) -> Option<Self> {
         let row = Layout::object(row, "")?;
         let named = |key| row.text(key).filter(|text| !text.is_empty());
-        let variables = |key| variables(row.get(key));
+        let variables = |key| match row.get(key).and_then(|held| Layout::object(held, "")) {
+            Some(by_name) if by_name.values().next().is_some() => None,
+            _ => Some(variables(row.get(key))),
+        };
         Some(Self {
             id: ConnectorId(named("id")?),
             name: named("name")?,
@@ -251,8 +263,8 @@ impl Connector {
             command: row.text("command"),
             args: list_of(row.get("args"), text_of),
             url: row.text("url"),
-            env: variables("env"),
-            headers: variables("headers"),
+            env: variables("env")?,
+            headers: variables("headers")?,
             enabled: row.get("enabled") == Some("true"),
             origin: row.text("origin"),
         })
@@ -318,18 +330,24 @@ impl ConnectorVariable {
         let entry = Layout::object(entry, "")?;
         let name = trimmed(&entry.text("name")?).to_owned();
         let value = entry.text("value");
-        let has_plain_secret = value.is_some() && names_a_credential(&name);
+        let is_secret = value
+            .as_deref()
+            .is_some_and(|value| is_secret_value(&name, value));
+        let has_plain_secret = is_secret && names_a_credential(&name);
         let secret_ref = entry
             .text("secretRef")
             .filter(|place| !(has_plain_secret && place.is_empty()));
         let is_secret_name = is_secret_variable(&name);
         let is_exposed = !has_plain_secret
             && value.as_deref().is_some_and(|value| {
-                !value.is_empty() && (secret_ref.is_some() || is_secret_name || holds_secret(value))
+                !value.is_empty() && (secret_ref.is_some() || is_secret || holds_secret(value))
             });
+        let value = value.filter(|_| !has_plain_secret && secret_ref.is_none());
+        let shown = value.as_deref().filter(|_| !is_secret);
         (!name.is_empty()).then_some(Self {
             name,
-            value: value.filter(|_| !has_plain_secret && secret_ref.is_none()),
+            shown: shown.and_then(mask_for_consent),
+            value,
             secret_ref,
             has_plain_secret,
             is_exposed,

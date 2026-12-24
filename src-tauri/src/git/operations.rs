@@ -7,5 +7,6 @@ mod last_work_tests;
 
 act_door::operations! {
     pub(crate) register for Reads;
+    fetch git_wait::GitWait;
     fetch last_work::LastWork;
 }

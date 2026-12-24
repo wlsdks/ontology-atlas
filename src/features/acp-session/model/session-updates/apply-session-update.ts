@@ -25,12 +25,14 @@ export interface SessionUpdateTargets {
   onToolSettledRef: RefObject<((toolCallId: string, status: string) => void) | undefined>;
   approvedOntologyWriteRef: RefObject<AcpPermissionRequest | null>;
   approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
-  setLastTurnUpdateAt: Dispatch<SetStateAction<number | null>>;
+  setLastTurnUpdateAt: (at: number | null) => void;
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
   setSlashCommands: Dispatch<SetStateAction<AcpSlashCommand[]>>;
   setChoices: (value: AcpSessionChoices | ((current: AcpSessionChoices) => AcpSessionChoices)) => void;
   noteModeMoved: (modeId: string, reason: string) => void;
   push: (event: AcpEvent) => void;
+  /** A chunk of streamed text, which is drawn together with those that follow it. */
+  pushText: (event: AcpEvent) => void;
   updateEvents: (update: (previous: AcpEvent[]) => AcpEvent[]) => void;
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
@@ -56,6 +58,7 @@ export function applySessionUpdate(
     setChoices,
     noteModeMoved,
     push,
+    pushText,
     updateEvents,
     emitWorkReceipt,
     setApprovedOntologyWriteTracked,
@@ -82,10 +85,18 @@ export function applySessionUpdate(
   }
   // Another conversation's late update must not close this one's receipts.
   if (updateContext.sessionId !== sessionIdRef.current) return;
-  setLastTurnUpdateAt(Date.now());
   const kind = typeof update.sessionUpdate === 'string' ? update.sessionUpdate : '';
   const content = update.content as { text?: unknown } | undefined;
   const text = typeof content?.text === 'string' ? content.text : '';
+  if (kind === 'agent_message_chunk' && text) {
+    pushText({ kind: 'agent', id: nextEventId(), text });
+    return;
+  }
+  if (kind === 'agent_thought_chunk' && text) {
+    pushText({ kind: 'thought', id: nextEventId(), text });
+    return;
+  }
+  setLastTurnUpdateAt(Date.now());
   if(kind==='plan') {
     if(activeTurnRef.current)setReportedPlan(previous=>readReportedPlan(previous,update.entries));
     return;
@@ -106,14 +117,6 @@ export function applySessionUpdate(
     if (!modeId) return;
     setChoices((previous) => applyCurrentMode(previous, modeId));
     if (!modeKeepsGate(modeId)) noteModeMoved(modeId, `mode-clamped:${modeId}`);
-    return;
-  }
-  if (kind === 'agent_message_chunk' && text) {
-    push({ kind: 'agent', id: nextEventId(), text });
-    return;
-  }
-  if (kind === 'agent_thought_chunk' && text) {
-    push({ kind: 'thought', id: nextEventId(), text });
     return;
   }
   const evidence = Boolean(activeTurnRef.current?.observer);

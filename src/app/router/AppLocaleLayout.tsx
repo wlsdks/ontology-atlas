@@ -14,6 +14,7 @@ import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated'
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
+import { VaultAgentConversationKeeper } from '@/widgets/vault-agent-panel';
 
 import { BackClosesLayer } from './BackClosesLayer';
 import { BootFrameRemover } from './BootFrameRemover';
@@ -59,6 +60,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                 <TooltipProvider delayDuration={300}>
                   <OntologyLiveBaselineInit />
                   <AcpChatPanelKeeper />
+                  <VaultAgentConversationKeeper />
                   <LeaveQuestion />
                   <BackClosesLayer />
                   <AppShell>
