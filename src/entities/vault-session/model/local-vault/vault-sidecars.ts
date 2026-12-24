@@ -51,6 +51,8 @@ export interface AgentConfigStatus {
   /** This folder's entry as it stands in `.mcp.json`; `null` without one. */
   mcpJsonEntry?: McpEntryOnDisk | null;
   codexConfigValid?: boolean;
+  /** `.codex/config.toml` names no `ontology-atlas` server: another tool's settings, not a broken file. */
+  codexConfigLacksEntry?: boolean;
   mcpExampleValid?: boolean;
   /** The command string `.codex/config.toml` registered, verbatim, so a stale path is not skipped. */
   codexRegisteredCommand?: string | null;
@@ -141,6 +143,11 @@ export function readOmotCodexCommand(raw: string | null): string | null {
   return configTomlString(configTomlSection(raw, 'mcp_servers.ontology-atlas'), 'command');
 }
 
+/** Whether no line but a comment names this folder's server, however its table is spelled. */
+export function codexTomlLacksEntry(raw: string | null): boolean {
+  return raw !== null && !raw.split('\n').some((line) => !line.trimStart().startsWith('#') && line.includes('ontology-atlas'));
+}
+
 export function looksLikeOmotCodexToml(
   raw: string | null,
   options: { expectedVault?: string } = {},
@@ -184,6 +191,7 @@ async function readAgentConfigStatus(
     mcpJsonLacksEntry: lacksEntry,
     mcpJsonEntry: entry && linked ? { ...entry, blocked: 'mcp-file-linked' } : entry,
     codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' }),
+    codexConfigLacksEntry: codexTomlLacksEntry(codexConfigText),
     codexRegisteredCommand: readOmotCodexCommand(codexConfigText),
     mcpExampleValid: looksLikeOmotMcpJson(mcpExampleText),
   };

@@ -337,6 +337,7 @@
     "entryEdited": "이 항목은 지금 Atlas가 적는 것과 달라요. 직접 고쳤거나 예전 Atlas가 적은 항목이에요. 연결을 끊으면 고친 내용까지 함께 빠져요.",
     "entryOnDisk": "파일에 적힌 이 폴더의 항목 · env 값은 숨겼어요",
     "fileOthers": "이 파일에 다른 설정이 있어 Atlas가 덮어쓰지 않아요. 아래 항목을 \"mcpServers\" 안에 넣으세요.",
+    "fileOthersToml": "이 파일에 다른 설정이 있어 Atlas가 덮어쓰지 않아요. 아래 항목을 파일 맨 끝에 넣으세요.",
     "entryToAdd": "넣을 항목",
     "disconnect": "연결 끊기",
     "disconnected": "연결을 끊었어요. .mcp.json에서 이 폴더의 항목을 뺐어요.",

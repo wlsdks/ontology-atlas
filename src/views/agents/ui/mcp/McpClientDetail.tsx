@@ -131,7 +131,7 @@ export function McpClientDetail({
           </div>
           <div className="grid min-w-0 gap-4 px-5 py-5">
             <p className="max-w-[var(--measure-prose)] break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">
-              {lane.reason === 'noEntry' ? t('mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
+              {lane.reason === 'noEntry' ? t(client.id === 'codex' ? 'mcp.fileOthersToml' : 'mcp.fileOthers') : !writable ? t('mcp.fileByHand') : held ? t('mcp.fileWritten') : t('mcp.fileWritable')}
               {held && !held.blocked ? ` ${t(held.alone ? 'mcp.disconnectTakesFile' : 'mcp.disconnectTakesEntry')}` : null}
             </p>
             {held?.blocked || held?.edited ? (

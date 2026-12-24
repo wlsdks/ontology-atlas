@@ -337,6 +337,7 @@
     "entryEdited": "此条目与 Atlas 现在写入的不同：可能是手动修改过，或由旧版 Atlas 写入。断开连接会连同这些修改一起取出。",
     "entryOnDisk": "文件中这个文件夹的条目 · env 的值已隐藏",
     "fileOthers": "此文件中有其他设置，因此 Atlas 不会覆盖它。请把下面的条目加入 \"mcpServers\" 中。",
+    "fileOthersToml": "此文件中有其他设置，因此 Atlas 不会覆盖它。请把下面的条目加到文件末尾。",
     "entryToAdd": "要加入的条目",
     "disconnect": "断开连接",
     "disconnected": "已断开连接：已从 .mcp.json 中取出这个文件夹的条目",
