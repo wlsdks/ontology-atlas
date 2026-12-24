@@ -96,6 +96,21 @@ fn a_verify_line_still_has_no_tools_key_at_all() {
     assert!(!line.contains("\"tools\""), "{line}");
 }
 
+/// The source briefing's log is this one under the app's own folder, and nothing of it is read.
+#[cfg(any(unix, windows))]
+#[test]
+fn a_newer_source_briefing_log_is_kept_as_it_is() {
+    let folder = temp_vault("newer-source-briefing");
+    let newer = "{\"v\":2,\"when\":\"2027\"}\n";
+    fs::create_dir(folder.join(SIDECAR_DIR)).unwrap();
+    fs::write(audit_log_path(&folder), newer).unwrap();
+    let reservation = reserve(&folder, verify_draft(), SHORT).unwrap();
+    record_end(reservation, &ok_outcome(), END_WAIT).unwrap();
+    let held = fs::read_to_string(audit_log_path(&folder)).unwrap();
+    let own = held.strip_prefix(newer).expect("the newer line is kept");
+    assert_eq!(own.lines().count(), 2);
+}
+
 #[cfg(any(unix, windows))]
 #[test]
 fn an_agent_line_records_which_tools_rode_along() {
