@@ -360,7 +360,8 @@
       }
     },
     "added": "자료 {count, number}개를 넣었어요",
-    "duplicate": "{count, number}개는 이미 있어요. 내용이 같아서 복사하지 않았어요.",
+    "duplicate": "{count, number}개는 이미 있는 파일과 내용이 같아서 넣지 않았어요",
+    "duplicateOne": "“{file}” 파일은 “{same}” 파일과 내용이 같아서 넣지 않았어요",
     "failed": "{count, number}개는 복사하지 못했어요",
     "failedReason": "넣지 못했어요: {reason}",
     "revealFailed": "{fileManagerName}에서 보여 주지 못했어요.",

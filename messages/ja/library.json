@@ -360,7 +360,8 @@
       }
     },
     "added": "資料を{count, number}件追加しました",
-    "duplicate": "{count, number}件はすでにあります。内容が同じため、コピーしていません。",
+    "duplicate": "{count, number}件は既存のファイルと内容が同じため、追加していません",
+    "duplicateOne": "「{file}」は「{same}」と内容が同じため、追加していません",
     "failed": "{count, number}件をコピーできませんでした",
     "failedReason": "追加できませんでした：{reason}",
     "revealFailed": "{fileManagerName}で表示できませんでした。",

@@ -360,7 +360,8 @@
       }
     },
     "added": "已添加 {count, number} 个来源",
-    "duplicate": "{count} 份已存在。字节相同，因此未复制。",
+    "duplicate": "{count, number} 份与已有文件内容相同，因此未添加",
+    "duplicateOne": "“{file}”与“{same}”内容相同，因此未添加",
     "failed": "{count} 份无法复制",
     "failedReason": "无法添加：{reason}",
     "revealFailed": "无法在 {fileManagerName} 中显示。",
