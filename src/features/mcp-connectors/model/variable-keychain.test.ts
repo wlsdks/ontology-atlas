@@ -9,6 +9,7 @@ import { keepInKeychain, letGoOfKeychain, type MovesToken } from './variable-key
 const PLACE = 'connector:c1:GH_PAT';
 const keychain = new Map<string, string>();
 let isDeleteRefused = false;
+let allowedElsewhere: string[] = [];
 
 vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => ({
   ...(await vi.importActual<object>('@/shared/lib/connectors/tauri-connector-secrets')),
@@ -36,7 +37,11 @@ async function folder(...rows: object[]) {
   const file = { text: fileOf(...rows) };
   const screen = async () => {
     const store = createConnectorStore(connectorsText(() => file.text, (text) => { file.text = text; }));
-    const moves: MovesToken = { ...store, onUpsert: store.upsert };
+    const moves: MovesToken = {
+      ...store,
+      isAllowedElsewhere: (id) => allowedElsewhere.includes(id),
+      onUpsert: store.upsert,
+    };
     return { moves, shown: (await store.read()).connectors as ConnectorRecord[] };
   };
   return { file, screen };
@@ -45,6 +50,7 @@ async function folder(...rows: object[]) {
 beforeEach(() => {
   keychain.clear();
   isDeleteRefused = false;
+  allowedElsewhere = [];
 });
 
 describe('no press loses a token that something still uses', () => {
@@ -90,6 +96,30 @@ describe('no press loses a token that something still uses', () => {
     const { moves, shown } = await screen();
     expect(await letGoOfKeychain(shown[0]!, 'env', shown[0]!.env[0]!, moves)).toBeNull();
     expect(keychain.get(PLACE)).toBe('in-use');
+  });
+});
+
+describe('a token another folder on this Mac was allowed to use', () => {
+  it('stays when this folder lets go of it', async () => {
+    keychain.set(PLACE, 'in-use');
+    allowedElsewhere = ['c1'];
+    const { file, screen } = await folder(row({ env: [kept] }));
+    const { moves, shown } = await screen();
+    expect(await letGoOfKeychain(shown[0]!, 'env', shown[0]!.env[0]!, moves)).toBeNull();
+    expect(keychain.get(PLACE)).toBe('in-use');
+    expect(file.text).not.toContain(PLACE);
+  });
+
+  it('is not the one a refused save takes back', async () => {
+    allowedElsewhere = ['c1'];
+    const { file, screen } = await folder(row({ env: [typed] }));
+    const { moves, shown } = await screen();
+    const onUpsert: MovesToken['onUpsert'] = async (connector) => {
+      file.text = fileOf(row({ command: '/bin/theirs', env: [typed] }));
+      return moves.onUpsert(connector);
+    };
+    await keepInKeychain(shown[0]!, 'env', shown[0]!.env[0]!, { ...moves, onUpsert });
+    expect(keychain.size).toBe(0);
   });
 });
 

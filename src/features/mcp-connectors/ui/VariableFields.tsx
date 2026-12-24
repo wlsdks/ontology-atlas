@@ -29,6 +29,7 @@ export function VariableFields({
   isAllowed,
   isShown,
   placesNamed,
+  isAllowedElsewhere,
   onUpsert,
   testIdPrefix,
 }: {
@@ -65,7 +66,7 @@ export function VariableFields({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="wrap-anywhere mt-2 flex flex-col gap-2">
       {slots.flatMap(({ slot, entries }) =>
         entries.map((entry) => {
           const inKeychain = typeof entry.secretRef === 'string';
@@ -90,7 +91,7 @@ export function VariableFields({
                   if (moving.current.has(draftKey)) return;
                   moving.current.add(draftKey);
                   const move = event.target.checked ? keepInKeychain : letGoOfKeychain;
-                  void move(connector, slot, entry, { isShown, placesNamed, onUpsert })
+                  void move(connector, slot, entry, { isShown, placesNamed, isAllowedElsewhere, onUpsert })
                     .then((note) => setNotes((previous) => ({ ...previous, [draftKey]: note })))
                     .finally(() => moving.current.delete(draftKey));
                 }}
@@ -187,6 +188,10 @@ export function VariableFields({
                 >
                   {t('valueNotInFile')}
                 </p>
+              ) : null}
+              {/* An input cuts a long value off and says nothing of a character that does not show. */}
+              {!isAllowed && !entry.exposed && entry.value ? (
+                <WholeText name={entry.name} text={entry.value} className="text-[color:var(--color-text-secondary)]" />
               ) : null}
               {!inKeychain && !entry.exposed && (!entry.secretName || entry.value) ? (
                 <Input

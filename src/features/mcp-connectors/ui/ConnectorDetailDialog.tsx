@@ -5,6 +5,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { CloseButton, Dialog, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
+import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
@@ -22,6 +23,7 @@ export function ConnectorDetailDialog({
   isAllowed,
   isShown,
   placesNamed,
+  isAllowedElsewhere,
   onUpsert,
   onRemove,
   testIdPrefix,
@@ -33,6 +35,7 @@ export function ConnectorDetailDialog({
   isAllowed: boolean;
   isShown: MovesToken['isShown'];
   placesNamed: MovesToken['placesNamed'];
+  isAllowedElsewhere: MovesToken['isAllowedElsewhere'];
   onUpsert: MovesToken['onUpsert'];
   /** The whole record, not an id: what must be forgotten is written on it. */
   onRemove: (connector: ConnectorRecord) => void;
@@ -48,6 +51,7 @@ export function ConnectorDetailDialog({
       testId={`${testIdPrefix}-item-dialog`}
       /* Focus lands on the container, not in a keychain password field nobody chose to fill. */
       initialFocus="container"
+      className="max-h-[min(80vh,var(--dialog-max-h))] overflow-y-auto"
     >
       {connector ? (
         <>
@@ -59,9 +63,9 @@ export function ConnectorDetailDialog({
               />
               <h2
                 id={`${testIdPrefix}-detail-title`}
-                className="min-w-0 truncate text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
+                className="wrap-anywhere min-w-0 text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
               >
-                {connector.name}
+                {markHidden(connector.name)}
               </h2>
               <span
                 data-testid={`${testIdPrefix}-detail-state`}
@@ -110,6 +114,7 @@ export function ConnectorDetailDialog({
             isAllowed={isAllowed}
             isShown={isShown}
             placesNamed={placesNamed}
+            isAllowedElsewhere={isAllowedElsewhere}
             onUpsert={onUpsert}
             testIdPrefix={testIdPrefix}
           />

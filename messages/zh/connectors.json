@@ -41,6 +41,7 @@
   "removeConfirmTitle": "移除 {name}？",
   "removeConfirmBody": "这一行会从此文件夹的 MCP 服务器列表中移除，这台电脑上的其他内容不变。",
   "removeConfirmBodyKeys": "这一行会从此文件夹的 MCP 服务器列表中移除，并从这台电脑的钥匙串中删除这些值：{keys}。删除后无法再读回。",
+  "removeConfirmBodyKept": "这一行会从此文件夹的 MCP 服务器列表中移除。这台电脑上的另一个文件夹也允许了同一个服务器，所以这些值会留在钥匙串中：{keys}。",
   "removeCancel": "取消",
   "removedAnnouncement": "已移除 {name}。",
   "secretsKeptToast": "已移除 {name}，但它的令牌仍在本机钥匙串中。请在钥匙串中删除它。",
