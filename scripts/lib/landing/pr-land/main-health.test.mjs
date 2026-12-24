@@ -95,7 +95,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     const warnings = mainHealthWarnings(world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['acp-registry.yml:push:false', 'checks.yml:push:false', 'codeql.yml:schedule+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:push:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
   });
 

@@ -117,6 +117,9 @@ is the following.
   `main` (`.github/workflows/dependency-audit.yml`) and again before a release
   (`.github/workflows/release-macos.yml`), where `cargo audit` checks
   `src-tauri/Cargo.lock` too.
+- **CodeQL.** `.github/workflows/codeql.yml` reads the workflow files and the
+  Python helper on `main` once a day and is red while a finding is open. It does
+  not read the TypeScript or the Rust.
 
 The two pnpm settings need pnpm 10.26 or later; `packageManager` in the root
 `package.json` pins the version, and every CI job activates that version
