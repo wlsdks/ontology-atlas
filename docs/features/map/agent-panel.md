@@ -163,13 +163,30 @@ agent while the conversation rests. An open question follows that work: once
 the answer has come and nothing runs, it says that leaving stops nothing. The
 open chat is listed with the past ones, and picking it only closes the list.
 
+When such a command ends, Claude Code goes on by itself and reports. That is a
+turn like any other, from the end of the command until the agent rests: the
+chat says that it answers, Stop stops it, a write it wants waits on its card,
+and nothing else ends it. Codex tells Atlas nothing of a turn it starts
+itself, so there Atlas knows only whether the command runs.
+
+A chat at rest whose agent left a command running says so above its buttons,
+with the command and **Stop**, which ends the command and keeps the
+conversation. The question above names the command too. Commands are named by
+the agent's own calls in that conversation; one that no call matches is only
+said to run.
+
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests
-with a command running, the dock starts nothing. A card says what goes on there
-and offers **Stop**; the dock starts by itself once that ends. Needs you holds
-an answer for the same reason and keeps its text, and a question asked in the
-map's panel of open findings says that it waits. While one of these is on
-screen, Atlas looks every five seconds whether the command still runs. The two
+with a command running, the dock starts nothing. A card says what goes on, on
+which screen and with which command, and offers **Stop**; the dock starts by
+itself once that ends. Its box takes requests meanwhile: one that was sent
+stands in the conversation with **Edit** and the words that it goes when the
+other conversation finishes, and goes then by itself. New chat and Try again
+wait the same way. Needs you holds an answer for the same reason, keeps its
+text, and has the same **Stop**; a question asked in the map's panel of open
+findings says that it waits. While one of these is on screen, Atlas looks
+every five seconds whether the command still runs, and the chat that left it
+looks as each answer ends and then as often while it does. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
 
