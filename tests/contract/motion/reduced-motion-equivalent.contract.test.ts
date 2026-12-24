@@ -51,8 +51,8 @@ const INTENTIONALLY_STILL: Readonly<Record<string, string>> = {
     "The native character remains visible beside the parent's unchanged status and Stop action; reduced motion removes the decorative frame steps and hops.",
   "atlas-mascot-sprite":
     "The stepped character frames stop. The final static READ or SUCCESS pose plus the same accessible status preserves the information.",
-  "acp-working-shimmer":
-    "Infinite band sweep shown only while an agent tool call, work group or turn is in flight, or while the analysis brief's sums are still being counted. Reduced motion stops the travel and removes the painted gradient, leaving the words in a still, brighter ink; the running ring, the present-tense outcome word and the ticking clock beside them carry the same fact, and on the brief the counting line says it in words while the list names the core still reading.",
+  "working-ink-light":
+    "A light passing over the words of an agent's tool call, a turn or a status, mounted only while it is in flight. Reduced motion takes the light away and leaves the words in a still, brighter ink; the running ring, the present-tense outcome word and the ticking clock beside them carry the same fact.",
   "motion-work-spin":
     "Infinite arc rotation shown only while a WorkStatus step of unknown length runs. Reduced motion stops the arc in place; the step's label and the consumer's live region carry the same fact.",
   "motion-work-sweep":

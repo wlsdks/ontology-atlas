@@ -723,6 +723,7 @@ export function validatePlan(plan) {
     reject('unit verdict');
   }
   requireStringArray(unit.extraCommands, 'unit.extraCommands');
+  if (plan.testWeight !== undefined && !(Number.isFinite(plan.testWeight) && plan.testWeight >= 0)) reject('testWeight');
   if (unit.mode === 'skip' && (unit.affected || unit.knip || unit.extraCommands.length > 0)) {
     reject('unit skip contains work');
   }
@@ -781,10 +782,11 @@ export function validatePlan(plan) {
 /**
  * The plan handed to every lane through one environment variable. Lanes read only the lane
  * verdicts, and Linux caps a single environment string at 128 KiB, so the changed-path list
- * (99 % of a 3,469-file plan) stays with the planner's log.
+ * (99 % of a 3,469-file plan) stays with the planner's log, and the seconds of the tests those paths
+ * reach go in its place.
  */
 export function encodeLanePlan(plan) {
-  return encodePlan({ ...plan, paths: [] });
+  return encodePlan({ ...plan, paths: [], testWeight: testWeight(plan) });
 }
 
 export function decodePlan(encoded) {
@@ -793,34 +795,89 @@ export function decodePlan(encoded) {
   return validatePlan(plan);
 }
 
-/** What a machine runs of the tests in one second, in the seconds the weights measure (2.6 to 2.8 on 24 Dec 2026). */
-const TESTS_AT_ONCE = 2.7;
-/** One machine for each four minutes of tests begun: the wait a further one saves outweighs its minute of preparing. */
-const MACHINE_SECONDS = 240;
+/**
+ * Work is counted in the seconds the test weights measure. Five thirds of the suite that ran with no lane
+ * beside them did 2.5 of those a second together, each between 1.8 and 3.6 (24 Dec 2026, runs
+ * 51599705608, 51595855937 and 51600001192).
+ */
+const TESTS_AT_ONCE = 2.5;
+/**
+ * What a second of a lane's command, timed in a lane of its own, takes from the tests beside it. In the
+ * last two of those runs a machine with the gates was busy 571 s longer over both runs than the third
+ * machine with the tests alone, for 870 s of commands: 0.66 of a machine. The MCP lane was 254 s longer
+ * for 230 s of mostly Rust builds: a whole machine, as the measurements take, which run alone.
+ */
+const LANE_SHARE = Object.freeze({ gates: 0.66 * TESTS_AT_ONCE, mcp: TESTS_AT_ONCE, perf: TESTS_AT_ONCE });
+/** A plan whose whole work takes one machine at most this long stays on it: a second would raise what a small change costs. */
+const ONE_MACHINE_SECONDS = 300;
+/** From a job's start to its first check: the mean of the six machines of the last two runs. */
+const PREPARE_SECONDS = 55;
+/** The wait a further machine saves for each second of its preparing: at 1.5 nearly every test takes a fourth, about 1.6 min less for 0.9 machine min. */
+const WAIT_SAVED_PER_SECOND = 1.5;
 
-/** The seconds one machine would spend on the plan's unit and contract tests, from the measured weights. */
-function testSeconds(plan) {
+/**
+ * The seconds of the long commands in lanes of their own (run 51599705608; the gates still ran beside
+ * each other there). The other 55 average 1.7 s.
+ */
+export const COMMAND_SECONDS = Object.freeze({
+  'pnpm lint': 133,
+  [PROGRAM_SIZE_COMMAND]: 117,
+  'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 105,
+  'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules': 46,
+  'pnpm test:perf': 38,
+  'pnpm test:desktop:check': 33,
+  'pnpm typecheck': 32,
+  'pnpm test:claude:hooks': 26,
+  'pnpm knip': 25,
+  'pnpm test:harness:bar': 12,
+  'pnpm notice:check': 11,
+  'pnpm licenses:check': 10,
+  'pnpm test:pr:land': 10,
+  'pnpm test:fail-first': 9,
+});
+const OTHER_COMMAND_SECONDS = 2;
+
+/** The measured seconds of the plan's unit and contract tests. */
+function testWeight(plan) {
   const { unit } = plan.lanes;
   if (unit.mode === 'skip') return 0;
   const weights = Object.entries(readDurations());
   // Vitest answers a file its configuration is loaded from with every test.
   const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
   const reached = everyTest ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
-  const seconds = weights.reduce((sum, [key, weight]) => {
+  return weights.reduce((sum, [key, weight]) => {
     const path = key.slice(key.indexOf(':') + 1);
     return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;
   }, 0);
-  return seconds / TESTS_AT_ONCE;
+}
+
+/** What each of `count` machines has to do besides its tests. The measurements run alone, so they take the whole machine. */
+export function commandLoads(plan, count) {
+  const { gates, unit, mcp, perf } = plan.lanes;
+  const seconds = (commands = []) => commands.reduce((sum, command) => sum + (COMMAND_SECONDS[command] ?? OTHER_COMMAND_SECONDS), 0);
+  const load = {
+    gates: seconds([...gates.commands, ...(unit.knip ? ['pnpm knip'] : [])]) * LANE_SHARE.gates,
+    mcp: seconds(mcp.commands) * LANE_SHARE.mcp,
+    perf: perf.mode === 'skip' ? 0 : COMMAND_SECONDS['pnpm test:perf'] * LANE_SHARE.perf,
+    unit: 0,
+  };
+  return Array.from({ length: count }, (_, at) => lanesOn(at + 1, count).reduce((sum, lane) => sum + load[lane], 0));
 }
 
 /**
- * The machines a plan needs, each with its part and whether it starts cargo: none for a reused
- * verdict, else one for each `MACHINE_SECONDS` of tests begun. The other lanes run beside the tests
- * (`run-ci-lane.mjs`), so they ask for no machine of their own.
+ * The machines a plan needs, each with its part and whether it starts cargo: none for a reused verdict,
+ * else one while the work fits it, and one more while the wait it saves is worth its preparing. The tests fill the machines around the lanes that cannot be shared (`DurationShardSequencer`),
+ * so a plan waits for an even share or for its longest lane.
  */
 export function machinesFor(plan) {
   if (plan.reusedFrom) return [];
-  const count = Math.max(1, Math.ceil(testSeconds(plan) / MACHINE_SECONDS));
+  const tests = testWeight(plan);
+  const wait = (count) => {
+    const loads = commandLoads(plan, count);
+    return Math.max(...loads, loads.reduce((sum, load) => sum + load, tests) / count) / TESTS_AT_ONCE;
+  };
+  let count = 1;
+  while (wait(1) > ONE_MACHINE_SECONDS && wait(count) - wait(count + 1) >= WAIT_SAVED_PER_SECOND * PREPARE_SECONDS) count += 1;
   return Array.from({ length: count }, (_, at) => ({
     part: `${at + 1}/${count}`,
     rust: lanesOn(at + 1, count).some((lane) => usesCargo(plan.lanes[lane].commands ?? [])),
