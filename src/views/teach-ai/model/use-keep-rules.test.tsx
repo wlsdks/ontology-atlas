@@ -1,8 +1,10 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { IntlProvider } from 'use-intl';
 
 import { keepLastWrite } from '@/shared/lib/organization/last-hand-write';
+
+import { ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
 import type { KeptWrite, TeachFolder } from './teach-folder';
@@ -46,4 +48,19 @@ it('leaves the focus with a person who is typing', async () => {
   show();
   await press('undo', 'case');
   expect(document.activeElement).toBe(screen.getByLabelText('case'));
+});
+
+it('says of nothing that it was kept beside a keep that failed, and leaves its Undo on the page', async () => {
+  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
+  let isFull = false;
+  const keeping = { rootPath: '/other', keep: async () => { if (isFull) throw new Error('full'); return written; } } as unknown as TeachFolder;
+  const { result } = renderHook(() => useKeepRules(keeping), {
+    wrapper: ({ children }) => <IntlProvider locale="ko" messages={messages}><ToastProvider>{children}</ToastProvider></IntlProvider>,
+  });
+  await act(async () => void await result.current.keep('job-1', { kind: 'sentence' }, 'Owner'));
+  await screen.findByText(messages.teachAi.undo.keptJob);
+  isFull = true;
+  await act(async () => expect(await result.current.keep('job-2', { kind: 'sentence' }, 'Owner')).not.toBeNull());
+  await waitFor(() => expect(screen.queryByText(messages.teachAi.undo.keptJob)).toBeNull());
+  expect(result.current.last).toBe(written);
 });

@@ -34,7 +34,8 @@ not-found screen.
   time becomes one plain question, asked once for every case that needs it.
   **Keep as a rule** keeps the person's own words and does the waiting cases
   again, after the run on its way: an answer costs no case. Until a case is done
-  again the answer shows in its blank, but copied text still says `[name]`.
+  again its blank says that it was answered, with the person's words under that
+  line, and copied text still says `[name]`.
   An answer that leaves the blank open is asked about again: the panel says that
   it did not settle the blank and holds the earlier words, and the next answer
   takes their place in the job's file.

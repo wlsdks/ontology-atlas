@@ -53,10 +53,20 @@ it('takes no press of Stop in the moment it appears', () => {
 });
 
 it('counts every second of a run', () => {
-  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), downloadedMb: null, of: 1, done: 0, queue: [], isFirst: false }} />);
+  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), downloadedMb: null, cases: [1], queue: [], isFirst: false }} progress={{ done: 0, of: 1 }} />);
   const seen = [0, 1000, 1000].map((ms) => {
     act(() => void vi.advanceTimersByTime(ms));
     return /\d+/u.exec(container.textContent ?? '')?.[0];
   });
   expect(seen).toEqual(['1', '2', '3']);
+});
+
+it('shows an answer whole under the line of its blank, once, and says in the blank that it was given', () => {
+  const words = 'Tax is included.';
+  const one = { ...newCase(1, 'x'), result: { used: [], rules: [], text: 'Tax: [[tax]]\nTotal, [[tax]] and all\nBye', ends: { tax: 'decide' as const }, questions: [], doubt: null }, given: { tax: words } };
+  show(<ResultWords work={{ ...newWork('a', 'Quotes', 'q.md'), cases: [one] }} one={one} at={null} panel={null} onAsk={() => undefined} onFill={() => undefined} />);
+  const answer = screen.getByTestId('teach-given');
+  expect(answer).toHaveTextContent(words);
+  expect(answer.previousElementSibling).toHaveTextContent(`Tax: ${messages.teachAi.results.answered}`);
+  expect(answer.nextElementSibling).toHaveTextContent('Total, tax and all');
 });

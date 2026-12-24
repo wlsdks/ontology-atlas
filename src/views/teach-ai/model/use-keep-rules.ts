@@ -54,7 +54,11 @@ export function useKeepRules(folder: TeachFolder) {
     return true;
   }), [folder, knownFailure, lastKey, settleFocus, t, toast]);
 
-  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => t(key, { reason: knownFailure(error) ?? '' }).trim(), [knownFailure, t]);
+  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => {
+    // "Kept", said of an earlier press, may not stand beside it. That one's Undo stays on its row.
+    toast.dismiss(lastKey);
+    return t(key, { reason: knownFailure(error) ?? '' }).trim();
+  }, [knownFailure, lastKey, t, toast]);
 
   /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
   const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<string | null> => {
