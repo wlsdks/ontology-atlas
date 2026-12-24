@@ -1,0 +1,38 @@
+/*
+ * The terminal (src/widgets/terminal). The ground is the app's raised surface, and the text on it 12:1:
+ * off-white on grey, for text read for hours. The sixteen colours are ours, each at least 4.5:1 on the
+ * ground but for the black, which programs use as a ground.
+ */
+@layer base {
+  :root {
+    --terminal-background: var(--color-elevated);
+    --terminal-foreground: #dcdbd5;
+    --terminal-cursor: var(--terminal-foreground);
+    --terminal-cursor-accent: var(--terminal-background);
+    --terminal-selection-background: #45516a;
+    --terminal-selection-inactive-background: #3a3a37;
+    --terminal-scrollbar-slider-background: rgb(255 255 255 / 12%);
+    --terminal-scrollbar-slider-hover-background: rgb(255 255 255 / 24%);
+    --terminal-scrollbar-slider-active-background: rgb(255 255 255 / 32%);
+    --terminal-overview-ruler-border: var(--terminal-background);
+    --terminal-find: #5c4d23;
+    --terminal-find-current: #e0ab45;
+    --terminal-find-current-ink: var(--terminal-background);
+    --terminal-black: #2b2b28;
+    --terminal-red: #e8837c;
+    --terminal-green: #8fc48a;
+    --terminal-yellow: #d9b56c;
+    --terminal-blue: #82aee6;
+    --terminal-magenta: #c79be0;
+    --terminal-cyan: #74c0c0;
+    --terminal-white: #c9c8c2;
+    --terminal-bright-black: #8f8e88;
+    --terminal-bright-red: #f3a19b;
+    --terminal-bright-green: #abd8a6;
+    --terminal-bright-yellow: #e8cb8f;
+    --terminal-bright-blue: #a5c6f0;
+    --terminal-bright-magenta: #d9b8ec;
+    --terminal-bright-cyan: #98d5d5;
+    --terminal-bright-white: #f0efe9;
+  }
+}
