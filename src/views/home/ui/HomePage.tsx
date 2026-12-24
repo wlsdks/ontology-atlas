@@ -36,8 +36,8 @@ import { TopologyInspectorSurfaces } from "./map-panels/TopologyInspectorSurface
 import { TopologyUtilityOverlays } from "./map-overlays/TopologyUtilityOverlays";
 
 import { useFirstRunRestoreKnown, useFirstRunNoFolderSettled } from "@/features/first-run-starter";
-import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
-import { docsVaultAddress } from "@/entities/docs-vault";
+import { resolveNodeDocument, type KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import { docsVaultAddress, showDocument } from "@/entities/docs-vault";
 import { askToWrite } from "@/widgets/docs-vault";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
@@ -369,6 +369,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     wroteInAppAt,
     formatEditAgeLabel,
   });
+  // The concept's panel or page shows its document, so news of that document needs no notice over it.
+  const shownDocument = datasheetModel ? resolveNodeDocument(selectedOntologyNode).ownSlug : null;
+  useEffect(() => (shownDocument === null ? undefined : showDocument(shownDocument)), [shownDocument]);
   const topologySourceReadiness = useTopologySourceReadiness({ topologyVaultReadModel, topologyPreferences });
   const { projectSourceReadiness } = topologySourceReadiness;
   // Ambient chrome yields to a surface being read: the datasheet or the agent dock.

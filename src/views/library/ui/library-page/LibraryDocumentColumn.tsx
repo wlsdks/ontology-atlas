@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "use-intl";
 import { FolderOpen } from "lucide-react";
-import type { LibrarySourceRow } from "@/entities/docs-vault";
+import { showDocument, type LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVaultActions, useLocalVaultState } from "@/entities/vault-session";
 import {
   buildAskBrief,
@@ -131,6 +131,7 @@ export function LibraryDocumentColumn({
   /** The page the reader draws: the open one, or the new answer waiting for it. */
   const drawnDoc = draft?.doc ?? selectedWikiDoc;
   const pageSlug = drawnDoc?.slug ?? null;
+  useEffect(() => (pageSlug === null ? undefined : showDocument(pageSlug)), [pageSlug]);
   const { canEdit, editing, setEditing, openAtLine } = writing;
   useKeptReadingPlace(nativeVaultRootPath, editing ? null : pageSlug, articleScrollRef);
   const { fileHandles } = useLocalVaultState("fileHandles");

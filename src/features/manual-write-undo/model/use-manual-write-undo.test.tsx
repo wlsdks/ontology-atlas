@@ -41,6 +41,9 @@ function setup() {
   return { files, vault, toast, chooseAgain, hook, open, edit };
 }
 
+/** Every word about a write stands in its document's one box. */
+const ABOUT = { offer: expect.stringMatching(/^document:/) };
+
 describe("undo of a manual write from the keyboard", () => {
   it("puts back the bytes from before the last write, after its toast is gone", async () => {
     const { files, vault, hook, edit } = setup();
@@ -64,7 +67,7 @@ describe("undo of a manual write from the keyboard", () => {
     vault.saveDoc.mockImplementation(async (slug, content) => { files.set(slug, `uid: a\n${content}`); return `uid: a\n${content}`; });
     await act(async () => { hook.result.current.undoLastManualWrite(); });
     expect(files.get("domains/a")).toBe("uid: a\nold");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneWithUid", "info");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoneWithUid", "info", undefined, ABOUT);
   });
 
   it("puts both files of one write back, the last one first", async () => {
@@ -102,7 +105,7 @@ describe("undo of a manual write from the keyboard", () => {
     const release = type();
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect([...files]).toEqual([["domains/a", "old"], ["project", "linked"], ["domains/b", "made"]]);
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoUnsaved", "warning");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoUnsaved", "warning", undefined, ABOUT);
     release();
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect([...files]).toEqual([["domains/a", "old"], ["project", "before"]]);
@@ -122,10 +125,10 @@ describe("undo of a manual write from the keyboard", () => {
     vault.deleteDoc.mockRejectedValueOnce(new Error("busy"));
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect(files.get("project")).toBe("before");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoPartly", "error");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoPartly", "error", undefined, ABOUT);
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect(files.has("domains/b")).toBe(false);
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT);
   });
 
   it("writes nothing once another folder is open", async () => {
@@ -164,7 +167,7 @@ describe("undo of a manual write from the keyboard", () => {
     });
     expect(vault.saveDoc).not.toHaveBeenCalled();
     expect(files.get("domains/a")).toBe(NOT_UTF8);
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error", undefined, ABOUT);
   });
 });
 
@@ -181,7 +184,7 @@ describe("undo after another screen was looked at", () => {
     });
     expect(undid).toBe(true);
     expect(files.get("domains/a")).toBe("old");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT);
   });
 
   it("refuses when the file changed meanwhile", async () => {
@@ -193,7 +196,7 @@ describe("undo after another screen was looked at", () => {
 
     await act(async () => void back.result.current.undoLastManualWrite());
     expect(files.get("domains/a")).toBe("edited elsewhere");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error", undefined, ABOUT);
   });
 
   it("refuses in another folder", async () => {
@@ -238,7 +241,7 @@ describe("the Undo a notice offers", () => {
       hook.result.current.undoLastManualWrite();
     });
     expect(toast.dismiss).toHaveBeenCalledWith("notice:first");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT);
   });
 });
 
@@ -262,9 +265,9 @@ describe("an Undo pressed while a hand edit is on its way", () => {
       next.go();
       await next.edit;
     });
-    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info"));
+    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT));
     expect(files.get("domains/a")).toBe("new");
-    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undoChanged", "error");
+    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undoChanged", "error", undefined, ABOUT);
     expect(handEditOnItsWay()).toBe(false);
   });
 
@@ -289,7 +292,7 @@ describe("an Undo pressed while a hand edit is on its way", () => {
       await Promise.allSettled([next.edit]);
     });
     expect(files.get("domains/a")).toBe("new");
-    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undone", "info");
+    expect(toast.show).not.toHaveBeenCalledWith("manualWrite.undone", "info", undefined, ABOUT);
   });
 
   it("waits until the folder shows a file the edit just made", async () => {
@@ -302,11 +305,11 @@ describe("an Undo pressed while a hand edit is on its way", () => {
     }));
     act(() => void hook.result.current.undoLastManualWrite());
     await act(async () => undefined);
-    expect(toast.show).toHaveBeenLastCalledWith("created", "success", expect.anything());
+    expect(toast.show).toHaveBeenLastCalledWith("created", "success", expect.anything(), ABOUT);
 
     Object.defineProperty(vault, "fileHandles", { configurable: true, get: shown });
     hook.rerender({ folder: "local:a" });
-    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info"));
+    await waitFor(() => expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT));
     expect(files.has("domains/b")).toBe(false);
   });
 });
@@ -338,7 +341,7 @@ describe("another writer's line that lands before the write returns", () => {
     }));
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect(files.get("domains/a")).toBe("new\nagent's line");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error", undefined, ABOUT);
   });
 
   it("stays in the second file of a write, and Undo leaves both files", async () => {
@@ -359,7 +362,7 @@ describe("another writer's line that lands before the write returns", () => {
     await act(async () => void hook.result.current.undoLastManualWrite());
     expect(files.get("project")).toBe("linked\nagent's line");
     expect(files.get("domains/b")).toBe("made");
-    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error");
+    expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undoChanged", "error", undefined, ABOUT);
   });
 });
 
@@ -371,7 +374,7 @@ it("takes back a file whose byte order mark the write kept", async () => {
   }));
   await act(async () => void hook.result.current.undoLastManualWrite());
   expect(files.get("domains/a")).toBe("old");
-  expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info");
+  expect(toast.show).toHaveBeenLastCalledWith("manualWrite.undone", "info", undefined, ABOUT);
 });
 
 it("keeps only the file that changed when the second one already said it", async () => {

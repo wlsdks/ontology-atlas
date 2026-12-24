@@ -11,6 +11,7 @@
     "addedKind": "外部で追加された{kind}：{name}",
     "edited": "外部で変更：{name}",
     "editedKind": "外部で変更された{kind}：{name}",
+    "renamed": "「{name}」のファイル名が変わりました：{file}",
     "removed": "外部で削除：{name}",
     "removedKind": "外部で削除された{kind}：{name}",
     "digestAdded": "{breakdown}を追加",

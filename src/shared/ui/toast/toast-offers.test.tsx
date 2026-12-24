@@ -1,5 +1,4 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { toast as sonnerToast } from 'sonner';
 import { afterEach, expect, it } from 'vitest';
 
 import { ToastProvider, useOffersLeaveWith, useSaidElsewhere, useToast } from './toast';
@@ -11,7 +10,8 @@ function Shell({ folder }: { folder: string }) {
 const app = (folder: string) => <ToastProvider><Shell folder={folder} /></ToastProvider>;
 
 afterEach(() => {
-  act(() => void sonnerToast.dismiss());
+  const { current: api } = renderHook(() => useToast()).result;
+  act(() => api.dismiss());
   cleanup();
 });
 
@@ -87,4 +87,39 @@ it.each([
   act(() => void say());
   await waitFor(() => expect(last.isConnected).toBe(false));
   expect(await screen.findByText('Marked as decided')).toBeTruthy();
+});
+
+it('says news nobody asked for only once no Undo stands, and drops what it held for the folder that was left', async () => {
+  const { rerender } = render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  const undo = { label: 'Undo', onClick: () => {} };
+  act(() => {
+    api.show('Renamed', 'success', undo, { offer: 'document:a' });
+    api.show('Changed outside: B', 'info', { label: 'Open', onClick: () => {} }, { offer: 'document:b', waits: true });
+  });
+  await screen.findByText('Renamed');
+  expect(screen.queryByText('Changed outside: B')).toBeNull();
+  act(() => api.dismiss('document:a'));
+  expect(await screen.findByText('Changed outside: B')).toBeTruthy();
+
+  act(() => {
+    api.show('Renamed again', 'success', undo, { offer: 'document:a' });
+    api.show('Changed outside: C', 'info', undefined, { offer: 'document:c', waits: true });
+  });
+  await screen.findByText('Renamed again');
+  rerender(app('/b'));
+  await waitFor(() => expect(screen.queryByText('Renamed again')).toBeNull());
+  expect(screen.queryByText('Changed outside: C')).toBeNull();
+});
+
+it('leaves nothing of what a box said before in what it says now', async () => {
+  render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  act(() => void api.show('Not saved', 'error', { label: 'Again', onClick: () => {} }, { offer: 'document:a', description: 'a.md' }));
+  await screen.findByText('a.md');
+  act(() => void api.show('Saved', 'success', undefined, { offer: 'document:a' }));
+  await screen.findByText('Saved');
+  expect(screen.queryByText('Not saved')).toBeNull();
+  expect(screen.queryByText('a.md')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Again' })).toBeNull();
 });

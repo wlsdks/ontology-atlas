@@ -18,6 +18,8 @@ export interface ChosenConcept {
 
 export interface ManualWrite {
   id: number;
+  /** The document it was asked for, whose notice speaks of it. */
+  slug: string;
   /** The concept changed, for the notice that says it was undone. */
   name: string;
   /** The folder the write was made in; Undo never writes into another one. */

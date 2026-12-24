@@ -35,7 +35,7 @@ export function LibraryIndexColumn({
   onSegmentChange: (segment: LibraryIndexSegment) => void;
   onAskInside: (question: string) => void;
   t: ReturnType<typeof useTranslations<"library">>;
-  localVault: Pick<LocalVaultState, 'partialTotal'>;
+  localVault: Pick<LocalVaultState, 'manifest' | 'partialTotal'>;
   workVaultScope: ReturnType<typeof useVaultSessionIdentityScope>;
   handle: FileSystemDirectoryHandle | null;
   nativeVaultRootPath: string | null;
@@ -72,8 +72,11 @@ export function LibraryIndexColumn({
   useOpenedGone({
     opened,
     title: reader.selectedWikiDoc?.title ?? reader.selectedSource?.name ?? null,
+    page: reader.selectedWikiDoc,
+    documents: localVault.manifest?.docs ?? [],
     isHeld: reader.pageIsGone,
     reading: localVault.partialTotal > 0,
+    onMoved: (slug) => choose({ kind: "wiki", slug }),
     onGone: () => choose(null),
     t,
     toast: useToast(),
