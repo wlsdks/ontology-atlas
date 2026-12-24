@@ -10,11 +10,10 @@ import {
   connectorSecretStatus,
 } from '@/shared/lib/connectors/tauri-connector-secrets';
 
-import { forgetToken, inTurn, type PlacesNamed } from './connector-secrets';
+import { forgetToken, inTurn, type TokenUses } from './connector-secrets';
 
-export interface MovesToken {
+export interface MovesToken extends TokenUses {
   isShown: (connector: ConnectorRecord) => Promise<boolean>;
-  placesNamed: PlacesNamed;
   /** Says a refusal itself. */
   onUpsert: (connector: ConnectorRecord) => Promise<ConnectorWriteResult | null>;
 }
@@ -44,7 +43,7 @@ export function keepInKeychain(
   connector: ConnectorRecord,
   slot: VariableSlot,
   { name, value }: ConnectorValueEntry,
-  { isShown, placesNamed, onUpsert }: MovesToken,
+  { isShown, onUpsert, ...uses }: MovesToken,
 ): Promise<KeychainNote> {
   const secretRef = connectorSecretRef(connector.id, name);
   return inTurn(secretRef, async () => {
@@ -63,7 +62,7 @@ export function keepInKeychain(
     }
     const saved = await onUpsert(withVariable(connector, slot, { name, secretRef }));
     if (!value || saved?.status === 'saved') return null;
-    return (await forgetToken(secretRef, placesNamed, value)) === 'refused' ? 'keychainOccupied' : null;
+    return (await forgetToken(connector.id, secretRef, uses, value)) === 'refused' ? 'keychainOccupied' : null;
   });
 }
 
@@ -75,7 +74,7 @@ export async function letGoOfKeychain(
   connector: ConnectorRecord,
   slot: VariableSlot,
   entry: ConnectorValueEntry,
-  { placesNamed, onUpsert }: MovesToken,
+  { onUpsert, ...uses }: MovesToken,
 ): Promise<KeychainNote> {
   const letGo = async () => (await onUpsert(withVariable(connector, slot, { name: entry.name })))?.status === 'saved';
   if (!ownsSecretRef(connector.id, entry)) {
@@ -84,7 +83,7 @@ export async function letGoOfKeychain(
   }
   const place = entry.secretRef!;
   return inTurn(place, async () => {
-    if (!(await letGo()) || (await forgetToken(place, placesNamed)) !== 'refused') return null;
+    if (!(await letGo()) || (await forgetToken(connector.id, place, uses)) !== 'refused') return null;
     await onUpsert(connector);
     return 'keychainRefused';
   });

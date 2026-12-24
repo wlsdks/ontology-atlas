@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
   };
 });
 
-const names = (...places: string[]) => async () => new Set(places);
+const uses = (...places: string[]) => ({ placesNamed: async () => new Set(places), isAllowedElsewhere: () => false });
 
 beforeEach(() => {
   deletes.length = 0;
@@ -57,22 +57,22 @@ describe('ownedSecretNames', () => {
 
 describe('forgetSecrets', () => {
   it('deletes only its own tokens, never one a shared row names for another connector', async () => {
-    await forgetSecrets('mine', [OWN, OTHERS, LITERAL], names());
+    await forgetSecrets('mine', [OWN, OTHERS, LITERAL], uses());
     expect(deletes).toEqual([OWN.secretRef]);
   });
 
   it('does not stop the removal when the keychain refuses, and names the token it kept', async () => {
     refuseDelete = true;
-    await expect(forgetSecrets('mine', [OWN, OTHERS], names())).resolves.toEqual([OWN.secretRef]);
+    await expect(forgetSecrets('mine', [OWN, OTHERS], uses())).resolves.toEqual([OWN.secretRef]);
   });
 
   it('names nothing when every delete went through', async () => {
-    await expect(forgetSecrets('mine', [OWN], names())).resolves.toEqual([]);
+    await expect(forgetSecrets('mine', [OWN], uses())).resolves.toEqual([]);
   });
 
   it('leaves a token the file still names, and says that it kept one when the file cannot be read', async () => {
-    await expect(forgetSecrets('mine', [OWN], names(OWN.secretRef))).resolves.toEqual([]);
-    await expect(forgetSecrets('mine', [OWN], async () => null)).resolves.toEqual([OWN.secretRef]);
+    await expect(forgetSecrets('mine', [OWN], uses(OWN.secretRef))).resolves.toEqual([]);
+    await expect(forgetSecrets('mine', [OWN], { ...uses(), placesNamed: async () => null })).resolves.toEqual([OWN.secretRef]);
     expect(deletes).toEqual([]);
   });
 });

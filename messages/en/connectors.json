@@ -41,6 +41,7 @@
   "removeConfirmTitle": "Remove {name}?",
   "removeConfirmBody": "The row leaves this folder’s MCP server list. Nothing else on this computer changes.",
   "removeConfirmBodyKeys": "The row leaves this folder’s MCP server list, and these values are deleted from this computer’s keychain: {keys}. There is no way to read them back.",
+  "removeConfirmBodyKept": "The row leaves this folder’s MCP server list. These values stay in this computer’s keychain, because another folder on this computer was allowed to use the same server: {keys}.",
   "removeCancel": "Cancel",
   "removedAnnouncement": "{name} removed.",
   "secretsKeptToast": "{name} removed, but its token is still in this machine's keychain. Delete it there.",

@@ -41,6 +41,7 @@
   "removeConfirmTitle": "지울까요? · {name}",
   "removeConfirmBody": "이 폴더의 MCP 서버 목록에서 그 줄이 지워져요. 이 컴퓨터의 다른 것은 그대로예요.",
   "removeConfirmBodyKeys": "이 폴더의 MCP 서버 목록에서 그 줄이 지워지고, 이 컴퓨터 키체인에서 {keys} 값이 지워져요. 다시 읽어 올 방법은 없어요.",
+  "removeConfirmBodyKept": "이 폴더의 MCP 서버 목록에서 그 줄이 지워져요. {keys} 값은 이 컴퓨터 키체인에 그대로 남아요. 이 컴퓨터의 다른 폴더에서도 같은 서버를 허용했기 때문이에요.",
   "removeCancel": "취소",
   "removedAnnouncement": "지웠어요 · {name}",
   "secretsKeptToast": "{name} 커넥터를 지웠어요. 다만 토큰은 아직 이 컴퓨터의 키체인에 남아 있어요. 키체인에서 직접 지워 주세요.",

@@ -35,19 +35,28 @@ export function inTurn<Answer>(place: string, press: () => Promise<Answer>): Pro
 /** What the open folder's file names now; null when that is not known. */
 export type PlacesNamed = () => Promise<ReadonlySet<string> | null>;
 
+/** What may still use a token this folder lets go of. */
+export interface TokenUses {
+  placesNamed: PlacesNamed;
+  /** A copy of the folder has the same ids, and one keychain item stands behind both. */
+  isAllowedElsewhere: (connectorId: string) => boolean;
+}
+
 /**
  * The only way a token leaves the keychain, called in its place's turn once the file was saved or its
- * save refused: only while nothing in the file names the place and, with `wrote`, only that very token.
- * `refused` when it is still there and should not be.
+ * save refused: only while nothing in the file names the place and no other folder on this Mac was
+ * allowed to use it. With `wrote` it takes back what this very press put into an empty place, which was
+ * no other folder's. `refused` when it is still there and should not be.
  */
 export async function forgetToken(
+  connectorId: string,
   place: string,
-  placesNamed: PlacesNamed,
+  { placesNamed, isAllowedElsewhere }: TokenUses,
   wrote?: string,
 ): Promise<'gone' | 'kept' | 'refused'> {
   const named = await placesNamed();
   if (named === null) return 'refused';
-  if (named.has(place)) return 'kept';
+  if (named.has(place) || (wrote === undefined && isAllowedElsewhere(connectorId))) return 'kept';
   return connectorSecretDelete(place, wrote).then(
     (status) => (status?.stored ? 'kept' : 'gone'),
     () => 'refused',
@@ -62,9 +71,9 @@ export async function forgetToken(
 export async function forgetSecrets(
   connectorId: string,
   entries: readonly ConnectorValueEntry[],
-  placesNamed: PlacesNamed,
+  uses: TokenUses,
 ): Promise<string[]> {
   const references = [...new Set(ownRefs(connectorId, entries))];
-  const outcomes = await Promise.all(references.map((place) => inTurn(place, () => forgetToken(place, placesNamed))));
+  const outcomes = await Promise.all(references.map((place) => inTurn(place, () => forgetToken(connectorId, place, uses))));
   return references.filter((_, index) => outcomes[index] === 'refused');
 }
