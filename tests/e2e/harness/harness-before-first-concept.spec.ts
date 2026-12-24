@@ -18,16 +18,17 @@ async function openMapOf(page: Page, project: Record<string, string> | null) {
     folders: { [MAP]: { 'README.md': '# Shop map\n' }, ...(project ? { [PROJECT]: project } : {}) },
   });
   await page.exposeFunction('__scanOpenedProject', () => askAgentFileScan({ files: project ?? {}, refused: {}, excludedFolder: 'atlas' }));
-  await page.addInitScript((isProjectOpened) => {
+  await page.addInitScript((openedProject) => {
     const runtime = (window as unknown as Runtime).__TAURI_INTERNALS__;
     const inner = runtime.invoke.bind(runtime);
     runtime.invoke = async (command, args, ...rest) => {
+      if (command === 'read_picked_folder') return { ...(await inner(command, args, ...rest) as object), projectRoot: openedProject };
       if (command !== 'scan_agent_files') return inner(command, args, ...rest);
-      if (args?.projectSlug !== null || !isProjectOpened) throw 'harness-no-opened-project';
+      if (args?.projectSlug !== null || openedProject === null) throw 'harness-no-opened-project';
       const answer = await (window as unknown as { __scanOpenedProject(): Promise<{ ok: { scan: unknown } }> }).__scanOpenedProject();
       return answer.ok.scan;
     };
-  }, project !== null);
+  }, project === null ? null : PROJECT);
   await page.goto('/en/?guides=off');
   await chooseDesktopFolder(page, MAP);
   await page.getByTestId('first-run-open').click();
@@ -63,6 +64,7 @@ test('a project with no agent file says so', async ({ page }) => {
 
 test('a map opened alone keeps the way to a project', async ({ page }) => {
   await openMapOf(page, null);
+  await expect(page.getByTestId('map-start-harness'), 'Harness could read nothing there').toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-architecture').click();
   await expect(page.getByTestId('harness-unread-stage')).toHaveAttribute('data-harness-unread', 'no-source');
 });

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   gone: vi.fn(async (): Promise<Array<{ projectSlug: string }>> => []),
+  recordStatus: 'ok',
   scan: vi.fn(),
 }));
 
@@ -13,7 +14,7 @@ vi.mock('@/shared/lib/project-source/tauri-agent-file-scan', () => ({ scanAgentF
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: (handle: FileSystemDirectoryHandle) => ({
     list: (slug: string) => mocks.list(handle, slug),
-    read: async () => ({ status: 'ok', bindings: [], gone: await mocks.gone() }),
+    read: async () => ({ status: mocks.recordStatus, bindings: [], gone: await mocks.gone() }),
   }),
 }));
 
@@ -117,6 +118,15 @@ describe('useHarnessReport request identity', () => {
     const vault = handle('/notes');
     const { result } = renderHook(() => useHarnessReport(vault, []));
     await waitFor(() => expect(result.current).toEqual({ status: 'no-source', goneProject: null }));
+  });
+
+  it.each(['malformed', 'newer', 'unavailable'])('says a %s connection record was not read when the map holds no project', async (status) => {
+    mocks.recordStatus = status;
+    const vault = handle('/shop/atlas');
+    const { result } = renderHook(() => useHarnessReport(vault, []));
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'failed', code: 'harness-binding-unreadable' }));
+    expect(mocks.scan).not.toHaveBeenCalled();
+    mocks.recordStatus = 'ok';
   });
 
   it('leaves a project without a connection to the connect offer', async () => {

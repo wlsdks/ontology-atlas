@@ -101,8 +101,10 @@ export function useHarnessReport(
       try {
         const slugs = slugKey ? slugKey.split('\0') : [];
         const binding = await resolveSourceBinding(handle, slugs);
+        // Also refuses a record nobody can read, which is not a folder without one.
+        const goneProject = binding ? null : await goneSourceProject(handle, slugs);
         if (!binding && slugs.length > 0) {
-          commit({ status: 'no-source', goneProject: await goneSourceProject(handle, slugs) });
+          commit({ status: 'no-source', goneProject });
           return;
         }
         if (binding) ({ rootPath: sourceRoot, projectSlug } = binding);
