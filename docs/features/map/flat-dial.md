@@ -492,7 +492,7 @@ ground, or beside the concepts outside every domain, clear of the marks and, whe
 there is room, of the names already drawn. Two things still move: a concept that changes
 domain goes to its new one, and one that loses its domain goes to those outside every
 domain. A domain whose file was saved before its project's list goes to its project once
-the list names it. What moves travels from where it was last drawn, nothing else stirs,
+the list names it, however many saves come between. What moves travels from where it was last drawn, nothing else stirs,
 and the next change turns it from there; reduced motion places everything at once.
 
 When a save leaves a domain with no free place, so that a new concept overlaps another or

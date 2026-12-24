@@ -205,11 +205,34 @@ describe("a project that comes, goes or changes beside the others", () => {
     expect(Math.hypot(beside.x - atOnce.x, beside.y - atOnce.y)).toBeLessThan(TOKENS.layout.domainClearance);
     expect(movedIn(alone.layout, listed.layout, (id) => id !== "gift")).toEqual([]);
 
+  });
+
+  it("stands it there however many saves come before the project's list, and once", () => {
+    const sizes = { shop: [6, 5, 4], ops: [5, 5, 2] };
+    const grown = { shop: [6, 5, 4], ops: [5, 5, 4] };
+    const nodes: MapConcept[] = [{ id: "gift", label: "gift", kind: "domain" }];
+    const edges: MapRelation[] = [{ source: "shop", target: "gift", relationType: "contains" }];
+    const fromShop = ({ layout }: { layout: FittedLayout }) => {
+      const [shop, gift] = [layout.positions.get("shop")!, layout.positions.get("gift")!];
+      return Math.hypot(gift.x - shop.x, gift.y - shop.y);
+    };
     open(folderOf(sizes));
     save(folderOf(sizes, { nodes }));
-    const seen = save(folderOf({ ...sizes, ops: [5, 5, 3] }, { nodes }));
-    const claimed = save(folderOf({ ...sizes, ops: [5, 5, 3] }, { nodes, edges }));
-    expect(movedIn(seen.layout, claimed.layout), "a domain that stayed in no project keeps its place").toEqual([]);
+    save(folderOf({ ...sizes, ops: [5, 5, 3] }, { nodes }));
+    const alone = save(folderOf(grown, { nodes }));
+    const listed = save(folderOf(grown, { nodes, edges }));
+    expect(fromShop(listed), "by its project").toBeLessThan(fromShop(alone) / 2);
+    expect(movedIn(alone.layout, listed.layout, (id) => id !== "gift"), "nothing else moves").toEqual([]);
+    const after = save(folderOf({ ...grown, desk: [2] }, { nodes, edges }));
+    expect(movedIn(listed.layout, after.layout), "a listed domain stays").toEqual([]);
+  });
+
+  it("keeps a domain the folder opened with in no project where it stands when a project lists it", () => {
+    const sizes = { shop: [6, 5, 4], ops: [5, 5, 2] };
+    const nodes: MapConcept[] = [{ id: "gift", label: "gift", kind: "domain" }];
+    const seen = open(folderOf(sizes, { nodes }));
+    const claimed = save(folderOf(sizes, { nodes, edges: [{ source: "shop", target: "gift", relationType: "contains" }] }));
+    expect(movedIn(seen.layout, claimed.layout)).toEqual([]);
   });
 
   it("puts a project, a domain and a capability back where they stood when a removal is undone", () => {
