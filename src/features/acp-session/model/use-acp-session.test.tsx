@@ -36,6 +36,7 @@ const bridge = vi.hoisted(() => ({
   holdPrompt: false,
   pendingPrompt: null as number | null,
   failLoad: false,
+  told: [] as Array<Record<string, unknown>>,
   /** The conversations `session/list` answers with. */
   listed: [] as Array<{ sessionId: string; cwd: string; updatedAt: string }>,
   /** What `session/new` and `session/prompt` fail with; null answers them. */
@@ -118,6 +119,11 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
         bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: refusal } })),
       );
       return;
+    }
+    if (message.method === 'session/load') {
+      for (const update of bridge.told) {
+        queueMicrotask(() => bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update } })));
+      }
     }
     const result =
       message.method === 'session/list' && bridge.listed.length > 0 ? { sessions: bridge.listed } :
@@ -229,6 +235,7 @@ afterEach(() => {
   bridge.holdPrompt = false;
   bridge.pendingPrompt = null;
   bridge.failLoad = false;
+  bridge.told = [];
   bridge.listed = [];
   bridge.failNew = null;
   bridge.failPrompt = null;
@@ -2802,5 +2809,39 @@ describe('past conversations the agent could not list', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(result.current.sessionsUnreadable).toBe(false);
+  });
+});
+
+describe('an answer the person stopped, seen again', () => {
+  const chunk = (kind: 'user' | 'agent', text: string) => ({ sessionUpdate: `${kind}_message_chunk`, content: { type: 'text', text } });
+
+  it('still says that it was stopped once its conversation is opened again', async () => {
+    bridge.listed = [{ sessionId: 's-1', cwd: '/vault', updatedAt: '2026-12-24T00:00:00Z' }];
+    const open = async (at: number) => {
+      const view = renderHook(() => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', resumeLatest: true }));
+      let going!: Promise<unknown>;
+      act(() => { going = view.result.current.start(); });
+      await waitFor(() => expect(bridge.starts).toBe(at));
+      await act(async () => { bridge.release?.(); await going; });
+      return view;
+    };
+    const first = await open(1);
+    bridge.holdPrompt = true;
+    let sent!: Promise<unknown>;
+    act(() => { sent = first.result.current.send('Explain the refund flow'); });
+    await waitFor(() => expect(bridge.pendingPrompt).not.toBeNull());
+    await act(async () => {
+      bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's-1', update: chunk('agent', 'A refund st') } }));
+      first.result.current.stopTurn();
+      bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', id: bridge.pendingPrompt, result: { stopReason: 'cancelled' } }));
+      await sent;
+    });
+    await act(async () => { await first.result.current.stop(); });
+    first.unmount();
+
+    bridge.told = [chunk('user', 'Explain the refund flow'), chunk('agent', 'A refund st')];
+    const again = await open(2);
+    expect(again.result.current.events.map((event) => 'text' in event && event.text)).toEqual(['Explain the refund flow', 'A refund st', 'turn-stopped']);
+    await act(async () => { await again.result.current.stop(); });
   });
 });
