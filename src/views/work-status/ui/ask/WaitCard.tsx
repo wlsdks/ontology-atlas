@@ -6,7 +6,7 @@ import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board'
 import { Button } from '@/shared/ui';
 
 import type { MonitorActions } from '../../model/monitor-view';
-import { askTarget, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
+import { askTarget, isQuestionKnown, useAnswerSaid, useAskQuestion, useAskWhere, type AtlasAsk, type OutsideAsk } from './ask-words';
 import { FolderPath, homeShort } from './FolderPath';
 import { useAnswerGuard } from './use-answer-guard';
 import { useHidesPart } from './use-hides-part';
@@ -127,9 +127,11 @@ export interface WaitCardProps {
 /** A request in full: its question, the command as written, what a yes does, and the two answers. */
 export function WaitCard({ ask, actions, seeCommits, narrow = false, onAnswerThere }: WaitCardProps) {
   const question = useAskQuestion()(ask);
+  // Where the question is not known, its words would only repeat what the button does.
+  const isKnown = !onAnswerThere || ask.kind === 'atlas' || isQuestionKnown(ask);
   return (
-    <div className={cn('pb-4.5 pl-3 pt-2.5', narrow ? 'pr-1.5' : 'pr-3')}>
-      <p data-testid="running-ask-question" className={cn('font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', narrow ? 'line-clamp-4 text-body-lg leading-body-lg' : 'line-clamp-2 text-title leading-title tracking-title')} title={question}>{question}</p>
+    <div className={cn('pb-4.5 pl-3', isKnown && 'pt-2.5', narrow ? 'pr-1.5' : 'pr-3')}>
+      {isKnown ? <p data-testid="running-ask-question" className={cn('font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]', narrow ? 'line-clamp-4 text-body-lg leading-body-lg' : 'line-clamp-2 text-title leading-title tracking-title')} title={question}>{question}</p> : null}
       {ask.kind === 'atlas' ? (
         <AtlasAnswer ask={ask} question={question} actions={actions} seeCommits={seeCommits} />
       ) : onAnswerThere ? (

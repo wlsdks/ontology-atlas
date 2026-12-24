@@ -1,21 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { folderName } from '@/shared/lib/work-status/work-tracks';
+import { PageHeaderBar } from '@/shared/ui';
+
 import type { Monitor } from '../../model/monitor-view';
 import { agentTerminalOf, NEW_TASK, shownTerminalOf } from '../../model/work/work-desk';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { ElsewhereStage } from './ElsewhereStage';
+import type { TaskSpell } from './TaskState';
 import { TaskStage } from './TaskStage';
 import { WorkList } from './WorkList';
-import { waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
+import { agentDoingOf, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */
 const branchWords = (branch: string) => (branch.split('/').at(-1) ?? branch).replaceAll('-', ' ');
 
 /** Work: the tasks started here at the left, and the chosen one's terminals. */
-export default function WorkScreen({ monitor, notice }: { monitor: Monitor; notice: ReactNode }) {
+export default function WorkScreen({ monitor, notice, chooseRepository }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode }) {
   const t = useTranslations('workStatus.startWork');
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -30,6 +35,17 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   useEffect(() => {
     for (const row of work.rows) if (row.kind === 'task' && row.session) desk.keepHue(row.key, row.session.hue);
   });
+  const doing = new Map(work.rows.flatMap((row) => (row.kind === 'task' ? [[row.key, agentDoingOf(row, state.begun, monitor)] as const] : [])));
+  // Only a look of Monitor's tells it anything new: `nowMs` is its clock.
+  const looked = useLatestRef(doing);
+  useEffect(() => {
+    if (!reading) desk.sawAgents(looked.current);
+  }, [desk, looked, reading, nowMs]);
+  const spellOf = ({ key }: WorkRow): TaskSpell => {
+    const does = doing.get(key) ?? 'rests';
+    return { doing: does, sinceMs: (does === 'starts' ? state.startingSinceMs : state.workingSinceMs)[key] ?? null };
+  };
+  const repositoryOf = (row: WorkRow) => (row.kind === 'task' && row.task.repository !== monitor.root ? folderName(row.task.repository) : null);
   const nameOf = (row: WorkRow) => (row.kind === 'session' ? row.session.name : row.task.title || row.session?.name || branchWords(row.task.branch));
 
   // What opens first is settled once, when both the tasks and who waits are known; from then on only a press opens.
@@ -60,7 +76,8 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
   // What ended in the terminal the person is looking at is seen. Asked again on Monitor's clock, for the window that comes back to the front.
-  const inView = shown?.kind === 'task' && shownTerminalOf(shown.task, state.shown)?.id === agentTerminalOf(shown.task)?.id ? shown.session : null;
+  const isAgentInFront = shown?.kind === 'task' && shownTerminalOf(shown.task, state.shown)?.id === agentTerminalOf(shown.task)?.id;
+  const inView = isAgentInFront ? shown.session : null;
   const unseenKey = inView?.agent.state === 'finished' ? inView.agent.seenKey : null;
   const { onSeen } = monitor.actions;
   useEffect(() => {
@@ -82,15 +99,19 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   };
 
   return (
-    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
-      <h1 className="sr-only">{t('screen')}</h1>
+    <main id="main" data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)]">
+      <PageHeaderBar frame="panes" title={t('screen')} meta={chooseRepository} />
+      <div className="flex min-h-0 flex-1">
       <WorkList
         ref={list}
         monitor={monitor}
         list={work}
         chosen={chosen}
         isNewShown={isPlaced && chosen === null}
+        inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
         endedAtMs={state.endedAtMs}
+        spellOf={spellOf}
+        repositoryOf={repositoryOf}
         nameOf={nameOf}
         hueOf={hueOf}
         notice={notice}
@@ -116,6 +137,7 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
       ) : null}
+      </div>
       <MonitorSpeech monitor={monitor} />
     </main>
   );

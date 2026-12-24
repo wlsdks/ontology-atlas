@@ -27,6 +27,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
       hosted: null,
       pid,
       startedAtMs,
+      isListed: true,
       name,
       branch,
       worktreeId,

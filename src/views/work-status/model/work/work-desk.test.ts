@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { createWorkDesk, NEW_TASK, shownTerminalOf } from './work-desk';
+import { createWorkDesk, NEW_TASK, shownTerminalOf, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -95,5 +95,21 @@ describe('the desk', () => {
     clock.nowMs = 9000;
     await desk.refresh();
     expect(desk.read().endedAtMs).toEqual({ [startedTask.id]: 7000 });
+  });
+
+  it('counts work from the look that first saw it, through a pause in looking, and never guesses a start', async () => {
+    const { desk, clock } = deskOver([startedTask]);
+    const look = (atMs: number, does: AgentDoing) => {
+      clock.nowMs = atMs;
+      desk.sawAgents(new Map([[startedTask.id, does]]));
+      return desk.read().workingSinceMs[startedTask.id];
+    };
+    await desk.refresh();
+    expect(look(0, 'starts')).toBeUndefined();
+    expect(desk.read().startingSinceMs[startedTask.id]).toBe(0);
+    expect(look(5000, 'works')).toBe(5000);
+    expect(look(600_000, 'works')).toBe(5000);
+    expect(look(605_000, 'rests')).toBeUndefined();
+    expect(look(900_000, 'works')).toBeUndefined();
   });
 });

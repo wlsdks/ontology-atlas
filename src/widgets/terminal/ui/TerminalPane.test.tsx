@@ -18,7 +18,9 @@ import { openTerminal, type OpenTerminal } from '../model/open-terminal';
 import { TerminalPane } from './TerminalPane';
 import type { TerminalLook } from '../screen/look';
 import { LIGHT } from '../screen/light-theme.fixture';
-import { OTHER_THEMES } from '../screen/themes';
+
+/** A dark theme that is not the page's own. */
+const DARK: TerminalLook['theme'] = { name: 'test dark', colours: { ...LIGHT.colours, ground: '#24272b', foreground: '#dee2e7' } };
 
 const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
@@ -90,7 +92,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at,
 const rowText = (row: number) => terminal.library.buffer.active.getLine(row)?.translateToString(true) ?? '';
 
 describe('a change of look while a program runs', () => {
-  const before: TerminalLook = { theme: OTHER_THEMES[0], fontFamily: 'Menlo', fontSize: 13 };
+  const before: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13 };
   const rowHeight = () => parseFloat((document.querySelector('.xterm-rows > div') as HTMLElement).style.height);
 
   it.each<[string, Partial<TerminalLook>, 'same grid' | 'new grid']>([
@@ -357,7 +359,7 @@ describe('the clipboard', () => {
 
 describe('what a program asks', () => {
   it("answers with the theme's ground, by which Claude Code picks its light or dark look", async () => {
-    const { rerender } = render(pane({ look: { theme: OTHER_THEMES[0], fontFamily: 'Menlo', fontSize: 13 } }));
+    const { rerender } = render(pane({ look: { theme: DARK, fontFamily: 'Menlo', fontSize: 13 } }));
     await field();
     await said('\x1b]11;?\x1b\\');
     await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\');

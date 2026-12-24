@@ -192,7 +192,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
         {heldSinceMs === null ? null : <BoardAge sinceMs={heldSinceMs} nowMs={monitor.nowMs} />}
       </div>
     ) : null;
-    return <Suspense fallback={<main id="main" className="h-full bg-[color:var(--color-elevated)]" />}><WorkScreen monitor={monitor} notice={notice} /></Suspense>;
+    return <Suspense fallback={<main id="main" className="h-full bg-[color:var(--color-elevated)]" />}><WorkScreen monitor={monitor} notice={notice} chooseRepository={read.root === read.codeFolder ? null : chooseButton} /></Suspense>;
   }
   return (
     <main

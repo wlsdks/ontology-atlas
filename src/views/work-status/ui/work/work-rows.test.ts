@@ -7,7 +7,7 @@ import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
 import { FIXTURE_NOW_MS, sessionOf } from '../../model/monitor.fixture';
-import { inHeldOrder, workRowsOf } from './work-rows';
+import { agentDoingOf, inHeldOrder, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });
 const asks = (agoMs: number | null): Partial<RunningAgent> => ({
@@ -52,4 +52,24 @@ describe('workRowsOf', () => {
 it('keeps each row where it was under the hand, and a new one last', () => {
   const { rows } = workRowsOf([task('a', 1, 10), task('b', 2, 30), task('c', 3, 20)], read([]));
   expect(inHeldOrder(rows, ['a', 'c']).map(({ key }) => key)).toEqual(['a', 'c', 'b']);
+});
+
+describe('agentDoingOf', () => {
+  const row = (session: Partial<RunningAgent> | null, over: Partial<StartedTask> = {}) =>
+    ({ kind: 'task', key: 'a', task: { ...startedTask, ...over }, session: session && { ...sessionOf(1, session), group: 'working' } }) as Extract<WorkRow, { kind: 'task' }>;
+  const here = { root: startedTask.repository, worktrees: [], sessionList: 'read' as const };
+  const nothing = new Set<string>();
+
+  it('calls an agent working only once the list of Claude Code names its session', () => {
+    expect(agentDoingOf(row({ isListed: false, state: 'working' }), nothing, here)).toBe('starts');
+    expect(agentDoingOf(row({ isListed: true, state: 'working' }), nothing, here)).toBe('works');
+    expect(agentDoingOf(row({ isListed: true, state: 'finished' }), nothing, here)).toBe('rests');
+  });
+
+  it('claims no start where the list cannot tell: it is off, reads another repository, or named the session before', () => {
+    const unlisted = row({ isListed: false, state: 'working' });
+    expect(agentDoingOf(unlisted, nothing, { ...here, sessionList: 'off' })).toBe('runs');
+    expect(agentDoingOf(unlisted, nothing, { ...here, root: '/code/other' })).toBe('runs');
+    expect(agentDoingOf(unlisted, new Set(['t1']), here)).toBe('runs');
+  });
 });

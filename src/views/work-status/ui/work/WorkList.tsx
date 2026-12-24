@@ -15,6 +15,7 @@ import { useRowGlide } from '../sessions/use-row-glide';
 import { ComputerLine } from './ComputerLine';
 import { useHandHold } from './use-hand-hold';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
+import type { TaskSpell } from './TaskState';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
 
@@ -24,7 +25,11 @@ export interface WorkListProps {
   /** The row whose content is shown beside the list; `null` while the box is. */
   chosen: string | null;
   isNewShown: boolean;
+  /** The task whose agent's terminal is in front. */
+  inFront: string | null;
   endedAtMs: DeskState['endedAtMs'];
+  spellOf: (row: WorkRow) => TaskSpell;
+  repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
   hueOf: (row: WorkRow) => ListRow['hue'];
   /** What the screen says of its own reads, at the list's foot. */
@@ -37,12 +42,14 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, endedAtMs, nameOf, hueOf, notice, onNew, onChoose, onAnswerThere, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, inFront, endedAtMs, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onAnswerThere, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
   const held = useHandHold(pane, monitor.actions.hold);
   const [keys] = useFrozen(list.rows.map((row) => row.key), held);
+  // A card closes only once the hand is out of the list, or what lies under it would move up to the pointer.
+  const [frontKey] = useFrozen(inFront, held);
   const rows = inHeldOrder(list.rows, keys);
   const firstWait = rows.find((row) => waitsForPerson(row.session))?.key ?? null;
   useRowGlide(pane, rows.map((row) => `${row.key}:${waitsForPerson(row.session)}`).join());
@@ -76,7 +83,10 @@ export function WorkList({ monitor, list, chosen, isNewShown, endedAtMs, nameOf,
               hue={hueOf(row)}
               chosen={row.key === chosen}
               first={row.key === firstWait}
+              isInFront={row.key === frontKey}
+              repository={repositoryOf(row)}
               endedAtMs={endedAtMs[row.key] ?? null}
+              spell={spellOf(row)}
               activity={activity.get(row.session?.agent.worktreeId ?? '') ?? null}
               nowMs={nowMs}
               actions={actions}

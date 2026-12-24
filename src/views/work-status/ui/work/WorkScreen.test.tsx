@@ -36,7 +36,7 @@ it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen
   const onSeen = vi.fn();
   render(
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} />
+      <WorkScreen monitor={{ ...monitor, actions: { ...monitor.actions, onSeen } }} notice={null} chooseRepository={null} />
     </IntlProvider>,
   );
   await screen.findByTestId('work-task');
@@ -47,7 +47,7 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   await workDesk.refresh();
   const at = (task: StartedTask) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen monitor={choosing(task)} notice={null} />
+      <WorkScreen monitor={choosing(task)} notice={null} chooseRepository={null} />
     </IntlProvider>
   );
   const { rerender } = render(at(first));

@@ -26,8 +26,14 @@ export interface DeskState {
   shown: Readonly<Record<string, string>>;
   /** Terminals in which the person pressed Enter, so the first question there was answered. */
   answered: ReadonlySet<string>;
+  /** Agent terminals whose session Claude Code's own list has named. */
+  begun: ReadonlySet<string>;
   /** When this page first saw a task's agent gone, by task. */
   endedAtMs: Readonly<Record<string, number>>;
+  /** Since when a task's agent is seen starting, by task. */
+  startingSinceMs: Readonly<Record<string, number>>;
+  /** Since when a task's agent works, by task; none when nobody saw it begin. */
+  workingSinceMs: Readonly<Record<string, number>>;
   /** Why the last press on a task did nothing. */
   refusal: { task: string; why: StartedWorkRefusal } | null;
 }
@@ -35,6 +41,17 @@ export interface DeskState {
 /** `open` when the box for a new task is shown. */
 export const NEW_TASK = 'new';
 
+/**
+ * `starts` until Claude Code's own list names its session: it loads, or asks whether to trust the folder.
+ * `runs` where that list does not say, so nothing is known but that its program is there.
+ */
+export type AgentDoing = 'starts' | 'runs' | 'works' | 'rests';
+
+const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>) =>
+  Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([key, value]) => other[key] === value);
+
+/** Monitor reads every five seconds; after longer than this nobody saw when an agent began to work. */
+const UNSEEN_STOP_MS = 15_000;
 const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
 
 export const runsAgent = (terminal: TaskTerminal): boolean =>
@@ -58,11 +75,13 @@ export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, now }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, shown: {}, answered: new Set(), endedAtMs: {}, refusal: null };
+  let state: DeskState = { tasks: null, open: null, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, refusal: null };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   const hues = new Map<string, SessionHue>();
   const numbers = new Map<string, number>();
+  let seen: ReadonlyMap<string, AgentDoing> = new Map();
+  let lookedAtMs = -Infinity;
   let asked = 0;
 
   function set(next: Partial<DeskState>) {
@@ -151,6 +170,31 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
     continueTask: (task: string) => openAnother(task, link.continueTask),
     async closeTerminal(id: string) {
       await end(id).finally(refresh);
+    },
+    /**
+     * What each task's agent does at one look of Monitor. Work goes on through a pause in looking: only the
+     * person starts it again after a stop, and they do so here.
+     */
+    sawAgents(doing: ReadonlyMap<string, AgentDoing>) {
+      const atMs = now();
+      const isContinued = atMs - lookedAtMs <= UNSEEN_STOP_MS;
+      const wasDoing = seen;
+      lookedAtMs = atMs;
+      seen = doing;
+      const startingSinceMs: Record<string, number> = {};
+      const workingSinceMs: Record<string, number> = {};
+      const begun = new Set(state.begun);
+      for (const [id, does] of doing) {
+        const task = state.tasks?.find((listed) => listed.id === id);
+        const terminal = task && agentTerminalOf(task);
+        if (terminal && (does === 'works' || does === 'rests')) begun.add(terminal.id);
+        if (does === 'starts') startingSinceMs[id] = state.startingSinceMs[id] ?? atMs;
+        const before = state.workingSinceMs[id];
+        if ((does === 'works' || does === 'runs') && before !== undefined) workingSinceMs[id] = before;
+        else if (does === 'works' && isContinued && wasDoing.has(id) && wasDoing.get(id) !== 'works') workingSinceMs[id] = atMs;
+      }
+      if (isSame(startingSinceMs, state.startingSinceMs) && isSame(workingSinceMs, state.workingSinceMs) && begun.size === state.begun.size) return;
+      set({ startingSinceMs, workingSinceMs, begun });
     },
     enterPressed(id: string) {
       if (!state.answered.has(id)) set({ answered: new Set(state.answered).add(id) });

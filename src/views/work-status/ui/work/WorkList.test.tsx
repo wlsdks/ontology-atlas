@@ -19,7 +19,7 @@ const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: star
 function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
   const monitor = monitorOf();
   const claimFocus = vi.fn(() => true);
-  const list = (shown: WorkRow[]) => (
+  const list = (shown: WorkRow[], inFront: string | null = null) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={null}
@@ -27,7 +27,10 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
         list={{ rows: shown, elsewhere: [] }}
         chosen={null}
         isNewShown={false}
+        inFront={inFront}
         endedAtMs={{}}
+        spellOf={() => ({ doing: 'rests', sinceMs: null })}
+        repositoryOf={() => null}
         nameOf={(row) => row.key}
         hueOf={() => null}
         notice={null}
@@ -39,7 +42,7 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
     </IntlProvider>
   );
   const { rerender } = render(list(rows));
-  return { show: (next: WorkRow[]) => rerender(list(next)), onAnswerThere };
+  return { show: (next: WorkRow[], inFront: string | null = null) => rerender(list(next, inFront)), onAnswerThere };
 }
 
 afterEach(cleanup);
@@ -58,4 +61,30 @@ it('leads to the terminal Atlas holds, and only names one it does not', () => {
   show([taskRow(waiting(1, { ...outside, terminal: 'ghostty' } as RunningAsk))]);
   expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
   expect(screen.getByTestId('running-ask-where')).toHaveTextContent('Ghostty');
+});
+
+it('asks nothing twice beside the terminal it is asked in, and asks in full again once that is left', () => {
+  const row = taskRow(waiting(1, outside));
+  const { show } = drawList([row]);
+  show([row], startedTask.id);
+  expect(screen.queryByText('Go on?')).toBeNull();
+  expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
+  show([row]);
+  expect(screen.getByText('Go on?')).toBeVisible();
+});
+
+it('folds no card under a hand that is in the list', () => {
+  const row = taskRow(waiting(1, outside));
+  const { show } = drawList([row]);
+  fireEvent.pointerDown(screen.getByTestId('running-ask-answer-there'));
+  show([row], startedTask.id);
+  expect(screen.getByTestId('running-ask-answer-there')).toBeVisible();
+  fireEvent.pointerLeave(screen.getByTestId('work-rows'));
+  expect(screen.queryByTestId('running-ask-answer-there')).toBeNull();
+});
+
+it('says only where to answer when the question is not known', () => {
+  drawList([taskRow(waiting(1, { ...outside, question: null, waitsFor: 'answer' } as RunningAsk))]);
+  expect(screen.queryByTestId('running-ask-question')).toBeNull();
+  expect(screen.getByTestId('running-ask-answer-there')).toBeVisible();
 });

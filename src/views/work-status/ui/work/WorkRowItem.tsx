@@ -5,12 +5,12 @@ import { cn } from '@/shared/lib/cn';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorActions, SessionHue } from '../../model/monitor-view';
-import { useAskQuestion } from '../ask/ask-words';
+import { isQuestionKnown, useAskQuestion } from '../ask/ask-words';
 import { WaitCard } from '../ask/WaitCard';
 import { SessionTile } from '../SessionTile';
 import { WaitWord } from '../sessions/StateWord';
 import { TaskMark } from './TaskMark';
-import { TaskState } from './TaskState';
+import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS } from './work-classes';
 import { waitsForPerson, type WorkRow } from './work-rows';
 
@@ -24,7 +24,12 @@ export interface WorkRowItemProps {
   chosen: boolean;
   /** Who waits longest is asked about in full. */
   first: boolean;
+  /** The terminal it asks in is in front already, so its question is not said twice. */
+  isInFront: boolean;
+  /** Another repository than the one this screen reads. */
+  repository: string | null;
   endedAtMs: number | null;
+  spell: TaskSpell;
   activity: WorktreeActivity | null;
   nowMs: number;
   actions: MonitorActions;
@@ -34,11 +39,11 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: who it is, what it does, and what it asks. */
-export function WorkRowItem({ row, name, hue, chosen, first, endedAtMs, activity, nowMs, actions, onChoose, onAnswerThere }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, hue, chosen, first, isInFront, repository, endedAtMs, spell, activity, nowMs, actions, onChoose, onAnswerThere }: WorkRowItemProps) {
   const question = useAskQuestion();
   const { session } = row;
   const waits = waitsForPerson(session);
-  const isAskedInFull = waits && (first || chosen);
+  const isAskedInFull = waits && !isInFront && (first || chosen);
   return (
     <li
       data-testid="work-row"
@@ -50,8 +55,8 @@ export function WorkRowItem({ row, name, hue, chosen, first, endedAtMs, activity
       className={cn(
         'mb-1.5 ml-2',
         // The chosen row runs into what it opened.
-        chosen ? 'rounded-l-panel' : 'mr-2 rounded-panel',
-        waits ? isAskedInFull && [AMBER_EDGE, chosen && 'border-r-0'] : chosen ? 'bg-[color:var(--color-elevated)]' : 'transition-colors hover:bg-[color:var(--color-overlay-2)]',
+        chosen ? 'rounded-l-panel pr-2' : 'mr-2 rounded-panel',
+        waits ? isAskedInFull && [AMBER_EDGE, chosen && 'border-r-transparent'] : chosen ? 'bg-[color:var(--color-elevated)]' : 'transition-colors hover:bg-[color:var(--color-overlay-2)]',
       )}
     >
       <button
@@ -65,8 +70,9 @@ export function WorkRowItem({ row, name, hue, chosen, first, endedAtMs, activity
         {row.kind === 'task' ? <TaskMark hue={hue} /> : <span className="flex w-5 flex-none justify-center"><SessionTile number={row.session.number} hue={hue} /></span>}
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', chosen || waits ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-          {row.kind === 'task' ? <TaskState task={row.task} session={session} endedAtMs={endedAtMs} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
-          {waits && !isAskedInFull ? <span className="mt-0.5 block truncate text-body leading-body text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span> : null}
+          {row.kind === 'task' ? <TaskState task={row.task} session={session} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /> : <WaitWord sinceMs={row.session.agent.ask?.sinceMs ?? null} nowMs={nowMs} />}
+          {repository ? <span className="mt-0.5 block truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{repository}</span> : null}
+          {waits && !isAskedInFull && !isInFront && isQuestionKnown(session.agent.ask!) ? <span className="mt-0.5 block truncate text-body leading-body text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span> : null}
         </span>
       </button>
       {isAskedInFull ? (

@@ -1,5 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import { agentTerminalOf, runsAgent, type AgentDoing } from '../../model/work/work-desk';
 import type { Monitor } from '../../model/monitor-view';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 
@@ -16,6 +17,19 @@ export interface WorkRows {
 }
 
 export const waitsForPerson = (session: ListRow | null): session is ListRow => session !== null && session.group === 'needsYou' && session.agent.ask !== null;
+
+/**
+ * What a task's agent does. Before Claude Code's own list names its session, it loads or asks whether to trust
+ * the folder; where that list is not read, or the session left it again, only its program is known to run.
+ */
+export function agentDoingOf({ task, session }: Extract<WorkRow, { kind: 'task' }>, begun: ReadonlySet<string>, { root, worktrees, sessionList }: Pick<Monitor, 'root' | 'worktrees' | 'sessionList'>): AgentDoing {
+  if (!task.terminals.some(runsAgent)) return 'rests';
+  if (session?.agent.isListed) return session.agent.state === 'working' ? 'works' : 'rests';
+  const isListRead = sessionList === 'read' || sessionList === 'noSession';
+  // Monitor reads one repository, so of another one's task it says nothing.
+  const isReadHere = task.repository === root || worktrees.some(({ path }) => trimSlash(path) === trimSlash(task.folder));
+  return isListRead && isReadHere && !begun.has(agentTerminalOf(task)!.id) ? 'starts' : 'runs';
+}
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '');
 /** A wait nobody saw begin stands after those with a time: a guess would put a new one before an older. */

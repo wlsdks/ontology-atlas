@@ -9,7 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import type { SessionHue } from '../../model/monitor-view';
-import { hasEnded, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { StageStrip } from './StageStrip';
 import { TaskMark } from './TaskMark';
 import { useSecondsSince } from './use-seconds-since';
@@ -38,7 +38,10 @@ export interface TaskStageProps {
 /** One task: its name, its terminals as tabs, and the one that is shown. */
 export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
-  const names = useTabNames(task.terminals, desk.numberOf);
+  const agent = agentTerminalOf(task);
+  // Claude Code stands first and stays there, or a row of plain terminals would push it out of sight.
+  const terminals = agent ? [agent, ...task.terminals.filter((terminal) => terminal !== agent)] : task.terminals;
+  const names = useTabNames(terminals, desk.numberOf);
   const shown = shownTerminalOf(task, state.shown);
   const idPrefix = `work-${task.id}`;
   const pressed = useRef<string | null>(null);
@@ -68,10 +71,11 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
                 pressed.current = id;
                 desk.showTerminal(task.id, id);
               }}
-              items={task.terminals.map(({ id, kind }, index) => ({
+              items={terminals.map(({ id, kind }, index) => ({
                 key: id,
                 label: names[index]!,
                 testId: 'work-tab',
+                pinned: id === agent?.id,
                 ...(kind === 'shell' ? { close: { label: t('closeTerminal'), onClose: () => void desk.closeTerminal(id) } } : null),
               }))}
             />
@@ -83,7 +87,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
           </IconButton>
         ) : null}
       </header>
-      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[task.terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} onLeave={onLeave} />
+      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} onLeave={onLeave} />
     </section>
   );
 }

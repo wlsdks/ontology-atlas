@@ -535,6 +535,9 @@
         "pine": "Pine",
         "plum": "Plum"
       }
-    }
+    },
+    "starting": "Starting",
+    "lookThere": "Look at its terminal",
+    "runs": "Running"
   }
 }
