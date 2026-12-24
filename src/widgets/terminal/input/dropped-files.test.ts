@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Drag = { payload: { type: string; paths?: string[]; position?: { x: number; y: number } } };
-const drag = vi.hoisted(() => ({ say: (_event: unknown) => {} }));
+const heard = vi.hoisted(() => new Map<string, (event: { payload: object }) => void>());
 vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true }));
-vi.mock('@tauri-apps/api/webview', () => ({
-  getCurrentWebview: () => ({
-    onDragDropEvent: async (listener: (event: unknown) => void) => {
-      drag.say = listener;
-      return () => {};
-    },
-  }),
+vi.mock('@tauri-apps/api/event', async (original) => ({
+  ...(await original<object>()),
+  listen: async (name: string, listener: (event: { payload: object }) => void) => {
+    heard.set(name, listener);
+    return () => {};
+  },
 }));
 
 import { droppedPathsText, watchDroppedFiles } from './dropped-files';
@@ -23,6 +21,8 @@ describe('droppedPathsText', () => {
   });
 });
 
+const say = (name: string, payload: object) => heard.get(`tauri://drag-${name}`)!({ payload });
+
 describe('watchDroppedFiles', () => {
   const host = { getBoundingClientRect: () => ({ left: 400, right: 1000, top: 50, bottom: 700 }) } as HTMLElement;
   const over = vi.fn();
@@ -35,15 +35,15 @@ describe('watchDroppedFiles', () => {
   });
 
   it('takes files dropped on the terminal, by the points macOS reports', () => {
-    drag.say({ payload: { type: 'over', position: { x: 900, y: 600 } } } satisfies Drag);
+    say('over', { position: { x: 900, y: 600 } });
     expect(over).toHaveBeenLastCalledWith(true);
-    drag.say({ payload: { type: 'drop', paths: ['/tmp/a b'], position: { x: 900, y: 600 } } } satisfies Drag);
+    say('drop', { paths: ['/tmp/a b'], position: { x: 900, y: 600 } });
     expect(over).toHaveBeenLastCalledWith(false);
     expect(drop).toHaveBeenCalledWith(`'/tmp/a b' `);
   });
 
   it('leaves files dropped beside the terminal alone', () => {
-    drag.say({ payload: { type: 'drop', paths: ['/tmp/a'], position: { x: 200, y: 600 } } } satisfies Drag);
+    say('drop', { paths: ['/tmp/a'], position: { x: 200, y: 600 } });
     expect(drop).not.toHaveBeenCalled();
   });
 });

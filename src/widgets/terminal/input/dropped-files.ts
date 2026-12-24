@@ -1,5 +1,5 @@
-import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { isTauri } from '@tauri-apps/api/core';
+import { listen, TauriEvent } from '@tauri-apps/api/event';
 
 /** A path as one word of the shell's line, whatever is in it. */
 function shellWord(path: string): string {
@@ -21,11 +21,18 @@ export function watchDroppedFiles(host: HTMLElement, { over, drop }: DroppedFile
     const box = host.getBoundingClientRect();
     return x >= box.left && x < box.right && y >= box.top && y < box.bottom;
   }
-  const listening = getCurrentWebview().onDragDropEvent(({ payload }) => {
-    if (payload.type === 'leave') return over(false);
-    const inside = isInside(payload.position);
-    over(inside && payload.type !== 'drop');
-    if (inside && payload.type === 'drop' && payload.paths.length > 0) drop(droppedPathsText(payload.paths));
-  });
-  return () => void listening.then((stop) => stop());
+  // The events themselves, because the web view's own helper would need a wider permission for the window.
+  type Place = { position: { x: number; y: number } };
+  const listening = [
+    listen<Place>(TauriEvent.DRAG_ENTER, ({ payload }) => over(isInside(payload.position))),
+    listen<Place>(TauriEvent.DRAG_OVER, ({ payload }) => over(isInside(payload.position))),
+    listen(TauriEvent.DRAG_LEAVE, () => over(false)),
+    listen<Place & { paths: string[] }>(TauriEvent.DRAG_DROP, ({ payload }) => {
+      over(false);
+      if (isInside(payload.position) && payload.paths.length > 0) drop(droppedPathsText(payload.paths));
+    }),
+  ];
+  return () => {
+    for (const one of listening) void one.then((stop) => stop());
+  };
 }
