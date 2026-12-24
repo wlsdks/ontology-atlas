@@ -6,13 +6,15 @@
     "waiting": "{parts} waiting",
     "waitingToo": "{parts} also waiting",
     "part": {
+      "cutOff": "{count, plural, one {# change to check} other {# changes to check}}",
       "questions": "{count, plural, one {# question} other {# questions}}",
       "harness": "{count, plural, one {# memory proposal} other {# memory proposals}}",
       "kept": "{count, number} to decide"
     },
     "join": {
       "two": "{a} and {b}",
-      "three": "{a}, {b} and {c}"
+      "three": "{a}, {b} and {c}",
+      "four": "{a}, {b}, {c} and {d}"
     },
     "oldest": "the oldest from {age} ago",
     "none": "Nothing waiting",
@@ -20,6 +22,7 @@
   },
   "watch": "{running, plural, one {# Claude Code session working} other {# Claude Code sessions working}} · none stopped",
   "groupStopped": "Agents stopped for you",
+  "groupCutOff": "Changes to check",
   "groupQuestions": "Questions to answer",
   "groupAnswered": "Answered",
   "groupCheck": "Questions to check",
@@ -56,6 +59,35 @@
     "does": "Write what you decided in the document, then press Mark as decided. {open, select, yes {Questions still written in it stay in this list.} other {It leaves this list.}}",
     "nothing": "The document does not say what to decide",
     "unread": "Atlas could not read the document. Open it to see why."
+  },
+  "cutOff": {
+    "title": "Atlas closed before it recorded how a change ended",
+    "look": "Look at what it was about, and do it again if it is not done. Atlas repeats nothing by itself.",
+    "newer": {
+      "title": "A newer Atlas closed before it recorded how a change ended",
+      "look": "Open the newer Atlas to look at it. This version may not know all that was recorded."
+    },
+    "act": {
+      "work_status_cleanup": {
+        "title": "Atlas closed before it recorded how removing {on} ended",
+        "look": "Clean up again there: the question shows what is still to remove."
+      },
+      "fix_worktree_delete": {
+        "title": "Atlas closed before it recorded how deleting the fix {on} ended",
+        "look": "Discard the fix there again: the question shows what is left."
+      },
+      "server_stop": {
+        "title": "Atlas closed before it recorded how stopping the server on {on} ended",
+        "look": "It may have stopped or still run. Resources in Monitor lists it if it still uses the port."
+      }
+    },
+    "about": "About",
+    "when": "When",
+    "recordedAs": "Recorded as",
+    "dismiss": "Dismiss",
+    "dismissDoes": "It leaves this list. Nothing else changes.",
+    "notDismissed": "Atlas could not write this down, so the row stays.",
+    "notRead": "Atlas could not read its own record of changes, so one without an ending may be missing here."
   },
   "questionLine": "Line {line}",
   "answer": {

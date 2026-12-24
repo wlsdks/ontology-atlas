@@ -25,6 +25,8 @@ const FORMAT: u64 = 1;
 /// A start that finds more cuts the log to its newest `KEPT_BYTES`.
 const CUT_PAST_BYTES: usize = 1024 * 1024;
 const KEPT_BYTES: usize = 768 * 1024;
+/// How a line ended that a person dismissed: nothing else is known of the change.
+const SEEN: &str = "seen";
 const NAME_CHARACTERS: usize = 120;
 
 /// What the log says of a target. An act puts no text of a person or an agent in it: nothing here can
@@ -79,8 +81,8 @@ pub(crate) struct Change {
 struct Line<'a> {
     v: u64,
     at: i64,
-    id: OfferId,
-    n: usize,
+    id: &'a str,
+    n: u64,
     #[serde(flatten)]
     says: Says<'a>,
 }
@@ -102,6 +104,8 @@ pub struct Unended {
     /// Milliseconds since 1970.
     pub at: i64,
     pub will: Value,
+    /// Its line is of a later format: this Atlas may not know all it says.
+    pub is_of_a_newer_atlas: bool,
 }
 
 pub(crate) struct ActLog {
@@ -132,20 +136,35 @@ impl ActLog {
         act: &'static str,
         will: &Record,
     ) -> io::Result<()> {
-        self.add(change, Says::Will { act, will }, Durable::Yes)
+        self.add_to(change, Says::Will { act, will }, Durable::Yes)
     }
 
     /// Not flushed: a power cut that takes it leaves the line without an ending, which is true.
     pub(crate) fn became(&mut self, change: Change, became: &str) -> io::Result<()> {
-        self.add(change, Says::Became { became }, Durable::No)
+        self.add_to(change, Says::Became { became }, Durable::No)
     }
 
-    fn add(&mut self, change: Change, says: Says<'_>, durable: Durable) -> io::Result<()> {
+    /// Ends a line an earlier Atlas left, once a person has seen it. Nothing without such a line.
+    pub(crate) fn seen(&mut self, id: &str, n: u64) -> io::Result<()> {
+        let is_it = |line: &Unended| line.id == id && line.n == n;
+        if self.unended.iter().any(is_it) {
+            self.add(id, n, Says::Became { became: SEEN }, Durable::No)?;
+            self.unended.retain(|line| !is_it(line));
+        }
+        Ok(())
+    }
+
+    fn add_to(&mut self, change: Change, says: Says<'_>, durable: Durable) -> io::Result<()> {
+        let n = u64::try_from(change.n).map_err(io::Error::other)?;
+        self.add(&change.offer.to_string(), n, says, durable)
+    }
+
+    fn add(&mut self, id: &str, n: u64, says: Says<'_>, durable: Durable) -> io::Result<()> {
         let line = serde_json::to_vec(&Line {
             v: FORMAT,
             at: epoch_milliseconds(SystemTime::now()),
-            id: change.offer,
-            n: change.n,
+            id,
+            n,
             says,
         })?;
         self.file.append(&line, durable)

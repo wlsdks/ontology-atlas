@@ -57,6 +57,7 @@ const calm: ForYouSourceReads = {
   sessions: { status: 'ready', rows: [] },
   vault: { status: 'ready', rows: [] },
   harness: { status: 'ready', rows: [] },
+  cutOff: { status: 'ready', rows: [] },
   working: null,
   ledger: null,
   toReview: 0,
@@ -92,11 +93,11 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} answers={answers} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} harnessActions={options.harnessActions} />
       </ToastProvider>
     </IntlProvider>
   );
@@ -1491,5 +1492,55 @@ describe('Answering a question', () => {
       expect(onUndo).toHaveBeenCalledTimes(1);
       cleanup();
     }
+  });
+});
+
+describe('a change without an ending', () => {
+  const removal = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: NOW - 3 * 3_600_000, on: 'feat/x', isOfANewerAtlas: false };
+  const cutOff = (...rows: (typeof removal)[]): ForYouSourceReads => ({ ...calm, cutOff: { status: 'ready', rows } });
+  const words = enMessages.forYou.cutOff;
+
+  it('says which, about what, when and where to look, and claims nothing of how it ended', () => {
+    const [onOpen, onDismiss] = [vi.fn(), vi.fn()];
+    renderView(cutOff(removal), { onOpen, onDismiss });
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 change to check waiting · the oldest from 3 hours ago');
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Atlas closed before it recorded how removing feat/x ended');
+    expect(within(stage()).getByTestId('for-you-fact-when')).toBeInTheDocument();
+    expect(within(stage()).getByText(words.act.work_status_cleanup.look)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+    fireEvent.click(within(stage()).getByTestId('for-you-dismiss'));
+    fireEvent.keyDown(window, { key: 'n', code: 'KeyN' });
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the server by its port and leads to where it is listed', () => {
+    const onOpen = vi.fn();
+    renderView(cutOff({ ...removal, act: 'server_stop', on: ':5173' }), { onOpen });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('Atlas closed before it recorded how stopping the server on :5173 ended');
+    expect(within(stage()).getByText(words.act.server_stop.look)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['an act this Atlas does not know', { ...removal, act: 'retired_act' }, words.title, words.look],
+    ['an act that named nothing', { ...removal, on: null as unknown as string }, words.title, words.look],
+    ['a line of a newer Atlas', { ...removal, isOfANewerAtlas: true }, words.newer.title, words.newer.look],
+  ])('tells %s in general words and leads nowhere', (_what, row, title, look) => {
+    const onDismiss = vi.fn();
+    renderView(cutOff(row), { onDismiss });
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(title);
+    expect(within(stage()).getByText(look)).toBeInTheDocument();
+    expect(within(stage()).getByTestId('for-you-fact-act')).toHaveTextContent(row.act);
+    expect(within(stage()).queryByTestId('for-you-action')).toBeNull();
+    fireEvent.keyDown(window, { key: 'Enter', code: 'Enter' });
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('does not say that nothing waits while its log could not be read', () => {
+    renderView({ ...calm, cutOff: { status: 'failed' } });
+    expect(screen.getByText(words.notRead)).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
   });
 });

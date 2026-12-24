@@ -31,7 +31,7 @@ describe('questions with words typed for them', () => {
 
   const kept = (...statements: string[]): ForYouKeptRow => ({ kind: 'kept', slug: 'q', name: 'Cache', domain: null, note: null, questions: statements.map((statement, line) => ({ line, statement })), document: null });
   const groupsOf = (rows: ReturnType<typeof withGoneQuestions>) => forYouGroups({
-    asks: [], sessions: [], proposals: [], kept: rows.filter((row) => row.kind === 'kept'), questions: rows.filter((row) => row.kind === 'question'),
+    cutOff: [], asks: [], sessions: [], proposals: [], kept: rows.filter((row) => row.kind === 'kept'), questions: rows.filter((row) => row.kind === 'question'),
   });
   const shownOf = (rows: ReturnType<typeof withGoneQuestions>) => groupsOf(rows).questions;
 
@@ -91,7 +91,7 @@ describe('answered questions', () => {
 
   it('takes a question out of the count from the press until its document still asks it', () => {
     const count = (answer: AnswerTurn, left?: boolean) => {
-      const groups = forYouGroups({ asks: [], sessions: [], kept: [], questions: [question('Other?'), { ...sent, left }], proposals: [] });
+      const groups = forYouGroups({ cutOff: [], asks: [], sessions: [], kept: [], questions: [question('Other?'), { ...sent, left }], proposals: [] });
       return forYouHead(groups, 0, (row) => row.kind === 'question' && row.statement === 'Shared?' && questionStandingOf(row, answer) !== 'asked').questions;
     };
     for (const phase of ['connecting', 'writing', 'asking', 'stopping', 'reading'] as const) expect(count(turn({ phase, outcome: null }))).toBe(1);

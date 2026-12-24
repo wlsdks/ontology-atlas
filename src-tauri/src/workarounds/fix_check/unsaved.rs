@@ -1,6 +1,6 @@
 //! What a fix's worktree and its check's hold that no branch, tag or remote branch does.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -32,6 +32,14 @@ impl Uncommitted {
         {
             path.insert_str(0, &format!("{name}/"));
         }
+    }
+
+    /// Without an index Git tells every file as new, and as deleted what was never written.
+    pub(crate) fn leave_out(&mut self, held: &HashSet<String>) {
+        for paths in [&mut self.kept, &mut self.left_out, &mut self.ignored] {
+            paths.retain(|path| !held.contains(path));
+        }
+        self.deleted = 0;
     }
 
     pub(crate) fn extend(&mut self, more: Self) {
@@ -66,11 +74,6 @@ pub(crate) fn uncommitted(
             [b' ', b'D', ..] | [b'D', b' ', ..] => found.deleted += 1,
             _ => changed.extend_from_slice(entry),
         }
-    }
-    if !record.join("index").exists() {
-        // Git then tells every file as new, and as deleted what is not there.
-        new = written_since(&pinned, worktree, &new)?;
-        found.deleted = 0;
     }
     found.ignored.sort_by_key(|path| path.ends_with('/'));
     for path in edited_unseen(&pinned, worktree)? {
@@ -110,61 +113,25 @@ fn edited_unseen(pinned: &Pinned<'_>, worktree: &Path) -> Result<Vec<String>, St
             _ => edited.push(path.to_string()),
         }
     }
-    edited.extend(differing(pinned, &to_compare)?);
-    Ok(edited)
-}
-
-/// The entries of `new` that are not as the checked-out commit holds them, for a worktree without an
-/// index, as a start that stopped leaves it.
-fn written_since(pinned: &Pinned<'_>, worktree: &Path, new: &[u8]) -> Result<Vec<u8>, String> {
-    let held = pinned.git(LocalRun::Read, &["ls-tree", "-r", "-z", "HEAD"])?;
-    let held = String::from_utf8_lossy(&held);
-    // `<mode> <type> <id>\t<path>`
-    let held: HashMap<&str, &str> = held
-        .split('\0')
-        .filter_map(|entry| entry.split_once('\t'))
-        .filter_map(|(facts, path)| Some((path, facts.split(' ').nth(2)?)))
-        .collect();
-    let mut to_compare = Vec::new();
-    for entry in new.split(|byte| *byte == 0) {
-        let Ok(path) = str::from_utf8(entry.get(3..).unwrap_or_default()) else {
-            continue;
-        };
-        let on_disk = worktree.join(path);
-        let is_file = fs::symlink_metadata(&on_disk).is_ok_and(|facts| facts.is_file());
-        if let Some(id) = held.get(path).filter(|_| is_file && !path.contains('\n')) {
-            to_compare.push((path, *id, on_disk.to_string_lossy().into_owned()));
-        }
+    if to_compare.is_empty() {
+        return Ok(edited);
     }
-    let differs: HashSet<String> = differing(pinned, &to_compare)?.into_iter().collect();
-    let as_held: HashSet<&[u8]> = to_compare
-        .iter()
-        .filter(|(path, ..)| !differs.contains(*path))
-        .map(|(path, ..)| path.as_bytes())
-        .collect();
-    let written = new
-        .split_inclusive(|byte| *byte == 0)
-        .filter(|entry| !as_held.contains(entry.get(3..entry.len() - 1).unwrap_or_default()));
-    Ok(written.flatten().copied().collect())
-}
-
-/// Which files do not hold what their id says, each a path with its id and its place on the disk.
-fn differing(pinned: &Pinned<'_>, files: &[(&str, &str, String)]) -> Result<Vec<String>, String> {
-    if files.is_empty() {
-        return Ok(Vec::new());
-    }
-    let asked: String = files
+    let asked: String = to_compare
         .iter()
         .map(|(_, _, on_disk)| format!("{on_disk}\n"))
         .collect();
     let hash = ["hash-object", "--no-filters", "--stdin-paths"];
     let ids = pinned.read_from(&hash, asked.as_bytes())?;
     let ids = String::from_utf8_lossy(&ids);
-    let compared = files.iter().zip(ids.lines().chain(std::iter::repeat("")));
-    Ok(compared
-        .filter(|((_, id, _), now)| id != now)
-        .map(|((path, ..), _)| (*path).to_string())
-        .collect())
+    let compared = to_compare
+        .iter()
+        .zip(ids.lines().chain(std::iter::repeat("")));
+    edited.extend(
+        compared
+            .filter(|((_, id, _), now)| id != now)
+            .map(|((path, _, _), _)| (*path).to_string()),
+    );
+    Ok(edited)
 }
 
 /// The files of a check's worktree that are neither as its base holds them nor as Atlas copied them

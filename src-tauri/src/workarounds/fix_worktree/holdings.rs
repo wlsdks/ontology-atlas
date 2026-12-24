@@ -1,6 +1,7 @@
 //! What a fix's folders and branch hold, read before any of it is deleted. An agent wrote in the
 //! folders, so Git runs from the checked-out folder, on the repository's own records of them.
 
+use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -86,6 +87,9 @@ impl Holdings {
                     ..Uncommitted::default()
                 },
             };
+            if fix.is_starting {
+                held.leave_out(&held_by(&fix)?);
+            }
             if places.len() > 1 {
                 held.name_its_folder(path);
             }
@@ -233,6 +237,14 @@ fn standing(fix: &Fix, group: &Path) -> Result<Standing, FixDeleteFailure> {
         checks,
         links: links_in(&folder).map_err(unread)?,
     })
+}
+
+/// Every path the fix's commit holds. In a worktree whose files were never all written, Atlas alone
+/// wrote what stands there, whole or not, and as Git checks it out.
+fn held_by(fix: &Fix) -> Result<HashSet<String>, FixDeleteFailure> {
+    let listed = ["ls-tree", "-r", "-z", "--name-only", &fix.tip];
+    let listed = git_ok(&fix.repo_root, LocalRun::Read, &listed, "ls-tree").map_err(unread)?;
+    Ok(listed.split('\0').map(str::to_string).collect())
 }
 
 fn commits_only_on(fix: &Fix) -> Result<Vec<FixCommit>, FixDeleteFailure> {

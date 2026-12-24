@@ -365,10 +365,13 @@ describe('WorkaroundsLens states', () => {
     expect(props.onFix).toHaveBeenCalledWith(LIBRARY_PLACE, 'stateLater');
   });
 
-  it('shows the fix under way before one of the same place that stopped', () => {
-    const stopped = fixRecord({ state: 'startStopped' });
-    const open = fixRecord({ fixId: `${stopped.fixId}-2`, branch: `${stopped.branch}-2` });
-    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, open] });
+  it('shows the fix under way, then a merged one, before one of the same place that stopped', () => {
+    const [stopped, merged, open] = (['startStopped', 'merged', 'open'] as const).map((state, n) => fixRecord({ state, fixId: `atlas/fix-${n}`, branch: `atlas/fix-${n}` }));
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, merged, open] });
+    shown('fixAlreadyRunning');
+    cleanup();
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixes: [stopped, merged] });
+    expect(screen.getByTestId('workarounds-result-merged')).toBeInTheDocument();
     expect(screen.queryByText('result.startStopped')).toBeNull();
   });
 

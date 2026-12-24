@@ -6,13 +6,15 @@
     "waiting": "{parts}가 기다려요",
     "waitingToo": "{parts}도 기다려요",
     "part": {
+      "cutOff": "확인할 변경 {count}개",
       "questions": "질문 {count}개",
       "harness": "메모리 제안 {count}개",
       "kept": "정할 것 {count}개"
     },
     "join": {
       "two": "{a}와 {b}",
-      "three": "{a}, {b}와 {c}"
+      "three": "{a}, {b}와 {c}",
+      "four": "{a}, {b}, {c}와 {d}"
     },
     "oldest": "가장 오래된 것은 {age} 전",
     "none": "기다리는 것 없음",
@@ -20,6 +22,7 @@
   },
   "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
   "groupStopped": "멈춰서 기다리는 에이전트",
+  "groupCutOff": "확인할 변경",
   "groupQuestions": "답을 기다리는 질문",
   "groupAnswered": "답한 질문",
   "groupCheck": "확인할 질문",
@@ -56,6 +59,35 @@
     "does": "문서에 정한 내용을 적고 ‘정함으로 표시’를 {open, select, yes {누르세요. 문서에 남아 있는 질문은 이 목록에 그대로 있어요.} other {누르면 여기에서 빠져요.}}",
     "nothing": "무엇을 정할지 문서에 적혀 있지 않아요",
     "unread": "문서 내용을 읽지 못했어요. 문서를 열면 이유를 볼 수 있어요."
+  },
+  "cutOff": {
+    "title": "변경이 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
+    "look": "무엇에 관한 변경인지 보고, 끝나지 않았다면 다시 해 주세요. Atlas가 저절로 다시 하지는 않아요.",
+    "newer": {
+      "title": "더 새로운 Atlas가 변경이 어떻게 끝났는지 기록하기 전에 닫혔어요",
+      "look": "더 새로운 Atlas를 열어 확인해 주세요. 이 버전은 기록된 내용을 다 알지 못할 수 있어요."
+    },
+    "act": {
+      "work_status_cleanup": {
+        "title": "{on} 지우기가 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "거기서 다시 정리해 보세요. 아직 지울 것이 남았는지 보여 줘요."
+      },
+      "fix_worktree_delete": {
+        "title": "고침 {on} 지우기가 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "거기서 고침 버리기를 다시 눌러 보세요. 무엇이 남았는지 보여 줘요."
+      },
+      "server_stop": {
+        "title": "{on} 서버 끄기가 어떻게 끝났는지 기록하기 전에 Atlas가 닫혔어요",
+        "look": "꺼졌을 수도, 아직 켜져 있을 수도 있어요. 포트를 아직 쓰고 있으면 작업 현황의 리소스에 보여요."
+      }
+    },
+    "about": "대상",
+    "when": "시각",
+    "recordedAs": "기록된 이름",
+    "dismiss": "목록에서 빼기",
+    "dismissDoes": "이 목록에서만 빠지고, 다른 것은 바뀌지 않아요.",
+    "notDismissed": "기록하지 못해서 이 항목을 그대로 두었어요.",
+    "notRead": "Atlas가 자기 변경 기록을 읽지 못했어요. 끝을 알 수 없는 변경이 여기에 빠졌을 수 있어요."
   },
   "questionLine": "{line}행",
   "answer": {
