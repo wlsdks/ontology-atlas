@@ -5,7 +5,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { RecheckRow } from './recheck';
 import type { RecheckBoard } from './use-recheck-board';
 import { useCitedCounts } from './use-cited-code';
-import { isAnswered, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type HeapName, type Question } from './review-queue';
+import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type HeapName, type Question } from './review-queue';
 
 export interface ReviewQueue {
   heaps: readonly Heap[];
@@ -38,7 +38,7 @@ export function useReviewQueue(board: RecheckBoard): ReviewQueue {
   const isLeft = stood.key !== null && isAnswered(stood.key, questionsOf(stood.heaps), listed);
   const next = isLeft && (kept === undefined || kept.key === stood.key) ? questionAfter(stood.key!, stood.heaps, heaps) : undefined;
   // A chosen one that is not listed is on its way back from an undo: the one on screen stays until it is here.
-  const question = next ?? kept ?? listed.find(({ key }) => key === stood.key) ?? listed[0] ?? null;
+  const question = next ?? kept ?? listed.find(({ key }) => key === stood.key) ?? openingQuestion(listed) ?? null;
   const nextKey = next?.key;
   useLayoutEffect(() => {
     if (nextKey !== undefined) setChosen(nextKey);

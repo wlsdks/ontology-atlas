@@ -29,10 +29,17 @@ const UNREAD_RECORDS: Record<string, string> = {
 const AROUND_THE_DOOR = /\.(?:createWritable|removeEntry)\(|\bcreateWritable\s*:|\bgetFileHandle\([^;]*\bcreate\s*:|['"`](?:write_vault_text_file|remove_vault_entry)['"`]/;
 const UNREAD = /\b(?:writeAppRecord|removeAppRecord)\(|['"`]uncheckedAppRecord['"`]/;
 
+/** Every match of the two holds one of these whole; a comment can stand only between them, so a text without one is not parsed. */
+const NAMES_A_WRITE = /createWritable|removeEntry|getFileHandle|write_vault_text_file|remove_vault_entry|writeAppRecord|removeAppRecord|uncheckedAppRecord/;
+
 const code = (file: string) => blankComments(file, readFileSync(file, 'utf8'));
 const sources = repositoryFiles('src')
   .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|spec|fixture)\.tsx?$/.test(file));
-const matching = (pattern: RegExp) => sources.filter((file) => pattern.test(code(file))).sort();
+const writers = sources.flatMap((file) => {
+  const text = readFileSync(file, 'utf8');
+  return NAMES_A_WRITE.test(text) ? [{ file, code: blankComments(file, text) }] : [];
+});
+const matching = (pattern: RegExp) => writers.filter((writer) => pattern.test(writer.code)).map(({ file }) => file).sort();
 
 describe('writes to the open folder', () => {
   it('go through the checked save and nowhere around it', () => {
@@ -63,5 +70,6 @@ describe('writes to the open folder', () => {
     ['the command itself', "await invoke('write_vault_text_file', { content });"],
   ])('counts %s as going around it', (_name, line) => {
     expect(AROUND_THE_DOOR.test(line)).toBe(true);
+    expect(NAMES_A_WRITE.test(line), 'a file with this line is parsed').toBe(true);
   });
 });

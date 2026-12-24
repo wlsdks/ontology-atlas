@@ -4,7 +4,7 @@ import { turnTailOf } from './turn-tail';
 
 const working = {
   busy: true, stillWanted: true, awaitingAnswer: false, silent: false, callOpen: false, answering: false,
-  last: undefined, stopped: null, took: null,
+  last: undefined, stopped: null, isWatched: true, took: null,
 } satisfies Parameters<typeof turnTailOf>[0];
 const thought = (text: string) => ({ kind: 'thought' as const, id: 'h1', text });
 

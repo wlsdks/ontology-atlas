@@ -170,6 +170,7 @@
       "unread": "Git 无法读取引用的代码"
     },
     "heaps": {
+      "new": "新增 {count}",
       "label": "问题类型",
       "decide": "待决定",
       "gone": "文件已删除",

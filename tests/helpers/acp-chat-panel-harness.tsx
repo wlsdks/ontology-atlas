@@ -12,12 +12,16 @@ import { expect, vi } from 'vitest';
 
 import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
 
+import { agentsEnded } from './agents-ended';
+
 const bridge = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   listener: null as ((line: string) => void) | null,
   verdict: 'ask' as 'ask' | 'allow-inside-vault',
   verdictCalls: [] as Array<{ sessionId: string; filePath: string | null }>,
   stopped: [] as string[],
+  /** Whether a command the agent started still runs; null where the app cannot tell. */
+  leftRunning: false as boolean | null,
   /** Holds the end of an agent process; null ends it at once. */
   stopping: null as Promise<void> | null,
   /** So a test can make the adapter process die. */
@@ -78,6 +82,10 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
       bridge.stderr = null;
     };
   },
+}));
+
+vi.mock('@/shared/lib/work-status/agent-left-running', () => ({
+  agentLeftRunning: async () => bridge.leftRunning,
 }));
 
 vi.mock('use-intl', () => ({
@@ -236,8 +244,9 @@ export async function startUserTurn(text: string) {
 }
 
 /** Each file's `afterEach`: unmount, forget stored preferences and reset the fake agent. */
-export function resetPanelHarness() {
+export async function resetPanelHarness() {
   cleanup();
+  await agentsEnded();
   window.localStorage.clear();
   bridge.sent = [];
   bridge.listener = null;
@@ -248,6 +257,7 @@ export function resetPanelHarness() {
   bridge.verdict = 'ask';
   bridge.stopped = [];
   bridge.stopping = null;
+  bridge.leftRunning = false;
   bridge.activeSessionId = null;
   bridge.starts = 0;
   bridge.hangStart = false;

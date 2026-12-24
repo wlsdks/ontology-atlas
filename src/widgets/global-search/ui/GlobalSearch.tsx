@@ -364,6 +364,8 @@ export function GlobalSearch({
       : "";
   // With no concept to search nothing is asked, so no answer ever carries the query.
   const screenQuery = totalCorpus > 0 ? answeredQuery : query;
+  // A customer's folder holds no concept, and its text is searched in the Wiki.
+  const customerWiki = screens.some((screen) => screen.id === "organization") ? screens.find((screen) => screen.id === "library") : undefined;
   const screenResults = useMemo(() => screensNamed(screenQuery, hasFilter ? NO_SCREENS : screens), [hasFilter, screenQuery, screens]);
   /** A document may still match, so Enter must not open the screen listed after the documents yet. */
   const documentsOut = totalCorpus > 0 && textSearch.kind === "asking";
@@ -1056,7 +1058,14 @@ export function GlobalSearch({
             failureNote("global-search-failed", failure.code, t("searchFailed"))
           ) : projectsFailure !== null || (filtersActive && ontologyPage.total === 0 && answer !== null) ? null : (
             <Command.Empty className="px-3 py-6 text-center text-body-lg text-[color:var(--color-text-tertiary)]">
-              {totalCorpus === 0 && plainDocuments > 0 ? (
+              {totalCorpus === 0 && customerWiki ? (
+                <span className="flex flex-col items-center gap-3">
+                  {t("emptyCustomerFolder")}
+                  <Button variant="outline" size="sm" data-testid="global-search-open-wiki" onClick={() => { closeAndClear(); onOpenScreen?.(customerWiki.address); }}>
+                    {t("openWiki")}
+                  </Button>
+                </span>
+              ) : totalCorpus === 0 && plainDocuments > 0 ? (
                 <span className="flex flex-col items-center gap-3">
                   {t("emptyDocumentsOnly", { count: plainDocuments })}
                   <Button variant="outline" size="sm" data-testid="global-search-open-documents" onClick={() => { closeAndClear(); onOpenDocuments?.(); }}>

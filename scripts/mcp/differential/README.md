@@ -73,7 +73,7 @@ pnpm mcp:differential -- [--family=<name>] [--case=<name>] [--concurrency=<n>] [
 ```
 
 - The program is `src-tauri/target/release/ontology-atlas-mcp-rust` (`ATLAS_MCP_RUST` names another),
-  built with `pnpm mcp:differential:build`.
+  built with `pnpm mcp:differential:build`, which builds nothing while the variable is set.
 - A golden holds no release version: the program's own version where it names itself is stored as
   `<own-version>` and masked in every run, so a release changes no golden.
 - A golden holds what the comparison reads: the answer lines, the server's own messages, stderr, exit,

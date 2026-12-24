@@ -133,6 +133,31 @@ test('a message part runs the suites importing the composed catalogue as a relat
   assert.ok(unit.extraCommands.some((command) => isRelatedSweep(command) && command.includes(' messages/en.json ')));
 });
 
+test('a part whose words alone changed is planned, counted and run with the tests that read its namespace', () => {
+  const part = 'messages/en/automations.json';
+  const known = { editedParts: [part], sameProgram: [] };
+  const [wide, narrow] = [undefined, known].map((told) => buildImpactPlan({ files: [part], known: told }));
+  const [sweep, ...rest] = narrow.lanes.unit.extraCommands.filter(isRelatedSweep);
+  assert.deepEqual(rest, []);
+  const reach = readTestReach().forChange(known);
+  const chosen = reach.testsReaching([part]).unit;
+  const handed = reach.unseenSources([part]).filter((each) => !testConfigFiles().has(each));
+  const words = sweep.split(' ');
+  assert.ok(!words.includes('messages/en.json') && handed.every((each) => words.includes(each)), sweep);
+  const all = readTestReach().testsReaching([part]).unit;
+  assert.ok(chosen.length > 0 && chosen.length < all.length / 2, `${chosen.length} of ${all.length}`);
+  const [before, after] = [wide, narrow].map((plan) => decodePlan(encodeLanePlan(plan)));
+  assert.ok(after.testWeight < before.testWeight, 'the machines are counted for the tests that run');
+  assert.equal(after.known, undefined, 'a lane is handed the commands, not what they were made from');
+});
+
+test('a manifest edit that leaves the program alone plans none of the tests that ask it', () => {
+  const file = 'src-tauri/Cargo.toml';
+  const sources = (known) => buildImpactPlan({ files: [file], known }).lanes.unit.extraCommands.filter(isRelatedSweep).join(' ').split(' ');
+  assert.ok(sources().includes(SITE_DATA_MODULE));
+  assert.ok(!sources({ editedParts: [], sameProgram: [file] }).some((word) => word.startsWith('scripts/')));
+});
+
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
   const { script, suite } = suiteImportingAScript();
   const unit = buildImpactPlan({ files: [], deletedFiles: [script] }).lanes.unit;
@@ -221,7 +246,10 @@ test('only an exhaustive run builds the release program to measure its size', ()
 test('a command that starts cargo says so, and only such a one', () => {
   const full = buildImpactPlan({ forceFull: true }).lanes;
   assert.equal(usesCargo(full.gates.commands), true);
-  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the differential program');
+  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the release program to measure it');
+  const goldens = buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }).lanes.mcp.commands;
+  assert.ok(goldens.some((command) => command.endsWith('pnpm mcp:differential')));
+  assert.equal(usesCargo(goldens), false, 'the plan job hands the machine the program the goldens judge');
   assert.equal(usesCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
   assert.equal(usesCargo(FULL_LANE_COMMANDS.unit), false);
   assert.equal(usesCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
@@ -234,7 +262,7 @@ test('a small change takes one machine, and a larger one no machine that saves t
   assert.ok(whole.length > 1, 'the whole suite is several machines of work; an empty weights file plans one');
   assert.deepEqual(whole.map(({ part }) => part), whole.map((_, at) => `${at + 1}/${whole.length}`));
   assert.ok(machines({ files: ['src-tauri/crates/map-layout/src/fit.rs'] }).length <= whole.length);
-  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
+  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the size of the release program start cargo, the tests do not');
   const gatesAlone = buildImpactPlan({ forceFull: true });
   Object.assign(gatesAlone.lanes, { gates: { ...gatesAlone.lanes.gates, commands: [...gatesAlone.lanes.gates.commands, ...gatesAlone.lanes.gates.commands] }, unit: { ...gatesAlone.lanes.unit, mode: 'skip' }, mcp: { ...gatesAlone.lanes.mcp, commands: [] }, perf: { ...gatesAlone.lanes.perf, mode: 'skip' } });
   assert.equal(machinesFor(gatesAlone).length, 1, 'a second machine does not shorten a lane that cannot be shared');
@@ -641,11 +669,6 @@ test('every non-test source file reaches the browser; its own tests do not', () 
   }
 });
 
-test('every change audits the vault paths', () => {
-  const unrelated = buildImpactPlan({ files: ['scripts/ci/run-with-retry.mjs'] });
-  assert.ok(unrelated.lanes.gates.commands.includes('pnpm vault:audit'));
-});
-
 test('a merge group builds every lane and says why', () => {
   // A merge group stacks pull requests on today's main, so the combination has
   // no prior evidence at all. Narrowing it to one pull request's paths would
@@ -833,9 +856,10 @@ test('CI regression-test edits run their checks without promoting unrelated prod
   }
 });
 
-test('every plan audits vault paths, because a move anywhere can break one', () => {
-  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx']]) {
-    assert.ok(buildImpactPlan({ files }).lanes.gates.commands.includes('pnpm vault:audit'), files[0]);
+test('every plan audits vault paths and validates the notes, because a move or a rule anywhere can break one', () => {
+  for (const files of [['scripts/landing/pr-land.mjs'], ['docs/FEATURES.md'], ['src/widgets/acp-chat-panel/ui/AcpPermissionCard.tsx'], ['package.json'], ['scripts/ci/classify-change.mjs']]) {
+    const { commands } = buildImpactPlan({ files }).lanes.gates;
+    for (const command of ['pnpm vault:audit', 'pnpm vault:validate']) assert.ok(commands.includes(command), `${files[0]}: ${command}`);
   }
 });
 

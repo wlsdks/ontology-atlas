@@ -16,8 +16,6 @@ use crate::shape::{Basis, Day, DocumentType, ENDED, HELD_BY, IN, is_order_word};
 
 /// The relations whose answer decides, owns or does what their document is about.
 const DECIDES: [&str; 3] = ["decided_by", "owned_by", "done_by"];
-/// How many of a seat's utterances its last word shows.
-const LAST_WORD_SHOWN: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,7 +76,6 @@ pub struct Person {
     pub owed: Vec<Promise>,
     pub said_about: Vec<SaidAbout>,
     pub last_word: Vec<Word>,
-    pub last_word_more: usize,
 }
 
 /// An open question whose `ask` names the seat.
@@ -608,10 +605,8 @@ pub fn meeting_brief(folder: &FolderRead, room: &[String], today: &Day) -> Meeti
                     .collect(),
                 last_word: utterances
                     .iter()
-                    .take(LAST_WORD_SHOWN)
                     .map(|(slug, claim, also_backs)| reading.word(slug, claim, *also_backs))
                     .collect(),
-                last_word_more: utterances.len().saturating_sub(LAST_WORD_SHOWN),
             }
         })
         .collect();
@@ -1238,7 +1233,7 @@ mod tests {
     }
 
     #[test]
-    fn the_last_word_is_the_seats_own_standing_claims_newest_first_five_at_most() {
+    fn the_last_word_is_the_seats_own_standing_claims_newest_first() {
         let stance = |slug: &'static str, when: &str| {
             (
                 slug,
@@ -1293,8 +1288,7 @@ mod tests {
             .iter()
             .map(|word| word.slug.trim_start_matches("organization/goals/"))
             .collect();
-        assert_eq!(words, ["b", "c", "e", "d", "f"]);
-        assert_eq!(lead.last_word_more, 2);
+        assert_eq!(words, ["b", "c", "e", "d", "f", "a", "g"]);
         let first = &lead.last_word[0];
         assert_eq!(
             (
@@ -1391,9 +1385,9 @@ mod tests {
                 row("goals/a-another-file", "wanted_by", 0),
                 row("goals/f", "wanted_by", 0),
                 row("goals/e", "wanted_by", 0),
+                row("goals/d", "wanted_by", 0),
             ]
         );
-        assert_eq!(person(&answer, LEAD).last_word_more, 1);
         assert_eq!(rows(FINANCE), [row("goals/c-another-seat", "wanted_by", 0)]);
     }
 

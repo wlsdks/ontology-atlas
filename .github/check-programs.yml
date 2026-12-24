@@ -87,6 +87,7 @@ checks:
   test-decisions: pnpm test:decisions
   test-design-tokens: pnpm test:design:tokens
   test-desktop-check: pnpm test:desktop:check
+  test-desktop-check-desktop-readiness-test-desktop-deskt-e5ac96ce: node --test scripts/desktop/check-desktop-readiness.test.mjs scripts/desktop/desktop-smoke.test.mjs scripts/download/check-hosted-download-surface.test.mjs scripts/lib/i18n/locale-vocabulary.test.mjs scripts/verify-macos/verify-macos-app-launch.payload-contract.test.mjs scripts/verify-macos/verify-macos-app-launch.relation-marker-validators.test.mjs scripts/verify-windows/verify-windows-app-launch.test.mjs scripts/web/check-seo-surface.test.mjs
   test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4: node --test scripts/desktop/check-release-ci-runs.test.mjs scripts/desktop-release/check-release-full-checks.test.mjs
   test-desktop-runtime: pnpm test:desktop:runtime
   test-dev-checks: pnpm test:dev-checks
@@ -142,6 +143,8 @@ programs:
   - command: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
     checks:
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
+  - command: node scripts/ci/build-helper-programs.mjs
+    checks: []
   - command: node scripts/ci/classify-change.mjs
     checks: []
   - command: node scripts/ci/prepush-times-record.mjs
@@ -227,6 +230,7 @@ programs:
       - test-decisions
       - test-design-tokens
       - test-desktop-check
+      - test-desktop-check-desktop-readiness-test-desktop-deskt-e5ac96ce
       - test-desktop-check-release-ci-runs-test-desktop-release-10ca44f4
       - test-desktop-runtime
       - test-dev-checks
@@ -269,6 +273,7 @@ programs:
       - tests-repeat-changed
       - typecheck
       - vault-audit
+      - vault-freshness
       - vault-migrate-list
       - vault-validate
       - vitest-run-project-contract-node-project-contract-node-aea76e99
@@ -333,8 +338,6 @@ programs:
     checks: []
   - command: node scripts/mcp/server-build/wait-for-server-build.mjs
     checks: []
-  - command: node scripts/packaging/build-mcp-binary.mjs --skip-verify
-    checks: []
   - command: node scripts/packaging/build-site-data.mjs
     checks: []
   - command: node scripts/packaging/verify-mcp-binary.mjs
@@ -351,12 +354,6 @@ programs:
   - command: node scripts/release/verify-updater-signature.mjs
     checks:
       - release-verify-updater-signature
-  - command: node scripts/vault/validate-vault.mjs
-    checks:
-      - vault-validate
-  - command: node scripts/vault/vault-freshness-drift.mjs
-    checks:
-      - vault-freshness
   - command: node scripts/verify-linux/check-glibc-floor.mjs
     checks:
       - verify-linux-check-glibc-floor

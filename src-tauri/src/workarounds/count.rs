@@ -60,6 +60,14 @@ pub(super) fn is_counted(path: &str) -> bool {
         && !path.split('/').any(|part| part.starts_with('.'))
 }
 
+/// The workarounds of a file a person or an agent wrote; a generated file holds none to fix.
+pub(super) fn in_written_code(path: &str, text: &str) -> Vec<WorkaroundFinding> {
+    if repository_survey::is_generated(path, text) {
+        return Vec::new();
+    }
+    workaround_count::classify::classify_file(path, text)
+}
+
 /// Counts the repository that holds `vault_root`, sending the working tree's count and then each
 /// week on `progress`.
 pub(crate) fn read(
@@ -69,7 +77,7 @@ pub(crate) fn read(
 ) -> Result<WorkaroundReport, String> {
     let (vault_dir, repo_root) = crate::git::vault_and_repository(vault_root)?;
     let cache = app.state::<CountCache>();
-    let classify: &Classify = &workaround_count::classify::classify_file;
+    let classify: &Classify = &in_written_code;
     let Some(repo_root) = repo_root else {
         let report = empty_report(ReportStatus::NoRepository, String::new());
         progress(WorkaroundProgress::Now {

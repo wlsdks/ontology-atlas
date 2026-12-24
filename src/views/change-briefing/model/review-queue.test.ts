@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CitedCode, CitedPlace } from '@/shared/contract/git';
 import type { RecheckRow } from './recheck';
 import type { RecheckTriage, TierName } from './recheck-triage';
-import { isAnswered, questionAfter, reviewHeaps, type Heap } from './review-queue';
+import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type Heap } from './review-queue';
 
 const row = (name: string, more: Partial<RecheckRow> = {}): RecheckRow => ({ reason: 'stale', nodeId: name, docSlug: name, name, path: `src/${name}.ts`, ...more });
 const tier = (name: TierName, rows: RecheckRow[]) => ({ tier: name, count: rows.length, groups: [{ key: name, kind: 'other' as const, rows }] });
@@ -16,6 +16,15 @@ describe('the order questions are asked in', () => {
     const rows = [row('rewritten'), row('half'), row('touched'), row('beside'), row('uncited'), row('gone', { pathGone: true }), row('asked', { reason: 'raised' })];
     const counts = cited({ rewritten: [place(10, 6)], half: [place(10, 3, 2)], touched: [place(8, 0), place(12, 1)], beside: [place(5, 0)], uncited: [], gone: [place(9, 9)] });
     expect(drawn(reviewHeaps(triage(rows, [row('formatted')]), counts))).toEqual(['decide: asked', 'small: beside touched half', 'tidy: formatted', 'gone: gone', 'large: rewritten', 'other: uncited']);
+  });
+
+  it('opens on what the last check found new, first in its heap and whichever heap that is', () => {
+    const rows = [row('beside'), row('old-gone', { pathGone: true }), row('new-gone', { pathGone: true, isNew: true })];
+    const heaps = reviewHeaps(triage(rows), cited({ beside: [place(5, 0)], 'old-gone': [place(5, 0)], 'new-gone': [place(5, 5)] }));
+    expect(drawn(heaps)).toEqual(['small: beside', 'gone: new-gone old-gone']);
+    const listed = heaps.flatMap(({ questions }) => questions);
+    expect(openingQuestion(listed)?.key).toBe('new-gone');
+    expect(openingQuestion(listed.filter(({ row: { isNew } }) => !isNew))?.key).toBe('beside');
   });
 
   it('goes on to the next question of the heap, then back in it, then to the next heap', () => {

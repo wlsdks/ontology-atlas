@@ -3,11 +3,13 @@
  * goes on to the next file (`pool: 'vmThreads'`). The worker keeps the jsdom library and the compiled
  * code; the file has a window, built-ins, globals and modules of its own.
  *
- * Two things the pool leaves open are closed here:
+ * Three things the pool leaves open are closed here:
  *
  * - What every browser has and jsdom lacks (`crypto.subtle`, `performance.mark`, streams) comes from
  *   Node, as it does in Vitest's other pools, where Node's own globals show beside the page's.
  * - `process` is the worker's, so its environment and its listeners are put back after the file.
+ * - A page that has ended says `closed`, as a browser's does and jsdom's does not: what a helper started
+ *   can answer after the file, and the file's `window` is still there to be asked.
  */
 import { builtinEnvironments } from 'vitest/runtime';
 
@@ -58,6 +60,7 @@ export default {
       getVmContext: page.getVmContext,
       async teardown() {
         restoreProcess();
+        Object.defineProperty(page.getVmContext(), 'closed', { value: true });
         await page.teardown();
       },
     };

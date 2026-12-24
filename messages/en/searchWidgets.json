@@ -78,6 +78,8 @@
     },
     "emptyDocumentsOnly": "This folder has {count, plural, one {# document} other {# documents}}, but no concepts to search yet.",
     "openDocuments": "Open documents",
+    "emptyCustomerFolder": "Here you can find screens by name. Search the words of notes and documents in the Wiki.",
+    "openWiki": "Open the Wiki",
     "screens": {
       "heading": "Screens",
       "names": {

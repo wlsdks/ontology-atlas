@@ -144,6 +144,17 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
   });
 
+  it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {
+    const onOpen = vi.fn();
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
+    const title = document.createElement('h1');
+    title.dataset.pageTitle = 'true';
+    document.body.append(title);
+    fireEvent.keyDown(title, { key: 'Enter' });
+    title.remove();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
     renderView({ ...calm, [source]: { status: 'failed' } });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
@@ -389,7 +400,7 @@ describe('For you', () => {
 
 describe('For you with nothing waiting', () => {
   const kept = (overrides: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, after: 1.8, watching: null,
+    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
     verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...overrides,
   });
 
@@ -445,7 +456,7 @@ describe('For you with nothing waiting', () => {
 
 describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => {
   const keptRow = (keepId: string): HarnessImproveKeptRow => ({
-    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
+    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
   });
   const offered = (rows: HarnessImproveProposal[], keepOffered = true): ForYouSourceReads => ({
     ...calm,
@@ -940,6 +951,26 @@ describe('Answering a question', () => {
     expect(onOpenDocument, 'without an agent a person still answers in the file').toHaveBeenCalledTimes(1);
   });
 
+  it('sends nothing that would end a command of another conversation, names it and its screen, and offers its Stop', () => {
+    const onSend = vi.fn();
+    for (const [left, says] of [
+      [{ work: 'running', commands: ['pnpm dev'], screen: 'map' }, /^A command that the conversation on Map started is still running\. .*pnpm dev$/],
+      [{ work: 'perhaps', commands: [], screen: null }, /^Atlas cannot tell whether a command that another conversation started is still running\. /],
+    ] as const) {
+      const stop = vi.fn();
+      renderView(reads(asked), { answers: answersOf({ leftCommand: { ...left, stop }, draftOf: () => typed, onSend }) });
+      const send = within(stage()).getByTestId('for-you-record');
+      expect(send).toBeDisabled();
+      expect(send).toHaveAccessibleDescription(says);
+      expect(field()).not.toHaveAttribute('readonly');
+      enter(field(), { metaKey: true });
+      fireEvent.click(within(stage()).getByRole('button', { name: 'Stop' }));
+      expect(stop).toHaveBeenCalledOnce();
+      cleanup();
+    }
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it('shows the change it will ask for, with both conditions, before anything is sent', () => {
     renderView(reads(asked), { answers: answersOf({ draftOf: () => typed }) });
     const planned = within(stage()).getByTestId('for-you-planned');
@@ -1219,11 +1250,16 @@ describe('Answering a question', () => {
   });
 
   it('says why an answer did not go, whatever the reason, and lets it go again', () => {
-    for (const refused of ['unread', 'working', 'stopped', 'noAgent'] as const) {
+    const { unread, working, stopped, noAgent } = enMessages.forYou.blocked;
+    for (const [refused, says] of [
+      ['unread', unread], ['working', working], ['stopped', stopped], ['noAgent', noAgent],
+      ['running', /^A command that another conversation started is still running\./],
+      ['perhaps', /^Atlas cannot tell whether a command that another conversation started is still running\./],
+    ] as const) {
       const onSend = vi.fn();
       renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, refusedOf: () => refused, onSend }) });
       const send = within(stage()).getByTestId('for-you-record');
-      expect(send).toHaveAccessibleDescription(enMessages.forYou.blocked[refused]);
+      expect(send).toHaveAccessibleDescription(says);
       expect(field()).toHaveValue(typed);
       fireEvent.click(send);
       expect(onSend).toHaveBeenCalledTimes(1);
@@ -1430,6 +1466,9 @@ describe('Answering a question', () => {
       expect(undoOf()).toBeDisabled();
       expect(undoOf()).toHaveAccessibleDescription(enMessages.forYou.turn.undoWaits[folder]);
     }
+    // A command of another conversation ends with nothing an undo does.
+    update(reads(asked), withTurn({ outcome: 'written', undo: 'ready' }, { leftCommand: { work: 'running', commands: [], screen: 'map', stop: vi.fn() }, onUndo }));
+    expect(undoOf()).toBeEnabled();
     // A turn that began under the press: the store took nothing back.
     update(reads(asked), over('free', { failed: 'turn-running', some: false }));
     expect(within(stage()).getByTestId('for-you-undo-refused')).toHaveTextContent(`Undo stopped: ${enMessages.agentUndo.reason.turnRunning}.`);
