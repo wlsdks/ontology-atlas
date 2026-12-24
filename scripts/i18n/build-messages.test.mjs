@@ -267,3 +267,55 @@ test('accepts the separator pnpm passes through (pnpm messages:build -- --help)'
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Usage: node scripts\/i18n\/build-messages\.mjs/);
 });
+
+test('a feature keeps its words in its own folder, and they leave with it', () => {
+  const root = fixture();
+  const own = (locale) => `src/features/desk-lamp/messages/${locale}/deskLamp.json`;
+  try {
+    assert.equal(run(root).status, 0);
+    const before = readFileSync(join(root, 'messages/en.json'), 'utf8');
+    put(root, own('en'), '{\n  "label": "Desk lamp"\n}\n');
+    const oneLocale = run(root, '--validate');
+    assert.equal(oneLocale.status, 1);
+    assert.match(oneLocale.stderr, /deskLamp is missing from src\/features\/desk-lamp\/messages\/ko\//);
+
+    put(root, own('ko'), '{\n  "label": "ko"\n}\n');
+    assert.equal(run(root).status, 0);
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8'))), ['alpha', 'beta', 'deskLamp']);
+    writeFileSync(join(root, 'messages/en.json'), readFileSync(join(root, 'messages/en.json'), 'utf8').replace('Desk lamp', 'Lamp'));
+    assert.equal(run(root).status, 0);
+    assert.equal(JSON.parse(readFileSync(join(root, own('en')), 'utf8')).label, 'Lamp', 'a hand edit goes back to the folder it came from');
+    assert.equal(existsSync(join(root, 'messages/en/deskLamp.json')), false);
+
+    put(root, 'messages/en/deskLamp.json', '{}\n');
+    assert.match(run(root).stderr, /deskLamp stands twice: messages\/en\/deskLamp\.json and src\/features\/desk-lamp\/messages\/en\/deskLamp\.json/);
+    rmSync(join(root, 'messages/en/deskLamp.json'));
+
+    rmSync(join(root, 'src/features/desk-lamp'), { recursive: true });
+    assert.equal(run(root).status, 0);
+    assert.equal(readFileSync(join(root, 'messages/en.json'), 'utf8'), before);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a changed word of a feature is composed again', () => {
+  const root = fixture();
+  const word = 'src/features/desk-lamp/messages/en/deskLamp.json';
+  const settled = () => {
+    const past = new Date(Date.now() - 60_000);
+    for (const file of ['messages/en/alpha.json', 'messages/en/beta.json', 'messages/ko/alpha.json', 'messages/ko/beta.json', 'messages/en.json', 'messages/ko.json', word, word.replace('/en/', '/ko/')]) utimesSync(join(root, file), past, past);
+  };
+  try {
+    for (const locale of ['en', 'ko']) put(root, word.replace('/en/', `/${locale}/`), '{ "label": "one" }\n');
+    assert.equal(composeIfStale({ root }), 'composed');
+    settled();
+    composeIfStale({ root });
+    assert.equal(composeIfStale({ root }), 'current');
+    put(root, word, '{ "label": "two" }\n');
+    assert.equal(composeIfStale({ root }), 'composed');
+    assert.equal(JSON.parse(readFileSync(join(root, 'messages/en.json'), 'utf8')).deskLamp.label, 'two');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
