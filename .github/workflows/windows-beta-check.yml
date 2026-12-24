@@ -33,6 +33,7 @@ on:
       - "scripts/ci/rust-impact.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
+      - "scripts/desktop/whole-rust-run.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
       - ".cargo/**"
@@ -55,6 +56,7 @@ on:
       - "scripts/ci/rust-impact.test.mjs"
       - "scripts/ci/rust-test-crates.mjs"
       - "scripts/ci/rust-test-crates.test.mjs"
+      - "scripts/desktop/whole-rust-run.mjs"
       - "src-tauri/**"
       - "rust-toolchain.toml"
       - ".cargo/**"
@@ -85,8 +87,8 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  # The one write here is this job's check run. Its checkout holds only the lockfile, so
-  # no pull-request code or Cargo config runs beside the token (JS audit: dependency-audit.yml).
+  # Its checkout holds only the lockfile, so no pull-request code or Cargo config runs beside the
+  # token (JS audit: dependency-audit.yml).
   audit-rust:
     name: Audit Rust dependencies
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
@@ -200,6 +202,11 @@ jobs:
         run: >-
           node scripts/ci/rust-impact.mjs --event="$EVENT_NAME" --base-ref="$BASE_REF" --before="$PUSH_BEFORE"
           --repo="$GITHUB_REPOSITORY" --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+
+      # A release and `pnpm main:health` read the reused run from this step's name (`whole-rust-run.mjs`).
+      - name: Reuse run ${{ steps.impact.outputs.run }}
+        if: steps.impact.outputs.run != ''
+        run: echo "That run passed every job this one would run on the same files."
 
   # Where each Rust check runs:
   #

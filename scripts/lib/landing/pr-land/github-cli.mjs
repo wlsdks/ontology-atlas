@@ -6,10 +6,13 @@
 import { execFileSync } from 'node:child_process';
 
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
+import { WHOLE_RUN_EVENTS, countsAsWhole } from '../../../desktop/whole-rust-run.mjs';
 import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, unrunJobs } from './main-health.mjs';
 import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 
 const MAIN_FULL_RUN_CANDIDATES = 5;
+/** How many green Rust runs that left jobs out are read, about a second each, before a whole one is called missing. */
+const PARTIAL_RUST_RUNS = 2;
 /** A run that executed nothing finishes in about 45 s; any run that ran the suite takes 5 minutes or more. */
 const MAIN_FULL_RUN_MIN_MS = 2 * 60_000;
 
@@ -90,6 +93,16 @@ const PR_FIELDS = [
   'statusCheckRollup',
 ].join(',');
 
+/** `rows` up to and with the first green one; what lies behind it says nothing about main now. */
+function untilGreen(rows) {
+  const read = [];
+  for (const row of rows) {
+    read.push(row);
+    if (row.conclusion === 'success') break;
+  }
+  return read;
+}
+
 /** The GitHub side of `deps`, over the `gh` CLI. */
 export function createGithub(slug, run = ghRun) {
   const read = (args) => readOutcome(run(args, { allowFailure: true }));
@@ -138,6 +151,23 @@ export function createGithub(slug, run = ghRun) {
   const wasCutOff = (row) => row.event === 'schedule'
     && (listRunJobs(row.databaseId) ?? []).some((job) => job.conclusion === 'cancelled' && !neverAcquiredRunner(job));
 
+  /**
+   * `rows` without the green runs that left a job of a whole Rust run out. It reads a run's jobs only
+   * when the caller gets that far, and throws when they cannot be read.
+   */
+  function* wholeRustRuns(rows) {
+    const jobsOf = (id) => {
+      const out = run(['api', `repos/${slug}/actions/runs/${id}/jobs?per_page=100`], { allowFailure: true });
+      if (typeof out !== 'string') throw new Error(`the jobs of run ${id} could not be read`);
+      return JSON.parse(out).jobs ?? [];
+    };
+    let partial = 0;
+    for (const row of rows) {
+      if (countsAsWhole(row, jobsOf)) yield row;
+      else if ((partial += 1) >= PARTIAL_RUST_RUNS) return;
+    }
+  }
+
   /** The titles of the pull requests merged after `from` up to `to`, oldest first; `null` when unreadable. */
   const mergedBetween = (from, to) => {
     const titles = run(['api', '--paginate', `repos/${slug}/compare/${from}...${to}?per_page=100`,
@@ -185,6 +215,13 @@ export function createGithub(slug, run = ghRun) {
         return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' });
       }
       if (!fullBrowser) {
+        if (wholeRustRun) {
+          try {
+            rows = untilGreen(wholeRustRuns(rows));
+          } catch {
+            return null;
+          }
+        }
         const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (wholeRustRun && wasCutOff(row)))) ?? null;
         if (wholeRustRun && !newest) return { conclusion: NO_RUN };
         if (!['failure', 'timed_out', 'startup_failure', 'cancelled'].includes(newest?.conclusion)) return newest;
@@ -250,11 +287,12 @@ export function createGithub(slug, run = ghRun) {
     startWholeBrowserRun: () => typeof run(['workflow', 'run', 'e2e.yml', '--ref', 'main'], { allowFailure: true }) === 'string',
     /** When main's newest whole Rust run started, in ms; 0 when none is listed, `null` when unreadable. */
     newestWholeRustRunStart: () => {
-      const starts = ['schedule', 'workflow_dispatch'].map((event) => {
-        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '1', '--json', 'createdAt'], { allowFailure: true });
+      const starts = WHOLE_RUN_EVENTS.map((event) => {
+        const out = run(['run', 'list', '--workflow', 'windows-beta-check.yml', '--branch', 'main', '--event', event, '--limit', '10', '--json', 'databaseId,event,conclusion,createdAt'], { allowFailure: true });
         if (typeof out !== 'string') return null;
         try {
-          return Math.max(0, ...JSON.parse(out).map((row) => Date.parse(row.createdAt)));
+          const { value } = wholeRustRuns(JSON.parse(out)).next();
+          return value ? Date.parse(value.createdAt) : 0;
         } catch {
           return null;
         }

@@ -424,6 +424,23 @@ describe('pnpm pr:land <n>', () => {
       assert.ok(world.out.some((line) => /stopped waiting for its own CI: its run on 76ccccccc was cancelled and nothing replaced it/.test(line)));
     });
 
+    it('waits for the rerun of a job no runner took while its run goes on, and five minutes after it', () => {
+      const result = (conclusion) => [...green(), { name: 'Test portable Rust crates on Linux', status: 'COMPLETED', conclusion, startedAt: '2026-09-26T10:00:00Z', detailsUrl: 'https://github.com/wlsdks/ontology-atlas/actions/runs/511/job/1' }];
+      const landed = (goingReads, rerunReads) => {
+        let reads = 0;
+        const world = fakeWorld({
+          prs: [component(78)],
+          ownCi: () => result((reads += 1) > goingReads + rerunReads ? 'SUCCESS' : 'CANCELLED'),
+          ownRuns: () => [{ id: 511, path: 'rust.yml', status: reads <= goingReads ? 'in_progress' : 'completed', conclusion: 'failure' }],
+          jobs: () => 1,
+        });
+        return land(world, ['78']);
+      };
+      assert.equal(landed(40, 10), 0);
+      assert.equal(landed(0, 14), 0);
+      assert.equal(landed(0, 16), 1);
+    });
+
     it('asks once per head even when the attempt still reads as the first', () => {
       const world = fakeWorld({ prs: [component(77)], ownCi: () => red(['MCP'], 510), runJobs: setupFailed });
       world.deps.gh.readRunAttempt = () => 1;

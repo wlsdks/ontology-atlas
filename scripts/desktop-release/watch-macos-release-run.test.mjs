@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
 
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from "../desktop/whole-rust-run.mjs";
 import { RELEASE_FACTS_FILES } from "../download/release-facts-files.mjs";
 
 const admittedSha = "a".repeat(40);
@@ -64,6 +65,10 @@ if (args[0] === "workflow" && args[1] === "run" && args[2] === "build-release-fi
   if (args[args.indexOf("--ref") + 1] !== tag) { err("release files dispatched on the wrong ref: " + args.join(" ")); process.exit(2); }
   state.filesStarted = true;
   save();
+  process.exit(0);
+}
+if (args[0] === "run" && args[1] === "view" && args.includes("jobs")) {
+  out({ jobs: ${JSON.stringify([PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: "success" })))} });
   process.exit(0);
 }
 if (args[0] === "api" && String(args[1] ?? "").includes("/runs?event=workflow_dispatch")) {

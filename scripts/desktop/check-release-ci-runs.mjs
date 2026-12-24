@@ -16,12 +16,14 @@
 
 import {
   failUnder,
+  listRunJobs,
   listWorkflowRuns,
   newestCountedRuns,
   parseGateArgs,
   readUntilSettled,
   rerunOrWaitStep,
 } from "../desktop-release/release-run-gate.mjs";
+import { WHOLE_RUN_EVENTS, countsAsWhole } from "./whole-rust-run.mjs";
 
 /** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
 export const RELEASE_CI_WORKFLOWS = Object.freeze([
@@ -29,17 +31,18 @@ export const RELEASE_CI_WORKFLOWS = Object.freeze([
   Object.freeze({
     file: "windows-beta-check.yml",
     label: "whole Rust Checks",
-    // A push tests only portable crates; a scheduled or manual run checks every crate on every system.
-    events: new Set(["schedule", "workflow_dispatch"]),
+    // A push tests only portable crates. A green run counts only when every job of a whole run passed.
+    events: new Set(WHOLE_RUN_EVENTS),
+    counts: countsAsWhole,
   }),
 ]);
 
 /**
- * @param {{ runs: Array<{ databaseId: number, status: string, conclusion: string, createdAt: string, url?: string, event: string }>, workflow: { label: string, events: Set<string> } }} input
+ * @param {{ runs: Array<{ databaseId: number, status: string, conclusion: string, createdAt: string, url?: string, event: string }>, workflow: { label: string, events: Set<string>, counts?: Function }, jobsOf?: (id: number) => object[] }} input
  * @returns {{ ok: boolean, state: 'success' | 'running' | 'red' | 'absent', run: object | null, message: string }}
  */
-export function judgeWorkflowRuns({ runs, workflow }) {
-  const { finished, running } = newestCountedRuns(runs, (run) => workflow.events.has(run?.event));
+export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
+  const { finished, running } = newestCountedRuns(runs, (run) => workflow.events.has(run?.event) && (workflow.counts?.(run, jobsOf) ?? true));
   if (!finished) {
     if (running) {
       return {
@@ -89,6 +92,7 @@ async function main() {
       verdict: judgeWorkflowRuns({
         runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, event: workflow.events.size === 1 ? [...workflow.events][0] : "", fields, fail }),
         workflow,
+        jobsOf: (id) => listRunJobs({ repo: options.repo, id, fail }),
       }),
     })),
     waitMinutes: options.waitMinutes,

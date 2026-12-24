@@ -3,6 +3,7 @@ import { describe, it, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../../../desktop/whole-rust-run.mjs';
 import { component, fakeWorld } from './fake-github.mjs';
 import { MAIN_RUN_CHECKS, NO_FULL_RUN, describeMainRun, fullBrowserRunKind, mainHealthWarnings, redOnMain, startWholeRunIfDue, startWholeRustRunIfDue, unrunJobs, wholeRunDue } from './main-health.mjs';
 import { createGithub } from './github-cli.mjs';
@@ -310,11 +311,14 @@ describe("main's whole Rust run", () => {
   const now = Date.parse('2026-12-24T12:00:00Z');
   const whole = MAIN_RUN_CHECKS.find((check) => check.wholeRustRun);
   const [green, red, main] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
+  const everyJob = [PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: 'success' }));
   const run = (databaseId, event, conclusion, headSha, createdAt = '2026-12-24T11:23:00Z') => ({ databaseId, event, conclusion, headSha, createdAt, url: `https://x/${databaseId}` });
   /** What a landing says of main's Rust runs, newest first; `merged` is what `compare` answers. */
-  const said = (rows, { jobs = [job(1, 'Test Rust on Windows', 'failure', 14)], merged, asked = [] } = {}) => {
+  const said = (rows, { jobs = [job(1, 'Test Rust on Windows', 'failure', 14)], greenJobs = () => everyJob, merged, asked = [] } = {}) => {
     const github = createGithub('owner/repo', (args) => {
       asked.push(args);
+      const greenRun = /\/runs\/(\d+)\/jobs\?per_page=100$/.exec(args[1]);
+      if (greenRun) return JSON.stringify({ jobs: greenJobs(Number(greenRun[1])) });
       if (args[0] === 'run') return JSON.stringify(rows);
       return args.some((arg) => arg.includes('/compare/')) ? merged : JSON.stringify(jobs);
     });
@@ -368,6 +372,17 @@ describe("main's whole Rust run", () => {
     assert.equal(createGithub('owner/repo', () => undefined).readMainRun(whole.workflow, whole.events, { wholeRustRun: true }), null);
   });
 
+  it('is not a green run that left jobs out, such as the hourly macOS run before it', () => {
+    const hourly = everyJob.map((entry) => (entry.name.endsWith('on macOS') ? entry : { ...entry, conclusion: 'skipped' }));
+    const rows = [run(9, 'schedule', 'success', main), run(8, 'schedule', 'failure', red), run(7, 'schedule', 'success', green)];
+    assert.match(said(rows, { greenJobs: (id) => (id === 9 ? hourly : everyJob), merged: '' }), /failed on 2026-12-24 \(https:\/\/x\/8\)/);
+    assert.equal(said(rows), null, 'a whole green one after it lifts the red');
+    assert.match(said([rows[0]], { greenJobs: () => hourly }), /^no whole Rust run is among/);
+    const start = (greenJobs) => createGithub('owner/repo', (args) => (args[0] === 'api' ? JSON.stringify({ jobs: greenJobs }) : JSON.stringify(args.includes('schedule') ? [rows[0]] : []))).newestWholeRustRunStart();
+    assert.equal(start(hourly), 0);
+    assert.equal(start(everyJob), Date.parse(rows[0].createdAt));
+  });
+
   it('is asked for by a landing when none started for six hours, however the last one ended', () => {
     const started = (startedAt) => {
       let count = 0;
@@ -382,7 +397,7 @@ describe("main's whole Rust run", () => {
 
   it('reads the newest start of either event, whatever it concluded', () => {
     const start = (rows) => createGithub('owner/repo', (args) => rows[args[args.indexOf('--event') + 1]]).newestWholeRustRunStart();
-    const row = (createdAt) => JSON.stringify([{ createdAt }]);
+    const row = (createdAt) => JSON.stringify([{ createdAt, event: 'schedule', conclusion: 'failure' }]);
     assert.equal(start({ schedule: row('2026-12-24T03:00:00Z'), workflow_dispatch: row('2026-12-24T09:00:00Z') }), Date.parse('2026-12-24T09:00:00Z'));
     assert.equal(start({ schedule: '[]', workflow_dispatch: '[]' }), 0);
     assert.equal(start({ schedule: '[]', workflow_dispatch: undefined }), null);

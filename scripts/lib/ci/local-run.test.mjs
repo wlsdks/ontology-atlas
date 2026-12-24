@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { buildImpactPlan } from '../../ci/classify-change.mjs';
-import { suggestFocusedChecks } from './focused-check-suggestions.mjs';
+import { formatFocusedCheckSuggestions, suggestFocusedChecks } from './focused-check-suggestions.mjs';
 import { localRustRows, narrowToLocalRun } from './local-run.mjs';
 import { parseRustStep } from './kept-passes/rust-passes.mjs';
 
@@ -76,7 +76,9 @@ describe('narrowToLocalRun', () => {
     const bridge = ['src-tauri/src/lib.rs', 'src-tauri/src/vault/write.rs', 'src-tauri/crates/vault-index/src/lib.rs'];
     const whole = suggestFocusedChecks(bridge).commands.map((row) => row.command);
     assert.equal(whole.filter((command) => /^pnpm (?:rust:test|test:desktop:bridge)/.test(command)).length, 1, 'one row, which the local run replaces');
-    const local = narrowToLocalRun(suggestFocusedChecks(bridge)).commands.map((row) => row.command);
+    const narrowed = narrowToLocalRun(suggestFocusedChecks(bridge));
+    assert.match(formatFocusedCheckSuggestions(narrowed), /pull request's CI: .*the Rust tests of the portable crates [^\n]+\nNot run before the merge unless `--wide` runs them here: the Rust tests of other app modules/);
+    const local = narrowed.commands.map((row) => row.command);
     assert.ok(!local.some((command) => command.includes('test:desktop:bridge') || command.includes('rust-test.mjs')));
     assert.ok(local.includes('pnpm rust:test -p vault-index'));
     assert.ok(local.some((command) => /^pnpm rust:test -p ontology-atlas .*\bvault::/.test(command)));

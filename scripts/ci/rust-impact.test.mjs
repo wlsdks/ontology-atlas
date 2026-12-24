@@ -6,13 +6,9 @@ import test from 'node:test';
 
 import {
   APP_PACKAGE,
-  JOB_OF_OUTPUT,
-  PORTABLE_JOB,
-  WHOLE_RUN_JOBS,
   cratesOfPath,
   everyCratePlan,
   gitattributesSelection,
-  idleJobs,
   isVersionOnlyChange,
   lockfileOwnEntries,
   manifestSections,
@@ -24,7 +20,7 @@ import {
   withSourceReads,
   workspaceGraph,
 } from './rust-impact.mjs';
-import { passingRunOfTree } from '../desktop/find-passing-run-of-tree.mjs';
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -213,7 +209,6 @@ test('the v2.10.14 release changed only version fields, so it runs no Rust job',
   assert.match(plan.reason, /^only version fields changed \(mcp\/package\.json, /);
   const outputs = planOutputs(plan, PORTABLE);
   assert.deepEqual([outputs.portable, outputs.whole], [false, false]);
-  assert.deepEqual(idleJobs(outputs), JOB_OF_OUTPUT);
 });
 
 test('the v2.10.13 release moved pinned versions in Rust source too, so the app alone is selected', () => {
@@ -300,18 +295,16 @@ test('a change starts the portable tests when it reaches a portable crate, and n
   for (const file of ['rust-toolchain.toml', '.github/workflows/windows-beta-check.yml', 'src-tauri/crates/files/src/lib.rs']) {
     const outputs = plan(file);
     assert.deepEqual([outputs.portable, outputs.whole], [true, false], file);
-    assert.deepEqual(idleJobs(outputs), WHOLE_RUN_JOBS, file);
   }
   const unreadable = planOutputs(everyCratePlan(GRAPH, 'x'), PORTABLE);
   assert.deepEqual([unreadable.mode, unreadable.portable, unreadable.whole], ['all', true, false], 'a change that cannot be read is no whole run');
 });
 
-test('a scheduled or manual run is a whole run, which leaves no job out', () => {
+test('a scheduled or manual run is a whole run', () => {
   for (const event of ['schedule', 'workflow_dispatch']) {
     const answer = execFileSync(process.execPath, ['scripts/ci/rust-impact.mjs', `--event=${event}`], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '', GITHUB_STEP_SUMMARY: '' } });
     assert.match(answer, /^mode=whole\n[^]*\nportable=true\nwhole=true\n/, event);
   }
-  assert.deepEqual(idleJobs({ portable: true, whole: true }), []);
 });
 
 test('a .gitattributes pattern selects the crates under or reading its folder', () => {
@@ -379,13 +372,7 @@ test('the workflow starts a whole run every four hours, never cancels it, and gi
   assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| github\.ref/);
 });
 
-test('a push reuses the run of its pull request, and a whole run only a whole run', () => {
-  const run = (left) => ['Plan Rust checks', ...JOB_OF_OUTPUT].map((name) => ({ name, conclusion: left.includes(name) ? 'skipped' : 'success' }));
-  const find = (jobs, outputs) => passingRunOfTree({ runs: [{ databaseId: 9, headSha: 'head' }], tree: 't', treeOf: () => 't', jobsOf: () => jobs, exemptJobs: idleJobs(outputs) });
-  const push = { portable: true, whole: false };
-  const whole = { portable: true, whole: true };
-  assert.equal(find(run(WHOLE_RUN_JOBS), push), 9);
-  assert.equal(find(run(WHOLE_RUN_JOBS), whole), null);
-  assert.equal(find(run([]), whole), 9);
-  assert.equal(find(run(JOB_OF_OUTPUT), push), null, 'a run that skipped the portable tests proves none of them');
+test('a run that reuses another names it in a step, where `whole-rust-run.mjs` reads it', () => {
+  const plan = workflowJobs(readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8')).get('plan');
+  assert.match(plan, /\n {6}- name: Reuse run \$\{\{ steps\.impact\.outputs\.run \}\}\n {8}if: steps\.impact\.outputs\.run != ''\n/);
 });

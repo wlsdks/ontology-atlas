@@ -138,8 +138,10 @@ jobs:
     name: Require green CI on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds.
-    timeout-minutes: 70
+    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds. A
+    # whole Rust run started just before may take a 3-minute plan, the 40-minute Windows limit and a
+    # wait for a Mac, so the first gate waits 90 minutes; the second gate's run goes on meanwhile.
+    timeout-minutes: 125
     permissions:
       actions: read
       contents: read
@@ -161,7 +163,7 @@ jobs:
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
           RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
-        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=35
+        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=90
 
       - name: Require a green full-set Checks run on the release commit
         env:

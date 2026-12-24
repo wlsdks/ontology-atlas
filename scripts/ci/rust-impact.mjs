@@ -40,6 +40,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -48,17 +49,6 @@ const WORKFLOW = 'windows-beta-check.yml';
 export const APP_PACKAGE = 'ontology-atlas';
 export const MCP_PACKAGE = 'mcp-server';
 
-/** The job that tests the portable crates, by its `name:`: the one Rust test a pull request starts. */
-export const PORTABLE_JOB = 'Test portable Rust crates on Linux';
-/** The jobs only a whole run starts, by their `name:`. */
-export const WHOLE_RUN_JOBS = Object.freeze([
-  'Compare the MCP program with the goldens on Windows',
-  'Lint Rust on Windows',
-  'Test Rust on Windows',
-  'Lint Rust on macOS',
-  'Test Rust on macOS',
-  'Check and lint the app on Linux',
-]);
 /** Every job the plan can leave out. */
 export const JOB_OF_OUTPUT = Object.freeze([PORTABLE_JOB, ...WHOLE_RUN_JOBS]);
 
@@ -445,11 +435,6 @@ export function planOutputs(plan, portable) {
   return { mode, reason, crates: [...plan.crates].sort().join(' '), portable: portable.some((name) => plan.crates.includes(name)), whole };
 }
 
-/** The job names a reused run need not have passed: the ones this plan leaves out. */
-export function idleJobs(outputs) {
-  return [...(outputs.portable ? [] : [PORTABLE_JOB]), ...(outputs.whole ? [] : WHOLE_RUN_JOBS)];
-}
-
 function git(args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
@@ -504,11 +489,14 @@ function changesSince(base, head, graph) {
   });
 }
 
-function passingRunOfTree(options, exempt) {
+/** What a run this plan may reuse has passed: a whole run for a whole run, the portable tests for a push. */
+const reuseArgs = (outputs) => (outputs.whole ? ['--whole-rust-run'] : [`--require-job=${PORTABLE_JOB}`]);
+
+function passingRunOfTree(options, outputs) {
   const result = spawnSync(
     process.execPath,
     [path.join(ROOT, 'scripts/desktop/find-passing-run-of-tree.mjs'), `--repo=${options.repo}`, `--workflow=${WORKFLOW}`,
-      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...exempt.map((job) => `--exempt-job=${job}`)],
+      `--tree=${options.tree}`, `--exclude-run=${options.excludeRun}`, ...reuseArgs(outputs)],
     { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } },
   );
   process.stderr.write(result.stderr ?? '');
@@ -540,7 +528,7 @@ function main() {
   const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
   let outputs = { ...planOutputs(planFor(options, graph), rustTestCrates(workspace).portable), run: '' };
   if (options.event !== 'pull_request' && options.tree && outputs.portable) {
-    const run = passingRunOfTree(options, idleJobs(outputs));
+    const run = passingRunOfTree(options, outputs);
     if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, whole: false, run };
   }
   const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`);
