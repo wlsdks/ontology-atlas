@@ -3,7 +3,7 @@ use super::reads::Reads;
 #[cfg(test)]
 mod generated_types_tests;
 
-#[cfg(test)]
+#[cfg(all(test, not(windows)))]
 pub(crate) use acts_cut_off::ActsCutOff;
 
 act_door::operations! {
