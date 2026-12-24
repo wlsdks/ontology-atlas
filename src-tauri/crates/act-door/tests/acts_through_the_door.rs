@@ -71,8 +71,8 @@ struct Atlas {
 
 impl Atlas {
     fn over(data: &Path) -> Self {
-        let turns = Turns::default();
-        let door = Door::with_log_in(data.join("app")).sharing(turns.clone());
+        let turns = Turns::shared_with_nobody();
+        let door = Door::with_log_in(data.join("app"), turns.clone());
         let world = World::new(data.to_path_buf(), door.clone());
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
         acts::register(&mut catalogue, &world);

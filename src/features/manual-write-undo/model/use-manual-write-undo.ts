@@ -2,7 +2,9 @@ import { editorHoldsText } from "@/entities/docs-vault";
 import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-session";
 import { folderPathOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
-import { readStrictUtf8Text, withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
+import { CodedFailure } from "@/shared/lib/failures/failure-code";
+import { versionOf } from "@/shared/lib/vault-folder/checked-save";
+import { withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
 import { useToast } from "@/shared/ui";
 import { useCallback, useEffect, useRef } from "react";
 import { deadline } from "@/shared/lib/scheduling/delays";
@@ -31,6 +33,9 @@ interface ManualWriteRequest {
   /** A second file, written once the first is; one Undo puts both back. */
   also?: { slug: string; write: FileWrite };
 }
+
+/** A file's exact text as an edit states it, which leaves out the byte order mark the writer keeps. */
+const asEdited = (exact: string | null): string | null => (exact === null ? null : withoutByteOrderMark(exact));
 
 /** Hand edits still on their way, from the press that asked for one until its notice shows or it fails. */
 const onTheirWay = new Set<Promise<unknown>>();
@@ -94,7 +99,7 @@ export function useManualWriteUndo({
     folderRef.current = folder;
     folderWaits.current.forEach((look) => look());
   });
-  /** A file just made has no handle, and one just deleted still has its own, until the folder's next render. */
+  /** A file just made has no handle, and one just deleted still has its own, until the folder's next render; a screen that was left renders no more. */
   const folderShows = useCallback((slug: string, there: boolean) => new Promise<void>((resolve) => {
     const waits = folderWaits.current;
     const done = () => {
@@ -103,7 +108,7 @@ export function useManualWriteUndo({
       resolve();
     };
     const look = () => {
-      if (vaultRef.current.fileHandles.has(slug) === there) done();
+      if (!onScreen.current || vaultRef.current.fileHandles.has(slug) === there) done();
     };
     const expired = deadline(done, FOLDER_SHOWS_WRITE_MS);
     waits.add(look);
@@ -120,7 +125,7 @@ export function useManualWriteUndo({
     if (folder !== null && kept.write && kept.write.folder !== folder) withdrawUndoToast();
   }, [folder, withdrawUndoToast]);
 
-  /** The file's text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
+  /** The file's exact text, `null` when it is gone; one that is not UTF-8 rejects with `not-utf8`. */
   const readText = useCallback(async (slug: string): Promise<string | null> => {
     const handle = vaultRef.current.fileHandles.get(slug);
     if (!handle) return null;
@@ -130,7 +135,9 @@ export function useManualWriteUndo({
     } catch {
       return null;
     }
-    return readStrictUtf8Text(file, `${slug}.md`);
+    const seen = await versionOf(file);
+    if (!("text" in seen)) throw new CodedFailure("not-utf8", `${slug}.md`);
+    return seen.text;
   }, []);
 
   const takeBack = useCallback(
@@ -148,7 +155,7 @@ export function useManualWriteUndo({
       for (const file of [...write.files].reverse()) {
         await folderShows(file.slug, file.after !== null);
         // What was written is UTF-8, so a file that no longer is has changed since.
-        const step = await readText(file.slug).then((current) => planUndo(file, current), () => "changed" as const);
+        const step = await readText(file.slug).then((current) => planUndo(file, asEdited(current)), () => "changed" as const);
         if (step === "changed") {
           toast.show(t("manualWrite.undoChanged"), "error");
           return;
@@ -173,7 +180,7 @@ export function useManualWriteUndo({
             });
           } else {
             const put = step.action === "create"
-              ? await writer.createDoc(slug, step.content, { isEdit: false })
+              ? await writer.createDoc(slug, step.content, { isEdit: false, isRestore: true })
               : await writer.saveDoc(slug, step.content, { expectedText: step.written });
             gotUid ||= put !== step.content;
           }
@@ -205,11 +212,11 @@ export function useManualWriteUndo({
       const alsoBefore = also ? await readText(also.slug) : null;
       withdrawUndoToast();
       const files: ManualFileWrite[] = [];
-      /** Whether the write changed its file, as `readText` would answer it. */
+      /** Whether the write changed its file. A file it took away is kept whole, for Undo to make again. */
       const wrote = async (at: string, had: string | null, run: FileWrite) => {
         const left = await run();
         if (left === false) return false;
-        files.push({ slug: at, before: had, after: left === null ? null : withoutByteOrderMark(left) });
+        files.push({ slug: at, before: left === null ? had : asEdited(had), after: asEdited(left) });
         return true;
       };
       if (!(await wrote(slug, before, write))) return false;

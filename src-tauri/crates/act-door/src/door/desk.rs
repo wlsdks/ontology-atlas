@@ -15,8 +15,8 @@ mod tests;
 /// How long an offer waits for its press, and an answer for whoever asks for it again.
 const KEPT_FOR: Duration = Duration::from_mins(10);
 
-pub(super) type Run = Box<dyn Fn(&Door, &OnStep) -> Arc<[Ended]> + Send>;
-/// Empty while the press runs.
+pub(super) type Run = Box<dyn Fn(&Door, &Turn, &OnStep) -> Arc<[Ended]> + Send>;
+/// Empty while the press waits for its turn or runs.
 pub(super) type Answer = Arc<OnceLock<Result<Arc<[Ended]>, DoorCode>>>;
 
 pub(super) struct Offer {
@@ -28,7 +28,7 @@ pub(super) struct Offer {
 
 struct Press {
     act: &'static str,
-    /// Of a running press when it began.
+    /// Of a press without its answer when it was made.
     ended_at: Instant,
     answer: Answer,
 }
@@ -36,9 +36,8 @@ struct Press {
 /// What a press finds under its id.
 pub(super) enum Found {
     Begins {
-        run: Run,
+        offer: Offer,
         answer: Answer,
-        turn: Turn,
     },
     /// Another caller pressed it first.
     Begun(Answer),
@@ -56,39 +55,25 @@ impl Desk {
         self.offers.insert(id, offer);
     }
 
-    /// What a press of `id` takes its turn by. `None`: no offer of `act` waits under it.
-    pub(super) fn claims_of(
-        &self,
-        act: &'static str,
-        id: OfferId,
-        now: Instant,
-    ) -> Option<Arc<[Claim]>> {
-        let offer = self.offers.get(&id).filter(|it| it.is_for(act, now))?;
-        Some(Arc::clone(&offer.claims))
-    }
-
-    /// `turn` is what waiting for the claims came to. A press that waited behind another of its own
-    /// offer has that one's answer, whatever it came to; one that got no turn leaves its offer.
-    pub(super) fn begin(
+    /// An offer is taken from the desk by its first press, before that waits for its turn. Whoever
+    /// presses it meanwhile has the answer of the first.
+    pub(super) fn take(
         &mut self,
         act: &'static str,
         id: OfferId,
         now: Instant,
-        turn: Result<Option<Turn>, DoorCode>,
     ) -> Result<Found, DoorCode> {
         let pressed = self.presses.get(&id);
         if let Some(press) = pressed.filter(|press| press.act == act && press.is_kept(now)) {
             return Ok(Found::Begun(Arc::clone(&press.answer)));
         }
-        let turn = turn?;
         let Entry::Occupied(offer) = self.offers.entry(id) else {
             return Err(DoorCode::OfferExpired);
         };
         if !offer.get().is_for(act, now) {
             return Err(DoorCode::OfferExpired);
         }
-        let turn = turn.ok_or(DoorCode::AtlasDefect)?;
-        let Offer { run, .. } = offer.remove();
+        let offer = offer.remove();
         let answer = Answer::default();
         self.presses.insert(
             id,
@@ -98,7 +83,15 @@ impl Desk {
                 answer: Arc::clone(&answer),
             },
         );
-        Ok(Found::Begins { run, answer, turn })
+        Ok(Found::Begins { offer, answer })
+    }
+
+    /// Its press got no turn: every caller of it hears why, and a later one may press again.
+    pub(super) fn put_back(&mut self, id: OfferId, offer: Offer, refused: DoorCode) {
+        if let Some(press) = self.presses.remove(&id) {
+            press.answer.get_or_init(|| Err(refused));
+        }
+        self.put(id, offer);
     }
 
     pub(super) fn end(

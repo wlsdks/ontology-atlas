@@ -16,7 +16,7 @@ fn until_waiting(turns: &Turns, wanted: usize) {
 #[test]
 fn turns_are_given_in_the_order_they_were_asked_for() {
     let folder = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let first = turns.wait(repository(folder.path())).unwrap();
     let (tell, told) = mpsc::channel();
     thread::scope(|scope| {
@@ -38,7 +38,7 @@ fn turns_are_given_in_the_order_they_were_asked_for() {
 fn a_change_that_would_wait_for_itself_is_a_defect_at_once() {
     let folder = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let _mine = turns.wait(repository(folder.path())).unwrap();
     for claims in [folder.path(), other.path()].map(repository) {
         assert_eq!(turns.wait(claims).err(), Some(DoorCode::AtlasDefect));
@@ -48,13 +48,13 @@ fn a_change_that_would_wait_for_itself_is_a_defect_at_once() {
 #[test]
 fn a_wait_ends_at_its_time_and_leaves_the_line() {
     let folder = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let _held = turns.wait(repository(folder.path())).unwrap();
     let late = thread::scope(|scope| {
         let soon = Instant::now() + Duration::from_millis(20);
         let claims = repository(folder.path());
         let line = &turns;
-        let waits = scope.spawn(move || line.wait_until(claims, soon).err());
+        let waits = scope.spawn(move || line.wait_until(claims, soon, SystemTime::now()).err());
         waits.join().unwrap()
     });
     assert_eq!((late, turns.waiting()), (Some(DoorCode::Busy), 0));
@@ -63,7 +63,7 @@ fn a_wait_ends_at_its_time_and_leaves_the_line() {
 #[test]
 fn a_panic_gives_the_turn_on() {
     let folder = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let fell = thread::scope(|scope| {
         let falls = scope.spawn(|| {
             let _turn = turns.wait(repository(folder.path())).unwrap();
@@ -78,7 +78,7 @@ fn a_panic_gives_the_turn_on() {
 #[test]
 fn a_quit_waits_for_a_command_that_changes_and_refuses_the_next() {
     let folder = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let held = turns.wait(repository(folder.path())).unwrap();
     turns.close();
     assert_eq!(turns.drain(Instant::now()), Drained::SomeStillRun);
@@ -91,7 +91,7 @@ fn a_quit_waits_for_a_command_that_changes_and_refuses_the_next() {
 #[test]
 fn a_turn_asked_for_now_passes_nobody_and_never_waits() {
     let [shop, yard, street] = [(); 3].map(|()| tempfile::tempdir().unwrap());
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let held = turns.now(repository(shop.path())).unwrap();
     thread::scope(|scope| {
         let both = [shop.path(), yard.path()].map(Claim::repository);
@@ -110,7 +110,7 @@ fn a_turn_asked_for_now_passes_nobody_and_never_waits() {
 #[test]
 fn a_quit_wakes_whoever_waits() {
     let folder = tempfile::tempdir().unwrap();
-    let turns = Turns::default();
+    let turns = Turns::shared_with_nobody();
     let _held = turns.wait(repository(folder.path())).unwrap();
     let (tell, told) = mpsc::channel();
     let (line, claims) = (turns.clone(), repository(folder.path()));
@@ -119,4 +119,71 @@ fn a_quit_wakes_whoever_waits() {
     turns.close();
     let answer = told.recv_timeout(LONGEST_WAIT / 3);
     assert_eq!(answer, Ok(Err(DoorCode::AppClosing)));
+}
+
+#[test]
+fn a_turn_is_lent_to_the_threads_of_a_scope() {
+    let folder = tempfile::tempdir().unwrap();
+    let turns = Turns::shared_with_nobody();
+    let turn = turns.wait(repository(folder.path())).unwrap();
+    let writes = |turn: &Turn| turn.number;
+    let lent = thread::scope(|scope| scope.spawn(|| writes(&turn)).join());
+    assert_eq!(lent.unwrap(), turn.number);
+}
+
+/// Only what is not `Send` leaves one meaning to `<T as Stays<_>>`.
+#[test]
+fn a_turn_never_leaves_its_thread() {
+    trait Stays<Way> {
+        fn holds() {}
+    }
+    struct IfItIsSend;
+    impl<T> Stays<()> for T {}
+    impl<T: Send> Stays<IfItIsSend> for T {}
+    <Turn as Stays<_>>::holds();
+}
+
+#[test]
+fn whoever_claims_nothing_is_a_defect() {
+    let turns = Turns::shared_with_nobody();
+    assert_eq!(turns.wait([]).err(), Some(DoorCode::AtlasDefect));
+    assert_eq!(turns.waiting(), 0);
+}
+
+/// One asks for what is held and for the yard, and is refused; the other asks for the yard alone,
+/// which nobody ever holds or awaits.
+#[test]
+fn one_who_was_refused_is_in_nobodys_way() {
+    let [shop, yard] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let turns = Turns::shared_with_nobody();
+    let _held = turns.wait(repository(shop.path())).unwrap();
+    let times = 0..20_000;
+    let both: Arc<[Claim]> = [shop.path(), yard.path()].map(Claim::repository).into();
+    let alone = repository(yard.path());
+    thread::scope(|scope| {
+        let refused = scope.spawn(|| {
+            let mut asks = times.clone().map(|_| turns.now(Arc::clone(&both)).err());
+            assert!(asks.all(|it| it == Some(DoorCode::Busy)));
+        });
+        let given = scope.spawn(|| {
+            let asks = times.clone().map(|_| turns.now(Arc::clone(&alone)));
+            assert_eq!(asks.filter(Result::is_err).count(), 0);
+        });
+        given.join().unwrap();
+        refused.join().unwrap();
+    });
+}
+
+#[test]
+fn a_wait_the_computer_slept_through_ends() {
+    let folder = tempfile::tempdir().unwrap();
+    let turns = Turns::shared_with_nobody();
+    let soon = Instant::now() + LONGEST_WAIT;
+    let asked = |ago| {
+        let asked_at = SystemTime::now() - ago;
+        let turn = turns.wait_until(repository(folder.path()), soon, asked_at);
+        turn.err()
+    };
+    assert_eq!(asked(LONGEST_WAIT * 2), Some(DoorCode::Busy));
+    assert_eq!(asked(LONGEST_WAIT / 2), None);
 }

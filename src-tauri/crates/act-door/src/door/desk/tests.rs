@@ -4,7 +4,6 @@ use std::time::Instant;
 use atlas_contract::DoorCode;
 
 use super::{Desk, Found, KEPT_FOR, Offer};
-use crate::Turns;
 use crate::door::OfferId;
 
 const ACT: &str = "probe_act";
@@ -15,16 +14,10 @@ fn offered(desk: &mut Desk, made_at: Instant) -> OfferId {
         act: ACT,
         claims: [].into(),
         made_at,
-        run: Box::new(|_, _| Arc::new([])),
+        run: Box::new(|_, _, _| Arc::new([])),
     };
     desk.put(id, offer);
     id
-}
-
-fn begin(desk: &mut Desk, id: OfferId, now: Instant) -> Result<Found, DoorCode> {
-    let claims = desk.claims_of(ACT, id, now);
-    let turn = claims.map(|claims| Turns::default().wait(claims));
-    desk.begin(ACT, id, now, turn.transpose())
 }
 
 #[test]
@@ -33,10 +26,10 @@ fn an_offer_stands_for_ten_minutes() {
     let [old, young] = [(); 2].map(|()| offered(&mut desk, now));
     let just_before = now + KEPT_FOR.mul_f32(0.99);
     assert!(matches!(
-        begin(&mut desk, young, just_before),
+        desk.take(ACT, young, just_before),
         Ok(Found::Begins { .. })
     ));
-    let late = begin(&mut desk, old, now + KEPT_FOR);
+    let late = desk.take(ACT, old, now + KEPT_FOR);
     assert_eq!(late.err(), Some(DoorCode::OfferExpired));
     let forgotten = desk.forget_the_old(now + KEPT_FOR);
     assert_eq!(forgotten.len(), 1, "handed back, not dropped here");
@@ -46,37 +39,43 @@ fn an_offer_stands_for_ten_minutes() {
 fn a_press_is_kept_while_it_runs_and_its_answer_for_ten_minutes_after() {
     let (mut desk, now) = (Desk::default(), Instant::now());
     let id = offered(&mut desk, now);
-    begin(&mut desk, id, now).expect("the first press begins");
+    desk.take(ACT, id, now).expect("the first press begins");
     let ended = now + 3 * KEPT_FOR;
-    let while_it_runs = begin(&mut desk, id, ended);
+    let while_it_runs = desk.take(ACT, id, ended);
     assert!(matches!(while_it_runs, Ok(Found::Begun(_))));
     desk.end(id, Err(DoorCode::AtlasDefect), ended);
-    let soon_after = begin(&mut desk, id, ended + KEPT_FOR / 2);
+    let soon_after = desk.take(ACT, id, ended + KEPT_FOR / 2);
     assert!(matches!(soon_after, Ok(Found::Begun(_))));
-    let forgotten = begin(&mut desk, id, ended + KEPT_FOR);
+    let forgotten = desk.take(ACT, id, ended + KEPT_FOR);
     assert_eq!(forgotten.err(), Some(DoorCode::OfferExpired));
 }
 
 #[test]
-fn an_offer_whose_press_got_no_turn_still_stands() {
+fn an_offer_whose_press_got_no_turn_stands_again_and_all_who_pressed_it_hear_why() {
     let (mut desk, now) = (Desk::default(), Instant::now());
     let id = offered(&mut desk, now);
     for refused in [DoorCode::Busy, DoorCode::AppClosing] {
-        assert_eq!(desk.begin(ACT, id, now, Err(refused)).err(), Some(refused));
+        let Ok(Found::Begins { offer, answer }) = desk.take(ACT, id, now) else {
+            panic!("the offer stands")
+        };
+        let Ok(Found::Begun(joined)) = desk.take(ACT, id, now) else {
+            panic!("the second press joins the first")
+        };
+        desk.put_back(id, offer, refused);
+        for heard in [answer, joined] {
+            assert!(matches!(heard.get(), Some(Err(code)) if *code == refused));
+        }
     }
-    assert!(matches!(
-        begin(&mut desk, id, now),
-        Ok(Found::Begins { .. })
-    ));
 }
 
 #[test]
-fn a_press_that_got_no_turn_as_another_of_its_offer_ran_has_that_ones_answer() {
+fn an_offer_whose_press_waits_is_not_forgotten() {
     let (mut desk, now) = (Desk::default(), Instant::now());
     let id = offered(&mut desk, now);
-    begin(&mut desk, id, now).expect("the first press begins");
-    for refused in [DoorCode::Busy, DoorCode::AppClosing] {
-        let joins = desk.begin(ACT, id, now, Err(refused));
-        assert!(matches!(joins, Ok(Found::Begun(_))), "{refused:?}");
-    }
+    let waits = desk.take(ACT, id, now);
+    assert!(matches!(waits, Ok(Found::Begins { .. })));
+    let long_after = now + 2 * KEPT_FOR;
+    assert!(desk.forget_the_old(long_after).is_empty());
+    let joins = desk.take(ACT, id, long_after);
+    assert!(matches!(joins, Ok(Found::Begun(_))));
 }
