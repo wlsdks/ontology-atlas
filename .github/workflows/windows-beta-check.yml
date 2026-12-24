@@ -1,4 +1,7 @@
 name: Rust Checks
+# A run by hand that is not a whole one says so in its title, which `scripts/desktop/whole-rust-run.mjs`
+# reads: a release or `main` never takes it, green or red, for a whole run. Empty keeps GitHub's title.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.systems != 'all' && (inputs.systems != '' || !(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))) && format('Rust Checks of {0}', inputs.systems || 'no named system') || '' }}
 
 # Two kinds of run (2026-12-24):
 #
@@ -63,11 +66,11 @@ permissions:
   contents: read
 
 # Each `check-main` run keeps a group of its own, so the next never cancels the one `pnpm pr:land`
-# reads, and it never cancels a manual run on main; pull requests and manual runs still cancel
-# their superseded runs. A running scheduled run is never cancelled, or slow runners would leave main
+# reads, and it never cancels a manual run on main; pull requests still cancel their superseded runs,
+# and a manual run the earlier one of the same ref and systems. A running scheduled run is never cancelled, or slow runners would leave main
 # without a verdict. One still waiting gives way to the next.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && format('main-{0}', github.run_id) || github.event_name == 'schedule' && 'whole' || format('{0} {1}', github.ref, inputs.systems) }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:

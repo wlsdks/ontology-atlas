@@ -22,7 +22,7 @@ import {
   workspaceGraph,
   mayReuse,
 } from './rust-impact.mjs';
-import { JOBS_OF_SYSTEM, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
+import { JOBS_OF_SYSTEM, PARTIAL_RUN_TITLE, PORTABLE_JOB, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { rustReadGraph } from '../lib/ci/rust-named-paths.mjs';
 import { rustTestCrates } from './rust-test-crates.mjs';
 
@@ -411,7 +411,8 @@ test('the workflow starts a whole run every four hours, never cancels it, and gi
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   assert.match(workflow, /\n {2}schedule:\n {4}- cron: "\d+ \*\/4 \* \* \*"\n/);
   assert.match(workflow, /\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'schedule' \}\}\n/);
-  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| github\.ref/);
+  assert.match(workflow, /\n {2}group: .*github\.event_name == 'schedule' && 'whole' \|\| format\('\{0\} \{1\}', github\.ref, inputs\.systems\) \}\}\n/);
+  assert.ok(workflow.includes(`format('${PARTIAL_RUN_TITLE}{0}', inputs.systems || 'no named system')`), 'the title `countsAsWhole` leaves out');
 });
 
 test('a run that reuses another names it in a step, where `whole-rust-run.mjs` reads it', () => {

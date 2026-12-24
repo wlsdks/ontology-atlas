@@ -29,6 +29,10 @@ A run by hand now takes the systems it is for:
 prints that command, because an author who copies the old one would start everything again. On `main` and on
 a tag a run stays whole and takes no name: a release and `pnpm main:health` read those.
 
+A run that is not whole says so in its title (`Rust Checks of windows`), so its red result is never read as
+that of a whole run. The release commands ask for `all` themselves. An independent review found both needs
+before the merge: without them `pnpm desktop:release-prepare` would have been refused on its version branch.
+
 ## What it saved
 
 **Measured** in complete runs of that day, in machine minutes: Windows 35 (tests 28, comparison with the

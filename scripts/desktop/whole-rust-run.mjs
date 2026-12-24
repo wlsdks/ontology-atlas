@@ -33,6 +33,12 @@ export function wholeRunBehind(id, jobsOf) {
   return named && passedEveryJob(jobsOf(Number(named))) ? Number(named) : null;
 }
 
-/** Whether `run` speaks for a whole run: one still going or red does, a green one only with every job behind it. */
+/** How the title of a run by hand begins when it checks only some systems, or was refused (`run-name:` of the workflow). */
+export const PARTIAL_RUN_TITLE = "Rust Checks of ";
+
+/**
+ * Whether `run` speaks for a whole run: one still going or red does, a green one only with every job
+ * behind it, and one titled as partial never. The run needs its `displayTitle`.
+ */
 export const countsAsWhole = (run, jobsOf) =>
-  WHOLE_RUN_EVENTS.includes(run?.event) && (run.conclusion !== "success" || wholeRunBehind(run.databaseId, jobsOf) !== null);
+  WHOLE_RUN_EVENTS.includes(run?.event) && !run.displayTitle?.startsWith(PARTIAL_RUN_TITLE) && (run.conclusion !== "success" || wholeRunBehind(run.databaseId, jobsOf) !== null);
