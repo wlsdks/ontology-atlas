@@ -62,7 +62,7 @@ export function RulesColumn({ work, signs, change, rules, isAlone, focus }: {
           <WriteAgain press={() => rules.writeAgain(work.id)} onFailure={setFailure} />
           {told}
         </div>
-      ) : isKept && work.file === 'unreadable' ? <Warning role="status" className="pt-2">{t('rules.unreadable', { file: work.jobPath })}</Warning> : null}
+      ) : work.jobPath !== null && work.file === 'unreadable' ? <Warning role="status" className="pt-2">{t('rules.unreadable', { file: work.jobPath })}</Warning> : null}
       <ol>
         {sorted.map((rule) => (
           <Rule
