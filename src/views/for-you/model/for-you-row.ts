@@ -1,4 +1,4 @@
-import type { CutOffAct } from '@/shared/lib/acts/cut-off-acts';
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import type { ChatWaitCard } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { compareText } from '@/shared/lib/locale-text/text-order';

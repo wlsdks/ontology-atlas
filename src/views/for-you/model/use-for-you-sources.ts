@@ -3,7 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
-import { cutOffActs, type CutOffActs } from '@/shared/lib/acts/cut-off-acts';
+import { cutOffActs, type CutOffActs } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';

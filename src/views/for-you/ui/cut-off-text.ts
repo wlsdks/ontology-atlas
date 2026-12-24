@@ -1,4 +1,4 @@
-import type { CutOffAct } from '@/shared/lib/acts/cut-off-acts';
+import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 
 import type { ForYouT } from './harness-text';
 

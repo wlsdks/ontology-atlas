@@ -3,7 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
-import { cutOffActs } from '@/shared/lib/acts/cut-off-acts';
+import { cutOffActs } from '@/shared/lib/acts/tauri-cut-off-acts';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';

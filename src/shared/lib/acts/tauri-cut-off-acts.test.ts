@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { invokeOf } from '@/tests/helpers/fake-operations';
-import { createCutOffActs, type CutOffAct } from './cut-off-acts';
+import { createCutOffActs, type CutOffAct } from './tauri-cut-off-acts';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), ...native }));
