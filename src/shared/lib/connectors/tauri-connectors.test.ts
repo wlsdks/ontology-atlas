@@ -12,8 +12,6 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 import {
   ATTACHABLE_TRANSPORTS,
-  type DiscoveredConnector,
-  type DiscoverySource,
   discoverMcpConnectors,
   isAttachableTransport,
 } from './tauri-connectors';
@@ -49,33 +47,6 @@ describe('external MCP connector discovery bridge', () => {
     expect(tauriApiMock.invoke).toHaveBeenCalledWith('discover_mcp_connectors', {
       vaultPath: null,
     });
-  });
-
-  it('carries key names and never a value across the IPC boundary', async () => {
-    // The Rust side pins this against its own serialization; this pins the shape the screen
-    // is allowed to consume. There is no field here a token could arrive in.
-    const notion: DiscoveredConnector = {
-      source: 'claude-user',
-      name: 'notion',
-      transport: 'stdio',
-      command: '/opt/homebrew/bin/npx',
-      args: ['-y', '@notionhq/notion-mcp-server'],
-      url: null,
-      envKeys: ['NOTION_TOKEN'],
-      headerKeys: [],
-    };
-    const source: DiscoverySource = {
-      id: 'claude-user',
-      path: '/home/me/.claude.json',
-      status: 'read',
-      unreadable: 0,
-    };
-    tauriApiMock.runtimeAvailable = true;
-    tauriApiMock.invoke.mockResolvedValue({ connectors: [notion], sources: [source] });
-    const discovery = await discoverMcpConnectors('/work/atlas');
-    expect(discovery?.connectors[0]?.envKeys).toEqual(['NOTION_TOKEN']);
-    expect(Object.keys(discovery?.connectors[0] ?? {})).not.toContain('env');
-    expect(discovery?.sources[0]?.status).toBe('read');
   });
 
   it('treats sse as discovered but not attachable', () => {

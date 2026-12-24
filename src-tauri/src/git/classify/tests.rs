@@ -8,15 +8,37 @@ fn classify_git_error_detects_non_fast_forward() {
 }
 
 #[test]
-fn classify_git_error_detects_hook_rejection() {
-    let info = classify_git_error("pre-commit hook failed", "commit");
-    assert_eq!(info.code, "pre-commit-hook");
-}
-
-#[test]
-fn classify_git_error_commit_fallback() {
-    let info = classify_git_error("something weird happened", "commit");
-    assert_eq!(info.code, "commit-rejected");
+fn a_push_that_the_remote_refuses_is_told_in_the_remotes_words() {
+    let told = |raw: &str| classified_error_string(&classify_git_error(raw, "push"));
+    let refused = |why: &str| {
+        format!(" ! [remote rejected] main -> main ({why})\nerror: failed to push some refs")
+    };
+    let cases = [
+        (
+            format!(
+                "remote: \nremote: error: The branch is protected.        \nremote: Signing failed, see https://ann:tok3n@host.example/rules\nTo host.example:shop.git\n{}",
+                refused("protected branch hook declined")
+            ),
+            "push-refused-by-remote: error: The branch is protected. Signing failed, see …",
+        ),
+        (
+            refused("pre-receive hook declined"),
+            "push-refused-by-remote: pre-receive hook declined",
+        ),
+        (
+            format!(
+                "remote: https://ann/tok3n@host.example said no\n{}",
+                refused("hook declined")
+            ),
+            "push-refused-by-remote: hook declined",
+        ),
+        (refused("non-fast-forward"), "push-non-fast-forward"),
+    ];
+    for (raw, wanted) in cases {
+        assert_eq!(told(&raw), wanted, "{raw}");
+    }
+    let long = "remote: line\n".repeat(20) + &refused("hook declined");
+    assert_eq!(told(&long).matches("line").count(), 8);
 }
 
 #[test]
@@ -32,32 +54,10 @@ fn classify_git_error_names_a_pull_that_cannot_reconcile() {
     }
 }
 
-/// The class each text gets, in the order the tests run. A commit's text is its hooks' output,
-/// so the pull and push classes never apply to it: the pre-commit framework prints "Check for
-/// merge conflicts....Passed" on every run.
+/// The class each text gets, in the order the tests run.
 #[test]
-fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
-    let cases: [(&str, &str, &str); 17] = [
-        (
-            "Check for merge conflicts....Passed\nflake8....Failed\n- hook id: flake8",
-            "commit",
-            "pre-commit-hook",
-        ),
-        (
-            "error: gpg failed to sign the data",
-            "commit",
-            "gpg-sign-failed",
-        ),
-        (
-            "fatal: cannot do a partial commit during a merge.",
-            "commit",
-            "merge-in-progress",
-        ),
-        (
-            "updates were rejected; conflict",
-            "commit",
-            "commit-rejected",
-        ),
+fn the_class_order_is_pinned() {
+    let cases: [(&str, &str, &str); 13] = [
         (
             "! [rejected] main -> main (non-fast-forward)",
             "push",
@@ -125,5 +125,80 @@ fn the_class_order_is_pinned_and_a_commit_never_reads_as_a_pull() {
     ];
     for (text, operation, code) in cases {
         assert_eq!(classify_git_error(text, operation).code, code, "{text}");
+    }
+}
+
+/// Git prints the address of the remote on many lines, and one may hold a password.
+#[test]
+fn no_word_of_git_names_the_address_of_the_remote() {
+    let cases = [
+        (
+            "To https://ann:tok3n@host.example/shop.git\n ! [rejected] main -> main (fetch first)",
+            "push",
+            "push-non-fast-forward",
+        ),
+        (
+            "To https://ann:tok3n@host.example/shop.git\n ! [remote rejected] main -> main (pre-receive hook declined)",
+            "push",
+            "push-refused-by-remote: pre-receive hook declined",
+        ),
+        (
+            "fatal: unable to access 'https://ann:tok3n@host.example/shop.git/': Could not resolve host: host.example",
+            "push",
+            "git-command-failed: git push: fatal: unable to access '…': Could not resolve host: host.example",
+        ),
+        (
+            "fatal: Authentication failed for 'https://ann:to'k3n@host.example/shop.git/'",
+            "push",
+            "remote-auth: fatal: Authentication failed for '…'",
+        ),
+        (
+            "fatal: '/work/a b/shop.git' does not appear to be a git repository",
+            "push",
+            "remote-unreachable: fatal: '…' does not appear to be a git repository",
+        ),
+        (
+            "tok3n@host.example: Permission denied (publickey).",
+            "push",
+            "remote-auth: … Permission denied (publickey).",
+        ),
+        (
+            "error: failed to push some refs to '../shop.git'",
+            "push",
+            "git-command-failed: git push: error: failed to push some refs to '…'",
+        ),
+        (
+            "From https://ann:tok3n@host.example/shop\nfatal: couldn't find remote ref 'refs/heads/main'",
+            "fetch",
+            "no-upstream: fatal: couldn't find remote ref 'refs/heads/main'",
+        ),
+        // A `/` that was not escaped ends the name of the host too early, and Git then names the rest.
+        (
+            "fatal: unable to access 'https://tok/k3n@host.example/shop.git/': Could not resolve host: tok",
+            "push",
+            "git-command-failed: git push: fatal: unable to access …",
+        ),
+        (
+            "ssh: Could not resolve hostname ann:tok: nodename nor servname provided\nerror: failed to push some refs to 'ssh://ann:tok/k3n@host.example/shop.git'",
+            "push",
+            "git-command-failed: git push",
+        ),
+    ];
+    for (raw, operation, told) in cases {
+        let info = classify_git_error(raw, operation);
+        assert_eq!(classified_error_string(&info), told, "{raw}");
+    }
+}
+
+/// The path is all a person has to go by: the lock to delete, the file to give back to themselves.
+#[test]
+fn a_file_of_this_computer_keeps_its_name() {
+    for raw in [
+        "fatal: Unable to create '/work/shop/.git/index.lock': File exists.",
+        "error: unable to unlink old 'docs/orders.md': Permission denied",
+        "warning: unable to access '/work/.config/git/attributes': Permission denied",
+    ] {
+        let told = classified_error_string(&classify_git_error(raw, "pull"));
+        assert!(told.ends_with(raw), "{told}");
     }
 }

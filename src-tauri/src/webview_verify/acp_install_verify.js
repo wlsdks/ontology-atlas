@@ -61,7 +61,7 @@
     // launch with `ONTOLOGY_ATLAS_VERIFY_ROUTE=/ko/agents/` or this reports the miss.
     result.sheetOpen = !!find("app-settings-popover");
 
-    if (!find("app-settings-runtimes")) {
+    if (!find("agents-chat")) {
       result.step = "reach-agents-destination";
       result.reason = "not on the Agents destination (run with ONTOLOGY_ATLAS_VERIFY_ROUTE=/ko/agents/)";
       again(400);

@@ -148,8 +148,7 @@
     "missingHeading": "Missing dependency reference",
     "missingHint": "These project references no longer exist. Click chips to remove them one by one.",
     "searchPlaceholder": "Search projects: name or address",
-    "noMatch": "No matching results",
-    "hubBadge": "Hub"
+    "noMatch": "No matching results"
   },
   "markdown": {
     "tabWrite": "Write",

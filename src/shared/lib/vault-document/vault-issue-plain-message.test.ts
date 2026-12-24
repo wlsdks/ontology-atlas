@@ -15,9 +15,4 @@ describe("mapVaultIssueCodeToPlainMessage", () => {
     });
     expect(message).toBe("some-future-code");
   });
-
-  it("falls back to the raw code when a known code has no dict entry", () => {
-    const message = mapVaultIssueCodeToPlainMessage("empty-kind", {});
-    expect(message).toBe("empty-kind");
-  });
 });

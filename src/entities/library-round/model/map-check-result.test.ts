@@ -42,7 +42,7 @@ describe('the last finished map check', () => {
     ['more left-out concepts than it counted', JSON.stringify({ ...check, leftOut: ['a', 'b'] })],
     ['more left-out concepts than a check names', JSON.stringify({ ...check, notDated: 5_001, leftOut: Array(5_001).fill('a') })],
     ['more findings than a check keeps', JSON.stringify({ ...check, totalFindings: 5_001, findings: Array(5_001).fill(finding) })],
-    ['text longer than any check writes', ' '.repeat(4_000_001) + 'x'],
+    ['text longer than any check writes', ' '.repeat(4_000_001) + JSON.stringify(check)],
     ['nesting past the parser', '['.repeat(200_000)],
   ])('says a file could not be read when it holds %s', (_name, text) => {
     expect(parseFinishedMapCheck(text)).toEqual({ status: 'unreadable' });

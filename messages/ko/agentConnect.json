@@ -1,13 +1,9 @@
 {
   "title": "코딩 에이전트 연결",
-  "subtitle": "에이전트를 연결하면 에이전트가 온톨로지를 만들고 갱신해요.",
   "close": "닫기",
-  "statusConnected": "{agent}가 {ago} 이 지도에서 작업했어요.",
   "claudeCode": "Claude Code: .mcp.json",
   "codex": "Codex: 명령 한 줄",
-  "previewLabel": "연결되면 에이전트는 이렇게 읽어요",
   "copyHandoff": "프롬프트 복사",
-  "handoffCopied": "복사됨",
   "step2Title": "에이전트 다시 시작",
   "step2Desc": "방금 연결한 에이전트를 껐다 켜면 적용돼요. 나머지는 그대로 둬도 돼요.",
   "step3Title": "연결 확인",

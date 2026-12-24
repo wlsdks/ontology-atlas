@@ -29,6 +29,24 @@ pub fn note(line: &str) {
     }
 }
 
+/// Stands in for the Trash: moves the file to `trash` in the walk's folder, under a name nothing has
+/// there. A refusal leaves the file where it is, as the system's does.
+pub fn to_trash(file: &std::path::Path) -> Result<PathBuf, String> {
+    let trash = PathBuf::from(format!("{}/trash", *DIR));
+    std::fs::create_dir_all(&trash).map_err(|error| error.to_string())?;
+    let name = file.file_name().ok_or("it has no name")?.to_string_lossy().into_owned();
+    let mut place = trash.join(&name);
+    for number in 2.. {
+        if place.symlink_metadata().is_err() {
+            break;
+        }
+        place = trash.join(format!("{number} {name}"));
+    }
+    std::fs::rename(file, &place).map_err(|error| error.to_string())?;
+    note(&format!("trash {} -> {}", file.display(), place.display()));
+    Ok(place)
+}
+
 /// The path the walk answers a file panel with; no answer is a cancel.
 pub fn picked(panel: &str) -> Option<PathBuf> {
     picked_many(panel)?.into_iter().next()

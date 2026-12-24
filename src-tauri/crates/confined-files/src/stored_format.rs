@@ -5,7 +5,7 @@ use std::fmt;
 use std::io::{self, Read};
 
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, Visitor};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// How a record's format number compares with the one this build writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,7 +23,12 @@ pub enum FormatStanding {
 /// `field` of `record` against `own`. A whole number written as a float (`2.0`) counts as that
 /// number.
 pub fn format_standing(record: &Value, field: &str, own: u32) -> FormatStanding {
-    let Some(number) = record.get(field) else {
+    number_standing(record.get(field), own)
+}
+
+/// [`format_standing`] of the number alone, for a reader that holds no whole record.
+pub fn number_standing(number: Option<&Value>, own: u32) -> FormatStanding {
+    let Some(number) = number else {
         return FormatStanding::Absent;
     };
     let order = if let Some(whole) = number.as_u64() {
@@ -59,9 +64,7 @@ pub fn reads_as_newer(reader: impl Read, field: &str, own: u32) -> io::Result<bo
         json.end()?;
         Ok(found)
     }) {
-        Ok(found) => {
-            Ok(format_standing(&json!({ field: found }), field, own) == FormatStanding::Newer)
-        }
+        Ok(found) => Ok(number_standing(Some(&found), own) == FormatStanding::Newer),
         Err(error) if error.is_io() => Err(error.into()),
         Err(_) => Ok(false),
     }

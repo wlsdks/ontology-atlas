@@ -90,7 +90,7 @@ function inputTagAt(source: string, start: number): string {
   return source.slice(start);
 }
 
-/** Extracts from a **source string** rather than a file, so synthetic probes do not depend on the real count. */
+/** Extracts from a **source string** rather than a file, so a synthetic probe runs the parser the real files run. */
 function collectFromSource(label: string, raw: string): Site[] {
   const sites: Site[] = [];
   const source = stripComments(raw);
@@ -100,55 +100,37 @@ function collectFromSource(label: string, raw: string): Site[] {
     if (!typeMatch) continue;
     const classMatch = tag.match(/className=(?:["']([^"']*)["']|\{`([^`]*)`\})/);
     const className = classMatch?.[1] ?? classMatch?.[2] ?? '';
+
+    const before = source.slice(0, m.index ?? 0);
+    const labelOpen = before.lastIndexOf('<label');
+    const labelClose = before.lastIndexOf('</label>');
+    const wrapped = labelOpen !== -1 && labelOpen > labelClose;
+    let labelFloorPx: number | null = null;
+    if (wrapped) {
+      const labelTag = source.slice(labelOpen, source.indexOf('>', labelOpen) + 1);
+      /*
+       * The floor arrives two ways — as a literal (`min-h-6`) or from
+       * the **value layer** (`fieldLabel({ row: true })`). Not knowing the latter makes
+       * this gate **punish progress** the moment the spec moves into the value layer —
+       * the failure hit twice today.
+       */
+      const viaValueLayer = /fieldLabel\s*\(\s*\{[^}]*\brow:\s*true/.test(labelTag);
+      const floor = labelTag.match(AA_FLOOR_CLASS);
+      labelFloorPx = viaValueLayer ? AA_MIN_PX : floor ? Number(floor[1]) * TAILWIND_STEP_PX : null;
+    }
     sites.push({
       file: label,
       type: typeMatch[1],
       className,
       ownPx: declaredPx(className),
-      labelFloorPx: null,
+      labelFloorPx,
     });
   }
   return sites;
 }
 
 function collect(files: string[]): Site[] {
-  const sites: Site[] = [];
-  for (const file of files) {
-    const source = stripComments(readFileSync(file, 'utf8'));
-    for (const m of source.matchAll(/<input\b/g)) {
-      const tag = inputTagAt(source, m.index ?? 0);
-      const typeMatch = tag.match(/type=["'](checkbox|radio)["']/);
-      if (!typeMatch) continue;
-      const classMatch = tag.match(/className=(?:["']([^"']*)["']|\{`([^`]*)`\})/);
-      const className = classMatch?.[1] ?? classMatch?.[2] ?? '';
-
-      const before = source.slice(0, m.index ?? 0);
-      const labelOpen = before.lastIndexOf('<label');
-      const labelClose = before.lastIndexOf('</label>');
-      const wrapped = labelOpen !== -1 && labelOpen > labelClose;
-      let labelFloorPx: number | null = null;
-      if (wrapped) {
-        const labelTag = source.slice(labelOpen, source.indexOf('>', labelOpen) + 1);
-        /*
-         * The floor arrives two ways — as a literal (`min-h-6`) or from
-         * the **value layer** (`fieldLabel({ row: true })`). Not knowing the latter makes
-         * this gate **punish progress** the moment the spec moves into the value layer —
-         * the failure hit twice today.
-         */
-        const viaValueLayer = /fieldLabel\s*\(\s*\{[^}]*\brow:\s*true/.test(labelTag);
-        const floor = labelTag.match(AA_FLOOR_CLASS);
-        labelFloorPx = viaValueLayer ? AA_MIN_PX : floor ? Number(floor[1]) * TAILWIND_STEP_PX : null;
-      }
-      sites.push({
-        file: file.slice(ROOT.length + 1),
-        type: typeMatch[1],
-        className,
-        ownPx: declaredPx(className),
-        labelFloorPx,
-      });
-    }
-  }
-  return sites;
+  return files.flatMap((file) => collectFromSource(file.slice(ROOT.length + 1), readFileSync(file, 'utf8')));
 }
 
 const sites = collect(ROOTS.flatMap(walk));
@@ -175,6 +157,9 @@ describe('target size of native checkboxes and radios (WCAG 2.5.8 AA)', () => {
     );
     expect(probe.length, 'could not extract the synthetic checkbox — the tag parser is dead').toBe(1);
     expect(probe[0].ownPx, 'could not read the size of the synthetic checkbox').toBe(16);
+    expect(probe[0].labelFloorPx, 'a checkbox outside a label has no label floor').toBeNull();
+    const labelled = collectFromSource('probe.tsx', '<label className="min-h-6"><input type="radio" className="size-4" /></label>');
+    expect(labelled[0]?.labelFloorPx, 'could not read the floor of the label around it').toBe(24);
   });
 
   it.each(sites.map((s) => [`${s.file} (${s.type})`, s] as const))(

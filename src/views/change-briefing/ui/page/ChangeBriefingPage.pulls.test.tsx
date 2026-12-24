@@ -65,8 +65,6 @@ describe('Changes page pull requests', () => {
     expect(page.bridge.calls('git_briefing_public_inventory')).toHaveLength(0);
     await readPulls();
     expect(await screen.findByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Prepare prompt' })).toBeNull();
-    expect(screen.queryByRole('checkbox', { name: /Select PR/ })).toBeNull();
     press(screen.getByRole('button', { name: /Make checkout confirmation clear/ }));
     expect(await screen.findByText('Author original for PR 17.')).toBeVisible();
     expect(screen.queryByRole('button', { name: /Keep the order timeline readable/ })).toBeNull();
@@ -109,17 +107,5 @@ describe('Changes page pull requests', () => {
     expect(await screen.findByRole('button', { name: /Make checkout confirmation clear/ })).toBeVisible();
     expect(screen.getByRole('button', { name: /Keep the order timeline readable/ })).toBeVisible();
     expect(screen.queryByTestId('briefing-status')).toBeNull();
-  });
-
-  it('finds a late PR in a long list and returns to the filtered row', async () => {
-    await openBriefing('inventory-large');
-    await readPulls();
-    const search = await screen.findByRole('textbox', { name: 'Find loaded PRs by title or number' });
-    fireEvent.change(search, { target: { value: '#60' } });
-    press(screen.getByRole('button', { name: /Change request 60/ }));
-    expect(await screen.findByText('Author original for PR 60.')).toBeVisible();
-    press(screen.getByRole('button', { name: 'Back to PRs' }));
-    expect(screen.getByRole('textbox', { name: 'Find loaded PRs by title or number' })).toHaveValue('#60');
-    await waitFor(() => expect(screen.getByRole('button', { name: /Change request 60/ })).toHaveFocus());
   });
 });

@@ -11,11 +11,14 @@ import { connectorPasses } from '../model/connector-summary';
 export function WaitingHere({
   connector,
   changed,
+  mayAllow,
   onAllow,
   testIdPrefix,
 }: {
   connector: ConnectorRecord;
   changed: boolean;
+  /** Allowing switches the server on, so it waits for what its switch waits for. */
+  mayAllow: boolean;
   onAllow: () => void;
   testIdPrefix: string;
 }) {
@@ -43,6 +46,7 @@ export function WaitingHere({
         data-testid={`${testIdPrefix}-item-allow`}
         hoverSurface="lift"
         className="mt-2"
+        disabled={!mayAllow}
         onClick={onAllow}
       >
         <ShieldCheck size={ICON_SIZE.sm} aria-hidden />

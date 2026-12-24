@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: desktop
 date: 2026-12-23
-result: "0 waits without a limit in shipped app code, from 19; about 0.6 ms more for each Git read"
+result: "0 waits without a limit or a Stop in shipped app code, from 19; about 0.6 ms more for each Git read"
 ---
 
 # Every wait on another program ends
@@ -21,7 +21,9 @@ person quit the app. Installs had the same wait fixed before, one call at a time
 One function runs every Git that stays on this computer (`src-tauri/src/git/runner.rs`). A limit is
 part of its type, and the caller says whether the run reads (two minutes) or changes something
 (twenty, since a large worktree is rightly slow). It holds even when the system holds the program's
-start. `open` gets 15 seconds. Clippy refuses the calls that wait without a limit in shipped code
+start. A commit from the Git screen is the one run a person ends and no clock: its hooks and its
+signing program may rightly need longer than any limit, so the screen shows the time and a Stop,
+which gets its answer even when the system holds the start. `open` gets 15 seconds. Clippy refuses the calls that wait without a limit in shipped code
 (`src-tauri/clippy.toml`).
 
 An end needs an honest answer. Several callers took "no answer" for "no": a fix was called fixed

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
+import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import type { AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 import {
   restoreOverOf,
@@ -8,7 +9,6 @@ import {
   type GitChangeEntry,
   type GitCommitInfo,
   type GitRestoreOver,
-  type GitSnapshotResult,
   type GitStatusResult,
 } from "@/shared/lib/git/tauri-git";
 import type { DocumentFollow } from "../lib/document-follow";
@@ -19,23 +19,19 @@ import type { Translator } from "../lib/translator";
 import type { ConceptEgo } from "../model/build-concept-ego";
 import { readCommitScope } from "../model/commit-scope";
 import { buildTimeline, type CommitSplit } from "../model/timeline-model";
-import { buildTrackModel, type StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
-import { CommitComposer, SnapshotOutcome } from "./commit-confirm";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { CommitDetail } from "./CommitDetail";
 import { DocumentHistory } from "./commit-detail/DocumentHistory";
 import { DetailSection } from "./commit-detail/DetailSection";
 import { ConceptFacts } from "./ConceptFacts";
 import { DiscardDock } from "./DiscardDock";
-import { useInlineConfirmFocus } from "./DocumentConfirmStep";
 import { MergedWorktreesDoor } from "./MergedWorktreesDoor";
 import { PendingDocumentPane, type ChangedDocument } from "./PendingDocumentPane";
 import { PullScopePane } from "./PullScopePane";
-import { RemoteResultLine, RemoteSetup } from "./remote-controls";
+import { RestoreResultLine } from "./RestoreResultLine";
 import { StepList, StepListScroller, type PendingRow } from "./StepList";
-import { SyncTrack } from "./sync-track/SyncTrack";
 
 /**
  * The reader's narrowest width beside a context column: a document line and its changed-line marks
@@ -74,25 +70,12 @@ function useContextColumnFits(grid: RefObject<HTMLElement | null>, timeline: Ref
 
 export interface GitWorkbenchProps {
   t: Translator;
-  vaultPath: string | null;
-  status: GitStatusResult | null;
+  vaultPath: string;
+  status: GitStatusResult;
   documents: ChangedDocument[];
   otherChanges: GitChangeEntry[];
   statusCounts: GitChangeCounts;
   changeCount: number;
-  predictedSubject: string;
-  hasChanges: boolean;
-  confirming: boolean;
-  setConfirming: (v: boolean) => void;
-  pushOptIn: boolean;
-  setPushOptIn: (v: boolean) => void;
-  snapshotting: boolean;
-  snapshotResult: GitSnapshotResult | null;
-  snapshotPushFailure: string | null;
-  snapshotError: string | null;
-  confirmSnapshot: () => void;
-  snapshotMessage: string;
-  setSnapshotMessage: (v: string) => void;
   selection: WorkbenchSelection;
   setSelection: (v: WorkbenchSelection) => void;
   diffFiles: AtlasGitDiffFile[];
@@ -116,25 +99,12 @@ export interface GitWorkbenchProps {
   restoreError: string | null;
   selectedPath: string | null;
   setSelectedPath: (v: string | null) => void;
-  remoteOpen: boolean;
-  setRemoteOpen: (v: boolean) => void;
-  remoteUrl: string;
-  setRemoteUrl: (v: string) => void;
-  remoteRunning: boolean;
-  remoteError: string | null;
-  remoteNotice: string | null;
-  onSetRemote: () => void;
-  /**
-   * Where this branch's steps can go, read by the panel: the status's answer, with an `origin`
-   * that `git_set_remote` just saved counted before the status read says so.
-   */
+  /** Where this branch's commits can go, read from the status. */
   remoteState: GitRemoteState;
+  /** The bar's Fetch, Pull or Push that runs now: documents wait, one write at a time. */
   remoteBusy: null | RemoteAction;
-  onRemoteAction: (kind: RemoteAction) => void;
-  remoteActionNotice: string | null;
-  remoteActionError: string | null;
-  /** When "Check again" last read the remote, in the reader's words; `null` before one. */
-  checkedAgo: string | null;
+  /** When the remote was last read, in the reader's words; `null` when that is not known. */
+  lastFetch: string | null;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
   /** Concepts whose code changed after their document (the map's verdict). */
   staleIds: ReadonlySet<string>;
@@ -156,15 +126,13 @@ function namedPaths(paths: readonly string[]): string {
   return [...paths.slice(0, PATHS_NAMED), ...(rest > 0 ? [`+${rest}`] : [])].join(", ");
 }
 
-function folderNameOf(path: string | null): string {
-  if (!path) return "";
+function folderNameOf(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts.at(-1) ?? path;
 }
 
 /**
- * The workbench: the track of where the work is, then the timeline beside the selection's
- * reader, and a context column where it fits. Writes run only from their own button's press.
+ * The workbench: the timeline beside the selection's reader, and a context column where it fits. Writes run only from their own button's press.
  */
 export function GitWorkbench(props: GitWorkbenchProps) {
   const {
@@ -175,10 +143,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     otherChanges,
     statusCounts,
     changeCount,
-    confirming,
-    setConfirming,
-    snapshotting,
-    snapshotResult,
     selection,
     setSelection,
     diffFiles,
@@ -195,28 +159,21 @@ export function GitWorkbench(props: GitWorkbenchProps) {
   } = props;
   const locale = useLocale();
   const [contextHost, setContextHost] = useState<HTMLElement | null>(null);
-  const { triggerRef, initialRef, close, onKeyDown } = useInlineConfirmFocus(confirming, setConfirming, {
-    busy: snapshotting,
-  });
-
-  const uncompared = status?.uncompared ?? [];
-  const upstream = status?.upstream ?? null;
-  const branch = status?.branch ?? null;
+  const uncompared = status.uncompared ?? [];
+  const upstream = status.upstream ?? null;
   const tracking = remoteState === "tracking";
-  const ahead = status?.ahead ?? null;
-  const behind = status?.behind ?? null;
+  const { ahead, behind, repoRoot } = status;
   /*
    * Which commits read are only here: `ahead` of them with an upstream, all of them with no remote
    * at all, and unknown otherwise (a remote but no upstream, or counts git could not read).
    */
   const split: CommitSplit =
     tracking && ahead !== null ? "tracking" : remoteState === "no-remote" ? "local" : "unknown";
-  const repoRoot = status?.repoRoot ?? null;
-  const inSubfolder = Boolean(repoRoot && vaultPath && vaultPath !== repoRoot);
-  const aheadHashes = status?.aheadHashes;
-  const aheadIdsCut = status?.aheadIdsCut;
-  const aheadWithoutMerges = status?.aheadWithoutMerges;
-  const aheadInFolder = status?.aheadInFolder;
+  const inSubfolder = Boolean(repoRoot && vaultPath !== repoRoot);
+  const aheadHashes = status.aheadHashes;
+  const aheadIdsCut = status.aheadIdsCut;
+  const aheadWithoutMerges = status.aheadWithoutMerges;
+  const aheadInFolder = status.aheadInFolder;
   const scope = useMemo(
     () =>
       readCommitScope({
@@ -226,27 +183,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         aheadIdsCut,
         aheadWithoutMerges,
         aheadInFolder,
-        inSubfolder,
         commits: history,
       }),
-    [split, ahead, aheadHashes, aheadIdsCut, aheadWithoutMerges, aheadInFolder, inSubfolder, history],
+    [split, ahead, aheadHashes, aheadIdsCut, aheadWithoutMerges, aheadInFolder, history],
   );
-  const operation = status?.operation ?? null;
   // A write already running holds the document writes too: one write at a time.
-  const writeBusy = props.restoreBusy || remoteBusy !== null || snapshotting;
-
-  const model = buildTrackModel({
-    pendingCount: changeCount,
-    ahead,
-    behind,
-    historyCount: history.length,
-    historyHasMore,
-    remoteState,
-    remoteBusy,
-    committing: snapshotting,
-    operation,
-    checked: props.checkedAgo !== null,
-  });
+  const writeBusy = props.restoreBusy || remoteBusy !== null;
 
   /** Every changed file the reader can show: concept documents, then the other files. */
   const allDocuments = useMemo<ChangedDocument[]>(
@@ -297,7 +239,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       buildTimeline({
         behind: tracking ? behind : null,
         pendingCount: allDocuments.length,
-        confirming,
         commits: history,
         stretches: scope.stretches,
         split,
@@ -305,64 +246,13 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         referenceMs: historyNowMs,
         locale,
       }),
-    [tracking, behind, allDocuments.length, confirming, history, scope, split, historyNowMs, locale],
+    [tracking, behind, allDocuments.length, history, scope, split, historyNowMs, locale],
   );
-
-  const currentStation: StationId | null =
-    selection.kind === "pending"
-      ? hasChangesStation(changeCount)
-      : selection.kind === "remote"
-        ? "remote"
-        : scope.unpushed.has(selection.hash)
-          ? "unpushed"
-          : null;
-
-  /**
-   * The stations whose section the timeline draws now: a station controls only those. Only here
-   * counts once it holds a commit to open; commits outside the folder alone are a named fact, and
-   * that station's press stays on Push.
-   */
-  const drawnSections = useMemo(() => {
-    const drawn = new Set<StationId>();
-    for (const item of items) {
-      if (item.type === "section" && (item.section === "pending" || item.section === "remote")) drawn.add(item.section);
-      if (item.type === "commit-row" && item.stretch === "unpushed") drawn.add("unpushed");
-    }
-    return drawn;
-  }, [items]);
 
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const columnsRef = useRef<HTMLDivElement | null>(null);
   const wide = useContextColumnFits(columnsRef, timelineRef);
-  /** A station's press selects the first row of its stretch, so the detail beside it follows. */
-  const selectStation = (station: StationId) => {
-    if (station === "remote" && drawnSections.has("remote")) setSelection({ kind: "remote" });
-    if (station === "pending" && pendingRows.length > 0) {
-      setSelection({ kind: "pending" });
-      setSelectedPath(pendingRows[0].path);
-    }
-    if (station === "unpushed") {
-      const first = items.find((item) => item.type === "commit-row" && item.stretch === "unpushed");
-      const commit = first?.type === "commit-row" ? history[first.index] : undefined;
-      if (commit) setSelection({ kind: "commit", hash: commit.hash });
-    }
-    const row = timelineRef.current?.querySelector<HTMLElement>(`[data-section-first="${station}"]`);
-    if (row) {
-      row.focus({ preventScroll: true });
-      row.scrollIntoView?.({ block: "nearest" });
-      return;
-    }
-    timelineRef.current?.querySelector<HTMLElement>(`[data-section="${station}"]`)?.scrollIntoView?.({ block: "nearest" });
-  };
-
-  // The composer lives in the timeline; bring it into view when it opens below the fold.
-  const composerRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (confirming) composerRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [confirming]);
-
-  const settledHash = snapshotResult?.commitHash ?? null;
-  const showRemoteSetup = props.remoteOpen && remoteState === "no-remote";
+  const evidence = useKeptScroll(`${vaultPath}:git:evidence:${selection.kind === "commit" ? selection.hash : selection.kind === "pending" ? shownPath : "remote"}`);
   /*
    * A step named by what it changed, for a document's history rows: its concepts, then the
    * documents an automatic subject names, then the person's sentence without its code.
@@ -397,7 +287,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     />
   );
 
-  const folderLabel = `${repoRoot && vaultPath && vaultPath.startsWith(repoRoot) && vaultPath !== repoRoot ? vaultPath.slice(repoRoot.length).replace(/^[\\/]/, "") : folderNameOf(vaultPath)}/`;
+  const folderLabel = `${repoRoot && vaultPath.startsWith(repoRoot) && vaultPath !== repoRoot ? vaultPath.slice(repoRoot.length).replace(/^[\\/]/, "") : folderNameOf(vaultPath)}/`;
 
   return (
     <div
@@ -405,78 +295,27 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       data-shape="decide"
       className="git-fade-in flex flex-1 flex-col min-h-0"
     >
-      <SyncTrack
-        t={t}
-        model={model}
-        folderName={folderNameOf(vaultPath)}
-        branch={branch}
-        headShortHash={status?.headShortHash ?? null}
-        upstream={upstream}
-        remoteState={remoteState}
-        ahead={ahead}
-        behind={behind}
-        pendingCount={changeCount}
-        currentStation={currentStation}
-        confirming={confirming}
-        commitRef={triggerRef}
-        onCommit={() => setConfirming(true)}
-        onRemoteAction={(kind) => {
-          // A Pull shows what it touches while it runs: the remote stretch's scope pane.
-          if (kind === "pull") setSelection({ kind: "remote" });
-          props.onRemoteAction(kind);
-        }}
-        onStation={selectStation}
-        drawnSections={drawnSections}
-        pushOutside={scope.outsideFolder}
-        remoteOpen={props.remoteOpen}
-        setRemoteOpen={props.setRemoteOpen}
-        checkedAgo={props.checkedAgo}
-        outsideFolder={inSubfolder}
-        results={
-          <>
-            <RemoteResultLine notice={props.remoteActionNotice} error={props.remoteActionError} />
-            <RemoteResultLine kind="restore" notice={props.restoreNotice} error={props.restoreError} />
-            <SnapshotOutcome
-              t={t}
-              result={snapshotResult}
-              error={props.snapshotError}
-              fallbackCount={changeCount}
-              pushFailure={props.snapshotPushFailure}
-            />
-            {uncompared.length > 0 ? (
-              <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
-                {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
-              </p>
-            ) : null}
-          </>
-        }
-      />
-      <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
-      {showRemoteSetup ? (
-        <div className="mt-3 flex-none">
-          <RemoteSetup
-            t={t}
-            remoteUrl={props.remoteUrl}
-            setRemoteUrl={props.setRemoteUrl}
-            remoteRunning={props.remoteRunning}
-            remoteError={props.remoteError}
-            remoteNotice={props.remoteNotice}
-            onSubmit={props.onSetRemote}
-          />
-        </div>
-      ) : null}
+      <div className="flex flex-none flex-col gap-1 border-b border-[color:var(--color-divider)] py-3 empty:hidden">
+        <RestoreResultLine notice={props.restoreNotice} error={props.restoreError} />
+        {uncompared.length > 0 ? (
+          <p data-testid="atlas-git-uncompared" className="wrap-anywhere text-pretty text-label leading-label text-[color:var(--color-text-tertiary)]">
+            {t("uncomparedNotice", { count: uncompared.length, paths: namedPaths(uncompared) })}
+          </p>
+        ) : null}
+        <MergedWorktreesDoor t={t} vaultPath={vaultPath} />
+      </div>
 
       <div
         ref={columnsRef}
         className={cn(
-          "grid flex-1 grid-cols-1 border-t border-[color:var(--color-divider)] min-h-0",
+          "grid flex-1 grid-cols-1 min-h-0",
           "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",
           wide && "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
         )}
       >
         <div ref={timelineRef} className="flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)]">
           <StepListScroller
-            scrollKey={vaultPath && `${vaultPath}:git:steps`}
+            scrollKey={`${vaultPath}:git:steps`}
             hasMore={historyHasMore}
             busy={props.historyMoreBusy}
             onMore={props.onMoreHistory}
@@ -490,7 +329,6 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               onMore={props.onMoreHistory}
               concepts={concepts}
               staleIds={staleIds}
-              settledHash={settledHash}
               pendingRows={pendingRows}
               shownPendingPath={shownPath}
               onSelectPending={(path) => {
@@ -501,32 +339,12 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               setSelection={setSelection}
               upstream={upstream}
               pullBusy={remoteBusy === "pull"}
-              composer={
-                <div ref={composerRef}>
-                  <CommitComposer
-                    t={t}
-                    changeCount={changeCount}
-                    predictedSubject={props.predictedSubject}
-                    snapshotMessage={props.snapshotMessage}
-                    setSnapshotMessage={props.setSnapshotMessage}
-                    pushOptIn={props.pushOptIn}
-                    setPushOptIn={props.setPushOptIn}
-                    upstream={upstream}
-                    remoteState={remoteState}
-                    branch={branch}
-                    snapshotting={snapshotting}
-                    initialRef={initialRef}
-                    onKeyDown={onKeyDown}
-                    onCancel={close}
-                    onConfirm={props.confirmSnapshot}
-                  />
-                </div>
-              }
             />
           </StepListScroller>
         </div>
 
         <div
+          ref={evidence}
           data-testid="atlas-git-evidence"
           className="flex min-w-0 flex-col min-h-0 overflow-y-auto"
         >
@@ -540,7 +358,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               stale={shownDocument ? isStale(shownDocument) : false}
               hunks={diffFiles}
               hunksTooLarge={diffTooLarge}
-              stagedOutsideCount={status?.stagedOutsideVault.length ?? 0}
+              stagedOutsideCount={status.stagedOutsideVault.length}
               discard={(document) =>
                 document.entry.status !== "added" && document.entry.status !== "renamed" ? (
                   <DiscardDock
@@ -561,7 +379,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               upstream={upstream ?? ""}
               behind={behind ?? 0}
               pulling={remoteBusy === "pull"}
-              checkedAgo={props.checkedAgo}
+              lastFetch={props.lastFetch}
               folderLabel={folderLabel}
               outsideFolder={inSubfolder}
               documents={allDocuments.map((document) => ({ path: document.entry.path, label: document.label, kind: document.kind }))}
@@ -574,7 +392,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               if (!picked) return null;
               return (
                 <CommitDetail
-                  key={`${vaultPath ?? ""}:${picked.hash}:${(concepts.get(picked.hash) ?? []).length}`}
+                  key={`${vaultPath}:${picked.hash}:${(concepts.get(picked.hash) ?? []).length}`}
                   t={t}
                   vaultPath={vaultPath}
                   hash={picked.hash}
@@ -627,7 +445,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
               <DetailSection label={t("track.pull.whole")}>
                 <p className="flex flex-col gap-1.5 text-body text-[color:var(--color-text-secondary)]">
                   {repoRoot ? <span className="truncate font-mono">{repoRoot}</span> : null}
-                  {vaultPath ? <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{vaultPath}</span> : null}
+                  <span className="truncate font-mono text-[color:var(--color-text-tertiary)]">{vaultPath}</span>
                 </p>
               </DetailSection>
             ) : null}
@@ -636,8 +454,4 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       </div>
     </div>
   );
-}
-
-function hasChangesStation(changeCount: number): StationId | null {
-  return changeCount > 0 ? "pending" : null;
 }

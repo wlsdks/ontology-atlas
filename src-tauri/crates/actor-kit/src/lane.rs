@@ -15,16 +15,44 @@ mod tests;
 /// Something outside Atlas that is asked for its whole state each time.
 pub trait Source: Send + 'static {
     type Reading: Send + Sync + 'static;
+    /// What another owner tells that a read begins with; `()` for a source that needs nothing.
+    type Needs: Send + 'static;
 
-    fn read(&mut self) -> Result<Self::Reading, Why>;
+    /// Waited for before each read, within its deadline. Without it nothing is read, and the lane
+    /// tells why without a rest: whoever did not tell it rests.
+    fn needs(&mut self) -> impl Future<Output = Result<Self::Needs, Why>> + Send;
+
+    /// `earlier` is the last reading while the lane holds one, for what only two readings tell, such
+    /// as a rate.
+    fn read(
+        &mut self,
+        needs: Self::Needs,
+        earlier: Option<Earlier<'_, Self::Reading>>,
+    ) -> Result<Self::Reading, Why>;
 }
+
+/// The reading before one.
+#[derive(Debug)]
+pub struct Earlier<'a, T> {
+    pub reading: &'a T,
+    /// From the beginning of its read to the beginning of this one, each after what it needs came.
+    pub ago: Duration,
+}
+
+impl<T> Clone for Earlier<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Earlier<'_, T> {}
 
 /// How often a lane reads and how long what it read is good for.
 #[derive(Debug, Clone, Copy)]
 pub struct Pace {
     /// A reading that began this lately answers an ask without another.
     pub shared_for: Duration,
-    /// A read that takes longer is a miss.
+    /// A read that takes longer, with the wait for what it needs, is a miss.
     pub deadline: Duration,
     /// The rest after one miss; each further miss in a row doubles it.
     pub first_rest: Duration,
@@ -106,6 +134,8 @@ enum Rest {
     /// A late read still holds the source.
     UntilItReturns,
     Until(Instant),
+    /// What the read needs did not come. Only an ask from before that is answered by it.
+    NeededMore(Instant),
 }
 
 impl<T> Default for Told<T> {
@@ -124,6 +154,7 @@ impl<T> Told<T> {
             Rest::No => self.held.is_younger_than(shared_for, asked),
             Rest::UntilItReturns => true,
             Rest::Until(end) => asked < end,
+            Rest::NeededMore(at) => asked <= at,
         }
     }
 }
@@ -165,12 +196,29 @@ async fn read_once<S: Source>(
     misses_in_a_row: &mut u32,
     tells: &watch::Sender<Told<S::Reading>>,
 ) -> Option<S> {
-    let began = Instant::now();
+    let deadline = Instant::now() + pace.deadline;
+    let needs = timeout_at(deadline, source.needs()).await;
+    let needs = match needs.unwrap_or(Err(Why::Late)) {
+        Ok(needs) => needs,
+        Err(why) => {
+            tells.send_modify(|told| {
+                told.held.miss(why);
+                told.rest = Rest::NeededMore(Instant::now());
+            });
+            return Some(source);
+        }
+    };
+    let last = tells.borrow().held.last();
     let mut reading = spawn_blocking(move || {
-        let read = source.read();
-        (source, read)
+        let began = Instant::now();
+        let earlier = last.as_ref().map(|(reading, at)| Earlier {
+            reading: reading.as_ref(),
+            ago: began.saturating_duration_since(*at),
+        });
+        let read = source.read(needs, earlier);
+        (source, read.map(|reading| (Arc::new(reading), began)))
     });
-    let (ended, is_late) = match timeout_at(began + pace.deadline, &mut reading).await {
+    let (ended, is_late) = match timeout_at(deadline, &mut reading).await {
         Ok(ended) => (ended, false),
         Err(_) => (returned_late(reading, pace, tells).await, true),
     };
@@ -186,10 +234,9 @@ async fn read_once<S: Source>(
         0 => Rest::No,
         misses => Rest::Until(Instant::now() + pace.rest_after(misses)),
     };
-    let read = read.map(Arc::new);
     tells.send_modify(|told| {
         match read {
-            Ok(value) => told.held = Held::read(value, began),
+            Ok((value, began)) => told.held = Held::read(value, began),
             Err(why) => told.held.miss(why),
         }
         if is_late && back.is_some() {

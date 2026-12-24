@@ -1,6 +1,6 @@
 use super::{name_in, node_option_takes_next};
 use crate::work_status::agent_sessions::plain_text::PlainText;
-use crate::work_status::load::attribute::ToolGroup;
+use machine_facts::Runtime;
 
 const NODE: &str = "/opt/runtime/bin/node";
 const PYTHON: &str = "/opt/runtime/bin/python3.13";
@@ -20,9 +20,9 @@ fn block_counting(count: usize, program: &str, arguments: &[&str]) -> Vec<u8> {
 }
 
 /// The name read from `written`, in a buffer that is checked to hold only zeros afterwards.
-fn read(kind: ToolGroup, written: &[u8]) -> Option<String> {
+fn read(runtime: Runtime, written: &[u8]) -> Option<String> {
     let mut buffer = vec![0xAA; written.len() + 64];
-    let name = name_in(&mut buffer, kind, |block| {
+    let name = name_in(&mut buffer, runtime, |block| {
         block[..written.len()].copy_from_slice(written);
         Some(written.len())
     });
@@ -33,7 +33,7 @@ fn read(kind: ToolGroup, written: &[u8]) -> Option<String> {
 fn node(arguments: &[&str]) -> Option<String> {
     let arguments = [&["node"], arguments].concat();
     read(
-        ToolGroup::Node,
+        Runtime::Node,
         &block_counting(arguments.len(), NODE, &arguments),
     )
 }
@@ -41,7 +41,7 @@ fn node(arguments: &[&str]) -> Option<String> {
 fn python(arguments: &[&str]) -> Option<String> {
     let arguments = [&["python3"], arguments].concat();
     read(
-        ToolGroup::Python,
+        Runtime::Python,
         &block_counting(arguments.len(), PYTHON, &arguments),
     )
 }
@@ -139,7 +139,7 @@ fn a_word_that_may_hold_a_secret_has_no_name() {
         .position(|byte| *byte == b'?')
         .expect("the mark");
     no_utf8[at] = 0xFF;
-    assert_eq!(read(ToolGroup::Node, &no_utf8), None);
+    assert_eq!(read(Runtime::Node, &no_utf8), None);
 }
 
 /// A program that renames itself writes any text it likes over its arguments, a value of its
@@ -161,41 +161,40 @@ fn a_program_under_any_other_name_than_the_runtimes_has_none_to_show() {
             }
             let words = [&[title], rest].concat();
             let written = block_counting(words.len(), NODE, &words);
-            assert_eq!(read(ToolGroup::Node, &written), None, "{title}");
+            assert_eq!(read(Runtime::Node, &written), None, "{title}");
         }
     }
     // The name filled all the room, so the environment follows at once, though three were counted.
     let full = block_counting(3, NODE, &["server marker6"]);
-    assert_eq!(read(ToolGroup::Node, &full), None);
+    assert_eq!(read(Runtime::Node, &full), None);
 }
 
 #[test]
 fn nothing_past_the_count_of_arguments_is_a_name() {
     let odd_environment = ["node", "marker4.mjs"];
     assert_eq!(
-        read(ToolGroup::Node, &block_counting(1, NODE, &odd_environment)),
+        read(Runtime::Node, &block_counting(1, NODE, &odd_environment)),
         None
     );
     // `node "" marker3` with an empty name of its own: the count starts at that empty name.
     let nameless = block_counting(2, NODE, &["", "-", "marker4.mjs"]);
-    assert_eq!(read(ToolGroup::Node, &nameless), None);
+    assert_eq!(read(Runtime::Node, &nameless), None);
     // Every length of path, so the filling is counted right.
     for length in 1..=9 {
         let program = format!("/{}/node", "x".repeat(length));
         let written = block_counting(2, &program, &["node", "a.js"]);
-        assert_eq!(read(ToolGroup::Node, &written).as_deref(), Some("a.js"));
+        assert_eq!(read(Runtime::Node, &written).as_deref(), Some("a.js"));
     }
 }
 
 #[test]
 fn a_block_of_another_program_or_a_broken_one_has_no_name() {
     let written = block_counting(2, NODE, &["node", "a.js"]);
-    assert_eq!(read(ToolGroup::Python, &written), None);
-    assert_eq!(read(ToolGroup::Other, &written), None);
+    assert_eq!(read(Runtime::Python, &written), None);
     let other = block_counting(2, "/opt/runtime/bin/claude", &["node", "a.js"]);
-    assert_eq!(read(ToolGroup::Node, &other), None);
+    assert_eq!(read(Runtime::Node, &other), None);
     let negative = [(-1_i32).to_ne_bytes().to_vec(), written[4..].to_vec()].concat();
-    assert_eq!(read(ToolGroup::Node, &negative), None);
+    assert_eq!(read(Runtime::Node, &negative), None);
     // Cut anywhere, it has no name or the right one.
     let end_of_script = written
         .windows(5)
@@ -205,7 +204,7 @@ fn a_block_of_another_program_or_a_broken_one_has_no_name() {
     for length in 0..written.len() {
         let expected = (length >= end_of_script).then(|| "a.js".to_string());
         assert_eq!(
-            read(ToolGroup::Node, &written[..length]),
+            read(Runtime::Node, &written[..length]),
             expected,
             "{length}"
         );
@@ -217,7 +216,7 @@ fn a_block_of_another_program_or_a_broken_one_has_no_name() {
 fn the_block_is_erased_when_the_read_fails_too() {
     for claimed in [None, Some(usize::MAX)] {
         let mut buffer = [0xAA; 256];
-        let name = name_in(&mut buffer, ToolGroup::Node, |block| {
+        let name = name_in(&mut buffer, Runtime::Node, |block| {
             block.fill(b'm');
             claimed
         });
@@ -226,9 +225,7 @@ fn the_block_is_erased_when_the_read_fails_too() {
     }
     let mut buffer = [0xAA; 256];
     let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        name_in(&mut buffer, ToolGroup::Node, |_| {
-            panic!("a read that breaks")
-        })
+        name_in(&mut buffer, Runtime::Node, |_| panic!("a read that breaks"))
     }));
     assert!(panicked.is_err());
     assert_eq!(buffer, [0; 256]);
@@ -266,9 +263,11 @@ mod on_this_mac {
     use super::*;
     use crate::work_status::load::offers::Offers;
     use crate::work_status::load::ports::PortRow;
-    use crate::work_status::load::stand_ins::StandInsOnly;
-    use crate::work_status::load::{Asked, LoadRead, sample};
-    use machine_calls::macos::program_arguments::program_arguments;
+    use crate::work_status::load::stand_ins::read_of;
+    use crate::work_status::load::{Asked, LoadRead};
+    use machine_calls::one_tree::OneTree;
+    use machine_calls::processes::KernelProcesses;
+    use machine_calls::resources::ProgramArguments as _;
 
     /// Sleeps, after writing `TITLE` over its arguments as Node.js does when a program names itself.
     const STAND_IN: &str = r#"
@@ -334,22 +333,11 @@ mod on_this_mac {
     }
 
     fn read_stand_ins() -> LoadRead {
-        let mut mac = StandInsOnly {
+        let tree = OneTree {
             root: std::process::id(),
             keeps_beside: |_| false,
         };
-        let asked = Asked::new(&[], &[]);
-        sample(
-            &mut mac,
-            &[],
-            asked,
-            None,
-            &mut Offers::default(),
-            Instant::now(),
-            0,
-        )
-        .expect("a sample")
-        .0
+        read_of(tree, Asked::new(&[], &[], &[]), &mut Offers::default()).expect("this Mac")
     }
 
     #[test]
@@ -431,18 +419,20 @@ mod on_this_mac {
 
         let mut buffer = vec![0xAA; crate::work_status::load::script_name::BLOCK_BYTES];
         for (stand_in, (name, _, _, script)) in stand_ins.iter().zip(&cases) {
-            let kind = if *name == "node" {
-                ToolGroup::Node
+            let runtime = if *name == "node" {
+                Runtime::Node
             } else {
-                ToolGroup::Python
+                Runtime::Python
             };
             let pid = stand_in.process.id();
-            let name = name_in(&mut buffer, kind, |block| program_arguments(pid, block));
+            let name = name_in(&mut buffer, runtime, |block| {
+                KernelProcesses.arguments(pid, block)
+            });
             assert_eq!(name.as_ref().map(PlainText::text), *script);
             assert!(buffer.iter().all(|byte| *byte == 0), "the block stayed");
             // The kernel writes the end of a block that is too long, where the environment is.
             let mut short = [0xAA; 64];
-            assert_eq!(program_arguments(pid, &mut short), None);
+            assert_eq!(KernelProcesses.arguments(pid, &mut short), None);
         }
     }
 }

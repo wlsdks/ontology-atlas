@@ -108,6 +108,6 @@ impl Words {
     }
 }
 
-fn is_punct(tree: &TokenTree, wanted: char) -> bool {
+pub fn is_punct(tree: &TokenTree, wanted: char) -> bool {
     matches!(tree, TokenTree::Punct(mark) if mark.as_char() == wanted)
 }

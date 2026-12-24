@@ -10,10 +10,6 @@ const tauri = vi.hoisted(() => ({
   createTauriVaultHandle: vi.fn(),
   getTauriVaultRootPath: vi.fn((h: { rootPath?: string }) => h?.rootPath),
   pickTauriVaultDirectory: vi.fn(),
-  readTauriVaultTextTail: vi.fn(async (_rootPath: string, path: string) => {
-    opened.paths.push(path);
-    return '';
-  }),
   nativeMapAnalysisRecord: vi.fn(async () => {
     opened.paths.push('.ontology-atlas/map-analysis.jsonl');
     return null;
@@ -38,6 +34,12 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record', () => ({
   ABSENT_MAP_ANALYSIS_RECORD: { kind: 'absent' },
   nativeMapAnalysisRecord: tauri.nativeMapAnalysisRecord,
+}));
+vi.mock('@/shared/lib/atlas-client/call', () => ({
+  call: async () => {
+    opened.paths.push('.ontology-atlas/activity.jsonl');
+    return { kind: 'ok', value: { kind: 'absent' } };
+  },
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));
 vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOriginal) =>

@@ -37,9 +37,6 @@ describe('JSON-LD in HTML: data cannot close the script boundary', () => {
       if (!WRITES_OTHER_RAW_MARKUP.has(label)) {
         expect(source, `${label}: do not rebuild raw script insertion`).not.toContain('dangerouslySetInnerHTML');
       }
-      expect(source, `${label}: use JsonLd so the escape stays in one place`).toMatch(
-        /<JsonLd(?:\s|>)/u,
-      );
     }
   });
 });

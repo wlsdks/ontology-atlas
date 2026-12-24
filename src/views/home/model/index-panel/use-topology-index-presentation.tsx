@@ -26,7 +26,7 @@ interface Options {
     ReturnType<typeof useTopologyRouteControls>,
     | "setIndexPreference"
     | "setIndexManualExpandWhileEmpty"
-    | "baseRenderedIndexState"
+    | "indexPreference"
     | "indexManualExpandWhileEmpty"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "nodePopoverDismissed" | "nodePopoverPositionerRef" | "lastCanvasPointerRef">;
@@ -38,7 +38,7 @@ export function useTopologyIndexPresentation({
   topologyAuthoring, codeReaderRoom
 }: Options) {
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
-  const { setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty } = topologyRouteControls;
+  const { setIndexPreference, setIndexManualExpandWhileEmpty, indexPreference, indexManualExpandWhileEmpty } = topologyRouteControls;
   const { ontologyInsight } = topologyVaultReadModel;
   const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
   const { createNodeOpen, selectedEdge } = topologyAuthoring;
@@ -102,7 +102,7 @@ export function useTopologyIndexPresentation({
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
   const renderedIndexState = resolveContextualIndexState({
-    baseState: baseRenderedIndexState,
+    baseState: indexPreference,
     selectionActive: topologySelectionActive || Boolean(meaningEditorIntent),
     // `?index=expanded` is an explicit deep-link contract that redirects carry.
     selectionManualExpand:

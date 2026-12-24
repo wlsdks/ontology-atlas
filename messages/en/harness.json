@@ -44,8 +44,11 @@
   "grantOtherFolder": "You chose {picked}. This ontology folder reads {path}.",
   "grantConnectOther": "Connect {name} instead",
   "grantFailed": "The folder could not be chosen. Press again.",
-  "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Connect it again to fill this in.",
+  "rebindBody": "Atlas could not confirm this ontology folder's connection to {name}, so none of its files were read. Check the code on the map to fill this in.",
+  "connectionOnMap": "Check the connection on the map",
   "failedMissing": "{path} is not there any more, so none of its files were read and nothing is counted here.",
+  "failedRecord": "Atlas could not read this folder's connection record, so nothing was counted.",
+  "failedRecordReason": "See why on the map",
   "failedUnsupported": "This version of the app reads a connected code folder's harness files on macOS only, so none of {path}'s files were read and nothing is counted here.",
   "failedBody": "Part of {path} could not be read, so nothing is counted here until it can be.",
   "skipped": {

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,6 +18,8 @@ const env = vi.hoisted(() => ({
   isStopped: false,
   /** When the board on screen was read, if a later read was late. */
   heldAtMs: null as number | null,
+  /** What Rust was told of load, in order. */
+  loadTold: [] as boolean[],
 }));
 const HANDLE = {} as FileSystemDirectoryHandle;
 const DOCS = [{ slug: 'shop', frontmatter: { kind: 'project' } }];
@@ -39,6 +41,11 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 vi.mock('@/shared/lib/work-status/tauri-work-status', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/work-status/tauri-work-status')>()),
   isWorkStatusAvailable: () => true,
+  setLoadRead: async (on: boolean) => void env.loadTold.push(on),
+}));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  pickTauriSourceDirectory: async () => '/work/other',
 }));
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: () => {
@@ -70,7 +77,7 @@ const mount = () => render(<IntlProvider locale="en" messages={en}><WorkStatusPa
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null });
+    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [] });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -97,6 +104,19 @@ describe('Monitor and the connected code folder', () => {
     mount();
     expect(await screen.findByTestId('work-status-stopped')).toHaveTextContent(en.workStatus.idle.stoppedBody);
     expect(screen.getByTestId('work-status-board-age')).toHaveTextContent('read 5 min ago');
+  });
+
+  it('keeps load on for the repository chosen next, and tells it off once when Monitor is left', async () => {
+    env.heldAtMs = Date.now();
+    const page = mount();
+    await waitFor(() => expect(env.loadTold).toContain(true));
+    fireEvent.click(await screen.findByTestId('work-status-choose'));
+    await waitFor(() => expect(env.root).toBe('/work/other'));
+    await act(async () => {});
+    expect(env.loadTold).not.toContain(false);
+    page.unmount();
+    await act(async () => {});
+    expect(env.loadTold.filter((on) => !on)).toHaveLength(1);
   });
 
   it('offers a folder and reads none in place of a connected one that is gone', async () => {

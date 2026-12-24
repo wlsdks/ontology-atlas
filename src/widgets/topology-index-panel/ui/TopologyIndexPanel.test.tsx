@@ -50,15 +50,6 @@ vi.mock("@/shared/lib/open-vault/tauri-open-vault", async (importOriginal) => {
   };
 });
 
-// The block import module is stubbed for the same reason (`BlockImportModule.test.tsx`).
-const blockImportMounted = vi.hoisted(() => ({ current: 0 }));
-vi.mock("@/features/ontology-blocks", () => ({
-  BlockImportModule: () => {
-    blockImportMounted.current += 1;
-    return null;
-  },
-}));
-
 function makeNode(id: string, kind: string, title?: string): KnowledgeGraphNode {
   return {
     id,
@@ -288,23 +279,6 @@ describe("TopologyIndexPanel", () => {
     expect(document.querySelectorAll("mark")).toHaveLength(0);
   });
 
-  it("does not render the retired agent/growth/handoff footer", () => {
-    render(
-      <TopologyIndexPanel
-        treeResult={buildFixtureTree()}
-        totalConcepts={4}
-        totalRelations={3}
-        domainCount={1}
-        changedSlugs={new Set()}
-        selectedId={null}
-        onSelect={() => {}}
-        onCollapse={() => {}}
-        labels={labels}
-      />,
-    );
-    expect(screen.queryByTestId("topology-index-footer")).not.toBeInTheDocument();
-  });
-
   it("stands with its reading line and no claim while the rows are still to come, then opens them", () => {
     const props = { totalConcepts: 0, totalRelations: 0, domainCount: 0, changedSlugs: new Set<string>(), selectedId: null, onSelect: () => {}, onCollapse: () => {}, labels };
     const { rerender } = render(<TopologyIndexPanel {...props} treeResult={null} noProjectsYet agentAvailable />);
@@ -345,25 +319,6 @@ describe("TopologyIndexPanel", () => {
       />,
     );
     expect(screen.getByText("Onboarding & UX")).toBeInTheDocument();
-  });
-
-  /** Block import is not in INDEX (it lives in settings); this stops one line from reviving it. */
-  it('does not carry the block import module in INDEX', () => {
-    blockImportMounted.current = 0;
-    render(
-      <TopologyIndexPanel
-        treeResult={buildFixtureTree()}
-        totalConcepts={4}
-        totalRelations={3}
-        domainCount={1}
-        changedSlugs={new Set()}
-        selectedId={null}
-        onSelect={() => {}}
-        onCollapse={() => {}}
-        labels={labels}
-      />,
-    );
-    expect(blockImportMounted.current).toBe(0);
   });
 
   it("renders the project root and reveals children on caret expand", () => {
@@ -1107,28 +1062,7 @@ describe("TopologyIndexPanel", () => {
           vaultLoaded={false}
         />,
       );
-      expect(screen.queryByTestId("topology-index-dusty-nodes")).not.toBeInTheDocument();
       expect(screen.queryByTestId("topology-index-broken-docs")).not.toBeInTheDocument();
-    });
-
-    it("shows maintenance rows once vaultLoaded is true", () => {
-      render(
-        <TopologyIndexPanel
-          treeResult={buildFixtureTree()}
-          totalConcepts={4}
-          totalRelations={3}
-          domainCount={1}
-          changedSlugs={new Set()}
-          selectedId={null}
-          onSelect={() => {}}
-          onCollapse={() => {}}
-          labels={labels}
-          brokenDocs={{ count: 3, documents: BROKEN }}
-          vaultLoaded
-        />,
-      );
-      expect(screen.queryByTestId("topology-index-dusty-nodes")).not.toBeInTheDocument();
-      expect(screen.getByTestId("topology-index-broken-docs")).toBeInTheDocument();
     });
 
     /* The map's one quiet line for documents the checks caught. */
@@ -1175,25 +1109,6 @@ describe("TopologyIndexPanel", () => {
       expect(screen.queryByTestId("topology-index-broken-docs")).not.toBeInTheDocument();
     });
 
-    it('omits that line before a folder is attached', () => {
-      render(
-        <TopologyIndexPanel
-          treeResult={buildFixtureTree()}
-          totalConcepts={4}
-          totalRelations={3}
-          domainCount={1}
-          changedSlugs={new Set()}
-          selectedId={null}
-          onSelect={() => {}}
-          onCollapse={() => {}}
-          labels={labels}
-          brokenDocs={{ count: 2, documents: BROKEN }}
-          vaultLoaded={false}
-        />,
-      );
-      expect(screen.queryByTestId("topology-index-broken-docs")).not.toBeInTheDocument();
-    });
-
     it("leaves a project without a code folder to that project's own panel", () => {
       render(
         <TopologyIndexPanel
@@ -1210,7 +1125,6 @@ describe("TopologyIndexPanel", () => {
           vaultLoaded
         />,
       );
-      expect(screen.queryByTestId("topology-index-source-unbound")).not.toBeInTheDocument();
       expect(screen.queryByTestId("topology-index-tidy")).not.toBeInTheDocument();
     });
 
@@ -1331,24 +1245,6 @@ describe("TopologyIndexPanel", () => {
         />,
       );
       expect(screen.queryByTestId("topology-index-opened-inside")).not.toBeInTheDocument();
-    });
-
-    it("does not advertise the retired freshness catalog without a vault gate", () => {
-      render(
-        <TopologyIndexPanel
-          treeResult={buildFixtureTree()}
-          totalConcepts={4}
-          totalRelations={3}
-          domainCount={1}
-          changedSlugs={new Set()}
-          selectedId={null}
-          onSelect={() => {}}
-          onCollapse={() => {}}
-          labels={labels}
-          {...{ dustyNodeCount: 51 }}
-        />,
-      );
-      expect(screen.queryByTestId("topology-index-dusty-nodes")).not.toBeInTheDocument();
     });
   });
 });

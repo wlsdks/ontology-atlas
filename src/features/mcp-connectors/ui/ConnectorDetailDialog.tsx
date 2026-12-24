@@ -8,13 +8,14 @@ import { controlClass } from '@/shared/ui/control-class';
 import { INSTALL_LINK_ORIGIN, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 
 import { connectorDestination, markSubject, whatRuns } from '../model/connector-summary';
+import type { KeychainAnswer } from '../model/use-connector-secret-presence';
 import { VariableFields } from './VariableFields';
 
 /** A blocking `Dialog` because it holds credential fields and only it owns focus trap, Escape and restoration (`.claude/rules/design.md`). */
 export function ConnectorDetailDialog({
   connector,
   on,
-  storedRefs,
+  keychain,
   onClose,
   onUpsert,
   onRemove,
@@ -22,7 +23,7 @@ export function ConnectorDetailDialog({
 }: {
   connector: ConnectorRecord | null;
   on: boolean;
-  storedRefs: ReadonlySet<string> | null;
+  keychain: ReadonlyMap<string, KeychainAnswer>;
   onClose: () => void;
   onUpsert: (connector: ConnectorRecord) => void;
   /** The whole record, not an id: what must be forgotten is written on it. */
@@ -99,7 +100,7 @@ export function ConnectorDetailDialog({
 
           <VariableFields
             connector={connector}
-            storedRefs={storedRefs}
+            keychain={keychain}
             onUpsert={onUpsert}
             testIdPrefix={testIdPrefix}
           />

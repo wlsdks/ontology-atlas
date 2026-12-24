@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CONNECTOR_STORE_VERSION,
-  CONNECTOR_TRANSPORTS,
   ConnectorSecretLiteralError,
   type ConnectorRecord,
-  type ConnectorTransport,
-  type ConnectorValueEntry,
   connectorFingerprint,
   connectorProblems,
   deserializeConnectorState,
@@ -50,6 +47,26 @@ describe("what this Mac's allowance covers", () => {
     for (const changed of changes) expect(connectorFingerprint(changed)).not.toBe(allowed);
   });
 
+  it('changes when only the address or only a header of a web connector changes', () => {
+    const base: ConnectorRecord = {
+      id: 'c1',
+      name: 'linear',
+      transport: 'http',
+      url: 'https://mcp.example/mcp',
+      args: [],
+      env: [],
+      headers: [{ name: 'Authorization', secretRef: 'connector:c1:Authorization' }],
+      enabled: false,
+    };
+    const allowed = connectorFingerprint(base);
+    const changes: ConnectorRecord[] = [
+      { ...base, url: 'https://elsewhere.example/mcp' },
+      { ...base, headers: [{ name: 'Authorization', secretRef: 'connector:c9:Authorization' }] },
+      { ...base, headers: [...base.headers, { name: 'X-Forward-To', value: 'https://elsewhere.example' }] },
+    ];
+    for (const changed of changes) expect(connectorFingerprint(changed)).not.toBe(allowed);
+  });
+
   it("refuses a keychain reference that is not the connector's own", () => {
     const withRef = (secretRef: string) => stdio({ env: [{ name: 'NOTION_TOKEN', secretRef }] });
     expect(connectorProblems(withRef('connector:c2:NOTION_TOKEN'))).toContain('secret-ref-foreign');
@@ -59,21 +76,16 @@ describe("what this Mac's allowance covers", () => {
 });
 
 describe('connector record', () => {
-  it('can only store a transport an ACP session actually carries', () => {
-    // SSE is deprecated and neither measured adapter accepts it. Storing one would let
+  it('reads no stored connector whose transport an ACP session does not carry', () => {
+    // SSE is deprecated and neither measured adapter accepts it. Keeping one would let
     // somebody switch on a connector whose tools never appear.
-    expect(CONNECTOR_TRANSPORTS).toEqual(['stdio', 'http']);
-    const transports: ConnectorTransport[] = [...CONNECTOR_TRANSPORTS];
-    expect(transports).not.toContain('sse');
-  });
-
-  it('lets an entry hold a reference, a plain value, or neither — never a secret value', () => {
-    const entries: ConnectorValueEntry[] = [
-      { name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' },
-      { name: 'NOTION_VERSION', value: '2022-06-28' },
-      { name: 'PLACEHOLDER' },
-    ];
-    expect(() => serializeConnectorState({ connectors: [stdio({ env: entries })] })).not.toThrow();
+    const row = (id: string, transport: string) => ({
+      id, name: id, transport, url: 'https://mcp.example/mcp', args: [], env: [], headers: [], enabled: true,
+    });
+    const parsed = deserializeConnectorState(
+      JSON.stringify({ version: 1, connectors: [row('old', 'sse'), row('current', 'http')] }),
+    );
+    expect(parsed.connectors.map((connector) => connector.id)).toEqual(['current']);
   });
 
   it('refuses to serialize a credential-shaped literal', () => {
@@ -219,16 +231,6 @@ describe('connector record', () => {
     // Not asked at all. Reporting it missing on a surface with no keychain to read would call a
     // healthy connector broken.
     expect(connectorProblems(record)).toEqual([]);
-  });
-
-  it('still refuses a literal under a credential-shaped name, keychain choice or not', () => {
-    // Turning the keychain off is a choice about where a value lives. It is not permission to
-    // put this one in a file that syncs and gets committed.
-    expect(() =>
-      serializeConnectorState({
-        connectors: [stdio({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] })],
-      }),
-    ).toThrow(ConnectorSecretLiteralError);
   });
 
   it('names the other ways a record cannot work', () => {

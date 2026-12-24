@@ -781,6 +781,28 @@ fn a_special_file_or_an_oversized_one_refuses_the_commit() {
     assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
 }
 
+/// Git would make an author up from the account and the computer.
+#[test]
+fn a_fix_is_committed_under_nobody_elses_name_and_waits_for_one() {
+    let fixture = Fixture::new();
+    fixture.remove_late_focus();
+    git(&fixture.repo, &["config", "--unset", "user.name"]);
+    let tip = git(&fixture.repo, &["rev-parse", &fixture.fix_id]);
+    assert_eq!(
+        fixture.prepare().err().as_deref(),
+        Some("fix-not-committed:no-identity:")
+    );
+    assert_eq!(git(&fixture.repo, &["rev-parse", &fixture.fix_id]), tip);
+    assert_eq!(
+        git(&fixture.worktree, &["diff", "--cached", "--name-only"]),
+        ""
+    );
+    git(&fixture.repo, &["config", "user.name", "A Person"]);
+    fixture.prepare().unwrap();
+    let author = ["log", "-1", "--format=%an", &fixture.fix_id];
+    assert_eq!(git(&fixture.repo, &author), "A Person");
+}
+
 /// Atlas stores the bytes as they are, so whoever names the filter, the file must not pass by it.
 #[test]
 fn a_file_git_would_filter_refuses_the_commit_and_is_in_no_object() {

@@ -6,8 +6,12 @@ use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use super::runner::file_names;
+
+#[cfg(test)]
+mod tests;
 
 /// The files of the repository at `top`, by their names from there. The index and each folder are
 /// read once, when first asked for.
@@ -17,7 +21,7 @@ pub(super) struct HeldFiles<'a> {
     index: OnceCell<BTreeSet<Vec<u8>>>,
     /// Whether this disk finds a file by another letter case, as it finds `.git`.
     folds_case: bool,
-    listed: RefCell<HashMap<PathBuf, Vec<Vec<u8>>>>,
+    listed: RefCell<HashMap<PathBuf, Rc<BTreeSet<Vec<u8>>>>>,
 }
 
 impl<'a> HeldFiles<'a> {
@@ -76,7 +80,7 @@ impl<'a> HeldFiles<'a> {
         let mut spelled = Vec::new();
         for part in name.split(|byte| *byte == b'/') {
             let entries = self.entries(&folder);
-            let real = if entries.iter().any(|entry| entry == part) {
+            let real = if entries.contains(part) {
                 part
             } else {
                 let sought = self.compared(part);
@@ -93,14 +97,75 @@ impl<'a> HeldFiles<'a> {
         spelled
     }
 
+    /// Whether one of `others` is another name of the file that `name` finds here: Git has two
+    /// names then, and this disk one file. Of two files the disk has both names, though they be
+    /// links to one text.
+    pub(super) fn has_another_name<'n>(
+        &self,
+        name: &[u8],
+        others: impl Iterator<Item = &'n [u8]>,
+    ) -> bool {
+        let mut others = others.filter(|other| *other != name).peekable();
+        if others.peek().is_none() {
+            return false; // The disk is asked nothing.
+        }
+        let Some(found) = self.identity(name) else {
+            return false;
+        };
+        others.any(|other| {
+            self.identity(other).as_ref() == Some(&found)
+                && !(self.is_spelled(name) && self.is_spelled(other))
+        })
+    }
+
+    /// Whether the disk has exactly this name, and each folder on the way to it.
+    fn is_spelled(&self, name: &[u8]) -> bool {
+        let mut folder = self.top.to_path_buf();
+        name.split(|byte| *byte == b'/').all(|part| {
+            let is_there = self.entries(&folder).contains(part);
+            folder.push(path_of(part));
+            is_there
+        })
+    }
+
+    /// Which file `name` finds; a link is itself.
+    #[cfg(unix)]
+    fn identity(&self, name: &[u8]) -> Option<(u64, u64)> {
+        use std::os::unix::fs::MetadataExt;
+        let found = fs::symlink_metadata(self.path(name)).ok()?;
+        Some((found.dev(), found.ino()))
+    }
+
+    /// Which file `name` finds, by the name the disk has for it: the standard library tells no
+    /// other sign of a file here.
+    #[cfg(not(unix))]
+    fn identity(&self, name: &[u8]) -> Option<Vec<u8>> {
+        fs::symlink_metadata(self.path(name)).ok()?;
+        Some(self.on_disk(name))
+    }
+
     /// The names in `folder`; none when it cannot be read.
-    fn entries(&self, folder: &Path) -> Vec<Vec<u8>> {
+    fn entries(&self, folder: &Path) -> Rc<BTreeSet<Vec<u8>>> {
         let mut listed = self.listed.borrow_mut();
         let names = listed.entry(folder.to_path_buf()).or_insert_with(|| {
             let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-            entries.map(|entry| bytes_of(&entry.file_name())).collect()
+            Rc::new(entries.map(|entry| bytes_of(&entry.file_name())).collect())
         });
-        names.clone()
+        Rc::clone(names)
+    }
+}
+
+/// One form for all the names that some disk may take for one: a Mac's own disk takes `ß` for
+/// `SS`, too. Names that share it need not be one file, which only the disk can say
+/// ([`HeldFiles::has_another_name`]).
+pub(super) fn alike(name: &[u8]) -> Vec<u8> {
+    match std::str::from_utf8(name) {
+        Ok(text) if !text.is_ascii() => {
+            let text = text.to_lowercase().to_uppercase();
+            let text = icu_normalizer::ComposingNormalizerBorrowed::new_nfc().normalize(&text);
+            text.into_owned().into_bytes()
+        }
+        _ => name.to_ascii_uppercase(),
     }
 }
 

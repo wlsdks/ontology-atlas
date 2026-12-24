@@ -1,4 +1,4 @@
 export { AtlasGitPanel } from "./ui/AtlasGitPanel";
-export { useAtlasGitContext } from "./model/use-atlas-git-context";
-export { useUncommittedCount } from "./model/use-uncommitted-count";
+export { describeRemoteState, type GitRemoteState, type RemoteAction } from "./lib/remote-state";
+export { useFollowVaultChanges } from "./model/use-follow-vault-changes";
 export { useStaleConcepts } from "./model/use-stale-concepts";

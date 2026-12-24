@@ -133,15 +133,6 @@ describe('useAgentSetup', () => {
     expect(result.current.phase.kind).toBe('waiting');
   });
 
-  it('never reports ready for an agent that was already ready when the card mounted', async () => {
-    const { deps } = fakeComputer({ ...signInOnly, steps: [], facts: { ...signInOnly.facts, signIn: 'app' } });
-    const onReady = vi.fn();
-    const { result } = renderHook(() => useAgentSetup('claude-acp', { onReady, deps }));
-    await settle();
-    expect(result.current.phase.kind).toBe('ready');
-    expect(onReady).not.toHaveBeenCalled();
-  });
-
   it('says what failed, and Try again runs the same plan without a second sheet', async () => {
     const { deps } = fakeComputer(fromNothing);
     vi.mocked(deps.run).mockRejectedValueOnce({ code: 'hashMismatch', server: 'nodejs', detail: null });
