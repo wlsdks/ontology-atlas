@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
 
@@ -23,11 +24,14 @@ export function MapCheckFindings({ mapCheck, children }: { mapCheck: RecheckMapC
       address={scheduleId ? automations : SCHEDULE_NIGHTLY} label={scheduleId ? t('openAutomations') : t('scheduleCheck')} /> : null}
     {found.state === 'failed' ? <NextStep sentence={t('checkFailed')} address={automations} label={t('openAutomations')} /> : null}
     {found.state === 'ready' ? <>
-      <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)]">
-        <p>{t('checkFrom', { date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(found.checkedAt)) })}</p>
-        {found.notDated > 0 ? <p>{t('checkPartial', { count: found.notDated })}</p> : null}
-        {found.partlyListed ? <p>{t('checkPartlyListed')}</p> : null}
-        {found.tooMany ? <p>{t('checkTooMany')}</p> : null}
+      <div className="flex flex-row items-center gap-6">
+        <div className="min-w-0 space-y-1 text-label text-[color:var(--color-text-tertiary)]">
+          <p>{t('checkFrom', { date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(found.checkedAt)) })}</p>
+          {found.notDated > 0 ? <p>{t('checkPartial', { count: found.notDated })}</p> : null}
+          {found.partlyListed ? <p>{t('checkPartlyListed')}</p> : null}
+          {found.tooMany ? <p>{t('checkTooMany')}</p> : null}
+        </div>
+        <Link {...automations} data-testid="recheck-map-check-next" className={cn(NEXT_STEP, 'ml-auto')}>{t('openAutomations')}</Link>
       </div>
       {children}
     </> : null}
