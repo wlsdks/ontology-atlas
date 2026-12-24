@@ -13,9 +13,12 @@ use crate::opening::Agent;
 const ESCAPE: u8 = b'\x1b';
 const BELL: u8 = b'\x07';
 
-/// The step at which the line starts Claude Code or takes the person back to it. Every other step is
-/// the status it left with.
+/// The step at which the line starts Claude Code or takes the person back to it. Every step but this
+/// and the next is the status it left with.
 const RUNS: &str = "runs";
+
+/// Claude Code refused the conversation, and the line begins it anew.
+const ANEW: &str = "anew";
 
 /// The two stops, by Ctrl+Z and from outside, as a shell tells them.
 const PAUSED: [u8; 2] = [146, 145];
@@ -27,6 +30,7 @@ pub(crate) struct AgentMarks {
     /// The start of what may become a mark.
     held: Vec<u8>,
     agent: Agent,
+    began_anew: bool,
 }
 
 impl AgentMarks {
@@ -37,12 +41,18 @@ impl AgentMarks {
             opens: format!("\x1b]7337;{name};").into_bytes(),
             held: Vec::new(),
             agent: Agent::Starting,
+            began_anew: false,
         }
     }
 
     /// What the shell runs as Claude Code is about to run.
     pub(crate) fn runs(&self) -> String {
         self.draw(RUNS)
+    }
+
+    /// What it runs as it is about to begin a refused conversation anew.
+    pub(crate) fn begins_anew(&self) -> String {
+        self.draw(ANEW)
     }
 
     /// What it runs when Claude Code left with `status`, which the shell reads.
@@ -60,6 +70,10 @@ impl AgentMarks {
 
     pub(crate) fn agent(&self) -> Agent {
         self.agent
+    }
+
+    pub(crate) fn began_anew(&self) -> bool {
+        self.began_anew
     }
 
     /// `output` without the marks in it. The start of one waits here for its rest.
@@ -87,6 +101,10 @@ impl AgentMarks {
                     self.agent = agent;
                     self.held.clear();
                 }
+                Step::BeginsAnew => {
+                    self.began_anew = true;
+                    self.held.clear();
+                }
             }
         }
         kept
@@ -110,6 +128,7 @@ impl AgentMarks {
             None if step.len() <= RUNS.len() => Step::Unfinished,
             None => Step::None,
             Some(step) if step == RUNS.as_bytes() => Step::Is(Agent::Running),
+            Some(step) if step == ANEW.as_bytes() => Step::BeginsAnew,
             Some(step) => match std::str::from_utf8(step)
                 .ok()
                 .and_then(|it| it.parse().ok())
@@ -126,6 +145,7 @@ enum Step {
     None,
     Unfinished,
     Is(Agent),
+    BeginsAnew,
 }
 
 #[cfg(test)]
@@ -161,6 +181,20 @@ mod tests {
                 );
                 assert_eq!(marks.agent(), agent);
             }
+        }
+    }
+
+    #[test]
+    fn a_new_beginning_is_kept_whatever_follows_it() {
+        let mut marks = AgentMarks::new();
+        let name = marks.name;
+        marks.take_from(drawn(name, "runs").as_bytes());
+        assert!(!marks.began_anew());
+        assert_eq!(marks.take_from(drawn(name, "anew").as_bytes()), b"");
+        assert_eq!(marks.agent(), Agent::Running);
+        for step in ["146", "runs", "1"] {
+            marks.take_from(drawn(name, step).as_bytes());
+            assert!(marks.began_anew(), "{step}");
         }
     }
 

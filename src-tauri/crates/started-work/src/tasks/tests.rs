@@ -15,25 +15,27 @@ use std::thread;
 use tempfile::TempDir;
 
 use super::*;
-use crate::answers::{Left, SetUpEnd, StartingPoint};
+use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 const PATIENCE: Duration = Duration::from_secs(30);
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// `--resume` knows the sessions that began. A file `refuse` stands for a No to "Trust this folder?",
-/// a file `used-<session>` for an id in use, and Enter ends it.
+/// a file `used-<session>` for an id in use, and Enter ends it. It keeps its sessions where
+/// `CLAUDE_CONFIG_DIR` says.
 const STAND_IN: &str = r#"#!/bin/sh
 cd "$HOME/said" || exit 9
 echo "$OLDPWD" >> folders
+kept="${CLAUDE_CONFIG_DIR:-.}"
 case "$1" in
 --resume)
   echo "resume $2" >> calls
-  [ -e "began-$2" ] || exit 1 ;;
+  [ -e "$kept/began-$2" ] || exit 1 ;;
 --session-id)
   echo "begin $2" >> calls
   [ ! -e refuse ] && [ ! -e "used-$2" ] || exit 1
   if [ "$3" = -- ]; then printf '%s' "$4" > "message-$2"; fi
-  touch "began-$2" ;;
+  touch "$kept/began-$2" ;;
 esac
 read -r typed
 exit 0
@@ -737,14 +739,14 @@ fn continue_sends_a_message_nobody_answered_once_and_starts_no_second_agent() {
 
     desk.press_enter(task.id);
     desk.wait_for_agent(task.id, Agent::Ended { status: 0 });
-    assert!(desk.work.list().unwrap()[0].holds_message);
+    assert!(!desk.work.list().unwrap()[0].holds_message);
     // Known to have begun: even a Claude Code that forgot the session is told nothing any more.
     desk.work.settings.have_begun = |waiting| waiting.to_vec();
     for file in ["message", "began"] {
         fs::remove_file(desk.at(&format!("home/said/{file}-{}", task.session))).unwrap();
     }
     go_on(&desk).unwrap();
-    assert!(!desk.row(task.id).holds_message);
+    assert_eq!(desk.row(task.id).unsent, None);
     until(|| desk.calls().len() == 5, || format!("{:?}", desk.calls()));
     assert_eq!(
         desk.calls(),
@@ -860,7 +862,7 @@ fn a_task_has_more_terminals_and_ends_with_its_folder_and_branch_kept() {
         .map(|one| (one.kind, one.is_running))
         .collect();
     assert_eq!(left, [(TerminalKind::Claude, false)]);
-    assert!(row.can_continue && row.holds_message && task.folder.is_dir());
+    assert!(row.can_continue && !row.holds_message && task.folder.is_dir());
 
     git(
         &desk.at("shop"),
@@ -1062,10 +1064,10 @@ fn an_agent_on_its_way_is_ended_by_end_and_not_forgotten_by_take_off() {
     let task = desk.started("on its way");
     desk.wait_for_begin(task.id);
     desk.work.end(task.id).unwrap();
-    let conversation = desk.work.claim_agent(task.id).unwrap();
+    let way = desk.work.claim_agent(task.id).unwrap();
     assert_eq!(desk.work.take_off(task.id), Err(Refusal::Busy));
     assert_eq!(desk.work.end(task.id), Ok(EndAnswer::Stopping));
-    let opened = desk.work.open_agent(task.id, SIZE, &conversation);
+    let opened = desk.work.open_agent(task.id, SIZE, way);
     assert_eq!(opened, Err(UnopenedAgent::Ended));
     assert_eq!((desk.running(), desk.calls().len()), (0, 1));
 
@@ -1241,31 +1243,66 @@ fn a_branch_nobody_can_ask_about_is_named_as_left() {
 }
 
 #[test]
-fn a_conversation_that_neither_goes_on_nor_begins_gets_a_new_id_and_the_message() {
+fn a_conversation_that_neither_goes_on_nor_begins_gets_a_new_id() {
     let mut desk = Desk::new();
     let task = desk.started("the message");
     desk.wait_for_begin(task.id);
     desk.work.end(task.id).unwrap();
-    fs::remove_file(desk.at(&format!("home/said/began-{}", task.session))).unwrap();
-    fs::write(desk.at(&format!("home/said/used-{}", task.session)), "").unwrap();
+    let is_in_use = |session: Uuid| {
+        fs::remove_file(desk.at(&format!("home/said/began-{session}"))).unwrap();
+        fs::write(desk.at(&format!("home/said/used-{session}")), "").unwrap();
+    };
+    is_in_use(task.session);
+    let sent = desk.message_of(task.id);
 
     desk.work.continue_task(task.id, SIZE).unwrap();
     desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
     assert_eq!(desk.row(task.id).session, task.session);
     desk.work.continue_task(task.id, SIZE).unwrap();
-    let session = desk.row(task.id).session;
-    assert_ne!(session, task.session);
     desk.wait_for_begin(task.id);
-    assert_eq!(desk.message_of(task.id).as_deref(), Some("the message"));
+    let row = desk.row(task.id);
+    assert_ne!(row.session, task.session);
+    assert_eq!((sent, desk.message_of(task.id)), (row.unsent, None));
+    assert!(row.conversation_not_found);
 
     // Once it is known to have begun, a refusal gives its id away no more.
+    is_in_use(row.session);
     desk.work.settings.have_begun = |waiting| waiting.to_vec();
-    fs::remove_file(desk.at(&format!("home/said/began-{session}"))).unwrap();
-    fs::write(desk.at(&format!("home/said/used-{session}")), "").unwrap();
     for _ in 0..2 {
         desk.work.end(task.id).unwrap();
         desk.work.continue_task(task.id, SIZE).unwrap();
         desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
     }
-    assert_eq!(desk.row(task.id).session, session);
+    assert_eq!(desk.row(task.id).session, row.session);
+}
+
+/// The person's shell names another `CLAUDE_CONFIG_DIR` than the one the conversation began in.
+#[test]
+fn a_message_that_may_have_been_sent_is_never_sent_again() {
+    let mut desk = Desk::new();
+    let task = desk.started("drop the table");
+    desk.wait_for_begin(task.id);
+    desk.work.end(task.id).unwrap();
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    until(|| desk.calls().len() == 2, || "it goes on".into());
+    assert!(!desk.row(task.id).conversation_not_found);
+    desk.work.end(task.id).unwrap();
+
+    let sent = desk.at(&format!("home/said/message-{}", task.session));
+    fs::remove_file(&sent).unwrap();
+    fs::create_dir(desk.at("home/other")).unwrap();
+    let elsewhere = "PATH=$HOME/bin:/usr/bin:/bin\nexport CLAUDE_CONFIG_DIR=$HOME/other\n";
+    fs::write(desk.at("home/.zshrc"), elsewhere).unwrap();
+    let begun_elsewhere = desk.at(&format!("home/other/began-{}", task.session));
+    for unsent in [Some("drop the table"), None] {
+        desk.work.continue_task(task.id, SIZE).unwrap();
+        until(|| begun_elsewhere.exists(), || "it begins anew".into());
+        let row = desk.row(task.id);
+        assert!(row.conversation_not_found && !row.holds_message);
+        assert_eq!(row.unsent.as_deref(), unsent);
+        assert!(!sent.exists());
+        desk.work.end(task.id).unwrap();
+        fs::remove_file(&begun_elsewhere).unwrap();
+        desk.work.settings.have_begun = |waiting| waiting.to_vec();
+    }
 }

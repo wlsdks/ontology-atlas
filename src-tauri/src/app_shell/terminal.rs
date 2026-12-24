@@ -78,6 +78,16 @@ pub(crate) async fn terminal_end(
     .await
 }
 
+/// Null when it cannot be told, which is no "no".
+#[tauri::command]
+pub(crate) async fn terminal_runs_program(
+    terminals: State<'_, Terminals>,
+    id: String,
+) -> Result<Option<bool>, String> {
+    let terminals = terminals.inner().clone();
+    run_blocking(move || terminals.runs_a_program(&id).map_err(told)).await
+}
+
 #[derive(Serialize)]
 pub(crate) struct ListedTerminal {
     id: String,

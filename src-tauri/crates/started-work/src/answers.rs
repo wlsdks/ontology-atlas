@@ -188,9 +188,13 @@ pub struct StartedTask {
     pub terminals: Vec<TaskTerminal>,
     /// Whether [`continue_task`](crate::StartedWork::continue_task) would start an agent now.
     pub can_continue: bool,
-    /// Whether the first message is still held, to be sent if no conversation began yet.
+    /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,
-    /// The whole message of a failed start, for another try.
+    /// Continue opened Claude Code without the first message, since that may have been sent, and
+    /// Claude Code found no conversation to go on with here.
+    pub conversation_not_found: bool,
+    /// The whole first message where Atlas sends it no more by itself: of a failed start, and of a
+    /// conversation that was not found and is not known to have begun.
     pub unsent: Option<String>,
 }
 
@@ -215,6 +219,9 @@ pub struct TaskTerminal {
     pub is_running: bool,
     /// What the terminal's own Claude Code does; `None` in a plain shell.
     pub agent: Option<Agent>,
+    /// Claude Code knew no conversation to go on with and was begun anew.
+    #[serde(skip)]
+    pub(crate) began_anew: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -276,9 +283,11 @@ mod tests {
                 kind: TerminalKind::Claude,
                 is_running: true,
                 agent: Some(Agent::Ended { status: 1 }),
+                began_anew: true,
             }],
             can_continue: false,
             holds_message: true,
+            conversation_not_found: false,
             unsent: Some("fix it".into()),
         };
         let answer = StartAnswer::WithoutAgent {
@@ -312,6 +321,7 @@ mod tests {
                 }],
                 "canContinue": false,
                 "holdsMessage": true,
+                "conversationNotFound": false,
                 "unsent": "fix it",
             },
         });

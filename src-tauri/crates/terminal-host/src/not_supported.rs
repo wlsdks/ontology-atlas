@@ -41,6 +41,10 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
+    pub fn runs_a_program(&self, _id: &str) -> Result<Option<bool>, Refusal> {
+        Err(Refusal::NotSupportedHere)
+    }
+
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         Err(Refusal::NotSupportedHere)
     }
