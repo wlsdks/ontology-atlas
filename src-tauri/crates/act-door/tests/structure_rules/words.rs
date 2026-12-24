@@ -3,6 +3,7 @@
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::ToTokens;
 
+use crate::marks::text_of;
 use crate::shipped_source::Module;
 
 /// What one module spells. A path is its parts as written, a group of a `use` line spread out.
@@ -12,6 +13,9 @@ pub struct Words {
     pub texts: Vec<String>,
     /// What stands in the brackets of each `name!`.
     pub macros: Vec<(String, TokenStream)>,
+    /// Each path a `use` takes under another name (`use a::b as c`) or whole (`use a::b::*`), a
+    /// `self` in braces standing for its module.
+    pub renamed: Vec<Vec<String>>,
 }
 
 pub fn of(module: &Module) -> Words {
@@ -22,11 +26,11 @@ pub fn of(module: &Module) -> Words {
     words
 }
 
-/// The paths of a file, its tests included.
-pub fn paths_of(file: &syn::File) -> Vec<Vec<String>> {
+/// What a file spells, its tests included.
+pub fn of_file(file: TokenStream) -> Words {
     let mut words = Words::default();
-    words.read(file.to_token_stream());
-    words.paths
+    words.read(file);
+    words
 }
 
 /// Each part of `tokens` between commas, as the path it starts with.
@@ -72,9 +76,7 @@ impl Words {
                     at + 1
                 }
                 TokenTree::Literal(literal) => {
-                    if let Ok(text) = syn::parse_str::<syn::LitStr>(&literal.to_string()) {
-                        self.texts.push(text.value());
-                    }
+                    self.texts.extend(text_of(literal));
                     at + 1
                 }
                 TokenTree::Punct(_) => at + 1,
@@ -104,9 +106,16 @@ impl Words {
                 return at + 3;
             }
             if !matches!(next, TokenTree::Ident(_)) {
+                if is_punct(next, '*') {
+                    self.renamed.push(parts.clone());
+                }
                 break;
             }
             at += 2;
+        }
+        if matches!(trees.get(at), Some(TokenTree::Ident(word)) if word == "as") {
+            let named = parts.iter().filter(|part| *part != "self").cloned();
+            self.renamed.push(named.collect());
         }
         if parts.len() > before.len() {
             self.paths.push(parts);

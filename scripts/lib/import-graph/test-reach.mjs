@@ -10,6 +10,7 @@ const TEST_DIRECTORIES = ['app', 'src'];
 const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.mjs', '.js', '.cjs', '.jsx', '.json'];
+const IMPORT_STATEMENT = /\b(?:from|import)\s*\(?\s*(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
 const IMPORT_SPECIFIER = /(['"])((?:\.{1,2}\/|@\/)[^'"\s$]*)\1/g;
 // A dynamic import or require whose template literal has placeholders, such as
 // import(`../messages/${locale}/metadata.json`): the text before the first placeholder and after
@@ -19,6 +20,7 @@ const TEMPLATE_TARGET = /\.(?:[cm]?[jt]sx?|json)$/;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*).*$/gm;
 const TOKEN = /\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\\r\n])*"|'(?:\\[\s\S]|[^'\\\r\n])*'|[A-Za-z_$][\w$]*|[^\s]/g;
 const MESSAGE_PART = /^messages\/[^/]+\/[^/]+\.json$/;
+const STARTS_PROCESS = /\bchild_process\b/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const READS_DISK = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\(\s*)['"](?:node:)?fs(?:\/promises)?['"]/;
 /** A quoted path, or the part of a template before its first placeholder. A bare climb (`..`) names nothing. */
@@ -272,9 +274,10 @@ function typeOnlySpecifierAt(tokens, start) {
 /**
  * Every repository file the given files load through relative imports, themselves included.
  * O(source bytes of the closure). A gates command whose closure enters `mcp/` gets the MCP server
- * built for its lane, as every command that starts the server does.
+ * built for its lane, as every command that starts the server does. `statementsOnly` leaves out a path
+ * that only stands in a string, as a bundler does.
  */
-export function importClosure(files, root = process.cwd()) {
+export function importClosure(files, root = process.cwd(), { statementsOnly = false } = {}) {
   const isFile = (path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
   const reached = new Set(files.filter(isFile));
   const queue = [...reached];
@@ -282,7 +285,7 @@ export function importClosure(files, root = process.cwd()) {
     const from = queue.pop();
     if (!CODE_FILE.test(from)) continue;
     const source = readFileSync(join(root, from), 'utf8').replace(COMMENT_LINE, (comment) => ' '.repeat(comment.length));
-    for (const match of source.matchAll(IMPORT_SPECIFIER)) {
+    for (const match of source.matchAll(statementsOnly ? IMPORT_STATEMENT : IMPORT_SPECIFIER)) {
       const base = specifierBase(from, match[2], []);
       const target = base === null ? undefined : moduleCandidates(base).find(isFile);
       if (target && !reached.has(target)) {
@@ -292,6 +295,41 @@ export function importClosure(files, root = process.cwd()) {
     }
   }
   return reached;
+}
+
+/**
+ * Whether any of the test `files` can start a program. One whose imports, aliases included, never
+ * reach `child_process` cannot, whatever it names in its text. Of 2,054 page and contract tests 379
+ * can, and among them are all that failed while the two built programs were away (2026-12-24).
+ * O(source bytes read until the first that can).
+ */
+export function canStartProgram(files, root = process.cwd()) {
+  const isFile = (path) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+  const aliases = readAliases(root);
+  const reached = new Set(files);
+  const queue = [...files];
+  while (queue.length > 0) {
+    const from = queue.pop();
+    if (!CODE_FILE.test(from) || !isFile(from)) continue;
+    const source = readFileSync(join(root, from), 'utf8');
+    if (STARTS_PROCESS.test(source)) return true;
+    for (const [, , specifier] of source.matchAll(IMPORT_SPECIFIER)) {
+      const base = specifierBase(from, specifier, aliases);
+      const target = base === null ? undefined : moduleCandidates(base).find(isFile);
+      if (target && !reached.has(target)) {
+        reached.add(target);
+        queue.push(target);
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether the test files Vitest chose for this run can start a program; asked in a global setup. */
+export function chosenTestsCanStartProgram(project, root) {
+  const chosen = project?.vitest?.state?.getPaths?.() ?? [];
+  // Vitest names the files before a global setup; without names, any may be among them.
+  return chosen.length === 0 || canStartProgram(chosen.map((file) => relative(root, file).split(sep).join('/')), root);
 }
 
 const reachByRoot = new Map();

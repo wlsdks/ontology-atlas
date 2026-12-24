@@ -12,6 +12,7 @@ import { folderIsGone } from '../vault-opening/folder-is-gone';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { endLastingFailure, reportLastingFailure, reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { freshHeartbeat } from '../agent-activity-status';
 import { createAdaptivePoller, type PollCadenceConfig } from './poll-cadence';
 import { createVaultLoadProgressStore } from '../vault-opening/vault-load-progress';
@@ -40,8 +41,11 @@ const AUTO_REFRESH_DEBOUNCE_MS = 2000;
 
 /** Network drives, a watcher that failed to start, and events the OS dropped. */
 const SAFETY_POLL: PollCadenceConfig = { burstMs: 60_000, idleMs: 60_000, burstWindowMs: 0 };
-/** While the open folder is not where it was, only its path is asked for, so its return shows soon. */
-const GONE_FOLDER_POLL: PollCadenceConfig = { burstMs: 5_000, idleMs: 5_000, burstWindowMs: 0 };
+/**
+ * How often the open folder's path alone is asked for. The watcher passes over an event for the
+ * folder itself, and none comes when a folder above it is moved or its disk is taken out.
+ */
+const FOLDER_PLACE_POLL: PollCadenceConfig = { burstMs: 5_000, idleMs: 5_000, burstWindowMs: 0 };
 const HEARTBEAT_STALE_MARGIN_MS = 1000;
 /**
  * How long a re-read of the open folder waits for Rust's next revision when a write went around
@@ -501,11 +505,17 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
 
   const folderGone = loadedHandle !== null && goneHandle === loadedHandle;
   useEffect(() => {
-    if (!folderGone) return;
-    const poller = createAdaptivePoller({ poll: syncWithDisk, config: GONE_FOLDER_POLL });
+    if (!loadedHandle) return;
+    const lookWhileSeen = async () => (document.visibilityState === 'visible' ? lookForFolder(loadedHandle) : false);
+    const poller = createAdaptivePoller({ poll: folderGone ? syncWithDisk : lookWhileSeen, config: FOLDER_PLACE_POLL });
     poller.start();
     return () => poller.stop();
-  }, [folderGone, syncWithDisk]);
+  }, [folderGone, loadedHandle, lookForFolder, syncWithDisk]);
+  useEffect(() => {
+    if (!folderGone) return;
+    // Git's answers of the time without a folder stand until the next look, and an unchanged folder brings none.
+    return () => void lookAtGitAgain();
+  }, [folderGone]);
 
   const staleAt = freshHeartbeat(state.agentActivityStatus)?.staleAt ?? null;
   useEffect(() => {

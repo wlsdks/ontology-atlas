@@ -15,7 +15,7 @@ code folder's rail it stands between Monitor and Git. With a folder open it has 
 mark as not verified) and **Merged**, the merged digest for a connected source repository, without
 reading each commit in another Git application. To review and Unverified read the folder, so only
 Merged asks for a repository. It opens on the tab chosen last for this folder; with none, on To
-review when a last work changed code or something is to recheck, and on Merged when there is neither
+review when it has something to ask, and on Merged, which begins with the last work, when it has not
 (`model/use-opening-tab.ts`). Until that is known no tab is selected, and the tab never changes under
 the person once the page has drawn one. `/changes/?view=unverified` opens Unverified and
 counts as that choice; pressing a tab drops the parameter. Without a folder it is the Merged
@@ -50,7 +50,7 @@ here: the same offer names the old path, and its press replaces it. Cancelling t
 
 ## Last work
 
-To review opens on the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
+Merged opens on the last work that changed code (`src/views/change-briefing/ui/last-work/`, read by
 `last_work` in `src-tauri/src/git/briefing/last_work.rs`). On a branch ahead of the integration branch
 it is every commit the branch adds; on the integration branch, the newest first-parent commit or merge
 that changed a code file. Works of documents, tests, generated files or data alone are passed over and
@@ -58,7 +58,8 @@ counted in the sentence under the title. With several connected code folders the
 
 - The files a concept on the map cites come first, by the concept's name, then the files none cites,
   five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
-  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). The sentence counts both;
+  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). A file a commit moved is
+  still cited by the concept that has its earlier name, here and in Merged. The sentence counts both;
   when a work changed more files than are listed, it counts only those listed and says so. CSS, shell and SQL files
   are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
@@ -67,36 +68,55 @@ counted in the sentence under the title. With several connected code folders the
 - A long change is previewed from its first change outside the imports, two lines above it
   (`model/patch-lines.ts`); Show more gives the whole of it in order. A file whose name may hold a
   secret says its lines are withheld, with no Retry.
-- The pane beside the files is the one of the list below, with Still true, when that list holds the
-  concept; otherwise it tells what the document says and opens the document or the map. Beside a work
-  its note says that the press confirms every change since the document was last checked.
-- A link at the end of the header line counts all the places in the list below and goes to it.
+- The pane beside the files tells what each concept that cites the chosen file says, and opens its document or
+  the map. **Check this description** stands on a concept To review asks about, and goes to that question.
 - The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
   says how many more there are. It writes nothing, asks no network and runs no program the repository
   names.
 - Outside Git the section is absent. When Git or the connected code folder cannot be read, one line
-  says so, and the list below stands as it does without the section. A clone cut at the work says that
+  says so, and the merged changes below stand as they do without the section. A clone cut at the work says that
   the earlier commits are missing instead of listing the whole repository.
 
 ## To review
 
-To review lists, by concept, what a person should look at again
-(`src/views/change-briefing/ui/recheck/RecheckSection.tsx`, `model/recheck.ts`). It reads the same
-review queue the Documents view reads, the same Git walk the map's evidence uses, and the last
-finished map check's file ([`automations.md`](automations.md)), so it makes no other request. The tab, the headline and
-the list count the same thing: what is left. How many are settled stands beside the headline once one is.
-Each row leads with the concept's name and tells the change or the reason under it; a group of one row has
-no box round it. The rows fall into groups:
+To review asks one question at a time: does what this document says still hold for the code today
+(`src/views/change-briefing/ui/recheck/QuestionView.tsx`)? It reads the same review queue the Documents view
+reads, the same Git walk the map's evidence uses, and the last finished map check's file
+([`automations.md`](automations.md)), so it makes no other request. The tab counts the questions left.
+
+- On the left: the question, what the document says above its first section without its cites and marks, its
+  area, **Open document** and **Show on map**, then one sentence that counts how many of the lines it cites
+  changed, with the commits that did it, three and then the rest; for a file that is gone, the commit that
+  removed it.
+- On the right: the place in the heap with Previous and Next, the two answers, each with what it does, and
+  **Not sure, next question**, which writes nothing.
+- Under both: the cited lines as they were when the document was last checked beside what they are now
+  (`cited_code`, `src-tauri/src/git/recheck/cited.rs`), the most changed place first, changed words
+  marked. Lines that stayed the same open and close under one line that says so, and stand open when none of
+  the cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are
+  gone has nothing on the right and says why.
+
+Chips beside the page's settings part the questions into heaps, in the order they are asked, and are absent when
+there is one heap (`model/review-queue.ts`): **To decide**, **Small change** (at most half of the cited
+lines changed), **Tidy-up commits only**, **File gone**, **Large change** and **No lines cited**. In a heap the least changed is asked first.
+Answering asks the question that followed, also where the answered one stays listed because its file is gone; an Undo brings its question back. The question on screen stands
+when the person leaves and returns.
+
+A concept is asked about for one of these reasons:
 
 - **To decide**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
-  after its document's last commit. A part that cites a missing file stands with the missing files,
-  whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
-  where a whole group is settled at once, only when every commit since its document was last checked,
+  after its document's last commit. The code is the concept's own `path:` and the files it lists itself;
+  an element it uses has its own row, so a change of a shared part does not list every concept that uses
+  it. A concept without a `path:` is judged by its elements. A file a commit moved is followed to where it
+  stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
+  that changed under any of its names is named by its path now, and the opened row says the path the document still has. A folder
+  is not followed. A part that cites a missing file stands under **File gone**,
+  whatever else it cites changed. A part stands under **Tidy-up commits only**,
+  where one press answers all of them, only when every commit since its document was last checked,
   on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git
-  cannot say, it stands with what to look at first. A part to look at first is grouped and told by the
-  newest change that did more than tidy, though tidy-ups came after it.
+  cannot say, it stands by how much of its cited code changed.
 - **Could not be checked**: a cited file that could not be read.
 - **Names a file that is gone**: a concept whose text names a file Git no longer has, with the date it
   was deleted when Git says; three files per concept are named and the rest counted.
@@ -109,53 +129,61 @@ be new since the check before carries **New since the last check**, on the code-
 leads its group; a first check has none before it, so it marks nothing. A concept removed since the check has no row. Before any check finished, the section
 says those two lists are missing and offers **Schedule the nightly check**, or opens the schedule that
 exists; a result it cannot read says so and never that nothing is due. Outside Git, where a check
-compares nothing, it offers none. Each group draws 40 rows and adds 40 at a press, which moves focus to
-the first one added; the section's total counts each concept once across all groups.
+compares nothing, it offers none. Each of those groups draws 40 rows and adds 40 at a press, which moves focus to
+the first one added.
 
-Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
-(the map focused on that concept with its compact panel). The pane's one filled press answers the row:
-**Decide in the document** where a question is open, **Still right** everywhere else.
+A document that cites no line, or whose cited lines are the same while something else in its files changed, shows
+every changed line of those files instead (`ui/recheck/ChangedFiles.tsx`), from the commit it is compared from to
+`HEAD`, spacing ignored (`git_recheck_diffs`), under every name each file had. 24 lines show, starting at the first
+change outside the imports, and the rest at a press; of several files the first stands open. A file that may hold a
+secret, one with no line of its own changed, a binary one and one Git could not read each say so, and a change past
+1,000 lines says that it is cut.
 
+An answer waits until the lines are read, or could not be. The two answers are **Still right** and **No longer
+right**; an open question has **Decide in the document** alone.
+
+- **No longer right** opens two ways to correct the document and writes nothing: a request drafted in the map's
+  conversation, naming the document and the lines it cites with where they stand now, for the person to read and
+  send; or the document itself. The question stays until the document changes.
 - **Decide in the document** opens the document and writes nothing. No press here removes a question: it stays
   until the person marks the document as decided there.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
-  branch. With that branch checked out, or while Git can make no commit, the press is disabled, a line under it
-  says so, and the rows offer none; a row that needs no commit shows no such line. No screen switches a branch,
+  branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
+  says so; an answer that needs no commit shows no such line. No screen switches a branch,
   so on the default branch the line offers **Ask an agent for a branch**, which leaves a request in the map's
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.
-- **Still right where the document changed or the cited file is gone** is the Documents view's own press
-  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says which of the two
-  it does. Undo puts back the file's exact text, and is refused when the file changed since the press.
+- **Still right where the document changed**, and **Right without the file** where the cited file is gone, is the Documents view's own press
+  (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says in the same
+  words whether it commits, here, on the document's page and on the map. Undo puts back the file's exact text, and is refused
+  when the file changed since the press. The message that offers it leaves with the screen it was pressed on, and the page keeps
+  room under its last line for one.
 
 A review counts at once, committed or not (`src/features/vault-ontology/model/reviewed-evidence.ts`): one made
 after the cited code changed takes the concept off the list, here, on the map and in Domains alike. `reviewed_at`
 holds the moment with its time zone, so one made the same day still counts after a restart. A document that
 holds only a day counts from the next day on. A day or time that is unreadable or still to come counts for
 nothing, and neither does an approval whose document changed since or that names no version of it. When the
-code of a changed document moved too, its row shows that change, because the one press answers both. A concept whose file is gone stays listed and counted, last in its group with the day
+code of a changed document moved too, its question shows that change, because the one press answers both. A concept whose file is gone stays listed and counted, last in its heap with the day
 it was checked, because nothing about the file is settled.
 
-A group a person opened, folded or showed whole stands that way when they come back, by Back or by the
-menu.
-
-When the pressed row leaves the list, the row that followed it is chosen, its group opened and the row
-kept in sight. For 0.6 seconds after the rows change no press there counts, so a second quick press
-never marks the concept that has just come into the first one's place. A group settled in part or whole
-keeps its place, with one line and one Undo for each press, and an undone row is listed again at once. A settled row stays
+For 0.6 seconds after the questions change no press there counts, so a second quick press never answers the
+question that has just come into the first one's place; the button keeps the keyboard's place meanwhile. The last
+answer stands under the buttons with its Undo. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code, or a decision
 raised on it, lists the part again, and so does a branch without the mark: while a reading still names a
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/src/git/recheck/listed.rs`): when the document or a file the
 part cites changed since, or the branch no longer holds that commit, nothing is marked, the page says so and
-the list is read again. A row Git is still being asked about cannot be marked, and a press that has to ask
+the list is read again. A document with an edit nobody has committed is said to be that, before any
+press: its question offers **See this document in Git** in the place of **Still right**, and the one press for
+all tidy-ups leaves it out. A question Git is still being asked about cannot be marked, and a press that has to ask
 first only shows what it read; the next one marks. A line that only
 marks another document is no such change. When someone saved a marked document while it was committed, the
 press says so beside its Undo, and offers no Undo for a document whose text on disk is not the
 committed one. The commit and its Undo start no Git hook, and are held, with what is missing, where
 the scheduled check's are. One run at a time writes a folder's
-documents, the scheduled check's included. A group beyond the seven named
-ones stands under **Other changes**; the pane still names the change behind each of its rows. What a
+documents, the scheduled check's included. What a
 press or its Undo writes is the app's own write, so no notice calls it a change made outside.
 
 The files a concept cites are looked for in one place: the code folder connected for its project, or
@@ -167,7 +195,7 @@ repository, so its files are compared there from the commit the code's branch st
 was written. A connected folder that cannot be read says nothing of its files: the section names it and
 offers **Connect code folder**, and no other place is searched instead.
 
-When every row is there only for a missing file, the headline says so and names the folder the files were
+When every question is there only for a missing file, a line above it says so and names the folder the files were
 looked for in. When more concepts miss their file than have it and no code folder is connected, the
 section first asks whether this is the right folder, with **Open another folder**: the files are looked
 for in the repository that holds the map, so opening the right folder is what changes the answer.
@@ -179,8 +207,7 @@ With nothing due the section says so. While no concept names a code file it says
 where Git cannot be read it says so and offers another folder.
 The map's top chrome counts the first four groups in one line that opens this page
 ([`map/canvas.md`](map/canvas.md)); it does not read the map check's file, and the Domains page's To check and the
-Documents review queue each became one counted row that opens it. The section stays above the
-repository stage when no repository is chosen. In the bundled example it lists the sample's rows,
+Documents review queue each became one counted row that opens it. In the bundled example it asks about the sample's concepts,
 and the digest's place says the example has no Git history.
 
 ## Digest
@@ -189,6 +216,10 @@ The digest, under **Merged**, opens on the most recent day that has changes. Whe
 has none, it reads widening windows back from today (7, 31 and 366 days, then
 the whole history) and opens the day of the newest change it finds. The digest
 is built only from local history; it makes no agent, model or network request.
+
+The commits Atlas makes itself to record a check, a mark or an automation's recheck and the Undo of either,
+are not work anyone merged: the digest, its day and a release count none of them, and the commit list still
+shows them (`src/views/change-briefing/model/atlas-commits.ts`).
 
 The digest uses the workbench page width. It answers two questions in order. A
 person who does not read code asks what changed in the project and what it
@@ -331,6 +362,13 @@ Originals, in the header, holds the pull request, commit and file readers for
 the same period, unchanged; "Back to summary" returns to the digest and to the
 Originals control. The period controls (Day, Week, Month, Year, Custom dates,
 previous and next, the date dialog, today and Read again) stay on both views.
+
+A commit read whole and its files are steps in the address (`?commit=<hash>`, then `&files=commit`; a
+pull request's files `?files=prs`; `model/use-review-steps.ts`), so Back leaves the files, then the
+commit, and lands on the row it was opened from. The drawn ways back step over the same entries. Choosing
+a tab or another reader closes the steps. A commit the period on show does not hold is dropped from the
+address.
+
 Leaving Review and returning in the same app session restores the view left.
 
 Choose a project and a calendar period, move back or forward, or open the date
@@ -377,8 +415,10 @@ anchors are navigation context, not reconstructed historical meaning.
 Commit subjects are attributed author messages, never verified behavior claims.
 Unmapped evidence can be narrowed by literal source-area paths; these are not
 capabilities. File and message lists expand in batches of up to 40 while full
-counts remain visible. Mapping is limited to capabilities contained in the
-selected project; unknown ownership remains unmapped.
+counts remain visible. When the project's own connected repository is read, mapping is
+limited to the capabilities that project contains. A repository the folder lies in holds
+the code of every project here, so it is read against all of them; unknown ownership
+remains unmapped.
 
 A selected file group contains file navigation only. Select a file to read its
 plain-text code comparison inside Atlas. The comparison is explicitly repository-wide, independently of the selected

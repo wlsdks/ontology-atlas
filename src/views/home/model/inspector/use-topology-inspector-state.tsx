@@ -38,7 +38,7 @@ interface Options {
     | "createNodeOpen"
     | "edgePanelOpen"
   >;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "handoffSource" | "selectedOntologyNode" | "changedSlugs" | "vault" | "documentLost">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "handoffSource" | "selectedOntologyNode" | "changedSlugs" | "vault" | "documentLost" | "documentGone">;
   topologyCanvasFocus: Pick<
     ReturnType<typeof useTopologyCanvasFocus>,
     | "interactionSelectedSlugRef"
@@ -63,7 +63,7 @@ export function useTopologyInspectorState({
     fullDetailSlug, selectedRelationActive, nodePopoverDismissed, detailKeyboardTargetRef,
     detailCloseButtonRef
   } = topologyCanvasFocus;
-  const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault, documentLost } = topologyVaultReadModel;
+  const { ontologyInsight, handoffSource, selectedOntologyNode, changedSlugs, vault, documentLost, documentGone } = topologyVaultReadModel;
   const { nodeBody, nodeEditTarget, saveNodeExplanation, meaningEditorState, meaningEditorSource, createNodeOpen, edgePanelOpen } = topologyAuthoring;
   const { acpDockFrameOpen } = homeWorkbenchController;
   const { agentDockRequestedOpen, renderedIndexState } = topologyIndexPresentation;
@@ -158,6 +158,7 @@ export function useTopologyInspectorState({
     nodeEditTarget,
     vaultScope: useDocumentDraftScope(),
     documentLost,
+    documentGone,
     bodyWritable: vault.manifest !== null && !vault.example,
     onSaveExplanation: saveNodeExplanation,
     datasheet: datasheetModel,

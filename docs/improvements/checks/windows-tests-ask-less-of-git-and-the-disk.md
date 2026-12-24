@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-24
-result: "The changed tests take 0.3 to 0.8 of their time on a Mac; about 280 to 370 of 3,479 s expected on Windows"
+result: "the changed tests take 0.3 to 0.8 of their time on a Mac; on Windows 280 to 370 of 3,479 s expected, about 90 s sure once measured"
 ---
 
 # The slowest Windows tests ask less of Git and the disk
@@ -37,7 +37,13 @@ Other work ran beside it, and the whole suite's time did not change beyond its s
 | Starts by the app in Git tests | 60,080 | 55,454 |
 | Hidden housekeeping starts | 1,451 | 0 in the three groups with half of them |
 
-Windows: worked out from its logs, not measured.
+**Windows, estimated** from its logs: 280 to 370 s less, so 3,110 to 3,200 s in all.
+
+**Windows, measured** (runs 51574496478 and 51574540043 of `main`, 51575230835 of #5134): `main` took 3,574
+and 3,062 s for the same 4,513 tests, this change 3,206 s. That fits the estimate only by chance, because the
+two runs of `main` differ by 512 s. The changed tests did get faster: the source rules 77 and 54 s, then 31;
+the unfinished writes 99 and 95 s, then 60. The search index did not: 83 and 74 s, then 78. The sure
+gain is about 90 s. The app's own tests, 62 % of the sum, did not change.
 
 ## What we compared it with
 
@@ -56,5 +62,5 @@ Our own count and samples.
 
 ## Commits or pull requests
 
-`7831167cd9`, `4016f3d107`, `58f860fc7f`, `7d1346bcf0`; the libraries
+#5134: `7831167cd9`, `4016f3d107`, `58f860fc7f`, `7d1346bcf0`; the libraries
 are in `be79a41d18`.

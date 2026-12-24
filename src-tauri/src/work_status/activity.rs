@@ -1,17 +1,17 @@
 //! What one worktree is doing: the subjects of its newest commits beyond the base branch (or the
 //! base branch's own newest, for the worktree standing on it), how many files it has not
 //! committed, and which of them changed last. Read for one worktree at a time,
-//! only when the page asks after that worktree's `HEAD`, `index` or reflog moved or on its beat.
+//! only when the page asks after that worktree's stamp (`stamps`) moved, or on its beat.
 //! With them, what Running's push question and worktree list need (`236a2b21`): commits behind
 //! the base, commits on no remote, and the files changed beyond the base; these and the subjects
 //! are read from Git only when the worktree's commits or the refs they are measured against moved.
 
+pub(super) mod stamps;
 #[cfg(test)]
 mod tests;
 pub(super) mod uncommitted;
 
-use std::collections::{BTreeMap, HashMap};
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,7 +25,8 @@ use crate::git::{LocalReadFailure, base_reference};
 use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;
 use super::git_read::{git_read, read_admin_file, unless_late};
-use super::worktrees::{is_plain_ref_name, points_back};
+use super::worktrees::points_back;
+use stamps::{activity_stamp, base_stamp, commit_stamp, common_dir_of, named_base};
 use uncommitted::{Change, Uncommitted, UncommittedFile};
 
 /// A commit subject is text anyone with push access wrote; the page shows at most this much of it.
@@ -35,12 +36,21 @@ const COMMITS_READ: usize = 20;
 /// A worktree with more uncommitted entries than this is counted in full, but only these are
 /// stat'd for the ones that changed last, and the field draws none of them.
 const UNCOMMITTED_HELD: usize = 5000;
+/// What the Git screen lists (`git/repository_files/listing.rs`), so that Monitor's count is its badge's.
+/// The badge alone also finds an edit Git was told not to look for, and takes two spellings of one name
+/// for one file: both cost reads of the whole index.
+const STATUS: [&str; 6] = [
+    "status",
+    "--porcelain=v2",
+    "-z",
+    "--find-renames",
+    "--ignore-submodules=none",
+    "--untracked-files=all",
+];
 /// The most uncommitted paths the page lists by name. The count still covers them all.
 const FILES_LISTED: usize = 500;
 /// The most files changed beyond the base listed by name; the count covers them all.
 const COMMITTED_LISTED: usize = 60;
-/// Remotes whose tracking ref of the worktree's branch is stat'd for the commit stamp.
-const REMOTES_STATTED: usize = 16;
 /// Worktrees whose commit facts are kept; past this the memory starts again.
 const COMMIT_FACTS_KEPT: usize = 256;
 /// The most one read gives `git status`, then all its questions about the commits together, which have
@@ -48,8 +58,6 @@ const COMMIT_FACTS_KEPT: usize = 256;
 const FILES_SHARE: Duration = Duration::from_secs(10);
 const COMMITS_SHARE: Duration = Duration::from_secs(10);
 pub(super) const MAIN_ID: &str = "main";
-/// The files that move when a worktree commits, switches branch or stages a change.
-const STAMP_FILES: &[&str] = &["HEAD", "index", "logs/HEAD"];
 const FIELD: char = '\u{1f}';
 
 /// One read at a time across the app, however many pages ask.
@@ -94,14 +102,14 @@ impl std::fmt::Debug for ChangedFile {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WorktreeActivity {
-    /// The stamp of `HEAD`, `index` and the reflog this read followed.
+    /// The worktree's stamp as this read began.
     pub(crate) stamp: String,
     /// Newest first, at most twenty; none when the base branch is unknown or the log could not be read.
     pub(crate) commits: Option<Vec<CommitLine>>,
     /// Whether the worktree stands on the base branch, so `commits` are that branch's own newest
     /// rather than the commits beyond it.
     pub(crate) on_base: bool,
-    /// Tracked files changed and untracked entries (an untracked folder counts once).
+    /// The changed files, each new one by itself, as the badge on Git's tile counts them.
     pub(crate) uncommitted: Option<u32>,
     /// The uncommitted path, relative to the worktree in Git's `/` spelling, that changed last.
     pub(crate) latest_file: Option<String>,
@@ -201,32 +209,25 @@ impl CommitFacts {
     }
 }
 
-/// By administrative folder: the commit stamp and the facts read at it.
-static COMMIT_FACTS: Mutex<Option<HashMap<PathBuf, (u64, CommitFacts)>>> = Mutex::new(None);
+/// What Git said that stands until a ref moves, each with the stamp of the refs it was read from.
+#[derive(Default)]
+struct Kept {
+    /// By administrative folder.
+    facts: HashMap<PathBuf, (u64, CommitFacts)>,
+    /// By common folder and base branch: every worktree of a repository has the same answer.
+    bases: HashMap<(PathBuf, String), (u64, String)>,
+}
+
+static COMMIT_FACTS: Mutex<Option<Kept>> = Mutex::new(None);
 
 /// How many times the commit facts were read from Git, for the tests.
 #[cfg(test)]
 pub(crate) static COMMIT_READS: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
-/// Stats only: one stamp per worktree, keyed by its administrative id (`main` for the main
-/// checkout), so the page knows which worktree's activity to read again.
-pub(super) fn activity_stamps(root: &Path) -> Option<BTreeMap<String, String>> {
-    uncommitted::keep();
-    let common = common_dir(root)?;
-    let mut stamps = BTreeMap::new();
-    if main_folder(&common).is_some() {
-        stamps.insert(MAIN_ID.to_string(), stamp_of(&common));
-    }
-    let entries = std::fs::read_dir(common.join("worktrees")).ok();
-    for entry in entries.into_iter().flatten().flatten() {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        if is_admin_id(&id) {
-            stamps.insert(id, stamp_of(&entry.path()));
-        }
-    }
-    Some(stamps)
-}
+/// How many times the base was read from Git, for the tests.
+#[cfg(test)]
+static BASE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Reads one worktree, named by its administrative id, never by a path the page sends. Returns
 /// `None` while another read runs, or when the id names no worktree of this repository. Late only
@@ -272,12 +273,11 @@ fn read_worktree(
     base_branch: Option<&str>,
     budget: &Budget,
 ) -> Result<Option<WorktreeActivity>, Late> {
-    let base_branch =
-        base_branch.filter(|branch| is_plain_ref_name(branch) && !branch.starts_with('-'));
+    let base_branch = named_base(base_branch);
     let Some((admin, folder)) = resolve(root, id) else {
         return Ok(None);
     };
-    let stamp = stamp_of(&admin);
+    let stamp = activity_stamp(&admin, base_branch);
     let files = uncommitted(root, id, &folder, &budget.share(FILES_SHARE));
     let on_base = base_branch.is_some_and(|branch| stands_on(&admin, branch));
     let facts = commit_facts(
@@ -348,19 +348,6 @@ fn is_admin_id(id: &str) -> bool {
     !id.is_empty() && id != "." && id != ".." && !id.contains(['/', '\\'])
 }
 
-fn stamp_of(admin: &Path) -> String {
-    let mut hasher = DefaultHasher::new();
-    for name in STAMP_FILES {
-        let meta = std::fs::symlink_metadata(admin.join(name)).ok();
-        meta.as_ref()
-            .and_then(|meta| meta.modified().ok())
-            .map(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
-            .hash(&mut hasher);
-        meta.map(|meta| meta.len()).hash(&mut hasher);
-    }
-    format!("{:016x}", hasher.finish())
-}
-
 /// The commit facts at the worktree's commit stamp, from memory while it holds. Git is asked only
 /// what it has not answered at this stamp, each question with an even part of the time left, so a
 /// slow one gets more at each read.
@@ -388,10 +375,7 @@ fn commit_facts(
     facts
         .unpushed
         .fill(&mut turn, |budget| unpushed_of(folder, budget));
-    let base = unless_late(folder, budget, |read| {
-        base_branch.and_then(|branch| base_reference(&read, branch))
-    });
-    if let Ok(base) = base {
+    if let Ok(base) = base_of(admin, folder, base_branch, budget) {
         let base = base.as_deref().ok_or(LocalReadFailure::Refused);
         facts.commits.fill(&mut turn, |budget| {
             let range = if on_base {
@@ -415,7 +399,7 @@ fn commit_facts(
 fn held_facts(admin: &Path, stamp: u64) -> CommitFacts {
     let held = COMMIT_FACTS.lock().ok();
     held.as_ref()
-        .and_then(|held| held.as_ref()?.get(admin))
+        .and_then(|held| held.as_ref()?.facts.get(admin))
         .filter(|(kept, _)| *kept == stamp)
         .map_or_default(|(_, facts)| facts.clone())
 }
@@ -424,84 +408,46 @@ fn keep_facts(admin: &Path, stamp: u64, facts: CommitFacts) {
     let Ok(mut guard) = COMMIT_FACTS.lock() else {
         return;
     };
-    let held = guard.get_or_insert_with(HashMap::new);
+    let held = &mut guard.get_or_insert_with(Kept::default).facts;
     if held.len() >= COMMIT_FACTS_KEPT {
         held.clear();
     }
     held.insert(admin.to_path_buf(), (stamp, facts));
 }
 
-/// What moves when the worktree commits or switches branch, the base moves, a fetch lands or
-/// the branch is pushed: `HEAD` and its reflog, the base's local and `origin` refs, the packed
-/// refs, `FETCH_HEAD`, and each remote's tracking ref of the branch checked out. Stats only.
-fn commit_stamp(admin: &Path, base_branch: Option<&str>) -> u64 {
+/// The reference the base is measured at, asked of Git once for all the worktrees until one of the
+/// refs it was read from moves, whoever moves it.
+fn base_of(
+    admin: &Path,
+    folder: &Path,
+    base_branch: Option<&str>,
+    budget: &Budget,
+) -> Result<Option<String>, Late> {
+    let Some(branch) = base_branch else {
+        return Ok(None);
+    };
     let common = common_dir_of(admin);
-    let mut hasher = DefaultHasher::new();
-    base_branch.hash(&mut hasher);
-    for path in [
-        admin.join("HEAD"),
-        admin.join("logs/HEAD"),
-        common.join("packed-refs"),
-        common.join("FETCH_HEAD"),
-    ] {
-        stat_into(&mut hasher, &path);
-    }
-    if let Some(branch) = base_branch {
-        stat_into(
-            &mut hasher,
-            &join_git_path(&common.join("refs/heads"), branch),
-        );
-        stat_into(
-            &mut hasher,
-            &join_git_path(&common.join("refs/remotes/origin"), branch),
-        );
-    }
-    let checked_out = read_admin_file(&admin.join("HEAD")).and_then(|head| {
-        head.trim()
-            .strip_prefix("ref: refs/heads/")
-            .map(str::to_string)
-    });
-    if let Some(branch) = checked_out {
-        branch.hash(&mut hasher);
-        let remotes = std::fs::read_dir(common.join("refs/remotes")).ok();
-        let mut names: Vec<_> = remotes
-            .into_iter()
-            .flatten()
-            .flatten()
-            .take(REMOTES_STATTED)
-            .map(|entry| entry.path())
-            .collect();
-        names.sort();
-        for remote in names {
-            stat_into(&mut hasher, &join_git_path(&remote, &branch));
-        }
-    }
-    hasher.finish()
-}
-
-/// A file's modified time and length, or their absence, into the stamp.
-fn stat_into(hasher: &mut DefaultHasher, path: &Path) {
-    let meta = std::fs::symlink_metadata(path).ok();
-    meta.as_ref()
-        .and_then(|meta| meta.modified().ok())
-        .and_then(|time| time.duration_since(SystemTime::UNIX_EPOCH).ok())
-        .hash(hasher);
-    meta.map(|meta| meta.len()).hash(hasher);
-}
-
-/// A linked worktree's record lies in `<common>/worktrees/<id>`; the main checkout's is the
-/// common folder itself.
-fn common_dir_of(admin: &Path) -> PathBuf {
-    let parent = admin.parent();
-    if parent
-        .and_then(Path::file_name)
-        .is_some_and(|name| name == "worktrees")
-        && admin.join("gitdir").exists()
-        && let Some(common) = parent.and_then(Path::parent)
+    let stamp = base_stamp(&common, branch);
+    let place = (common, branch.to_string());
+    if let Ok(held) = COMMIT_FACTS.lock()
+        && let Some((kept, reference)) = held.as_ref().and_then(|held| held.bases.get(&place))
+        && *kept == stamp
     {
-        return common.to_path_buf();
+        return Ok(Some(reference.clone()));
     }
-    admin.to_path_buf()
+    #[cfg(test)]
+    BASE_READS.fetch_add(1, Ordering::SeqCst);
+    let base = unless_late(folder, budget, |read| base_reference(&read, branch))?;
+    if let Some(reference) = &base
+        && let Ok(mut guard) = COMMIT_FACTS.lock()
+    {
+        let bases = &mut guard.get_or_insert_with(Kept::default).bases;
+        if bases.len() >= COMMIT_FACTS_KEPT {
+            bases.clear();
+        }
+        bases.insert(place, (stamp, reference.clone()));
+    }
+    Ok(base)
 }
 
 /// Commits the base has that `HEAD` lacks: `git rev-list --left-right --count base...HEAD`.
@@ -635,18 +581,7 @@ fn uncommitted(
     budget: &Budget,
 ) -> Result<WorktreeActivity, Late> {
     let read_at_ms = now_ms();
-    let status = match git_read(
-        folder,
-        &[
-            "status",
-            "--porcelain=v2",
-            "-z",
-            "--no-renames",
-            "--ignore-submodules=all",
-            "--untracked-files=normal",
-        ],
-        budget,
-    ) {
+    let status = match git_read(folder, &STATUS, budget) {
         Ok(status) => Some(status),
         Err(Halt::Refused(_)) => None,
         Err(Halt::Late) => return Err(Late),
@@ -709,8 +644,9 @@ fn nothing_known() -> WorktreeActivity {
     }
 }
 
-/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, and how each
-/// changed. `git rm --cached` of a kept file gives its path twice: removed, then untracked.
+/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, each once, and how
+/// each changed. Git gives the path of a file that `git rm --cached` took out twice, removed and
+/// untracked: it is still there, so it is not a removed one.
 pub(crate) fn parse_status(text: &str) -> Vec<(Change, String)> {
     let mut paths = Vec::new();
     let mut fields = text.split('\0');
@@ -734,6 +670,12 @@ pub(crate) fn parse_status(text: &str) -> Vec<(Change, String)> {
             fields.next();
         }
     }
+    let untracked: HashSet<String> = paths
+        .iter()
+        .filter(|(change, _)| *change == Change::Untracked)
+        .map(|(_, path)| path.clone())
+        .collect();
+    paths.retain(|(change, path)| *change != Change::Removed || !untracked.contains(path));
     paths
 }
 

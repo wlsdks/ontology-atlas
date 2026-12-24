@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { lost, parseKey, parseWalkStep } from "./drive.mjs";
+import { countRuns, cpuSeconds } from "./idle.mjs";
 import { CONTROL_LIST, SCREEN_STATE, SCROLL_DOWN, STILLNESS, findControl, shownText } from "./page.mjs";
 import { parseWalkArgs, walkConfig } from "./walk.mjs";
 
@@ -44,4 +45,15 @@ test("the hidden app has its own identity and a window that never shows or takes
   assert.equal(window.minWidth, 1040);
   assert.equal(window.visible, false);
   assert.equal(window.focus, false);
+});
+
+test("one line of Git's log is counted by its subcommand, whatever options stand before it", () => {
+  const log = "-c\tcore.fsmonitor=false\t--no-optional-locks\tstatus\t-z\n-C\t/repo\trev-parse\tHEAD\nstatus\n";
+  assert.deepEqual(countRuns(log), { status: 2, "rev-parse": 1 });
+});
+
+test("a time of ps is read as seconds, hours and days too", () => {
+  assert.equal(cpuSeconds("1:02.50"), 62.5);
+  assert.equal(cpuSeconds("2:00:01"), 7201);
+  assert.equal(cpuSeconds("1-00:00:01"), 86_401);
 });

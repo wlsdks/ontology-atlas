@@ -28,8 +28,7 @@ use super::parts_in_flight::{PagesTaking, PartsInFlight};
 use super::pool::{Pool, run_on};
 use super::protocol::{OpenVaultError, OpenVaultIdentity};
 use super::{OpenFolder as SearchedFolder, OpenVaults};
-use crate::vault::scope::canonical_root;
-use crate::vault::watch::{VaultWatcherState, watch_folder};
+use crate::vault::{GrantedVault, VaultWatcherState, watch_folder};
 
 /// A question about the held folder, which answers its asker itself.
 type Question = Box<dyn FnOnce(&mut OpenFolder) + Send>;
@@ -486,8 +485,8 @@ impl Receiver for Page {
 /// no access and as `read-failed` otherwise. Every read of the open folder from a path the page
 /// sends comes here, so each says the same of the same folder.
 pub(super) fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError> {
-    // `canonical_root` answers its refusals as text; this is the one place that text is read.
-    let root = canonical_root(root_path).map_err(|reason| {
+    // `GrantedVault::named` answers its refusals as text; this is the one place that text is read.
+    let root = GrantedVault::named(root_path).map_err(|reason| {
         let not_granted = OpenVaultError::VaultRootNotGranted;
         if reason == not_granted.code() {
             not_granted
@@ -495,7 +494,7 @@ pub(super) fn granted_root(root_path: &str) -> Result<VaultRoot, OpenVaultError>
             OpenVaultError::ReadFailed
         }
     })?;
-    VaultRoot::open(&root).map_err(|_| OpenVaultError::ReadFailed)
+    root.open().map_err(|_| OpenVaultError::ReadFailed)
 }
 
 /// Opens a folder in this window: a granted folder on disk named by `root_path`, or one sent as
@@ -531,7 +530,7 @@ pub(crate) async fn open_vault_start(
             (Some(root_path), None) => {
                 let root = run_on(Pool::Folder, move || {
                     let root = granted_root(&root_path)?;
-                    crate::vault::location::opened(root.path(), picked.as_deref());
+                    crate::vault::opened(root.path(), picked.as_deref());
                     Ok(root)
                 });
                 let root = root.await?;

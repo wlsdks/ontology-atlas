@@ -78,7 +78,7 @@ export function AgentStageBody({
         </div>
       );
     case 'no-key':
-      return <AgentChooseConnection open={open} chips={firstWordsChips} />;
+      return <AgentChooseConnection open={open} chips={firstWordsChips} onPrefill={onPrefill} />;
     case 'scope':
       return (
         <>

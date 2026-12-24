@@ -14,15 +14,18 @@ version = "0.1.0"
 dependencies = [
  "actor-kit",
  "atlas-contract",
+ "confined-files",
  "proc-macro2",
  "quote",
  "serde",
  "serde_json",
  "syn 2.0.119",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "toml",
  "ts-rs",
+ "uuid",
 ]
 
 [[package]]
@@ -4150,6 +4153,7 @@ dependencies = [
  "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
+ "build-depth",
  "candle-core",
  "candle-nn",
  "candle-transformers",
@@ -4160,7 +4164,9 @@ dependencies = [
  "folder-answers",
  "futures-util",
  "hardened-git",
+ "icu_collator",
  "icu_normalizer",
+ "icu_provider",
  "keyring-core",
  "libc",
  "log",

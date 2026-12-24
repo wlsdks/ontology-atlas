@@ -18,7 +18,7 @@ use super::repo::{find_repo_root, require_repo_root, unfinished};
 use super::repository_files::{Listing, joined};
 use crate::app_shell::open_in_editor::open_as_text;
 use crate::app_shell::reveal_failure;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod drawn;
 mod hooks;
@@ -67,7 +67,7 @@ pub struct GitRepositoryChanges {
 pub fn git_repository_changes(vault_path: String) -> Result<Option<GitRepositoryChanges>, String> {
     crate::blocking::in_place(|| {
         let started = Instant::now();
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let Some(repo_root) = find_repo_root(&vault_dir)? else {
             return Ok(None);
         };
@@ -108,7 +108,7 @@ fn read(repo_root: &Path, vault_dir: &Path) -> Result<GitRepositoryChanges, Stri
 #[tauri::command(async)]
 pub fn git_changed_file_count(vault_path: String) -> Option<usize> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path).ok()?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path).ok()?;
         let repo_root = find_repo_root(&vault_dir).ok()??;
         match quietly(&repo_root, || Listing::read(&repo_root)) {
             Ok((listing, None)) => Some(listing.files.len()),
@@ -135,7 +135,7 @@ pub fn git_file_lines(
     open: Vec<String>,
 ) -> Result<Option<Vec<GitFileLines>>, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let Some(repo_root) = find_repo_root(&vault_dir)? else {
             return Ok(None);
         };
@@ -165,7 +165,7 @@ pub fn git_open_in_editor(vault_path: String, path: String) -> Result<(), String
 /// opens it. `None` when Git does not list it, and when it is no plain file or stands behind a link,
 /// whose end nobody was shown.
 fn listed_file(vault_path: &str, path: &str) -> Result<Option<PathBuf>, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let repo_root = require_repo_root(&vault_dir)?;
     let listing = Listing::read(&repo_root)?;
     if !listing.files.iter().any(|file| file.path == path) {

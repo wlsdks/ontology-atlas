@@ -77,10 +77,6 @@ pub(crate) fn append_meaning_transition_bundle_blocking(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
 )]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the vault was granted where its command began"
-)]
 fn append_bundle_after_artifacts(
     root_path: String,
     expected: MeaningTransitionRootIdentity,
@@ -118,7 +114,7 @@ fn append_bundle_after_artifacts(
         );
     }
     let root = checked_root(&root_path, &expected)?;
-    ::confined_files::VaultSidecar::of_real_path(root.clone())
+    root.sidecar()
         .create_folder()
         .map_err(|error| error.to_string())?;
     #[cfg(unix)]

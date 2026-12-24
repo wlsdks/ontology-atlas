@@ -1,3 +1,4 @@
+export { useConnectFolder } from './model/use-connect-folder';
 export {
   projectSlugForSource,
   projectSlugsOfDocs,

@@ -11,11 +11,14 @@ interface Props {
   busy: boolean;
   /** Present where the folder takes a write. */
   acts: { onFixLine: (line: number) => void; onDecided: () => void; onStillRight: () => void } | null;
+  /** Present while the page draws words not in the file yet: a mark would vouch for the file's older ones. */
+  onSaveFirst: (() => void) | null;
 }
 
 /** The one thing there is to do with a document, over its text: a fault, a question, or a text that moved on. */
-export function PageBand({ band, busy, acts }: Props) {
+export function PageBand({ band, busy, acts, onSaveFirst }: Props) {
   const t = useTranslations('docsVault.documentBand');
+  const tUnsaved = useTranslations('docsVault.unsavedMark');
   const tHead = useTranslations('vaultWidgets.documentHead');
   const shown = useHeldValue(band, band ? `${band.mark} ${band.line} ${band.detail ?? ''}` : null);
   const { mounted, exiting } = usePanelPresence(band !== null);
@@ -31,6 +34,10 @@ export function PageBand({ band, busy, acts }: Props) {
             action={acts ? <Button size="sm" data-testid="docs-fix-line" onClick={() => acts.onFixLine(shown.fileLine!)}>{tHead('fixLine', { line: shown.fileLine! })}</Button> : null}
           >
             {shown.detail ? <code className="block truncate font-mono" title={shown.detail}>{shown.detail}</code> : null}
+          </Act>
+        ) : acts && onSaveFirst ? (
+          <Act action={<Button size="sm" variant="outline" data-testid="doc-save-first" onClick={onSaveFirst}>{tUnsaved('open')}</Button>}>
+            {tUnsaved('why')}
           </Act>
         ) : acts ? (
           <Act

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import { ToastProvider } from '@/shared/ui';
@@ -15,6 +16,10 @@ const chart = fixture('organization-chart.json');
 
 const agent = { runtime: null, runtimes: [], route: 'unavailable', open: false, openingRequest: null, setOpen: () => undefined, start: () => undefined, withdraw: () => undefined };
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<typeof import('@/entities/vault-session')>()),
   useDataSourceMode: () => 'local',
@@ -59,6 +64,12 @@ vi.mock('./OrganizationDetail', () => ({ OrganizationDetail: ({ document, onRule
   ) }));
 
 import { OrganizationPage } from './OrganizationPage';
+
+// The toasts outlive the page: one left standing would offer the next case its Undo for ten seconds.
+afterEach(() => {
+  cleanup();
+  toast.dismiss();
+});
 
 const visit = (search = {}) => render(<IntlProvider locale="en" messages={en}><ToastProvider><OrganizationPage search={search} /></ToastProvider></IntlProvider>);
 const page = () => screen.getByTestId('organization').dataset;

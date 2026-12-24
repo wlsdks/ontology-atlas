@@ -1,6 +1,7 @@
 use super::*;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
 use serde_json::{Value, json};
+
+use crate::vault::{EnforcedScope, grant_source_root};
 
 const SECRET: &str = "sk-test-SECRET";
 
@@ -351,6 +352,12 @@ fn refuses_zero_or_two_bindings_for_the_project() {
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-binding-invalid");
     f.bind(&[("project", f.base.join("gone"))]);
     assert_eq!(f.read("AGENTS.md").unwrap_err(), "harness-source-missing");
+    fs::remove_file(f.vault.join(".ontology-atlas/project-sources.json")).unwrap();
+    assert_eq!(
+        f.read("AGENTS.md").unwrap_err(),
+        "harness-binding-ambiguous",
+        "no record names no folder, so none is said to be missing"
+    );
 }
 
 #[cfg(unix)]

@@ -11,8 +11,7 @@ mod rpc;
 pub(crate) mod scope;
 
 use crate::git::verify_identity;
-use crate::vault::project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
-use crate::vault::read::read_text_without_links;
+use crate::vault::{BoundSource, GrantedVault, resolve_binding, resolve_binding_metadata};
 use changed_code::read_drift;
 use documents::ReadDocument;
 use left_out::CheckedVault;
@@ -38,6 +37,28 @@ pub struct EvidenceBasis {
     graph_digest: String,
     body_digest: String,
     binding_digest: String,
+}
+
+/// The granted ontology folder. Whatever the system says of one it cannot open is not the code's.
+fn opened_vault(vault_path: &str) -> Result<GrantedVault, String> {
+    GrantedVault::named(vault_path).map_err(|code| {
+        if code == "vault-root-not-granted" {
+            code
+        } else {
+            "vault_unavailable".into()
+        }
+    })
+}
+
+/// Whether the code folder is still what it was connected as, told apart from Git not answering.
+fn same_folder(binding: &BoundSource) -> Result<(), String> {
+    verify_identity(binding).map_err(|code| {
+        if code == "binding_identity_changed" {
+            code
+        } else {
+            "git_unavailable".into()
+        }
+    })
 }
 
 fn string<'a>(row: &'a Value, key: &str) -> &'a str {
@@ -258,7 +279,8 @@ fn read_evidence(
     let (mut scope, contained) = selected_scope(&nodes, &edges, &project_slug, &selected_uids)?;
     let source_folders = source_folders(&nodes, &scope)?;
     drop(reader);
-    let source = observe_scoped_source(&binding.root, &source_folders)?;
+    let source_root = binding.granted()?;
+    let source = observe_scoped_source(&source_root, &source_folders)?;
     let imports_available = !source.limited;
     let mut reader = EvidenceReader::start(checked.folder(), &source)?;
     let import_result = if imports_available {
@@ -311,10 +333,10 @@ fn read_evidence(
     for chunk in read.chunks(20) {
         let result = reader.call("get_concepts", json!({"slugs":chunk,"body":"full"}))?;
         for row in rows(&result, "concepts")? {
-            if row.get("ok").and_then(Value::as_bool) == Some(false)
-                || row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true)
-                || row.get("body").is_none()
-            {
+            if row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true) {
+                return Err("vault_limit".into());
+            }
+            if row.get("ok").and_then(Value::as_bool) == Some(false) || row.get("body").is_none() {
                 return Err("scope_changed".into());
             }
             documents.push(ReadDocument::of(
@@ -340,7 +362,7 @@ fn read_evidence(
     source_paths.truncate(16);
     let witnesses: Vec<Value> = source_paths
         .iter()
-        .map(|path| source_witness(&binding.root, &source, path))
+        .map(|path| source_witness(&source_root, &source, path))
         .collect();
     let drift = read_drift(vault_path, &binding, &documents);
     let documents: Vec<Value> = documents
@@ -378,8 +400,8 @@ fn read_evidence(
         .get("filesScanned")
         .and_then(Value::as_u64)
         .ok_or("reader_unavailable")?;
-    let mut identity = serde_json::to_vec(&basis).map_err(|_| "scope_invalid")?;
-    identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "scope_invalid")?);
+    let mut identity = serde_json::to_vec(&basis).map_err(|_| "reader_unavailable")?;
+    identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "reader_unavailable")?);
     Ok(json!({
         "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":crate::rfc3339::now_text(),"basis":basis,
         "nodes":documents,"edges":edges,"imports":imports,"drift":drift.rows,"recordedReads":recorded_reads,"witnesses":witnesses,
@@ -397,9 +419,9 @@ pub fn read_gray_area_evidence(
     expected_binding_digest: String,
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
+        let vault = opened_vault(&vault_path).map_err(Value::String)?;
         let binding = resolve_binding(&vault, &project_slug).map_err(Value::String)?;
-        verify_identity(&binding).map_err(Value::String)?;
+        same_folder(&binding).map_err(Value::String)?;
         if binding.binding_digest != expected_binding_digest {
             return Err(json!("binding_changed"));
         }
@@ -438,7 +460,7 @@ fn check_basis(
     if witnesses.len() > 16 {
         return Ok(false);
     }
-    let vault = crate::canonical_root(vault_path)?;
+    let vault = opened_vault(vault_path)?;
     let binding = resolve_binding(&vault, &basis.project_slug)?;
     if binding.source_id != basis.source_id
         || binding.binding_digest != basis.binding_digest
@@ -446,11 +468,12 @@ fn check_basis(
     {
         return Ok(false);
     }
-    verify_identity(&binding)?;
+    same_folder(&binding)?;
     if basis.source_roots.is_empty() {
         return Ok(false);
     }
-    let source = observe_scoped_source(&binding.root, &basis.source_roots)?;
+    let source_root = binding.granted()?;
+    let source = observe_scoped_source(&source_root, &basis.source_roots)?;
     if source.fingerprint != basis.source_fingerprint {
         return Ok(false);
     }
@@ -459,7 +482,7 @@ fn check_basis(
         if !excerpt_source_path(Path::new(path)) {
             return Ok(false);
         }
-        let text = read_text_without_links(&binding.root, Path::new(path))?;
+        let text = source_root.read_text(Path::new(path))?;
         if text.as_bytes().contains(&0)
             || text.len() > 256 * 1024
             || digest(text.as_bytes()).trim_start_matches("sha256:")
@@ -487,9 +510,9 @@ pub fn preview_gray_area_scope(
     expected_binding_digest: Option<String>,
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
+        let vault = opened_vault(&vault_path).map_err(Value::String)?;
         let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
-        if let Some(reason) = crate::vault_root_rejection(&binding.root) {
+        if let Some(reason) = binding.rejection() {
             return Err(json!(format!("vault-root-rejected:{reason}")));
         }
         if selected_source_path.is_some() != expected_binding_digest.is_some()
@@ -500,27 +523,27 @@ pub fn preview_gray_area_scope(
             return Err(json!("binding_changed"));
         }
         if let Some(selected) = selected_source_path
-            && crate::verbatim::canonicalize(selected).ok().as_ref() != Some(&binding.root)
+            && !binding.is_at(&selected)
         {
             return Err(json!("source_selection_mismatch"));
         }
-        if let Err(error) = crate::canonical_source_root(&binding.root.to_string_lossy()) {
+        if let Err(error) = binding.granted() {
             if error != "source-root-not-granted" {
                 return Err(Value::String(error));
             }
-            let explained = crate::vault::grants::explain_refusal(error);
+            let explained = crate::vault::explain_refusal(error);
             let (code, detail) = explained
                 .split_once(": ")
                 .map_or((explained.as_str(), None), |(code, detail)| {
                     (code, Some(detail))
                 });
             return Err(
-                json!({"code":code,"detail":detail,"sourcePath":binding.root.to_string_lossy(),"bindingDigest":binding.binding_digest}),
+                json!({"code":code,"detail":detail,"sourcePath":binding.path_text(),"bindingDigest":binding.binding_digest}),
             );
         }
-        verify_identity(&binding).map_err(Value::String)?;
+        same_folder(&binding).map_err(Value::String)?;
         Ok(
-            json!({"projectSlug":project_slug,"sourcePath":binding.root.to_string_lossy(),"sourceId":binding.source_id,"bindingDigest":binding.binding_digest,"maxFiles":MAX_FILES}),
+            json!({"projectSlug":project_slug,"sourcePath":binding.path_text(),"sourceId":binding.source_id,"bindingDigest":binding.binding_digest,"maxFiles":MAX_FILES}),
         )
     })
 }
@@ -556,13 +579,13 @@ mod unsupported_platform_tests {
                 .as_nanos()
         ));
         fs::create_dir(&root).unwrap();
-        let root = crate::canonical_root(root.to_str().unwrap()).unwrap();
+        let root = crate::vault::GrantedVault::named(root.to_str().unwrap()).unwrap();
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
         let source_id =
             ::project_source::source_digest(&[b"folder", root.to_string_lossy().as_bytes()]);
-        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root,"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
+        let binding = json!({"projectSlug":"project","sourceId":source_id,"rootPath":root.to_string_lossy(),"kind":"folder","boundAt":"2026-09-28","receipt":{"projectSlug":"project","sourceId":source_id,"sourceKind":"folder"}});
         let sidecar = json!({"contractVersion":1,"bindings":[binding]}).to_string();
         fs::write(root.join(".ontology-atlas/project-sources.json"), &sidecar).unwrap();
         let basis = EvidenceBasis {
@@ -597,9 +620,7 @@ mod unsupported_platform_tests {
             Some("unsupported_platform")
         );
         assert_eq!(
-            read_text_without_links(&root, Path::new("source.ts"))
-                .err()
-                .as_deref(),
+            root.read_text(Path::new("source.ts")).err().as_deref(),
             Some("unsupported_platform")
         );
         assert_eq!(

@@ -265,11 +265,7 @@
       "newDocButtonLabel": "New document",
       "newDocDisabledHint": "Open your ontology folder to create documents: click to pick one",
       "review": {
-        "raisedHeader": "To decide · {count}",
-        "changedHeader": "Changed after review · {count}",
-        "changedPlain": "Checked once, and it changed afterwards",
         "docChipRaised": "To decide",
-        "unverifiableHeader": "Could not be checked · {count}",
         "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
         "reviewedOn": "checked {date}",
         "reviewedOnTitle": "The day a person read this document and said the meaning was right",

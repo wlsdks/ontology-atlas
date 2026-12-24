@@ -22,6 +22,12 @@ pub fn is_within(root: &Path, path: &Path) -> bool {
     plain_path(path).starts_with(plain_path(root))
 }
 
+/// Whether `path`, a real path when it was taken, now leads to another place. One that leads nowhere
+/// does not: that is a missing folder, which its reader says by itself.
+pub(crate) fn leads_elsewhere(path: &Path) -> bool {
+    real_path(path).is_ok_and(|real| plain_path(&real) != plain_path(path))
+}
+
 /// Whether both paths lead to one folder, however each is spelled: macOS gives a folder a second
 /// real path below `/System/Volumes/Data`, which resolving links does not undo.
 pub fn is_same_folder(one: &Path, other: &Path) -> bool {

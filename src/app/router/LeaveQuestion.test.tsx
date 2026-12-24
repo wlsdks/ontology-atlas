@@ -126,7 +126,7 @@ async function openApp(address: string) {
 
 const EDITOR = '/en/project/fallback/?slug=shop&mode=edit';
 const typeName = async () => {
-  fireEvent.change(await screen.findByLabelText('Project name'), { target: { value: 'My shop' } });
+  fireEvent.input(await screen.findByLabelText('Project name'), { target: { value: 'My shop' } });
 };
 const question = () => screen.findByTestId('leave-question');
 const answer = (key: 'keepEditing' | 'discardAndLeave') =>
@@ -196,6 +196,7 @@ describe('leaving a project with unsaved edits', () => {
     await question();
     requestGrowthReplay('shop');
     answer('keepEditing');
+    await waitFor(() => expect(screen.getByLabelText('Project name'), 'the next key goes on writing').toHaveFocus());
     expect(growthReplayWaits('shop'), 'staying gives up the replay the move was for').toBe(false);
     await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
 
@@ -335,6 +336,24 @@ describe('quitting while words are held', () => {
       holdRunning('chats', 0);
     });
     await waitFor(() => expect(told.at(-1)).toBe(false));
+  });
+
+  it('gives the cursor back to a terminal, whose keys make no input event, and not to a field written in before', async () => {
+    await openApp('/en/projects/');
+    const [field, terminal] = [document.createElement('textarea'), document.createElement('textarea')];
+    document.body.append(field, terminal);
+    fireEvent.input(field, { target: { value: 'before' } });
+    terminal.focus();
+    fireEvent.keyDown(terminal, { key: 'l' });
+    act(() => holdWords('place', true));
+    askToQuit();
+    await question();
+    fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    expect(terminal).toHaveFocus();
+    act(() => holdWords('place', false));
+    field.remove();
+    terminal.remove();
   });
 
   it('counts again before it asks, so what ended while nobody looked holds no quit', async () => {

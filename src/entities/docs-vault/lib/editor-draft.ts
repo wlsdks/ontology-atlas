@@ -110,6 +110,26 @@ export async function moveEditorDraft(
   clearEditorDraft(vaultScope, fromSlug);
 }
 
+/**
+ * Puts a document's draft under the name another program gave its file, whose text that left as it was.
+ * Unsaved words already waiting under that name are put aside beside it, never dropped. False when the
+ * storage refuses it; both names then keep what they had.
+ */
+export function carryEditorDraft(vaultScope: string, draft: EditorDraft, toSlug: string): boolean {
+  const stored = readEditorDraft(vaultScope, draft.slug);
+  const there = readEditorDraft(vaultScope, toSlug);
+  const waiting = there ? [...(there.content === there.diskContent ? [] : [there.content]), ...(there.aside ?? [])] : [];
+  const aside = [...new Set([...(draft.aside ?? []), ...waiting])].filter((text) => text !== draft.content);
+  const { aside: _asideBefore, ...own } = draft;
+  // One copy fits where two may not.
+  clearEditorDraft(vaultScope, draft.slug);
+  writeEditorDraft(vaultScope, { ...own, slug: toSlug, ...(aside.length > 0 ? { aside } : {}) });
+  const kept = readEditorDraft(vaultScope, toSlug);
+  if (kept?.content === draft.content && kept.updatedAt === draft.updatedAt) return true;
+  if (stored) writeEditorDraft(vaultScope, stored);
+  return false;
+}
+
 export interface LoadedEditorContent {
   /** In line feeds, as the text field holds it. */
   content: string;

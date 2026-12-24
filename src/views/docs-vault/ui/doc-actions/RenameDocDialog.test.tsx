@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -40,6 +40,8 @@ describe("RenameDocDialog", () => {
   it("starts from the current name and says how many referrers move with it", async () => {
     const { input } = renderDialog();
     expect(input.value).toBe("mcp-tool-server");
+    act(() => input.focus());
+    expect([input.selectionStart, input.selectionEnd], "typing replaces the old name").toEqual([0, input.value.length]);
     expect(screen.getByTestId("docs-rename-referrers")).toHaveTextContent("4개");
     await waitFor(() => expect(screen.getByTestId("docs-rename-dialog")).toHaveTextContent("capabilities/mcp-tool-server.md"));
     expect(screen.getByTestId("docs-rename-confirm")).toBeDisabled();

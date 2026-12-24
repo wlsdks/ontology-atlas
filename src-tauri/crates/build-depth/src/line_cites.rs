@@ -37,10 +37,15 @@ static SYMBOL_STOP: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"(?i-u)^(?:L[0-9]+|and|or|the|was|is|not|in|at|line|lines)$"));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Cite {
-    pub(crate) path: String,
-    pub(crate) start_line: usize,
-    pub(crate) end_line: usize,
+pub struct Cite {
+    pub path: String,
+    pub start_line: usize,
+    pub end_line: usize,
+}
+
+/// The lines a text cites, by the paths as it writes them; whether each file is there is not asked.
+pub fn cites_in(text: &str) -> Vec<Cite> {
+    line_cites(text, None)
 }
 
 pub(crate) fn exists_as_file(source: &dyn SourceFiles, path: &str) -> bool {

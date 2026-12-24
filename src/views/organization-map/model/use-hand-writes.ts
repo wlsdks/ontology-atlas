@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { editorHoldsText } from '@/entities/docs-vault';
-import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, type FileLook } from '@/entities/vault-session';
+import { fileAt, isStillAsLeft, lookAtFile, textLookedAt, useLocalVaultActions, useLocalVaultState, VaultConflictError, type FileLook } from '@/entities/vault-session';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
 import { rulingFailure } from '@/shared/lib/organization/ruling-failure';
@@ -20,9 +20,11 @@ import {
   type OrganizationRuling,
   type RuleOutAsk,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
+import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
+import { ownSummary } from '@/widgets/organization-claim';
 import type { OrganizationMapDocumentType } from '@/widgets/organization-map';
 
 import { readHandRefusal, type HandRefusal } from './hand-refusal';
@@ -196,9 +198,10 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
 
   /**
    * Writes `text` as the document's description, its `summary` line and nothing else; an empty one
-   * puts the title back, as a new document has. Throws after saying why, so the field keeps the words.
+   * puts the title back, as a new document has. `shown` is the description the person saw: a file that
+   * says another one keeps it. Throws after saying why, so the field keeps the words.
    */
-  const describe = useCallback(async (slug: string, title: string, text: string): Promise<void> => {
+  const describe = useCallback(async (slug: string, title: string, text: string, shown: string): Promise<void> => {
     if (!rootPath || !handle) return;
     const path = `${slug}.md`;
     try {
@@ -207,6 +210,11 @@ export function useHandWrites({ rootPath, reread }: { rootPath: string | null; r
       const file = await (await fileAt(handle, path)).getFile();
       const before = await versionOf(file);
       if (!('text' in before)) throw new Error(`${path} is not UTF-8 text`);
+      const { summary } = (await readNoteText(before.text)).frontmatter;
+      if ((ownSummary({ title, summary: typeof summary === 'string' ? summary : '' }) ?? '') !== shown) {
+        await reread();
+        throw new VaultConflictError(slug, Number.NaN, file.lastModified);
+      }
       const after = await updateFrontmatter(slug, { summary: text.replace(/\s+/gu, ' ').trim() || title }, { expectedMtime: file.lastModified });
       await reread();
       if (after === false) return;

@@ -6,7 +6,7 @@ use organization_documents::{OrganizationCertainty, OrganizationToday, is_date, 
 
 use super::{day_of, open};
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
+use crate::open_vault::{Pool, run_on};
 
 /// The day the person last looked is not a calendar day written `YYYY-MM-DD`.
 const BAD_SINCE: &str = "organization-bad-since";

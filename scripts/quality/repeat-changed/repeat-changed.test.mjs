@@ -85,11 +85,18 @@ test('fails a changed test that fails in some passes, and names it with the orde
   assert.doesNotMatch(text, /src\/steady/);
 });
 
-test('tells every pass how many share its cores, which the hang limit is stretched by', async () => {
-  const { code, text } = await change({
-    'src/shared.test.ts': "import { expect, it } from 'vitest';\nit('knows', () => { expect(process.env.ATLAS_PASSES_AT_ONCE).toBe('3'); });\n",
-  });
-  assert.equal(code, 0, text);
+test('tells every pass how many runs share its cores, which the hang limit is stretched by', async () => {
+  const before = process.env.ATLAS_RUNS_AT_ONCE;
+  process.env.ATLAS_RUNS_AT_ONCE = '2';
+  try {
+    const { code, text } = await change({
+      'src/shared.test.ts': "import { expect, it } from 'vitest';\nit('knows', () => { expect(process.env.ATLAS_RUNS_AT_ONCE).toBe('6'); });\n",
+    });
+    assert.equal(code, 0, text);
+  } finally {
+    if (before === undefined) delete process.env.ATLAS_RUNS_AT_ONCE;
+    else process.env.ATLAS_RUNS_AT_ONCE = before;
+  }
 });
 
 test('refuses a new test that needs its neighbour to run first, and only names one in an edited file', async () => {

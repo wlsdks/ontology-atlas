@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { documentDraftScope, holdEditorText } from "@/entities/docs-vault";
+import { documentDraftScope, holdEditorText, type VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { useUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 
@@ -16,26 +16,34 @@ const REFUND = {
   evidenceIds: ["capabilities/refund"],
 } as unknown as KnowledgeGraphNode;
 
-function open(files: readonly string[] = []) {
+const file = (slug: string, uid: string) => ({ slug, title: "Refund", mtime: 5, frontmatter: { uid } }) as unknown as VaultDoc;
+const OWN = file("capabilities/refund", "u1");
+const BEFORE = [OWN];
+const ABOUT = { offer: "document:capabilities/refund" };
+const RENAMED = file("capabilities/give-back", "u1");
+
+/** The concept open on the map, or on its own page (`openPage`); `after` is what the folder holds once `found` is not. */
+function open(after: readonly string[] | readonly VaultDoc[] = [], openPage: string | null = null) {
   const show = vi.fn();
   const openDocument = vi.fn();
-  const fileThere = (slug: string) => files.includes(slug);
+  const follow = vi.fn(() => true);
+  const left = after.map((doc) => (typeof doc === "string" ? file(doc, "u1") : doc));
   const t = ((key: string, values?: { name: string }) => `${key}:${values?.name}`) as never;
   const view = renderHook(
     ({ found, typing }: { found: KnowledgeGraphNode | null; typing: boolean }) => {
       useUnsavedText(typing);
-      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "local:shop#1", draftScope: SCOPE, ready: true, fileThere, openDocument, toast: { show } as never, t });
+      return useSelectedDocumentLoss({ selectedSlug: "capability:refund", found, folder: "local:shop#1", draftScope: SCOPE, ready: true, documents: found === REFUND ? BEFORE : left, openPage, follow, openDocument, toast: { show } as never, t });
     },
     { initialProps: { found: REFUND as KnowledgeGraphNode | null, typing: false } },
   );
-  return { view, show, openDocument };
+  return { view, show, openDocument, follow };
 }
 
 describe("useSelectedDocumentLoss", () => {
   it("says the open concept's document is gone when something else removed it", () => {
     const { view, show } = open();
     view.rerender({ found: null, typing: false });
-    expect(show.mock.calls).toEqual([["documentGone:Refund", "warning"]]);
+    expect(show.mock.calls).toEqual([["documentGone:Refund", "warning", undefined, ABOUT]]);
     expect(view.result.current.keptNode).toBeNull();
   });
 
@@ -43,7 +51,7 @@ describe("useSelectedDocumentLoss", () => {
     const { view, show } = open();
     view.rerender({ found: REFUND, typing: true });
     view.rerender({ found: null, typing: true });
-    expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning"]]);
+    expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning", undefined, ABOUT]]);
     expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true });
     view.rerender({ found: null, typing: false });
     expect(view.result.current).toMatchObject({ keptNode: null, documentLost: false });
@@ -54,7 +62,7 @@ describe("useSelectedDocumentLoss", () => {
     const { view, show } = open();
     const release = holdEditorText(SCOPE, "capabilities/refund");
     view.rerender({ found: null, typing: false });
-    expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning"]]);
+    expect(show.mock.calls).toEqual([["documentGoneWhileTyping:Refund", "warning", undefined, ABOUT]]);
     expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true });
     act(release);
     expect(view.result.current).toMatchObject({ keptNode: null, documentLost: false });
@@ -83,5 +91,40 @@ describe("useSelectedDocumentLoss", () => {
     view.result.current.expectRemoval("capabilities/refund");
     view.rerender({ found: null, typing: false });
     expect(show).not.toHaveBeenCalled();
+  });
+
+  it("follows a document renamed outside instead of calling it gone", () => {
+    const { view, show, follow } = open([RENAMED]);
+    view.rerender({ found: null, typing: false });
+    expect(follow.mock.calls).toEqual([["capabilities/give-back"]]);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("saves words typed in the panel into the renamed file, and follows it once they are let go of", () => {
+    const { view, show, follow } = open([RENAMED]);
+    view.rerender({ found: REFUND, typing: true });
+    view.rerender({ found: null, typing: true });
+    expect(view.result.current).toMatchObject({ keptNode: { id: REFUND.id, evidenceIds: ["capabilities/give-back"] }, documentLost: false });
+    expect(follow).not.toHaveBeenCalled();
+    view.rerender({ found: null, typing: false });
+    expect(follow).toHaveBeenCalledWith("capabilities/give-back");
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("keeps the concept's own page on what the file last said when it is deleted, and says it nowhere else", () => {
+    const { view, show } = open([], REFUND.id);
+    view.rerender({ found: { ...REFUND, title: "refund", evidenceIds: ["capabilities/pay"], hasOwnDocument: false }, typing: false });
+    expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true, documentGone: true });
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page of a document deleted outside after this app deleted it and undid that", () => {
+    const { view } = open([], REFUND.id);
+    act(() => void view.result.current.expectRemoval("capabilities/refund"));
+    view.rerender({ found: null, typing: false });
+    expect(view.result.current.keptNode).toBeNull();
+    view.rerender({ found: REFUND, typing: false });
+    view.rerender({ found: null, typing: false });
+    expect(view.result.current).toMatchObject({ keptNode: REFUND, documentGone: true });
   });
 });

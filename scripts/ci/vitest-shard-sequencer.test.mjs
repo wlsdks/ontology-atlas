@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { measureLines, mergeDurations } from './refresh-vitest-durations.mjs';
-import { assignShards, DURATIONS, specKey } from './vitest-shard-sequencer.mjs';
+import { assignShards, specKey, startingLoads } from './vitest-shard-sequencer.mjs';
+import { DURATIONS } from './vitest-weights.mjs';
 
 const entries = (weights) => Object.entries(weights).map(([key, seconds]) => ({ key, seconds }));
 
@@ -29,6 +30,19 @@ test('an unmeasured file weighs the median, and an empty sweep yields empty shar
   const shards = assignShards([{ key: 'jsdom:new' }, { key: 'jsdom:a', seconds: 4 }, { key: 'jsdom:b', seconds: 4 }], 2);
   assert.deepEqual(shards.flat().sort(), ['jsdom:a', 'jsdom:b', 'jsdom:new']);
   assert.deepEqual(assignShards([], 3), [[], [], []]);
+});
+
+test('a shard whose machine has other work gets fewer tests, and never none', () => {
+  const ten = entries(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`jsdom:${i}`, 1])));
+  assert.deepEqual(assignShards(ten, 2, [4, 0]).map((keys) => keys.length), [3, 7]);
+  assert.deepEqual(assignShards(ten, 3, [99, 0, 0]).map((keys) => keys.length), [1, 4, 5]);
+});
+
+test('the sweeps of one lane count the other work of their machine once between them', () => {
+  const given = JSON.stringify({ tests: 10, loads: [20, 0] });
+  const [first, second] = [entries({ 'jsdom:a': 6, 'jsdom:new': undefined }), entries({ 'contract-node:b': 4 })].map((sweep) => startingLoads(sweep, given));
+  assert.deepEqual([first, second], [[12, 0], [8, 0]]);
+  assert.deepEqual(startingLoads(entries({ 'jsdom:a': 6 }), ''), [], 'a run that no plan split has no load');
 });
 
 test('keys name the Vitest project and the repository-relative path', () => {

@@ -171,6 +171,18 @@ function directSourceLanguageSuggestions(paths) {
   ];
 }
 
+let configFiles;
+/**
+ * The configuration of Vitest and what it is loaded from: its imports, not the setup files it names.
+ * `vitest related` answers any of them with every test, so one that only reads a changed file
+ * (`scripts/vite/atlas-index-html.ts` reads the message parts) is replaced by the suites that import it.
+ * A `package.json` never reaches Vitest (`vitest-related-changed.mjs`).
+ */
+export function testConfigFiles() {
+  configFiles ??= new Set([...importClosure(['vitest.config.ts'], process.cwd(), { statementsOnly: true })].filter((path) => path !== 'package.json'));
+  return configFiles;
+}
+
 /**
  * A changed unit test runs itself, and a changed file runs every unit suite whose imports or disk
  * reads reach it (`import-graph/test-reach.mjs`) through `vitest related`, which sees imports only,
@@ -189,7 +201,11 @@ function directVitestTestSuggestions(paths, deletedPaths) {
     }
   }
   if (sources.length > 0) {
-    const related = [...new Set([...sources, ...reach.unseenSources(sources)])];
+    const config = testConfigFiles();
+    const related = [...new Set([
+      ...sources,
+      ...reach.unseenSources(sources).flatMap((path) => (config.has(path) ? reach.testsReaching([path]).unit : [path])),
+    ])];
     rows.push({
       command: `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${shellPaths(related)}`,
       reason: 'every Vitest suite that imports a changed file or reads it from the disk, not only its sibling',
@@ -273,7 +289,7 @@ function directPlaywrightTestSuggestions(paths) {
  * parentheses are syntax; a path of ordinary characters stays bare so the printed command reads
  * as typed. Brackets stay bare too: an unmatched `[locale]` pattern is passed through literally.
  */
-function shellPath(path) {
+export function shellPath(path) {
   return /^[A-Za-z0-9_@%+=:,./[\]-]+$/.test(path) ? path : `'${path.replace(/'/g, `'\\''`)}'`;
 }
 
@@ -400,7 +416,7 @@ export function sliceOnlySuggestions(suggestions) {
   };
 }
 
-export function formatFocusedCheckSuggestions({ paths = [], commands = [], escalations = [], deferred = [], leftToCi = [] } = {}) {
+export function formatFocusedCheckSuggestions({ paths = [], commands = [], escalations = [], deferred = [], leftToCi = [], leftToMain = null } = {}) {
   if (paths.length === 0) {
     return [
       '[focused-checks] no changed paths against HEAD or untracked files',
@@ -427,6 +443,7 @@ export function formatFocusedCheckSuggestions({ paths = [], commands = [], escal
   if (leftToCi.length > 0) {
     lines.push(`Left to the pull request's CI: ${leftToCi.map(({ what, where }) => `${what} (${where})`).join('; ')}. \`--wide\` runs them here too.`);
   }
+  if (leftToMain) lines.push(`Not run before the merge unless \`--wide\` runs them here: ${leftToMain}. Main's whole run has them up to four hours after it.`);
   if (escalations.length > 0) {
     lines.push('Escalate when needed:');
     for (const suggestion of escalations) {

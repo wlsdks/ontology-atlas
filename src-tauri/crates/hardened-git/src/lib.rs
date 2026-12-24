@@ -26,6 +26,7 @@ mod persons_worktree;
 mod pre_read;
 mod program;
 mod program_keys;
+mod renames;
 mod replaced_filters;
 mod repo_path;
 mod repository;
@@ -48,6 +49,7 @@ pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use named_programs::only_answers_yes;
 pub use persons_worktree::{PersonsWorktree, add_persons_worktree};
+pub use renames::Renames;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{

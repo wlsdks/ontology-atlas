@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSectionHeading } from '@/shared/lib/vault-document/use-section-heading';
 import { AnimatePresence } from 'framer-motion';
 import { Link } from '@/shared/ui/routing/link';
 import { useLocale, useTranslations } from 'use-intl';
@@ -24,7 +25,7 @@ import {
 } from '@/shared/ui';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { useBackToTop, useDocReadingScrollSpy } from '@/widgets/doc-reading-pane';
-import { DocsVaultUnifiedPalette } from '@/widgets/docs-vault';
+import { DocsVaultUnifiedPalette, useFollowMovedDocument } from '@/widgets/docs-vault';
 import { useDocAccess } from '../model/use-doc-access';
 import { useDocCollection } from '../model/use-doc-collection';
 import { useDocOutline } from '../model/use-doc-outline';
@@ -200,6 +201,18 @@ function DocsVaultContent({
     handleMoveToKindFolder,
     handleGiveUid,
   } = writes;
+  useFollowMovedDocument({
+    vaultScope: draftScope,
+    shown: shownSlug,
+    movedTo: vault.selectedMovedTo,
+    isAppMoving: writes.isMoving,
+    follow: (from, to) => {
+      src.replaceInLists(from, to);
+      // A section named in the address would open the page to read, and the words are being written.
+      address.writeAddress({ slug: to }, editing ? { hash: '' } : undefined);
+    },
+    onCannotFollow: vault.stayBehind,
+  });
   // Static export cannot prebuild per-slug metadata; mirrors layout.tsx's `%s · siteName`.
   useDocumentTitle(
     selectedDoc ? `${selectedDocDisplayTitle} · ${siteT('siteName')}` : null,
@@ -265,11 +278,13 @@ function DocsVaultContent({
       onFire: () => setPaletteQuery(''),
     },
   ]);
-  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null } | null>(null);
+  const [paintedBody, setPaintedBody] = useState<{ doc: string; title: string | null; text: string } | null>(null);
+  const sectionHeading = useSectionHeading(paintedBody?.text ?? null);
   const { outlineHeadings, showOutlineRail, handleHeadingNavigate } = useDocOutline({
     docHeadings: selectedDetail?.headings,
     setActiveHeadingSlug,
     paintedDoc: paintedBody?.doc ?? null,
+    sectionHeading,
   });
   const { commands } = useDocsVaultCommands({
     src,
@@ -301,9 +316,10 @@ function DocsVaultContent({
     void openLocalVault();
   }, [openLocalVault]);
 
-  const reportPaintedBody = useCallback((doc: string, body: { title: string | null } | null) => {
+  const reportPaintedBody = useCallback((doc: string, body: { title: string | null; text: string } | null) => {
     const title = body?.title ?? null;
-    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title ? previous : { doc, title }));
+    const text = body?.text ?? '';
+    setPaintedBody((previous) => (previous?.doc === doc && previous.title === title && previous.text === text ? previous : { doc, title, text }));
   }, []);
   // The text's own first heading names the page, from the outline until the body is painted; no name is drawn before either is known.
   const outlinedTitle = selectedDetail?.headings.find((heading) => heading.depth === 1);
@@ -386,7 +402,7 @@ function DocsVaultContent({
         </div>
       ) : null}
 
-      {missingQuerySlug && !selectedIsGone ? (
+      {missingQuerySlug ? (
         <div
           className="flex flex-none items-center gap-2 border-b border-[color:var(--color-amber-source-a34)] bg-[color:var(--color-amber-source-a08)] px-4 py-2 text-body text-[color:var(--color-status-warning)]"
           role="status"

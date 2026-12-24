@@ -5,8 +5,12 @@ paths:
   - "src-tauri/crates/machine-calls/**"
   - "src-tauri/crates/machine-facts/**"
   - "src-tauri/crates/terminal-host/**"
+  - "src-tauri/crates/started-work/**"
+  - "src-tauri/crates/hardened-git/src/persons_worktree.rs"
   - "src-tauri/src/app_shell/terminal.rs"
+  - "src-tauri/src/app_shell/started_work.rs"
   - "src/shared/lib/terminal-host/**"
+  - "src/shared/lib/started-work/**"
   - "src-tauri/src/child_process/**"
   - "src-tauri/src/child_process.rs"
   - "src-tauri/src/git/runner.rs"
@@ -18,6 +22,7 @@ paths:
   - "src/widgets/app-settings-menu/ui/panes/WorkshopPane.tsx"
   - "docs/features/work-status.md"
   - "docs/specs/*workshop*.md"
+  - "docs/specs/*start-work*.md"
   - "docs/specs/*work-monitor*.md"
 ---
 
@@ -71,19 +76,19 @@ new decision record.
 
 ## Watching the repository's worktrees for file changes
 
-The sixth, for Work status only:
+The sixth, for Work status and, for its one worktree, Git:
 
 | | |
 |---|---|
-| Watch | the OS's file-change notices (the shipped `notify` crate) for the folder of each worktree drawn as a room; one watcher for every room; never a shelf worktree's own folder or a folder Git does not list for this repository; a notice from a worktree nested inside a watched folder is dropped, never counted |
-| When | while Work status is visible and its Watch file changes switch (on by default) is on; hidden or switched off, no watcher is alive, and switched off, no count is held |
+| Watch | the OS's file-change notices (the shipped `notify` crate) for the folder of each worktree drawn as a room, or while Git asks of the open folder's worktree alone; one watcher at a time; never a shelf worktree's own folder or a folder Git does not list for this repository; a notice from a worktree nested inside a watched folder is dropped, never counted |
+| When | while Work status is visible or Git is in front, and the Watch file changes switch (on by default) is on; hidden or switched off, no watcher is alive, and switched off, no count is held |
 | Counted | a notice whose path is not under `.git`, not under a fixed list of dependency and build folder names, and not ignored by Git; Git gives that verdict through `runner.rs`, at most one call per worktree in 10 s, never twice for one path until that worktree's `.gitignore` changes |
 | Kept in Rust memory | per worktree: the time of the last counted change, counts per 10 s step for 60 minutes (99 at most), and a one-way hash of each path Git already judged (4,096 at most) |
-| Returned to the page | per worktree: that time, those counts, and whether it is watched |
+| Returned to the page | per worktree: that time, those counts, and since when it is watched; Git gets no count |
 | Never | a file opened or stat'ed; a name or path from a notice in a payload, log, file or the network |
 | Platforms | macOS; no other platform watches |
 | Gate | the tests under `src-tauri/src/work_status/file_pulse/` |
-| Record | `1c163935` |
+| Record | `1c163935`; Git: `10c3e187` |
 
 Another folder, a kept name or path, or a watch while hidden needs a new
 decision record.
@@ -110,36 +115,34 @@ The ninth. Built, on macOS: one press stops one dev server
 
 Another read, signal or target needs a record.
 
-## Workshop: hosting the person's agent tools in terminals
+## Work: the person's terminals and agent in a folder of their own
 
 <!--exception:hosted-agent-terminal-->
-The thirteenth, `hosted-agent-terminal`
-(`docs/specs/2026-12-01-workshop-terminals.md`). Built: the terminals, their
-bytes and their end (`src-tauri/crates/terminal-host/`). Nothing opens one yet:
+The thirteenth, `hosted-agent-terminal` (`docs/specs/2026-12-24-start-work.md`;
+`src-tauri/crates/started-work/`, `src-tauri/crates/terminal-host/`,
+`hardened-git`'s `add_persons_worktree`):
 
 | | |
 |---|---|
-| Run | the program the existing lookup resolves for the fixed name `claude` on the captured shell's `PATH`, by absolute path with an argument array; the `verify` channel only the stand-in agent, from one fixed place in the build tree; and the person's shell from the account record, once per app run (again on Read settings again), in the home folder, with one constant command called by absolute path that prints its environment |
-| When | only on the person's press in Workshop, with the terminals switch on. Rust cannot tell a press from a page script; the guard is the content policy (`tests/contract/security/web-csp-parity.contract.test.ts`) |
-| Where | a worktree Git lists for a granted repository; never a folder from the page |
-| Not sandboxed | the person's own tool needs the network and the files, as in their own terminal; macOS charges its file access to Atlas: a folder allowed to Atlas opens without a prompt, one refused fails, and a prompt names Atlas |
-| Passed to the agent | answers to its terminal queries, made only of Atlas's fixed values and never more than 64 KiB waiting; the captured environment; `TERM`, `COLORTERM`, `TERM_PROGRAM`; two variables of Atlas's (notice socket path, session token); hook entries for this session on its command line. The agent also inherits Atlas's raised limit on open files in place of the shell's own |
-| Read from the agent | one word per hook event; nothing from a hook's payload; no transcript or session file of a hosted session is opened, and the fifth exception skips them (the tenth reads named fields of session files, never conversation text) |
-| Carried | its terminal bytes: drawn, held in memory, read only as terminal control sequences; never logged, stored, signalled, put in a fact sheet or sent. Typed input is parsed only to tell Enter, a digit, a lone Escape and Ctrl+C apart; a link in the output opens only if `http` or `https`, on a press |
-| Read from the Mac | at spawn, the root's pid and start time; at End, the session's programs, those under its root and those on its terminal: pid, parent, terminal, owner, start time; listed before the PTY closes, then again for 2 seconds at most, by parent alone |
-| Signal | at End, at Atlas's Quit, on the exit path of Dock Quit, logout and Mac restart, and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below. On Stop of one listed program, after one question: `SIGTERM` to it, same check |
-| Kept | the notice socket file, new for each run, in `<app data>/sessions/<channel>/` (0700) or, for a long home path, the per-user temporary folder; one line per live session (repository, worktree id, tool, start time) in one file (0600), always in app data, never the temporary folder. In `<app data>/settings.json` (0600): the switch, notifications on, finished turns on. In memory only: a start name (20 characters at most); the last hour's words, 256 at most |
-| Said on screen | before a start: it ends when Atlas quits. Before Atlas's own Quit or the last window's close with agents alive: how many will end. After End, always: programs an agent detached earlier may still be running and Atlas cannot see them |
-| Never | `SIGKILL`, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed, except to pid 1 when the parent it had was one of the session's own and has ended; a listing by terminal once the PTY is closed; a program outside a session Atlas started; a settings, transcript or session file opened or written; a captured environment value in the page, a log or a file; a clipboard read answered; a listening port; the network |
-| Not covered | what one macOS account lets any program do: read another session's token from the process table and falsify its row |
-| Platforms | macOS; Windows and Linux show one line |
-| Gate | no planted marker leaves the terminal road; no listening port; the tool's settings file byte-identical before and after; a wrong token moves nothing; a variable planted in the app's environment is absent from the agent; a stranger holding an exited root's number is not signalled; a planted session file of a hosted stand-in is never opened; a hosted session's root is in the follower's skip set; a `file:`, custom-scheme or `javascript:` link opens nothing |
-| Record | `d3de3e43`, `d966966e`, `96633169`, `01b5d13d` |
+| Run | on Start, a new branch by `git update-ref` that refuses a name in use, then `git worktree add` with the repository's own `post-checkout` hook and content filters, 2 minutes at most. Then the person's shell from the account record as a login shell: plain, running what the person types; or, zsh and bash only (`/bin/zsh` for another), with `-i -c` and one fixed line that runs `claude --session-id <id>` with the first message as its one argument, or `claude --resume <id>` and, only when Claude Code itself refuses (exit 1), a new beginning; then their own shell. Atlas makes the id |
+| When | only on the person's press in Work. Rust cannot tell a press from a page script; the guard is the content policy (`tests/contract/security/web-csp-parity.contract.test.ts`). Looking at the box runs nothing of the repository |
+| Where | a new folder in `<repository>-worktrees/` beside the main checkout of a repository whose top is granted and which Git itself names as that checkout's; never inside another repository that does not ignore it; the path is made in Rust from the branch name. Later the same worktree, while Git lists it |
+| Read from Git | the repository's top, common folder and worktrees, `core.worktree`, the base branch and its commit, local and remote branch names and tags; of a repository around it, its top and whether it ignores the place |
+| Write | that branch and that folder. When a start fails or is stopped before Git finished the folder: the folder only if empty, the branch only if it stands at its first commit and no worktree has it. No file is ever deleted, and no file of the original folder is changed by Atlas; the repository's hook does what it does in a terminal |
+| Not sandboxed | the person's own tools need the network and the files, as in their own terminal; macOS charges their file access to Atlas: a folder allowed to Atlas opens without a prompt, one refused fails, and a prompt names Atlas |
+| Passed to the shell | `HOME`, `USER`, `LOGNAME`, `SHELL`, the system `PATH`, `PWD`, `TERM`, `COLORTERM`, `TERM_PROGRAM`; from Atlas's own environment only `TMPDIR`, `SSH_AUTH_SOCK`, `__CF_USER_TEXT_ENCODING`, `LANG`, `LC_ALL`, `LC_CTYPE`. The first message in `ATLAS_FIRST`, taken out before Claude Code starts: programs a startup file starts keep it, and while Claude Code runs every account of the computer can read it among its arguments. Atlas's raised limit on open files |
+| Sent once | the first message goes again only when no agent opened, the shell knew no `claude`, or Claude Code left with status 1 before a conversation began; never when it may have arrived |
+| Carried | the terminal's bytes: drawn, the newest 1 MiB held in memory until the terminal is forgotten; read only as terminal control sequences and for the fixed line's own marks (Claude Code starts, runs, is paused, left with a code, began anew), which carry a secret made for that terminal, are taken out before the page sees them, and only word a row, refuse a second start or decide whether the message may go again. At most 16 MiB of typed or pasted text waits. A link in the output opens only if `http` or `https`, on a press |
+| Read from the Mac | at spawn, the first program's pid and start time. At the first Enter, and when asked whether a program runs in one plain terminal: that terminal's process numbers and start times, its first program's path, foreground group and line mode; no name or argument. At End: the programs under the shell and on its terminal, by pid, parent, terminal, owner and start time |
+| Signal | at End, at Atlas's Quit and on the exit path of Dock Quit, logout and Mac restart: what runs under the shell and on its terminal is listed while that terminal is held open, the terminal closed, then `SIGTERM` once to each after the check below, 2 seconds of looking at most. End during a start, and its 2-minute limit, end Git and what the hook started, one process group of Atlas's own: `SIGTERM`, and `SIGKILL` after 5 seconds; no agent opens |
+| Kept | nothing on disk but the branch and the folder. In memory until taken off, tried again or Quit: a task's message, the last 20 lines Git and the hook said, names and ids. Nothing of a terminal, a message or a branch name is logged |
+| Never | `SIGKILL` to a program in a terminal, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed, except to pid 1 when the parent it had was one of the terminal's own and has ended; a listing by terminal once the terminal is closed; a folder or branch removed on a press; a push; a settings, transcript or session file opened or written by this exception (Work reads the session as any other, under the third and fifth); a clipboard read answered; a listening port; the network |
+| Not covered | a program in a terminal can print the marks and falsify its own row; one that left both its parent and its terminal is not found at End |
+| Platforms | macOS |
+| Gate | the crates' tests: a planted hook, filter and program run on Start and never on looking; every file of the original folder is the same after each failure; a checkout that names another repository is refused; a stranger holding a reused number is not signalled; a variable planted in Atlas's environment is absent from the shell; the message is counted at a stand-in; a `file:`, custom-scheme or `javascript:` link opens nothing |
+| Record | `1468b60b`; the end rule: `d3de3e43` |
 
-A line leaves the file when its session ends, when an exit that ran the end
-rule removes it, when the person dismisses its row, or at a start that finds
-its repository ungranted or its worktree unlisted. Another program, argument,
-variable, kept value or signal needs a record.
+Another program, argument, variable, kept value, place or signal needs a record.
 
 ## Workshop: one-press cleanup of merged work
 

@@ -2,7 +2,8 @@ import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologyRouteControls } from "./route-state/use-topology-route-controls";
 
 import { useArrivingVaultIdentityScope, useDocumentDraftScope, useLocalVault, useSummaryFreshness, useVaultSessionIdentityScope } from "@/entities/vault-session";
-import { docsVaultAddress } from "@/entities/docs-vault";
+import { docsVaultAddress, type VaultDoc } from "@/entities/docs-vault";
+import { resolveNodeDocument } from "@/entities/knowledge-graph";
 import { useNavigate } from "@tanstack/react-router";
 import { useProjects } from "@/features/project-data-source";
 import { useAdaptiveRecentChanges, useArrivingOntologyInsight, useChangesSinceBaseline, useOntologyInsight, useOpenVaultRevisionState, useRecentNotes, useVaultConceptGaps, useVaultDocDates, useVaultDocFileDates } from "@/features/vault-ontology";
@@ -36,6 +37,7 @@ interface Options {
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "selectedProject">;
 }
 const NO_NOTES: readonly string[] = [];
+const NO_DOCUMENTS: readonly VaultDoc[] = [];
 
 export function useTopologyVaultReadModel({
   recentWindow, pathSourceSlug, pathTargetSlug, expandedParents, realmSlug, expandAllActive, setRouteState, setFitViewToken,
@@ -144,12 +146,23 @@ export function useTopologyVaultReadModel({
     vault.restoreAttempted &&
     (vault.status === "idle" || vault.status === "loaded");
   // The list the concepts were read from, so a file is never "there" a moment after it left.
-  const documents = vault.manifest?.docs;
-  const fileThere = useCallback((slug: string) => documents?.some((doc) => doc.slug === slug) ?? false, [documents]);
+  const documents = vault.manifest?.docs ?? NO_DOCUMENTS;
+  const [fullDetailSlug, setFullDetailSlug] = useState<string | null>(null);
+  /** The selection just left for the renamed document's own, which this commit's effects still read. */
+  const leftForRenamedRef = useRef<string | null>(null);
+  const follow = useCallback((slug: string) => {
+    const node = ontologyInsight?.nodes.find((concept) => resolveNodeDocument(concept).ownSlug === slug);
+    if (!node) return false;
+    leftForRenamedRef.current = selectedSlug;
+    setFullDetailSlug((open) => (open === null ? null : node.id));
+    setRouteState((current) => ({ ...current, selectedSlug: node.id }), { replace: true });
+    return true;
+  }, [ontologyInsight, selectedSlug, setRouteState]);
   const navigate = useNavigate({ from: "/$locale" });
   const openDocument = useCallback((slug: string) => void navigate(docsVaultAddress({ slug })), [navigate]);
-  const { keptNode, documentLost, expectRemoval } = useSelectedDocumentLoss({
-    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope: useDocumentDraftScope(), ready: deeplinkSourceReady && ontologyInsight !== null, fileThere, openDocument, toast, t,
+  const { keptNode, documentLost, documentGone, expectRemoval } = useSelectedDocumentLoss({
+    selectedSlug, found: foundOntologyNode, folder: vaultIdentity, draftScope: useDocumentDraftScope(), ready: deeplinkSourceReady && ontologyInsight !== null, documents,
+    openPage: fullDetailSlug, follow, openDocument, toast, t,
   });
   const selectedOntologyNode = keptNode ?? foundOntologyNode;
   /** The concept this screen wrote last, selected before the folder is read again; a new object for each writing. */
@@ -173,6 +186,8 @@ export function useTopologyVaultReadModel({
   const placeRoot = !vault.example && vault.shownHandle ? getTauriVaultRootPath(vault.shownHandle) ?? null : null;
   const resolvedSlugRef = useRef<string | null>(null);
   useEffect(() => {
+    if (selectedSlug !== null && leftForRenamedRef.current === selectedSlug) return;
+    leftForRenamedRef.current = null;
     if (selectedSlug && (selectedOntologyNode || selectedProject)) resolvedSlugRef.current = selectedSlug;
     const decision = resolveDeeplinkMissDecision({
       selectedSlug,
@@ -264,7 +279,7 @@ export function useTopologyVaultReadModel({
   return {
     vault, selectedOntologyNode, ontologyInsight, heldGraph, setNeedsVaultReason, recentChanges, recentNotes, docFreshnessIndex,
     docFileDateIndex, docDatesReading, updatedAgoNowMs, spotlightOn, changedSlugs, dustySlugs, deeplinkSourceReady, handoffSource, vaultIdentity,
-    gitVaultPath, placeRoot, documentLost, expectRemoval, expectMade, justMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
+    gitVaultPath, placeRoot, documentLost, documentGone, fullDetailSlug, setFullDetailSlug, expectRemoval, expectMade, justMade, tAgent, vaultConceptGaps, handleToggleSpotlight, spotlightNeedsVault,
     spotlightFitToken, recentNeedsVaultOpen, setRecentNeedsVaultOpen,
     needsVaultReason, summaryFreshness, summaryHistoryUnavailable
   } as const;

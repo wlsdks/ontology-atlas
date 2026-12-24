@@ -74,11 +74,13 @@ lines, the agent and three bins stood here.
   the lines whose documents the agent wrote, with **Stop**. With nothing left
   to check it is not drawn; when every line left is in a reserved document, a
   line says so in its place.
-- **To decide** and **Needs a run** go to the line last chosen there,
-  else the first. **Settled** is a count, there only after a check in this
+- **Questions**, **To decide** and **Needs a run** go to the line last chosen
+  there, else the first. Questions and To decide are the two groups Needs you
+  has, counted alike: a reserved document is one To decide with its own
+  questions in it. **Settled** is a count, there only after a check in this
   visit.
-- **Copy N as a checklist** is an icon button, there while a question waits for
-  a person.
+- **Copy N as a checklist** is an icon button, there while a question or a
+  document to decide waits for a person.
 - When a check or an answer turn ends, one line under the strip says what
   became of the lines, until the person moves on.
 - Where the row is too narrow (an open agent dock, larger text) the copy action
@@ -130,9 +132,9 @@ lines, the agent and three bins stood here.
   below 1100px it narrows; below 720px the detail stands under it.
 
 A row is Not checked yet when it is a plain list item (a bullet or a numbered
-item), Needs a run when it is an open task item (`- [ ]`), and To decide when it
-ends with a question mark or its document carries `review_state:
-human_decides`. A done task item and a thematic break (`---`, `* * *`) are not
+item), Needs a run when it is an open task item (`- [ ]`), Questions
+when it ends with a question mark, and To decide when its document carries
+`review_state: human_decides`. A done task item and a thematic break (`---`, `* * *`) are not
 rows, and prose in the section that is not a list item is not read.
 
 ## Agent turns
@@ -176,7 +178,7 @@ computer before the press. The conversation's own list offers the undo.
 - **Stop** on any of these cards presses the conversation's own Stop, and so
   does switching the folder.
 - **Copy N as a checklist** puts
-  the To decide rows on the clipboard as a Markdown checklist under each
+  the Questions and To decide rows on the clipboard as a Markdown checklist under each
   concept's title, for a meeting or a message.
 
 Every document name, document line and typed answer travels inside one

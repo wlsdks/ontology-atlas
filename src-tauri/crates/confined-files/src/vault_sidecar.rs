@@ -133,9 +133,9 @@ pub struct StoredTail {
     pub revision: Revision,
 }
 
-/// What the path a sidecar was given says of its vault.
+/// What the path a vault was given by says of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Named {
+pub(crate) enum Named {
     /// The vault is wherever the path leads each time.
     ByAnyPath,
     /// The path was resolved, and the folder judged by it.

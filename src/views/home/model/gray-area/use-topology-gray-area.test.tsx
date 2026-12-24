@@ -112,6 +112,41 @@ it('holds a sent question to its folder and its evidence, not to the panel', asy
   expect(await guard.revalidate()).toBe(false);
 });
 
+type Standing = ReactElement<{ selection: GrayAreaSelection; onStands: (stands: boolean) => void; onNarrowScope: (agreed: string | null) => void }>;
+it.each([[false, false], [true, true]])('comes back to a check that stands (%s), never to one that failed', (stands, isOpen) => {
+  const first = renderHook(() => useTopologyGrayArea(one));
+  act(() => first.result.current.action?.onOpen());
+  act(() => (first.result.current.inspector as Standing).props.onStands(stands));
+  expect(first.result.current.open, 'the failure itself stays to be read').toBe(true);
+  first.unmount();
+  expect(renderHook(() => useTopologyGrayArea(one)).result.current.open).toBe(isOpen);
+});
+
+it('goes on with the concept chosen for it, and closes for one picked on the map', () => {
+  const at = (slug: string, scopeSearchOpen = false) => ({ selectedSlug: slug, scopeSearchOpen, routeState: { ...parseHomeRouteState({}), selectedSlug: slug } });
+  const onChooseScope = vi.fn();
+  const hook = renderHook((props: Partial<typeof one> & { scopeSearchOpen: boolean }) => useTopologyGrayArea({ ...one, ...props, onChooseScope }), { initialProps: at('capabilities/a') });
+  act(() => hook.result.current.action?.onOpen());
+  const inspector = () => (hook.result.current.inspector as Standing).props;
+  const first = inspector().selection.key;
+  act(() => inspector().onNarrowScope('/src'));
+  expect(onChooseScope).toHaveBeenCalledOnce();
+  expect(hook.result.current.open, 'the check waits under the search').toBe(true);
+  act(() => hook.result.current.scopeChosen('capabilities/b'));
+  hook.rerender(at('capabilities/b'));
+  expect(hook.result.current.open).toBe(true);
+  expect(inspector().selection).toMatchObject({ uids: ['b'], names: ['capabilities/b'], projectName: 'project', agreed: '/src' });
+  expect(inspector().selection.key).not.toBe(first);
+
+  act(() => inspector().onNarrowScope('/src'));
+  hook.rerender(at('capabilities/b', true));
+  hook.rerender(at('capabilities/b'));
+  // A later search has nothing to do with the check that was left.
+  act(() => hook.result.current.scopeChosen('capabilities/a'));
+  hook.rerender(at('capabilities/a'));
+  expect(hook.result.current.open, 'the search was left without a choice').toBe(false);
+});
+
 it('marks no document once another folder is open', () => {
   const hook = renderHook((props: Partial<typeof one>) => useTopologyGrayArea({ ...one, ...props }), { initialProps: {} });
   act(() => hook.result.current.action?.onOpen());

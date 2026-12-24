@@ -17,9 +17,13 @@ export function changedFiles(base, git = (args) => execFileSync('git', args, { e
   ].flatMap((args) => git(args).split('\n').filter(Boolean));
 }
 
-/** `vitest related` over the changed files and the caller's sources, each named once. */
+/**
+ * `vitest related` over the changed files and the caller's sources, each named once. A `package.json`
+ * is left out: Vitest answers one with every test, and a change of more than its scripts plans the
+ * whole suite (`classify-change.mjs`), which names the tests that read one.
+ */
 export function relatedArguments(changed, rest) {
-  return ['exec', 'vitest', 'related', '--run', ...new Set(changed), ...rest];
+  return ['exec', 'vitest', 'related', '--run', ...new Set(changed.filter((path) => !/(?:^|\/)package\.json$/.test(path))), ...rest];
 }
 
 if (import.meta.main) {

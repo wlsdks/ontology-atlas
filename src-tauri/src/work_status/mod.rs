@@ -94,7 +94,7 @@ fn agents_for_git(
 
 /// The top of the worktree around the open folder, admitted as Git's own commands admit it.
 fn open_worktree(vault_path: &str) -> Option<PathBuf> {
-    let vault = crate::vault::scope::validate_vault_dir(vault_path).ok()?;
+    let vault = crate::vault::GrantedVault::named_or_code(vault_path).ok()?;
     crate::git::top_without_git(&vault)
 }
 

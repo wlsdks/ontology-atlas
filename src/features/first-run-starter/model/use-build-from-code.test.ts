@@ -36,7 +36,7 @@ const deps = { openRecord: vi.fn(async () => undefined), handoff: vi.fn() };
 /** The hook with the words of a Korean screen. */
 const koreanScreen = (children: ReactNode) => ({ locale: 'ko', messages: ko, timeZone: 'UTC', children });
 
-const CODE: OpenedFolder = { projectRoot: null, map: null, isCode: true, atlasTaken: false };
+const CODE: OpenedFolder = { projectRoot: null, map: null, mapElsewhere: null, isCode: true, atlasTaken: false };
 
 const renderBuild = () => renderHook(() => useBuildFromCode(deps), {
   wrapper: ({ children }: { children: ReactNode }) => createElement(IntlProvider, koreanScreen(children)),
@@ -84,6 +84,14 @@ describe('offering a code folder', () => {
     expect(offer.reusesExisting).toBe(true);
     expect(ensureChild).not.toHaveBeenCalled();
     expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'shop', desktopRootPath: '/Users/dana/shop/docs/ontology' }), { picked: '/Users/dana/shop' });
+  });
+
+  it('opens a map found under a name of its own, makes no second one and asks no agent for a first map', async () => {
+    const offer = await offered('/Users/dana/shop', { ...CODE, mapElsewhere: 'docs-map', atlasTaken: true });
+    expect(offer).toMatchObject({ reusesExisting: true, holdsConcepts: true, atlasTaken: false });
+    expect(ensureChild).not.toHaveBeenCalled();
+    expect(deps.openRecord).toHaveBeenCalledWith(expect.objectContaining({ desktopRootPath: '/Users/dana/shop/docs-map' }), { picked: '/Users/dana/shop' });
+    expect(deps.handoff).not.toHaveBeenCalled();
   });
 
   it('reads the project around a map that was picked by itself', async () => {

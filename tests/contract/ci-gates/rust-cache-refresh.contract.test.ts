@@ -3,8 +3,6 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { MACOS_OUTPUTS } from "../../../scripts/ci/rust-impact.mjs";
-import { CACHE_REFRESH_STEP, passingRunOfTree } from "../../../scripts/desktop/find-passing-run-of-tree.mjs";
 
 /**
  * Only main saves a Rust cache (`Swatinem/rust-cache`), so a job that a push to main can skip, by its
@@ -114,7 +112,7 @@ function refreshPath(job: Job, cache: Step): string | null {
 describe("main's Rust caches", () => {
   it("finds every rust-cache step, so an empty scan cannot pass", () => {
     expect(cacheSteps.length).toBeGreaterThanOrEqual(9);
-    expect(new Set(cacheSteps.map(({ job }) => job.workflow))).toEqual(new Set(["checks.yml", "linux-check.yml", "windows-beta-check.yml"]));
+    expect(new Set(cacheSteps.map(({ job }) => job.workflow))).toEqual(new Set(["checks.yml", "windows-beta-check.yml"]));
   });
 
   it("saves a Rust cache only from main", () => {
@@ -139,11 +137,8 @@ describe("main's Rust caches", () => {
       if (!skippable) continue;
       const own = refreshPath(job, step);
       if (own === null) continue;
-      // The hourly run on main starts the macOS jobs, planned or not by the pushes between.
-      if (MACOS_OUTPUTS.some((output) => job.if.startsWith(`\${{ needs.plan.outputs.${output} == 'true' && `))) {
-        expect(workflows.find(({ name }) => name === job.workflow)!.source, `${job.workflow}:${job.key} has no hourly run to save its cache`).toMatch(/^ {2}schedule:\n {4}- cron: "\d+ \* \* \* \*"$/m);
-        continue;
-      }
+      // A scheduled run on main starts every job of its workflow, whatever the pushes between planned.
+      if (/^ {2}schedule:\n {4}- cron: /m.test(workflows.find(({ name }) => name === job.workflow)!.source)) continue;
       // A shared key may be refreshed by another job of the workflow that every push starts.
       const shared = step.with.get("shared-key");
       const sibling = cacheSteps.find(
@@ -160,59 +155,14 @@ describe("main's Rust caches", () => {
     }
   });
 
-  it("runs only the job's own work when planned and only the refresh when not", () => {
-    const planGated = jobs.filter((job) => job.steps.some((step) => step.name === CACHE_REFRESH_STEP));
-    expect(planGated.length, "no job carries the refresh step").toBeGreaterThanOrEqual(3);
-    for (const job of planGated) {
-      const where = `${job.workflow}:${job.key}`;
-      const output = /^\$\{\{ needs\.plan\.outputs\.(\w+) == 'true' && /.exec(job.if)?.[1];
-      expect(output, `${where}: the refresh step belongs to a job its plan starts`).toBeDefined();
-      expect(job.env.get("PLANNED"), `${where}: PLANNED is not the job's plan output`).toBe(`\${{ needs.plan.outputs.${output} }}`);
-      const lookup = job.steps.findIndex((step) => step.name === CACHE_REFRESH_STEP);
-      expect(job.steps[lookup].if, `${where}: the refresh step runs on a planned run`).toBe("env.PLANNED != 'true'");
-      const cache = job.steps.findIndex((step, index) => index > lookup && step.uses.startsWith(RUST_CACHE));
-      for (const step of job.steps.slice(cache + 1)) {
-        const refresh = step.if.startsWith(`env.PLANNED != 'true' && steps.${job.steps[lookup].id}.outputs.cache-hit != 'true'`);
-        expect(refresh || step.if.startsWith("env.PLANNED == 'true'"), `${where}: "${step.name}" runs in both modes`).toBe(true);
-      }
-    }
-  });
-
-  it("gives each push to main a concurrency group of its own, so the next merge cannot cancel a save", () => {
+  it("never cancels a push to main that has begun, so the next merge cannot cancel a save", () => {
     for (const name of new Set(cacheSteps.map(({ job }) => job.workflow))) {
       const source = workflows.find((workflow) => workflow.name === name)!.source;
       if (!/^ {2}push:/m.test(source)) continue;
+      // One group for every push drops only a waiting run, which saved nothing yet.
+      if (source.includes("\n  cancel-in-progress: ${{ github.event_name != 'push' }}\n")) continue;
       const group = /^ {2}group: (.*)$/m.exec(source)?.[1] ?? "";
       expect(group, `${name}: pushes share a group`).toContain("github.event_name == 'push' && format('push-{0}', github.run_id)");
     }
-  });
-});
-
-describe("reusing a verdict across a cache refresh", () => {
-  const tree = "a".repeat(40);
-  const refreshed = {
-    name: "Test Rust on macOS",
-    conclusion: "success",
-    steps: [{ name: "Checkout", conclusion: "success" }, { name: CACHE_REFRESH_STEP, conclusion: "success" }],
-  };
-  const tested = { ...refreshed, steps: [{ name: "Checkout", conclusion: "success" }, { name: CACHE_REFRESH_STEP, conclusion: "skipped" }] };
-  const find = (job: typeof refreshed, exemptJobs: string[] = []) =>
-    passingRunOfTree({ runs: [{ databaseId: 7, headSha: "head" }], tree, treeOf: () => tree, jobsOf: () => [job], exemptJobs });
-
-  it("never takes a job that only refreshed its cache for one that passed its tests", () => {
-    expect(find(refreshed)).toBeNull();
-    expect(find(tested)).toBe(7);
-  });
-
-  it("still reuses the run when the new plan leaves that job idle too", () => {
-    const other = { name: "Lint Rust on macOS", conclusion: "success", steps: [] };
-    const run = passingRunOfTree({
-      runs: [{ databaseId: 8, headSha: "head" }],
-      tree,
-      treeOf: () => tree,
-      jobsOf: () => [refreshed, other],
-      exemptJobs: ["Test Rust on macOS"],
-    });
-    expect(run).toBe(8);
   });
 });

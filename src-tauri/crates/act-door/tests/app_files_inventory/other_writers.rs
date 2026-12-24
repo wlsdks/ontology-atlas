@@ -3,7 +3,7 @@
 //! file names a writer spells without writing that file.
 
 /// Each writes the path it is given, so a call of it is a write call.
-pub const PASSES_ON: [&str; 77] = [
+pub const PASSES_ON: [&str; 79] = [
     "agent_undo::durable_write::write_durably",
     "agent_undo::undo_store::write_json",
     "confined_files::atomic_write::StagedFile::beside",
@@ -23,6 +23,9 @@ pub const PASSES_ON: [&str; 77] = [
     "confined_files::held_folder::open_relative",
     "confined_files::held_folder::rename_within",
     "confined_files::held_folder::set_rename",
+    "confined_files::own_log::OwnLog::lock_and_open",
+    "confined_files::own_log::lock",
+    "confined_files::own_log::open_or_create",
     "confined_files::plain_file::create_append",
     "confined_files::plain_file::create_new",
     "confined_files::plain_file::open_append",
@@ -73,7 +76,6 @@ pub const PASSES_ON: [&str; 77] = [
     "ontology_atlas::vault::write::write_noting_conflict",
     "ontology_atlas::vault::write::write_vault_bytes_after_validation",
     "ontology_atlas::vault::write::write_vault_bytes_blocking",
-    "ontology_atlas::vault::write::write_vault_text_file_blocking",
     "ontology_atlas::vault::write::write_vault_text_file_checked",
     "vault_index::lifecycle::create_private_file",
     "vault_index::lifecycle::discard_file",
@@ -85,7 +87,7 @@ pub const PASSES_ON: [&str; 77] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 41] = [
+pub const NO_APP_FILE: [(&str, &str); 44] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -237,6 +239,18 @@ pub const NO_APP_FILE: [(&str, &str); 41] = [
         "a note",
     ),
     (
+        "ontology_atlas::open_vault::edit::move_file",
+        "a note of the vault, by its slug",
+    ),
+    (
+        "ontology_atlas::open_vault::edit::save_new_file",
+        "a note of the vault, by its slug",
+    ),
+    (
+        "ontology_atlas::open_vault::edit::write_save",
+        "a note of the vault, by its slug",
+    ),
+    (
         "ontology_atlas::vault::write::write_vault_text_file",
         "the path the page names: a note, or a file whose line a page file owns",
     ),
@@ -247,7 +261,7 @@ pub const NO_APP_FILE: [(&str, &str); 41] = [
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",
@@ -267,21 +281,6 @@ pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
         "ontology_atlas::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",
         "names it below the folder `llm_audit::append` gives, which its line lists",
-    ),
-    (
-        "ontology_atlas::run",
-        "granted-source-roots.json",
-        "gives its path to `vault::grants`",
-    ),
-    (
-        "ontology_atlas::run",
-        "granted-vault-roots.json",
-        "gives its path to `vault::grants`",
-    ),
-    (
-        "ontology_atlas::run",
-        "last-places.json",
-        "gives the path a build before format folders kept to `vault::last_place`",
     ),
     (
         "vault_index::lifecycle::delete_locked",

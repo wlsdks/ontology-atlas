@@ -7,7 +7,7 @@ use super::*;
 use crate::open_vault::protocol::OpenVaultIdentity;
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 const REFUND: &str = "---\ntitle: Refund\nsource_hash:\n  sources/refund.md: abc\n---\n## Facts\n- Refund approval restores stock. [[src:sources/refund.md#l2]]\n";
 const NOTES: &str = "---\ntitle: Notes\n---\n## Facts\n- Stock counts run nightly.\n";

@@ -48,6 +48,9 @@ pub enum EvidenceQuestion {
     /// The notes of domains, capabilities and elements whose cited code moved after them, with
     /// the commits a recheck reads the difference from.
     StaleNotes,
+    /// The same of every concept with a note of its own, a project's too, as `states` lists them;
+    /// answered with `stale-notes`.
+    MovedCode,
     /// The capabilities that cite each of these repository paths, or a folder it lies in.
     CitedBy {
         paths: Vec<String>,
@@ -135,8 +138,10 @@ pub struct CodeSource {
 #[serde(rename_all = "camelCase")]
 pub struct ChangedConcept {
     pub concept: u32,
-    /// The cited file that moved last; when none moved, the first one gone.
+    /// The cited file that changed last, by its name now; when none changed, the first one gone.
     pub path: String,
+    /// The name the note cites it by, when commits moved it since.
+    pub cited_as: Option<String>,
     pub gone: bool,
     /// Its place in `sources`.
     pub source: u32,
@@ -172,7 +177,10 @@ pub struct StaleNote {
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MovedCode {
+    /// Its name now.
     pub path: String,
+    /// The names it had before, the one the note cites it by first; empty for one no commit moved.
+    pub earlier_names: Vec<String>,
     pub commit: Option<String>,
 }
 
@@ -267,6 +275,22 @@ pub struct CodeFacts {
 }
 
 impl CodeFacts {
+    /// Where the file cited as `path` stands now, when commits moved it.
+    pub fn moved_to(&self, path: &str) -> Option<&str> {
+        self.cited.get(path)?.moved_to()
+    }
+
+    /// The names commits gave the file cited as `path`, the last one its name now.
+    pub fn later_names(&self, path: &str) -> &[String] {
+        let change = self.cited.get(path);
+        change.map_or(&[], |change| change.later_names.as_slice())
+    }
+
+    /// The name of the file cited as `path` in the working tree.
+    pub fn name_now<'a>(&'a self, path: &'a str) -> &'a str {
+        self.moved_to(path).unwrap_or(path)
+    }
+
     /// The commit of this repository that a note dated by `document_commit` is compared from.
     pub fn compared_from<'a>(&'a self, document_commit: &'a str) -> Option<&'a str> {
         match &self.baselines {

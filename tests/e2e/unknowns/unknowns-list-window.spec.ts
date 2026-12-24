@@ -40,11 +40,11 @@ test("renders only the concepts in view, and keeps the selected row rendered and
     await expectSelectedShown(page, QUESTION_KEYS[QUESTION_KEYS.indexOf(edgeKey) + step]!);
   }
 
-  // A domain of Not checked yet brings its first line, far below, into view; For you returns to the line left there.
+  // A domain of Not checked yet brings its first line, far below, into view; Questions returns to the line left there.
   await page.getByTestId("unknowns-figure-unread").click();
   await page.getByTestId("unknowns-unread-domain").first().click();
   await expectSelectedShown(page, `${conceptSlug(0)}:12`);
-  await page.getByTestId("unknowns-figure-forYou").click();
+  await page.getByTestId("unknowns-figure-question").click();
   await expectSelectedShown(page, QUESTION_KEYS[QUESTION_KEYS.indexOf(edgeKey) + 30]!);
 
   // The list's end shows the last concept; Down stops on the last row.

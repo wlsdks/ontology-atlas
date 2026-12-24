@@ -6,7 +6,7 @@ use std::path::Path;
 use open_folder::PathBatch;
 
 use super::session::HeldFolders;
-use crate::vault::watch::VaultChangeBatch;
+use crate::vault::VaultChangeBatch;
 
 /// The watcher's own cap (`vault/watch.rs`), kept for batches joined while a folder is read.
 const BATCH_MAX_PATHS: usize = 10_000;

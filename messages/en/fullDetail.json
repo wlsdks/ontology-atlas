@@ -40,6 +40,8 @@
   "body": {
     "title": "Body",
     "empty": "No body content written yet.",
+    "gone": "This document was deleted from the folder.",
+    "goneText": "Below is the text it last held.",
     "edit": "Edit body",
     "save": "Save",
     "cancel": "Cancel",

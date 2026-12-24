@@ -1,17 +1,20 @@
-import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
+import type { ListBlock } from './unknown-figures';
 
-import { figureGroups } from './unknown-figures';
+/** The blocks a person answers or decides, which a checklist carries. */
+export function askedBlocks(blocks: readonly ListBlock[]): ListBlock[] {
+  return blocks.filter(({ figure }) => figure === 'question' || figure === 'kept');
+}
 
 /**
- * The For you rows as a Markdown checklist, one heading per concept, for a meeting or a message.
+ * The questions and the reserved documents as a Markdown checklist, one heading per concept, for a meeting or a message.
  * A reserved document without a note stands as `reservedLine`.
  */
 export function questionsChecklist(
-  rows: readonly RecordedUnknown[],
+  blocks: readonly ListBlock[],
   titleOf: (slug: string) => string,
   reservedLine: string,
 ): string {
-  return figureGroups(rows, 'forYou')
+  return blocks
     .map((group) => [
       `## ${titleOf(group.slug)}`,
       '',

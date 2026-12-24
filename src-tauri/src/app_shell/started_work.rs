@@ -118,7 +118,7 @@ mod tests {
     fn a_granted_repository_starts_from_monitors_branch_and_another_folder_is_refused() {
         use super::*;
         use crate::test_folder::TestFolder;
-        use crate::vault::grants::EnforcedScope;
+        use crate::vault::EnforcedScope;
 
         let folder = TestFolder::canonical("started-work");
         let (shop, other) = (folder.join("shop"), folder.join("other"));

@@ -87,7 +87,7 @@ export function ConflictList({ ref, files, inView, room, floor, scrollRef, onOpe
               }}
               className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
             >
-              <FileName path={file.path} folder={isNameUnique ? "" : file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")))} isNameUnique={isNameUnique} isStrong room={room} reason={null} shortReason={null} />
+              <FileName path={file.path} folder={isNameUnique ? "" : file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")))} documentName={null} isNameUnique={isNameUnique} isStrong room={room} reason={null} shortReason={null} />
               {word ? <span className="shrink-0 text-label text-[color:var(--color-text-secondary)]">{t(`merge.${word}`, { count: file.places })}</span> : null}
             </RowButton>
           </ListLine>

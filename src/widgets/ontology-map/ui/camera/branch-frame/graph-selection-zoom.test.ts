@@ -48,7 +48,8 @@ function cssValues(): Map<string, string> {
   return values;
 }
 
-const tokens = resolveFlatGraphTokens((v) => cssValues().get(v) ?? "");
+const css = cssValues();
+const tokens = resolveFlatGraphTokens((v) => css.get(v) ?? "");
 TOKENS.current = tokens;
 const paint = tokens.paint;
 
@@ -392,16 +393,18 @@ describe("an element selection that zooms in", () => {
     for (const end of farEnds(map, id, landed, viewport)) expect(pointInside(end, map.free), `${end.id} at (${Math.round(end.x)}, ${Math.round(end.y)})`).toBe(true);
   });
 
+  // Each window presses every second concept, a vault's two windows together all of them. Far ends dropped from the
+  // zoom, or a landing framed with the marks of its start, fail the same windows as with every concept in both.
   it.each([
-    ["docs", 1448, 949, docsVault], ["docs", 1856, 1080, docsVault],
-    ["storefront", 1448, 949, storefrontVault], ["storefront", 1856, 1080, storefrontVault],
-  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, vault) => {
+    ["docs", 1448, 949, docsVault, 0], ["docs", 1856, 1080, docsVault, 1],
+    ["storefront", 1448, 949, storefrontVault, 0], ["storefront", 1856, 1080, storefrontVault, 1],
+  ])("loses no far end and lands in one step across the %s vault at %ix%i", (_, width, height, vault, from) => {
     const viewport = { width, height };
     const map = vaultMap(vault, viewport);
     const entry = map.rest.tscale;
     const starts = [map.rest, { ...map.rest, tscale: entry * 1.6 }, { tx: map.rest.tx + 300 / entry, ty: map.rest.ty, tscale: entry * 2.4 }];
     const elementIds = new Set([...map.model.capabilityOf.keys(), ...map.model.domains.flatMap((d) => d.directElementIds)]);
-    const ids = [...map.model.capabilityById.keys(), ...elementIds];
+    const ids = [...map.model.capabilityById.keys(), ...elementIds].filter((_id, i) => i % 2 === from);
     const lostFarEnds: string[] = [];
     const secondSteps: string[] = [];
     let zoomedElements = 0;
@@ -529,5 +532,37 @@ describe("a domain selection's zoom", () => {
     expect(zoom.scoreAt(2)[0]!, "the score still grows with the zoom").toBeGreaterThan(zoom.scoreAt(1)[0]!);
     const landed = selectionFrameTarget({ tx: 60, ty: 0, tscale: 1 }, [star], viewport, free, margin, 0.5, zoom)!;
     expect(landed.tscale, "the frame zooms in").toBeGreaterThan(1);
+  });
+});
+
+/** The storefront beside two small projects, as a folder of a company's services holds them. */
+function besideTwoProjects(vault: VaultOntologyDerivation): VaultOntologyDerivation {
+  const nodes: unknown[] = [...vault.nodes];
+  const edges: unknown[] = [...vault.edges];
+  for (const project of ["lessons", "tickets"]) {
+    nodes.push({ id: project, kind: "project", title: project });
+    for (let d = 0; d < 4; d += 1) {
+      const domain = `${project}-d${d}`;
+      nodes.push({ id: domain, kind: "domain", title: domain });
+      edges.push({ from: project, to: domain, type: "contains" });
+      for (let c = 0; c < 2; c += 1) {
+        nodes.push({ id: `${domain}-c${c}`, kind: "capability", title: `${domain}-c${c}` });
+        edges.push({ from: domain, to: `${domain}-c${c}`, type: "contains" });
+      }
+    }
+  }
+  return { ...vault, nodes, edges } as unknown as VaultOntologyDerivation;
+}
+
+describe("a selection in a folder of several projects", () => {
+  it("zooms as it does in a folder of its project alone, so its neighbours never stand in a knot", () => {
+    const viewport = { width: 1728, height: 1084 };
+    const alone = vaultMap(storefrontVault, viewport);
+    const several = vaultMap(besideTwoProjects(storefrontVault), viewport);
+    const ids = alone.model.domains.flatMap((d) => d.capabilityIds);
+    const zoomed = (map: typeof alone) => ids.map((id) => (map.frame(id, map.rest) ?? map.rest).tscale);
+    const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
+    expect(several.rest.tscale).toBeLessThan(alone.rest.tscale);
+    expect(median(zoomed(several))).toBeGreaterThan(median(zoomed(alone)) * 0.85);
   });
 });

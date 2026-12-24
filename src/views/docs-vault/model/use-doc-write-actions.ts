@@ -194,6 +194,8 @@ export function useDocWriteActions({
     },
     [appTouchedSlugsRef],
   );
+  /** The app is renaming a document itself, so its page follows nothing on its own. */
+  const [isMoving, setMoving] = useState(false);
   // Rename, kind change and folder move share this move. Everything naming the old address follows it.
   const moveDoc = useCallback(
     async (
@@ -204,16 +206,21 @@ export function useDocWriteActions({
       if (manifest.docs.some((d) => d.slug === toSlug)) {
         throw codedFailure('already-exists', `${toSlug}.md`);
       }
-      const report = await writeTouching([fromSlug, toSlug], () =>
-        localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
-      );
-      // Before the address moves: the document it opens reads its draft once.
-      await moveEditorDraft(draftScope, fromSlug, toSlug, (text) =>
-        editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
-      );
-      writeAddress({ slug: toSlug });
-      replaceInLists(fromSlug, toSlug);
-      return report;
+      setMoving(true);
+      try {
+        const report = await writeTouching([fromSlug, toSlug], () =>
+          localVault.renameDoc(fromSlug, toSlug, { rewriteBacklinks: true, ...options }),
+        );
+        // Before the address moves: the document it opens reads its draft once.
+        await moveEditorDraft(draftScope, fromSlug, toSlug, (text) =>
+          editMovedText(text, fromSlug, toSlug, options.frontmatterUpdates),
+        );
+        writeAddress({ slug: toSlug });
+        replaceInLists(fromSlug, toSlug);
+        return report;
+      } finally {
+        setMoving(false);
+      }
     },
     [manifest, localVault, draftScope, writeAddress, replaceInLists, writeTouching],
   );
@@ -618,6 +625,7 @@ export function useDocWriteActions({
     }
   }, [selectedDoc, localVault, locale, toast, t, failureSentence]);
   return {
+    isMoving,
     deleteTarget,
     setDeleteTarget,
     handleDeleteCurrent,

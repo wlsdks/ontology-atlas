@@ -2,15 +2,13 @@
 
 use std::path::Path;
 
-use confined_files::VaultRoot;
 use folder_answers::listed_folder::FOLDER_UNREADABLE;
 use folder_answers::picked_folder::{self, PickedFolder};
 use folder_answers::project_outline::{self, OutlineOf, ProjectOutline};
 use serde::Serialize;
 
 use super::pool::{Pool, run_on};
-use crate::vault::opened_project::opened_project;
-use crate::vault::scope::{canonical_root, canonical_source_root};
+use crate::vault::{GrantedSource, GrantedVault, opened_project};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -31,8 +29,9 @@ pub(crate) async fn read_picked_folder(root_path: String) -> Result<OpenedFolder
 }
 
 fn opened_folder(root_path: &str) -> Result<OpenedFolder, String> {
-    let root =
-        VaultRoot::open(&canonical_root(root_path)?).map_err(|_| FOLDER_UNREADABLE.to_string())?;
+    let root = GrantedVault::named(root_path)?
+        .open()
+        .map_err(|_| FOLDER_UNREADABLE.to_string())?;
     let picked = picked_folder::read_picked_folder(&root);
     let picked_as = Path::new(root_path);
     let opens = match picked.map.as_deref() {
@@ -58,7 +57,8 @@ pub(crate) async fn read_project_outline(
 }
 
 fn outline_of(root_path: &str, of: OutlineOf) -> Result<ProjectOutline, String> {
-    let root = VaultRoot::open(&canonical_source_root(root_path)?)
+    let root = GrantedSource::named(root_path)?
+        .open()
         .map_err(|_| FOLDER_UNREADABLE.to_string())?;
     Ok(project_outline::read_project_outline(&root, of))
 }
@@ -66,7 +66,7 @@ fn outline_of(root_path: &str, of: OutlineOf) -> Result<ProjectOutline, String> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     #[test]
     fn the_folder_around_a_map_is_its_project_only_when_it_was_opened() {

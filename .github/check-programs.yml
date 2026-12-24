@@ -11,6 +11,7 @@ checks:
   benchmark-dry-run: pnpm benchmark --dry-run
   benchmark-scale-dry-run: pnpm benchmark:scale --dry-run
   cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393: cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules
+  cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test one_build_of_the_app
   cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8: cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test family_boundary
   changelog-check: pnpm changelog:check
   check-tokens: pnpm check:tokens
@@ -160,10 +161,7 @@ programs:
       - ci-quarantine-run-unit
   - command: node scripts/ci/rerun-lost-jobs.mjs
     checks: []
-  - command: node scripts/ci/run-ci-lane.mjs --lane=e2e
-    checks:
-      - ci-run-playwright-ci
-  - command: node scripts/ci/run-ci-lane.mjs --lane=gates
+  - command: node scripts/ci/run-ci-lane.mjs --lane=change
     checks:
       - acp-registry-check
       - agents-check
@@ -172,6 +170,7 @@ programs:
       - benchmark-dry-run
       - benchmark-scale-dry-run
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-act-doo-9bcdc393
+      - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-7e052e43
       - cargo-test-manifest-path-src-tauri-cargo-toml-p-confine-e0f697c8
       - changelog-check
       - check-tokens
@@ -187,17 +186,23 @@ programs:
       - docs-links
       - docs-meta
       - docs-move-check
+      - docs-surface-check
       - docs-vault-check
+      - dogfood-release-gate
       - dogfood-test
       - dogfood-walk
       - e2e-sleeps-check
       - experiments-list
+      - knip
       - licenses-check
       - lint
       - mcp-catalogue-check
+      - mcp-differential
+      - mcp-program-size-check
       - mcp-registry-check
       - notice-check
       - package-check
+      - packaging-check-package-contracts
       - perf-graph-check
       - perf-graph-scale
       - source-language
@@ -218,6 +223,7 @@ programs:
       - test-ci-run-playwright-ci-test-ci-vitest-shard-sequence-2423e463
       - test-ci-vitest-shard-sequencer-test
       - test-claude-hooks
+      - test-contracts
       - test-decisions
       - test-design-tokens
       - test-desktop-check
@@ -238,10 +244,15 @@ programs:
       - test-i18n-messages
       - test-lib-benchmark-construction-prompts-test
       - test-mcp-bundle
+      - test-mcp-differential
       - test-mcp-docs
+      - test-mcp-dogfood
+      - test-mcp-dogfood-timeout
       - test-mcp-package
       - test-mcp-registration
       - test-mcp-rpc
+      - test-mcp-unit
+      - test-perf
       - test-perf-perf-graph-test
       - test-persona-ask
       - test-pr-land
@@ -255,39 +266,20 @@ programs:
       - test-vault-validate
       - test-walk
       - test-web-scripts
+      - tests-repeat-changed
       - typecheck
       - vault-audit
       - vault-migrate-list
       - vault-validate
-  - command: node scripts/ci/run-ci-lane.mjs --lane=mcp
+      - vitest-run-project-contract-node-project-contract-node-aea76e99
+      - vitest-run-src-shared-lib-cn-test-ts
+  - command: node scripts/ci/run-ci-lane.mjs --lane=e2e
     checks:
-      - docs-surface-check
-      - dogfood-release-gate
-      - mcp-differential
-      - packaging-check-package-contracts
-      - test-mcp-bundle
-      - test-mcp-differential
-      - test-mcp-dogfood
-      - test-mcp-dogfood-timeout
-      - test-mcp-rpc
-      - test-mcp-unit
-  - command: node scripts/ci/run-ci-lane.mjs --lane=perf
-    checks:
-      - test-perf
-  - command: node scripts/ci/run-ci-lane.mjs --lane=program-size
-    checks:
-      - mcp-program-size-check
+      - ci-run-playwright-ci
   - command: node scripts/ci/run-ci-lane.mjs --lane=static
     checks:
       - playwright-test-tests-e2e-contextual-meaning-editor-spec-ts
       - test-e2e-meaning-editor-built
-  - command: node scripts/ci/run-ci-lane.mjs --lane=unit
-    checks:
-      - knip
-      - test-contracts
-      - tests-repeat-changed
-      - vitest-run-project-contract-node-project-contract-node-aea76e99
-      - vitest-run-src-shared-lib-cn-test-ts
   - command: node scripts/ci/run-ci-lane.mjs --lane=web
     checks:
       - playwright-test-tests-e2e-web-surface-smoke-spec-ts

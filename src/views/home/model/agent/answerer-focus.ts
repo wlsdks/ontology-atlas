@@ -1,4 +1,5 @@
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
+import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 
 /** Which dock the picker just opened, so its picker takes focus once drawn. */
 export interface AnswererFocusRequest {
@@ -42,22 +43,5 @@ export function focusAnswererPicker(dock: AnswererFocusRequest["dock"]): () => v
     }
     return false;
   };
-  if (attempt()) return () => {};
-  const observer = new MutationObserver(() => {
-    if (attempt()) stop();
-  });
-  function stop() {
-    observer.disconnect();
-    window.removeEventListener("keydown", stop, true);
-    window.removeEventListener("pointerdown", stop, true);
-  }
-  observer.observe(document.body, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeFilter: ["inert", "hidden", "class", "style", "data-state"],
-  });
-  window.addEventListener("keydown", stop, true);
-  window.addEventListener("pointerdown", stop, true);
-  return stop;
+  return focusWhenDrawn(document.body, attempt);
 }

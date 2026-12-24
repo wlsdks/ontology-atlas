@@ -16,5 +16,8 @@
   "chats": "대화 {count}개에서 에이전트가 아직 작업 중이에요. 작업이 끝나지 않은 채 멈춰요.",
   "staysOnDisk": "폴더와 브랜치, 저장한 파일은 남아요. 에이전트가 백그라운드에 남긴 프로그램은 계속 돌 수 있어요.",
   "quit": "종료",
-  "restart": "다시 시작"
+  "restart": "다시 시작",
+  "waiting": "저장하지 않은 글이 있어요: {name}",
+  "waitingSeveral": "저장하지 않은 글이 있어요: {name} 외 {count, number}개",
+  "waitingOpen": "이어서 쓰기"
 }

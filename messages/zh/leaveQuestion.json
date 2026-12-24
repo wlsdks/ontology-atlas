@@ -16,5 +16,8 @@
   "chats": "{count} 个对话中的智能体仍在工作。工作会在未完成时停止。",
   "staysOnDisk": "文件夹、分支和已保存的文件会保留。智能体留在后台的程序可能会继续运行。",
   "quit": "退出",
-  "restart": "重启"
+  "restart": "重启",
+  "waiting": "有未保存的文字：{name}",
+  "waitingSeveral": "有未保存的文字：{name} 等另外 {count, number} 个",
+  "waitingOpen": "继续写"
 }

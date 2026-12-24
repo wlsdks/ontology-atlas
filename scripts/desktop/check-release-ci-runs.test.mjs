@@ -6,9 +6,15 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { RELEASE_CI_WORKFLOWS, judgeWorkflowRuns, nextStepFor } from "./check-release-ci-runs.mjs";
+import { PORTABLE_JOB, WHOLE_RUN_JOBS } from "./whole-rust-run.mjs";
 
-const [checks, beta, linux] = RELEASE_CI_WORKFLOWS;
+const [checks, beta] = RELEASE_CI_WORKFLOWS;
 const sha = "c".repeat(40);
+
+const everyJob = [PORTABLE_JOB, ...WHOLE_RUN_JOBS].map((name) => ({ name, conclusion: "success" }));
+/** Run 51483774973 on 79c83e980: green on `schedule`, with only the macOS jobs run. */
+const hourlyJobs = everyJob.map((job) => (job.name.endsWith("on macOS") ? job : { ...job, conclusion: "skipped" }));
+const jobsOf = () => everyJob;
 
 const run = (databaseId, createdAt, status, conclusion, event = "push") => ({
   databaseId,
@@ -36,36 +42,35 @@ test("a cancelled run hides no older verdict", () => {
   const verdict = judgeWorkflowRuns({
     runs: [run(1, "2026-11-30T09:00:00Z", "completed", "success", "workflow_dispatch"), run(2, "2026-11-30T10:00:00Z", "completed", "cancelled", "workflow_dispatch")],
     workflow: beta,
+    jobsOf,
   });
   assert.deepEqual([verdict.ok, verdict.run.databaseId], [true, 1]);
 });
 
 test("waits on a run still going and refuses a commit with no run", () => {
-  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "", "workflow_dispatch")], workflow: beta }).state, "running");
-  assert.equal(judgeWorkflowRuns({ runs: [], workflow: beta }).state, "absent");
+  assert.equal(judgeWorkflowRuns({ runs: [run(3, "2026-11-30T10:00:00Z", "in_progress", "", "workflow_dispatch")], workflow: beta, jobsOf }).state, "running");
+  assert.equal(judgeWorkflowRuns({ runs: [], workflow: beta, jobsOf }).state, "absent");
 });
 
 test("never reads a pull-request run, and Checks never reads a manual run that may plan a subset", () => {
   const pullRequest = [run(4, "2026-11-30T10:00:00Z", "completed", "success", "pull_request")];
-  assert.equal(judgeWorkflowRuns({ runs: pullRequest, workflow: beta }).state, "absent");
+  assert.equal(judgeWorkflowRuns({ runs: pullRequest, workflow: beta, jobsOf }).state, "absent");
   const manual = [run(5, "2026-11-30T10:00:00Z", "completed", "success", "workflow_dispatch")];
   assert.equal(judgeWorkflowRuns({ runs: manual, workflow: checks }).state, "absent");
-  assert.equal(judgeWorkflowRuns({ runs: manual, workflow: beta }).state, "success");
+  assert.equal(judgeWorkflowRuns({ runs: manual, workflow: beta, jobsOf }).state, "success");
   // A push tests only the crates its change selects, so it speaks for no release.
-  assert.equal(judgeWorkflowRuns({ runs: [run(6, "2026-11-30T10:00:00Z", "completed", "success")], workflow: beta }).state, "absent");
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    assert.equal(judgeWorkflowRuns({ runs: [run(8, "2026-11-30T10:00:00Z", "completed", "failure", event)], workflow: beta, jobsOf }).state, "red", event);
+  }
+  assert.equal(judgeWorkflowRuns({ runs: [run(6, "2026-11-30T10:00:00Z", "completed", "success")], workflow: beta, jobsOf }).state, "absent");
 });
 
-test("the Linux lane speaks through a push or a manual run, never a pull-request run", () => {
-  assert.equal(linux.file, "linux-check.yml");
-  for (const event of ["push", "workflow_dispatch"]) {
-    assert.equal(judgeWorkflowRuns({ runs: [run(8, "2026-11-30T10:00:00Z", "completed", "success", event)], workflow: linux }).state, "success");
-  }
-  assert.equal(judgeWorkflowRuns({ runs: [run(9, "2026-11-30T10:00:00Z", "completed", "success", "pull_request")], workflow: linux }).state, "absent");
-  const red = judgeWorkflowRuns({
-    runs: [run(10, "2026-11-30T09:00:00Z", "completed", "success", "push"), run(11, "2026-11-30T10:00:00Z", "completed", "failure", "workflow_dispatch")],
-    workflow: linux,
-  });
-  assert.deepEqual([red.ok, red.state, red.run.databaseId], [false, "red", 11]);
+test("a green scheduled run that left jobs out, as the hourly macOS runs did, is no whole run", () => {
+  const hourly = run(9, "2026-12-24T01:35:00Z", "completed", "success", "schedule");
+  const verdict = judgeWorkflowRuns({ runs: [hourly], workflow: beta, jobsOf: () => hourlyJobs });
+  assert.deepEqual([verdict.ok, verdict.state], [false, "absent"]);
+  const older = run(8, "2026-12-24T00:00:00Z", "completed", "success", "workflow_dispatch");
+  assert.equal(judgeWorkflowRuns({ runs: [hourly, older], workflow: beta, jobsOf: (id) => (id === 9 ? hourlyJobs : everyJob) }).run.databaseId, 8);
 });
 
 test("a red run is rerun in place, and only a workflow whose manual runs count is offered one", () => {
@@ -76,12 +81,23 @@ test("a red run is rerun in place, and only a workflow whose manual runs count i
   );
   const absent = judgeWorkflowRuns({ runs: [], workflow: checks });
   assert.doesNotMatch(nextStepFor({ workflow: checks, verdict: absent, repo: "owner/name", ref: "v9.9.9" }), /gh workflow run/);
-  const absentBeta = judgeWorkflowRuns({ runs: [], workflow: beta });
+  const absentBeta = judgeWorkflowRuns({ runs: [], workflow: beta, jobsOf });
   assert.match(nextStepFor({ workflow: beta, verdict: absentBeta, repo: "owner/name", ref: "v9.9.9" }), /gh workflow run windows-beta-check\.yml/);
 });
 
+test("a push run a newer push replaced while it waited is run again by its id, not waited for", () => {
+  const replaced = run(7, "2026-12-24T10:00:00Z", "completed", "cancelled");
+  const judged = (runs) => judgeWorkflowRuns({ runs, workflow: checks });
+  const verdict = judged([replaced]);
+  assert.deepEqual([verdict.ok, verdict.state, verdict.run.databaseId], [false, "absent", 7]);
+  assert.match(verdict.message, /cancelled before it gave a verdict/);
+  assert.equal(nextStepFor({ workflow: checks, verdict, repo: "owner/name", ref: "v9.9.9" }), "Rerun it with: gh run rerun 7 --repo owner/name");
+  assert.equal(judged([{ ...replaced, status: "queued", conclusion: "" }]).state, "running", "its rerun is waited for");
+  assert.equal(judged([replaced, run(6, "2026-12-24T09:00:00Z", "completed", "success")]).state, "success");
+});
+
 /** Runs the command against a stand-in `gh` that answers each workflow file with `runsByFile`. */
-function runCommand(runsByFile) {
+function runCommand(runsByFile, jobs = everyJob) {
   const dir = mkdtempSync(join(tmpdir(), "release-ci-runs-"));
   try {
     const gh = join(dir, "gh");
@@ -89,6 +105,10 @@ function runCommand(runsByFile) {
       gh,
       `#!/usr/bin/env node
 const args = process.argv.slice(2);
+if (args[1] === "view") {
+  process.stdout.write(${JSON.stringify(JSON.stringify({ jobs }))});
+  process.exit(0);
+}
 const workflow = args[args.indexOf("--workflow") + 1];
 const event = args.includes("--event") ? args[args.indexOf("--event") + 1] : null;
 const runs = (${JSON.stringify(runsByFile)}[workflow] ?? []).filter((run) => event === null || run.event === event);
@@ -112,30 +132,20 @@ test("the command refuses with the next step for each workflow that is not green
   const result = runCommand({ "checks.yml": green("push") });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Checks passed on this commit/);
-  assert.match(result.stderr, /no finished Windows x64 Beta Check run/);
+  assert.match(result.stderr, /no finished whole Rust Checks run/);
   assert.match(result.stderr, /gh workflow run windows-beta-check\.yml --repo owner\/name --ref v9\.9\.9/);
-  assert.match(result.stderr, /no finished Linux App Check run/);
-  assert.match(result.stderr, /gh workflow run linux-check\.yml --repo owner\/name --ref v9\.9\.9/);
   assert.doesNotMatch(result.stderr, /gh workflow run checks\.yml/);
 });
 
-test("the command refuses a tag whose only missing verdict is the Linux lane, and passes once it is green", () => {
-  const withoutLinux = { "checks.yml": green("push"), "windows-beta-check.yml": green("workflow_dispatch") };
-  const refused = runCommand(withoutLinux);
-  assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /no finished Linux App Check run/);
-  assert.doesNotMatch(refused.stderr, /Windows x64 Beta Check/);
-  const passed = runCommand({ ...withoutLinux, "linux-check.yml": green("push") });
+test("the command passes on a scheduled whole run of the commit, and refuses its red one", () => {
+  const whole = (conclusion) => runCommand({ "checks.yml": green("push"), "windows-beta-check.yml": [...green("push"), { ...green("schedule")[0], conclusion }] });
+  const passed = whole("success");
   assert.equal(passed.status, 0, passed.stderr);
-  assert.match(passed.stdout, /Linux App Check passed on this commit/);
-});
-
-test("hourly runs neither count for a release nor push its red manual run off the page", () => {
-  const hourly = Array.from({ length: 40 }, (_, index) => ({ ...green("schedule")[0], databaseId: 100 + index, createdAt: "2026-12-01T10:00:00Z" }));
-  const others = { "checks.yml": green("push"), "linux-check.yml": green("push") };
-  const refused = runCommand({ ...others, "windows-beta-check.yml": hourly });
-  assert.match(refused.stderr, /no finished Windows x64 Beta Check run/);
-  const red = runCommand({ ...others, "windows-beta-check.yml": [...hourly, { ...green("workflow_dispatch")[0], conclusion: "failure" }] });
-  assert.equal(red.status, 1);
-  assert.match(red.stderr, /Windows x64 Beta Check run on this commit concluded failure/);
+  assert.match(passed.stdout, /whole Rust Checks passed on this commit/);
+  const hourly = runCommand({ "checks.yml": green("push"), "windows-beta-check.yml": green("schedule") }, hourlyJobs);
+  assert.equal(hourly.status, 1);
+  assert.match(hourly.stderr, /no finished whole Rust Checks run exists/);
+  const refused = whole("failure");
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /whole Rust Checks run on this commit concluded failure/);
 });

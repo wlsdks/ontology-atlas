@@ -32,6 +32,8 @@ const MAP_TOKENS = vi.hoisted(() => ({
 }));
 vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: () => MAP_TOKENS }));
 vi.mock("../../../flat-graph/tokens", () => ({ readFlatGraphTokens: () => ({ paint: { domainNamePx: 12 } }) }));
+const forgetPlaces = vi.hoisted(() => vi.fn());
+vi.mock("../../../flat-graph/scene", async (original) => ({ ...(await original<typeof import("../../../flat-graph/scene")>()), forgetFlatGraphPlaces: forgetPlaces, settleFlatGraph: () => {} }));
 vi.mock("../../../dial/tokens", () => ({ readDialTokens: () => ({}) }));
 vi.mock("../topology-world", async (original) => ({
   ...(await original<typeof import("../topology-world")>()),
@@ -118,7 +120,7 @@ function fixedRefs(worldRef: { current: TopologyWorld | null }) {
     hasDependsEdgesRef: ref(false), hasContainsEdgesRef: ref(false), lastActiveMsRef: ref(0), simRef: ref(null),
     nodeDragRef: ref(null), pointerMachineRef: ref({ pressedNodeId: null }), realmDataRef: ref(null), view3dRef: ref(false), heatRef: ref(0), dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), dragTugOffsetsRef: ref(new Map()),
     homeSpringsRef: ref(new Map()), homingActiveRef: ref(false), homeTargetOverrideRef: ref(null), previousPinnedNodeIdRef: ref(null),
-    assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
+    relayoutToken: 0, assembleOnOpen: true, arrivingDocuments: 0, fittedDataSourceKeyRef: ref(null), pendingFlatCameraRef: ref(null),
     dialLabels: null, loadProgress: null, placingTierRead: false,
     openBranchRootRef: ref(null), mapModelSource: () => Promise.reject("unused"),
     flatLayoutSource: () => Promise.resolve({ outcome: "settled" } as FlatLayoutReply), onArrangeFailureChange: () => {}, heldCamera: { target: () => null, neural: () => null, letGo: () => {}, left: () => null, forgetLeft: () => {} },
@@ -292,6 +294,39 @@ describe("useTopologyWorldLifecycle when the open folder's world is rebuilt larg
       cameraTargetRef.current = framed;
     });
     expect(fixed.cameraTargetRef.current).toEqual(framed);
+  });
+});
+
+describe("useTopologyWorldLifecycle when the person presses Arrange again", () => {
+  function pressed({ inRealm }: { inRealm: boolean }) {
+    const nodes = ownConcept();
+    const drawn = worldOf();
+    (drawn as unknown as { dial: unknown }).dial = { model: {}, scene: { graph: {} } };
+    builds.worlds.set(nodes, drawn);
+    builds.dialInputs.length = 0;
+    forgetPlaces.mockClear();
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = { ...fixedRefs(worldRef), realmDataRef: ref(null as object | null), edges: [], flatPlacedStore: storeOf(), nodes, dataSourceKey: "lifecycle-arrange-again" };
+    const hook = renderHook((live: { relayoutToken: number }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { relayoutToken: 3 } });
+    worldRef.current = drawn;
+    if (inRealm) fixed.realmDataRef.current = {};
+    const before = builds.dialInputs.length;
+    hook.rerender({ relayoutToken: 3 });
+    const untouched = forgetPlaces.mock.calls.length;
+    hook.rerender({ relayoutToken: 4 });
+    turn();
+    hook.unmount();
+    return { untouched, forgotten: forgetPlaces.mock.calls.length, laidOutAgain: builds.dialInputs.length - before };
+  }
+
+  it("lets the session's places go and lays the folder out again, once for the press", () => {
+    expect(pressed({ inRealm: false })).toEqual({ untouched: 0, forgotten: 1, laidOutAgain: 1 });
+  });
+
+  it("keeps the folder's places while only one part of the map is open", () => {
+    expect(pressed({ inRealm: true })).toMatchObject({ forgotten: 0 });
   });
 });
 

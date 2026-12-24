@@ -16,5 +16,8 @@
   "chats": "{count, plural, one {An agent is still working in # chat. Its work stops} other {Agents are still working in # chats. Their work stops}} unfinished.",
   "staysOnDisk": "Folders, branches and saved files stay. A program an agent left in the background may go on.",
   "quit": "Quit",
-  "restart": "Restart"
+  "restart": "Restart",
+  "waiting": "Unsaved writing: {name}",
+  "waitingSeveral": "Unsaved writing: {name} and {count, number} more",
+  "waitingOpen": "Go on writing"
 }
