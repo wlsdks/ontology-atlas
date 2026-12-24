@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { CompactCopyButton } from "@/shared/ui/controls/compact-copy-button";
+import { CompactCopyButton } from "./compact-copy-button";
 
 describe("CompactCopyButton feedback", () => {
   const base = { label: "Copy", ariaLabel: "Copy example", onClick: () => {} };

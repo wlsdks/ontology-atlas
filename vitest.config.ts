@@ -275,6 +275,7 @@ const isolatedUnitFiles = [
   'src/widgets/atlas-git-panel/model/git-workspace-read.test.ts',
   'src/widgets/docs-quick-drawer/lib/doc-catalog.test.ts',
   'src/widgets/docs-vault/lib/mention-relation.test.ts',
+  'src/widgets/library-import/model/import-flow.test.ts',
   'src/widgets/ontology-map/flat-graph/agent/agent-motion.test.ts',
   'src/widgets/ontology-map/flat-graph/flat-graph.test.ts',
   'src/widgets/ontology-map/flat-graph/selection-ends.test.ts',
