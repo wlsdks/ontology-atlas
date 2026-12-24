@@ -27,7 +27,9 @@ Before: 34 s at the median of 243 machines in 81 green runs, 21 to 23 December 2
 takes no time. Its work does not move into the test build. On one machine (run 51481479298) the step
 compiled 22 of our crates, and with the empty file only two small ones, `iso-time` and
 `analysis-archive-format`, were added to the test build; the other 20 were compiled again either way,
-because the tests ask for other features. Whole runs before and after are not measured yet.
+because the tests ask for other features. On three machines (run 51488982137) the test build of every
+crate took 257, 286 and 285 s after the step and 255, 287 and 286 s without it. Whole runs before and
+after are not measured yet.
 
 ## What we compared it with
 
