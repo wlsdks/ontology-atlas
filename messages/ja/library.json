@@ -886,7 +886,13 @@
         "changed": "この回答を書いた後に資料が変わりました",
         "missing": "この回答が引用した資料がフォルダにありません",
         "pages": "この回答がリンクするWikiページが書き直されました",
-        "mixed": "この回答を書いた後に資料が変わっています"
+        "mixed": "この回答は今の資料と違うかもしれません"
+      },
+      "moved": {
+        "missing": "なくなった資料: {names}",
+        "changed": "変わった資料: {names}",
+        "arrived": "新しい資料: {names}",
+        "pages": "書き直したWikiページ: {names}"
       },
       "names": "{names}、他{count, number}件",
       "writing": {

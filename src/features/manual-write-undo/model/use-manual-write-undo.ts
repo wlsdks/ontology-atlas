@@ -234,10 +234,13 @@ export function useManualWriteUndo({
       });
       return true;
     }
-    if (!kept.write) return false;
+    if (!kept.write) {
+      toast.show(t("manualWrite.undoNone"), "info");
+      return false;
+    }
     void undoKept(kept.write.id);
     return true;
-  }, [undoKept]);
+  }, [t, toast, undoKept]);
 
   return { runManualWrite, undoLastManualWrite } as const;
 }

@@ -886,7 +886,13 @@
         "changed": "이 답을 쓴 뒤 자료가 바뀌었어요",
         "missing": "이 답이 인용한 자료가 폴더에 없어요",
         "pages": "이 답이 가리키는 위키 문서를 다시 썼어요",
-        "mixed": "이 답을 쓴 뒤 자료가 달라졌어요"
+        "mixed": "이 답은 지금 자료와 다를 수 있어요"
+      },
+      "moved": {
+        "missing": "없어진 자료: {names}",
+        "changed": "바뀐 자료: {names}",
+        "arrived": "새 자료: {names}",
+        "pages": "다시 쓴 위키 문서: {names}"
       },
       "names": "{names} 외 {count, number}개",
       "writing": {

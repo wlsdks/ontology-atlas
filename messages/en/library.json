@@ -886,7 +886,13 @@
         "changed": "A source changed since this answer",
         "missing": "A source this answer cites is gone",
         "pages": "A page this answer links was rewritten",
-        "mixed": "Some sources changed since this answer"
+        "mixed": "This answer may no longer match the sources"
+      },
+      "moved": {
+        "missing": "Gone: {names}",
+        "changed": "Changed: {names}",
+        "arrived": "New: {names}",
+        "pages": "Page rewritten: {names}"
       },
       "names": "{names} and {count, number} more",
       "writing": {

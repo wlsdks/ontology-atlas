@@ -43,7 +43,7 @@ function setup() {
 
 describe("undo of a manual write from the keyboard", () => {
   it("puts back the bytes from before the last write, after its toast is gone", async () => {
-    const { files, vault, hook, edit } = setup();
+    const { files, vault, toast, hook, edit } = setup();
     await edit();
     expect(files.get("domains/a")).toBe("new");
 
@@ -56,6 +56,7 @@ describe("undo of a manual write from the keyboard", () => {
     // Checked against the text it put there, so an edit since is never undone over.
     expect(vault.saveDoc).toHaveBeenLastCalledWith("domains/a", "old", { expectedText: "new" });
     expect(hook.result.current.undoLastManualWrite()).toBe(false);
+    expect(toast.show, "a second press says why nothing happens").toHaveBeenLastCalledWith("manualWrite.undoNone", "info");
   });
 
   it("says the uid line stays when the text put back had none", async () => {

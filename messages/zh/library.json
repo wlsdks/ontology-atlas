@@ -886,7 +886,13 @@
         "changed": "写下这条回答后，资料有了变化",
         "missing": "这条回答引用的资料不在文件夹里",
         "pages": "这条回答链接的 Wiki 页面已重写",
-        "mixed": "写下这条回答后，资料已不同"
+        "mixed": "这条回答可能与现在的资料不符"
+      },
+      "moved": {
+        "missing": "已不在的资料：{names}",
+        "changed": "有变化的资料：{names}",
+        "arrived": "新资料：{names}",
+        "pages": "已重写的 Wiki 页面：{names}"
       },
       "names": "{names} 等另外 {count, number} 个",
       "writing": {
