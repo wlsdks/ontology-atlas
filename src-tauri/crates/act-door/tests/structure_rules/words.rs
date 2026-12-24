@@ -24,11 +24,16 @@ pub fn of(module: &Module) -> Words {
     words
 }
 
+/// The paths one item or one function spells.
+pub fn spelled_in(item: &impl ToTokens) -> Vec<Vec<String>> {
+    let mut words = Words::default();
+    words.read(item.to_token_stream());
+    words.paths
+}
+
 /// The paths of a file, its tests included.
 pub fn paths_of(file: &syn::File) -> Vec<Vec<String>> {
-    let mut words = Words::default();
-    words.read(file.to_token_stream());
-    words.paths
+    spelled_in(file)
 }
 
 /// The paths a file takes under another name or whole, a `self` in braces standing for its module.

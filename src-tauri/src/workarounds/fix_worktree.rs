@@ -18,10 +18,10 @@ mod repository;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 
 use act_door::Turn;
 use tauri::{AppHandle, Manager, Runtime};
@@ -31,8 +31,8 @@ use crate::git::LocalRun;
 
 pub(crate) use names::fix_branch;
 use repository::{
-    BASE_KEY, PLACE_KEY, SHAPE_KEY, fix_folder, git, git_ok, head_commit, new_fix_place,
-    own_folder, read_fix, read_fixes,
+    BASE_KEY, PLACE_KEY, SHAPE_KEY, STARTING_KEY, fix_folder, git, git_ok, head_commit,
+    new_fix_place, own_folder, read_fix, read_fixes,
 };
 pub(crate) use repository::{
     Fix, check_worktree, common_dir, new_check_place, pinned_args, pinned_to,
@@ -61,9 +61,50 @@ pub(crate) struct FixStarts {
     repositories: Mutex<HashMap<String, PathBuf>>,
     /// Held through a start, so two quick presses cannot both pass the `already-running` check.
     starting: Mutex<()>,
+    /// The fixes whose files this run is writing: their start is under way, not stopped.
+    filling: Mutex<HashSet<String>>,
+}
+
+/// A start under way, until it is dropped.
+struct UnderWay<'starts> {
+    starts: &'starts FixStarts,
+    branch: String,
+}
+
+impl<'starts> UnderWay<'starts> {
+    fn of(starts: &'starts FixStarts, branch: &str) -> Self {
+        starts.filling().insert(branch.to_string());
+        Self {
+            starts,
+            branch: branch.to_string(),
+        }
+    }
+}
+
+impl Drop for UnderWay<'_> {
+    fn drop(&mut self) {
+        self.starts.filling().remove(&self.branch);
+    }
 }
 
 impl FixStarts {
+    fn filling(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.filling.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn is_filling(&self, fix_id: &str) -> bool {
+        self.filling().contains(fix_id)
+    }
+
+    /// Where the fix stands, as this run knows it: Git's record of a start under way is that of one
+    /// that stopped.
+    fn state_of(&self, fix: &Fix) -> FixState {
+        match fix.state {
+            FixState::StartStopped if self.is_filling(&fix.branch) => FixState::Open,
+            state => state,
+        }
+    }
+
     fn remember(&self, fix_id: &str, repo_root: &Path) {
         if let Ok(mut repositories) = self.repositories.lock() {
             repositories.insert(fix_id.to_string(), repo_root.to_path_buf());
@@ -99,63 +140,71 @@ pub(crate) struct FixConversations<R: Runtime> {
 }
 
 /// A fix whose branch and worktree Git records, and whose files are not there yet: writing them takes
-/// as long as the repository is large, and changes nothing another change can meet.
-pub(crate) struct Made {
+/// as long as the repository is large, and changes nothing another change can meet. Its settings say
+/// that it is starting until [`Made::finish`], so one that is cut off is never taken for a fix.
+pub(crate) struct Made<'starts> {
     repo_root: PathBuf,
     branch: String,
     worktree: PathBuf,
     base_commit: String,
+    under_way: UnderWay<'starts>,
 }
 
-impl Made {
+impl Made<'_> {
     pub(crate) fn fill(&self) -> Result<(), String> {
-        // `.` names nothing in a commit of no file, which Git refuses.
-        let holds = ["ls-tree", "--name-only", &self.base_commit];
-        if git_ok(&self.repo_root, LocalRun::Read, &holds, "add")?.is_empty() {
-            return Ok(());
-        }
         let [record, worktree] = pinned_args(&self.repo_root, &self.worktree)?;
+        let holds = ["ls-tree", "--name-only", &self.base_commit];
+        let is_empty = git_ok(&self.repo_root, LocalRun::Read, &holds, "add")?.is_empty();
         let checkout = ["checkout", "--quiet", &self.base_commit, "--", "."];
-        let args = [&[record.as_str(), &worktree], &checkout[..]].concat();
+        // `.` names nothing in a commit of no file, which Git refuses.
+        let writes: &[&str] = if is_empty {
+            &["read-tree", "--empty"]
+        } else {
+            &checkout
+        };
+        let args = [&[record.as_str(), &worktree], writes].concat();
         git_ok(&self.repo_root, LocalRun::Write, &args, "add").map(drop)
     }
 
-    pub(crate) fn started(self) -> FixStarted {
+    /// Every file is there: from here on it is a fix.
+    pub(crate) fn finish(&self, _: &Turn) -> Result<(), String> {
+        let name = format!("branch.{}.{STARTING_KEY}", self.branch);
+        let unset = ["config", "--local", "--unset", &name];
+        git_ok(&self.repo_root, LocalRun::Write, &unset, "mark").map(drop)
+    }
+
+    pub(crate) fn started(&self) -> FixStarted {
         FixStarted {
             fix_id: self.branch.clone(),
-            branch: self.branch,
+            branch: self.branch.clone(),
             worktree: self.worktree.to_string_lossy().into_owned(),
-            base_commit: self.base_commit,
+            base_commit: self.base_commit.clone(),
             brief: String::new(),
         }
     }
+
+    /// Nobody wrote in it, so it goes with all it holds.
+    pub(crate) fn take_back(&self, _: &Turn) {
+        let path = self.worktree.to_string_lossy();
+        let removal = ["worktree", "remove", "--force", &path];
+        let _ = git(&self.repo_root, LocalRun::Write, &removal);
+        let deletion = ["branch", "-D", &self.branch];
+        let _ = git(&self.repo_root, LocalRun::Write, &deletion);
+        self.under_way.starts.forget(&self.branch);
+    }
 }
 
-pub(crate) fn take_back(app: &AppHandle, turn: &Turn, made: &Made) {
-    take_back_in(turn, &app.state::<FixStarts>(), made);
-}
-
-/// Nobody wrote in it, so it goes with all it holds.
-fn take_back_in(_: &Turn, starts: &FixStarts, made: &Made) {
-    let path = made.worktree.to_string_lossy();
-    let removal = ["worktree", "remove", "--force", &path];
-    let _ = git(&made.repo_root, LocalRun::Write, &removal);
-    let deletion = ["branch", "-D", &made.branch];
-    let _ = git(&made.repo_root, LocalRun::Write, &deletion);
-    starts.forget(&made.branch);
-}
-
-pub(crate) fn make(
-    app: &AppHandle,
+pub(crate) fn make<'app>(
+    app: &'app AppHandle,
     turn: &Turn,
     repo_root: &Path,
     place_id: &str,
     shape: &str,
-) -> Result<Made, String> {
+) -> Result<Made<'app>, String> {
     let fixes_root = fixes_root(app)?;
     make_in(
         turn,
-        &app.state::<FixStarts>(),
+        app.state::<FixStarts>().inner(),
         &fixes_root,
         repo_root,
         place_id,
@@ -198,21 +247,21 @@ fn group_of(fixes_root: &Path, repo_root: &Path) -> PathBuf {
     fixes_root.join(names::group_name(repo_root))
 }
 
-pub(crate) fn make_in(
-    turn: &Turn,
-    starts: &FixStarts,
+pub(crate) fn make_in<'starts>(
+    _: &Turn,
+    starts: &'starts FixStarts,
     fixes_root: &Path,
     repo_root: &Path,
     place_id: &str,
     shape: &str,
-) -> Result<Made, String> {
+) -> Result<Made<'starts>, String> {
     let wanted = names::fix_branch(shape, place_id)?;
     let _starting = starts.starting.lock().map_err(|_| failed("busy"))?;
     let group = group_of(fixes_root, repo_root);
     let fixes = read_fixes(repo_root, &group)?;
     if fixes
         .iter()
-        .any(|fix| fix.place_id == place_id && fix.state == FixState::Open)
+        .any(|fix| fix.place_id == place_id && starts.state_of(fix) == FixState::Open)
     {
         return Err(ALREADY_RUNNING.to_string());
     }
@@ -226,39 +275,36 @@ pub(crate) fn make_in(
     let folder = fix_folder(&group, &branch);
     own_folder(&folder)?;
     let worktree = new_fix_place(&folder)?;
-    let path = worktree.to_string_lossy();
-    git_ok(
-        repo_root,
-        LocalRun::Write,
-        &[
-            "worktree",
-            "add",
-            "--quiet",
-            "--no-checkout",
-            "-b",
-            &branch,
-            &path,
-            &base_commit,
-        ],
-        "add",
-    )
-    .inspect_err(|_| {
-        let _ = fs::remove_dir(&worktree);
-    })?;
     let made = Made {
         repo_root: repo_root.to_path_buf(),
+        under_way: UnderWay::of(starts, &branch),
         branch,
         worktree,
         base_commit,
     };
-    // A fix without its settings would be one Atlas no longer recognises.
+    let path = made.worktree.to_string_lossy();
+    let add = [
+        "worktree",
+        "add",
+        "--quiet",
+        "--no-checkout",
+        "-b",
+        &made.branch,
+        &path,
+        &made.base_commit,
+    ];
+    // The settings stand before the branch: one without them Atlas would not recognise.
     mark(repo_root, &made.branch, place_id, shape, &made.base_commit)
-        .inspect_err(|_| take_back_in(turn, starts, &made))?;
+        .and_then(|()| git_ok(repo_root, LocalRun::Write, &add, "add"))
+        .inspect_err(|_| {
+            let _ = fs::remove_dir(&made.worktree);
+            unmark(repo_root, &made.branch);
+        })?;
     starts.remember(&made.branch, repo_root);
     Ok(made)
 }
 
-/// Both parts of a start with nobody else there, for tests.
+/// All parts of a start with nobody else there, for tests.
 #[cfg(test)]
 pub(crate) fn start_in(
     turn: &Turn,
@@ -270,6 +316,7 @@ pub(crate) fn start_in(
 ) -> Result<FixStarted, String> {
     let made = make_in(turn, starts, fixes_root, repo_root, place_id, shape)?;
     made.fill()?;
+    made.finish(turn)?;
     Ok(made.started())
 }
 
@@ -301,7 +348,7 @@ fn free_name(
         .ok_or_else(|| failed("no-name"))
 }
 
-/// Writes the settings that make the branch a fix Atlas recognises.
+/// Writes the settings that make the branch a fix Atlas recognises, one that is starting.
 fn mark(
     repo_root: &Path,
     branch: &str,
@@ -310,6 +357,7 @@ fn mark(
     base_commit: &str,
 ) -> Result<(), String> {
     for (key, value) in [
+        (STARTING_KEY, "true"),
         (PLACE_KEY, place_id),
         (SHAPE_KEY, shape),
         (BASE_KEY, base_commit),
@@ -325,6 +373,13 @@ fn mark(
     Ok(())
 }
 
+/// A branch that was not made leaves none of its settings.
+fn unmark(repo_root: &Path, branch: &str) {
+    let section = format!("branch.{branch}");
+    let removal = ["config", "--local", "--remove-section", &section];
+    let _ = git(repo_root, LocalRun::Write, &removal);
+}
+
 pub(super) fn list_in(
     starts: &FixStarts,
     fixes_root: &Path,
@@ -335,13 +390,14 @@ pub(super) fn list_in(
         .into_iter()
         .map(|fix| {
             starts.remember(&fix.branch, repo_root);
+            let state = starts.state_of(&fix);
             FixRecord {
                 fix_id: fix.branch.clone(),
                 branch: fix.branch,
                 worktree: fix.worktree.to_string_lossy().into_owned(),
                 place_id: fix.place_id,
                 shape: fix.shape,
-                state: fix.state,
+                state,
                 verdict: None,
             }
         })
@@ -351,7 +407,8 @@ pub(super) fn list_in(
 /// The fix `fix_id` names, read again from Git, with its worktree where Atlas put it. Refuses a
 /// name Atlas would not have made, a fix not started or listed in this run, and a branch without
 /// Atlas's settings; a worktree moved or deleted by hand, or whose `.git` file no longer leads to
-/// the repository's own record of it, is `worktree-gone`.
+/// the repository's own record of it, is `worktree-gone`. One whose start has not written every file
+/// is no fix yet: whoever committed it would commit the rest as deleted.
 pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Result<Fix, String> {
     if !names::is_fix_branch(fix_id) {
         return Err(failed("not-a-fix"));
@@ -361,6 +418,9 @@ pub(crate) fn located(starts: &FixStarts, fixes_root: &Path, fix_id: &str) -> Re
         .ok_or_else(|| failed("not-a-fix"))?;
     if fix.state == FixState::WorktreeGone {
         return Err(WORKTREE_GONE.to_string());
+    }
+    if fix.state == FixState::StartStopped {
+        return Err(failed("not-started"));
     }
     // Every caller runs `git` in the worktree next; one whose `.git` file no longer leads to its
     // own record would run it in another repository.

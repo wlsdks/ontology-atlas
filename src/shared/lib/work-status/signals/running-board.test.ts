@@ -66,7 +66,7 @@ function subagent(number: number, recent: AgentStep[], patch: Partial<SubagentRu
 }
 
 function input(patch: Partial<RunningBoardInput>): RunningBoardInput {
-  return { nowMs: NOW, worktrees: [], sessions: [], activity: new Map(), pulse: null, waits: [], commandReads: new Map(), seen: new Set(), ...patch };
+  return { nowMs: NOW, worktrees: [], sessions: [], activity: new Map(), pulse: null, waits: [], turns: [], commandReads: new Map(), seen: new Set(), ...patch };
 }
 
 const boardOf = (patch: Partial<RunningBoardInput>, memory: RunningMemory = EMPTY_RUNNING_MEMORY) => runningBoardOf(input(patch), memory);
@@ -449,6 +449,16 @@ describe('asks', () => {
     expect(worktreeHolding(tree, '/repo/.claude/worktrees/x/src')?.id).toBe('x');
     expect(worktreeHolding(tree, '/repo/src')?.id).toBe('main');
     expect(worktreeHolding(tree, '/repository')).toBeNull();
+  });
+
+  it('lists the turn of the agent inside the app as at work, however long it says nothing, and its card as the same agent', () => {
+    const turn = { conversation: 'built-in:c1', agent: 'llama3.2', folder: '/repo/docs', startedAtMs: NOW - 40 * MIN };
+    const pulse = { main: { lastChangeAtMs: NOW - 30 * MIN } } as unknown as RunningBoardInput['pulse'];
+    const running = only({ worktrees: [tree[0]!], turns: [turn], pulse });
+    expect(running).toMatchObject({ key: 'chat:built-in:c1', group: 'working', state: 'working', name: 'llama3.2', branch: 'main', line: { kind: 'turn', sinceMs: turn.startedAtMs }, ask: null });
+    const asks = only({ worktrees: [tree[0]!], waits: [wait({ key: 'built-in:c1:approval-1', agent: 'llama3.2', agentPid: null, answer: null })] });
+    expect(asks).toMatchObject({ key: running.key, group: 'needsYou' });
+    expect(boardOf({ worktrees: [tree[0]!], turns: [{ ...turn, folder: '/elsewhere' }] }).board.groups).toEqual([]);
   });
 
   it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {

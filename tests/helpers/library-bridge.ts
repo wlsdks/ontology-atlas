@@ -144,7 +144,8 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
   const scenario = options.scenario ?? 'successful-write';
   const runtimeIds = options.runtimes === 'none' ? [] : options.runtimes ?? null;
   const runtimes = runtimeIds === null ? [RUNTIME] : runtimeIds.map((id) => LIBRARY_RUNTIMES[id]);
-  const modes = options.modes ?? [{ id: 'default', name: 'Default' }];
+  // Codex lists the mode Atlas sets it to; one that is not listed does not count as asking.
+  const modes = options.modes ?? [{ id: 'default', name: 'Default' }, ...(runtimeIds?.includes('codex-acp') ? [{ id: 'read-only', name: 'Read only' }] : [])];
   const files = new Map<string, Uint8Array>();
   const mtimes = new Map<string, number>();
   let nextMtime = options.mtime ?? 1_727_000_000_000;

@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use workaround_count::{FixVerdict, NotRunReason, WorkaroundFinding};
 
 use super::super::fix_worktree::tests::turn_in;
-use super::super::fix_worktree::{FixStarts, start_in};
+use super::super::fix_worktree::{FixStarts, make_in, start_in};
 use super::{judge_at, prepare_at};
 
 const VIEW: &str = "src/map/View.tsx";
@@ -954,4 +954,25 @@ fn a_fix_whose_git_file_leads_elsewhere_is_gone() {
     .unwrap();
     assert_eq!(fixture.judge(None), FixVerdict::WorktreeGone);
     assert_eq!(fixture.prepare().err().as_deref(), Some("worktree-gone"));
+}
+
+/// With the start's mark gone, the index still tells that its files were never all there.
+#[test]
+fn a_start_that_stopped_is_neither_checked_nor_committed() {
+    let fixture = Fixture::new();
+    let (starts, root, repo) = (FixStarts::default(), &fixture.fixes, &fixture.repo);
+    let turn = turn_in(repo);
+    let made = make_in(&turn, &starts, root, repo, "folder:cut", "focusLater").unwrap();
+    let branch = made.started().branch;
+    drop(made);
+    let tip = git(repo, &["rev-parse", &branch]);
+    let refused = |why: &str| {
+        let answer = prepare_at(&turn, &starts, root, &branch);
+        assert_eq!(answer.unwrap_err(), why);
+        assert_eq!(git(repo, &["rev-parse", &branch]), tip);
+    };
+    refused("worktree-failed:not-started");
+    let mark = format!("branch.{branch}.atlas-fix-starting");
+    git(repo, &["config", "--local", "--unset", &mark]);
+    refused("fix-not-committed:no-index:");
 }

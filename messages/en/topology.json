@@ -455,12 +455,16 @@
       "confirm": {
         "whole": "Delete the worktree {path} and the branch {branch}? Your checkout is not touched.",
         "half-deleted": "Atlas began to delete this worktree and stopped on the way. Delete the rest of {path} and the branch {branch}?",
-        "branch-only": "The worktree is not at {path} any more. Delete the branch {branch}? If you moved the worktree, Atlas leaves it alone."
+        "branch-only": "The worktree is not at {path} any more. Delete the branch {branch}? If you moved the worktree, Atlas leaves it alone.",
+        "half-started": "Atlas stopped while it was starting this fix, so no agent worked on it. Delete {path} and the branch {branch}?",
+        "left-over": "The worktree is gone, and files are in its folder again. Delete {path} and the branch {branch}?"
       },
       "confirmYes": {
         "whole": "Delete worktree and branch",
         "half-deleted": "Delete the rest and the branch",
-        "branch-only": "Delete the branch"
+        "branch-only": "Delete the branch",
+        "half-started": "Delete worktree and branch",
+        "left-over": "Delete the files and the branch"
       },
       "removeWorktree": "Delete the worktree and branch",
       "deleteRest": "Delete what is left",
@@ -485,6 +489,7 @@
       "startFailed": "Atlas could not make a worktree for this fix, so {agent} did not start.",
       "openAgents": "Open Agent setup",
       "worktreeGone": "The worktree {path} is no longer there, so this fix cannot be checked. The branch {branch} stays until you delete it.",
+      "startStopped": "Atlas stopped while it was starting this fix, so no agent worked on it. The branch {branch} and the files written so far stay until you delete them.",
       "agentExited": "{agent} ended before it took the work.",
       "looking": "Looking at what would be lost…",
       "deleting": "Atlas is deleting the worktree and the branch.",

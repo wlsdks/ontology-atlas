@@ -58,6 +58,8 @@ export type AcpEvent =
       may?: 'written' | 'run';
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */
       mode?: string;
+      /** The mode it left, verbatim too. */
+      from?: string;
       serverGate?: boolean;
     };
 

@@ -9,6 +9,7 @@ mod operation_templates {
         fetch new_fetch::NewFetch;
         query new_query::NewQuery;
         cue new_cue::NewCue;
+        act new_act::NewAct;
     }
 
     pub fn page_types() -> atlas_contract::page_types::PageTypes {
@@ -33,7 +34,7 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
     let catalogue = catalogue.build().expect("no name twice");
     assert_eq!(
         operation_templates::page_types().names(),
-        ["new_cue", "new_fetch", "new_query"]
+        ["new_act", "new_cue", "new_fetch", "new_query"]
     );
 
     let caller = PageMint::take().expect("the one mint").caller();
@@ -50,7 +51,18 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
         ask("new_cue", json!({})),
         Ok(Dispatched::Answered(_))
     ));
+    assert!(matches!(
+        ask(
+            "new_act",
+            json!({ "ask": "offer", "input": { "name": "hall" } })
+        ),
+        Ok(Dispatched::Pending(_))
+    ));
     for (name, input) in [
+        (
+            "new_act",
+            json!({ "ask": "offer", "input": { "name": "hall", "unknown": 1 } }),
+        ),
         ("new_cue", json!({ "unknown": 1 })),
         ("new_fetch", json!({ "isBrief": true, "unknown": 1 })),
         ("new_query", json!({ "unknown": 1 })),

@@ -57,6 +57,6 @@ A review with real repositories in place of a reading.
 
 ## Commits or pull requests
 
-`547445dee0`, `c0d63d8094`, `85216fc209`, `05d71b492a`; the four new faults: `5da7ead036`, on another branch. None
+`547445dee0`, `c0d63d8094`, `85216fc209`, `05d71b492a`; the four new faults: `5da7ead036`. None
 was on `main` when this was written. Times and findings come from two review reports that are not in the
 repository. Slice S10, part C.

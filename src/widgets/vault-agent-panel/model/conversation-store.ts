@@ -1,7 +1,10 @@
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 import { folderHolds, folderWriter } from '@/shared/lib/agent-chat/folder-holds';
+import { runningTurns } from '@/shared/lib/agent-chat/running-turns';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import { closeVaultAgentTools } from '@/shared/lib/llm-connection/tauri-vault-agent-tools';
+
+import { agentName } from './agent-name';
 
 /**
  * The built-in agent's conversations, one for each folder, kept beside the pages so that a turn and
@@ -75,6 +78,9 @@ function keptIn(folder: string): Kept {
 
 export const holdKey = (folder: string | null): string => `built-in:${folder}`;
 
+/** The conversation, as Monitor and Needs you know it, whether it works or waits. */
+export const conversationKey = (id: string): string => `built-in:${id}`;
+
 const cardWaits = (entry: Kept): boolean => entry.shown.approval?.status === 'pending';
 
 /**
@@ -87,9 +93,16 @@ function tellHolds(): void {
   })));
 }
 
+function tellRunning(): void {
+  runningTurns.tell([...kept].flatMap(([folder, { shown }]) => (shown.runStartedAt === null ? [] : [{
+    conversation: conversationKey(shown.id), agent: agentName(shown.connection), folder, startedAtMs: shown.runStartedAt, stop: () => conversations.stop(folder),
+  }])));
+}
+
 function show(entry: Kept, change: Partial<Conversation>): void {
   entry.shown = { ...entry.shown, ...change };
   tellHolds();
+  tellRunning();
   for (const listener of listeners) listener();
 }
 
@@ -251,5 +264,6 @@ export const conversations = {
     conversations.forget(null);
     kept.clear();
     tellHolds();
+    tellRunning();
   },
 };

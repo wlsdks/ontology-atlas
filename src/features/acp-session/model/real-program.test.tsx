@@ -22,7 +22,11 @@ const program = vi.hoisted(() => ({
   /** What `session/new` and `session/load` say the conversation is in; null states no modes. */
   openedIn: null as string | null,
   /** How `session/set_mode` is answered; `another` takes the call and names the mode it stayed in. */
-  setMode: 'ok' as 'ok' | 'refused' | 'another' | 'silent',
+  setMode: 'ok' as 'ok' | 'refused' | 'another' | 'silent' | 'untold',
+  /** Answers `session/set_mode` instead of `setMode`. */
+  onSetMode: null as ((id: unknown, modeId: string) => void) | null,
+  /** The answer to an opening instead of the one `openedIn` makes. */
+  openResult: null as ((method: string) => unknown) | null,
 }));
 const undo = vi.hoisted(() => ({ ready: true, store: false, scans: [] as Array<{ scan: string; atWork: boolean }> }));
 
@@ -47,17 +51,21 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
       return;
     }
     if (message.method === 'session/set_mode') {
+      if (program.onSetMode) {
+        program.onSetMode(message.id, String(message.params?.modeId));
+        return;
+      }
       if (program.setMode === 'silent') return;
       const isRefused = program.setMode === 'refused';
       const told = program.setMode === 'another' ? 'bypassPermissions' : String(message.params?.modeId);
       queueMicrotask(() => {
-        if (!isRefused) program.hear?.(movedTo(told));
+        if (!isRefused && program.setMode !== 'untold') program.hear?.(movedTo(told));
         program.hear?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, ...(isRefused ? { error: { code: -32603, message: 'no' } } : { result: null }) }));
       });
       return;
     }
     const isOpening = message.method === 'session/new' || message.method === 'session/load';
-    const result = isOpening ? openedAs(program.openedIn) : message.method === 'session/list' ? { sessions: [] } : {};
+    const result = isOpening ? (program.openResult?.(message.method) ?? openedAs(program.openedIn)) : message.method === 'session/list' ? { sessions: [] } : {};
     queueMicrotask(() => program.hear?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, result })));
   },
 }));
@@ -138,6 +146,8 @@ afterEach(async () => {
   program.prompt = null;
   program.openedIn = null;
   program.setMode = 'ok';
+  program.onSetMode = null;
+  program.openResult = null;
   undo.ready = true;
   undo.store = false;
   undo.scans = [];
@@ -323,8 +333,25 @@ describe('the program asks with no turn open', () => {
   });
 });
 
+
 const methods = () => program.sent.flatMap(({ method, params }) => (method === 'session/set_mode' ? [`${method} ${String(params?.modeId)}`] : method ? [method] : []));
-const hear = (line: string) => act(async () => { program.hear?.(line); });
+const hear = (...lines: string[]) => act(async () => { for (const line of lines) program.hear?.(line); });
+const taken = (id: unknown) => JSON.stringify({ jsonrpc: '2.0', id, result: null });
+const cancels = () => methods().filter((method) => method === 'session/cancel').length;
+const prompts = () => methods().filter((method) => method === 'session/prompt').length;
+
+type Mode = { id: string; name: string; _meta?: { kind: string } };
+const MANUAL: Mode = { id: 'default', name: 'Manual' };
+const openedWith = (currentModeId: string, availableModes: Mode[]) => () => ({ sessionId: 'session-1', modes: { currentModeId, availableModes } });
+
+/** Opens a conversation that asks before every write, with a request on its way. */
+async function asking() {
+  writeAskBeforeEveryWrite(true);
+  program.openedIn = 'default';
+  const session = await opened({ rememberChoices: true });
+  await session.ask();
+  return session;
+}
 
 describe('a conversation loaded again is in the mode the person last saw before a prompt goes out', () => {
   it('sets a mode that asks when the program brings back one that never does', async () => {
@@ -333,24 +360,39 @@ describe('a conversation loaded again is in the mode the person last saw before 
     program.sent = [];
     await act(async () => { await chat.current.switchSession('session-1'); });
     expect(chat.current.choices.currentModeId).toBe('default');
-    program.prompt = null;
     await ask();
     const said = methods();
     expect(said.indexOf('session/set_mode default')).toBeGreaterThan(said.indexOf('session/load'));
     expect(said.indexOf('session/set_mode default')).toBeLessThan(said.indexOf('session/prompt'));
   });
 
-  it('sets the plan mode the person had chosen, which the program forgot', async () => {
+  it('brings back the plan mode the person chose, also after the program left it by itself', async () => {
     program.openedIn = 'default';
-    const { chat } = await opened({ rememberChoices: true });
+    const { chat, notices } = await opened({ rememberChoices: true });
     await act(async () => { await chat.current.chooseMode('plan'); });
+    expect(notices()).toEqual([]);
+    await hear(movedTo('default'));
+    expect(chat.current.events.at(-1)).toMatchObject({ text: 'mode-moved-asking', from: 'plan', mode: 'default' });
     program.sent = [];
     await act(async () => { await chat.current.switchSession('session-1'); });
     expect(methods()).toContain('session/set_mode plan');
     expect(chat.current.choices.currentModeId).toBe('plan');
   });
 
-  it.each(['refused', 'another'] as const)('sends no prompt and says why when the answer to that is %s', async (answer) => {
+  it('says so when the mode the person last saw may not ask and every write must', async () => {
+    program.openResult = openedWith('default', [MANUAL, { id: 'turbo', name: 'Turbo' }]);
+    const { chat } = await opened({ rememberChoices: true });
+    await act(async () => { await chat.current.chooseMode('turbo'); });
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.choices.currentModeId).toBe('turbo');
+    await act(async () => { await chat.current.stop(); });
+    act(() => { writeAskBeforeEveryWrite(true); });
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.choices.currentModeId).toBe('default');
+    expect(chat.current.events.at(-1)).toMatchObject({ text: 'mode-set-back', from: 'turbo', mode: 'default' });
+  });
+
+  it.each(['refused', 'another', 'untold'] as const)('sends no prompt and says why when the answer to that is %s', async (answer) => {
     const { chat } = await opened({ rememberChoices: true });
     program.openedIn = 'bypassPermissions';
     program.setMode = answer;
@@ -358,18 +400,29 @@ describe('a conversation loaded again is in the mode the person last saw before 
     expect(chat.current.status).toBe('error');
     expect(chat.current.error).toBe('gate-mode-failed:default');
     await act(async () => { await chat.current.send('Go on.'); });
-    expect(methods()).not.toContain('session/prompt');
+    expect(prompts()).toBe(0);
   });
 
-  it('sends no prompt while the answer is still missing', async () => {
+  it.each(['refused', 'untold'] as const)('opens in the asking mode it is already in when the answer to setting it is %s', async (answer) => {
+    const { chat } = await opened({ rememberChoices: true });
+    program.openedIn = 'default';
+    program.setMode = answer;
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.status).toBe('ready');
+  });
+
+  it('sends no prompt while the answer is missing, and says why after five seconds', async () => {
     const { chat } = await opened({ rememberChoices: true });
     program.openedIn = 'bypassPermissions';
     program.setMode = 'silent';
+    vi.useFakeTimers();
     act(() => { void chat.current.switchSession('session-1'); });
-    await waitFor(() => expect(methods()).toContain('session/set_mode default'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_900); });
     await act(async () => { await chat.current.send('Go on.'); });
     expect(chat.current.status).toBe('starting');
-    expect(methods()).not.toContain('session/prompt');
+    expect(prompts()).toBe(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(chat.current.error).toBe('gate-mode-failed:default');
   });
 });
 
@@ -386,42 +439,115 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     await act(async () => { writeAskBeforeEveryWrite(true); });
     expect(methods().at(-1)).toBe('session/set_mode default');
     expect(chat.current.writesWithoutCard).toBe(true);
+    expect(notices()).toEqual(['mode-moved', 'mode-setting-back']);
 
     const call = program.sent.findLast((message) => message.method === 'session/set_mode');
-    await hear(movedTo('default'));
-    await hear(JSON.stringify({ jsonrpc: '2.0', id: call?.id, result: null }));
+    await hear(movedTo('default'), taken(call?.id));
     expect(chat.current.writesWithoutCard).toBe(false);
-    expect(notices()).toEqual(['mode-moved', 'mode-set-back']);
+    expect(chat.current.events.at(-1)).toMatchObject({ text: 'mode-set-back', from: 'acceptEdits', mode: 'default' });
+    expect(notices()).toHaveLength(2);
+    expect(cancels()).toBe(0);
   });
 
-  it('says so when the program refuses, and sends it nothing more until it asks', async () => {
+  it('stops the turn when the program refuses, and sends nothing more until it asks', async () => {
     program.openedIn = 'default';
     const { chat, ask, notices } = await opened({ rememberChoices: true });
     await ask();
     await hear(movedTo('acceptEdits'));
     program.setMode = 'refused';
     await act(async () => { writeAskBeforeEveryWrite(true); });
-    expect(notices()).toEqual(['mode-moved', 'mode-not-set-back']);
-    expect(chat.current.writesWithoutCard).toBe(true);
+    expect(notices()).toEqual(['mode-moved', 'mode-stopped']);
+    expect(cancels()).toBe(1);
+    expect(chat.current.turnStopping).toBe(true);
 
     await told('mode-narrowed-in-the-turn', 62);
     await waitFor(() => expect(chat.current.status).toBe('ready'));
     program.sent = [];
     await act(async () => { await chat.current.send('Go on.'); });
-    expect(methods()).not.toContain('session/prompt');
+    expect(prompts()).toBe(0);
     expect(chat.current.error).toBe('gate-mode-failed:default');
   });
 
-  it('sets the program back when it leaves the asking mode by itself, once and not in a circle', async () => {
-    writeAskBeforeEveryWrite(true);
-    program.openedIn = 'default';
-    const { ask, notices } = await opened({ rememberChoices: true });
-    await ask();
+  it('sets the program back once in a request, and stops the turn when it leaves again', async () => {
+    const { notices } = await asking();
     await hear(movedTo('acceptEdits'));
     await waitFor(() => expect(notices()).toEqual(['mode-set-back']));
+    expect(cancels()).toBe(0);
     await hear(movedTo('acceptEdits'));
-    await waitFor(() => expect(notices()).toEqual(['mode-set-back', 'mode-not-set-back']));
+    expect(notices()).toEqual(['mode-set-back', 'mode-stopped']);
+    expect(cancels()).toBe(1);
     expect(methods().filter((said) => said.startsWith('session/set_mode'))).toHaveLength(1);
+  });
+
+  it('stops the turn when the program moves right behind its own confirmation', async () => {
+    const { chat, notices } = await asking();
+    program.onSetMode = (id, modeId) => {
+      queueMicrotask(() => { for (const line of [movedTo(modeId), taken(id), movedTo('acceptEdits')]) program.hear?.(line); });
+    };
+    await hear(movedTo('acceptEdits'));
+    await waitFor(() => expect(cancels()).toBe(1));
+    expect(notices()).toEqual(['mode-stopped']);
+    expect(chat.current.choices.currentModeId).toBe('acceptEdits');
+  });
+
+  it('says at once that it asks a silent program, and stops the turn after five seconds', async () => {
+    const { chat, notices } = await asking();
+    program.setMode = 'silent';
+    vi.useFakeTimers();
+    await hear(movedTo('acceptEdits'));
+    expect(notices()).toEqual(['mode-setting-back']);
+    await act(async () => { await vi.advanceTimersByTimeAsync(4_900); });
+    expect(cancels()).toBe(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(notices()).toEqual(['mode-stopped']);
+    expect(chat.current.turnStopping).toBe(true);
+    expect(cancels()).toBe(1);
+  });
+
+  it('does not take the word of another conversation for this one', async () => {
+    const { notices } = await asking();
+    program.onSetMode = (id) => {
+      const elsewhere = JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'session-2', update: { sessionUpdate: 'current_mode_update', currentModeId: 'default' } } });
+      queueMicrotask(() => { for (const line of [elsewhere, taken(id)]) program.hear?.(line); });
+    };
+    await hear(movedTo('acceptEdits'));
+    await waitFor(() => expect(notices()).toEqual(['mode-stopped']));
+  });
+
+  it('holds again when it was switched on while the person\'s choice of an unchecked mode was on its way', async () => {
+    program.openResult = openedWith('default', [MANUAL, { id: 'turbo', name: 'Turbo' }]);
+    const { chat } = await opened({ rememberChoices: true });
+    let answer: () => void = () => undefined;
+    program.onSetMode = (id, modeId) => { answer = () => { program.hear?.(movedTo(modeId)); program.hear?.(taken(id)); }; };
+    act(() => { void chat.current.chooseMode('turbo'); });
+    act(() => { writeAskBeforeEveryWrite(true); });
+    program.onSetMode = null;
+    await act(async () => { answer(); });
+    await waitFor(() => expect(chat.current.choices.currentModeId).toBe('default'));
+    expect(chat.current.writesWithoutCard).toBe(false);
+  });
+
+  it('takes the one that may not ask of two modes the program names at once', async () => {
+    program.openedIn = 'default';
+    writeAskBeforeEveryWrite(true);
+    await opened({ rememberChoices: true });
+    const options = ['default', 'acceptEdits'].map((currentValue) => ({ id: 'mode', category: 'mode', currentValue }));
+    await hear(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: 'session-1', update: { sessionUpdate: 'config_option_update', configOptions: options } } }));
+    expect(methods().at(-1)).toBe('session/set_mode default');
+  });
+
+  it('points to the setting when a second chat, new as well, is refused at its first request', async () => {
+    writeAskBeforeEveryWrite(true);
+    program.openedIn = 'default';
+    program.setMode = 'refused';
+    const { chat } = await opened({ rememberChoices: true });
+    for (const failure of ['gate-mode-failed:default', 'new-chat-mode-failed:default']) {
+      await hear(movedTo('acceptEdits'));
+      await act(async () => { await chat.current.send('Go.'); });
+      expect(chat.current.error).toBe(failure);
+      await act(async () => { await chat.current.switchSession(null); });
+    }
+    expect(prompts()).toBe(0);
   });
 
   it('starts a new conversation in an asking mode, and offers no mode nobody has checked', async () => {
@@ -437,5 +563,59 @@ describe('Ask before every write holds against the program\'s own mode', () => {
     program.sent = [];
     await act(async () => { await chat.current.chooseMode('turbo'); });
     expect(methods()).toEqual([]);
+  });
+
+  it.each<[string, () => unknown]>([
+    ['whose kind never asks', openedWith('ask', [MANUAL, { id: 'ask', name: 'Ask', _meta: { kind: 'full_access' } }])],
+    ['told only among the options', () => ({ ...openedWith('default', [MANUAL])(), configOptions: [{ id: 'mode', category: 'mode', currentValue: 'bypassPermissions' }] })],
+  ])('sets an asking mode in a new conversation that opens in one %s', async (_name, openResult) => {
+    writeAskBeforeEveryWrite(true);
+    program.openResult = openResult;
+    const { chat } = await opened({ rememberChoices: true });
+    expect(methods()).toContain('session/set_mode default');
+    expect(chat.current.status).toBe('ready');
+  });
+
+  it('does not open a new conversation whose asking mode is listed twice, and points to the setting', async () => {
+    writeAskBeforeEveryWrite(true);
+    program.openResult = openedWith('default', [{ ...MANUAL, _meta: { kind: 'auto_review' } }, MANUAL]);
+    const { chat } = await opened({ rememberChoices: true });
+    expect(chat.current.error).toBe('new-chat-mode-failed:default');
+  });
+
+  it('takes the bare answer of Codex, of which no recording says that it tells its mode', async () => {
+    program.openResult = openedWith('agent', [{ id: 'read-only', name: 'Read only' }, { id: 'agent', name: 'Agent' }]);
+    program.setMode = 'untold';
+    const { chat } = await opened({ runtimeId: 'codex-acp' });
+    expect(chat.current.status).toBe('ready');
+    expect(chat.current.choices.currentModeId).toBe('read-only');
+  });
+
+  it('points to the setting only once a new chat fails too', async () => {
+    const { chat } = await opened({ rememberChoices: true });
+    act(() => { writeAskBeforeEveryWrite(true); });
+    program.openedIn = 'bypassPermissions';
+    program.setMode = 'refused';
+    await act(async () => { await chat.current.switchSession('session-1'); });
+    expect(chat.current.error).toBe('gate-mode-failed:default');
+    await act(async () => { await chat.current.switchSession(null); });
+    expect(chat.current.error).toBe('new-chat-mode-failed:default');
+    act(() => { writeAskBeforeEveryWrite(false); });
+    await act(async () => { await chat.current.switchSession(null); });
+    expect(chat.current.status).toBe('ready');
+  });
+});
+
+describe('with the setting off, every move the person did not make is said', () => {
+  it.each([
+    ['acceptEdits', 'mode-moved'],
+    ['plan', 'mode-moved-asking'],
+    ['dontAsk', 'mode-moved-unchecked'],
+  ])('to %s, once', async (modeId, text) => {
+    program.openedIn = 'default';
+    const { chat, notices } = await opened({ rememberChoices: true });
+    await hear(movedTo(modeId), movedTo(modeId));
+    expect(notices()).toHaveLength(1);
+    expect(chat.current.events.at(-1)).toMatchObject({ text, from: 'default', mode: modeId });
   });
 });

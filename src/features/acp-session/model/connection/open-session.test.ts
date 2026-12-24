@@ -42,7 +42,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     loadSession: vi.fn(async () => ({ sessionId: 'old', choices: choicesOffering([], null) })),
     setMode: vi.fn(async (_session: string, mode: string) => (mode === 'read-only' ? options.gateTaken : options.modeTaken) !== false),
     setModel: vi.fn(async () => true),
-    toldMode: () => null,
+    modeOf: () => null,
   };
   const diagnostics: string[] = [];
   const opened = openSession({

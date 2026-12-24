@@ -61,17 +61,30 @@ export function partitionModes<T extends AcpModeChoice>(
   const offered: T[] = [];
   const unverified: string[] = [];
   let dropped = 0;
-  for (const mode of Array.isArray(modes) ? modes : []) {
+  const listed = Array.isArray(modes) ? modes : [];
+  // One id listed twice says nothing sure of either: never measured, and hidden when one of them is.
+  const seen = new Set<string>();
+  const doubled = new Set<string>();
+  const gateRemoving = new Set<string>();
+  for (const mode of listed) {
+    const key = normalize(mode?.id);
+    if (seen.has(key)) doubled.add(key);
+    seen.add(key);
+    if (isPermissionProfileMode(key) || GATE_REMOVING.has(key) || GATE_REMOVING_KINDS.has(normalize(mode?.metaKind))) gateRemoving.add(key);
+  }
+  const offeredKeys = new Set<string>();
+  for (const mode of listed) {
     const key = normalize(mode?.id);
     if (key.length === 0) {
       dropped += 1;
       continue;
     }
-    const kind = normalize(mode?.metaKind);
-    if (isPermissionProfileMode(key) || GATE_REMOVING.has(key) || GATE_REMOVING_KINDS.has(kind)) continue;
+    if (gateRemoving.has(key) || offeredKeys.has(key)) continue;
+    offeredKeys.add(key);
     offered.push(mode);
+    const kind = normalize(mode?.metaKind);
     // A stated kind is judged too: an unmeasured one makes an otherwise measured id unverified.
-    const measured = VERIFIED_SAFE.has(key) && (kind.length === 0 || VERIFIED_SAFE_KINDS.has(kind));
+    const measured = !doubled.has(key) && VERIFIED_SAFE.has(key) && (kind.length === 0 || VERIFIED_SAFE_KINDS.has(kind));
     if (!measured) unverified.push(mode.id);
   }
   return { offered, unverified, dropped };
@@ -85,8 +98,9 @@ export function askingModeOf(runtimeId: string): string | null {
   return Object.hasOwn(ASKING_MODE, runtimeId) ? (ASKING_MODE[runtimeId] ?? null) : null;
 }
 
-/** Whether a mode is measured to ask before each write, or to write nothing. An unknown one is not. */
-export function modeSurelyAsks(mode: AcpModeChoice): boolean {
-  const { offered, unverified } = partitionModes([mode]);
-  return offered.length > 0 && unverified.length === 0;
+/** Adapters recorded to tell a mode change before they answer the call for it, so an answer alone confirms none. */
+const TELLS_MODE_CHANGES = new Set(['claude-acp']);
+
+export function tellsModeChanges(runtimeId: string): boolean {
+  return TELLS_MODE_CHANGES.has(runtimeId);
 }
