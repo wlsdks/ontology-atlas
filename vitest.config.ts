@@ -332,6 +332,7 @@ const isolatedContractFiles = [
   'tests/contract/ci-gates/vitest-shared-context.contract.test.ts',
   'tests/contract/motion/reduced-motion-equivalent.contract.test.ts',
   'tests/contract/release/release-asset-paths.contract.test.ts',
+  'tests/contract/security/llm-audit-log.contract.test.ts',
 ];
 // Vitest (4 and 5) does not forward CLI exclude options into inline projects.
 // Use its own parser and carry the exclusions into both project inventories.
