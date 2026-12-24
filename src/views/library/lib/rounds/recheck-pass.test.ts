@@ -154,7 +154,7 @@ describe("a recheck run", () => {
   });
 
   it.each(["refused", "head-moved"] as const)("after a %s commit, Run now takes the same still-stale concept again and commits it", async (failure) => {
-    const first = ports({ commit: vi.fn(async () => committed({ outcome: failure, commit: null, detail: failure === "refused" ? "hook says no" : null })) }, [candidate("capabilities/pay", "2026-01-01T00:00:00Z")]);
+    const first = ports({ commit: vi.fn(async () => committed({ outcome: failure, commit: null, detail: failure === "refused" ? "gpg failed to sign the data" : null })) }, [candidate("capabilities/pay", "2026-01-01T00:00:00Z")]);
     const firstResult = await runRecheckPass(input(first));
     expect(firstResult.recheck.concepts[0]).toMatchObject({ slug: "capabilities/pay", outcome: "left" });
     const start = { v: 1, id: "p1", roundId: "r1", roundName: "n", kind: "recheck", startedAt: "2026-01-02T00:00:00Z", trigger: "clock" } as const;
@@ -185,7 +185,7 @@ describe("a recheck run", () => {
     expect(pay?.basis).toBeUndefined();
   });
 
-  it("reports a commit a hook changed as failed, names the documents and keeps the commit to undo", async () => {
+  it("reports a commit of a document someone saved meanwhile as failed, names it and keeps the commit to undo", async () => {
     const result = await runRecheckPass(input(ports({ commit: vi.fn(async () => committed({ written: ["capabilities/pay.md"], rewritten: ["capabilities/pay.md"] })) })));
     expect(result).toMatchObject({ outcome: "failed", recheck: { error: "commit-rewritten", rewritten: ["capabilities/pay.md"], commit: "b".repeat(40) } });
   });
@@ -211,9 +211,9 @@ describe("a recheck run", () => {
     expect(moved).toMatchObject({ outcome: "failed", recheck: { error: "head-moved" } });
     expect(moved.recheck.concepts.every((concept) => concept.outcome !== "accurate")).toBe(true);
     const refused = await runRecheckPass(input(ports({
-      commit: vi.fn(async () => committed({ outcome: "refused", commit: null, detail: "hook says no", restored: ["capabilities/pay.md"], copy: ".ontology-atlas/undone/p1/" })),
+      commit: vi.fn(async () => committed({ outcome: "refused", commit: null, detail: "gpg failed to sign the data", restored: ["capabilities/pay.md"], copy: ".ontology-atlas/undone/p1/" })),
     })));
-    expect(refused).toMatchObject({ outcome: "failed", recheck: { error: "commit-refused", detail: "hook says no", restored: 1, copy: ".ontology-atlas/undone/p1/" } });
+    expect(refused).toMatchObject({ outcome: "failed", recheck: { error: "commit-refused", detail: "gpg failed to sign the data", restored: 1, copy: ".ontology-atlas/undone/p1/" } });
   });
 
   it("names a document that changed while the agent read it instead of counting it accurate", async () => {

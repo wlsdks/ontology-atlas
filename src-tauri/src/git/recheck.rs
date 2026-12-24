@@ -18,10 +18,11 @@ use super::classify::git_error_text;
 use super::code_sources::CodeSources;
 use super::document::withheld::{GuardedChange, SecretLines};
 use super::kept_dates::KeptDates;
+use super::own_commit::has_identity;
 use super::repo::{find_repo_root, find_repo_root_or_refusal, get_head_hash, vault_pathspec};
 use super::runner::{
     filtered_files, hardened_repository, run_git, run_git_read_lines_bounded,
-    run_git_with_deadline, validate_vault_dir,
+    run_git_with_deadline, validate_vault_dir, would_go_unsigned,
 };
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
@@ -47,13 +48,16 @@ const DIFF_MAX_BYTES: usize = 64 * 1024;
 /// Git is stopped once a diff's output passes this, and the line count is a lower bound.
 const DIFF_READ_CEILING: usize = 8 * 1024 * 1024;
 const DIFF_REQUEST_MAX: usize = 256;
-/// A commit runs the person's hooks; one that has not finished by then is stopped and refused.
+/// The program the person signs with may wait for an answer nobody gives; a commit that has not
+/// finished by then is stopped and refused.
 const COMMIT_DEADLINE: Duration = Duration::from_secs(60);
 const MARKS_MAX: usize = 4096;
 const DOCUMENT_MAX_BYTES: u64 = 1024 * 1024;
 const EVIDENCE_CHECKED_KEY: &str = "evidence_checked:";
-/// A hold the page has a sentence for (`use-git-hold-sentence.ts`).
+/// Holds the page has a sentence for (`use-git-hold-sentence.ts`).
 const FILTER_HOLD: &str = "a filter only this repository's own config names";
+const SIGNER_HOLD: &str = "a signing program this repository's own config names";
+const IDENTITY_HOLD: &str = "no name or email for commits";
 /// The journal format this build writes; a journal names it in `format`, and one without it is 1.
 const JOURNAL_FORMAT: u32 = 1;
 const NEWER_JOURNAL: &str = "recheck-journal-newer: a run journal written by a newer Atlas is kept \
@@ -85,9 +89,10 @@ pub struct RecheckGitState {
 }
 
 /// Where a recheck may commit, read before any agent turn. Held only for a reason Git gives:
-/// no commit yet, a detached HEAD, an operation in progress, or the remote's known default
-/// branch checked out. With no remote, or no default recorded, the run goes ahead. With `listed`,
-/// also how the rows the page shows stand, so that a later press certifies what was shown.
+/// no commit yet, a detached HEAD, an operation in progress, the remote's known default branch
+/// checked out, or settings that would leave the commit without a name or a signature. With no
+/// remote, or no default recorded, the run goes ahead. With `listed`, also how the rows the page
+/// shows stand, so that a later press certifies what was shown.
 #[tauri::command(async)]
 pub fn git_recheck_state(
     app: tauri::AppHandle,
@@ -150,18 +155,19 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
         read => read.ok().flatten(),
     };
     let remote_default = remote_default_branch(repo_root)?;
-    let hold = git_hold(repo_root, head.is_some(), branch.is_none())?
-        .map(|detail| RecheckHold {
-            reason: "git",
-            detail,
-        })
-        .or_else(|| match (&branch, &remote_default) {
-            (Some(branch), Some(default)) if branch == default => Some(RecheckHold {
-                reason: "branch",
-                detail: branch.clone(),
-            }),
-            _ => None,
-        });
+    let of_git = |detail| RecheckHold {
+        reason: "git",
+        detail,
+    };
+    let stopped = git_hold(repo_root, head.is_some(), branch.is_none())?;
+    let hold = match (stopped, &branch, &remote_default) {
+        (Some(detail), ..) => Some(of_git(detail)),
+        (None, Some(branch), Some(default)) if branch == default => Some(RecheckHold {
+            reason: "branch",
+            detail: branch.clone(),
+        }),
+        _ => settings_hold(repo_root)?.map(|detail| of_git(detail.into())),
+    };
     Ok(CommitPlace {
         head,
         branch,
@@ -179,6 +185,15 @@ fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Result<Option<S
     }
     let operation = operation_in_progress(repo_root)?;
     Ok(operation.map(|operation| format!("{operation} in progress")))
+}
+
+/// Why the settings here allow no commit by Atlas itself. An unsigned one is never made on a branch
+/// the person works on.
+fn settings_hold(repo_root: &Path) -> Result<Option<&'static str>, String> {
+    if would_go_unsigned(repo_root)? {
+        return Ok(Some(SIGNER_HOLD));
+    }
+    Ok((!has_identity(repo_root, &[])?).then_some(IDENTITY_HOLD))
 }
 
 /// Every operation Git can be stopped in, where `repo::operation_in_progress` names the two the
@@ -611,8 +626,8 @@ pub struct RecheckCommit {
     left: Vec<String>,
     /// After a refusal: the folder holding the text Atlas took back out.
     copy: Option<String>,
-    /// After a commit: documents whose committed text is not what Atlas wrote (a hook changed
-    /// them). The commit stays for the person to undo.
+    /// After a commit: documents that are no longer what Atlas wrote, saved over while it
+    /// committed. The commit stays for the person to undo.
     rewritten: Vec<String>,
     /// Documents of a page's press whose code is no longer what the person saw, left as they are.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -625,9 +640,6 @@ pub struct RecheckCommit {
     /// take them back.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     disk_differs: Vec<String>,
-    /// Files a hook put in the commit beside the documents, by their path in the repository.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    also_committed: Vec<String>,
 }
 
 struct Vault {
@@ -776,7 +788,9 @@ impl Vault {
         })
     }
 
-    /// The commit only when `HEAD` is still `expected_head` and Git may commit here now.
+    /// The commit only when `HEAD` is still `expected_head` and Git may commit here now. It is
+    /// Atlas's own, a press on Still true or Undo too: its words and content are all Atlas's, and
+    /// most are made while nobody looks (`hardened_git::as_own_run`).
     fn commit_checked(
         &self,
         expected_head: Option<&str>,
@@ -793,7 +807,8 @@ impl Vault {
         }
         let mut args: Vec<&str> = vec!["commit", "--only", "-m", message, "--"];
         args.extend(repo_paths.iter().map(String::as_str));
-        let out = run_git_with_deadline(&self.repo_root, &args, self.commit_deadline)
+        let own = hardened_git::as_own_run(&args);
+        let out = run_git_with_deadline(&self.repo_root, &own, self.commit_deadline)
             .map_err(|error| CommitStop::Refused(short_detail(&error)))?;
         if out.success {
             Ok(())
@@ -824,42 +839,6 @@ impl Vault {
             return false;
         };
         with_line_endings_of(&committed, &on_disk) == on_disk
-    }
-
-    /// Whether the document stands on disk as committed. `git commit --only` leaves the index with
-    /// the text from before a hook altered it, which no run or undo would touch again, so the index
-    /// follows the commit; it is left alone when the document differs, as it may hold a person's work.
-    fn settle_index(&self, relative: &str, repo_path: &str) -> bool {
-        if !self.is_as_committed(relative, repo_path) {
-            return false;
-        }
-        if !self.clean_at_head(repo_path).unwrap_or(false) {
-            let args = ["reset", "-q", "--", repo_path];
-            if let Err(error) = run_git_with_deadline(&self.repo_root, &args, self.commit_deadline)
-            {
-                log::warn!("a committed document's index entry could not be renewed: {error}");
-            }
-        }
-        true
-    }
-
-    /// The files other than `repo_paths` that differ between `from` and `HEAD`.
-    fn also_committed(&self, from: &str, repo_paths: &[String]) -> Vec<String> {
-        let Some(changed) = listed::changed_files(&self.repo_root, from, "HEAD") else {
-            log::warn!("the files of a recheck's commit could not be read");
-            return Vec::new();
-        };
-        // Git can print composed a name the disk keeps decomposed.
-        let documents: Vec<_> = repo_paths
-            .iter()
-            .map(|path| vault_document::nfc(path))
-            .collect();
-        let mut others: Vec<String> = changed
-            .into_iter()
-            .filter(|file| !documents.contains(&vault_document::nfc(file)))
-            .collect();
-        others.sort_unstable();
-        others
     }
 
     fn write_pending(&self, pending: &PendingRun) -> Result<(), String> {
@@ -1106,9 +1085,8 @@ fn commit_in_turn(
             vault.remove_pending();
             result.outcome = "committed";
             result.commit = vault.head();
-            result.also_committed = vault.also_committed(expected_head, &repo_paths);
             for (document, repo_path) in taken {
-                if !vault.settle_index(&document.path, &repo_path) {
+                if !vault.is_as_committed(&document.path, &repo_path) {
                     result.disk_differs.push(document.path.clone());
                 }
                 let as_written = vault.read(&document.path).as_deref()
@@ -1238,13 +1216,26 @@ fn recover_run(vault: &Vault) -> Result<Option<RecheckRecovered>, String> {
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckUndo {
-    /// `undone`, `nothing`, `gone` or `refused`.
+    /// `undone`, `nothing`, `gone`, `held` or `refused`.
     outcome: &'static str,
     commit: Option<String>,
     undone: Vec<String>,
     /// Documents that changed after the run, left as they are.
     skipped: Vec<String>,
+    /// Git's refusal.
     detail: Option<String>,
+    /// When `held`: why Git cannot commit here now.
+    hold: Option<RecheckHold>,
+}
+
+impl RecheckUndo {
+    fn held(hold: RecheckHold) -> Self {
+        Self {
+            outcome: "held",
+            hold: Some(hold),
+            ..Self::default()
+        }
+    }
 }
 
 /// `text` with the line endings `like` uses on disk, so a put-back document keeps them.
@@ -1277,14 +1268,6 @@ pub fn git_recheck_undo(
     })
 }
 
-fn hold_detail(hold: &RecheckHold) -> String {
-    if hold.reason == "branch" {
-        format!("{} is the remote's default branch", hold.detail)
-    } else {
-        hold.detail.clone()
-    }
-}
-
 fn undo_run(
     vault: &Vault,
     run_commit: &str,
@@ -1294,11 +1277,7 @@ fn undo_run(
 ) -> Result<RecheckUndo, String> {
     let _turn = vault.wait_turn();
     if let Some(hold) = commit_place(&vault.repo_root)?.hold {
-        return Ok(RecheckUndo {
-            outcome: "refused",
-            detail: Some(hold_detail(&hold)),
-            ..RecheckUndo::default()
-        });
+        return Ok(RecheckUndo::held(hold));
     }
     let on_branch = run_git(
         &vault.repo_root,
@@ -1316,11 +1295,7 @@ fn undo_run(
         .map(|path| vault.repo_path(path))
         .collect::<Result<Vec<_>, _>>()?;
     if let Some(hold) = vault.filter_hold(&repo_paths) {
-        return Ok(RecheckUndo {
-            outcome: "refused",
-            detail: Some(hold_detail(&hold)),
-            ..RecheckUndo::default()
-        });
+        return Ok(RecheckUndo::held(hold));
     }
     let mut result = RecheckUndo::default();
     // Per document: the vault path, Git's path, the text on disk before the undo and the text written.
@@ -1364,19 +1339,19 @@ fn undo_run(
         Ok(()) => {
             result.outcome = "undone";
             result.commit = vault.head();
-            for (path, repo_path, ..) in written {
-                vault.settle_index(&path, &repo_path);
-                result.undone.push(path);
-            }
+            result.undone = written.into_iter().map(|(path, ..)| path).collect();
         }
         Err(stop) => {
             restore_undo(vault, &written, &mut result);
             result.outcome = "refused";
-            result.detail = Some(match stop {
-                CommitStop::Held(hold) => hold_detail(&hold),
-                CommitStop::HeadMoved => "HEAD moved".into(),
-                CommitStop::Refused(detail) => detail,
-            });
+            match stop {
+                CommitStop::Held(hold) => {
+                    result.outcome = "held";
+                    result.hold = Some(hold);
+                }
+                CommitStop::HeadMoved => result.detail = Some("HEAD moved".into()),
+                CommitStop::Refused(detail) => result.detail = Some(detail),
+            }
         }
     }
     Ok(result)

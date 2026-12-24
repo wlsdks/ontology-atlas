@@ -110,7 +110,7 @@ export interface RecheckRecord {
   undoOf?: string;
   /** On an undo line: the documents it put back. */
   undone?: string[];
-  /** After `commit-rewritten`: documents a hook changed while Git committed them. */
+  /** After `commit-rewritten`: documents that changed while Atlas committed them. */
   rewritten?: string[];
 }
 

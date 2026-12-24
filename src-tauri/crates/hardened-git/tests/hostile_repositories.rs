@@ -36,6 +36,28 @@ fn assert_filter_refused(cwd: &Path, args: &[&str], files: &[&str]) {
     );
 }
 
+/// `git` would make an author up from the account and the computer, and the repository asks for it.
+#[test]
+fn a_commit_atlas_makes_itself_is_refused_where_nobody_set_a_name_and_an_email() {
+    let base = TempDir::new("own-commit-nobody");
+    let repo = new_repository(&base, "repo");
+    commit_note(&repo);
+    let head = plain_git_lenient(&repo, &["rev-parse", "HEAD"]);
+    for args in [
+        ["config", "--unset", "user.name"],
+        ["config", "--unset", "user.email"],
+        ["config", "user.useConfigOnly", "false"],
+    ] {
+        plain_git_lenient(&repo, &args);
+    }
+    let own = hardened_git::as_own_run(&["commit", "--allow-empty", "-qm", "two"]);
+    let made = hardened(&repo, &own);
+    assert!(!made.success());
+    let said = made.stderr_text();
+    assert!(said.contains("auto-detection is disabled"), "{said}");
+    assert_eq!(plain_git_lenient(&repo, &["rev-parse", "HEAD"]), head);
+}
+
 #[cfg(unix)]
 mod executing_config {
     use super::support::{plain_git, seed_identity};

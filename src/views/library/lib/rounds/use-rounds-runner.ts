@@ -1048,7 +1048,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       runCommit,
       paths: undone,
       message: recheckUndoMessage(chosen.map((concept) => concept.slug)),
-    }), (answer) => answer?.undone).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error) }));
+    }), (answer) => answer?.undone).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error), hold: null }));
     if (!result) return null;
     let unrecorded = false;
     if (result.outcome === "undone" && result.undone.length > 0) {
@@ -1056,7 +1056,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         .then(() => false, () => true);
       await refresh();
     }
-    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, ...(unrecorded ? { unrecorded } : {}) };
+    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, hold: result.hold, ...(unrecorded ? { unrecorded } : {}) };
   }, [entriesRef, ledger, markSelfWrite, refresh, rootPath, unmarkSelfWrite]);
 
   const runNow = useCallback((id: string) => {

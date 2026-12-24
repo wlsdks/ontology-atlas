@@ -107,6 +107,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const t = useTranslations('automations.recheck');
   const close = useTranslations('automations');
   const tFailure = useTranslations('acpChat.trouble');
+  const gitHold = useGitHoldSentence();
   const locale = useLocale();
   const vault = useLocalVaultState('manifest');
   const titleId = useId();
@@ -145,6 +146,10 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     if (!result || result.outcome === 'nothing') return null;
     const skipped = result.skipped.map((path) => t('undo.skipped', { document: path })).join(' ');
     if (result.outcome === 'gone') return { text: t('undo.gone'), warning: true };
+    if (result.outcome === 'held') {
+      const text = result.hold?.reason === 'branch' ? t('undo.heldBranch', { branch: result.hold.detail }) : t('undo.heldGit', { reason: gitHold(result.hold?.detail) });
+      return { text: [text, skipped].filter(Boolean).join(' '), warning: true };
+    }
     if (result.outcome === 'refused') return { text: [t('undo.failed'), skipped].filter(Boolean).join(' '), warning: true, raw: result.detail };
     const unrecorded = result.unrecorded ? t('undo.unrecorded') : '';
     return { text: [t('undo.done', { count: result.undone.length }), skipped, unrecorded].filter(Boolean).join(' '), warning: result.skipped.length > 0 || unrecorded !== '' };

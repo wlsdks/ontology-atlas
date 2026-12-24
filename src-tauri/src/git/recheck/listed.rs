@@ -404,7 +404,7 @@ impl ChangedSince {
     }
 }
 
-pub(super) fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
+fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
     let args = [
         "diff-tree",
         "-r",
