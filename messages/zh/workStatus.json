@@ -444,5 +444,18 @@
     "inResources": "在资源中查看",
     "nothing": "没有未提交的文件，也没有仍在运行的 Node.js、Python 或 Java 服务器。",
     "noFiles": "没有未提交的文件。"
+  },
+  "taskAccount": {
+    "label": "智能体",
+    "pick": "选择智能体和账户",
+    "once": "仅用于此任务",
+    "keep": "此项目的新任务都使用它",
+    "signedOut": "未登录。开始后，{agent} 会先要求你登录。",
+    "keyUsed": "使用的是 {source} 中的密钥，而不是此账户。",
+    "switched": "此账户的登录已更改。之前：{before} · 现在：{now}",
+    "accept": "使用当前账户",
+    "pickOne": "此项目使用的账户不在列表中。请选择账户。",
+    "gone": "找不到此任务使用的账户，因此无法继续：{name}。文件夹和分支仍在。",
+    "manage": "管理账户"
   }
 }
