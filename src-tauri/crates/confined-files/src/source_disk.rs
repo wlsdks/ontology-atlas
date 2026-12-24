@@ -9,19 +9,29 @@
 //! - a file larger than the caller's limit is refused, never cut, so a half-read file cannot
 //!   look like a complete one.
 
-use std::io::Read;
+use std::borrow::Cow;
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use crate::change_times::moves_change_time;
 use crate::literal_path::literal_path;
 use crate::os_error::OsErrorCode;
+use crate::plain_file::{FileFacts, facts_at, facts_of};
+#[cfg(all(unix, not(target_vendor = "apple")))]
+use crate::plain_file::{open_read, path_of};
 use crate::private_names::{is_credential_name, is_hidden_name};
 use crate::real_paths::{is_within, real_path, segments_below};
-use crate::resolved_places::{NearestPlace, Resolution, ResolvedPlaces};
+use crate::resolved_places::{
+    FolderNames, Listed, ListedNames, NearestPlace, Resolution, ResolvedPlaces,
+};
 use crate::scan_root::SourceRoot;
 use crate::source_access::{
     DirectoryEntry, DirectoryListing, EntryKind, Refusal, SourceFiles, SourceReadError, absolute,
     address, address_seeing_hidden, is_never_shown,
 };
+use crate::stable_read::FileStamp;
 
 /// A file larger than this is never re-read as evidence: it stays moved.
 pub const MAX_EVIDENCE_TEXT_BYTES: usize = 1024 * 1024;
@@ -64,6 +74,8 @@ pub struct DiskSource {
     real_root: RealRoot,
     max_file_bytes: usize,
     places: ResolvedPlaces,
+    /// The volume whose stamps prove an unwritten file, when the root is on one.
+    stamped_device: Option<u64>,
 }
 
 /// Whether the root folder is there, is not, or could not be told: a root that is not there
@@ -98,6 +110,10 @@ impl DiskSource {
     /// `max_file_bytes` is the most one read returns; a larger file is refused. The caller
     /// states it because only the caller knows what a file it must understand may weigh.
     pub fn new(root: &SourceRoot, max_file_bytes: usize) -> Self {
+        let stamped_device = facts_at(root.as_path())
+            .ok()
+            .filter(|_| moves_change_time(root.as_path()))
+            .map(|facts| facts.identity.0);
         Self {
             root: root.as_path().to_path_buf(),
             real_root: match real_path(root.as_path()) {
@@ -107,6 +123,7 @@ impl DiskSource {
             },
             max_file_bytes,
             places: ResolvedPlaces::default(),
+            stamped_device,
         }
     }
 
@@ -133,6 +150,17 @@ impl DiskSource {
         follow: bool,
         sees_hidden: bool,
     ) -> Result<Option<PathBuf>, Refusal> {
+        Ok(self
+            .confine_place(checked, follow, sees_hidden)?
+            .map(|place| place.real))
+    }
+
+    fn confine_place(
+        &self,
+        checked: &Path,
+        follow: bool,
+        sees_hidden: bool,
+    ) -> Result<Option<NearestPlace>, Refusal> {
         // A folder that is not there holds nothing, and nothing outside it is reachable through it:
         // the answer is "nothing is there", never a refusal that a caller reads as "not looked at".
         let real_root = match &self.real_root {
@@ -146,9 +174,8 @@ impl DiskSource {
             checked.parent().unwrap_or(checked)
         };
         let nearest = self.nearest_place(judged)?;
-        let real = nearest.real;
-        let below = if is_within(real_root, &real) {
-            segments_below(real_root, &real)
+        let below = if is_within(real_root, &nearest.real) {
+            segments_below(real_root, &nearest.real)
         } else {
             None
         }
@@ -168,7 +195,7 @@ impl DiskSource {
         if hidden_file || below.iter().any(refused) {
             return Err(Refusal::PrivateOrHiddenPath);
         }
-        Ok((nearest.is_the_path && follow).then_some(real))
+        Ok((nearest.is_the_path && follow).then_some(nearest))
     }
 
     /// `judged` with its links resolved, or the nearest folder above it that is there.
@@ -176,10 +203,14 @@ impl DiskSource {
         if let Some(kept) = self.places.recall(judged) {
             return kept;
         }
+        if let Some(listed) = self.place_in_listed_folder(judged) {
+            return Ok(listed);
+        }
         let resolution = match real_path(judged) {
             Ok(real) => Ok(NearestPlace {
                 real,
                 is_the_path: true,
+                is_listed_file: false,
             }),
             Err(error) if !says_nothing_is_there(&error) => Err(Refusal::Unreadable),
             Err(_) => match judged.parent() {
@@ -187,6 +218,7 @@ impl DiskSource {
                     self.nearest_place(parent).map(|above| NearestPlace {
                         real: above.real,
                         is_the_path: false,
+                        is_listed_file: false,
                     })
                 }
                 _ => Err(Refusal::OutsideApprovedRoot),
@@ -194,6 +226,72 @@ impl DiskSource {
         };
         self.places.remember(judged, &resolution);
         resolution
+    }
+
+    /// Where `judged` is, as the listing of its folder says it, or `None` when only the disk can
+    /// say. Windows reads some names as devices or trims them, so there the disk is always asked.
+    fn place_in_listed_folder(&self, judged: &Path) -> Option<NearestPlace> {
+        let (folder, name) = (judged.parent()?, judged.file_name()?);
+        let RealRoot::Folder(real_root) = &self.real_root else {
+            return None;
+        };
+        if cfg!(windows) || !folder.starts_with(&self.root) {
+            return None;
+        }
+        let known = match self.places.names_in(folder) {
+            FolderNames::TooFewAsks => return None,
+            FolderNames::Known(names) => Some(names),
+            FolderNames::WorthListing => None,
+        };
+        let above = self.nearest_place(folder).ok()?;
+        if !above.is_the_path || !is_within(real_root, &above.real) {
+            return None;
+        }
+        let names = if let Some(names) = known {
+            names
+        } else {
+            let mut names = ListedNames::default();
+            for entry in std::fs::read_dir(&above.real).ok()? {
+                let entry = entry.ok()?;
+                names.add(entry.file_name(), entry.file_type().ok()?.is_file());
+            }
+            self.keep_names(folder, &above.real, names)?
+        };
+        match names.find(name) {
+            Listed::RegularFile => Some(NearestPlace {
+                real: above.real.join(name),
+                is_the_path: true,
+                is_listed_file: true,
+            }),
+            Listed::NotThere => Some(NearestPlace {
+                real: above.real,
+                is_the_path: false,
+                is_listed_file: false,
+            }),
+            Listed::Unsure => None,
+        }
+    }
+
+    /// Keeps what a listing of `folder`, really at `real`, showed. A folder that may be listed and
+    /// not entered is left to the disk, which refuses each name in it.
+    fn keep_names(
+        &self,
+        folder: &Path,
+        real: &Path,
+        names: ListedNames,
+    ) -> Option<Arc<ListedNames>> {
+        std::fs::metadata(real.join(".")).ok()?;
+        let names = Arc::new(names);
+        self.places.keep_names(folder, Arc::clone(&names));
+        Some(names)
+    }
+
+    /// The stamp of the file `facts` are of, when an equal one proves the same bytes and this
+    /// source reads a file of that size.
+    fn stamp_of(&self, facts: FileFacts) -> Option<FileStamp> {
+        let fits = usize::try_from(facts.size).is_ok_and(|size| size <= self.max_file_bytes);
+        let is_vouched_for = self.stamped_device == Some(facts.identity.0);
+        (facts.regular && fits && is_vouched_for).then(|| FileStamp::of(facts))
     }
 
     /// A regular file, not a link, in a folder that really is inside the root.
@@ -214,7 +312,7 @@ impl DiskSource {
         if real == *real_root {
             return None;
         }
-        let file = std::fs::File::open(&real).ok()?;
+        let file = open_in_place(&real).ok()?;
         let metadata = file.metadata().ok()?;
         let size = usize::try_from(metadata.len()).ok()?;
         if !metadata.is_file() || size > MAX_EVIDENCE_TEXT_BYTES || size > budget.left {
@@ -236,6 +334,43 @@ impl DiskSource {
     }
 }
 
+/// Opens the file at `real`, a path with every link resolved, for reading. A link anywhere on the
+/// way was planted since, and is refused: macOS refuses it during the open, and elsewhere on Unix
+/// the open handle says where it is.
+#[cfg(target_vendor = "apple")]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags};
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    Ok(File::from(rustix::fs::open(real, flags, Mode::empty())?))
+}
+
+#[cfg(all(unix, not(target_vendor = "apple")))]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    let file = open_read(real)?;
+    if path_of(&file)? == real {
+        Ok(file)
+    } else {
+        Err(io::ErrorKind::NotFound.into())
+    }
+}
+
+/// On Windows no place comes from a listing: it was resolved just before.
+#[cfg(windows)]
+fn open_in_place(real: &Path) -> io::Result<File> {
+    File::open(real)
+}
+
+/// What is at `real`, a path with every link resolved: a link there was planted since, and is
+/// nothing this source shows.
+fn entry_in_place(real: &Path) -> Option<std::fs::Metadata> {
+    if cfg!(windows) {
+        return std::fs::metadata(real).ok();
+    }
+    std::fs::symlink_metadata(real)
+        .ok()
+        .filter(|found| !found.is_symlink())
+}
+
 impl SourceFiles for DiskSource {
     fn root(&self) -> &Path {
         &self.root
@@ -249,9 +384,7 @@ impl SourceFiles for DiskSource {
         else {
             return Ok(None);
         };
-        Ok(std::fs::metadata(real)
-            .ok()
-            .map(|found| kind_of(found.file_type())))
+        Ok(entry_in_place(&real).map(|found| kind_of(found.file_type())))
     }
 
     fn link_kind(&self, path: &Path) -> Result<Option<EntryKind>, SourceReadError> {
@@ -267,26 +400,36 @@ impl SourceFiles for DiskSource {
         let checked = address_seeing_hidden(&self.root, &[], path)
             .map(|name| absolute(&self.root, &name))
             .map_err(SourceReadError::Refused)?;
-        let Some(real) = self
-            .confine_showing(&checked, true, true)
+        let Some(place) = self
+            .confine_place(&checked, true, true)
             .map_err(SourceReadError::Refused)?
         else {
             return Ok(false);
         };
-        Ok(std::fs::metadata(real).is_ok_and(|found| found.is_file()))
+        Ok(
+            place.is_listed_file
+                || entry_in_place(&place.real).is_some_and(|found| found.is_file()),
+        )
     }
 
-    fn read_text(&self, path: &Path) -> Result<std::borrow::Cow<'_, str>, SourceReadError> {
+    fn read_text(&self, path: &Path) -> Result<Cow<'_, str>, SourceReadError> {
+        self.read_stamped_text(path).map(|(text, _)| text)
+    }
+
+    fn read_stamped_text(
+        &self,
+        path: &Path,
+    ) -> Result<(Cow<'_, str>, Option<FileStamp>), SourceReadError> {
         let checked = self.address(path).map_err(SourceReadError::Refused)?;
         let real = self
             .confine(&checked, true)
             .map_err(SourceReadError::Refused)?
             .ok_or(SourceReadError::Absent)?;
-        let file = std::fs::File::open(&real).map_err(|_| SourceReadError::Absent)?;
-        let is_file = file.metadata().is_ok_and(|found| found.is_file());
-        if !is_file {
-            return Err(SourceReadError::Refused(Refusal::FileBytesUnavailable));
-        }
+        let file = open_in_place(&real).map_err(|_| SourceReadError::Absent)?;
+        let facts = facts_of(&file)
+            .ok()
+            .filter(|facts| facts.regular)
+            .ok_or(SourceReadError::Refused(Refusal::FileBytesUnavailable))?;
         let mut bytes = Vec::new();
         let limit = u64::try_from(self.max_file_bytes).unwrap_or(u64::MAX);
         file.take(limit.saturating_add(1))
@@ -295,9 +438,16 @@ impl SourceFiles for DiskSource {
         if bytes.len() > self.max_file_bytes {
             return Err(SourceReadError::Refused(Refusal::FileOverSizeLimit));
         }
-        Ok(std::borrow::Cow::Owned(
-            String::from_utf8_lossy(&bytes).into_owned(),
-        ))
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        Ok((Cow::Owned(text), self.stamp_of(facts)))
+    }
+
+    fn stamp(&self, path: &Path) -> Option<FileStamp> {
+        self.stamped_device?;
+        let checked = self.address(path).ok()?;
+        let real = self.confine(&checked, true).ok()??;
+        entry_in_place(&real)?;
+        self.stamp_of(facts_at(&real).ok()?)
     }
 
     fn list_directory(&self, path: &Path) -> Result<DirectoryListing, SourceReadError> {
@@ -313,9 +463,18 @@ impl SourceFiles for DiskSource {
                 SourceReadError::Absent
             }
         })?;
+        let mut names = Some(ListedNames::default());
         let mut entries: Vec<DirectoryEntry> = Vec::new();
         let mut credential_named_files: Vec<String> = Vec::new();
-        for entry in listing.filter_map(Result::ok) {
+        for entry in listing {
+            let Ok(entry) = entry else {
+                names = None;
+                continue;
+            };
+            match (&mut names, entry.file_type()) {
+                (Some(names), Ok(kind)) => names.add(entry.file_name(), kind.is_file()),
+                _ => names = None,
+            }
             let name = entry.file_name().to_string_lossy().into_owned();
             if is_hidden_name(&name) {
                 continue;
@@ -330,6 +489,9 @@ impl SourceFiles for DiskSource {
                 continue;
             }
             entries.push(DirectoryEntry { name, kind });
+        }
+        if let Some(names) = names {
+            self.keep_names(&checked, &real, names);
         }
         entries.sort_by(|left, right| left.name.as_bytes().cmp(right.name.as_bytes()));
         credential_named_files.sort_unstable();
@@ -769,6 +931,103 @@ mod tests {
             refusal(exists("src/sees-env.txt")),
             Refusal::PrivateOrHiddenPath
         );
+    }
+
+    /// A folder asked about often is answered from its listing; every answer must be the one the
+    /// disk gives a source that has listed nothing.
+    #[test]
+    fn a_listed_folder_answers_as_the_disk_does() {
+        let tree = tree();
+        let src = tree.root.join("src");
+        std::fs::write(src.join("Cart.ts"), "cart").expect("file");
+        std::fs::create_dir(src.join("folder")).expect("folder");
+        symlink(src.join("Cart.ts"), src.join("inside.ts")).expect("link");
+        symlink(tree.outside.join("sentinel.ts"), src.join("leak.ts")).expect("link");
+        symlink(src.join("gone.ts"), src.join("dangling.ts")).expect("link");
+        let names = [
+            "a.ts",
+            "Cart.ts",
+            "cart.ts",
+            "missing.ts",
+            "folder",
+            "inside.ts",
+            "leak.ts",
+            "dangling.ts",
+            "a.ts/below.ts",
+            "missing/b.ts",
+            ".env",
+            "folder/none.ts",
+        ];
+        let too_long = "a".repeat(300);
+        tree.source.list_directory(&src).expect("listing");
+        for name in names.into_iter().chain([too_long.as_str()]) {
+            let path = src.join(name);
+            let fresh = source_of(&tree.root, LIMIT);
+            assert_eq!(tree.source.kind(&path), fresh.kind(&path), "{name}");
+            assert_eq!(
+                tree.source.regular_file_exists(&path),
+                fresh.regular_file_exists(&path),
+                "{name}"
+            );
+            assert_eq!(
+                tree.source.read_text(&path),
+                fresh.read_text(&path),
+                "{name}"
+            );
+            assert_eq!(tree.source.stamp(&path), fresh.stamp(&path), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_file_or_its_folder_swapped_for_a_link_after_the_listing_is_not_read() {
+        let tree = tree();
+        let src = tree.root.join("src");
+        let deeper = src.join("deeper");
+        std::fs::create_dir(&deeper).expect("folder");
+        for file in [src.join("b.ts"), deeper.join("sentinel.ts")] {
+            std::fs::write(file, "mine").expect("file");
+        }
+        for folder in [&src, &deeper] {
+            tree.source.list_directory(folder).expect("listing");
+        }
+        std::fs::remove_file(src.join("b.ts")).expect("remove");
+        symlink(tree.outside.join("sentinel.ts"), src.join("b.ts")).expect("link");
+        std::fs::remove_dir_all(&deeper).expect("remove");
+        symlink(&tree.outside, &deeper).expect("link");
+        for path in [src.join("b.ts"), deeper.join("sentinel.ts")] {
+            assert_eq!(tree.source.read_text(&path), Err(SourceReadError::Absent));
+            let mut budget = ReadBudget::evidence();
+            assert_eq!(tree.source.read_evidence_text(&path, &mut budget), None);
+        }
+        let swapped = src.join("b.ts");
+        assert_eq!(tree.source.kind(&swapped), Ok(None));
+        assert_eq!(tree.source.stamp(&swapped), None);
+    }
+
+    #[test]
+    fn a_stamp_is_given_only_for_a_file_this_source_reads() {
+        let tree = tree();
+        let file = tree.root.join("src/a.ts");
+        let (_, read) = tree.source.read_stamped_text(&file).expect("text");
+        assert!(read.is_some());
+        assert_eq!(tree.source.stamp(&file), read);
+        let smaller = source_of(&tree.root, 3);
+        assert_eq!(smaller.stamp(&file), None, "over the size limit");
+    }
+
+    #[test]
+    fn a_file_with_a_second_name_is_read_by_either() {
+        let tree = tree();
+        let src = tree.root.join("src");
+        std::fs::hard_link(src.join("a.ts"), src.join("twin.ts")).expect("second name");
+        tree.source.list_directory(&src).expect("listing");
+        for name in ["a.ts", "twin.ts"] {
+            assert_eq!(
+                tree.source.read_text(&src.join(name)).as_deref(),
+                Ok("import './b';"),
+                "{name}"
+            );
+        }
     }
 
     #[test]

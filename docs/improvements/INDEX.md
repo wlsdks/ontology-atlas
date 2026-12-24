@@ -12,6 +12,7 @@ What these files are and how to write one: [README.md](README.md).
 
 ## Checks and tests
 
+- [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): expected, by arithmetic over 21 past runs: a change takes 17 machine minutes instead of 26 (median), a small one 3 to 4 instead of 7 to 9; not measured in CI yet (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
@@ -151,7 +152,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Each agent works at an effort level we measured for its model](agents-and-mcp/an-agent-thinks-as-long-as-its-task-needs.md): 18 % less for a build and about 27 % less for a review on planted faults, with the same faults found (2026-12-22)
 - [A coding agent's conversation is shortened at a fixed size](agents-and-mcp/an-agents-memory-has-an-upper-limit.md): expected: 38 % of the tokens read, with the first limit; not measured after (2026-10-10)
 - [An answer to an agent has a limit and says what it left out](agents-and-mcp/an-answer-has-a-size-limit.md): 12,000 concepts: one health answer went from 29.9 MB to 107 KB (2026-09-28)
-- [After an edit the agent server parses only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 1.02 on this repository (2026-12-24)
+- [After an edit the agent server opens only the edited file](agents-and-mcp/an-edit-parses-only-the-edited-file.md): a check after a one-line edit: from 3.75 s of processor time to 0.75 on this repository (2026-12-24)
 - [The state of a code base is read from Git's own list](agents-and-mcp/git-already-knows-the-state-of-the-code.md): connecting a repository: from 940 to 490 ms on ours, and no limit on its size (2026-11-28)
 - [The first answer asks Git in two steps, not in 75](agents-and-mcp/git-is-asked-twice-and-not-75-times.md): from 1,102.8 ms to 130.0 ms (2026-08-28)
 - [More text in a builder's brief did not lower its faults](agents-and-mcp/more-text-in-a-brief-did-not-help.md): Four additions tried on 20 builds; none lowered serious faults, two cost more (2026-12-22, no longer in use)

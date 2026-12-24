@@ -69,8 +69,8 @@ jobs:
           node-version: 24
 
       # The validator is the app's Rust code in the `site-data` program. The key is the digest of
-      # everything that reaches it, so an exact hit is the program these sources build. The `Layout
-      # program` job (`checks.yml`) saves both entries, main's and this pull request's own; the paths
+      # everything that reaches it, so an exact hit is the program these sources build. The plan
+      # job of `checks.yml` saves both entries, main's and this pull request's own; the paths
       # and keys are the ones it saves, since GitHub finds an entry only by both.
       - name: Name what the program is built from
         id: inputs

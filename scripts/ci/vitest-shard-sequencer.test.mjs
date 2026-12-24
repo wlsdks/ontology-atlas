@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { measureLines, mergeDurations } from './refresh-vitest-durations.mjs';
-import { assignShards, DURATIONS, specKey } from './vitest-shard-sequencer.mjs';
+import { assignShards, specKey } from './vitest-shard-sequencer.mjs';
+import { DURATIONS } from './vitest-weights.mjs';
 
 const entries = (weights) => Object.entries(weights).map(([key, seconds]) => ({ key, seconds }));
 

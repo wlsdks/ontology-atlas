@@ -2,7 +2,9 @@
 /**
  * Builds one fail-closed CI impact plan from a Git diff. Pull requests and pushes to `main` pay for
  * affected evidence, and a push whose tree already passed every Checks job reuses that verdict;
- * manual runs, shared test configuration and changes to this planner run the exhaustive lanes.
+ * a manual run, a dependency and a path nobody placed run every lane. A change to this planner runs
+ * every gate and MCP check, one to the test configuration every test. `machinesFor` says how many
+ * machines the plan takes.
  * The browser lane runs the mapped specs plus the merge smoke set (`merge-smoke-specs.mjs`), and the
  * full suite only when this planner, the browser executor or a root dependency changed.
  * `checks:changed` stays the path -> check authority; the import graph says which test projects a
@@ -12,8 +14,9 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { comparableBranch, usablePushBefore } from './plan-base.mjs';
-import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { comparableBranch, lastGreenCommit, usablePushBefore } from './plan-base.mjs';
+import { readDurations } from './vitest-weights.mjs';
+import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
@@ -23,21 +26,25 @@ import {
   CI_PLANNER_SURFACE_PATTERNS,
   BROWSER_EXECUTION_SURFACE_PATTERNS,
   normalizeChangedPath,
+  shellPath,
   suggestFocusedChecks,
+  testConfigFiles,
 } from '../lib/ci/focused-check-suggestions.mjs';
 
-/** Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. */
+/**
+ * Rule 135 of `scripts/lib/check-rules/mcp.mjs`: the release MCP program within its size ceiling. Its
+ * fat-LTO build is a machine's work for a fault seldom made, so only an exhaustive run asks it, and a
+ * release needs one on its commit (`check-release-full-checks.mjs`).
+ */
 export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-server --manifest-path src-tauri/Cargo.toml && pnpm mcp:program-size:check';
 
-/**
- * Whether one of a lane's commands compiles Rust itself (the program-size check, the differential
- * build), beyond the MCP program its job places first. A job restores that program from a cache keyed
- * by its inputs, and keeps the cargo cache only when such a command will compile after it.
- */
-export function compilesRust(commands) {
-  return commands.some((command) =>
-    command.split('&&').some((part) => /^\s*(?:cargo |pnpm mcp:differential:build\b)/.test(part)),
-  );
+/** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
+const CARGO_METADATA_GATES = ['pnpm licenses:check', 'pnpm notice:check'];
+
+/** Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust cache first. */
+export function usesCargo(commands) {
+  return commands.some((command) => CARGO_METADATA_GATES.includes(command) ||
+    command.split('&&').some((part) => /^\s*(?:cargo |pnpm mcp:differential:build\b)/.test(part)));
 }
 
 export const FULL_LANE_COMMANDS = Object.freeze({
@@ -110,9 +117,6 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
     'pnpm test:catalogue',
     'pnpm docs:move -- --check',
-    // The release MCP program stays within its size ceiling. The gates lane plans it and the
-    // `MCP program size` job runs it, beside the lane (`programSizePlanned`).
-    PROGRAM_SIZE_COMMAND,
   ]),
   unit: Object.freeze(['pnpm knip', 'pnpm test:run']),
   mcp: Object.freeze([
@@ -179,7 +183,7 @@ const ROOT_ALL_LANE_INPUTS = [
 ];
 
 const ROOT_UNIT_FULL_INPUTS = [
-  /^vitest\.config\.ts$/,
+  /^vite(?:st)?\.config\.ts$/,
   /^scripts\/ci\/vitest-isolation\.mjs$/,
   /^vitest\.setup\.ts$/,
   /^tsconfig(?:\.[^/]+)?\.json$/,
@@ -292,11 +296,12 @@ function isBrowserInput(path) {
  * Commands that need a Tauri toolchain, which no Linux lane has (no GTK/WebKitGTK headers).
  * `windows-beta-check.yml` lints Rust on Windows and macOS, so leaving them out here is routing,
  * not a skipped gate. A changed crate's `pnpm rust:test` row (`isRustCrateTestCommand`) is routed the
- * same way: that workflow tests every changed crate and its dependents on the OS it ships on.
+ * same way: `rust-impact.mjs` says which crates that workflow tests before a merge, and where.
  */
 export const NATIVE_TOOLCHAIN_COMMANDS = Object.freeze([RUST_LINT_COMMAND, WINDOWS_RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, CATALOGUE_CHECK_COMMAND]);
 
 export function commandLane(command) {
+  if (command === PROGRAM_SIZE_COMMAND) return 'exhaustive';
   if (NATIVE_TOOLCHAIN_COMMANDS.includes(command) || isRustCrateTestCommand(command)) return 'native';
   if (command.startsWith(PLAYWRIGHT_PREFIX)) return 'e2e';
   if (
@@ -409,9 +414,9 @@ export function withoutSubsetsOfWholeFiles(commands, scripts) {
   });
 }
 
-function mcpPlan({ suggestions, full }) {
+function mcpPlan({ suggestions, full, exhaustive }) {
   if (full) {
-    return { mode: 'full', commands: [...FULL_LANE_COMMANDS.mcp] };
+    return { mode: 'full', commands: [...FULL_LANE_COMMANDS.mcp, ...(exhaustive ? [PROGRAM_SIZE_COMMAND] : [])] };
   }
   let commands = unique(
     suggestions.commands
@@ -472,7 +477,7 @@ function e2ePlan({ paths, suggestions, full, broadPaths = [] }) {
 
 function gatesPlan({ suggestions, full }) {
   if (full) {
-    return { run: true, commands: [...FULL_LANE_COMMANDS.gates], needsMcp: true };
+    return { run: true, commands: [...FULL_LANE_COMMANDS.gates] };
   }
   const commands = unique(
     suggestions.commands
@@ -483,8 +488,8 @@ function gatesPlan({ suggestions, full }) {
   // every comparable PR keeps this required lane alive even with no mapping.
   // `vault:audit` is standing too: a vault `path:` breaks when any file it names is moved or
   // deleted, and the rename-aware diff above names only a moved file's new path. It asks the
-  // compiled MCP program's `validate_vault` for that drift, so every gates lane needs the program.
-  return { run: true, commands: unique([...commands, 'pnpm vault:audit']), needsMcp: true };
+  // compiled MCP program's `validate_vault` for that drift.
+  return { run: true, commands: unique([...commands, 'pnpm vault:audit']) };
 }
 
 /** The suggestions for the files the changed scripts name, plus the package-script guards. */
@@ -499,6 +504,8 @@ function packageScriptSuggestions(existing, deleted, scriptFiles) {
     commands: [
       ...suggestions.commands,
       ...PACKAGE_SCRIPT_CHECKS.map((command) => ({ command, reason, paths: ['package.json'] })),
+      ...readTestReach().testsReaching(['package.json']).unit
+        .map((test) => ({ command: `pnpm exec vitest run ${test}`, reason, paths: ['package.json'] })),
     ],
   };
 }
@@ -519,7 +526,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
   const scriptsOnly = packageScripts && existing.includes('package.json') ? packageScripts : null;
   const rootAllChanged = paths.some((path) =>
     matchesAny(path, ROOT_ALL_LANE_INPUTS) && !(scriptsOnly && path === 'package.json'));
-  const full = forceFull || plannerChanged || rootAllChanged || unknownPaths.length > 0;
+  const full = forceFull || rootAllChanged || unknownPaths.length > 0;
   const scriptFiles = scriptsOnly ? packageScriptFiles(scriptsOnly.changed).filter((path) => existsSync(path)) : [];
   const suggestions = scriptsOnly
     ? packageScriptSuggestions(existing, deleted, scriptFiles)
@@ -532,7 +539,8 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
   });
   const mcp = mcpPlan({
     suggestions,
-    full: full || paths.some((path) => matchesAny(path, MCP_FULL_INPUTS)),
+    full: full || plannerChanged || paths.some((path) => matchesAny(path, MCP_FULL_INPUTS)),
+    exhaustive: forceFull,
   });
   // The browser suite runs in full before merge only when the planner or the executor that splits
   // it changed: otherwise the change's own specs and the merge smoke set, and the nightly run the rest.
@@ -549,7 +557,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
       ...(scriptFiles.some(isBrowserBuildFile) ? ['package.json'] : []),
     ];
   const e2e = e2ePlan({ paths, suggestions, full: e2eFull, broadPaths });
-  const gates = gatesPlan({ suggestions, full });
+  const gates = gatesPlan({ suggestions, full: full || plannerChanged });
   const perf = perfPlan({ paths, existingPaths: existing, deletedPaths: deleted, full });
 
   return {
@@ -560,7 +568,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
     reason: forceFull
       ? fullReason ?? 'no safe comparison or exhaustive event — all lanes'
       : plannerChanged
-        ? 'CI impact authority changed — exhaustive self-verification'
+        ? 'CI impact authority changed — every gate and MCP check, and the tests that reach it'
         : rootAllChanged
           ? 'root dependency or package contract changed — exhaustive lanes'
           : unknownPaths.length > 0
@@ -646,6 +654,25 @@ function scriptsOnlyChangeSince(base) {
   }
 }
 
+/** The files `scripts/data/vitest-dom-files.json` moved into or out of jsdom: each runs as a changed test. */
+function movedDomTests(base) {
+  const list = 'scripts/data/vitest-dom-files.json';
+  const read = (text) => new Set(JSON.parse(text).files);
+  let was;
+  // The base may be older than the list.
+  try { was = read(git(['show', `${base}:${list}`])); } catch { return []; }
+  const is = read(readFileSync(list, 'utf8'));
+  return [...was.symmetricDifference(is)].filter((path) => existsSync(path));
+}
+
+/** The plan with `tests` added to its sweep: no change of theirs, so the graph of the changed files misses them. */
+export function withMovedTests(plan, tests) {
+  const { unit } = plan.lanes;
+  if (tests.length === 0 || unit.mode === 'full') return plan;
+  const command = `pnpm exec vitest related --run --passWithNoTests --exclude='tests/contract/**' ${tests.map(shellPath).join(' ')}`;
+  return { ...plan, lanes: { ...plan.lanes, unit: { ...unit, extraCommands: [...unit.extraCommands, command] } } };
+}
+
 function changedFiles(base, filter) {
   if (!base) return [];
   // -z keeps a non-ASCII path verbatim; without it Git quotes and escapes it.
@@ -682,7 +709,7 @@ export function validatePlan(plan) {
       ['commit', 'tree'].every((key) => /^[a-f0-9]{40}$/.test(reused[key] ?? '')))) {
     reject('reused tree provenance');
   }
-  if (!gates || (gates.run !== true && !(reused && gates.run === false)) || typeof gates.needsMcp !== 'boolean') {
+  if (!gates || (gates.run !== true && !(reused && gates.run === false))) {
     reject('gates verdict');
   }
   requireStringArray(gates.commands, 'gates.commands');
@@ -766,86 +793,55 @@ export function decodePlan(encoded) {
   return validatePlan(plan);
 }
 
-/**
- * Whether the release program's size check runs: the gates lane plans it, and its fat-LTO build runs
- * in a job of its own so the other gates finish without waiting for it.
- */
-export function programSizePlanned(plan) {
-  if (plan.reusedFrom) return false;
-  const { gates } = plan.lanes;
-  return (plan.full ? FULL_LANE_COMMANDS.gates : gates.run ? gates.commands : []).includes(PROGRAM_SIZE_COMMAND);
-}
+/** What a machine runs of the tests in one second, in the seconds the weights measure (2.6 to 2.8 on 24 Dec 2026). */
+const TESTS_AT_ONCE = 2.7;
+/** One machine for each four minutes of tests begun: the wait a further one saves outweighs its minute of preparing. */
+const MACHINE_SECONDS = 240;
 
-/** The gates lane's own commands: every planned gate but the size check its own job runs. */
-export function gatesLaneCommands(commands) {
-  return commands.filter((command) => command !== PROGRAM_SIZE_COMMAND);
-}
-
-/** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
-export const CARGO_METADATA_GATES = Object.freeze(['pnpm licenses:check', 'pnpm notice:check']);
-
-/**
- * Whether the gates lane starts cargo, so its job installs the pinned toolchain first: two gates
- * started side by side would each install it and one would fail renaming the other's download.
- */
-export function gatesUseCargo(commands) {
-  const own = gatesLaneCommands(commands);
-  return compilesRust(own) || own.some((command) => CARGO_METADATA_GATES.includes(command));
-}
-
-/** The script whose findings come from the same `site-data` program (`site-data validate`). */
-export const VAULT_VALIDATOR_CLIENT = 'scripts/vault/validate-vault.mjs';
-
-/**
- * Node running its test runner (after any flags, or through the focused wrapper) or the vault
- * validator. A Node test file can start the `site-data` program through a script it spawns or a
- * path it joins, which no import shows: a skill test asks the faked app for a folder's figures that
- * way. So a gate that runs one gets the program, as `checks:changed` builds it before one.
- */
-const NODE_RUN_STARTING_SITE_DATA = new RegExp(
-  String.raw`\bnode\s+(?:--[\w.=-]+\s+)*(?:--test(?=\s|$)|scripts/ci/run-focused-node-test\.mjs\b|` +
-  `${VAULT_VALIDATOR_CLIENT.replaceAll('.', '\\.')}\\b)`,
-);
-
-/**
- * Whether a gate may start the `site-data` program: the command, or a package script it reaches
- * through `pnpm <script>`, runs a Node test file or the vault validator. O(script text reached).
- */
-export function gateRunsSiteData(command, scripts) {
-  const seen = new Set();
-  const runs = (text) =>
-    NODE_RUN_STARTING_SITE_DATA.test(text) ||
-    [...text.matchAll(/\bpnpm (?:run )?([\w:.-]+)/g)].some(([, name]) =>
-      typeof scripts[name] === 'string' && !seen.has(name) && seen.add(name) && runs(scripts[name]));
-  return runs(command);
+/** The seconds one machine would spend on the plan's unit and contract tests, from the measured weights. */
+function testSeconds(plan) {
+  const { unit } = plan.lanes;
+  if (unit.mode === 'skip') return 0;
+  const weights = Object.entries(readDurations());
+  // Vitest answers a file its configuration is loaded from with every test.
+  const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
+  const reached = everyTest ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
+  const seconds = weights.reduce((sum, [key, weight]) => {
+    const path = key.slice(key.indexOf(':') + 1);
+    return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;
+  }, 0);
+  return seconds / TESTS_AT_ONCE;
 }
 
 /**
- * The lanes that start the layout program (`site-data`), which one job builds for the whole run;
- * the gates lane whenever a gate may start it (`gateRunsSiteData`). A planned measurement counts as
- * soon as any measurement lays the map out: `--changed` picks its files later.
+ * The machines a plan needs, each with its part and whether it starts cargo: none for a reused
+ * verdict, else one for each `MACHINE_SECONDS` of tests begun. The other lanes run beside the tests
+ * (`run-ci-lane.mjs`), so they ask for no machine of their own.
  */
-export function lanesNeedingLayoutProgram(plan) {
-  const { gates, unit, perf } = plan.lanes;
-  const gateCommands = plan.full ? FULL_LANE_COMMANDS.gates : gates.commands;
-  const scripts = existsSync('package.json') ? JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {} : {};
-  return {
-    gates: gates.run && gatesLaneCommands(gateCommands).some((command) => gateRunsSiteData(command, scripts)),
-    unit: unit.mode !== 'skip',
-    perf: perf.mode !== 'skip' && readTestReach().testsReaching([SITE_DATA_MODULE]).perf.length > 0,
-  };
+export function machinesFor(plan) {
+  if (plan.reusedFrom) return [];
+  const count = Math.max(1, Math.ceil(testSeconds(plan) / MACHINE_SECONDS));
+  return Array.from({ length: count }, (_, at) => ({
+    part: `${at + 1}/${count}`,
+    rust: lanesOn(at + 1, count).some((lane) => usesCargo(plan.lanes[lane].commands ?? [])),
+  }));
 }
 
-export function needsMcpProgram(plan) {
-  const { gates, unit, mcp } = plan.lanes;
-  return (gates.run && gates.needsMcp) || unit.mode !== 'skip' || mcp.mode !== 'skip';
+/** The lanes machine `index` of `count` runs: its share of the tests, and the lanes that cannot be shared spread over the machines. */
+export function lanesOn(index, count) {
+  return [
+    ...(index === 1 ? ['gates'] : []),
+    ...(index === Math.min(2, count) ? ['mcp'] : []),
+    'unit',
+    ...(index === count ? ['perf'] : []),
+  ];
 }
 
 function emit(plan, base = null) {
   validatePlan(plan);
   const { gates, unit, perf, mcp, e2e } = plan.lanes;
   const summary =
-    `gates=${gates.run} unit=${unit.mode} perf=${perf.mode} mcp=${mcp.mode} ` +
+    `machines=${machinesFor(plan).length} gates=${gates.run} unit=${unit.mode} perf=${perf.mode} mcp=${mcp.mode} ` +
     `playwright=${e2e.mode} static=${e2e.staticExport} web=${e2e.webSurface}`;
   console.log(`[ci-impact] ${summary} — ${plan.reason}`);
   if (e2e.unmappedPaths.length > 0) {
@@ -853,27 +849,11 @@ function emit(plan, base = null) {
   }
   const output = process.env.GITHUB_OUTPUT;
   if (!output) return;
-  const layout = lanesNeedingLayoutProgram(plan);
   const values = {
     plan: encodeLanePlan(plan),
-    // Whether any lane starts the MCP program, which one job builds for the whole run.
-    mcp_program: needsMcpProgram(plan),
-    reused: plan.reusedFrom?.run ?? '',
-    gates: gates.run,
-    gates_needs_mcp: gates.needsMcp,
-    gates_compiles_rust: compilesRust(gatesLaneCommands(gates.commands)),
-    gates_uses_cargo: gatesUseCargo(gates.commands),
-    program_size: programSizePlanned(plan),
-    unit: unit.mode,
-    // Whether any lane lays the Flat map out, so the `Layout program` job builds it, and which.
-    layout_program: layout.gates || layout.unit || layout.perf,
-    gates_needs_layout_program: layout.gates,
-    perf_needs_layout_program: layout.perf,
+    machines: JSON.stringify(machinesFor(plan)),
     // The exact commit every lane compares with, so a lane never re-reads a moved branch.
     base: base && /^[a-f0-9]{40}$/.test(base) ? base : '',
-    perf: perf.mode,
-    mcp: mcp.mode,
-    mcp_compiles_rust: compilesRust(mcp.commands),
     playwright: e2e.mode,
     static: e2e.staticExport,
     web: e2e.webSurface,
@@ -894,16 +874,17 @@ if (import.meta.main) {
     process.argv.find((arg) => arg.startsWith('--event='))?.slice('--event='.length) ||
     process.env.GITHUB_EVENT_NAME ||
     'pull_request';
-  // A push must use its exact previous tip, never origin/main (already HEAD).
-  // Missing/deleted history fails closed; do not fall back to another range.
   let base;
+  let tip = null;
   if (eventName === 'push') {
-    try {
-      const before = usablePushBefore(process.env.PUSH_BEFORE);
-      if (!before) throw new Error('missing push base');
-      base = git(['rev-parse', '--verify', `${before}^{commit}`]);
-      git(['merge-base', '--is-ancestor', base, 'HEAD']);
-    } catch { base = null; }
+    // A push compares with the last commit of main whose own run was green, so what a red or a
+    // replaced run left unchecked is in it. origin/main is already HEAD; without a green commit the
+    // plan runs every lane.
+    const isAncestor = (commit) => {
+      try { git(['merge-base', '--is-ancestor', commit, 'HEAD^']); return true; } catch { return false; }
+    };
+    tip = usablePushBefore(process.env.PUSH_BEFORE);
+    base = lastGreenCommit(process.env.GREEN_COMMITS, isAncestor);
   } else if (eventName === 'workflow_dispatch') {
     // Only an explicit, plain branch name compares; anything else stays an exhaustive run.
     base = comparableBranch(compareTo)
@@ -918,14 +899,18 @@ if (import.meta.main) {
   } catch {
     // `decide` treats a missing comparison as exhaustive.
   }
-  const files = changedFiles(base, 'ACMRTUXB');
+  const changed = changedFiles(base, 'ACMRTUXB');
+  const moved = changed.includes('scripts/data/vitest-dom-files.json') ? movedDomTests(base) : [];
+  const files = unique([...changed, ...moved]);
   const deletedFiles = changedFiles(base, 'D');
   const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
-  const plan = decide({ base, head, files, deletedFiles, eventName, packageScripts });
+  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts }), moved);
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
-  const treeVerdict = reuseTreeVerdict(plan, { eventName, run: reusedRun, head, tree });
+  // The run that passed on this tree judged its own difference from the commit before this push, so
+  // its verdict stands for the whole only when that commit was green.
+  const treeVerdict = reuseTreeVerdict(plan, { eventName, run: base !== null && base === tip ? reusedRun : '', head, tree });
   if (treeVerdict !== plan) {
     console.log(`[ci-impact] main-push reuse: run ${reusedRun} passed every job on tree ${tree}`);
   }
-  emit(treeVerdict, base);
+  emit(treeVerdict, base ?? tip);
 }

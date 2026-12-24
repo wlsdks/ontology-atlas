@@ -122,7 +122,7 @@ export function createGithub(slug, run = ghRun) {
    */
   const listRunJobs = (runId, { everyAttempt = false } = {}) => {
     const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=${everyAttempt ? 'all' : 'latest'}&per_page=100`,
-      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, run_attempt, completed_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
+      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, run_attempt, started_at, completed_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
     return Array.isArray(jobs.value) ? jobs.value : null;
   };
   /**
@@ -190,7 +190,7 @@ export function createGithub(slug, run = ghRun) {
      * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`), and
      * with `wholeRustRun` also what merged since the last green one. With `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false, planJob = null } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -211,7 +211,7 @@ export function createGithub(slug, run = ghRun) {
         return null;
       }
       if (holdsMerges) {
-        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson });
+        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson, planJob });
         return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' });
       }
       if (!fullBrowser) {

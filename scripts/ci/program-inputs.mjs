@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Names, records and checks what a cached Rust program is built from, for the CI jobs that build one
- * program for a whole run (`checks.yml`: `Layout program` and `MCP program`).
+ * program for a whole run (the plan job of `checks.yml`).
  *
  *   node scripts/ci/program-inputs.mjs digest --program=site-data|mcp-server
  *       prints the digest of everything the program is built from (`programDigest`), its cache key
