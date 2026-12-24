@@ -6,7 +6,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use act_door::{
-    Became, CatalogueBuilder, Cleared, Door, Drained, OfferOf, Offered, Performs, Record,
+    Became, CatalogueBuilder, Cleared, Door, Drained, OfferOf, Offered, Performs, Record, Turns,
 };
 use atlas_contract::{Act, Budget, Operation, Text, wire};
 use serde_json::{Value, json};
@@ -168,7 +168,10 @@ impl Press {
 #[test]
 fn an_offer_and_its_press_cross_with_each_step_on_the_channel_of_the_press() {
     let data = tempfile::tempdir().unwrap();
-    let page = Acting::through(&Door::with_log_in(data.path().to_path_buf()));
+    let page = Acting::through(&Door::with_log_in(
+        data.path().to_path_buf(),
+        Turns::shared_with_nobody(),
+    ));
     let offered = page.offer("Emma", Some("Silas Marner"));
     assert_eq!(offered["act"], "shelf_label");
     assert_eq!(offered["shown"], json!(["Emma", "Silas Marner"]));
@@ -195,7 +198,10 @@ fn an_offer_and_its_press_cross_with_each_step_on_the_channel_of_the_press() {
 #[test]
 fn a_press_that_names_no_channel_for_its_steps_changes_nothing_and_its_offer_stands() {
     let data = tempfile::tempdir().unwrap();
-    let page = Acting::through(&Door::with_log_in(data.path().to_path_buf()));
+    let page = Acting::through(&Door::with_log_in(
+        data.path().to_path_buf(),
+        Turns::shared_with_nobody(),
+    ));
     let offered = page.offer("Emma", None);
     let press = json!({ "ask": "press", "id": offered["id"], "steps": "somewhere" });
     let refused = page.press_with(&press).reply().unwrap_err();
@@ -209,7 +215,7 @@ fn a_press_that_names_no_channel_for_its_steps_changes_nothing_and_its_offer_sta
 #[test]
 fn a_change_goes_on_to_its_ending_when_its_window_goes_away() {
     let data = tempfile::tempdir().unwrap();
-    let door = Door::with_log_in(data.path().to_path_buf());
+    let door = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
     let page = Acting::through(&door);
     let labels = page.labels();
     labels.hold(true);
@@ -234,7 +240,7 @@ fn the_app_log_says_why_the_disk_kept_an_act_from_its_line() {
     let data = tempfile::tempdir().unwrap();
     let in_the_way = data.path().join("a-file-where-the-folder-would-be");
     std::fs::write(&in_the_way, "").unwrap();
-    let page = Acting::through(&Door::with_log_in(in_the_way));
+    let page = Acting::through(&Door::with_log_in(in_the_way, Turns::shared_with_nobody()));
     let refused = page.press(&page.offer("Emma", None)).reply().unwrap_err();
     assert_eq!(refused["code"], "cannot-record");
     let lines = super::APP_LOG.0.lock().unwrap().join("\n");

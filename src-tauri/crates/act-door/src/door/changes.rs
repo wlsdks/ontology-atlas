@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::caught::{caught, let_go};
 use super::{Door, NoRecord, OfferId};
 use crate::act_log::Change;
-use crate::{Became, Failure, Performs};
+use crate::{Became, Failure, Performs, Turn};
 
 /// The proof an effect asks for: this target has its line on the disk, and was read again after that
 /// and found as it was offered. Only the door makes one.
@@ -16,6 +16,7 @@ pub struct Cleared<'now, Target, Seen> {
     target: &'now Target,
     seen: &'now Seen,
     press: OfferId,
+    turn: &'now Turn,
 }
 
 impl<Target, Seen> Cleared<'_, Target, Seen> {
@@ -26,6 +27,11 @@ impl<Target, Seen> Cleared<'_, Target, Seen> {
     /// As it was read just now.
     pub fn seen(&self) -> &Seen {
         self.seen
+    }
+
+    /// The turn its press holds, for a change that a command makes too.
+    pub fn turn(&self) -> &Turn {
+        self.turn
     }
 
     /// The offer that was pressed, by which a later act names what this one did.
@@ -108,6 +114,7 @@ impl Outcome {
 
 pub(super) fn make_changes<A: Act, P: Performs<A>>(
     door: &Door,
+    turn: &Turn,
     performer: &P,
     offer: OfferId,
     targets: &[(P::Target, P::Seen)],
@@ -125,7 +132,7 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
         });
         let outcome = match stopped.or_else(|| door.closing()) {
             Some(code) => Outcome::last(code),
-            None => make_one::<A, P>(door, performer, Change { offer, n }, target, seen),
+            None => make_one::<A, P>(door, turn, performer, Change { offer, n }, target, seen),
         };
         stopped = outcome.stops_the_rest;
         tell(Step {
@@ -140,6 +147,7 @@ pub(super) fn make_changes<A: Act, P: Performs<A>>(
 
 fn make_one<A: Act, P: Performs<A>>(
     door: &Door,
+    turn: &Turn,
     performer: &P,
     change: Change,
     target: &P::Target,
@@ -150,7 +158,7 @@ fn make_one<A: Act, P: Performs<A>>(
     };
     let written = door.with_log(|log| log.will(change, A::NAME, &will));
     let mut outcome = match written {
-        Ok(()) => look_and_perform::<A, P>(door, performer, change, target, seen),
+        Ok(()) => look_and_perform::<A, P>(door, turn, performer, change, target, seen),
         Err(NoRecord { code, cause }) => Outcome {
             disk_error: cause,
             ..Outcome::last(code)
@@ -167,6 +175,7 @@ fn make_one<A: Act, P: Performs<A>>(
 /// but the question whether Atlas closes.
 fn look_and_perform<A: Act, P: Performs<A>>(
     door: &Door,
+    turn: &Turn,
     performer: &P,
     change: Change,
     target: &P::Target,
@@ -189,6 +198,7 @@ fn look_and_perform<A: Act, P: Performs<A>>(
                     target,
                     seen: &now,
                     press: change.offer,
+                    turn,
                 },
             ),
         },
