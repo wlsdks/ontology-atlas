@@ -182,6 +182,8 @@ pub struct StartedTask {
     pub commit: String,
     pub started_at: i64,
     pub phase: Phase,
+    /// What earlier failed tries of the same box made and could not take away.
+    pub left_before: Vec<Left>,
     pub set_up: Option<SetUp>,
     /// In the order they were opened. A plain shell that ended is none any more; an agent's stays,
     /// with what it last showed.
@@ -231,7 +233,8 @@ pub enum TerminalKind {
     Claude,
 }
 
-/// Read from marks a program can forge, so it words a row and decides nothing else.
+/// Read from marks a program can forge. It words a row, and decides whether the person's next
+/// Continue passes the first message; nothing starts or is sent by it alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Agent {
@@ -274,6 +277,7 @@ mod tests {
                     branch: Some("fix".into()),
                 },
             },
+            left_before: vec![Left::default()],
             set_up: Some(SetUp {
                 ended: SetUpEnd::TimedOut,
                 said: vec!["last".into()],
@@ -312,6 +316,7 @@ mod tests {
                     "said": ["fatal"],
                     "left": { "folder": null, "branch": "fix" },
                 },
+                "leftBefore": [{ "folder": null, "branch": null }],
                 "setUp": { "ended": "timedOut", "said": ["last"] },
                 "terminals": [{
                     "id": "t",

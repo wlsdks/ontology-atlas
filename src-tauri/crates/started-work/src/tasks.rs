@@ -8,8 +8,8 @@ use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask, TaskTerminal,
-    TerminalKind, UnopenedAgent,
+    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
+    TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
@@ -101,6 +101,7 @@ struct Task {
     commit: String,
     started_at: i64,
     phase: Phase,
+    left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
     last_agent: Option<LastAgent>,
@@ -280,6 +281,7 @@ impl StartedWork {
         }
         let reserved = held.branches_being_made(&project.shared);
         let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
+        let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let task = Task {
             id: ask.id,
             session: Uuid::new_v4(),
@@ -292,6 +294,7 @@ impl StartedWork {
             commit: project.from.commit.clone(),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
+            left_before,
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
@@ -648,6 +651,17 @@ impl Held {
 }
 
 impl Task {
+    /// What each failed try of this box made and could not take away.
+    fn all_left(&mut self) -> Vec<Left> {
+        let mut all = std::mem::take(&mut self.left_before);
+        if let Phase::Failed { left, .. } = &self.phase
+            && !left.is_nothing()
+        {
+            all.push(left.clone());
+        }
+        all
+    }
+
     /// Its folder is being made or its agent opened.
     fn is_on_its_way(&self) -> bool {
         self.phase == Phase::Making || self.is_opening
@@ -665,8 +679,8 @@ impl Task {
             .last_agent
             .as_ref()
             .is_some_and(|it| it.way.sends_message);
-        let last_sent_nothing = self.last_among(all).is_some_and(terminals::sent_nothing);
-        self.may_have_sent || (last_was_given_it && !last_sent_nothing)
+        let last_started_none = self.last_among(all).is_some_and(terminals::started_none);
+        self.may_have_sent || (last_was_given_it && !last_started_none)
     }
 
     /// Continue was given no message, and Claude Code found nothing to go on with.
@@ -697,6 +711,7 @@ impl Task {
             commit: self.commit.clone(),
             started_at: self.started_at,
             phase: self.phase.clone(),
+            left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),
             can_continue: self.phase == Phase::Ready
                 && !self.is_opening

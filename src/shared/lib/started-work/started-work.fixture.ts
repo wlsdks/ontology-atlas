@@ -27,6 +27,7 @@ export const startedTask: StartedTask = {
   commit: plannedStart.from.commit,
   startedAt: 1_798_000_100_000,
   phase: { is: 'ready' },
+  leftBefore: [],
   setUp: null,
   terminals: [{ id: 't1', kind: 'claude', isRunning: true, agent: { is: 'running' } }],
   canContinue: false,

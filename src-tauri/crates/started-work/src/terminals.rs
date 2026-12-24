@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
 
+/// What Claude Code leaves with where it refuses to start.
 const REFUSED: u8 = 1;
 
 /// What Claude Code is started for.
@@ -56,17 +57,18 @@ pub(crate) fn holds_agent(terminal: &TaskTerminal) -> bool {
         )
 }
 
-/// Whether this Claude Code cannot have sent what it was started with: the shell never came to it,
-/// or it left with the status of its own refusal, as after a No to "Trust this folder?".
-pub(crate) fn sent_nothing(terminal: &TaskTerminal) -> bool {
+/// Whether no Claude Code was started here: the shell never came to it, or knows none. How one that
+/// was started left proves nothing: 1 is a No to "Trust this folder?", a broken settings file, and
+/// whatever the person's own `claude` makes of it.
+pub(crate) fn started_none(terminal: &TaskTerminal) -> bool {
     match terminal.agent {
-        Some(Agent::NotFound | Agent::Ended { status: REFUSED }) => true,
+        Some(Agent::NotFound) => true,
         Some(Agent::Starting) => !terminal.is_running,
         _ => false,
     }
 }
 
-/// Claude Code neither went on with the conversation nor began it: it calls the id used.
+/// Claude Code neither went on with the conversation nor began it, which may be because it exists.
 pub(crate) fn is_stuck(terminal: &TaskTerminal) -> bool {
     terminal.began_anew && terminal.agent == Some(Agent::Ended { status: REFUSED })
 }
