@@ -141,7 +141,7 @@ describe('ProjectQuickEditPanel modal contract', () => {
     patchProject.mockImplementation(async () => (folder.disk = 'owner: 결제팀'));
     await saveOwnerAndUndo();
     expect(folder.disk).toBe('owner: 이전');
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌렸어요'), 'info');
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌렸어요'), 'info', undefined, { offer: expect.stringMatching(/^document:/) });
   });
 
   it("never undoes over an agent's edit that landed while the save was still answering", async () => {
@@ -151,7 +151,7 @@ describe('ProjectQuickEditPanel modal contract', () => {
     });
     await saveOwnerAndUndo();
     expect(folder.disk).toBe('owner: 결제팀\nan agent wrote this');
-    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌리지 않았어요'), 'error');
+    expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌리지 않았어요'), 'error', undefined, { offer: expect.stringMatching(/^document:/) });
   });
 
   it("writes only the typed field, leaving one an agent changed meanwhile as the agent wrote it", async () => {
