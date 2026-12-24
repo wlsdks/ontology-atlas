@@ -14,6 +14,7 @@ What these files are and how to write one: [README.md](README.md).
 
 - [A change takes as few CI machines as its work needs](checks/a-change-takes-as-few-machines-as-it-needs.md): estimated over 21 past runs: 17 machine minutes instead of 26 (median); measured on runs of nearly every test: 22 to 25 instead of 28 to 31, and a longer wait (2026-12-24)
 - [A changed test must give the same answer three times](checks/a-changed-test-gives-one-answer-three-times.md): in 44 merged pull requests it would have stopped 3; of 11 known unsteady tests, run as they stood before their repair, it stops 1 and names 4 more (2026-12-24)
+- [A changed text starts the tests that show it](checks/a-changed-text-starts-the-tests-that-show-it.md): calculated: one edited text file in English starts 1.2 machine minutes of tests on average instead of 4.7 (2026-12-25)
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)

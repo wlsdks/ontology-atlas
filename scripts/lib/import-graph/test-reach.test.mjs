@@ -81,6 +81,15 @@ write('src/pages/locales/en-strings.ts', "import { shared } from '../shared';\n"
 write('src/pages/shared.ts');
 write('src/pages/table-en.json', '{}');
 
+// Words: one screen a test shows, one it reaches through a namespace nobody wrote down, and one read from the disk.
+write('src/words/Nav.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations('nav');\n");
+write('src/words/Agents.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations('agents.list');\n");
+write('src/words/Title.tsx', "import { useTranslations } from 'use-intl';\nconst t = useTranslations(namespace);\n");
+const shows = (screen) => `import { ${screen} } from './${screen}';\nimport de from '../../messages/de.json';\nrender(<IntlProvider messages={de}><${screen} /></IntlProvider>);\n`;
+for (const screen of ['Nav', 'Agents', 'Title']) write(`src/words/${screen}.test.tsx`, shows(screen));
+write('src/words/keys-only.test.tsx', "import { Nav } from './Nav';\n");
+write('src/words/disk.test.ts', "import { readFileSync } from 'node:fs';\nJSON.parse(readFileSync('messages/de.json', 'utf8'));\n");
+
 const reach = createTestReach(repo);
 
 test('an import chain through relative, alias, .js-to-source and index specifiers reaches its tests', () => {
@@ -169,6 +178,23 @@ test('a dynamic import of a template literal reaches every file its fixed prefix
   for (const unrelated of ['messages/en/other.json', 'src/pages/table-en.json']) {
     assert.deepEqual(reach.testsReaching([unrelated]).unit, [], unrelated);
   }
+});
+
+test('an edited message part reaches the tests that hold its catalogue and reach a reader of its namespace', () => {
+  const part = 'messages/de/nav.json';
+  const holds = ['src/words/Agents.test.tsx', 'src/words/Nav.test.tsx', 'src/words/Title.test.tsx'];
+  assert.deepEqual(reach.testsReaching([part]).unit, holds, 'nothing known of the change: every test holding the catalogue');
+  assert.deepEqual(reach.unseenSources([part]), ['messages/de.json']);
+
+  const edited = reach.forChange({ editedParts: [part] });
+  const readers = ['src/words/Nav.test.tsx', 'src/words/Title.test.tsx', 'src/words/disk.test.ts'];
+  assert.deepEqual(edited.testsReaching([part]).unit, readers);
+  assert.deepEqual(edited.unseenSources([part]), readers, 'the run is handed the very tests the plan counts');
+  assert.deepEqual(edited.testsReaching(['messages/de/agents.json']).unit, holds, 'another part of the change, of which nothing is known');
+
+  const own = 'src/features/lists/messages/de/agents.json';
+  assert.deepEqual(reach.testsReaching([own]).unit, holds, 'a part in the folder of its feature is composed too');
+  assert.deepEqual(reach.forChange({ editedParts: [own] }).testsReaching([own]).unit, ['src/words/Agents.test.tsx', 'src/words/Title.test.tsx', 'src/words/disk.test.ts']);
 });
 
 test('only a test whose imports reach child_process can start a program', () => {

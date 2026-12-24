@@ -16,6 +16,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { MAIN_EVENT, comparableBranch, lastGreenCommit } from './plan-base.mjs';
 import { readDurations } from './vitest-weights.mjs';
+import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
@@ -362,7 +363,7 @@ const KNIP_SELF_INPUTS = [/^scripts\/quality\/dead-code\//];
  * neither the import graph nor a kept list can name the changes each one judges. Every mode but
  * `skip` therefore includes them. The unit suites are the ones whose imports or disk reads reach it.
  */
-function unitPlan({ paths, existingPaths, suggestions, full }) {
+function unitPlan({ paths, existingPaths, suggestions, full, known }) {
   if (full || paths.some((path) => matchesAny(path, ROOT_UNIT_FULL_INPUTS))) {
     return { mode: 'full', affected: false, knip: true, extraCommands: [] };
   }
@@ -375,7 +376,7 @@ function unitPlan({ paths, existingPaths, suggestions, full }) {
   const graphPaths = existingPaths.filter((path) => !isGenerated(path) && !matchesAny(path, ROOT_VITEST_INPUTS));
   const affected =
     paths.some((path) => !isGenerated(path) && matchesAny(path, ROOT_VITEST_INPUTS)) ||
-    (graphPaths.length > 0 && readTestReach().testsReaching(graphPaths).unit.length > 0);
+    (graphPaths.length > 0 && readTestReach().forChange(known).testsReaching(graphPaths).unit.length > 0);
   const changed = new Set(paths);
   const extraCommands = unique(commands
     .filter((command) => command !== 'pnpm knip' && command !== 'pnpm test:contracts')
@@ -496,10 +497,10 @@ function gatesPlan({ suggestions, full }) {
 }
 
 /** The suggestions for the files the changed scripts name, plus the package-script guards. */
-function packageScriptSuggestions(existing, deleted, scriptFiles) {
+function packageScriptSuggestions(existing, deleted, scriptFiles, known) {
   const suggestions = suggestFocusedChecks(
     unique([...existing.filter((path) => path !== 'package.json'), ...scriptFiles]),
-    { deletedPaths: deleted },
+    { deletedPaths: deleted, known },
   );
   const reason = 'package.json scripts changed';
   return {
@@ -516,10 +517,10 @@ function packageScriptSuggestions(existing, deleted, scriptFiles) {
 /**
  * @param {{
  *   files?: string[], deletedFiles?: string[], forceFull?: boolean, fullReason?: string | null,
- *   packageScripts?: { changed: string[] } | null,
- * }} [options] `packageScripts` says `package.json` changed only in these `scripts` entries.
+ *   packageScripts?: { changed: string[] } | null, known?: { editedParts: string[] },
+ * }} [options] `known` is what comparing with the base told of single paths (`knownAgainst`). `packageScripts` says `package.json` changed only in these `scripts` entries.
  */
-export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null } = {}) {
+export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = false, fullReason = null, packageScripts = null, known } = {}) {
   const paths = unique([...files, ...deletedFiles].map(normalizeChangedPath).filter(Boolean));
   const existing = unique(files.map(normalizeChangedPath).filter(Boolean));
   const deleted = unique(deletedFiles.map(normalizeChangedPath).filter(Boolean));
@@ -532,13 +533,14 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
   const full = forceFull || rootAllChanged || unknownPaths.length > 0;
   const scriptFiles = scriptsOnly ? packageScriptFiles(scriptsOnly.changed).filter((path) => existsSync(path)) : [];
   const suggestions = scriptsOnly
-    ? packageScriptSuggestions(existing, deleted, scriptFiles)
-    : suggestFocusedChecks(existing, { deletedPaths: deleted });
+    ? packageScriptSuggestions(existing, deleted, scriptFiles, known)
+    : suggestFocusedChecks(existing, { deletedPaths: deleted, known });
   const unit = unitPlan({
     paths,
     existingPaths: existing,
     suggestions,
     full,
+    known,
   });
   const mcp = mcpPlan({
     suggestions,
@@ -567,6 +569,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
     version: 1,
     full,
     paths,
+    ...(known ? { known } : {}),
     unknownPaths,
     reason: forceFull
       ? fullReason ?? 'no safe comparison or exhaustive event — all lanes'
@@ -592,7 +595,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
  *   eventName?: string,
  * }} input
  */
-export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', packageScripts = null }) {
+export function decide({ base, head, files = [], deletedFiles = [], eventName = 'pull_request', packageScripts = null, known }) {
   // A merge group stacks pull requests on today's main, a tree nothing has built: it is exhaustive
   // by name, not by the `eventName !== 'pull_request'` fallthrough below.
   const mergeGroup = eventName === 'merge_group';
@@ -601,7 +604,7 @@ export function decide({ base, head, files = [], deletedFiles = [], eventName = 
   const forceFull = mergeGroup ||
     (!['pull_request', MAIN_EVENT].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
   const fullReason = mergeGroup ? 'merge group: this combination has never been built — exhaustive lanes' : null;
-  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts });
+  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts, known });
 }
 
 /** Every lane idle, keeping the changed paths as evidence of what the reused verdict covered. */
@@ -789,7 +792,7 @@ export function validatePlan(plan) {
  * reach go in its place.
  */
 export function encodeLanePlan(plan) {
-  return encodePlan({ ...plan, paths: [], testWeight: testWeight(plan) });
+  return encodePlan({ ...plan, paths: [], known: undefined, testWeight: testWeight(plan) });
 }
 
 export function decodePlan(encoded) {
@@ -847,7 +850,7 @@ function testWeight(plan) {
   const weights = Object.entries(readDurations());
   // Vitest answers a file its configuration is loaded from with every test.
   const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
-  const reached = everyTest ? null : new Set(readTestReach().testsReaching(plan.paths).unit);
+  const reached = everyTest ? null : new Set(readTestReach().forChange(plan.known).testsReaching(plan.paths).unit);
   return weights.reduce((sum, [key, weight]) => {
     const path = key.slice(key.indexOf(':') + 1);
     return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;
@@ -964,7 +967,8 @@ if (import.meta.main) {
   const files = unique([...changed, ...moved]);
   const deletedFiles = changedFiles(base, 'D');
   const packageScripts = files.includes('package.json') ? scriptsOnlyChangeSince(base) : null;
-  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts }), moved);
+  const known = knownAgainst(base, files);
+  const plan = withMovedTests(decide({ base, head, files, deletedFiles, eventName, packageScripts, known }), moved);
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
   // The run that passed on this tree judged its own difference from the commit before this one, so
   // its verdict stands for the whole only when that commit was green.

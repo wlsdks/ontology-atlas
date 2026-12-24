@@ -133,6 +133,24 @@ test('a message part runs the suites importing the composed catalogue as a relat
   assert.ok(unit.extraCommands.some((command) => isRelatedSweep(command) && command.includes(' messages/en.json ')));
 });
 
+test('a part whose words alone changed is planned, counted and run with the tests that read its namespace', () => {
+  const part = 'messages/en/automations.json';
+  const known = { editedParts: [part] };
+  const [wide, narrow] = [undefined, known].map((told) => buildImpactPlan({ files: [part], known: told }));
+  const [sweep, ...rest] = narrow.lanes.unit.extraCommands.filter(isRelatedSweep);
+  assert.deepEqual(rest, []);
+  const reach = readTestReach().forChange(known);
+  const chosen = reach.testsReaching([part]).unit;
+  const handed = reach.unseenSources([part]).filter((each) => !testConfigFiles().has(each));
+  const words = sweep.split(' ');
+  assert.ok(!words.includes('messages/en.json') && handed.every((each) => words.includes(each)), sweep);
+  const all = readTestReach().testsReaching([part]).unit;
+  assert.ok(chosen.length > 0 && chosen.length < all.length / 2, `${chosen.length} of ${all.length}`);
+  const [before, after] = [wide, narrow].map((plan) => decodePlan(encodeLanePlan(plan)));
+  assert.ok(after.testWeight < before.testWeight, 'the machines are counted for the tests that run');
+  assert.equal(after.known, undefined, 'a lane is handed the commands, not what they were made from');
+});
+
 test('a deleted file still imported somewhere runs the suites that import it by name', () => {
   const { script, suite } = suiteImportingAScript();
   const unit = buildImpactPlan({ files: [], deletedFiles: [script] }).lanes.unit;
