@@ -173,6 +173,13 @@ impl Flow {
         self.is_dismissed = true;
     }
 
+    /// The terminal closes before all that the program drew was read.
+    pub(crate) fn leaves_output_unread(&mut self) {
+        if let Some(marks) = &mut self.marks {
+            marks.may_have_missed_one();
+        }
+    }
+
     pub(crate) fn has_closed(&mut self) {
         self.program = Life::Closed;
         if let Some(marks) = &mut self.marks {

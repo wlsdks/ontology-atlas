@@ -953,6 +953,59 @@ fn the_spare_is_reached_where_seconds_have_fractions() {
 }
 
 #[test]
+fn a_claude_that_removes_itself_and_leaves_with_127_is_not_told_as_missing() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        desk.program(
+            "claude",
+            "#!/bin/bash\necho x >> starts\nrm \"$0\"\nexit 127\n",
+        );
+        // Neither shell keeps where it found a program, as after an update of it.
+        add_to_startup_files(&desk, "unsetopt HASH_CMDS 2>/dev/null; set +h 2>/dev/null");
+        let id = desk.open(Program::Claude(first_of("M")));
+        let screen = desk.watch(&id);
+        let agent = || desk.listed(&id).agent;
+        until(
+            "its end",
+            || matches!(agent(), Some(Agent::Left(_))),
+            || screen.text(),
+        );
+        assert_eq!(
+            (starts(&desk).len(), agent()),
+            (1, Some(Agent::Left(126))),
+            "{shell}"
+        );
+    }
+}
+
+/// A page that draws nothing holds the program's output up, and with it the mark of the start.
+#[test]
+fn a_claude_that_started_behind_unread_output_is_not_told_as_never_started() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        desk.program("claude", "#!/bin/bash\necho x >> starts\nsleep 60\n");
+        add_to_startup_files(&desk, "head -c 655360 /dev/zero | tr '\\0' x");
+        let id = desk.open(Program::Claude(first_of("M")));
+        desk.terminals.attach(&id, Arc::new(|_| true)).unwrap();
+        until("a start", || starts(&desk).len() == 1, String::new);
+        desk.terminals.end(&id).unwrap();
+        assert_ne!(desk.listed(&id).agent, Some(Agent::Starting), "{shell}");
+    }
+}
+
+/// End is pressed while the startup files flood the terminal, before any Claude Code.
+#[test]
+fn an_end_in_a_flood_of_a_startup_file_comes_in_time() {
+    let desk = Desk::with("/bin/zsh");
+    add_to_startup_files(&desk, "yes");
+    let id = desk.open(Program::Claude(first_of("M")));
+    desk.terminals.attach(&id, Arc::new(|_| true)).unwrap();
+    thread::sleep(Duration::from_millis(500));
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
+    assert_eq!(desk.state(&id), State::Ended);
+}
+
+#[test]
 fn only_claude_code_s_own_refusal_begins_a_continued_session_anew() {
     for shell in ["/bin/zsh", "/bin/bash"] {
         for (leaves, count) in [
