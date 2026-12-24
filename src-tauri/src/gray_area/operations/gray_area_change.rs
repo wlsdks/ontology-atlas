@@ -5,8 +5,8 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wir
 use crate::git::verify_identity;
 use crate::gray_area::changed_code::{ChangeRead, ChangedSince, read_change};
 use crate::gray_area::reads::Reads;
-use crate::vault::{AskedVault, GrantedVault, VaultRefused};
 use crate::vault::resolve_binding;
+use crate::vault::{AskedVault, GrantedVault, VaultRefused};
 
 /// Read when a finding opens, since Git looks for secrets in everything between the two commits.
 pub(crate) struct GrayAreaChange;
@@ -65,5 +65,9 @@ fn lines_of(vault: &GrantedVault, input: &GrayAreaChangeInput) -> Result<ChangeR
         document_commit: input.document_commit.as_ref().map(Text::as_str),
         document_changed_at: input.document_date.as_str(),
     };
-    Ok(read_change(&vault.to_string_lossy(), &binding.granted()?.into_path(), since))
+    Ok(read_change(
+        &vault.to_string_lossy(),
+        &binding.granted()?.into_path(),
+        since,
+    ))
 }
