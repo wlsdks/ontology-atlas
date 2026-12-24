@@ -235,7 +235,8 @@ describe('what a landing clears', noList, () => {
       assert.match(shell.said, /^kept feat\/shell .*a process runs in it: .*sh \(pid/);
       // A session keeps the command it was given in its own command line.
       const session = landFrom('session', [process.execPath, '-e', 'process.exitCode = require("node:child_process").spawnSync(process.argv[1], process.argv.slice(2), { stdio: "inherit" }).status']);
-      assert.match(session.said, /^kept feat\/session .*a process runs in it: node/);
+      // Linux names a Node process by its main thread, so only the shell above is asked for by name.
+      assert.match(session.said, /^kept feat\/session .*a process runs in it: \S+ \(pid \d+\)/);
       assert.deepEqual([shell, session].map(({ status, folder }) => [status, existsSync(folder)]), [[0, true], [0, true]]);
     });
   });
