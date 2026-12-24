@@ -6,8 +6,31 @@ mod generated_types_tests;
 mod one_at_a_time_tests;
 
 pub(super) use work_status_agent_sessions::WorkStatusAgentSessions;
+pub(super) use work_status_cleanup::{CleanupFailure, WorkStatusCleanup};
+#[cfg(not(windows))]
+pub(super) use work_status_cleanup::{
+    CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState, KeptReason,
+    WorkStatusCleanupInput,
+};
+#[cfg(not(windows))]
+pub(super) use work_status_cleanup_put_back::{
+    CleanupPutBack, CleanupRestored, WorkStatusCleanupPutBackInput,
+};
+pub(super) use work_status_cleanup_put_back::{CleanupPutBackFailure, WorkStatusCleanupPutBack};
 pub(crate) use work_status_fingerprint::{WorkStatusFingerprint, WorkStatusFingerprintInput};
 pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
+
+/// No caller asks by these two yet: they are not in the list below.
+#[cfg_attr(
+    not(any(test, windows)),
+    expect(dead_code, reason = "the commands of the cleanup are still asked")
+)]
+mod work_status_cleanup;
+#[cfg_attr(
+    not(any(test, windows)),
+    expect(dead_code, reason = "the commands of the cleanup are still asked")
+)]
+mod work_status_cleanup_put_back;
 
 act_door::operations! {
     pub(crate) register for Running;

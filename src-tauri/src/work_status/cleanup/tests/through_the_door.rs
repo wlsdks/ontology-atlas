@@ -1,0 +1,371 @@
+//! The removal and Put back as the page asks for them, on real repositories.
+
+use std::os::unix::fs::PermissionsExt;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use act_door::{Catalogue, CatalogueBuilder, Dispatched, Door, OnStep, Performs};
+use serde_json::{Value, json};
+use tauri::Manager;
+use tauri::test::MockRuntime;
+use tokio::runtime::{Builder, Runtime};
+use tokio::task::JoinHandle;
+
+use super::*;
+use crate::acp::session::AcpSessions;
+use crate::transports::page::tests::MINT;
+use crate::vault::EnforcedScope;
+use crate::work_status::cleanup::removal::Merged;
+use crate::work_status::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
+use crate::work_status::running::Running as Domain;
+
+const REMOVAL: &str = "work_status_cleanup";
+const PUT_BACK: &str = "work_status_cleanup_put_back";
+
+type Told = Result<Value, &'static str>;
+
+struct Atlas {
+    catalogue: Catalogue,
+    door: Door,
+    domain: Domain,
+    pool: Runtime,
+    _app: tauri::App<MockRuntime>,
+}
+
+impl Atlas {
+    fn over(data: &Path) -> Self {
+        let app = tauri::test::mock_app();
+        app.manage(AcpSessions::default());
+        let domain = Domain::of(app.handle());
+        let door = Door::with_log_in(data.to_path_buf());
+        let mut catalogue = CatalogueBuilder::with_door(door.clone());
+        catalogue.act::<WorkStatusCleanup>(domain.clone());
+        catalogue.act::<WorkStatusCleanupPutBack>(domain.clone());
+        Self {
+            catalogue: catalogue.build().unwrap(),
+            door,
+            domain,
+            pool: Builder::new_multi_thread().enable_time().build().unwrap(),
+            _app: app,
+        }
+    }
+
+    fn ask(&self, name: &str, asked: &Value) -> Dispatched {
+        self.catalogue
+            .dispatch(&MINT.caller(), name, asked)
+            .unwrap()
+    }
+
+    fn offer(&self, name: &str, input: &Value) -> Told {
+        let asked = self.ask(name, &json!({ "ask": "offer", "input": input }));
+        let Dispatched::Pending(offer) = asked else {
+            panic!("an offer is read off the thread that asks")
+        };
+        let answer = self.pool.block_on(offer.run());
+        let answer = answer.map_err(|failure| failure.code())?;
+        Ok(serde_json::from_str(&answer.into_string()).unwrap())
+    }
+
+    fn removal_of(&self, repo: &Repo) -> Value {
+        self.offer(REMOVAL, &json!({ "repositoryPath": repo.main }))
+            .unwrap()
+    }
+
+    fn put_back_of(&self, removal: &Value) -> Told {
+        self.offer(PUT_BACK, &json!({ "removal": removal["id"] }))
+    }
+
+    fn press_telling(&self, offer: &Value, on_step: OnStep) -> JoinHandle<Told> {
+        let asked = json!({ "ask": "press", "id": offer["id"] });
+        let Dispatched::Acting(press) = self.ask(offer["act"].as_str().unwrap(), &asked) else {
+            panic!("a press waits for its transport")
+        };
+        let press = press.telling(on_step);
+        self.pool.spawn(async move {
+            let answer = press.run().await.map_err(|failure| failure.code())?;
+            Ok(serde_json::from_str(&answer.into_string()).unwrap())
+        })
+    }
+
+    fn pressed(&self, offer: &Value) -> Told {
+        let press = self.press_telling(offer, Box::new(|_| {}));
+        self.pool.block_on(press).unwrap()
+    }
+
+    fn ends(&self, offer: &Value) -> Vec<String> {
+        let all = self.pressed(offer).unwrap();
+        all.as_array().unwrap().iter().map(end_of).collect()
+    }
+}
+
+/// The code of a target that was not done, or what the others became.
+fn end_of(ended: &Value) -> String {
+    let did = &ended["did"];
+    [&ended["failure"]["code"], &did["left"], did, &ended["kind"]]
+        .into_iter()
+        .find_map(Value::as_str)
+        .unwrap()
+        .to_string()
+}
+
+fn data_of(repo: &Repo) -> PathBuf {
+    repo.dir.join("atlas")
+}
+
+fn line_words(repo: &Repo) -> Vec<String> {
+    let lines = fs::read_to_string(data_of(repo).join("acts.log")).unwrap();
+    lines
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .map(|line| line["became"].as_str().unwrap_or("will").to_string())
+        .collect()
+}
+
+#[test]
+fn what_a_press_removes_one_press_puts_back() {
+    let repo = Repo::new("door-round");
+    let path = repo.merged_worktree("feat/one");
+    git_in(&path, &["branch", "--set-upstream-to=origin/main"]);
+    repo.lock(
+        &path,
+        "claude agent agent-x (pid 999999 start Sat Nov 21 09:47:42 2026)",
+    );
+    repo.branch_only("feat/two");
+    let heads = ["feat/one", "feat/two"].map(|branch| repo.head_of(branch).unwrap());
+    let atlas = Atlas::over(&data_of(&repo));
+
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(removal["shown"]["remove"].as_array().unwrap().len(), 2);
+    assert_eq!(removal["shown"]["kept"][0]["reason"]["kind"], "main");
+    assert_eq!(atlas.ends(&removal), ["nothing", "nothing"]);
+    assert!(!path.exists());
+    assert_eq!(repo.head_of("feat/one"), None);
+    assert_eq!(repo.head_of("feat/two"), None);
+
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&put_back), ["whole", "whole"]);
+    assert_eq!(repo.head_of("feat/one").as_ref(), Some(&heads[0]));
+    assert_eq!(repo.head_of("feat/two").as_ref(), Some(&heads[1]));
+    assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
+    assert_eq!(
+        git_in(&path, &["rev-parse", "--abbrev-ref", "@{upstream}"]),
+        "origin/main"
+    );
+    assert_eq!(line_words(&repo), ["will", "done"].repeat(4));
+    let log = fs::read_to_string(data_of(&repo).join("acts.log")).unwrap();
+    assert!(!log.contains(&*repo.dir.to_string_lossy()), "no path");
+    assert_eq!(
+        atlas.put_back_of(&removal),
+        Err("cleanup-nothing-to-put-back")
+    );
+}
+
+#[test]
+fn what_changed_between_the_offer_and_the_press_is_not_removed() {
+    type Change = fn(&Repo, &Path);
+    let changes: [(&str, Change); 6] = [
+        ("cleanup-changed", |_, path| {
+            fs::write(path.join("after.md"), "new").unwrap();
+        }),
+        ("cleanup-changed", |_, path| {
+            fs::create_dir(path.join("notes")).unwrap();
+            fs::write(path.join("notes/ignored.md"), "new").unwrap();
+        }),
+        ("cleanup-changed", |repo, path| {
+            repo.commit_in(path, "after.md");
+        }),
+        ("target-changed", |repo, _| {
+            repo.commit_in(&repo.main, "later.md");
+            repo.push();
+        }),
+        ("target-changed", |_, path| {
+            git_in(path, &["branch", "--set-upstream-to=origin/main"]);
+        }),
+        ("target-changed", |repo, path| {
+            repo.lock(
+                path,
+                "claude agent agent-x (pid 999999 start Sat Nov 21 09:47:42 2026)",
+            );
+        }),
+    ];
+    for (n, (code, change)) in changes.into_iter().enumerate() {
+        let repo = Repo::new(&format!("door-between-{n}"));
+        let path = repo.merged_worktree("feat/one");
+        let atlas = Atlas::over(&data_of(&repo));
+        let removal = atlas.removal_of(&repo);
+        change(&repo, &path);
+        assert_eq!(atlas.ends(&removal), [code], "change {n}");
+        assert!(path.join("feat-one.md").exists() && repo.head_of("feat/one").is_some());
+        assert_eq!(
+            atlas.put_back_of(&removal),
+            Err("cleanup-nothing-to-put-back")
+        );
+    }
+}
+
+#[test]
+fn a_worktree_that_went_another_way_is_told_as_gone() {
+    let repo = Repo::new("door-gone");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    repo.git(&["worktree", "remove", &arg(&path)]);
+    repo.git(&["branch", "-q", "-D", "feat/one"]);
+    assert_eq!(atlas.ends(&removal), ["cleanup-already-gone"]);
+}
+
+#[test]
+fn a_folder_no_longer_granted_is_not_read_again() {
+    let repo = Repo::new("door-grant");
+    repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let target = Merged::of(&repo.main, "feat/one");
+    assert!(Performs::<WorkStatusCleanup>::look(&atlas.domain, &target).is_ok());
+    let _scope = EnforcedScope::granting(&[]);
+    let read = Performs::<WorkStatusCleanup>::look(&atlas.domain, &target);
+    let Err(CleanupFailure::Repository(refused)) = read else {
+        panic!("it was read")
+    };
+    assert_eq!(atlas_contract::FailureCode::code(&refused), "ungranted");
+}
+
+#[test]
+fn nothing_else_is_removed_or_put_back_while_a_removal_runs() {
+    let repo = Repo::new("door-busy");
+    repo.branch_only("feat/first");
+    let atlas = Atlas::over(&data_of(&repo));
+    let first = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&first), ["nothing"]);
+    let put_back = atlas.put_back_of(&first).unwrap();
+
+    let path = repo.merged_worktree("feat/one");
+    let (running, same_again) = (atlas.removal_of(&repo), atlas.removal_of(&repo));
+    let (began, has_begun) = mpsc::channel();
+    let (go_on, may_go_on) = mpsc::channel::<()>();
+    let press = atlas.press_telling(
+        &running,
+        Box::new(move |_| {
+            let _ = began.send(());
+            let _ = may_go_on.recv();
+        }),
+    );
+    has_begun.recv().unwrap();
+    assert_eq!(atlas.pressed(&same_again), Err("act-busy"));
+    assert_eq!(atlas.pressed(&put_back), Err("act-busy"));
+    assert!(path.exists() && repo.head_of("feat/first").is_none());
+    drop(go_on);
+    assert!(atlas.pool.block_on(press).unwrap().is_ok());
+    assert!(!path.exists());
+}
+
+#[test]
+fn put_back_leaves_a_name_and_a_folder_that_are_taken() {
+    let repo = Repo::new("door-taken");
+    let folder = repo.merged_worktree("feat/a-folder");
+    repo.branch_only("feat/b-branch");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing", "nothing"]);
+    repo.git(&["branch", "feat/b-branch", "main"]);
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("mine.md"), "mine").unwrap();
+
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    let mut ends = atlas.ends(&put_back);
+    ends.sort();
+    assert_eq!(ends, ["cleanup-branch-taken", "folder-taken"]);
+    assert_eq!(repo.head_of("feat/b-branch"), repo.head_of("main"));
+    assert!(repo.head_of("feat/a-folder").is_some());
+    assert!(folder.join("mine.md").exists());
+
+    // With the folder out of the way the rest comes back, and no other branch of the name does.
+    fs::remove_dir_all(&folder).unwrap();
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    let mut ends = atlas.ends(&put_back);
+    ends.sort();
+    assert_eq!(ends, ["cleanup-branch-taken", "whole"]);
+    assert!(folder.join("feat-a-folder.md").exists());
+}
+
+/// Git deletes what it can, drops its record of the worktree, and only then answers no.
+#[test]
+fn a_folder_git_could_not_delete_whole_is_not_told_as_kept() {
+    let repo = Repo::new("door-half");
+    let path = repo.worktree("feat/one");
+    let shut = path.join("shut");
+    fs::create_dir(&shut).unwrap();
+    repo.commit_in(&path, "shut/file.md");
+    repo.merge("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o500)).unwrap();
+    let ends = atlas.ends(&removal);
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(ends, ["unknown"]);
+    assert!(path.exists() && repo.head_of("feat/one").is_some());
+    assert!(!repo.git(&["worktree", "list"]).contains("feat-one"));
+
+    fs::remove_dir_all(&path).unwrap();
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&put_back), ["whole"]);
+    assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
+}
+
+const PLANTED: &str = "ATLAS_TEST_CLEANUP_STOPS_IN";
+
+/// What another process of these tests does until it is killed; nothing in an ordinary run.
+#[test]
+fn removes_until_it_is_killed() {
+    let Some(repository) = std::env::var_os(PLANTED).map(PathBuf::from) else {
+        return;
+    };
+    let atlas = Atlas::over(&repository.join("atlas"));
+    let input = json!({ "repositoryPath": repository.join("main") });
+    let removal = atlas.offer(REMOVAL, &input).unwrap();
+    let _ = atlas.pressed(&removal);
+}
+
+#[test]
+fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_ending() {
+    let repo = Repo::new("door-stop");
+    let path = repo.merged_worktree("feat/one");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir(&stand_ins).unwrap();
+    let (arrived, hold) = (repo.dir.join("arrived"), repo.dir.join("hold"));
+    fs::write(&hold, "").unwrap();
+    let search_path = std::env::var("PATH").unwrap();
+    crate::test_program::write_stand_in(
+        &stand_ins.join("git"),
+        &format!(
+            "for argument in \"$@\"; do if [ \"$argument\" = remove ]; then\n\
+             : > '{}'; while [ -e '{}' ]; do sleep 0.05; done; exit 1\n\
+             fi; done\n\
+             PATH='{search_path}' exec git \"$@\"",
+            arg(&arrived),
+            arg(&hold),
+        ),
+    );
+    let test = "work_status::cleanup::tests::through_the_door::removes_until_it_is_killed";
+    let mut atlas = Command::new(std::env::current_exe().unwrap())
+        .args([test, "--exact", "--nocapture"])
+        .env(PLANTED, &*repo.dir)
+        .env("PATH", format!("{}:{search_path}", arg(&stand_ins)))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let late = Instant::now() + Duration::from_secs(60);
+    while !arrived.exists() && Instant::now() < late {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let has_arrived = arrived.exists();
+    atlas.kill().unwrap();
+    atlas.wait().unwrap();
+    fs::remove_file(&hold).unwrap();
+
+    assert!(has_arrived, "Git was never asked to remove");
+    let unended = Atlas::over(&data_of(&repo)).door.unended().unwrap();
+    assert_eq!(unended.len(), 1);
+    assert_eq!(line_words(&repo), ["will"]);
+    assert!(path.join("feat-one.md").exists() && repo.head_of("feat/one").is_some());
+}

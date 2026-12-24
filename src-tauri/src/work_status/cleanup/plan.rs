@@ -12,6 +12,7 @@ use super::super::worktrees::{
     PorcelainEntry, admin_ids_by_worktree, is_plain_ref_name, normalize, parse_porcelain,
 };
 use crate::git::lone_local_git_read;
+use crate::work_status::operations::{FetchState, KeptReason};
 use machine_facts::ProcessFacts;
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -27,71 +28,13 @@ const SHELL_NAMES: &[&str] = &[
 /// A parent chain longer than this is not followed.
 const MAX_ANCESTORS: usize = 64;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum FetchState {
-    /// `git fetch --prune origin` succeeded on this press.
-    Fetched,
-    /// It failed: the plan used `origin/<base>` as last fetched, which can only keep more.
-    Failed,
-    /// No `origin`: the plan used the local base branch.
-    NoRemote,
-}
-
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct FetchOutcome {
+    #[serde(serialize_with = "super::old_spelling::fetch_state")]
     pub(crate) state: FetchState,
     /// Milliseconds since the epoch of the fetch the plan judged from, when known.
     pub(crate) at: Option<u64>,
-}
-
-/// Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub(crate) enum KeptReason {
-    NotInBase,
-    InOther {
-        branch: String,
-    },
-    Uncommitted,
-    Agent,
-    Terminal,
-    Program,
-    LiveLock,
-    Files {
-        paths: Vec<String>,
-        more: usize,
-    },
-    Secret {
-        paths: Vec<String>,
-        more: usize,
-    },
-    /// Only the repository's own config names the filter that writes these, so Put back could not
-    /// make the worktree again.
-    Filtered {
-        paths: Vec<String>,
-        more: usize,
-    },
-    /// Some settings of the repository's own hold only under a condition, so putting the
-    /// worktree back is no run whose programs were all looked at.
-    Settings,
-    OriginAhead,
-    Outside,
-    Changed,
-    GitStopped,
-    /// The main checkout, which is never a candidate.
-    Main,
-    /// A worktree on the base branch itself.
-    Base,
-    /// Its head is on the base's own line, or never moved since it was made: nothing says that
-    /// work was done here and merged.
-    NoWork,
-    /// Git still lists the worktree, and its folder is not there.
-    FolderGone,
-    /// Git's record of the worktree could not be told: no administrative id, no head, or a branch
-    /// checked out in two worktrees.
-    Unmatched,
 }
 
 /// The checks that keep an item. Tests switch one off to prove it is the one that holds.
@@ -124,11 +67,26 @@ pub(super) struct Holder {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct WorktreeTarget {
+pub(crate) struct WorktreeTarget {
     pub(super) path: PathBuf,
     /// Git's administrative id.
     pub(super) id: String,
     pub(super) stale_lock: bool,
+}
+
+impl WorktreeTarget {
+    /// As Git takes it, which reads no Windows verbatim path.
+    pub(super) fn arg(&self) -> String {
+        let text = self.path.to_string_lossy().into_owned();
+        text.strip_prefix(r"\\?\")
+            .map(str::to_owned)
+            .unwrap_or(text)
+    }
+
+    pub(super) fn folder_name(&self) -> String {
+        let name = self.path.file_name();
+        name.map_or_default(|name| name.to_string_lossy().into_owned())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -741,7 +699,7 @@ fn secret_paths(worktree: &Path, path: &str) -> Vec<String> {
 
 fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
     paths.sort();
-    let more = paths.len().saturating_sub(PATHS_SHOWN);
+    let more = u32::try_from(paths.len().saturating_sub(PATHS_SHOWN)).unwrap_or(u32::MAX);
     paths.truncate(PATHS_SHOWN);
     match kind {
         KeptReason::Secret { .. } => KeptReason::Secret { paths, more },
@@ -783,7 +741,7 @@ pub(super) fn plan(root: &Path, census: &Census, fetch: FetchOutcome) -> Plan {
     }
 }
 
-fn upstream_of(root: &Path, branch: &str) -> Option<(String, String)> {
+pub(super) fn upstream_of(root: &Path, branch: &str) -> Option<(String, String)> {
     let remote = trimmed(
         root,
         &["config", "--get", &format!("branch.{branch}.remote")],

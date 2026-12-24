@@ -1,3 +1,5 @@
+mod through_the_door;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -5,10 +7,9 @@ use std::process::{Child, Command, Stdio};
 
 use super::act::{self, CleanupEvent, RunInputs};
 use super::act_log::ActLog;
-use super::plan::{
-    self, Census, FetchOutcome, FetchState, Guard, Holder, HolderKind, KeptReason, Plan, holders_of,
-};
+use super::plan::{self, Census, FetchOutcome, Guard, Holder, HolderKind, Plan, holders_of};
 use super::{HELD, Offered, PLAN_LIFETIME, fetch_and_plan, take_plan};
+use crate::work_status::operations::{FetchState, KeptReason};
 use machine_calls::processes::KernelProcesses;
 use machine_facts::{AgentTool, ProcessFacts, with_folders};
 

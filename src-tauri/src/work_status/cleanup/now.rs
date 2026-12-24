@@ -3,6 +3,7 @@
 use std::io::ErrorKind;
 use std::path::Path;
 
+use super::plan::WorktreeTarget;
 use crate::git::lone_local_git_read;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,4 +48,36 @@ impl FolderNow {
             Err(_) => Self::Unread,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum WorktreeNow {
+    /// Neither the folder nor Git's record of it.
+    Gone,
+    Stands,
+    /// One without the other, or one that could not be read. Git drops its record even when it
+    /// could not delete every file.
+    Between,
+}
+
+impl WorktreeNow {
+    pub(super) fn read(root: &Path, worktree: &WorktreeTarget) -> Self {
+        let asked = ["worktree", "list", "--porcelain", "-z"];
+        let Ok(listed) = lone_local_git_read(root, &asked) else {
+            return Self::Between;
+        };
+        let line = format!("worktree {}", worktree.arg());
+        let is_recorded = listed.split('\0').any(|part| part == line);
+        match (is_recorded, FolderNow::read(&worktree.path)) {
+            (false, FolderNow::Free) => Self::Gone,
+            (true, FolderNow::Taken) => Self::Stands,
+            _ => Self::Between,
+        }
+    }
+}
+
+/// What the disk that holds the repository still takes.
+pub(super) fn free_bytes(root: &Path) -> Option<u64> {
+    let stats = rustix::fs::statvfs(root).ok()?;
+    Some(stats.f_bavail.saturating_mul(stats.f_frsize))
 }

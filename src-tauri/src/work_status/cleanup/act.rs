@@ -7,9 +7,10 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::act_log::ActLog;
-use super::now::{BranchNow, FolderNow};
-use super::plan::{Census, FetchState, Holder, Item, KeptReason, Plan, Verdict, recheck};
+use super::now::{BranchNow, FolderNow, free_bytes};
+use super::plan::{Census, Holder, Item, Plan, Verdict, recheck};
 use crate::git::{Changed, changed};
+use crate::work_status::operations::{FetchState, KeptReason};
 
 /// What the dialog draws, item by item. Keys are the plan's item keys.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -27,6 +28,7 @@ pub(crate) enum CleanupEvent {
     },
     Kept {
         key: String,
+        #[serde(serialize_with = "super::old_spelling::kept_reason")]
         reason: KeptReason,
     },
     /// Bytes this disk gained over the run, when both readings exist.
@@ -106,18 +108,6 @@ fn logged(
 /// What the branch follows on origin; a branch without it is still whole.
 fn set_config(root: &Path, args: &[&str]) {
     let _ = changed(root, args, || ());
-}
-
-fn path_arg(path: &Path) -> String {
-    let text = path.to_string_lossy().into_owned();
-    text.strip_prefix(r"\\?\")
-        .map(str::to_owned)
-        .unwrap_or(text)
-}
-
-fn free_bytes(root: &Path) -> Option<u64> {
-    let stats = rustix::fs::statvfs(root).ok()?;
-    Some(stats.f_bavail.saturating_mul(stats.f_frsize))
 }
 
 /// Removes each item in order. A re-check that finds the item changed keeps it; a Git refusal
@@ -214,7 +204,7 @@ fn remove(root: &Path, item: &Item, log: &ActLog) -> Removal {
         branch_deleted: false,
     };
     if let Some(target) = &item.worktree {
-        let path = path_arg(&target.path);
+        let path = target.arg();
         let on_the_worktree = |args: &[&str]| changed(root, args, || folder_after(&target.path));
         if target.stale_lock
             && !logged(log, "unlock-worktree", item, || {
@@ -283,15 +273,12 @@ pub(super) fn put_back(
             }
         }
         if let (true, Some(target)) = (removal.worktree_removed, &item.worktree) {
-            let folder = target
-                .path
-                .file_name()
-                .map_or_default(|name| name.to_string_lossy().into_owned());
+            let folder = target.folder_name();
             if std::fs::symlink_metadata(&target.path).is_ok() {
                 emit(taken(folder));
                 continue;
             }
-            let path = path_arg(&target.path);
+            let path = target.arg();
             let added = logged(log, "put-back-worktree", item, || {
                 let args = match branch {
                     Some(name) => ["worktree", "add", "-q", &path, name].to_vec(),

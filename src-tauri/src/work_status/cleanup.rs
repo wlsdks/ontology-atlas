@@ -13,13 +13,24 @@
 mod act;
 #[cfg(not(windows))]
 mod act_log;
+pub(super) mod grant;
 #[cfg(not(windows))]
 mod now;
 #[cfg(not(windows))]
+mod old_spelling;
+#[cfg(not(windows))]
 mod plan;
+#[cfg(not(windows))]
+mod put_back;
+#[cfg(not(windows))]
+mod removal;
+#[cfg(not(windows))]
+pub(super) mod removed;
 #[cfg(test)]
 #[cfg(not(windows))]
 mod tests;
+#[cfg(windows)]
+mod unsupported;
 
 #[cfg(not(windows))]
 use machine_calls::processes::KernelProcesses;
@@ -46,11 +57,13 @@ use tauri::{AppHandle, Manager};
 #[cfg(not(windows))]
 use super::asked_repository::AskedRepository;
 #[cfg(not(windows))]
+use super::operations::{FetchState, KeptReason};
+#[cfg(not(windows))]
 use act::{CleanupEvent, Removal, RunInputs};
 #[cfg(not(windows))]
 use act_log::ActLog;
 #[cfg(not(windows))]
-use plan::{Census, FetchOutcome, FetchState, Holder, KeptReason, Plan};
+use plan::{Census, FetchOutcome, Holder, Plan};
 
 /// A plan offered to the page lasts this long; after it, a press reads again.
 #[cfg(not(windows))]
@@ -76,6 +89,7 @@ pub(crate) struct ItemView {
 pub(crate) struct KeptView {
     #[serde(flatten)]
     item: ItemView,
+    #[serde(serialize_with = "old_spelling::kept_reason")]
     reason: KeptReason,
 }
 
@@ -96,12 +110,10 @@ fn view(item: &plan::Item) -> ItemView {
         key: item.key.clone(),
         branch: item.branch.clone(),
         sha: item.sha.clone(),
-        worktree: item.worktree.as_ref().map(|target| {
-            target
-                .path
-                .file_name()
-                .map_or_default(|name| name.to_string_lossy().into_owned())
-        }),
+        worktree: item
+            .worktree
+            .as_ref()
+            .map(plan::WorktreeTarget::folder_name),
         last_commit_at: item.last_commit_at,
     }
 }
