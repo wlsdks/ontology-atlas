@@ -36,7 +36,7 @@ const ROOT_FILES = [
 const ROOT_FILE_PATTERN = /^tsconfig(?:\.[a-z]+)?\.json$/;
 /** Vitest's configuration, setup and global setup: they shape every unit test, whatever it imports. */
 const VITEST_CONFIG = 'vitest.config.ts';
-const VITEST_ROOTS = [VITEST_CONFIG, 'vite.config.ts', 'vitest.setup.ts', 'scripts/ci/vitest-isolation.mjs', 'index.html'];
+const VITEST_ROOTS = [VITEST_CONFIG, 'vite.config.ts', 'vitest.setup.ts', 'scripts/ci/vitest-isolation.mjs', 'scripts/ci/vitest-page-environment.mjs', 'index.html'];
 /** Setup files the configuration names as text, which no import shows. */
 const SETUP_LIST = /\b(?:setupFiles|globalSetup)\s*:\s*\[([^\]]*)\]/g;
 /** The root global setup composes the message catalogs from these parts before any test runs. */

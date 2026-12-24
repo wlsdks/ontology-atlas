@@ -267,16 +267,13 @@ struct ShelfNotesInput {
 
 #[test]
 fn a_list_is_refused_over_its_limit_and_is_an_array_to_the_page() {
-    let read = |many: usize| {
-        let notes = vec![json!({ "note": "a" }); many];
+    let read = |count: usize| {
+        let notes = vec![json!({ "note": "one", "byWhom": null }); count];
         serde_json::from_value::<ShelfNotesInput>(json!({ "notes": notes }))
     };
-    assert_eq!(read(2).expect("two").notes.as_slice().len(), 2);
-    let refused = read(3).expect_err("three");
-    assert!(
-        refused.to_string().contains("over 2 in a list"),
-        "{refused}"
-    );
+    assert_eq!(read(2).expect("two items").notes.into_vec().len(), 2);
+    let refused = read(3).expect_err("three items");
+    assert!(refused.to_string().contains("over 2 items"), "{refused}");
     let page = ShelfNotesInput::inline(&Config::new());
     assert_eq!(page, "{ notes: Array<ShelfNoteInput>, }");
 }

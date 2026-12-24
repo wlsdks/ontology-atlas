@@ -3,7 +3,7 @@ import { StrictMode, type ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 
 import en from '../../../../messages/en.json';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
 
@@ -11,6 +11,12 @@ import { keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 import { KeptPanelSeat } from './KeptPanelSeat';
+
+let onShow = true;
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => onShow;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 
 /** The app as it holds kept panels: the keeper beside the screen that seats one. */
 function App({ children }: { children?: ReactNode }) {
@@ -27,8 +33,10 @@ function App({ children }: { children?: ReactNode }) {
 const props: AcpChatPanelProps = { runtimeId: 'claude', runtimeLabel: 'Claude', vaultRoot: '/a', resumeLatest: false };
 const keys = () => keptPanels.read().map((panel) => panel.key);
 
-afterEach(() => keptPanels.reset());
-
+afterEach(() => {
+  onShow = true;
+  keptPanels.reset();
+});
 
 describe('KeptPanelSeat', () => {
   it('drops a panel at rest in the commit that leaves its screen, with no timer to wait for', () => {
@@ -36,6 +44,19 @@ describe('KeptPanelSeat', () => {
     expect(keys()).toEqual(['map:a']);
     view.rerender(<App />);
     expect(keys()).toEqual([]);
+  });
+
+  it.each([
+    ['keeps', 'while its screen was being left', false, ['map:a']],
+    ['drops', 'on its screen, before the person left', true, []],
+  ] as const)('%s a conversation whose turn ended %s', (_what, _when, shownAtEnd, kept) => {
+    const view = render(<App><KeptPanelSeat keepKey="map:a" props={props} /></App>);
+    act(() => keptPanels.busyReporter('map:a')(true));
+    onShow = shownAtEnd;
+    act(() => keptPanels.busyReporter('map:a')(false));
+    onShow = false;
+    view.rerender(<App />);
+    expect(keys()).toEqual(kept);
   });
 
   it('hands the same panel to a seat of the same key that replaces it in one commit, under StrictMode too', () => {

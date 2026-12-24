@@ -10,6 +10,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
 vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
 

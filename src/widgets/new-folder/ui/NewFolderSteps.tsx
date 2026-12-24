@@ -133,6 +133,7 @@ export function NewFolderSteps({
             ref={(node) => { cardRefs.current.organization = node; }}
             Icon={Building2}
             title={t('organizationTitle')}
+            meaning={t('organizationMeaning')}
             body={t('organizationBody')}
             testId="first-run-organization"
             disabled={busy}

@@ -90,7 +90,7 @@ function causeCommit(commit: string, cause: RecheckCauseInfo): BriefingCommit {
   return { hash: commit, subject: cause.subject, committedAt: cause.committedAt, paths: [] };
 }
 
-export const changeOf = (cause: RecheckCauseInfo): Omit<TriageChange, 'commit'> => ({ title: titleWithoutHead(cause.subject), type: commitType(cause.subject)?.toLowerCase() ?? null, committedAt: cause.committedAt });
+const changeOf = (cause: RecheckCauseInfo): Omit<TriageChange, 'commit'> => ({ title: titleWithoutHead(cause.subject), type: commitType(cause.subject)?.toLowerCase() ?? null, committedAt: cause.committedAt });
 
 /** Whether the change named by `cause` says it only tidied code: a tidy-up type, not marked breaking, not a revert. */
 export function isTidyCause(cause: RecheckCauseInfo | undefined, commit: string): boolean {
@@ -106,6 +106,12 @@ export interface ChangesBehind {
   onlyTidied: boolean;
   /** The newest that did more, with a cited file it touched; null when none did or they are not known. */
   untidy: (RecheckCauseInfo & { commit: string; path: string }) | null;
+}
+
+/** The commits behind one part of an answer, newest first; `null` when Git could not say. O(changes). */
+export function commitsBehind(part: Pick<ListedPart, 'changes'>, changes: readonly ChangeSince[]): readonly ChangeSince[] | null {
+  if (!part.changes || part.changes.some(({ change }) => !changes[change])) return null;
+  return part.changes.map(({ change }) => changes[change]!);
 }
 
 /** Reads the changes behind one part of an answer, newest first. O(changes). */
@@ -230,11 +236,6 @@ export function staleParts(triage: RecheckTriage): { gone: number; moved: number
     else if (group.kind !== 'reason') moved += group.rows.length;
   }
   return { gone, moved };
-}
-
-/** How many listed rows wait for a decision, which is not a part that fell behind. O(groups). */
-export function toDecide(triage: RecheckTriage): number {
-  return triage.first.groups.find((group) => group.reason === 'raised')?.rows.length ?? 0;
 }
 
 /** Whether a press of Still true can settle this row: code that moved under a document of its own. */

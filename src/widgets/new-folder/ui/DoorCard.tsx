@@ -14,6 +14,8 @@ export const DoorCard = forwardRef<
   {
     Icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
     title: string;
+    /** What a title that is an abbreviation stands for, in parentheses after it. */
+    meaning?: string;
     body: string;
     /** A path, set in the mono face. */
     bodyMono?: boolean;
@@ -22,7 +24,7 @@ export const DoorCard = forwardRef<
     disabled?: boolean;
     onClick: () => void;
   }
->(function DoorCard({ Icon, title, body, bodyMono = false, lead = false, testId, disabled, onClick }, ref) {
+>(function DoorCard({ Icon, title, meaning, body, bodyMono = false, lead = false, testId, disabled, onClick }, ref) {
   return (
     <button
       ref={ref}
@@ -52,6 +54,7 @@ export const DoorCard = forwardRef<
       <span className="min-w-0">
         <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
           {title}
+          {meaning ? <>{' '}<span className="inline-block break-keep text-label font-normal text-[color:var(--color-text-tertiary)]">{meaning}</span></> : null}
         </span>
         <span
           className={cn(
