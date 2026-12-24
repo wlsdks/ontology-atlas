@@ -87,8 +87,21 @@ fn every_crate_keeps_to_one_kind_of_line_and_reads_only_listed_switches() {
     assert!(offences.is_empty(), "{}", offences.join("\n"));
 }
 
+/// What the rules on every file refuse outright, and what they refuse unless it is listed.
+fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
+    let files = tree_names::files(&workspace());
+    let mut misnamed = tree_names::type_name_offences(&files);
+    misnamed.extend(tree_names::test_name_offences(&files));
+    let mut offenders = tree_names::offenders(&files);
+    offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
+    offenders.extend(tree_switches::golden_offenders(&files));
+    (misnamed, offenders)
+}
+
 #[test]
 fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
+    // Every file is parsed for these rules, beside the shipped source, which takes as long.
+    let tree = std::thread::spawn(tree_offenders);
     let source = shipped_source::read(&workspace());
     assert!(source.files > 1_000, "only {} files read", source.files);
     let file = workspace().join("shrinking-lists.toml");
@@ -119,13 +132,9 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
     app.now.waits = waits::left(&source.modules);
     offences.extend(service_crates::port_name_offences(&source.modules));
-    let files = tree_names::files(&workspace());
-    offences.extend(tree_names::type_name_offences(&files));
-    offences.extend(tree_names::test_name_offences(&files));
-    let mut offenders = tree_names::offenders(&files);
+    let (misnamed, mut offenders) = tree.join().expect("the tree is read");
+    offences.extend(misnamed);
     offenders.extend(tree_names::named_events(&source.modules));
-    offenders.extend(files.iter().flat_map(tree_switches::lint_offenders));
-    offenders.extend(tree_switches::golden_offenders(&files));
     app.now.tree = app_crate::listed(&offenders);
     assert!(
         !app.now.unowned_reads.is_empty(),
