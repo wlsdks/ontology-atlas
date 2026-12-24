@@ -71,7 +71,32 @@ function readHistory(root, prefix, files) {
   return { changes, since, subjects, head: git(root, ["rev-parse", "HEAD"]).trim() };
 }
 
-/** Wraps the faked runtime's bridge: the walk, the causes and the recheck's Git state answer from `history`. */
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|rs|py|go|java|kt|swift|rb|cs|cpp|c|h)$/;
+const NOT_PRODUCT_CODE = /(?:^|\/)(?:tests?|docs|__tests__)\/|\.(?:test|spec)\./;
+/** Works on the line of merges a look goes back over. */
+const WORKS_READ = 50;
+
+/** A stand-in for the app's `last_work` (`src-tauri/src/git/briefing/last_work.rs`): the newest first-parent commit that changed a code file, by name alone. */
+function readLastWork(root) {
+  const works = git(root, ["log", "--first-parent", `--max-count=${WORKS_READ}`, "--format=%H"]).split("\n").filter(Boolean);
+  for (const [passedOver, tip] of works.entries()) {
+    const [base] = git(root, ["rev-list", "--parents", "-n", "1", tip]).trim().split(" ").slice(1);
+    if (!base) break;
+    const files = git(root, ["diff", "--numstat", "--no-renames", base, tip]).split("\n").filter(Boolean).map((line) => {
+      const [added, removed, name] = line.split("\t");
+      return { path: name, lines: { added: Number(added) || 0, removed: Number(removed) || 0 } };
+    }).filter((file) => CODE_FILE.test(file.path) && !NOT_PRODUCT_CODE.test(file.path))
+      .sort((a, b) => b.lines.added + b.lines.removed - a.lines.added - a.lines.removed);
+    if (files.length === 0) continue;
+    const [committedAt, subject, message] = git(root, ["log", "-1", `--format=%cI${FIELD}%s${FIELD}%B`, tip]).split(FIELD);
+    const patches = Object.fromEntries(files.map((file) => [file.path, git(root, ["diff", "--no-ext-diff", "--no-textconv", base, tip, "--", file.path])]));
+    // The served folder lies in this repository (`site-data serve`).
+    return { patches, read: { kind: "found", work: { sourceRoot: "/repository", head: tip, base, tip, branch: "main", commitsAhead: null, subject, message, committedAt: new Date(committedAt).toISOString(), files, filesLeftOut: 0, passedOver } } };
+  }
+  return { patches: {}, read: { kind: "no-code", passedOver: works.length } };
+}
+
+/** Wraps the faked runtime's bridge: the walk, the causes, the last work and the recheck's Git state answer from `history`. */
 function answerFromHistory(history) {
   const internals = window.__TAURI_INTERNALS__;
   const fallback = internals.invoke.bind(internals);
@@ -90,6 +115,10 @@ function answerFromHistory(history) {
           ...(args.listed ? { standing: { changes, parts: args.listed.map(({ document, source, path }) => ({ document, source, head: history.head, codeHead: history.head, files: [path], isListed: true, changes: placed(document) })) } } : {}),
         };
       }
+      case "last_work":
+        return history.last.read;
+      case "git_source_briefing_patch":
+        return args.path in history.last.patches ? { status: "measured", patch: history.last.patches[args.path], truncated: false } : fallback(command, args);
       case "git_recheck_marks_hold":
         return [];
       default:
@@ -107,5 +136,5 @@ export function gitHistoryStubScripts(directory, files) {
   if (!repository) return [];
   const history = readHistory(repository.root, repository.prefix, files);
   const citesThisRepository = Object.values(history.changes.cited).some((change) => change.exists);
-  return citesThisRepository ? [{ script: answerFromHistory, arg: history }] : [];
+  return citesThisRepository ? [{ script: answerFromHistory, arg: { ...history, last: readLastWork(repository.root) } }] : [];
 }

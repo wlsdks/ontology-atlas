@@ -49,7 +49,7 @@ const NOTES = {
 
 /** Native commands outside the briefing fake: the page's other reads answer as an idle folder would. */
 async function idleFolder(command: string): Promise<unknown> {
-  if (command.startsWith('recorded_') || command.includes('recheck') || command.includes('review')) return null;
+  if (command === 'last_work') return { kind: 'unread', why: 'no-history' };
   return null;
 }
 
