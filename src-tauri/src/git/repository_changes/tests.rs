@@ -199,8 +199,8 @@ fn a_deleted_document_is_named_by_what_the_last_commit_has() {
 
 #[test]
 fn more_files_than_are_drawn_are_counted_and_the_first_are_sent() {
-    let planted = Planted::new("changes-many", &[("a.txt", "1\n")]);
     const FOLDERS: usize = 20;
+    let planted = Planted::new("changes-many", &[("a.txt", "1\n")]);
     let in_each = MAX_ROWS / FOLDERS + 1;
     let more = FOLDERS * in_each;
     for at in 0..in_each {

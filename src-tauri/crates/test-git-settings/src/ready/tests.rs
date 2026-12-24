@@ -43,13 +43,13 @@ impl Bin {
         });
         fs::read_to_string(clone.join("deep/file")).unwrap()
     }
+}
 
-    fn kept(&self, of_this: &Path) -> Vec<String> {
-        let names = folders_in(of_this).into_iter();
-        names
-            .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
-            .collect()
-    }
+fn kept(of_this: &Path) -> Vec<String> {
+    let names = folders_in(of_this).into_iter();
+    names
+        .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
+        .collect()
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn a_folder_is_built_once_for_each_recipe() {
     assert_eq!(bin.text(&of_this, "a", "not built"), "one");
     assert_eq!(bin.text(&of_this, "b", "two"), "two");
     assert_eq!(bin.built.get(), 2);
-    assert_eq!(bin.kept(&of_this).len(), 2, "nothing half made is left");
+    assert_eq!(kept(&of_this).len(), 2, "nothing half made is left");
 }
 
 /// The program built anew has the file of the old one, in the same size, and its old folders go.
@@ -85,7 +85,7 @@ fn a_program_built_anew_never_gets_the_folder_of_the_old_one() {
 #[test]
 fn a_folder_is_never_older_than_a_day() {
     let bin = Bin::new();
-    let tomorrow = SystemTime::now() + Duration::from_secs(86_400);
+    let tomorrow = SystemTime::now() + Duration::from_hours(24);
     assert_ne!(Some(bin.of_this()), folders_of(&bin.program, tomorrow));
 }
 
@@ -103,7 +103,7 @@ fn a_half_built_folder_is_never_given() {
         });
     });
     assert!(stopped.is_err() && !clone.exists());
-    assert_eq!(bin.kept(&of_this), Vec::<String>::new());
+    assert_eq!(kept(&of_this), Vec::<String>::new());
 
     let killed = place_in(of_this.parent().unwrap()).unwrap().keep();
     fs::create_dir(killed.join("folder")).unwrap();
@@ -133,7 +133,7 @@ fn many_at_once_each_get_a_whole_folder() {
             });
         }
     });
-    assert_eq!(bin.kept(&of_this).len(), 1);
+    assert_eq!(kept(&of_this).len(), 1);
 }
 
 /// The copy file by file, where the system clones nothing, gives what the clone gives.

@@ -68,11 +68,11 @@ fn ready_in(of_this: &Path, recipe: impl Hash, folder: &Path, build: impl FnOnce
         sweep_older(home, of_this);
     }
     let unfinished = place_in(home).expect("a place to build in");
-    let built = unfinished.path().join("folder");
-    build(&built);
-    clone_folder(&built, folder);
+    let whole = unfinished.path().join("folder");
+    build(&whole);
+    clone_folder(&whole, folder);
     // Refused where another process was first; its folder is as good.
-    let _ = fs::rename(&built, &kept);
+    let _ = fs::rename(&whole, &kept);
 }
 
 /// A new folder that is removed when it is dropped.
@@ -108,13 +108,7 @@ fn folders_in(folder: &Path) -> Vec<PathBuf> {
 ///
 /// When `to` holds something, or a file cannot be copied.
 pub fn clone_folder(from: &Path, to: &Path) {
-    try_clone(from, to).unwrap_or_else(|refused| {
-        panic!(
-            "no clone of {} at {}: {refused}",
-            from.display(),
-            to.display()
-        )
-    });
+    try_clone(from, to).expect("an empty place, and a clone of the folder in it");
 }
 
 fn try_clone(from: &Path, to: &Path) -> io::Result<()> {

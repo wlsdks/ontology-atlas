@@ -119,25 +119,30 @@ impl Sides<'_> {
     /// `main` with `side` ready to be merged into it.
     fn commit(&self, label: &str) -> Planted {
         Planted::made(label, &format!("{self:?}"), |planted| {
-            planted.write("readme.txt", "read me\n");
-            for (path, text) in self.before {
-                planted.write(path, text);
-            }
-            planted.commit_all("common");
-            planted.git(&["switch", "-qc", "side"]);
-            make(planted, self.theirs);
-            planted.commit_all("theirs");
-            planted.git(&["switch", "-q", "main"]);
-            make(planted, self.ours);
-            planted.commit_all("ours");
+            self.commit_in(planted);
         })
     }
 
     /// Stopped in the merge of `side`.
     fn stop(&self, label: &str) -> Planted {
-        let planted = self.commit(label);
-        assert!(!planted.tries(&["merge", "side"]), "the merge stops");
-        planted
+        Planted::made(label, &format!("{self:?}"), |planted| {
+            self.commit_in(planted);
+            assert!(!planted.tries(&["merge", "side"]), "the merge stops");
+        })
+    }
+
+    fn commit_in(&self, planted: &Planted) {
+        planted.write("readme.txt", "read me\n");
+        for (path, text) in self.before {
+            planted.write(path, text);
+        }
+        planted.commit_all("common");
+        planted.git(&["switch", "-qc", "side"]);
+        make(planted, self.theirs);
+        planted.commit_all("theirs");
+        planted.git(&["switch", "-q", "main"]);
+        make(planted, self.ours);
+        planted.commit_all("ours");
     }
 }
 
