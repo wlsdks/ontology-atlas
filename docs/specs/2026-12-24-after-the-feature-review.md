@@ -39,7 +39,7 @@ on this repository the model picked 44 to 49% rightly.
 | A3 | In a 1040x720 window the permission card hides the command it asks about | The whole command can be read beside the allow button | done (#5052) |
 | A4 | A stopped or failed answer later looks like a finished one | The mark stays after the next message and after leaving and coming back | done (#5057) |
 | A5 | A half-written chat message is lost on quitting | It is there after a restart; first settle whether the quit question already guards it | dropped (⌘Q, the menu and the close button already ask; only quitting from the Dock or logging out does not, and `local-first.md` allows no stored draft) |
-| A7 | That mark is gone once the app has been quit: it lives in memory, and keeping it on disk needs a place `local-first.md` allows | The mark stays after a restart, or a record says why not | todo |
+| A7 | That mark is gone once the app has been quit: it lives in memory, and keeping it on disk needs a place `local-first.md` allows | The mark stays after a restart, or a record says why not | waits for E2: the adapter filters no "[Request interrupted by user]" line, so the retold conversation may carry the mark itself |
 | A6 | Restoring an edited document to the newest commit that changed it says the result is an uncommitted change, though nothing is uncommitted then | The sentence matches the folder's state after the restore | done (#5058) |
 
 ## B. Facts the app states wrongly
@@ -48,8 +48,8 @@ on this repository the model picked 44 to 49% rightly.
 |---|---|---|---|
 | B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | todo |
 | B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | todo |
-| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | doing (#5062) |
-| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | todo |
+| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | done (#5062) |
+| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086) |
 | B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and both counts agree | done (#5059) |
 | B6 | Wiki offers test fixtures as sources in a code folder | Test fixtures are not offered | done (#5061) |
 
@@ -57,25 +57,25 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | doing: `2026-12-24-review-opens-on-the-last-work.md` |
-| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | todo |
+| C1 | Review opens on the work just done | The newest commit's concepts lead, with the changed code beside each, and changes off the map are named | doing (#5084) |
+| C2 | The person's own agent picks the concepts to check and names what the map lacks | Opt-in, says what leaves the computer; decision record first | doing: the question changed and was tried by hand (Revisions); waits for the owner's marks |
 | C3 | People judge a sample of commits, to test the answers C2 is scored against | At least 10 commits judged by a person | owner |
-| C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | todo |
-| C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | doing (#5063) |
+| C4 | This repository's map gets the concepts it lacks: Review, Needs you, Monitor, Harness | Each has a concept, a rule keeps a new screen from landing without one, and two stale texts are renewed: the project note's count of what is not mapped yet, and the descriptions of the human-workbench, code-evidence and agent-access domains | doing (#5085) |
+| C5 | The 14 documents found wrong, stale or incomplete are corrected | Each claim checked against the code again | done (#5063) |
 | C6 | The marking measurement is run again after C1, C2 and C4 | Same method, same limits, numbers added above | todo |
 
 ## D. Easier to find and finish
 
 | Id | Item | Done when | State |
 |---|---|---|---|
-| D1 | A scheduled check cannot be found again | Review and search both lead to it | doing (#5073) |
-| D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | doing (#5067 done: spacing; #5073: a next step) |
-| D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo |
+| D1 | A scheduled check cannot be found again | Review and search both lead to it | done (#5073) |
+| D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | done (#5067: spacing; #5073: a next step) |
+| D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo; after #5056 |
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | dropped (not reproduced: 23 tries in the hidden app all stood at the end; see Revisions) |
-| D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | todo; search finds both by name with #5073 |
-| D6 | A question in Needs you lacks context | It says which document and why it is asked | todo |
-| D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | doing (#5074) |
-| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | todo |
+| D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | done (#5086) |
+| D6 | A question in Needs you lacks context | It says which document and why it is asked | done (#5083) |
+| D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | done (#5074) |
+| D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | doing (#5098); the new Git form of #5050 has an empty title the person writes, so nothing is left of the first |
 
 ## E. Not checked yet
 
@@ -84,18 +84,18 @@ on this repository the model picked 44 to 49% rightly.
 | E1 | Refresh after a save, a second save, and the agent's state after its turn, walked from a shell that receives file events | todo |
 | E2 | A conversation with a really signed-in agent | owner |
 | E3 | Experiment posts for the three measurements above | done: the three posts of 2026-12-24 in `docs/experiments/` |
-| E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | todo |
-| E4 | Whether the map helps with impact and design questions, not only with finding files | todo |
+| E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | done (#5080): a save pressed the instant the words showed was dropped |
+| E4 | Whether the map helps with impact and design questions, not only with finding files | held: no fair question set yet (see Revisions) |
 
 ## F. Held
 
 | Id | Item | State |
 |---|---|---|
-| F1 | Domains repeats Map and Review: merge it or give it one job of its own | todo |
-| F2 | Something useful in the first minute without an agent | todo |
+| F1 | Domains repeats Map and Review: merge it or give it one job of its own | doing (#5108): it opens from the Map's View menu |
+| F2 | Something useful in the first minute without an agent | doing: before a map holds a project, Harness reads the project opened around it |
 | F3 | Monitor gets fixes, no new features, until C is done | todo |
 | F4 | Organization folder: shown to five people who do the work before it grows | owner |
-| F5 | No public sentence claims that agents work better with the map until E4 shows it | todo |
+| F5 | No public sentence claims that agents work better with the map until E4 shows it | done: read on 2026-12-24, no such sentence, and `docs/guide/what-is-atlas.md` says it is not shown yet |
 
 ## Order
 
@@ -112,3 +112,27 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   4 times at rest, twice during an answer, once with the answer arriving meanwhile and once with a
   half-written message; reloading a past conversation 8 times with bursts of text and tool rows. Each
   one stood at its end. Reopen it with the steps if it is seen again.
+- 2026-12-24: C2 changed its question. A list of concepts to look at does not help when most of them have
+  nothing to correct (13 of 24 judged works on a stranger's repository), so the plan now asks which
+  sentences of the map became untrue since the last check, and whether that was meant. It is tried by
+  hand before anything is drawn.
+- 2026-12-24: C2 tried by hand, with the pass marks written before the run. One read-only agent (Claude
+  Opus 5.6) compared the map with the 40 newest merges of product code and reported 14 rows; a second,
+  which had not written them, checked each against the code: 12 true, 1 partly, 1 already covered in
+  general words, none invented (86%; the mark was 80%). On 24 works of a stranger's repository: 13 rows,
+  10 true, 1 partly, 2 covered, none invented (77%), with both known wrong sentences and 2 of 4 known
+  gaps (the mark). Neither run read all the works. The third mark is the owner's: at least 2 rows that
+  were news worth having. With fewer, no screen is built and the question joins the scheduled recheck.
+- 2026-12-24: E4 held before any run, because its question set could not be trusted. The answer to "what
+  else does this change break" has to come from what happened, not from the map: a change, and a later
+  repair of a file that change had not touched. The 11,634 commits of this repository since 2026-07-01
+  that are not merges gave 33 such pairs, found by the commit or pull request their message cites.
+  Reading them left about ten where the first change was the cause, and most of those are couplings no
+  product map would hold, such as a renamed attribute that a verifier still expected. A word search of
+  the messages in two public repositories since 2025 gave 1 and 14 candidates, not read further. Open it
+  again with 20 read pairs whose fault is in how the product
+  behaves. Until then F5 stands.
+- 2026-12-24: F2 decided. Harness needs neither an agent nor a map, and was closed only because no
+  project concept held a connection. The mark set before building the Map's line was that at least 25%
+  of public repositories hold an agent file. Of 100 pushed in the two weeks before, drawn ten from each
+  of ten languages among those with 200 to 20,000 stars, 66 did.
