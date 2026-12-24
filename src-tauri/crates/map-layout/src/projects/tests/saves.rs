@@ -19,8 +19,8 @@ impl Lot {
 const NAMES: [&str; 8] = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
 
 /// An open folder that is saved again and again, each new concept with an id of its own.
-struct Open {
-    folder: Folder,
+pub(super) struct Open {
+    pub(super) folder: Folder,
     made: usize,
 }
 
@@ -74,7 +74,7 @@ const EDITS: [Edit; 14] = [
 
 impl Open {
     /// The folder of `sizes`, its last domains in no project where `in_none`.
-    fn new(sizes: &[(&str, Vec<usize>)], loose: usize, in_none: bool) -> Self {
+    pub(super) fn new(sizes: &[(&str, Vec<usize>)], loose: usize, in_none: bool) -> Self {
         let mut folder = folder_of(sizes);
         if let Some(last) = folder.model.grounds.last_mut().filter(|_| in_none) {
             last.project_id = None;
@@ -83,7 +83,7 @@ impl Open {
         Self { folder, made: 0 }
     }
 
-    fn id(&mut self, of: &str) -> String {
+    pub(super) fn id(&mut self, of: &str) -> String {
         self.made += 1;
         format!("{of}/n{}", self.made)
     }
@@ -219,22 +219,22 @@ impl Open {
 
 /// What the page sends after `layout` was drawn and the folder changed: every place, the scale to be
 /// found again.
-fn sent(layout: &FlatLayout) -> Pins {
+pub(super) fn sent(layout: &FlatLayout) -> Pins {
     let mut pins = shown(layout);
     pins.fitted_at = None;
     pins
 }
 
 /// A disc a layout draws for a domain, an item or a loose concept.
-struct Drawn<'a> {
+pub(super) struct Drawn<'a> {
     ground: Option<usize>,
-    id: &'a str,
-    at: Point,
-    r: f64,
+    pub(super) id: &'a str,
+    pub(super) at: Point,
+    pub(super) r: f64,
     mark: bool,
 }
 
-fn discs<'a>(folder: &'a Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
+pub(super) fn discs<'a>(folder: &'a Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
     let of: HashMap<&str, usize> = (folder.model.grounds.iter().enumerate())
         .flat_map(|(k, g)| g.domain_ids.iter().map(move |id| (id.as_str(), k)))
         .collect();
@@ -564,10 +564,11 @@ fn a_place_too_far_out_to_step_from_still_ends_the_layout() {
     }
 }
 
-/// A save that gives every project a domain files what the map draws once a pass, not once for each
-/// project, and what it reads of that stays near what it read when this was written.
+/// A save that gives every project a domain files what the map draws once, not once for each project
+/// or again at another scale, and what it reads of that stays near what it read when this was
+/// written.
 #[test]
-fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
+fn a_save_that_touches_every_project_files_what_is_drawn_once() {
     let names: Vec<String> = (0..60).map(|k| format!("p{k:02}")).collect();
     let of = |capabilities: Vec<usize>| -> Folder {
         let sizes: Vec<(&str, Vec<usize>)> = (names.iter())
@@ -580,21 +581,20 @@ fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
     READ.with(|count| count.set(0));
     let layout = drawn(&of(vec![3, 3, 3, 2]), Some(&sent(&was)));
     assert_eq!(layout.clusters.len(), 240);
-    let passes = PASSES_MOST + MEMBER_PASSES;
     // A box and a mark for each project and each of its domains.
-    let filed = 2 * 60 * (1 + 4) * passes;
+    let filed = 2 * 60 * (1 + 4);
     assert!(
         FILED.with(Cell::get) <= filed,
         "{} filed",
         FILED.with(Cell::get)
     );
-    // About twice the 3.1 million it read when this was written.
+    // About twice the 28 thousand it read when this was written.
     let read = READ.with(Cell::get);
-    assert!(read <= 60 * passes * 16_000, "{read} read");
+    assert!(read <= 60_000, "{read} read");
 }
 
 /// `sent`, with the domain `id` to settle: pinned, a seed too, and none of its members in the pins.
-fn settling(layout: &FlatLayout, folder: &Folder, id: &str) -> Pins {
+pub(super) fn settling(layout: &FlatLayout, folder: &Folder, id: &str) -> Pins {
     let mut pins = sent(layout);
     let domain = (folder.model.domains.iter()).find(|d| d.id == id).unwrap();
     let own = |of: &String| *of == domain.id || !of.starts_with(&format!("{id}/"));

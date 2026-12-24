@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use super::arrange::{joined, moved, shown_in};
+use super::arrange::moved;
 use super::held::{ELEMENT_APART, MEMBER_SLACK, grown_by};
 use super::walls::Walls;
 use super::{Grounds, ORIGIN, Part, shifted};
@@ -228,11 +228,7 @@ pub(super) fn stood<'p>(
         return Cow::Borrowed(pins);
     }
     let tokens = grounds.input.tokens;
-    let places = pins.positions.values().map(|&at| round((at, 0.0)));
-    let area = grounds.input.frame.and_then(|f| f.area_px);
-    // Names are a fixed size on screen: as large in the world as the map now shows small.
-    let scale =
-        (area.zip(places.reduce(joined))).map_or(1.0, |(area, all)| shown_in(area, all).max(1.0));
+    let scale = grounds.reserve(frame);
     let mark_of = |part: &Part<'_>| {
         let mark = Grounds::mark(part, frame)?;
         let name = Bounds {

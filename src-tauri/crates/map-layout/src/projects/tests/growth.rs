@@ -1,0 +1,149 @@
+//! A folder that grows one save at a time under an open map, as an agent writes it.
+
+use super::saves::{discs, sent, settling};
+use super::*;
+
+/// The longest side of what a layout draws.
+fn side(layout: &FlatLayout) -> f64 {
+    let at = layout.extent;
+    (at.max_x - at.min_x).max(at.max_y - at.min_y)
+}
+
+fn away(a: Point, b: Point) -> f64 {
+    (a.x - b.x).hypot(a.y - b.y)
+}
+
+/// The order a folder is written in.
+#[derive(Clone, Copy, Debug)]
+enum Written {
+    /// Each domain with its capabilities, then the next.
+    ByDomain,
+    /// Every domain first, then one capability of each in turn.
+    ByRound,
+}
+
+/// `projects` of `domains` of `capabilities`, written one concept a save, and the map after the
+/// last: no save moves a concept on the map, and a domain a save crowded settles after it.
+fn grown(
+    projects: usize,
+    domains: usize,
+    capabilities: usize,
+    written: Written,
+) -> (Folder, FlatLayout) {
+    let names = ["a", "b"];
+    let of = |sizes: &[Vec<usize>]| -> Folder {
+        let projects: Vec<_> = names.into_iter().zip(sizes.iter().cloned()).collect();
+        folder_of(&projects)
+    };
+    let mut sizes: Vec<Vec<usize>> = vec![Vec::new(); projects];
+    let mut layout = drawn(&of(&sizes), None);
+    let mut save = |sizes: &[Vec<usize>]| {
+        let folder = of(sizes);
+        let now = drawn(&folder, Some(&sent(&layout)));
+        let stands = places(&now);
+        for (id, at) in places(&layout) {
+            assert!(away(stands[id], at) < 1e-6, "{id} moved");
+        }
+        layout = match now.crowded.first() {
+            Some(id) => drawn(&folder, Some(&settling(&now, &folder, id))),
+            None => now,
+        };
+    };
+    let first = match written {
+        Written::ByDomain => capabilities,
+        Written::ByRound => 0,
+    };
+    for d in 0..domains {
+        for p in 0..projects {
+            sizes[p].push(0);
+            save(&sizes);
+            for _ in 0..first {
+                sizes[p][d] += 1;
+                save(&sizes);
+            }
+        }
+    }
+    for _ in first..capabilities {
+        for d in 0..domains {
+            for p in 0..projects {
+                sizes[p][d] += 1;
+                save(&sizes);
+            }
+        }
+    }
+    (of(&sizes), layout)
+}
+
+/// Room a save keeps for names must not come from how wide the map already is: that map keeps more at
+/// each save and widens again, many times what its concepts need (two projects of 40 show it, written
+/// by round). And a new domain goes round its project's mark, not on along the last: two projects
+/// written by domain otherwise draw twice as large.
+#[test]
+fn a_map_grown_by_many_saves_stays_near_the_size_it_opens_at() {
+    for written in [Written::ByDomain, Written::ByRound] {
+        for (projects, domains, capabilities) in [
+            (1, 20, 4),
+            (1, 20, 6),
+            (1, 40, 4),
+            (1, 40, 6),
+            (1, 50, 4),
+            (1, 50, 6),
+            (2, 20, 4),
+            (2, 40, 4),
+        ] {
+            let name = format!("{written:?}, {projects} of {domains}x{capabilities}");
+            let (mut folder, layout) = grown(projects, domains, capabilities, written);
+            let opened = side(&drawn(&folder, None));
+            assert!(
+                side(&layout) <= 1.1 * opened,
+                "{name}: {:.0} grown, {opened:.0} opened",
+                side(&layout)
+            );
+            if folder.model.grounds.is_empty() {
+                folder.model.grounds.push(Ground {
+                    project_id: folder.model.project_id.clone(),
+                    domain_ids: folder.order.clone(),
+                });
+            }
+            let own = discs(&folder, &layout);
+            for (n, a) in own.iter().enumerate() {
+                for b in own.iter().skip(n + 1) {
+                    let clear = away(a.at, b.at) >= a.r + b.r - 1.5;
+                    assert!(clear, "{name}: {} lies over {}", a.id, b.id);
+                }
+            }
+        }
+    }
+}
+
+/// The fewer px each project has, the wider the map shown: a new member still stands by its domain,
+/// so its star has room and none already drawn is set out again.
+#[test]
+fn a_new_capability_stands_by_its_domain_among_many_projects() {
+    let names: Vec<String> = (0..60).map(|k| format!("p{k:02}")).collect();
+    let mut sizes: Vec<(&str, Vec<usize>)> = (names.iter())
+        .map(|name| (name.as_str(), vec![3, 3, 3]))
+        .collect();
+    let was = drawn(&folder_of(&sizes), None);
+    for k in 0..12 {
+        let (project, d) = (k * 5, k % 3);
+        sizes[project].1[d] += 1;
+        let now = drawn(&folder_of(&sizes), Some(&sent(&was)));
+        sizes[project].1[d] -= 1;
+        let stands = places(&now);
+        let domain = format!("{}/d{d}", names[project]);
+        let from = |c: usize| {
+            away(
+                stands[domain.as_str()],
+                stands[format!("{domain}/c{c}").as_str()],
+            )
+        };
+        let others = (0..3).map(from).fold(0.0, f64::max);
+        assert!(
+            from(3) <= 2.0 * others,
+            "{domain}: {:.0} away, the others {others:.0}",
+            from(3)
+        );
+        assert_eq!(now.crowded, [""; 0], "{domain}");
+    }
+}

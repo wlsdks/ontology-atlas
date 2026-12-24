@@ -12,11 +12,11 @@ use super::arrange::{joined, moved};
 use super::stood::stood;
 use super::walls::Walls;
 use super::{
-    Ask, Grounds, Loose, ORIGIN, PASSES_MOST, Part, Pass, Piece, Scale, Unseated, in_order,
-    settled, shift_cluster, shifted,
+    Ask, Grounds, Loose, ORIGIN, Part, Pass, Piece, Scale, Unseated, in_order, shift_cluster,
+    shifted,
 };
 use crate::cluster::item_reach;
-use crate::fit::{Cells, FitFrame, SLOTS_PER_ORPHAN, orphan_slot, title_discs};
+use crate::fit::{Cells, FitFrame, SLOTS_PER_ORPHAN, aspect_of, orphan_slot, title_discs};
 use crate::room::{Disc, Pair, Star, farthest, least_move, leaves_wall_at};
 use crate::seed::{golden_angle, hypot};
 use crate::stop::Stop;
@@ -551,6 +551,7 @@ impl Beside<'_> {
                 at,
                 loose,
                 hub,
+                aspect: aspect_of(Some(grounds.area), tokens),
             };
             let there = !home.another_is_nearer(from, least_away(&own, from))
                 && !home.on_walls(star.stands(), channel)
@@ -655,6 +656,8 @@ struct Home<'a> {
     at: Point,
     loose: Option<Bounds>,
     hub: Option<f64>,
+    /// The window's width over its height.
+    aspect: f64,
 }
 
 impl Home<'_> {
@@ -713,11 +716,12 @@ impl Home<'_> {
         blocked.places()
     }
 
-    /// The clear place nearest to one of its own marks, of a grid over the ground round them, as wide
-    /// a share of `channel` from what other projects draw as there is a place for. The places are
-    /// tried from the nearest, so it ends at the first clear one. O(walls near + places tried · (marks
-    /// near each + `is_clear_at`)) after sorting `TRIED_ACROSS`² of them, asking `stop` once in
-    /// `TRIED_ACROSS`.
+    /// The clear place nearest to its project's mark, of a grid over the ground round its own, as wide
+    /// a share of `channel` from what other projects draw as there is a place for. Nearest is measured
+    /// in the window's shape, and never to a domain: each new one would stand past the last, and the
+    /// project stretch in one line. The places are tried from the nearest, so it ends at the first
+    /// clear one. O(walls near + places tried · (marks near each + `is_clear_at`)) after sorting
+    /// `TRIED_ACROSS`² of them, asking `stop` once in `TRIED_ACROSS`.
     fn nearest(
         &self,
         star: &Star,
@@ -748,14 +752,14 @@ impl Home<'_> {
             .map(|(_, b)| moved(b, to_mark))
             .collect();
         let mut tried: Vec<(f64, usize, Point)> = (grid.places().enumerate())
-            .map(|(k, at)| (least_away(self.own, at), k, at))
+            .map(|(k, at)| (hypot(at.x / self.aspect, at.y), k, at))
             .collect();
         tried.sort_by(|one, other| one.0.total_cmp(&other.0));
         // Whatever the channel, a place nearer to another project or over its own is none.
         let mut open: Vec<Option<bool>> = vec![None; tried.len()];
         for share in CHANNEL_SHARES {
             let walled = self.walled(&grid, of, &near, channel * share);
-            for (n, &(away, k, at)) in tried.iter().enumerate() {
+            for (n, &(_, k, at)) in tried.iter().enumerate() {
                 if n % TRIED_ACROSS == 0 && stop.now() {
                     return None;
                 }
@@ -763,7 +767,7 @@ impl Home<'_> {
                     continue;
                 };
                 let is_open = *open.get_or_insert_with(|| {
-                    !self.another_is_nearer(at, away)
+                    !self.another_is_nearer(at, least_away(self.own, at))
                         && star.is_clear_at(at, stars, self.hub, tokens)
                 });
                 if is_open {
@@ -945,43 +949,44 @@ pub(super) fn as_shown(grounds: &Grounds<'_>, pins: &Pins, frame: FitFrame<'_>) 
         .map(|(id, &at)| (id.clone(), at))
         .collect();
     let loose_box = grounds.loose_box(&loose);
+    // One scale for all that is new, whatever the map shows at: see `reserve.rs`.
+    let room = grounds.reserve(frame);
+    let scale = Scale {
+        names: room,
+        members: room,
+    };
+    let mut layouts = grounds.lay_out(&asks, frame, scale)?;
+    let beside = Beside {
+        kept: &kept,
+        loose: &loose,
+        frame,
+        scale,
+        names: &pins.names,
+    };
+    beside.make_room(grounds, &mut layouts);
+    let crowded = beside.crowded(grounds, &layouts);
+    let mut pieces: Vec<(usize, Piece, Point)> = (kept.iter().zip(layouts))
+        .map(|(one, layout)| {
+            let piece = grounds.piece(one.part, layout, frame, room);
+            (one.k, piece, one.shown.at)
+        })
+        .collect();
+    let standing: Vec<Bounds> = (pieces.iter())
+        .map(|(_, piece, at)| moved(piece.ground, *at))
+        .chain(loose_box)
+        .collect();
+    let marks: Vec<Point> = kept.iter().map(|one| one.shown.at).collect();
+    let made = others.pieces(scale)?;
+    let arranged = others.arranged(&made, &standing, &marks, grounds.room(room))?;
+    pieces.extend(others.taken(made, arranged)?);
+    let mut pass = grounds.joined_up(in_order(count, pieces)?, &loose, frame, scale);
+    pass.crowded = crowded;
     let area = grounds.input.frame.and_then(|f| f.area_px);
-    let same_area = pins.fitted_at.is_some_and(|fitted| {
+    let fitted = pins.fitted_at.filter(|fitted| {
         fitted.area_width_px == area.map(|a| a.width)
             && fitted.area_height_px == area.map(|a| a.height)
     });
-    // Every place is known at the scale it was fitted at, so one pass draws the same picture.
-    let passes = if same_area { 1 } else { PASSES_MOST };
-    let scale = pins.fitted_at.map_or(1.0, |fitted| fitted.world_per_px);
-    settled(scale, passes, |s| {
-        let mut layouts = grounds.lay_out(&asks, frame, s)?;
-        let beside = Beside {
-            kept: &kept,
-            loose: &loose,
-            frame,
-            scale: s,
-            names: &pins.names,
-        };
-        beside.make_room(grounds, &mut layouts);
-        let crowded = beside.crowded(grounds, &layouts);
-        let mut pieces: Vec<(usize, Piece, Point)> = (kept.iter().zip(layouts))
-            .map(|(one, layout)| {
-                let piece = grounds.piece(one.part, layout, frame, s.names);
-                (one.k, piece, one.shown.at)
-            })
-            .collect();
-        let standing: Vec<Bounds> = (pieces.iter())
-            .map(|(_, piece, at)| moved(piece.ground, *at))
-            .chain(loose_box)
-            .collect();
-        let marks: Vec<Point> = kept.iter().map(|one| one.shown.at).collect();
-        let made = others.pieces(s)?;
-        let arranged = others.arranged(&made, &standing, &marks, grounds.room(s.names))?;
-        pieces.extend(others.taken(made, arranged)?);
-        let mut pass = grounds.joined_up(in_order(count, pieces)?, &loose, frame, s);
-        pass.crowded = crowded;
-        Some(pass)
-    })
+    Some(grounds.framed(pass, frame, fitted.map(|fitted| fitted.world_per_px)))
 }
 
 /// Every id a pin can hold in a domain: itself, its items and their elements. O(them).

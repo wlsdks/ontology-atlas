@@ -64,7 +64,8 @@ the picture clearly larger, the layout is fitted to the name rows and the
 captions rest: a resting caption draws only what is to review, and a pointed-at or
 selected domain shows its whole caption; the resting lines, the scope line and
 the key still state the connections. A rebuild that keeps remembered
-positions keeps that choice. The hub reserves the circle
+positions keeps captions at rest; where they are shown, they rest once the names and captions would
+take half the window, about where a folder opens with them at rest. The hub reserves the circle
 its name and caption lines take, in screen pixels too. The clusters then spread to the overview's aspect, so
 the first fit fills the free map. Concepts outside every domain sit in an
 empty corner. Every domain and capability keeps a disc and a pick target,
@@ -195,9 +196,12 @@ ground, so whose a domain is reads from where it stands:
 - **Saving.** Nothing on the map moves when a save adds or removes something, in any project, or
   gives a domain to another one: only what is new looks for room, and the camera moves to show it.
   A new capability takes the nearest clear place on its own domain's side; a new element takes a free
-  place in its fan; a new domain goes where its forces put it, else to the nearest clear place where
-  its own project's marks are the nearest ones, and only a project shut in on every side sends it
-  past the others; a new project fades in beside them all. A project written over domains already on
+  place in its fan; a new domain goes where its forces put it, else to the clear place nearest its
+  project's mark where its own project's marks are the nearest ones, and only a project shut in on
+  every side sends it past the others; a new project fades in beside them all. What is new gets room
+  for its name at one size, worked out from what the folder holds and the window and never from how
+  wide the map stands, so a map written one save at a time stays about as large as the folder opens,
+  or smaller (`projects/reserve.rs`). A project written over domains already on
   the map gets its mark in the clear place nearest to their middle, and a domain that changes project
   stays where it is: the line to its mark says whose it is until the folder is opened again, which
   arranges it. A capability that changes domain goes to its new one. A project taken out fades where
@@ -207,8 +211,11 @@ ground, so whose a domain is reads from where it stands:
 - **What may overlap then.** Names keep their size on screen, so when a save makes the open map
   show smaller, fewer of them have a clear place, and the channel between two projects looks
   narrower; the names left out come back with the zoom. A capability that gains many elements can reach into its neighbour's fan.
-  No disc of one project covers another's, and what is new never lands on a mark. Opening the
-  folder again clears the overlaps.
+  No disc of one project covers another's, and what is new never lands on a mark. Marks keep their
+  size on screen too: in a folder written one whole domain at a time, the domains placed first stand
+  close for the map it becomes, and from about 40 domains of six capabilities their discs overlap
+  some of their own capabilities in the overview until the map is zoomed in. Opening the folder
+  again clears the overlaps.
 
 Dependency lines pass beside every project's name and disc. Where two stand too close for a line to
 have its air, it runs midway between them. Neural stands every project on a ring. The hex board

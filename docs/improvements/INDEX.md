@@ -100,6 +100,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Dragging a concept works out its neighbours once, when it is grabbed](map/a-drag-finds-its-neighbours-once.md): 10,000 concepts: that part of a frame went from about 2.4 ms to 0.07 ms (2026-11-29)
 - [Drawing a frame no longer throws away its lists](map/a-frame-reuses-what-the-last-one-made.md): 3,000 concepts: from 733 KB to about 272 KB of throwaway memory a frame (2026-11-13)
 - [A large map settles in well under a second](map/a-large-map-settles-in-under-a-second.md): 20,000 concepts: from about 12 s to 430 to 480 ms of layout (2026-12-16)
+- [A map grown by many saves keeps the size it opens at](map/a-map-grown-by-saves-keeps-its-size.md): 50 domains of six written one save at a time: from 96 million world units across to 3,594, where opening gives 9,055 (2026-12-24)
 - [Saving a note in a folder without domains no longer stalls the map](map/a-map-without-domains-saves-without-a-stall.md): 20,000 files: from 0.5 to 1.1 s a save to about 80 to 125 ms (2026-12-19)
 - [A map that does not move draws nothing](map/a-resting-map-draws-nothing.md): 12,000 concepts at rest: from 120 frames a second to 0 (2026-09-28)
 - [A save that touches many projects asks a grid what is near](map/a-save-over-many-projects-asks-a-grid.md): a new domain in each of 200 projects: from 2,315 to 255 ms (2026-12-24)

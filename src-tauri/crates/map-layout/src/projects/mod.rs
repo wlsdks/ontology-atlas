@@ -4,15 +4,16 @@
 //! A first project that holds most of the folder keeps the picture it has alone and the others go
 //! beside it; otherwise each ground takes the shape that shows the whole largest. A project of one
 //! or two domains holds them close, and those projects stand together in one block. What a session
-//! already showed keeps its place (`held.rs`).
+//! already showed keeps its place (`held.rs`), and what is new has room at one scale (`reserve.rs`).
 //!
-//! The scale is found as one project's is (`fit.rs`): the grounds are laid out at a scale, arranged
-//! as boxes, and laid out again at the scale that arrangement shows. Cost: at most
-//! `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside the
-//! arranging (`arrange.rs`).
+//! A folder just opened has its scale found as one project's is (`fit.rs`): the grounds are laid out
+//! at a scale, arranged as boxes, and laid out again at the scale that arrangement shows. Cost: at
+//! most `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside
+//! the arranging (`arrange.rs`); a save takes one of each ground already shown.
 
 mod arrange;
 mod held;
+mod reserve;
 mod stood;
 #[cfg(test)]
 mod tests;
@@ -668,7 +669,7 @@ impl Grounds<'_> {
         let mut placed = Vec::with_capacity(ids.len());
         if !ids.is_empty() {
             let pitch = tokens.orphan_pitch;
-            let members: Vec<(Point, f64)> = (pieces.iter())
+            let taken: Vec<(Point, f64)> = (pieces.iter())
                 .flat_map(|(piece, by)| {
                     let reach: HashMap<&str, f64> = (piece.layout.clusters.iter())
                         .flat_map(|c| &c.items)
@@ -683,7 +684,7 @@ impl Grounds<'_> {
                     items.chain(domains).collect::<Vec<_>>()
                 })
                 .collect();
-            if let Some(places) = beside_the_loose(&ids, loose, &members, pitch, self.stop) {
+            if let Some(places) = beside_the_loose(&ids, loose, &taken, pitch, self.stop) {
                 for &at in &places {
                     grow(&mut extent, at, pitch);
                 }
@@ -1021,9 +1022,10 @@ pub(crate) fn lay_out_projects(input: &LayoutInput<'_>, stop: &Stop<'_>) -> Opti
         ..full
     });
     if let Some(pins) = input.pins {
-        let frame = rows.filter(|_| pins.compact_titles).unwrap_or(full);
+        let compact = pins.compact_titles || (rows.is_some() && grounds.captions_outgrow(full));
+        let frame = rows.filter(|_| compact).unwrap_or(full);
         if let Some(pass) = as_shown(grounds, pins, frame) {
-            return Some(pass.into_layout(area, pins.compact_titles));
+            return Some(pass.into_layout(area, compact));
         }
     }
     if model.first_leads {

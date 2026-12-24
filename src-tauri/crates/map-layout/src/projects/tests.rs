@@ -10,6 +10,7 @@ use super::arrange::apart;
 use super::*;
 use crate::layout_flat_graph;
 
+mod growth;
 #[path = "../../tests/projects_input/mod.rs"]
 mod projects_input;
 mod saves;
