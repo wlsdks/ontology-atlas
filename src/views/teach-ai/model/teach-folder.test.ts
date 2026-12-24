@@ -439,7 +439,7 @@ describe('an answer that does not settle its question', () => {
     expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'asked' });
     expect(failed()).toMatchObject({ number: 2, words: 'Delivery is 4,000.' });
     await keep('Wrapping is 2,000.');
-    expect(kept.at(-1)!.job).toEqual({ kind: 'correction', jobPath: 'Quotes', replaces: 2, words: 'Wrapping is 2,000.' });
+    expect(kept.at(-1)!.job).toEqual({ kind: 'correction', jobPath: 'Quotes', replaces: 2, replacedWords: 'Delivery is 4,000.', words: 'Wrapping is 2,000.' });
     // Until the case is done with it, the new answer stands there and nothing is asked.
     expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'given', words: 'Wrapping is 2,000.' });
     expect(openQuestions(work())).toEqual([]);
@@ -825,7 +825,7 @@ describe('a job in use', () => {
     const rule = { ...work().rules!.rules[0]!, number: 2, isJobSentence: false };
     folder.update(work().id, (now) => ({ ...now, panel: { kind: 'correct', rule: 2 }, drafts: { 'correct:2': 'New' } }));
     await folder.keep(work().id, { kind: 'correct', rule, words: 'New', settled: { words: 'New' }, typed: 'New' }, OWNER);
-    expect(kept[0]!.job).toEqual({ kind: 'correction', jobPath: work().jobPath, replaces: 2, words: 'New' });
+    expect(kept[0]!.job).toEqual({ kind: 'correction', jobPath: work().jobPath, replaces: 2, replacedWords: 'Write quotes', words: 'New' });
     expect(work()).toMatchObject({ panel: null, drafts: {} });
     const second = await turn(1);
     expect(numbersOf(second)).toEqual([1]);

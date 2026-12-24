@@ -763,7 +763,7 @@ function closed(work: JobWork): JobWork {
 function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {
   // A corrected sentence of a job nothing is kept of keeps the job, in the new words.
   if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer };
-  if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, words: said.words };
+  if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, replacedWords: replaced.words, words: said.words };
   if (!answer) throw new Error('nothing to keep');
   return { kind: 'kept', jobPath: work.jobPath, answer };
 }

@@ -62,6 +62,8 @@ export interface JobAnswerToKeep {
         kind: 'correction';
         jobPath: string;
         replaces: number;
+        /** The words of that rule as they were read: another writer may have used its number since. */
+        replacedWords: string;
         words: string;
       };
   decidedBy: string;
