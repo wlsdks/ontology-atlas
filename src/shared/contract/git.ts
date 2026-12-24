@@ -7,8 +7,9 @@ export interface GitOperations {
 }
 
 /**
- * The open folder a caller names, reached only through its grant, which is asked when a read runs
- * and never while the input decodes, as `AskedRepository` is.
+ * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
+ * never while the input decodes: decoding runs on the main thread, where a folder on a drive that
+ * does not answer would freeze the window.
  */
 export type AskedVault = string;
 

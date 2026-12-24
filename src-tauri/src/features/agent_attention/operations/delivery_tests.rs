@@ -52,7 +52,7 @@ fn asked(screen: &Arc<NotedScreen>, name: &str, input: &Value) -> Result<String,
     let catalogue = catalogue.build().expect("no name twice");
     match catalogue.dispatch(&MINT.caller(), name, input) {
         Ok(Dispatched::Answered(answer)) => Ok(answer.into_string()),
-        Ok(Dispatched::Pending(_)) => panic!("{name} was left waiting"),
+        Ok(_) => panic!("{name} was left waiting"),
         Err(failure) => Err(failure.code()),
     }
 }

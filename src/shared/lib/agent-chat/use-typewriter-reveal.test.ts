@@ -1,12 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useTypewriterReveal } from './use-typewriter-reveal';
+import { REVEAL_STEP_MS, useTypewriterReveal } from './use-typewriter-reveal';
 
 let frames: Array<() => void> = [];
+let now = 0;
 
-function runFrames(count: number) {
+function runFrames(count: number, frameMs = REVEAL_STEP_MS) {
   for (let i = 0; i < count; i += 1) {
+    now += frameMs;
     const queued = frames;
     frames = [];
     act(() => {
@@ -17,8 +19,9 @@ function runFrames(count: number) {
 
 beforeEach(() => {
   frames = [];
+  now = 0;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.push(() => callback(0));
+    frames.push(() => callback(now));
     return frames.length;
   });
   vi.stubGlobal('cancelAnimationFrame', () => {});
@@ -92,5 +95,32 @@ describe('typewriter reveal shows text as it was written, not as it arrived', ()
     const hook = renderHook(() => useTypewriterReveal('지난 턴의 답', false));
     expect(hook.result.current).toBe('지난 턴의 답');
     expect(frames, 'a frame was scheduled although there is nothing to animate').toHaveLength(0);
+  });
+
+  it('a display of 120 Hz draws no more steps than one of 30, so each step parses the answer only that often', () => {
+    let draws = 0;
+    renderHook(() => {
+      draws += 1;
+      return useTypewriterReveal('a'.repeat(4000), true);
+    });
+    const before = draws;
+    runFrames(12, 8);
+    expect(draws - before).toBeLessThanOrEqual(Math.ceil((12 * 8) / REVEAL_STEP_MS));
+    expect(draws - before).toBeGreaterThan(0);
+  });
+
+  it('a panel put away shows all that arrived without a frame, and types none of it again on return', () => {
+    const hook = renderHook(({ text, seen }) => useTypewriterReveal(text, true, seen), {
+      initialProps: { text: 'a'.repeat(100), seen: false },
+    });
+    expect(hook.result.current).toBe('a'.repeat(100));
+    expect(frames, 'a frame was asked for although nobody sees the panel').toHaveLength(0);
+
+    hook.rerender({ text: 'a'.repeat(100), seen: true });
+    expect(hook.result.current).toBe('a'.repeat(100));
+    hook.rerender({ text: `${'a'.repeat(100)}bcd`, seen: true });
+    expect(hook.result.current).toBe('a'.repeat(100));
+    runFrames(10);
+    expect(hook.result.current).toBe(`${'a'.repeat(100)}bcd`);
   });
 });

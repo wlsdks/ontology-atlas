@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use confined_files::VaultRoot;
 use folder_answers::evidence::{DocDatesQuestion, DocDatesReply, EvidenceReply};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
 
@@ -41,7 +40,7 @@ const PAY: &str = "---\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\n";
 const SHIP: &str = "---\nkind: capability\ntitle: Ship\npath: src/ship.ts\n---\n";
 
 fn rows(vault: &Path) -> EvidenceRows {
-    let mut folder = OpenFolder::new(VaultRoot::open(vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     EvidenceRows::of(&folder)
 }
@@ -202,7 +201,7 @@ fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
     plant_map_beside_code(&map, &code);
     let vault = map.join("docs");
     let kept = KeptDates::default();
-    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(&vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     let title_at = |at: u32| folder.concepts()[at as usize].title.to_string();
     let measured = || {
@@ -331,7 +330,7 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
     commit(&root, 3, &[("src/pay.ts", "pay(2)\n")]);
     let kept = KeptDates::default();
     let vault = root.join("docs");
-    let mut folder = OpenFolder::new(VaultRoot::open(&vault).unwrap(), 1);
+    let mut folder = OpenFolder::new(crate::vault::GrantedVault::at(&vault).open().unwrap(), 1);
     folder.open(&Cancellation::default(), &mut |_: FolderMessage| {});
     let sources: Vec<Option<Arc<str>>> = folder
         .concepts()
@@ -374,11 +373,17 @@ fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
 
 /// `id Reason` for each path as the app answers it, or an empty text.
 fn holders(held: &HeldFileConcepts, paths: &[&Path]) -> Vec<String> {
+    holders_after(held, None, paths)
+}
+
+/// As [`holders`], with what `read` says commits moved.
+fn holders_after(held: &HeldFileConcepts, read: Option<&GitRead>, paths: &[&Path]) -> Vec<String> {
     let paths: Vec<String> = paths
         .iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect();
-    let EvidenceReply::ConceptsOf { files } = held.answer(&paths, None, None) else {
+    let EvidenceReply::ConceptsOf { files } = held.answer(code_facts(read), &paths, None, None)
+    else {
         panic!("concepts");
     };
     let told = |answer: FileAnswer| match answer {
@@ -430,6 +435,29 @@ fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktre
 
     git(&repo, 3, &["worktree", "remove", "--force", "../two"]);
     assert_eq!(holders(&held, &asked), [pay, pay, pay, "", note]);
+}
+
+#[test]
+fn a_file_a_commit_moved_is_cited_by_the_name_its_concept_still_has() {
+    let root = crate::test_folder::TestFolder::canonical("file-concepts-renamed");
+    let repo = root.join("repo");
+    plant_shop(&repo);
+    commit(&repo, 2, &[("lib/other.ts", "other(1)\n")]);
+    git(&repo, 3, &["mv", "src/pay.ts", "lib/pay.ts"]);
+    git(&repo, 3, &["commit", "-qm", "move"]);
+    let vault = repo.join("map");
+    let held = held_file_concepts(&vault);
+    let read = read(&KeptDates::default(), &vault);
+    let paths = [
+        &*repo.join("lib/pay.ts"),
+        &*repo.join("src/pay.ts"),
+        &*repo.join("lib/other.ts"),
+    ];
+    assert_eq!(
+        holders_after(&held, Some(&read), &paths),
+        [PAY_HELD, PAY_HELD, ""]
+    );
+    assert_eq!(holders(&held, &paths), ["", PAY_HELD, ""]);
 }
 
 #[test]
@@ -524,7 +552,7 @@ fn a_folder_the_window_let_go_is_not_answered_for_from_what_was_kept() {
     let folders = HeldFolders::default();
     let window = "file-concepts-let-go";
     let open = |open_id: u32| {
-        let vault = VaultRoot::open(&root).unwrap();
+        let vault = crate::vault::GrantedVault::at(&root).open().unwrap();
         let hears = Box::new(|_: FolderMessage| {});
         let going = Arc::new(Cancellation::default());
         folders.start(window, vault, open_id, going, hears).unwrap()

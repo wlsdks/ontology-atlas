@@ -10,7 +10,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::lower_hex::lower_hex;
-use crate::vault::scope::{names_on_disk, resolve_named_inside};
+use crate::vault::GrantedVault;
 
 #[expect(
     clippy::large_stack_arrays,
@@ -41,13 +41,14 @@ pub(crate) fn copy_hashing(
     Ok((lower_hex(&hasher.finalize()), length))
 }
 
-fn hash_and_length(path: &Path) -> Result<(String, u64), String> {
-    let mut file = fs::File::open(path).map_err(|err| err.to_string())?;
-    copy_hashing(&mut file, &mut std::io::sink()).map_err(|err| err.to_string())
+fn hash_file(mut file: fs::File) -> Result<String, String> {
+    copy_hashing(&mut file, &mut std::io::sink())
+        .map(|(hash, _)| hash)
+        .map_err(|err| err.to_string())
 }
 
 pub(crate) fn hash_path(path: &Path) -> Result<String, String> {
-    hash_and_length(path).map(|(hash, _)| hash)
+    hash_file(fs::File::open(path).map_err(|err| err.to_string())?)
 }
 
 /// The most files one call hashes: every byte of each is read before it answers.
@@ -73,14 +74,16 @@ pub fn hash_vault_files(
             return Err(TOO_MANY_FILES.into());
         }
         // A folder that cannot be opened makes each of its files unreadable, as below.
-        let names = names_on_disk(&root_path);
+        let names = GrantedVault::named(&root_path).and_then(|vault| vault.names());
         let mut hashes = Vec::with_capacity(relative_paths.len());
         for relative_path in relative_paths {
             let sha256 = names
                 .as_ref()
                 .map_err(Clone::clone)
-                .and_then(|names| resolve_named_inside(&root_path, names, &relative_path))
-                .and_then(|path| hash_path(&path))
+                .and_then(|names| {
+                    GrantedVault::named(&root_path)?.open_file_among(names, &relative_path)
+                })
+                .and_then(hash_file)
                 .ok();
             hashes.push(VaultFileHash {
                 relative_path,

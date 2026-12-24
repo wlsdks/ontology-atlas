@@ -225,7 +225,7 @@ pub(super) struct ChangeEntry {
 )]
 pub(super) fn file_time(path: &Path) -> Option<f64> {
     let modified = fs::symlink_metadata(path).ok()?.modified().ok()?;
-    Some(crate::vault::read::whole_milliseconds_since_epoch(modified) as f64)
+    Some(confined_files::epoch_milliseconds(modified) as f64)
 }
 
 pub(super) fn build_change_summary(

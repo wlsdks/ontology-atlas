@@ -14,15 +14,18 @@ version = "0.1.0"
 dependencies = [
  "actor-kit",
  "atlas-contract",
+ "confined-files",
  "proc-macro2",
  "quote",
  "serde",
  "serde_json",
  "syn 2.0.119",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "toml",
  "ts-rs",
+ "uuid",
 ]
 
 [[package]]

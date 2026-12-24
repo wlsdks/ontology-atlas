@@ -71,6 +71,20 @@ pub enum DoorCode {
     UnknownOperation,
     InvalidInput,
     DeadlinePassed,
+    /// The door holds no such offer: it ran out, its answer was forgotten, or another start of Atlas
+    /// made it. So it never says whether anything was changed.
+    OfferExpired,
+    /// The second read of the target differs from what the offer rested on.
+    TargetChanged,
+    /// A change that holds one of the same claims is not over.
+    Busy,
+    /// The line that must stand before the change could not be written.
+    CannotRecord,
+    /// The act log cannot be locked where it is, so nothing keeps a second Atlas out of it.
+    CannotLockRecord,
+    /// Another copy of Atlas holds the act log.
+    AnotherAtlas,
+    AppClosing,
     AtlasDefect,
 }
 
@@ -81,6 +95,13 @@ impl FailureCode for DoorCode {
             Self::UnknownOperation => "unknown-operation",
             Self::InvalidInput => "invalid-input",
             Self::DeadlinePassed => "deadline-passed",
+            Self::OfferExpired => "offer-expired",
+            Self::TargetChanged => "target-changed",
+            Self::Busy => "act-busy",
+            Self::CannotRecord => "cannot-record",
+            Self::CannotLockRecord => "cannot-lock-record",
+            Self::AnotherAtlas => "another-atlas",
+            Self::AppClosing => "app-closing",
             Self::AtlasDefect => "atlas-defect",
         }
     }
@@ -88,7 +109,11 @@ impl FailureCode for DoorCode {
     fn class(&self) -> FailureClass {
         match self {
             Self::UnknownOperation | Self::InvalidInput => FailureClass::Invalid,
-            Self::DeadlinePassed => FailureClass::NotNow,
+            Self::OfferExpired | Self::TargetChanged => FailureClass::Changed,
+            Self::DeadlinePassed | Self::Busy => FailureClass::NotNow,
+            Self::CannotRecord | Self::CannotLockRecord | Self::AnotherAtlas | Self::AppClosing => {
+                FailureClass::Outside
+            }
             Self::AtlasDefect => FailureClass::Defect,
         }
     }

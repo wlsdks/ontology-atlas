@@ -78,6 +78,7 @@ impl From<SentChange> for PathChange {
             is_dir: sent.is_dir,
             last_changed_at: sent.last_changed_at,
             last_commit: sent.last_commit,
+            later_names: Vec::new(),
         }
     }
 }
@@ -146,6 +147,7 @@ pub(super) fn evidence_states(
         } => {
             return FileConcepts::of(rows, &SourceChoice::default()).answer(
                 &code_folders(),
+                &[],
                 paths,
                 from.as_deref(),
                 project.as_deref(),

@@ -15,7 +15,7 @@ use vault_validation::MapCheckRule;
 use super::*;
 use crate::harness_improve::runtime::env::Pressure;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 const MARKER: &str = "PLANTED-MARKER-4c1d";
 
@@ -355,9 +355,19 @@ fn a_repository_git_refuses_is_a_failure_with_gits_words_and_never_no_repository
 fn a_stopped_run_asks_git_nothing_at_all() {
     let project = Project::plant("stopped-first");
     let stop = Arc::new(AtomicBool::new(true));
-    let stopped = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+    let stopped = check_folder(
+        &crate::vault::GrantedVault::at(&project.vault()),
+        stop,
+        TIME_LIMIT,
+    )
+    .unwrap();
     assert_eq!(stopped.outcome, Outcome::Stopped);
-    let over = check_folder(&project.vault(), Arc::default(), Duration::ZERO).unwrap();
+    let over = check_folder(
+        &crate::vault::GrantedVault::at(&project.vault()),
+        Arc::default(),
+        Duration::ZERO,
+    )
+    .unwrap();
     assert_eq!(over.outcome, Outcome::OverTime);
 }
 
@@ -368,7 +378,12 @@ fn quitting_stops_every_run_and_waits_for_it() {
         ["a", "b"].map(|id| (id.to_string(), Arc::default())).into();
     stop_every(&runs);
     for stop in runs.into_values() {
-        let run = check_folder(&project.vault(), stop, TIME_LIMIT).unwrap();
+        let run = check_folder(
+            &crate::vault::GrantedVault::at(&project.vault()),
+            stop,
+            TIME_LIMIT,
+        )
+        .unwrap();
         assert_eq!(run.outcome, Outcome::Stopped);
     }
     // A run is work the exit handler waits for, so none begins once it has.
@@ -420,7 +435,12 @@ fn a_stopped_run_and_one_over_its_time_keep_nothing_and_say_which() {
     // The stop was for one run: the id is free again.
     assert_eq!(project.run_as("ended-a").unwrap().outcome, Outcome::Checked);
 
-    let over = check_folder(&project.vault(), Arc::default(), Duration::ZERO).unwrap();
+    let over = check_folder(
+        &crate::vault::GrantedVault::at(&project.vault()),
+        Arc::default(),
+        Duration::ZERO,
+    )
+    .unwrap();
     assert_eq!(over.outcome, Outcome::OverTime);
     assert_eq!((over.concepts, over.findings.len()), (0, 0));
 }

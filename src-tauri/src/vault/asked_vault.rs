@@ -1,13 +1,12 @@
-use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::io;
 
 use atlas_contract::{
     Definite, FailureClass, FailureCode, PageType, Subject, WireInput, lists_codes,
 };
-use confined_files::{SidecarError, VaultSidecar};
 use serde::Deserialize;
 
-use super::scope::{FolderRefused, granted_vault_folder};
+use super::granted::GrantedVault;
+use super::scope::FolderRefused;
 
 pub(crate) mod folders;
 
@@ -28,43 +27,14 @@ impl AskedVault {
     }
 
     pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
-        granted_vault_folder(&self.0)
-            .map(GrantedVault)
-            .map_err(VaultRefused::of)
+        GrantedVault::named_or_refused(&self.0).map_err(VaultRefused::of)
     }
 }
 
-/// A vault the person granted. Only [`AskedVault::granted`] makes one.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct GrantedVault(PathBuf);
-
-impl GrantedVault {
-    /// For a read that is asked by folder, as each of Git's is.
-    pub(crate) fn folder(&self) -> &Path {
-        &self.0
-    }
-
-    /// The files Atlas keeps beside its notes.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the one place a named vault's records are opened from, once it is granted"
-    )]
-    pub(super) fn sidecar(&self) -> VaultSidecar {
-        VaultSidecar::of_real_path(self.0.clone())
-    }
-
-    /// What `read` makes of the record `name`, once more when the file was cut under it: a writer that
-    /// replaces its last line is done by then.
-    pub(super) fn read_record<T>(
-        &self,
-        name: &str,
-        mut read: impl FnMut(&mut dyn Read) -> io::Result<T>,
-    ) -> Result<Option<T>, SidecarError> {
-        let sidecar = self.sidecar();
-        match sidecar.read_with(name, &mut read) {
-            Err(SidecarError::Changed(_)) => sidecar.read_with(name, read),
-            told => told,
-        }
+#[cfg(test)]
+impl From<&std::path::Path> for AskedVault {
+    fn from(folder: &std::path::Path) -> Self {
+        Self(folder.to_string_lossy().into_owned())
     }
 }
 
@@ -117,6 +87,7 @@ mod tests {
     use super::*;
     use crate::test_folder::TestFolder;
     use crate::vault::grants::{EnforcedScope, initialize};
+    use confined_files::SidecarError;
 
     const _: () = {
         const fn is_read<T: WireInput>() {}

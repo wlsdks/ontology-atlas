@@ -6,7 +6,8 @@
 //!
 //! 1. The concept whose own note the file is ([`FileReason::Document`]).
 //! 2. Every concept that cites the file by path: its `path:`, or an element entry that is a path, is
-//!    the file or the deepest folder over it that any names ([`FileReason::Path`]).
+//!    the file or the deepest folder over it that any names ([`FileReason::Path`]). A file commits
+//!    moved is still the one an earlier name of it cites.
 //! 3. Every other concept whose text names the file ([`FileReason::Text`]).
 //! 4. Without any of these, the one concept or domain the file lies near ([`FileReason::Near`]).
 //!
@@ -35,7 +36,7 @@ use vault_document::nfc;
 use vault_document::schema::MAP_KINDS;
 use vault_validation::CONCEPT_KINDS;
 
-use super::{EvidenceReply, EvidenceRows, SourceChoice};
+use super::{CodeFacts, EvidenceReply, EvidenceRows, SourceChoice};
 
 /// The most files one question may name; the caller asks about more in several.
 pub const FILES_PER_QUESTION_MAX: usize = 2000;
@@ -102,6 +103,13 @@ pub enum NotLookedAt {
     SeveralFolders,
     /// It came after the most files one question may name.
     PastLimit,
+}
+
+/// The code folders files lie in, and the cited files commits moved in them.
+#[derive(Clone, Copy)]
+struct Places<'p> {
+    folders: &'p CodeFolders,
+    moved: &'p MovedFiles,
 }
 
 /// The place of a concept in [`FileConcepts::concepts`].
@@ -310,6 +318,36 @@ struct Module {
     is_namesake: bool,
 }
 
+/// The names that cite a file commits moved, by its source and each name commits gave it since.
+struct MovedFiles(HashMap<(usize, String), Vec<String>>);
+
+impl MovedFiles {
+    /// `code` by source. O(cited files).
+    fn of(code: &[CodeFacts]) -> Self {
+        let mut cited_as: HashMap<(usize, String), Vec<String>> = HashMap::new();
+        for (source, facts) in code.iter().enumerate() {
+            for (cited, change) in &facts.cited {
+                let Some(Named::Relative(cited)) = Named::of(cited) else {
+                    continue;
+                };
+                for later in &change.later_names {
+                    let names = cited_as.entry((source, nfc(later).into_owned()));
+                    names.or_default().push(cited.clone());
+                }
+            }
+        }
+        Self(cited_as)
+    }
+
+    fn cited_as(&self, source: usize, path: &str) -> &[String] {
+        if self.0.is_empty() {
+            return &[];
+        }
+        let names = self.0.get(&(source, path.to_string()));
+        names.map_or(&[], Vec::as_slice)
+    }
+}
+
 /// Every concept with a note, ready to be asked about files.
 #[derive(Debug, Clone, Default)]
 pub struct FileConcepts {
@@ -394,23 +432,29 @@ impl FileConcepts {
 
     /// For each of `paths` in order, what the map says of it. A relative path is read from `from`, the
     /// folder its agent works in, and without one from every code folder. With `project`, the slug of
-    /// a project's note, a concept other projects alone contain is left out. O(paths × their depth),
-    /// whatever the size of the map.
+    /// a project's note, a concept other projects alone contain is left out. `code` tells, by source,
+    /// which cited files commits moved. O(cited files + paths × their depth), whatever the size of the
+    /// map.
     pub fn answer(
         &self,
         folders: &CodeFolders,
+        code: &[CodeFacts],
         paths: &[String],
         from: Option<&str>,
         project: Option<&str>,
     ) -> EvidenceReply {
         let project = project.and_then(|slug| self.projects.get(slug));
+        let places = Places {
+            folders,
+            moved: &MovedFiles::of(code),
+        };
         let asked = |(at, path): (usize, &String)| {
             if at >= FILES_PER_QUESTION_MAX {
                 return FileAnswer::NotLookedAt {
                     why: NotLookedAt::PastLimit,
                 };
             }
-            self.answer_of(folders, path, from, project)
+            self.answer_of(places, path, from, project)
         };
         EvidenceReply::ConceptsOf {
             files: paths.iter().enumerate().map(asked).collect(),
@@ -419,7 +463,7 @@ impl FileConcepts {
 
     fn answer_of(
         &self,
-        folders: &CodeFolders,
+        places: Places,
         path: &str,
         from: Option<&str>,
         project: Option<&Arc<str>>,
@@ -432,18 +476,18 @@ impl FileConcepts {
         let marks = match named {
             None => return not_looked_at(NotLookedAt::NoPath),
             Some(Named::Absolute(path)) => {
-                let Some((source, path)) = folders.place(&path) else {
+                let Some((source, path)) = places.folders.place(&path) else {
                     return not_looked_at(NotLookedAt::OutsideCode);
                 };
-                self.marks_in(folders, source, path, project)
+                self.marks_in(places, source, path, project)
             }
             Some(Named::Relative(path)) => {
-                let ontology = folders.ontology.as_ref().map(|(source, _)| *source);
+                let ontology = places.folders.ontology.as_ref().map(|(source, _)| *source);
                 let sources: BTreeSet<usize> =
                     self.by_source.keys().copied().chain(ontology).collect();
                 let mut found = sources
                     .into_iter()
-                    .map(|source| self.marks_in(folders, source, &path, project))
+                    .map(|source| self.marks_in(places, source, &path, project))
                     .filter(|marks| !marks.is_empty());
                 let marks = found.next().unwrap_or_default();
                 if found.next().is_some() {
@@ -461,8 +505,8 @@ impl FileConcepts {
 
     fn marks_in(
         &self,
-        folders: &CodeFolders,
-        source: usize,
+        Places { folders, moved }: Places,
+        at_source: usize,
         path: &str,
         project: Option<&Arc<str>>,
     ) -> Vec<FileMark> {
@@ -478,17 +522,17 @@ impl FileConcepts {
             folded: &folded,
         };
         let note = folders
-            .note_path(source, place)
+            .note_path(at_source, place)
             .and_then(|note| self.notes.at(note));
         if let Some(own) = note {
             let own = only(&own).and_then(of).map(|held| &held.concept);
             let mark = own.map(|concept| concept.mark(FileReason::Document));
             return mark.into_iter().collect();
         }
-        let Some(source) = self.by_source.get(&source) else {
+        let Some(source) = self.by_source.get(&at_source) else {
             return Vec::new();
         };
-        let by_path = source.citing(place);
+        let by_path = source.citing(place, moved.cited_as(at_source, path));
         let in_text = source.in_text.at(place).unwrap_or_default();
         let in_text = in_text.iter().filter(|at| !by_path.contains(at));
         let cited = by_path
@@ -549,8 +593,23 @@ impl SourceConcepts {
         Some(path)
     }
 
-    /// The concepts that cite `path` or the deepest folder over it that any cites.
-    fn citing(&self, place: Spelled) -> Vec<At> {
+    /// The concepts that cite the file at `place` by that name or by one it had `before`, else those
+    /// that cite the deepest folder over it that any cites.
+    fn citing(&self, place: Spelled, before: &[String]) -> Vec<At> {
+        let by_earlier = before.iter().filter_map(|name| {
+            let folded = name.to_lowercase();
+            self.named.at(Spelled {
+                path: name,
+                folded: &folded,
+            })
+        });
+        let mut cited: Vec<At> = by_earlier.flatten().collect();
+        if !cited.is_empty() {
+            cited.extend(self.named.at(place).unwrap_or_default());
+            cited.sort_unstable();
+            cited.dedup();
+            return cited;
+        }
         place
             .with_folders_over()
             .find_map(|named| self.named.at(named))

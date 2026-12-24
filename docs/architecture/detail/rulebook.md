@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-276 rows: 98 enforced, 17 ratcheted, 147 planned, 14 withdrawn
+276 rows: 102 enforced, 17 ratcheted, 143 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -35,7 +35,7 @@ from its rows:
 | ERR | 6 | 2 | 5 | 0 | 13 |
 | LIFE | 3 | 1 | 4 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
-| PERS | 4 | 2 | 4 | 0 | 10 |
+| PERS | 5 | 2 | 3 | 0 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 6 |
 | PAGE | 1 | 6 | 14 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
@@ -44,8 +44,8 @@ from its rows:
 | PROC | 0 | 0 | 12 | 0 | 12 |
 | TURN | 0 | 0 | 15 | 0 | 15 |
 | BOT | 0 | 0 | 13 | 0 | 13 |
-| invariant | 5 | 0 | 12 | 0 | 17 |
-| concurrency | 3 | 0 | 3 | 0 | 6 |
+| invariant | 7 | 0 | 10 | 0 | 17 |
+| concurrency | 4 | 0 | 2 | 0 | 6 |
 | test | 15 | 0 | 10 | 0 | 25 |
 | ratchet | 1 | 4 | 9 | 2 | 16 |
 
@@ -113,10 +113,10 @@ column; a row that names two slices is listed under both.
 | S08 | R-PAGE-9, R-PAGE-12, R-PAGE-15, R-PAGE-21, R-FACT-9, R-FACT-10, R-EVT-7, R-EVT-8, R3, R-OBS-5, T8, R-FACT-2, R-PROC-1 |
 | S09 | R-EVT-2, R-EVT-4, I4, R7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2, R-TEST-1, R-ERR-10, R-OBS-2, R-OBS-6, R-FACT-1, R-EVT-3, I17 |
 | S10 | R-NAME-5, R-CFG-2, R-VAL-4, R-ERR-1, R-ERR-3, R-ERR-4, R-ERR-8, R-ERR-11, R-ERR-12, R-LIFE-3, R-OBS-4, R-PERS-4, R-PERS-5, R-PERS-8, R-PERS-10, R-STATE-2, R-PAGE-4, R-PAGE-6, R-PAGE-7, R-PAGE-8, R-PAGE-10, R-PAGE-16, R-PAGE-17, R-PAGE-18, R-PAGE-19, R-PAGE-20, R-JOINT-3, R-FACT-5, R-EVT-6, R-EVT-10, R-PROC-3, I2, I5, I6, I14, C6, T7, T9, T10, T21, R5, R10, R-LIFE-1, R-LIFE-2, R-LIFE-7, R-EVT-1, R-EVT-5, R-PROC-2, I16, C2 |
-| S11 | R5 |
-| S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14 |
+| S11 | R5, I5 |
+| S13 | R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8, R-TURN-14, I6 |
 | S15 | R-SIZE-1, R-PAGE-22, R-TURN-1, R-TURN-2, R9 |
-| S16 | R-FLAG-3, R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, R6 |
+| S16 | R-FLAG-3, R-ERR-13, R-LIFE-8, R-PROC-4, R-TURN-4, R-TURN-5, R-TURN-6, R-TURN-7, R-TURN-8, R-TURN-9, R-TURN-11, R-TURN-14, R-TURN-13, I8, C6, R6 |
 | S17 | R-NAME-15, R-SIZE-4, R-DOC-2, R-VAL-1, R-EVT-9, R-TURN-3, R-TURN-14, R-TURN-15, T11, T13, R12 |
 | S18 | I8 |
 | S19 | R-TEST-2, R-STATE-3, R-TURN-11, R-BOT-1, R-BOT-3, R-BOT-7, R-BOT-8, R-BOT-11, I15 |
@@ -231,7 +231,7 @@ commit.
 | R-VAL-2 | [validation-and-config.md 2.3](validation-and-config.md) | type (`#[wire(…)]`) | "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new |
 | R-VAL-3 | [validation-and-config.md 2.3](validation-and-config.md) | withdrawn | withdrawn | withdrawn: no input has a number to clamp; the first bounded text of S10 brings it back as a type | none |
 | R-VAL-4 | [validation-and-config.md 2.3](validation-and-config.md) | type | "[R-VAL-4] `InvalidInput` has a field `value`: a refusal names `field`, `rule` and `limit` only; the caller already holds the value" | planned, S10 | new |
-| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | type (`AskedVault`, `AskedRepository`); lint (`canonicalize`, a `VaultSidecar` made elsewhere, family file) | "[R-VAL-5] take the vault as `AskedVault` and read through `GrantedVault::sidecar`" | enforced for the catalogue (`src-tauri/src/vault/asked_vault.rs`, `src-tauri/clippy.toml`); older commands take a text until they move | new, then each moved family |
+| R-VAL-5 | [validation-and-config.md 2.4](validation-and-config.md) | type (`AskedVault`, `AskedRepository`); lint (`canonicalize`, a `VaultRoot` or a `VaultSidecar` opened elsewhere, family file) | "[R-VAL-5] a folder the person opened is a vault::GrantedVault or GrantedSource: ask it to `open`" | enforced for the catalogue (`src-tauri/src/vault/asked_vault.rs`, `src-tauri/clippy.toml`); older commands take a text and make a `GrantedVault` of it (`src-tauri/src/vault/granted.rs`) | new, then each moved family |
 | R-VAL-6 | [validation-and-config.md 2.4](validation-and-config.md) | test | "[R-VAL-6] a path was answered before the grants were read: answer `starting`, which the caller retries after `afterMs`" | enforced for an operation that takes a vault (`src-tauri/src/vault/asked_vault.rs`); older commands answer "not granted" until they move | new, then each moved family |
 | R-SER-1 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-1] `Log` derives `Deserialize`: remove it, `#[wire(…)]` writes what its way needs" | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
 | R-SER-2 | [validation-and-config.md 4](validation-and-config.md) | type (`#[wire(…)]`) | "[R-SER-2] a word is kebab-case": the attribute writes it, so only a change of the attribute fails (`atlas-contract/tests/wire_shapes.rs`) | enforced (`wire-shape`, `atlas-contract/src/wrong_shapes.rs`); older types on `spelled_before_the_rules` of `src-tauri/shrinking-lists.toml` | new, then each moved family |
@@ -285,7 +285,7 @@ commit.
 | R-ERR-5 | [errors.md 4](errors.md) | lint (`disallowed-types`), ratchet | "[R-ERR-5] use a typed error enum: see errors.md R-ERR-5" | ratcheted, er-1; none allowed in a service crate | new, then touched |
 | R-ERR-6 | [errors.md 4](errors.md) | architecture test (no `From` for a failure enum but that of `Defect`) | "[R-ERR-6] map this error to a code by hand, or declare it a defect" | enforced (`failure-enums.contract.test.ts`) | new |
 | R-ERR-7 | [errors.md 5](errors.md) | lint (Clippy with `-D warnings`) | Clippy's own message, then "[R-ERR-7] return defect!(\"what\") for an impossible state" | enforced for `unwrap_used`, `indexing_slicing`, `panic` (`Cargo.toml:99-101`); ratcheted for `expect_used`: er-2 | all |
-| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, and for the lane (`actor-kit/src/lane/tests.rs`); the other edges planned, S10 | new |
+| R-ERR-8 | [errors.md 5](errors.md) | suite (one planted panic per edge), architecture test (no other `catch_unwind` in a service crate) | "[R-ERR-8] catch_unwind belongs to the four edges of errors.md R-ERR-8" | enforced for service crates by R-LINT-5, for the lane (`actor-kit/src/lane/tests.rs`) and for the door (`act-door/tests/door/changes.rs`); the other edges planned, S10 | new |
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
@@ -302,7 +302,7 @@ commit.
 | R-LIFE-4 | [lifecycle.md 5](lifecycle.md) | suite | "[R-LIFE-4] a second start wrote a file: do the check before stage 2" | planned, S20; the app does it today (`src-tauri/src/lib.rs:204`), and no check fails when that line goes | all |
 | R-LIFE-5 | [lifecycle.md 6](lifecycle.md) | lint (`disallowed-types`), type (`Start` has no defaults) | "[R-LIFE-5] start programs through the process port: see lifecycle.md R-LIFE-5" | ratcheted, lc-1 | new, then touched |
 | R-LIFE-6 | [lifecycle.md 7](lifecycle.md) | type (`End`, `ProcessKey`), lint (`disallowed-methods`), suite (a program that ignores TERM) | "[R-LIFE-6] signal a ProcessKey through the port: a bare process id may be another program" | enforced for the key (`machine-calls` doc-tests, `src-tauri/clippy.toml`, `act-door/tests/structure_rules.rs`); `End` and the program that ignores TERM planned, S03 | new |
-| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/src/vault/operations/vault_activity_log_tests.rs`); planned, S10 (`app-closing`) | new |
+| R-LIFE-7 | [lifecycle.md 2](lifecycle.md) | suite (the dispatcher's suite) | "[R-LIFE-7] answer starting or app-closing: do not hold the ask" | enforced for `starting` (`src-tauri/src/vault/operations/vault_activity_log_tests.rs`) and for an act's `app-closing` (`act-door/tests/door/quit.rs`) | new |
 | R-LIFE-8 | [lifecycle.md 7](lifecycle.md) | the engine suite's TERM-ignoring child at each of the five moments of section 7 | "[R-LIFE-8] `agent_end` sent KILL after Q22 with a person present: answer `Unsettled` and offer `agent_kill`" | planned, S16 |  |
 
 ### Observability ([observability.md](observability.md))
@@ -323,7 +323,7 @@ commit.
 | R-PERS-1 | [persistence.md 2](persistence.md) | generated-and-compared (inventory test against `app-files.toml`) | "[R-PERS-1] this path is not in app-files.toml: add its line with an owner and a kind: record, derived, log or scratch" | enforced (`act-door/tests/app_files_inventory.rs`; the page's files: `page-written-records.contract.test.ts`) | new |
 | R-PERS-2 | [persistence.md 3](persistence.md) | lint (`disallowed-methods`: `std::fs::write`, `File::create`, `set_len`, `seek` on a writer, in service crates) | "[R-PERS-2] write through confined_files::write_atomically or the log port" | ratcheted, ps-1 | new, then touched |
 | R-PERS-3 | [persistence.md 3.1](persistence.md) | type (`write_atomically` takes an `Expectation`) | "[R-PERS-3] say what you read: Expectation::ModifiedAt(..) or ::Text(..)" | enforced in `confined-files` (`atomic_write.rs:21,384`) | all |
-| R-PERS-4 | [persistence.md 3.2](persistence.md) | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "[R-PERS-4] build the whole line, then append once" | planned, S10 | new |
+| R-PERS-4 | [persistence.md 3.2](persistence.md) | type (the log port takes a finished line and a `Durable`), suite (crash suite) | "[R-PERS-4] build the whole line, then append once" | enforced for the act log (`confined-files/src/own_log/tests.rs`) | new |
 | R-PERS-5 | [persistence.md 4](persistence.md) | suite (one crash suite over every file kind on the list) | "[R-PERS-5] add app-files.toml's new kind to the crash suite" | planned, S10; the sweep is enforced (`temporary_name.rs`) | new |
 | R-PERS-6 | [persistence.md 5](persistence.md) | lint (no lock guard alive across `.await`, in the service lint file); review for "never the only guard", because it is a property of a design, not of a line | "[R-PERS-6] release the lock before waiting; correctness comes from the expectation check" | enforced for service crates, which may hold no lock at all (`confined-files/tests/family_boundary.rs`) | new |
 | R-PERS-7 | [persistence.md 6](persistence.md) | suite (round-trip case), lint (`from_utf8_lossy` outside the process port) | "[R-PERS-7] this text may be written back: read it as UTF-8 and fail with not-utf8" | enforced for the vault's Markdown (`document.rs` tests); ratcheted: ps-2 | all |
@@ -478,8 +478,8 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | I2 | [README.md 2](../README.md) | type: an act's code is handed the effect ports of its authority class and a query none; effect functions take proofs only the door makes (I5, I6) and are refused by lint elsewhere; ratchet R5 | that of R5; an effect without the door's proofs does not compile (that of I5, I6) | planned, S10 | new, then touched |
 | I3 | [README.md 2](../README.md) | type: `Caller` has no public constructor and no `Deserialize`, and only three mints, one per transport, make one; a compile-fail case; a test of the source refuses an input with a caller field | "[I3] input `NoteAddInput` has a field `caller`: the transport says who is calling" | enforced (`atlas-contract/src/wrong_additions.rs`; `act-door/tests/structure_rules.rs`) | all |
 | I4 | [README.md 2](../README.md) | type: `Life::Ended` only from an exit proof, a receipt has `Unsettled`; a property test removes each source in turn | "[I4] with source `session-list` removed, agent `a1` became ended: say unknown with a reason" | planned, S09 | new |
-| I5 | [README.md 2](../README.md) | type: effect functions take `Verified<T>`, which only the door's verify step returns and which cannot be stored | "[I5] an effect was called without `Verified<T>`: verify the target in the door's verify step" (the compile-fail case's name) | planned, S03 (processes), S10 | new |
-| I6 | [README.md 2](../README.md) | type: effect functions take `Logged`, which the act log's writer returns after the flush; only the acts that take something away (`TAKES_AWAY_ONLY`: the stops and the narrowing revocations, record D7) are handed the unrecorded form, and only the four take-away ports accept it; a file port that accepts it does not compile | "[I6] an effect was called without `Logged`: write the will-do line first" (the compile-fail case's name) | planned, S10 | new |
+| I5 | [README.md 2](../README.md) | type: `perform` takes `Cleared`, which only the door makes after its second look and which cannot be stored; suite: a target that changed is left alone | "[I5] a target that changed was changed all the same: look again after its line"; the compile-fail case's name | enforced for what an act names (`atlas-contract/src/wrong_acts.rs`, `act-door/tests/door/changes.rs`); planned, S11 (processes) | new |
+| I6 | [README.md 2](../README.md) | type: `perform` takes `Cleared`, which the door makes after the line's flush; planned: only the acts that take something away (`TAKES_AWAY_ONLY`: the stops and the narrowing revocations, record D7) are handed the unrecorded form, and only the four take-away ports accept it; a file port that accepts it does not compile | "[I6] a change was made without its line: write it first"; the compile-fail case's name | enforced: `Cleared` is made only after the flush (`act-door/tests/door/log.rs`); planned, S13 (the unrecorded form) | new |
 | I7 | [README.md 2](../README.md) | type: `topics!` accepts only id types; a compile-fail case holds a text field | "[I7] topic `Worktrees` has a text field: a signal carries ids only" | planned, S06 | all |
 | I8 | [README.md 2](../README.md) | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running | that of R6 | planned, S16, S18 | new, then touched |
 | I9 | [README.md 2](../README.md) | architecture test: only a lane, or the owner's one fresh-read function within an act's deadline, calls a source; a test with counting sources sees no read after the lease is gone (Q2) | "[I9] source `git` was read after its last lease ended: a lane reads only what the lease table wants" | planned, S06 | new |
@@ -501,7 +501,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | C3 | [concurrency.md 2.1](../concurrency.md) | review: an await on another actor's answer has the shape of any other await | none: held by review (section 4) | planned: no check can hold it | new |
 | C4 | [concurrency.md 2.1](../concurrency.md) | the door's suite: a fetch reads off the thread that asked; the service lint file refuses `std::thread::spawn` and blocking in place; ratchet R8 | "[C4] the asker read the disk itself"; that of R-LINT-5, and of R8 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file for service crates (`confined-files/tests/family_boundary.rs`) | new, then touched |
 | C5 | [concurrency.md 2.1](../concurrency.md) | type (`Fetch` has no default `DEADLINE`); the door's suite with a reader that never returns; the service lint file refuses waiting on a program with no deadline (I10) | "[C5] an asker was left waiting"; that of R-LINT-5 | enforced for every fetch (`act-door/src/catalogue/tests.rs`); the lint file for service crates (`confined-files/tests/family_boundary.rs`) | new, then touched |
-| C6 | [concurrency.md 2.1](../concurrency.md) | suite: the door suite drops the caller's task after the log line and the act still reaches its record step | "[C6] act `worktree_remove` stopped when its caller's task was dropped: run it on the door's task, a child of the root token" | planned, S10 | new |
+| C6 | [concurrency.md 2.1](../concurrency.md) | suite: the door suite drops the caller's task after the log line and the act still reaches its record step | "[C6] a press ends with its caller: run it on a thread of the door's own" | enforced for an act (`act-door/tests/door/changes.rs`); planned for turns and attempts, S16 | new |
 
 ### Architecture tests ([ai-extension.md](../ai-extension.md), section 6; [quality-and-budgets.md](../quality-and-budgets.md), section 6)
 
@@ -530,7 +530,7 @@ invariant, a test or a ratchet is held to the same states and messages as any ru
 | T21 | [ai-extension.md 6](../ai-extension.md) | suite (the door suite, three scripted worlds per act) | "[T21] fill in `after()` in `dev_server_end_tests.rs`: the world once the act has happened" | planned, S10 | all |
 | T22 | [quality-and-budgets.md 6](../quality-and-budgets.md) | suite (the older-build suite) | "[T22] `<path>` is a <kind>: a newer file is kept as it is; see persistence.md 2.1" | planned, S25 | all |
 | T23 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T23] 2 modules of the app crate stand in a cycle, the shortest `git -> vault -> git`: move what one of them borrows down to where its meaning is, or let the root pass it in" | enforced (`act-door/tests/structure_rules/module_cycles.rs`) | all |
-| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to register them: ask through what `src/git.rs` names" | enforced for `git` and `llm`, and for `reqwest` outside `llm` (`act-door/tests/structure_rules/front_doors.rs`); `vault` joins `DOORS` with its front door | all |
+| T24 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T24] `src/project_source/screen_tests.rs` names `git::commands`: only `lib.rs` does, to wire the app: ask through what `src/git.rs` names" | enforced for `git`, `llm`, `open_vault` and `vault`, and for `reqwest` outside `llm` (`act-door/tests/structure_rules/front_doors.rs`) | all |
 | T25 | [quality-and-budgets.md 6](../quality-and-budgets.md) | architecture test | "[T25] nothing in `src/` names the crate `desk-lamp`: take it out of `src-tauri/Cargo.toml`, then run `pnpm notice:build`" | enforced (`act-door/tests/structure_rules/linked_crates.rs`) | all |
 
 ### Ratchets ([quality-and-budgets.md](../quality-and-budgets.md), section 4)

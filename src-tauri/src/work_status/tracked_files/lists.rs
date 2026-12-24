@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Late};
 
 use super::{Names, TrackedFiles, WORKTREES_LISTED};
-use crate::work_status::activity::{MAIN_ID, activity_stamps};
+use crate::work_status::activity::MAIN_ID;
+use crate::work_status::activity::stamps::checkout_stamps;
 use crate::work_status::agent_sessions::worktree_folders;
 
 /// The names Git may print for one worktree; one with more is left out.
@@ -108,7 +109,7 @@ pub(in crate::work_status) fn forget() {
 /// The main checkout, then the worktrees of `worktree_ids` this repository lists, by id. Stats
 /// three files a worktree. `None` when the root is no repository now.
 pub(super) fn asked_worktrees(root: &Path, worktree_ids: &[String]) -> Option<Vec<Asked>> {
-    let stamps = activity_stamps(root)?;
+    let stamps = checkout_stamps(root)?;
     let mut asked: Vec<Asked> = worktree_folders(root)
         .into_iter()
         .filter(|(_, id)| id == MAIN_ID || worktree_ids.contains(id))

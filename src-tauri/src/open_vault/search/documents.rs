@@ -21,7 +21,7 @@ use super::super::protocol::{OpenVaultError, RequestKind, RequestStamp};
 use super::super::requests::Cancellation;
 use super::super::session::granted_root;
 use super::{NAME_QUERY_BYTES_MAX, SEARCH_LIMIT_MAX, as_count, bounded};
-use crate::vault::scope::normalize_relative_path;
+use crate::vault::normalize_relative_path;
 
 /// The most documents one request reads the text of: the hits the palette asks the index for.
 pub(crate) const DOCUMENT_BODIES_MAX: u32 = 15;

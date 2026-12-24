@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
-    CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
-    FileAnswer, FileConcepts, GitFacts, SourceChoice, doc_dates,
+    CitingNotes, CodeFacts, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply,
+    EvidenceRows, FileAnswer, FileConcepts, GitFacts, SourceChoice, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
@@ -82,7 +82,12 @@ pub(crate) async fn open_vault_evidence_states(
             project,
         } => {
             let held = file_concepts(&folders, webview.label(), at, look).await?;
-            let answer = move || Ok(held.answer(&paths, from.as_deref(), project.as_deref()));
+            // Without the read, as while history moves, a file is found by its name now alone.
+            let read = read_git(&webview, &folders, at, look).await?;
+            let answer = move || {
+                let code = code_facts(read.as_deref());
+                Ok(held.answer(code, &paths, from.as_deref(), project.as_deref()))
+            };
             return run_blocking(answer).await;
         }
         EvidenceQuestion::States => GitEvidence::States,
@@ -213,12 +218,23 @@ fn leaves_a_file_open(answer: &EvidenceReply, paths: &[String], from: Option<&st
 }
 
 impl HeldFileConcepts {
-    fn answer(&self, paths: &[String], from: Option<&str>, project: Option<&str>) -> EvidenceReply {
+    fn answer(
+        &self,
+        code: &[CodeFacts],
+        paths: &[String],
+        from: Option<&str>,
+        project: Option<&str>,
+    ) -> EvidenceReply {
         self.folders.with_current(
-            |folders| self.concepts.answer(folders, paths, from, project),
+            |folders| self.concepts.answer(folders, code, paths, from, project),
             |answer| !leaves_a_file_open(answer, paths, from),
         )
     }
+}
+
+fn code_facts(read: Option<&GitRead>) -> &[CodeFacts] {
+    let history = read.and_then(|read| read.history.as_ref());
+    history.map_or(&[], |history| &history.facts.code)
 }
 
 impl GitRead {

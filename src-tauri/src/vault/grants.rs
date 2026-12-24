@@ -291,7 +291,7 @@ fn restorable_roots(persisted: Vec<String>) -> Vec<PathBuf> {
             let root = confined_files::real_path(Path::new(&raw)).ok()?;
             (comparable(&root) == comparable(Path::new(&raw))).then_some(root)
         })
-        .filter(|root| root.is_dir() && crate::vault_root_rejection(root).is_none())
+        .filter(|root| root.is_dir() && super::scope::vault_root_rejection(root).is_none())
         .collect()
 }
 
@@ -442,8 +442,8 @@ pub(crate) fn grant_vault_root(root: &Path) {
     keep_picked_root(root, &confined_files::real_path(root).unwrap());
 }
 
-/// Grants a code folder the person picked (`project_source::access`, which applies the
-/// picker's refusals first) and persists it so the next launch restores it.
+/// Grants a code folder the person picked (`location`, which applies the picker's refusals first) and
+/// persists it so the next launch restores it.
 pub(crate) fn grant_source_root(root: &Path) {
     let Ok(canonical) = confined_files::real_path(root) else {
         return;
@@ -463,7 +463,7 @@ pub(crate) fn grant_launch_vault_root(root: &Path) -> Result<PathBuf, String> {
     if !canonical.is_dir() {
         return Err("vault root must be a directory".into());
     }
-    if let Some(reason) = crate::vault_root_rejection(&canonical) {
+    if let Some(reason) = super::scope::vault_root_rejection(&canonical) {
         return Err(format!("vault-root-rejected:{reason}"));
     }
     let repo = repo_root_of(&canonical);

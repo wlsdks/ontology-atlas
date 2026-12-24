@@ -42,7 +42,7 @@ pub struct DatingCommit {
 /// `%cI` with a zero offset in one form: older git writes `+00:00` and newer git writes `Z`
 /// for the same instant, so the answer would depend on the installed git. Another offset is
 /// written the same by both and kept, so a commit still says the time zone it was made in.
-fn one_utc_form(committed_at: &str) -> String {
+pub(crate) fn one_utc_form(committed_at: &str) -> String {
     committed_at
         .strip_suffix("+00:00")
         .or_else(|| committed_at.strip_suffix("-00:00"))

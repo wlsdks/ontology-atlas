@@ -57,6 +57,7 @@
     "changedBy": "{name} checked it, and it changed afterwards",
     "changedPlain": "Checked once, and it changed afterwards",
     "unverifiablePlain": "This file could not be read, so whether it changed is unknown",
+    "citedAs": "The file moved. The document still says <code>{path}</code>.",
     "fileGone": "File gone",
     "namesGoneHeader": "Names a file that is gone · {count}",
     "namesGone": "Its text names {path}, deleted on {date}",

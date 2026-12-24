@@ -29,11 +29,12 @@ use super::runner::{
 };
 use super::unseen_edits::unseen_edits;
 use crate::code_reader::refusal::path_refusal;
-use crate::vault::save_over::Over;
-use crate::vault::scope::validate_vault_dir;
-use crate::vault::scope::{normalize_relative_path, resolve_existing_inside};
-use crate::vault::write::{ensure_vault_directory_blocking, write_vault_text_file_blocking};
 use confined_files::StoredRecord;
+
+use crate::vault::{
+    GrantedVault, Over, ensure_vault_directory_blocking, normalize_relative_path,
+    write_vault_bytes_blocking,
+};
 
 pub(super) mod causes;
 mod listed;
@@ -119,7 +120,7 @@ pub fn git_recheck_state(
 }
 
 fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let Some(repo_root) = find_repo_root(&vault_dir)? else {
         return Ok(RecheckGitState {
             repository: false,
@@ -225,10 +226,12 @@ fn remote_default_branch(repo_root: &Path) -> Result<Option<String>, String> {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckDiffRequest {
-    commit: String,
-    path: String,
+    pub(crate) commit: String,
+    pub(crate) path: String,
+    /// The names the file had before commits moved it to `path`.
+    pub(crate) earlier_names: Vec<String>,
     /// The connected code folder the file is in; `null` for the repository around the vault.
-    source: Option<String>,
+    pub(crate) source: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -240,7 +243,7 @@ pub struct RecheckDiff {
     /// path out of the folder), or its diff would print a file that is secret by name or holds
     /// what one held; nothing of it is sent.
     refused: bool,
-    /// `git diff -w <commit> HEAD -- <path>`, cut to `max_lines`; `None` when refused or unreadable.
+    /// `git diff -w --find-renames <commit> HEAD -- <the file's names>`, cut to `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
     /// Lines of the whole diff, before any cut.
     lines: usize,
@@ -274,7 +277,7 @@ struct CodeRoots {
 
 impl CodeRoots {
     fn of(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = validate_vault_dir(vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(vault_path)?;
         let top = super::repo::required_top(&vault_dir)?;
         let sources = CodeSources::beside(&vault_dir, &top);
         Ok(Self {
@@ -320,11 +323,25 @@ impl CodeSince {
         }
     }
 
+    /// Whether the change from `commit` holds a file of this name; `true` when it cannot be told.
+    fn holds(&mut self, commit: &str, name: &str) -> bool {
+        let Self {
+            root,
+            head,
+            changes,
+            ..
+        } = self;
+        let change = changes
+            .entry(commit.to_string())
+            .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
+        change.as_ref().is_none_or(|change| change.holds(name))
+    }
+
     /// Whether the diff of the cited path would print a file that is secret by name or holds what
     /// one held, or that cannot be told. The secret files' lines are read meanwhile: most diffs are
     /// shown, and then need them.
-    fn may_hold_secret(&mut self, cited: &RecheckDiff) -> bool {
-        let Ok(path) = normalize_relative_path(&cited.path) else {
+    fn may_hold_secret(&mut self, commit: &str, name: &str) -> bool {
+        let Ok(path) = normalize_relative_path(name) else {
             return true;
         };
         // Git reads `./keys/` as `keys`; its own names have forward slashes on Windows too.
@@ -336,15 +353,15 @@ impl CodeSince {
             followed,
             secrets,
         } = self;
-        let (root, commit) = (&*root, &cited.commit);
+        let root = &*root;
         std::thread::scope(|scope| {
-            let lines = secrets.entry(commit.clone());
+            let lines = secrets.entry(commit.to_string());
             let all_here = scope.spawn(|| {
                 let lines = lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
                 lines.as_ref().is_some_and(|lines| lines.are_all_here)
             });
             let change = changes
-                .entry(commit.clone())
+                .entry(commit.to_string())
                 .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
             // Another Unicode spelling of a name the change holds is that file to Git on macOS.
             let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
@@ -363,7 +380,7 @@ impl CodeSince {
             // Read from the file, a text that is missing elsewhere would go unsaid.
             origin.filter(|_| all_here).unwrap_or_else(|| {
                 change.follow_secrets(root, &range);
-                followed.insert(commit.clone());
+                followed.insert(commit.to_string());
                 change.would_print(&path)
             })
         })
@@ -383,7 +400,12 @@ fn cited_diff(
     request: RecheckDiffRequest,
     max_lines: usize,
 ) -> RecheckDiff {
-    let refused = path_refusal(&request.path).is_some();
+    let mut names: Vec<String> = request
+        .earlier_names
+        .into_iter()
+        .chain(std::iter::once(request.path.clone()))
+        .collect();
+    let refused = names.iter().any(|name| path_refusal(name).is_some());
     let mut answer = RecheckDiff {
         commit: request.commit,
         path: request.path,
@@ -392,7 +414,8 @@ fn cited_diff(
         lines: 0,
         cut: false,
     };
-    if refused || !is_commit_name(&answer.commit) || answer.path.starts_with('-') {
+    if refused || !is_commit_name(&answer.commit) || names.iter().any(|name| name.starts_with('-'))
+    {
         return answer;
     }
     let Some(repo_root) = code.root(request.source.as_deref()) else {
@@ -401,23 +424,29 @@ fn cited_diff(
     let since = read
         .entry(repo_root.clone())
         .or_insert_with(|| CodeSince::of(repo_root.clone()));
-    if since.may_hold_secret(&answer) {
+    names.retain(|name| *name == answer.path || since.holds(&answer.commit, name));
+    if names
+        .iter()
+        .any(|name| since.may_hold_secret(&answer.commit, name))
+    {
         answer.refused = true;
         return answer;
     }
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "diff",
+        "-w",
+        "--no-color",
+        "--find-renames",
+        &answer.commit,
+        &since.head,
+        "--",
+    ];
+    args.extend(names.iter().map(String::as_str));
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
-        &[
-            "-c",
-            "core.quotepath=false",
-            "diff",
-            "-w",
-            "--no-color",
-            &answer.commit,
-            &since.head,
-            "--",
-            &answer.path,
-        ],
+        &args,
         max_lines,
         DIFF_MAX_BYTES,
         DIFF_READ_CEILING,
@@ -649,7 +678,7 @@ struct Vault {
 }
 
 fn open_vault(vault_path: &str) -> Result<Vault, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let repo_root = super::repo::require_repo_root(&vault_dir)?;
     let pathspec = vault_pathspec(&repo_root, &vault_dir);
     Ok(Vault {
@@ -719,13 +748,16 @@ impl Vault {
     }
 
     fn read(&self, relative: &str) -> Option<String> {
-        let path = resolve_existing_inside(&self.root, relative).ok()?;
-        if std::fs::metadata(&path).ok()?.len() > DOCUMENT_MAX_BYTES {
+        let file = GrantedVault::named(&self.root)
+            .ok()?
+            .open_file(relative)
+            .ok()?;
+        if file.metadata().ok()?.len() > DOCUMENT_MAX_BYTES {
             return None;
         }
-        let text = std::fs::read_to_string(path).ok();
+        let text = std::io::read_to_string(file).ok();
         #[cfg(test)]
-        crate::vault::another_writer::may_change(&self.root);
+        crate::vault::may_change(&self.root);
         text
     }
 
@@ -735,7 +767,13 @@ impl Vault {
     }
 
     fn write_over(&self, relative: &str, text: &str, over: Over<'_>) -> Result<(), String> {
-        write_vault_text_file_blocking(self.root.clone(), relative.to_string(), text, over)
+        write_vault_bytes_blocking(
+            self.root.clone(),
+            relative.to_string(),
+            text.as_bytes(),
+            None,
+            over,
+        )
     }
 
     fn committed(&self, revision: &str, repo_path: &str) -> Option<String> {
@@ -866,17 +904,15 @@ impl Vault {
     }
 
     /// Keeps `text` under `.ontology-atlas/undone/<pass>/<path>`; answers the folder.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the vault was granted where its command began"
-    )]
     fn keep_undone(&self, pass_id: &str, relative: &str, text: &str) -> Option<String> {
         let folder = format!("{UNDONE_FOLDER}/{pass_id}");
         let target = format!("{folder}/{relative}");
         let parent = Path::new(&target)
             .parent()
             .map(|parent| parent.to_string_lossy().replace('\\', "/"))?;
-        ::confined_files::VaultSidecar::of_real_path(PathBuf::from(&self.root))
+        GrantedVault::named_or_code(&self.root)
+            .ok()?
+            .sidecar()
             .create_folder()
             .ok()?;
         ensure_vault_directory_blocking(&self.root.clone(), &parent).ok()?;
@@ -1156,7 +1192,7 @@ pub fn git_recheck_recover(
 /// The app asks this of every folder it opens. No run starts outside a repository, so there is none
 /// to put back, which is no failure. In a repository Git refuses one may wait, so that is one.
 fn recover_in(vault_path: &str, journal_dir: &Path) -> Result<Option<RecheckRecovered>, String> {
-    if find_repo_root_or_refusal(&validate_vault_dir(vault_path)?)?.is_none() {
+    if find_repo_root_or_refusal(&GrantedVault::named_or_code(vault_path)?)?.is_none() {
         return Ok(None);
     }
     recover_run(&open_vault_with_journal(vault_path, journal_dir)?)

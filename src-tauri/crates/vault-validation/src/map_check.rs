@@ -22,7 +22,7 @@ use vault_document::{LoadedDocument, named_files};
 use crate::code_baselines::CodeBaselines;
 use crate::evidence_drift::{
     Changes, EvidenceConcept, EvidenceHistory, change_of, cosmetic_pairs, evidence_concepts,
-    judge_concept, named,
+    follow_moved, judge_concept, named,
 };
 use crate::evidence_verdict::{PathChange, Verdict};
 use crate::history_pages::in_pages;
@@ -228,7 +228,13 @@ fn date_everything(
             (path.key, change)
         })
         .collect();
-    let cited = changes.split_off(document_count).into_iter().collect();
+    let mut cited = changes.split_off(document_count).into_iter().collect();
+    if let Err(error) = follow_moved(history, Some(from), &mut cited) {
+        // Git that cannot say where a file went leaves it gone; one that was stopped says nothing.
+        if history.repository.is_stopped() {
+            return Err(error);
+        }
+    }
     Ok((changes.into_iter().collect(), cited))
 }
 
@@ -435,7 +441,7 @@ fn judge_place(
         findings.extend(judged.moved.into_iter().map(|moved| {
             finding(
                 MapCheckRule::CodeChanged,
-                moved.path,
+                changes.name_now(&moved.path).to_string(),
                 Some(&moved.changed_at),
             )
         }));

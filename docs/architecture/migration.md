@@ -65,7 +65,7 @@ and its pull request names any that moved since.
     keeps saying what runs today.
 11. **It lands within a day of being ready.** Other work changes the same files every day. A slice
     that takes longer lands in parts. Slices that stand on each other and are ready the same day share
-    one pull request, at most four, because CI's macOS machines are what a landing waits for.
+    one pull request, at most four.
 12. **A family is finished before the next begins.** Its old commands and its edges reach zero, so
     two ways to do one thing never stand side by side for longer than one family.
 13. **A new check follows a real fault.** A lint or the compiler is asked first. A rule that only
@@ -99,13 +99,13 @@ and is already split as far as it can ship.
 ```
 
 S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The app crate, and small
-features"). S06, S07 and S08 land one after another with nothing between them: leases without signals
-leave both the page's polling and the leases to look after. S22 and S23 wait for a person who would use
+features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
+S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
-lanes (its five parts are in section 3), S31 unties the app crate's modules, S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
+lanes (its five parts are in section 3), S31 unties the app crate's modules, S06 stops the reads of a worktree nothing changed in, and S09 adds the next owner. S07 and S08 wait for a number.
 A fact is declared a query only once it has an owner and a signal, for the facts track in S08;
 before that it is a fetch, so no query ever answers from an owner that does not exist yet (T8), and
 no page asks one again on a timer to learn whether it has read anything. The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
@@ -395,39 +395,35 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the same on all three |
 | Size | M |
 
-| | **S06. Leases** |
+| | **S06. A worktree is read when something in it changed, and the page has one loop** |
 |---|---|
-| Does | adds the lease table to `actor-kit`, and the `topics!` list to `atlas-contract` with its compile-fail test (I7), since a lease is the first reader of a topic; the page renews one lease per visible screen; the root also drops a window's leases on the framework's own minimize and hide events, so "nothing is read while hidden" does not rest on the webview; lanes read only under a lease: a lane asks the lease table, and an architecture test holds that only a lane calls a source. It also builds `run_blocking(class, deadline, work)` in `actor-kit` (C4), which takes over the app's `blocking` with its one count of running work that a quit waits for. If the design of S06 finds S07 the better place, that slice moves this sentence |
-| Owns | `actor-kit`; `src/views/work-status/model/` (one renewal in place of "keep asking") |
+| Does | reads a worktree again on a file-change notice or a moved stamp and else once a minute, on Monitor and on the Git screen, by one rule (`readDue`); the stamp covers what a push, a moved base and packed refs write; Rust says since when a worktree is watched, so a read from before that, and a watcher that reported an error or missed a change (`watch-trust.ts`), keep ten seconds; asks Git for the base once for all worktrees; gives the page `useLiveFact(fact, read)`, one loop for the window in which each fact has its own pace, back-off and "from before". Leases, topics and signals are not built: see S07 and S08 |
+| Owns | `src/shared/lib/work-status/read-when-changed.ts`, `src/shared/lib/live-fact/`; `work_status/activity/stamps.rs`, `file_pulse.rs`, `operations/work_status_open_worktree.rs` |
 | Needs | S05 |
-| Keeps | "nothing is read while hidden", now with a test |
-| Fails today | with counting sources and a test clock and no page at all: after the lease ends, zero reads and zero watchers (Q2, Q6). Today nothing but a page can end the reads, so the test cannot pass |
+| Keeps | "nothing is read while hidden"; the retry of a failed read; ten seconds where nobody watches |
+| Fails today | ten idle minutes of a watched worktree with an agent: 60 reads, 10 after. A push made in a terminal moves the stamp; a watcher error returns the pace to ten seconds; one fact that hangs stops no other; hidden, changed and shown is one read at once; an answer of one repository is never drawn for another |
 | Rollback | revert |
-| Deletes | the page's "keep asking" loops for Running |
-| On Linux, Windows | the same; the minimize and hide events are the framework's on all three |
+| Deletes | the loops of `TauriVaultHistoryBridge.tsx` and `use-harness-conflicts.ts`. These keep a loop of their own and move onto `useLiveFact` when their file changes for another reason: `use-work-status.ts`, `use-worktree-activity.ts`, `use-file-pulse.ts`, `use-worktree-load.ts`, `use-step-trail.ts`, `use-field.ts`, `use-agent-sessions.ts`, `use-agents-here.ts`, `use-repository-changes.ts` |
+| On Linux, Windows | the stamp alone tells: nobody watches there, so an edit shows within ten seconds as before |
 | Size | S |
 
 | | **S07. `repository-state`: Git by notice, keyed by repository** |
 |---|---|
-| Does | one Git lane per repository; file notices mark worktrees dirty; `RepositoryId` minted by Consent; the per-process statics of `file_pulse.rs` and `activity.rs` are deleted |
-| Owns | new crate `repository-state`; `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` move |
-| Keeps | every worktree fact; Trash and Cleanup still work on the same rows |
-| Fails today | a fixture of two repositories: an ask for B never returns A's value. Today a page that asks both holds one static of each kind for the two. A fixture of 50 worktrees: one file notice causes at most two Git processes, and a full board at most 51 (Q4) |
+| Does | refused for now (Revisions, 2026-12-24). As designed: one Git lane per repository in place of the per-process statics of `file_pulse.rs` and `activity.rs`, and `RepositoryId` minted by Consent. S06 took what it saved, the reads of a worktree nothing changed in |
+| Needs | the number of S08, or a screen that asks for two repositories at once and is told of one by the other's static |
+| Fails today | a fixture of two repositories: an ask for B never returns A's value |
 | Rollback | revert |
 | Deletes | the per-process statics of `file_pulse.rs` and `activity.rs` |
 | On Linux, Windows | Linux: inotify; the watch limit is the gap `Overflow` and a full read each pace. Windows: `ReadDirectoryChangesW`; a lost batch is the same gap |
 | Size | M |
 
-| | **S08. Signals and fact sheets reach the page; the page's timers go** |
+| | **S08. Signals and fact sheets reach the page** |
 |---|---|
-| Does | each read of a fact with an owner becomes a query with its signal (T8, Q44), load and the process reads first; the hub in `actor-kit`; the page opens one signal stream and refetches a query on its topic's signal, dropping a reply older than the one it shows (its own test); Running's timers and the bridge's polling hooks are deleted |
-| Owns | `actor-kit` (hub); `src/shared/lib/facts/` (the page's store of fact sheets); `src/views/work-status/model/use-*.ts` (the polling hooks, such as `use-command-reads.ts` and `use-file-pulse.ts`) |
-| Keeps | every row and its freshness (Q7) |
-| Fails today | an idle minute with Running visible: at most 6 page calls, all renewals (Q1). Today 114 to 126 (N17). Every signal of the fleet fixture is within Q8 |
-| Walk | Q23 on real use, as evidence |
-| Rides on it | Running's slice 2 (every agent on this Mac) |
-| Rollback | revert; the timers come back with it |
-| Deletes | Running's timers and the bridge's polling hooks under `src/views/work-status/model/` |
+| Does | refused for now (Revisions, 2026-12-24). As designed: a lease per visible screen, `topics!`, a hub that signals, and one question of the page in place of its timers. First, if it comes back: the reads of `useLiveFact` that are due together go in one call, behind the same signature |
+| Needs | the page's calls measured above 0.3 % of one core in a release build with Monitor visible and nothing changing. Measured on 2026-12-24: 0.37 %, and decided not to reopen it (Revisions) |
+| Fails today | what a shared question adds and each loop of today cannot do: it can stop silently for every fact at once. So it must say when each source was last looked at, never use a serial twice, and answer B after a switch from A with nothing of A |
+| Rollback | revert; the page's own loops come back with it |
+| Deletes | the loops S06 left |
 | On Linux, Windows | the same on all three |
 | Size | M |
 
@@ -447,7 +443,9 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S10. The act door and the act log; Cleanup moves onto it** |
 |---|---|
-| Does | the door half of `act-door`: the seven steps, the proofs, the claim table, receipts, the log writer with its exclusive file lock (Q43), a task of the door's own for every act from its log step on, request ids entered at admit (a second call joins the first), the start-up read of unfinished lines, the authority table and tests T7, T9, T10, T21. Cleanup becomes its first act family; `workshop-cleanup.log` is read once into the act log as settled lines and left in place |
+| Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page**: the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
+| Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to S13; waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
+| Cut | authority classes with their ports, `OneCall`, the input hash, a wait for a claim (Q32), a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
 | Owns | `act-door`; `work_status/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
 | Fails today | (1) calling `perform` without the two proofs does not compile; (2) a test stops the process between the log line and the effect, starts again, and finds an unsettled receipt and no second effect; today nothing reads the log back; (3) a planted effect outside the door is refused by lint; (4) the caller's task is dropped after the log line, and the act still reaches its record step (C6); (5) two calls with one request id while the first runs reach the effect port once; (6) the log is trimmed with one open "will do" as its oldest line, and the next start still finds it; (7) test T21 over Cleanup's acts: a crash after each step leaves a receipt that is true, and "did not" is never answered while the program that carries the effect is alive; and what the first act is the first to need: one request id on every log line of an act (R-ERR-4, R-OBS-4), the act log and its folder readable by the person only (R-PERS-8) and held to Q13 (R-PERS-10), and on the page Cleanup's failures drawn by code and class through one table and one function, an answer that is one tagged value, a repeat only as `retry` says, and no `undefined` on the wire (R-ERR-12, R-PAGE-4, R-PAGE-6 to R-PAGE-8, R-PAGE-10) |
@@ -536,7 +534,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Needs | S10, S14, S15 |
 | Keeps | every feature: the goldens of S14 must pass on the Rust runner |
 | What cannot be read | asks, and is never allowed: a tool call that is stated and unreadable (`AskedCall::Unreadable`), and an input or any `_meta` whose read fails, as `Json::parse` does 128 levels deep or on `1e400`. An agent's `_meta` is a `Meta`, read one member at a time and without a `parse`, so nothing beside the member that decides can hide it. The runner's suite compares `allowed` against `ask` in the goldens, which S14's types leave out, and trims each word as the page's `textValue` does. For a line over 16 MiB the line reader gives its first 4 KiB to `AgentLine::too_long`: when they show a request, the runner answers that id with a refusal; when they do not, nobody can tell what waits, so the turn ends with a sentence that says the agent sent a line too long to read |
-| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; Ask before every write switched on during an API runner turn narrows it at once (fixed on main by #4883, `7b27888588`, which makes each gate take a switch to on, `use-vault-agent.ts:209`; the test keeps it fixed in the engine); a conversation busy on a long write when the person narrows is narrowed at its next write and not ended; a revocation while another act holds the conversation's claim is not answered `busy`; a revocation with the act log unwritable runs, unrecorded, and its note line follows; each revocation of turn-engine.md 2.3.2 reaches every live turn before it returns (Q56); a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
+| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; Ask before every write switched on during an API runner turn narrows it at once (fixed on main by #4883, `7b27888588`, which makes each gate take a switch to on, `use-vault-agent.ts:209`; the test keeps it fixed in the engine); a conversation busy on a long write when the person narrows is narrowed at its next write and not ended; a revocation while another act holds the conversation's claim is not answered `act-busy`; a revocation with the act log unwritable runs, unrecorded, and its note line follows; each revocation of turn-engine.md 2.3.2 reaches every live turn before it returns (Q56); a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
 | Walk | each supported agent program, switch on, a full conversation with a permission card |
 | Rollback | the switch, per agent program |
 | Deletes | nothing until S18; `acp/session.rs` keeps only the holder |
@@ -672,7 +670,7 @@ start at once. S32 was dropped.
 | `home` | `machine-calls` | S07 or S09 |
 | `rfc3339` | `iso-time` | S09 |
 | `child_process` | `machine-calls` | S07, with the Git runner |
-| `blocking` | `actor-kit`, as `run_blocking` of C4 | S06 |
+| `blocking` | `actor-kit`, as `run_blocking` of C4 | the first slice that needs it outside the app crate |
 | `terminal_profiles` | `agent-facts` | S09 |
 | `system_calls` | each part to what it is about: the window, `llm`, `confined-files`, `machine-calls` | with its user |
 | `coded_error` | stays: a crate returns a typed error, and the app names the code | none |
@@ -750,7 +748,7 @@ The Running spec's build order is unchanged. Each of its slices now names what i
 
 | Running slice | Stands on |
 |---|---|
-| 1. What each agent is doing; answer Atlas's own | being built now on today's commands; it moves under the owners in S08 and S09 with no change a person sees |
+| 1. What each agent is doing; answer Atlas's own | being built now on today's commands; it moves under the owners in S09, and S08 if it is reopened, with no change a person sees |
 | 2. Every agent on this Mac | S08 |
 | 3. Jobs and the computer: ports, Stop | S11 |
 | 4. Worktrees managed | S12 |
@@ -773,7 +771,7 @@ pass the door (S10).
 | I10 | S05a for every fetch, S05c for the service crates |
 | I1, I17 | S05c for the process list and the service crates; I1 for load S05d, the clock port of I17 S09 |
 | I16 | the first slice with an inbox, S09 or S10 |
-| I7, I9 | S06 |
+| I7, I9 | S08, if it is reopened |
 | I4 | S09 |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
 | I5, I6, I14 | S10 |
@@ -1067,7 +1065,7 @@ pass the door (S10).
     `code_reader` for which files and lines stay hidden. The other nine modules are helpers,
     which move with the slice that takes `git` out (S32).
 - 2026-12-24: S33 part 2, `llm`, as built. Its top file has four groups, and `llm::commands` is for
-  `lib.rs` alone, by T24. `vault` is still open.
+  `lib.rs` alone, by T24.
   - Before, others used 64 names, 63 of them past the top through seven inner modules. The top has 43
     names now, three of them for tests, and eight commands stand behind it. 18 of the 43 are for
     search by meaning alone and stand in a submodule of their own, `llm::meaning`.
@@ -1086,7 +1084,7 @@ pass the door (S10).
   - The question of a source briefing is one answer. Its caller had put together the page's request,
     the folder of the log and the folder side, and so could have named another folder for the line.
   - Four things are still the caller's. The folder a line or a build of numbers is written in is a
-    plain path until `vault` has its door (part 3), as `llm` stands below the grants. The address and
+    plain path, as `llm` stands below the grants. The address and
     headers of a GET are its own words. So are the path, the query and the headers of a `LoggedPost`:
     its line names the host and the bytes of the body only. The checks of a runner on this computer
     that name only a model write no line.
@@ -1098,6 +1096,33 @@ pass the door (S10).
   - `llm` cannot leave the app crate yet. It needs seven app modules: `blocking`, `child_process`,
     `coded_error`, `lower_hex` and `system_calls`, whose places S32 names, and `secrets` and `llm_audit`.
     Its commands and `http` also stand on Tauri: the window, its state and the one runtime.
+- 2026-12-24: S33 part 3, `vault` and `open_vault`, as built. Two modules, a door each: `git` stands
+  between them, so one module would tie the cycle S31 untied. Their inner modules are private, and T24
+  leaves `commands`, `launch`, `operations` and `reads` to `lib.rs`, and lets no file take a door under
+  another name.
+  - Before, others used 65 shipped names of `vault`, all past its top through 14 inner modules, and six
+    of `scope` had a second name at the crate's root, which no rule saw. The top has 36 now, and
+    twelve for tests. `open_vault` has seven: a pool, what the log leaves out, and
+    three answers that replace the four states `lib.rs` put together.
+  - A `GrantedVault` or a `GrantedSource` is what the check of a grant answers with, and a caller reads
+    from it: a text, an open file, the folder, the records. The old reader without links took any path and asked
+    no grant; seven callers outside `vault` used it. A `VaultRoot` opened from a bare path is refused by
+    Clippy, as a `VaultSidecar` was, and seven places say why they may: four of Git's, for the repository around the vault,
+    one of `llm`, which stands below the grants, and two of `vault` itself.
+  - The folder is kept as a path. A `VaultRoot` made by its real path refuses to name or list a file
+    once that path leads elsewhere, for a window opened before too. A file already listed is read
+    without asking again, so a folder replaced during one listing can still be read until it ends.
+  - What grants a folder is not on the door: the two pickers are commands of `vault`, and the grant of
+    a verified launch stands in `launch`.
+  - A `BoundSource` keeps its folder to itself until its grant is asked, which refuses one that is
+    hidden below the grant. Only Harness asked that before; Gray area and Merged now ask for a pick.
+  - A write still takes the text of the path, and asks the grant itself at each call, so none passes it.
+    Taking a `GrantedVault` there would hold a grant across a chain of saves, while a folder can be taken
+    off the list between two.
+  - `std::fs` on a path a module put together still compiles, as a granted folder lends its path to Git
+    and to the walks. Closing that is the family lint file of R-VAL-5, one family at a time.
+  - One launch, `vault::launch::initialize`, reads the grants, the last places and the undo stores; `lib.rs`
+    names no file of the app's data for them.
 - 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
   now on, not from S10: a trial that day found that a new code passed every check without a sentence.
   Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
@@ -1142,3 +1167,37 @@ pass the door (S10).
     removal, and that opening a listed map by picking its project no longer recorded the project. The
     first is a type now (`MapCode`), the second a value the page sends with the open.
   - `vault_index_forget` takes no folder for Clear all, as the act still has no kind in the catalogue.
+- 2026-12-24: S06 is another slice than the one planned, as built, and S07 and S08 are refused for now.
+  - An agent that had not written the design tried to refuse it, and its argument stands: one shared
+    question is one place to fail silently for every fact at once, and most of the CPU is in the
+    Git reads the calls start. So no `Watched`, `facts_changed`, topic, lease or owner per repository.
+  - The number that reopens S08: the page's calls above 0.3 % of one core, in a release build with
+    Monitor visible and nothing changing. Measured
+    now: a bare call costs 1.2 ms (0.66 in the app, 0.56 in the page; load 8), and Monitor makes 182 a
+    minute, 0.37 %. That is over the number, and the lead of the refactor decided the same day
+    that it does not reopen S08: most of the calls are cheap looks, which also keep the watcher alive.
+  - Counted for four minutes each with `pnpm walk … idle:240`, in optimised builds, one waiting
+    stand-in agent, a repository of 2,000 files. Monitor: 22 `git status` before, 4
+    after; the Git screen: 96 Git programs, 16 after; the map did not change. Load 3 to 10. The
+    app's own CPU shows no clear change: the saving is in the Git programs, 66 ms each on
+    that repository and 216 ms on this one.
+  - Refused of the verdict: `FETCH_HEAD` in the stamp. An editor's fetch that brings nothing writes it, so
+    every worktree would be read; what a fetch brings moves a remote's ref, which is in.
+  - A minute, not five, for a watched worktree: macOS drops notices on a busy Mac and does not
+    always say so. The Git screen is watched now too (record `10c3e187`).
+  - Using it showed what no test had: this Mac told 6 of 30 changes, and a second listener heard the
+    same 6. After the Mac's notice service was restarted, both heard 14 of 14. A read that finds a change nobody told of now brings ten seconds back for ten minutes.
+  - A review then found that ordinary use brought that doubt on: a commit in Atlas, or a file changed
+    while the screen was away. A loss now needs the same watch and the same stamp, before and after,
+    and the doubt belongs to the repository, so it outlives the screen.
+  - The loops that did not move are in S06's Deletes row. S09 no longer waits for S08. S12 still names
+    S07; whoever starts S12 says first what of S07 it needs.
+- 2026-12-24: S10 is five slices, and A is built: the door and the act log, with no act listed.
+  - The order changed. The plan verified a target and then wrote its line; a target that changed while
+    the line was written was changed all the same. The line now comes first, then the second look, then
+    the change ([acts.md](acts.md), section 4).
+  - What an act names and what it saw are two types, since a second look that returns its argument
+    proves nothing.
+  - A disk that cannot lock and a second Atlas have codes of their own, and no sentence of
+    `offer-expired` says that nothing was changed, because a forgotten answer reads the same.
+  - The entry above names what moved to later slices and what was cut.

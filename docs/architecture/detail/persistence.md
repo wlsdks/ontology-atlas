@@ -71,11 +71,11 @@ scratchpad): no flush 0.003 ms; `fsync` 0.03 ms at the median; a full flush to t
 
 ```toml
 [[file]]
-path  = "act-log.jsonl"          # under app data
-owner = "act_door::log"
-kind  = "record"
+path  = "acts.log"               # under app data
+owner = "act_door::act_log"
+kind  = "log"
 format = 1
-cap   = "4 MiB"                  # Q13
+cap   = "768 KiB of its newest lines …"   # Q13
 ```
 
 *Why.* (a) Today: each feature picks a folder; ten places call `app_data_dir()` and nobody can list
@@ -351,7 +351,7 @@ correct.**
 
 | Lock | Kind | Held for | If it cannot be taken |
 |---|---|---|---|
-| the act log's writer | exclusive `flock`, never released while the app runs | the life of the app process (Q43) | this process refuses every act with `cannot-record` and says another Atlas is running |
+| the act log's writer | exclusive `flock`, on a file beside the log that nothing replaces; never released while the app runs | from the first press to the end of the app process (Q43) | this process refuses every act: with `another-atlas` when another holds it, with `cannot-lock-record` when the disk cannot lock |
 | a keeper's lock file | kernel record lock (core spec 7.9) | the life of the keeper | a second keeper for that agent exits |
 | an append to a file two programs write | exclusive `flock` | one write | waits at most 2 s (ps-4), then the append fails with a code of class `not-now` |
 | a replace | none | | the expectation check decides |

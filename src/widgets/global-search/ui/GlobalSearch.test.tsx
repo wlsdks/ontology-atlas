@@ -261,6 +261,13 @@ describe("GlobalSearch", () => {
       expect(onOpenScreen).not.toHaveBeenCalled();
     });
 
+    it("promises screens in the field only while a filter does not leave them out", () => {
+      render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} screens={[automations]} />);
+      expect(searchField()).toHaveAttribute("placeholder", "Search concepts and screens");
+      fireEvent.click(screen.getByRole("button", { name: "Capability" }));
+      expect(searchField()).toHaveAttribute("placeholder", "Search within these filters");
+    });
+
     it("opens the screen on Enter when only a screen is named so", async () => {
       const onOpenScreen = vi.fn();
       render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} screens={[automations]} onOpenScreen={onOpenScreen} />);

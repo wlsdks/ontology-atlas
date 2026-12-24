@@ -3,13 +3,14 @@
 //! was last touched. `checked: false` names why nothing was measured: it never means nothing moved.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::path::Path;
 
 use answer_format::collation::compare_text;
 use confined_files::{
     DiskSource, FileStamp, SourceFiles, SourceRoot, names_hidden_or_credential_file,
 };
-use hardened_git::{RepoPath, Repository};
+use hardened_git::{CommitId, GitReadError, RepoPath, Repository};
 use serde::Serialize;
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, EvidenceRequest, MAX_DATED_PATHS, MAX_EVIDENCE_PAIRS,
@@ -57,9 +58,29 @@ impl<'a> CitedPaths<'a> {
         Self { path_by_name }
     }
 
-    /// The code the document called `name` stands on: its own `path:`, then the `path:` of every
+    /// The code whose change asks a person to read the document called `name` again: its own `path:`
+    /// and the files it lists itself. An element is a concept with its own row, so its code speaks
+    /// for a document that lists it only where that document names no code of its own; else one
+    /// change of a shared part would call on every concept that uses it.
+    pub fn judged_by(&self, name: &str, frontmatter: &Frontmatter) -> Vec<String> {
+        if !self.path_by_name.contains_key(name) {
+            return self.cited_by(name, frontmatter);
+        }
+        let is_file = |element: &&String| {
+            named(Some(element)).is_some_and(|name| !self.path_by_name.contains_key(name))
+        };
+        let elements = frontmatter.list("elements").unwrap_or_default();
+        self.files_of(name, elements.iter().filter(is_file))
+    }
+
+    /// All the code the document called `name` names: its own `path:`, then the `path:` of every
     /// element it lists (or the element entry itself when it names a path), each once.
     pub fn cited_by(&self, name: &str, frontmatter: &Frontmatter) -> Vec<String> {
+        let elements = frontmatter.list("elements").unwrap_or_default();
+        self.files_of(name, elements.iter())
+    }
+
+    fn files_of<'b>(&self, name: &str, elements: impl Iterator<Item = &'b String>) -> Vec<String> {
         let mut paths: Vec<String> = Vec::new();
         let mut cited: HashSet<String> = HashSet::new();
         let mut add = |path: &str| {
@@ -70,7 +91,7 @@ impl<'a> CitedPaths<'a> {
         if let Some(own) = self.path_by_name.get(name) {
             add(own);
         }
-        for element in frontmatter.list("elements").unwrap_or_default() {
+        for element in elements {
             let listed = named(Some(element))
                 .and_then(|reference| self.path_by_name.get(reference).copied());
             if let Some(path) = listed.or_else(|| self.path_entry(element)) {
@@ -100,12 +121,14 @@ impl<'a> CitedPaths<'a> {
     }
 }
 
-/// Every concept with the code it cites ([`CitedPaths`]).
+/// The slug a document gives itself, else the one its file name gives.
+fn slug_of(document: &LoadedDocument) -> String {
+    named(document.frontmatter().text("slug"))
+        .map_or_else(|| document.slug().to_string(), ToString::to_string)
+}
+
+/// Every concept with the code it is judged by ([`CitedPaths::judged_by`]).
 pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
-    let slug_of = |document: &'_ LoadedDocument| -> String {
-        named(document.frontmatter().text("slug"))
-            .map_or_else(|| document.slug().to_string(), ToString::to_string)
-    };
     let slugs: Vec<String> = documents.iter().map(slug_of).collect();
     let named_documents = || slugs.iter().map(String::as_str).zip(documents);
     let paths =
@@ -118,7 +141,7 @@ pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
                 doc_path: format!("{}.md", document.slug()),
                 slug: slug.to_string(),
                 kind: kind.to_string(),
-                evidence_paths: paths.cited_by(slug, document.frontmatter()),
+                evidence_paths: paths.judged_by(slug, document.frontmatter()),
             })
         })
         .collect()
@@ -146,13 +169,28 @@ pub struct EvidenceCounts {
     pub unknown: usize,
     #[serde(rename = "folderOnly")]
     pub folder_only: usize,
+    /// Counted beside the verdicts: such a concept is also current, stale or missing.
+    pub relocated: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MovedFile {
     pub path: String,
+    /// Where commits moved the file to.
+    #[serde(rename = "movedTo", skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<String>,
     #[serde(rename = "changedAt")]
     pub changed_at: String,
+}
+
+/// A concept whose `path:` names a place its file has left.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RelocatedConcept {
+    pub slug: String,
+    pub kind: String,
+    pub path: String,
+    #[serde(rename = "movedTo")]
+    pub moved_to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -193,6 +231,7 @@ pub struct EvidenceDrift {
     pub missing: Vec<MissingConcept>,
     #[serde(rename = "folderOnly")]
     pub folder_only: Vec<FolderOnlyConcept>,
+    pub relocated: Vec<RelocatedConcept>,
     pub hint: String,
 }
 
@@ -207,10 +246,12 @@ fn unmeasured(reason: &str, hint: &str) -> EvidenceDrift {
             missing: 0,
             unknown: 0,
             folder_only: 0,
+            relocated: 0,
         },
         stale: Vec::new(),
         missing: Vec::new(),
         folder_only: Vec::new(),
+        relocated: Vec::new(),
         hint: hint.to_string(),
     }
 }
@@ -236,7 +277,62 @@ pub(crate) fn change_of(
         is_dir,
         last_changed_at: dated.map(|commit| commit.committed_at.clone()),
         last_commit: dated.map(|commit| commit.commit.as_str().to_string()),
+        later_names: Vec::new(),
     }
+}
+
+/// The cited files that are gone, each below the top of the repository with the commit that ended it.
+fn gone_files(
+    history: &EvidenceHistory<'_>,
+    cited: &HashMap<String, PathChange>,
+) -> Vec<(String, RepoPath)> {
+    let mut gone: Vec<_> = cited
+        .iter()
+        .filter(|(_, change)| !change.exists && change.last_commit.is_some())
+        .filter_map(|(path, _)| {
+            let resolved = history.repo_scope.join(&RepoPath::new(path)?);
+            Some((path.clone(), resolved))
+        })
+        .collect();
+    gone.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+    gone
+}
+
+/// Tells of each cited file that commits moved what is true of it where it stands now. One moved
+/// out of the folder the names are relative to, or deleted after the move, stays gone.
+pub(crate) fn follow_moved(
+    history: &EvidenceHistory<'_>,
+    from: Option<&CommitId>,
+    cited: &mut HashMap<String, PathChange>,
+) -> Result<(), GitReadError> {
+    let gone = gone_files(history, cited);
+    let asked: Vec<RepoPath> = gone.iter().map(|(_, resolved)| resolved.clone()).collect();
+    let moves = history
+        .kept
+        .moves(history.repository, from, &asked, DATING_WINDOW_COMMITS)?;
+    for (path, resolved) in gone {
+        let Some(found) = moves.get(&resolved) else {
+            continue;
+        };
+        let below: Option<Vec<String>> = found
+            .later_names
+            .iter()
+            .map(|name| history.repo_scope.below(name).map(ToString::to_string))
+            .collect();
+        let Some((now, later_names)) = below.and_then(|names| Some((names.last()?.clone(), names)))
+        else {
+            continue;
+        };
+        let change = change_of(history, &now, false, Some(&found.dated));
+        if change.exists {
+            let followed = PathChange {
+                later_names,
+                ..change
+            };
+            cited.insert(path, followed);
+        }
+    }
+    Ok(())
 }
 
 /// The date of every concept document and of every path they cite, by the key the caller knows it
@@ -282,17 +378,22 @@ fn walk_changes(
         .kept
         .dating(history.repository, &asked, DATING_WINDOW_COMMITS)
         .unwrap_or_default();
-    wanted
-        .iter()
-        .enumerate()
-        .map(|(position, (path, is_document))| {
-            let commit = dated.get(position).and_then(Option::as_ref);
-            (
-                path.key.clone(),
-                change_of(history, &path.key, *is_document, commit),
-            )
-        })
-        .collect()
+    let mut documents = HashMap::new();
+    let mut cited = HashMap::new();
+    for (position, (path, is_document)) in wanted.iter().enumerate() {
+        let commit = dated.get(position).and_then(Option::as_ref);
+        let change = change_of(history, &path.key, *is_document, commit);
+        let told = if *is_document {
+            &mut documents
+        } else {
+            &mut cited
+        };
+        told.insert(path.key.clone(), change);
+    }
+    // Git that cannot say where a file went leaves it gone.
+    let _ = follow_moved(history, None, &mut cited);
+    documents.extend(cited);
+    documents
 }
 
 /// What the history said of each concept document and of each cited path. One name can be both,
@@ -301,6 +402,27 @@ fn walk_changes(
 pub struct Changes<'a> {
     pub documents: &'a HashMap<String, PathChange>,
     pub cited: &'a HashMap<String, PathChange>,
+}
+
+impl<'a> Changes<'a> {
+    /// Where the file cited as `path` stands now, when commits moved it.
+    pub fn moved_to(self, path: &str) -> Option<&'a str> {
+        self.cited.get(path)?.moved_to()
+    }
+
+    /// The names commits gave the file cited as `path`, the last one its name now.
+    pub fn later_names(self, path: &str) -> &'a [String] {
+        let change = self.cited.get(path);
+        change.map_or(&[], |change| change.later_names.as_slice())
+    }
+
+    /// The name of the file cited as `path` in the working tree.
+    pub fn name_now<'b>(self, path: &'b str) -> &'b str
+    where
+        'a: 'b,
+    {
+        self.moved_to(path).unwrap_or(path)
+    }
 }
 
 #[expect(
@@ -375,7 +497,7 @@ pub(crate) fn cosmetic_pairs(
     // A pair judged before, with the working file as it was stamped then, is not read again.
     let mut to_judge: Vec<((String, String), Option<FileStamp>)> = Vec::new();
     for pair in pairs {
-        let stamp = working_stamp(history, &pair.1);
+        let stamp = working_stamp(history, changes.name_now(&pair.1));
         match stamp.and_then(|stamp| {
             history
                 .kept
@@ -394,7 +516,11 @@ pub(crate) fn cosmetic_pairs(
         }
         let requests: Vec<EvidenceRequest<'_>> = chunk
             .iter()
-            .map(|((commit, path), _)| EvidenceRequest { path, commit })
+            .map(|((commit, path), _)| EvidenceRequest {
+                path,
+                commit,
+                later_names: changes.later_names(path),
+            })
             .collect();
         let readings = read_evidence_pairs(
             history.repository,
@@ -435,6 +561,22 @@ fn working_stamp(history: &EvidenceHistory<'_>, path: &str) -> Option<FileStamp>
         .repo_root
         .repository_file_stamp(&parts)
         .filter(|stamp| stamp.is_settled_at(taken_at))
+}
+
+/// The concepts whose own `path:` names a place its file has left.
+fn relocated_concepts(documents: &[LoadedDocument], changes: Changes<'_>) -> Vec<RelocatedConcept> {
+    let relocated = |document: &LoadedDocument| {
+        let frontmatter = document.frontmatter();
+        let kind = named(frontmatter.text("kind")).filter(|kind| CONCEPT_KINDS.contains(kind))?;
+        let path = named(frontmatter.text("path"))?;
+        Some(RelocatedConcept {
+            slug: slug_of(document),
+            kind: kind.to_string(),
+            path: path.to_string(),
+            moved_to: changes.moved_to(path)?.to_string(),
+        })
+    };
+    documents.iter().filter_map(relocated).collect()
 }
 
 /// The answer when the repository root is not there: nothing was dated, and no concept is called
@@ -498,6 +640,7 @@ pub fn evidence_drift(
     let unchanged = cosmetic_pairs(&history, &concepts, changes);
     let (mut current, mut unknown) = (0, 0);
     let (mut stale, mut missing, mut folder_only) = (Vec::new(), Vec::new(), Vec::new());
+    let mut relocated = relocated_concepts(documents, changes);
     for concept in &concepts {
         let judged = judge_concept(concept, changes, unchanged.as_ref());
         let doc_changed_at = walked
@@ -506,6 +649,7 @@ pub fn evidence_drift(
         let moved_files = |rows: Vec<crate::evidence_verdict::MovedPath>| -> Vec<MovedFile> {
             rows.into_iter()
                 .map(|row| MovedFile {
+                    moved_to: changes.moved_to(&row.path).map(ToString::to_string),
                     path: row.path,
                     changed_at: row.changed_at,
                 })
@@ -540,14 +684,16 @@ pub fn evidence_drift(
     stale.sort_by(|left, right| compare_text(&left.slug, &right.slug));
     missing.sort_by(|left, right| compare_text(&left.slug, &right.slug));
     folder_only.sort_by(|left, right| compare_text(&left.slug, &right.slug));
+    relocated.sort_by(|left, right| compare_text(&left.slug, &right.slug));
     let counts = EvidenceCounts {
         current,
         stale: stale.len(),
         missing: missing.len(),
         unknown,
         folder_only: folder_only.len(),
+        relocated: relocated.len(),
     };
-    let hint = if counts.stale + counts.missing > 0 {
+    let mut hint = if counts.stale + counts.missing > 0 {
         format!(
             "{} concept(s) have a cited file that changed after their document was last touched and {} cite a path that is gone: read those files before trusting the recorded meaning, then update the document (patch_concept) or the path. {} more cite only a folder that changed underneath (unknown, not stale): name a file in path: to make them checkable.",
             counts.stale, counts.missing, counts.folder_only
@@ -563,9 +709,17 @@ pub fn evidence_drift(
             counts.unknown
         )
     };
+    if counts.relocated > 0 {
+        let _ = write!(
+            hint,
+            " {} cited file(s) were moved by a commit and were judged where they stand now: set path: to movedTo.",
+            counts.relocated
+        );
+    }
     stale.truncate(ROW_LIMIT);
     missing.truncate(ROW_LIMIT);
     folder_only.truncate(ROW_LIMIT);
+    relocated.truncate(ROW_LIMIT);
     EvidenceDrift {
         checked: true,
         reason: None,
@@ -574,6 +728,7 @@ pub fn evidence_drift(
         stale,
         missing,
         folder_only,
+        relocated,
         hint,
     }
 }

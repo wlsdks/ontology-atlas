@@ -62,7 +62,8 @@ counted in the sentence under the title. With several connected code folders the
   file itself, else the nearest cited folder over it); a domain, capability or element names the file in
   its text; no concept cites it and one has its code nearest, with the folder that rests on; no concept
   cites it; or it was not looked for, because Atlas does not know which code folder of the map it is in.
-  A project's text names what the map does not cover yet, so it is not read for this.
+  A project's text names what the map does not cover yet, so it is not read for this. A file commits
+  moved is still cited by the concept that has an earlier name of it.
 - Only a citation by path marks a concept: in the lists and counts of Last work, Merged and Releases,
   on the map and in Work status. The files a concept cites come first, by the concept's name, then
   those none cites, five before Show more, then any not looked for. The two weaker reasons are told
@@ -104,7 +105,12 @@ no box round it. The rows fall into groups:
 - **To decide**: a document whose `review_state` is `human_decides`, with the agent's note.
 - **Changed after review**: a document someone confirmed whose content changed afterwards.
 - **Code changed after its document**: a capability whose cited source file changed, or is gone,
-  after its document's last commit. A part that cites a missing file stands with the missing files,
+  after its document's last commit. The code is the concept's own `path:` and the files it lists itself;
+  an element it uses has its own row, so a change of a shared part does not list every concept that uses
+  it. A concept without a `path:` is judged by its elements. A file a commit moved is followed to where it
+  stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
+  that changed under any of its names is named by its path now, and the pane says the path the document still has. A folder
+  is not followed. A part that cites a missing file stands with the missing files,
   whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
   where a whole group is settled at once, only when every commit since its document was last checked,
   on every file it cites, says it only tidied code (`src-tauri/src/git/recheck/since.rs`); when Git

@@ -64,9 +64,12 @@ const FAMILY: [(&str, &[&str]); 41] = [
         &[
             "actor-kit",
             "atlas-contract",
+            "confined-files",
             "serde",
             "serde_json",
             "thiserror",
+            "tokio",
+            "uuid",
         ],
     ),
     // No `serde`: what it holds names the person's folders and is never serialized as it is.

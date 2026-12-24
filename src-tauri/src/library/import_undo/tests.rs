@@ -148,7 +148,7 @@ fn an_import_waits_for_the_one_that_is_running() {
     let (fixture, vault) = fixture_with_vault("undo-busy");
     plant_file(&fixture.join("one.txt"), 90);
     let picked = vec![offer_as_picked(&fixture.join("one.txt"))];
-    let running = ImportingFolder::claim(canonical_root(&vault).unwrap()).unwrap();
+    let running = ImportingFolder::claim(GrantedVault::named(&vault).unwrap().into_path()).unwrap();
     let refused = import_source_files(vault.clone(), picked.clone(), "busy".into());
     assert_eq!(refused.unwrap_err(), "import-already-running");
     assert!(!Path::new(&vault).join("sources/one.txt").exists());

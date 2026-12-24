@@ -15,7 +15,7 @@ use crate::git::{
     lone_local_git_read, note_dates,
 };
 use crate::rfc3339::Timestamp;
-use crate::vault::project_binding::BoundSource;
+use crate::vault::BoundSource;
 
 #[cfg(test)]
 mod tests;
@@ -204,8 +204,12 @@ fn shown_diff(vault: &str, source: &Path, since: ChangedSince<'_>) -> Option<(St
         None => since.document_commit.unwrap_or_default().to_string(),
         Some(_) => code_at(source, since.document_changed_at)?,
     };
-    let request: RecheckDiffRequest =
-        serde_json::from_value(json!({"commit":commit,"path":path,"source":connected})).ok()?;
+    let request = RecheckDiffRequest {
+        commit,
+        path: path.to_string(),
+        earlier_names: Vec::new(),
+        source: connected.map(|folder| folder.to_string_lossy().into_owned()),
+    };
     let read = git_recheck_diffs(vault.to_string(), vec![request], DIFF_LINES).ok()?;
     let read = serde_json::to_value(read).ok()?;
     let read = read.get(0)?;

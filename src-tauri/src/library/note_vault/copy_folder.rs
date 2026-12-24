@@ -18,7 +18,7 @@ use super::super::source_offer::{SourceOffer, open_offered_file};
 use super::copies_record::{RecordedFolder, recorded_folders};
 use super::walk::{VaultWalk, note_rule};
 use super::{NOTE_VAULT_SOURCES_FOLDER, NoteVaultChange, RememberedVault};
-use crate::vault::scope::may_look_at;
+use crate::vault::{GrantedVault, may_look_at};
 
 /// A note that can be copied.
 pub(super) struct Note {
@@ -77,7 +77,7 @@ impl Comparison {
 impl CopyFolder {
     /// The folder the record names for `vault`, else the first of `name`, `name (2)`, … that is
     /// free or recognised by its bytes. A folder of another vault's copies is passed over.
-    pub(super) fn of_vault(root: &Path, vault: &RememberedVault, notes: &[Note]) -> Self {
+    pub(super) fn of_vault(root: &GrantedVault, vault: &RememberedVault, notes: &[Note]) -> Self {
         let sources = root.join(SOURCES_DIR);
         let vaults = sources.join(NOTE_VAULT_SOURCES_FOLDER);
         let folder = |name: &str, standing, recorded: Option<RecordedFolder>| Self {

@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+use crate::vault::GrantedVault;
+
 use workaround_count::WorkaroundFinding;
 use workaround_count::attribute::{self, Attribution};
 use workaround_count::classify::classify_file;
@@ -114,7 +116,12 @@ fn concepts_at(root: &Path, commit: &str) -> (crate::test_folder::TestFolder, At
         .output()
         .unwrap();
     assert!(unpacked.status.success(), "tar: {unpacked:?}");
-    let concepts = concept_paths(&folder.join("docs/ontology")).unwrap();
+    let concepts = concept_paths(
+        &GrantedVault::at(&folder.join("docs/ontology"))
+            .open()
+            .unwrap(),
+    )
+    .unwrap();
     assert!(
         !concepts.is_empty(),
         "the pinned commit has concepts with paths"
@@ -196,7 +203,14 @@ fn parse_only(path: &str, text: &str) -> Vec<WorkaroundFinding> {
 #[ignore = "measures this repository; cargo nextest run -p ontology-atlas --run-ignored only measure_this_repository --no-capture"]
 fn measure_this_repository() {
     let root = this_repository();
-    let attribution = Attribution::new(&concept_paths(&root.join("docs/ontology")).unwrap());
+    let attribution = Attribution::new(
+        &concept_paths(
+            &GrantedVault::at(&root.join("docs/ontology"))
+                .open()
+                .unwrap(),
+        )
+        .unwrap(),
+    );
     let today = history::today(&root);
     for (name, classify) in [
         ("classifier", &classify_file as &super::Classify),

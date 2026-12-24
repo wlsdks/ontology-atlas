@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ScanRoots, SourceRoot, VaultRoot};
+use confined_files::{DiskSource, MAX_EVIDENCE_TEXT_BYTES, ScanRoots, SourceRoot};
 use folder_answers::evidence::EvidenceRows;
 use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository};
 use open_folder::{Cancellation, FolderMessage, OpenFolder};
@@ -28,7 +28,7 @@ use crate::git::{CodeSources, RepositoryAround, hardened_repository, locate_repo
 use crate::harness_improve::contract::CheckInterval;
 use crate::harness_improve::runtime::env::Gauge;
 use crate::harness_improve::runtime::{installed, schedule};
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod largest_vault;
@@ -166,7 +166,7 @@ pub(crate) async fn run_map_check(
 ) -> Result<MapCheckResult, String> {
     let run = Run::begin(run_id);
     let vault_dir =
-        validate_vault_dir(&root_path).map_err(|code| coded(FOLDER_UNREADABLE, code))?;
+        GrantedVault::named_or_code(&root_path).map_err(|code| coded(FOLDER_UNREADABLE, code))?;
     run_blocking(move || check_folder(&vault_dir, Arc::clone(&run.stop), TIME_LIMIT)).await
 }
 
@@ -212,7 +212,7 @@ fn may_start(now_ms: u64, opened_at_ms: u64, gauge: Option<&dyn Gauge>, overdue:
 }
 
 fn check_folder(
-    vault_dir: &Path,
+    vault_dir: &GrantedVault,
     stop: Arc<AtomicBool>,
     limit: Duration,
 ) -> Result<MapCheckResult, String> {
@@ -230,7 +230,7 @@ fn milliseconds(time: Duration) -> u64 {
 }
 
 fn judge(
-    vault_dir: &Path,
+    vault_dir: &GrantedVault,
     ended: impl Fn() -> bool + Clone + Send + Sync + 'static,
     asked_to_stop: &AtomicBool,
 ) -> Result<MapCheckResult, String> {
@@ -281,7 +281,7 @@ fn git_failed(detail: &str) -> String {
 /// The check and whether a folder was missed; `None` outside a repository. `branch`
 /// takes the checked-out branch as soon as it is known, for a run that then ends early.
 fn check_repository(
-    vault_dir: &Path,
+    vault_dir: &GrantedVault,
     ended: impl Fn() -> bool + Clone + Send + Sync + 'static,
     branch: &mut Option<String>,
 ) -> Result<Option<(MapCheck, bool)>, Unfinished> {
@@ -301,7 +301,7 @@ fn check_repository(
         .map_err(|_| Unfinished::Refused("the folder's name cannot be put to Git"))?;
     // A folder that cannot be listed would read as one without notes.
     std::fs::read_dir(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
-    let vault = VaultRoot::open(vault_dir).map_err(|_| Unfinished::FolderUnreadable)?;
+    let vault = vault_dir.open().map_err(|_| Unfinished::FolderUnreadable)?;
     let (loaded, unreadable) = LoadedVault::load_readable(&vault, &DocumentCache::new())
         .map_err(|_| Unfinished::FolderUnreadable)?;
     let source_root = ScanRoots::new(repo_root.to_path_buf(), repo_root.to_path_buf())

@@ -17,7 +17,7 @@ use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git};
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 pub(super) mod message;
 #[cfg(test)]
@@ -138,7 +138,7 @@ pub fn git_history(
     path: Option<String>,
 ) -> Result<Vec<GitCommitInfo>, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         // The single-document path must lie inside the vault (`vault_document_path`).
@@ -517,7 +517,7 @@ fn history_change_entry(
 #[tauri::command(async)]
 pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDiffResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
 
@@ -549,7 +549,7 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
 #[tauri::command(async)]
 pub fn git_commit_diff(vault_path: String, hash: String) -> Result<GitCommitDiffResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let pathspec = vault_pathspec(&repo_root, &vault_dir);
 

@@ -12,7 +12,7 @@ use crate::open_vault::protocol::{OpenVaultError, OpenVaultIdentity, RequestKind
 use crate::open_vault::search::NAME_QUERY_BYTES_MAX;
 use crate::open_vault::snapshot::{GraphSnapshot, NodeKind, SnapshotMessage};
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 /// Documents as path, title and summary; the slug is the path without `.md`.
 fn snapshot(documents: &[(&str, &str, &str)]) -> GraphSnapshot {

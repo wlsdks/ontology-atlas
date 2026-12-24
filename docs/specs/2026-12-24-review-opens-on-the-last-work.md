@@ -92,3 +92,8 @@ One section, one command and one bridge. Removing them returns the page to today
   called changed concepts cannot be wrong more often than right. The rule still answers near, and the
   pane of the one file tells it with its folder. Marks in lists may return when a larger key shows
   near marks right at least as often as path marks, which were right 9 times of 12.
+- 2026-12-24: what the one rule changes with path marks alone. Over the 273 merges both tabs answer
+  alike, and 160 still mark nothing, as before. Last work names what it named; Merged names the
+  shared element whose file changed and no longer the capabilities that list it, on 43 merges. A file
+  commits moved is followed by every name it had, on both tabs, the map and in Work status, which
+  therefore wait for the read of Git the screens share.
