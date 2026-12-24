@@ -11,12 +11,19 @@ fn a_redirected_toplevel_is_not_a_trustworthy_repo_root() {
     let plain = base.join("redirect-target");
     fs::create_dir_all(&plain).unwrap();
 
-    assert!(repo_toplevel_is_trustworthy(
-        &crate::verbatim::canonicalize(&repo).unwrap()
-    ));
-    assert!(
-        !repo_toplevel_is_trustworthy(&crate::verbatim::canonicalize(&plain).unwrap()),
+    let repo = crate::verbatim::canonicalize(&repo).unwrap();
+    assert_eq!(trusted_root(&repo, repo.clone()), Some(repo.clone()));
+    assert_eq!(
+        trusted_root(&repo, plain),
+        None,
         "a core.worktree redirect target holds no .git of its own"
+    );
+    let other = base.join("other");
+    fs::create_dir_all(other.join(".git")).unwrap();
+    assert_eq!(
+        trusted_root(&repo, other),
+        None,
+        "another repository does not hold this folder"
     );
 }
 

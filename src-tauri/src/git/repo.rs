@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use confined_files::has_no_git_entry;
 use hardened_git::OperationInProgress;
 use source_scan::{FolderPlacementError, place_folder};
 
@@ -50,27 +51,13 @@ fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<PathBuf> {
         .flatten()
 }
 
-/// No `.git` in `folder` or in any folder above it. One that cannot be looked for counts as there.
-pub(super) fn has_no_git_entry(folder: &Path) -> bool {
-    folder.ancestors().all(|folder| {
-        matches!(
-            std::fs::symlink_metadata(folder.join(".git")),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound
-        )
-    })
-}
-
 /// The top Git printed for `vault_dir`, when the app may read the repository there.
 pub(crate) fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<PathBuf> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
-    // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
-    (repo_toplevel_is_trustworthy(&canonical) && confined_files::is_within(&canonical, vault_dir))
-        .then_some(canonical)
-}
-
-pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {
-    toplevel.join(".git").exists() && crate::vault_root_rejection(toplevel).is_none()
+    (confined_files::is_repository_top_of(&canonical, vault_dir)
+        && crate::vault_root_rejection(&canonical).is_none())
+    .then_some(canonical)
 }
 
 /// Whether `folder` holds what Git keeps, not files a person works on: a bare repository, a `.git`

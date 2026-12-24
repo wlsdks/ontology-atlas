@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::repo::{find_repo_root, has_no_git_entry, holds_git_data};
+use super::repo::{find_repo_root, holds_git_data};
 use super::runner::{run_git, validate_vault_dir};
 use super::setup::{GitInitResult, init_repository};
 use crate::coded_error::coded;
@@ -116,7 +116,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
 /// history the person has, never a project without Git; starting one inside it would nest them.
 /// A bare repository has no `.git` entry, so Git is asked for that too.
 fn plainly_untracked(folder: &Path) -> bool {
-    has_no_git_entry(folder)
+    confined_files::has_no_git_entry(folder)
         && run_git(folder, &["rev-parse", "--is-inside-work-tree"]).is_ok_and(|out| !out.success)
         && holds_git_data(folder) == Ok(false)
 }
