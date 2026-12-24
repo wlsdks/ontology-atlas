@@ -70,7 +70,8 @@
     "emptyVault": "This folder is still empty. Help me work out what this product is first",
     "heading": "Where would you like to start? · a press puts it in the box",
     "documentsOnly": "Read the {count, plural, one {# document} other {# documents}} in this folder and suggest which concepts belong on the map",
-    "codeOnly": "Read the code of this project and suggest which concepts belong on the map"
+    "codeOnly": "Read the code of this project and suggest which concepts belong on the map",
+    "notOnMap": "Nothing on this map matches \"{query}\". Find where it is in the code, and tell me which concept covers it, if any"
   },
   "nextStep": {
     "title": "One next step"

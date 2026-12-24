@@ -76,7 +76,37 @@
       "shortcutFilters": "Tab 필터"
     },
     "emptyDocumentsOnly": "이 폴더에 문서 {count}개가 있지만, 아직 검색할 개념은 없어요.",
-    "openDocuments": "문서 열기"
+    "openDocuments": "문서 열기",
+    "screens": {
+      "heading": "화면",
+      "names": {
+        "conflicts": "충돌",
+        "unverified": "미검증",
+        "workarounds": "우회 코드"
+      },
+      "words": {
+        "today": "이번 주|기한",
+        "organizationMap": "그래프",
+        "flow": "과정|단계",
+        "organization": "사람|자리|조직도",
+        "measures": "목표|숫자",
+        "deliverables": "보고서",
+        "forYou": "질문|대기|결정",
+        "map": "그래프|온톨로지",
+        "architecture": "규칙|훅|스킬|AGENTS.md|CLAUDE.md",
+        "library": "문서|원본|페이지",
+        "automations": "예약|일정|지도 점검|점검|매일 밤|정해진 시간",
+        "projects": "영역",
+        "agents": "연결|Claude|Codex|MCP|API key|API 키|모델",
+        "changes": "다시 볼 곳|변경|머지|이력|검토",
+        "git": "커밋|브랜치|푸시|풀",
+        "workStatus": "세션|실행 중|모니터|개발 서버|워크트리",
+        "conflicts": "충돌 예측|머지|겹침|워크트리",
+        "unverified": "확인 안 됨|불확실",
+        "workarounds": "임시 코드|땜질|기술 부채"
+      }
+    },
+    "askAgent": "에이전트에게 물어보기"
   },
   "projectSearch": {
     "matchFieldName": "이름",

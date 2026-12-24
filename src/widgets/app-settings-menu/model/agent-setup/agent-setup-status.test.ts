@@ -51,6 +51,11 @@ describe('summarizeAgentSetupFiles', () => {
     });
   });
 
+  it("does not call another tool's settings invalid", () => {
+    const others = { ...BOTH_READY, codexConfigValid: false, codexConfigLacksEntry: true };
+    expect(summarizeAgentSetupFiles(others)).toEqual({ readyCount: 1, hasMissing: false, hasInvalid: false });
+  });
+
   it('never reports a missing file as invalid', () => {
     const missingAndFlagged = { ...BOTH_READY, mcpJson: false, mcpJsonValid: false };
     expect(summarizeAgentSetupFiles(missingAndFlagged).hasInvalid).toBe(false);
