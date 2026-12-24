@@ -23,7 +23,7 @@ use tauri::{AppHandle, Manager};
 use workaround_count::verdict::{self, check_kind, parse_check_line};
 use workaround_count::{CheckPrepared, FixVerdict, WorkaroundFinding};
 
-use super::briefs::{self, CheckBrief};
+use super::briefs::{self, CheckBrief, Install};
 use super::fix_worktree::{FixStarts, WORKTREE_GONE, end_fix_conversations, fixes_root};
 
 /// The verdicts judged while the app runs, by fix.
@@ -115,6 +115,7 @@ fn prepare_at(
         worktree: &worktree,
         branch: &fix.branch,
         check_files: &check_files,
+        install: Install::of(&fix.worktree),
     });
     Ok(CheckPrepared {
         fix_id: fix_id.to_string(),
