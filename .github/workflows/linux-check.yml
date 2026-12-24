@@ -16,8 +16,8 @@ name: Linux App Check
 # commit this filter skipped asks for a manual run.
 #
 # Every run checks, lints and tests the whole app crate the same way, so a run that passed on a tree
-# proves that tree. A push to main whose tree an earlier run passed (the train's or the pull
-# request's) reuses that verdict and concludes green without checking again, which is the verdict
+# proves that tree. A push to main whose tree an earlier run passed (the pull request's)
+# reuses that verdict and concludes green without checking again, which is the verdict
 # the release reads. Only main saves the Rust cache, so that push still asks whether main holds the
 # job's exact key and, when it does not, compiles what the job compiles without checking anything
 # (`rust-cache-refresh.contract.test.ts`); `find-passing-run-of-tree.mjs` never reuses such a run.
@@ -60,7 +60,7 @@ jobs:
   # and when GitHub cannot be read, so the check runs.
   plan:
     name: Find a passing run of this tree
-    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue')) }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
     # budget: 60s (estimated: a sparse checkout and a few API reads, as in `windows-beta-check.yml`)
     timeout-minutes: 3
@@ -91,7 +91,7 @@ jobs:
   check-rust-linux:
     name: Check and lint the app on Linux
     needs: plan
-    if: ${{ needs.plan.outputs.check == 'true' && (github.event_name != 'pull_request' || (github.event.pull_request.draft == false && !contains(github.event.pull_request.labels.*.name, 'landing-queue'))) || github.event_name == 'push' }}
+    if: ${{ needs.plan.outputs.check == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb

@@ -64,18 +64,18 @@ integration branch, at once (`/integrate`); do not hold slices for the end.
 
 ## 3. Merge
 
-**One branch** (a single task). Start the landing from the main checkout: a
-worktree with a process in it, `pr:land` included, is not cleared.
+**One branch** (a single task). The landing may start in the branch's
+worktree, which it then clears unless another process, such as the shell that
+started it, stands there.
 
     pnpm conflicts:scan -- --head=<branch>
-    pnpm pr:land <number>    # in the background; exit 0 merged, 1 red or closed
+    pnpm pr:land <number>    # in the background; exit 0 merged, 1 handed back
 
 `pnpm pr:land` marks the draft ready, waits for its CI run and merges it green.
-A head behind `main` still merges directly when it shares no file with `main`
-and every contract and the tests reaching both sides pass on the trial merge; a
-shared file takes the train, so merge `origin/main` first there. `pnpm pr:land`
-merges with a merge commit and refuses squash and rebase. Do not poll GitHub in
-a loop: every merge shares one API quota.
+For a head behind `main` it first runs every contract and the tests that reach
+both sides on the trial merge, here. No pull request waits for another. It always
+makes a merge commit. Do not poll GitHub in a loop: every merge shares one API
+quota.
 
 - **Refused on a conflict**: in the branch worktree run
   `pnpm conflicts:resolve`. It merges `origin/main` uncommitted, settles what a
@@ -95,6 +95,12 @@ a loop: every merge shares one API quota.
   known to flake gets one more attempt with `--flaky=<context>`; any other
   failure goes to a debugging agent with the run URL and what `pnpm pr:land`
   printed.
+
+- **Red only together with `main`**: a shared test failed on the trial merge.
+  Merge `origin/main` in the branch, run the command it printed, repair, push,
+  and land again.
+- **`main` is red**: repair `main` first, in a pull request landed with
+  `--repairs-main`; every other one waits for that.
 
 **Parallel slices** land here one by one when each works alone. Slices that need
 each other go into one integration branch, at most four (`/integrate`).
