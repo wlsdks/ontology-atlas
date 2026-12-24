@@ -1,6 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
-import { readOnOff, writeOnOff } from "./preference-storage/on-off-preference";
-import { subscribeToPreferenceChange } from "./preference-storage/preference-change-event";
+import { onOffPreference } from "./preference-storage/on-off-preference";
 
 /**
  * On by default: the read runs the person's Claude Code with no network and writes nothing, and
@@ -18,32 +16,17 @@ const LOAD_READ_KEY = "atlas.workStatus.loadRead";
 /** All three reads of the 2026-11-25 round start on; each switch stops its read. */
 const DEFAULT_ROUND_READ = true;
 
-/** One read's switch as a value: its default, a read, a write and the shared change event. */
-function onOffRead(key: string, fallback: boolean) {
-  return {
-    fallback,
-    read: (): boolean => readOnOff(key, fallback),
-    write: (value: boolean): void => writeOnOff(key, value),
-    subscribe: subscribeToPreferenceChange,
-  };
-}
-
-export const sessionListRead = onOffRead(SESSION_LIST_READ_KEY, DEFAULT_SESSION_LIST_READ);
-export const sessionNamesRead = onOffRead(SESSION_NAMES_KEY, DEFAULT_ROUND_READ);
-export const filePulseRead = onOffRead(FILE_PULSE_KEY, DEFAULT_ROUND_READ);
-export const loadRead = onOffRead(LOAD_READ_KEY, DEFAULT_ROUND_READ);
-
-function useOnOff(read: ReturnType<typeof onOffRead>): boolean {
-  const getServerSnapshot = useCallback(() => read.fallback, [read]);
-  return useSyncExternalStore(subscribeToPreferenceChange, read.read, getServerSnapshot);
-}
+export const sessionListRead = onOffPreference(SESSION_LIST_READ_KEY, DEFAULT_SESSION_LIST_READ);
+export const sessionNamesRead = onOffPreference(SESSION_NAMES_KEY, DEFAULT_ROUND_READ);
+export const filePulseRead = onOffPreference(FILE_PULSE_KEY, DEFAULT_ROUND_READ);
+export const loadRead = onOffPreference(LOAD_READ_KEY, DEFAULT_ROUND_READ);
 
 export function writeSessionListRead(value: boolean): void {
   sessionListRead.write(value);
 }
 
 export function useSessionListReadEnabled(): boolean {
-  return useOnOff(sessionListRead);
+  return sessionListRead.use();
 }
 
 export function writeSessionNamesRead(value: boolean): void {
@@ -51,7 +34,7 @@ export function writeSessionNamesRead(value: boolean): void {
 }
 
 export function useSessionNamesEnabled(): boolean {
-  return useOnOff(sessionNamesRead);
+  return sessionNamesRead.use();
 }
 
 export function writeFilePulseRead(value: boolean): void {
@@ -59,7 +42,7 @@ export function writeFilePulseRead(value: boolean): void {
 }
 
 export function useFilePulseEnabled(): boolean {
-  return useOnOff(filePulseRead);
+  return filePulseRead.use();
 }
 
 export function writeLoadRead(value: boolean): void {
@@ -67,5 +50,5 @@ export function writeLoadRead(value: boolean): void {
 }
 
 export function useLoadReadEnabled(): boolean {
-  return useOnOff(loadRead);
+  return loadRead.use();
 }

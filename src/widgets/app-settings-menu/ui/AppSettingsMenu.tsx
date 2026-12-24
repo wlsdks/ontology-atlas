@@ -23,6 +23,7 @@ import {
   type SettingsSearchItem,
 } from '../model/settings-search';
 import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
+import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
 import { FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { AboutPane } from './panes/AboutPane';
 import { AgentsPane } from './panes/AgentsPane';
@@ -42,7 +43,7 @@ import {
   useSettingsSearchCursor,
 } from './settings-search-controls';
 import { SettingsChangedList } from './settings-changed-list';
-import { markLandedRow, SettingsPaneHead, settingRowFocusTarget } from './settings-primitives';
+import { markLandedRow, SettingsPaneHead } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';

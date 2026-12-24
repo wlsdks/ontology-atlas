@@ -1,42 +1,26 @@
 import type { ComponentProps, ComponentType, ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { ChevronRight, RotateCcw } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { ChevronRight } from 'lucide-react';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
 import { useNavigate } from '@tanstack/react-router';
-import { cn } from '@/shared/lib/cn';
 import { MOTION, MOTION_EASE } from '@/shared/motion';
 import { controlClass } from '@/shared/ui/control-class';
-import { IconButton } from '@/shared/ui/controls/controls';
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus } from '@/shared/ui/routing/route-focus-manager';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import {
+  SettingChangeControls as PreferenceChangeControls,
+  SettingChangedMark as PreferenceChangedMark,
+  SettingResetButton as PreferenceResetButton,
+} from '@/shared/ui/settings/setting-change';
 import { SettingsRow as PlainSettingsRow } from '@/shared/ui/settings/settings-rows';
 import { settingsEntryOf } from '../model/catalog';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { SettingId } from '@/shared/lib/settings/settings-entry';
-import { useSettingChanged } from '@/shared/lib/settings/setting-preference';
 
 export { DETAIL_TOGGLE_CHIP, ProductMark, SETTINGS_SECTION_LABEL, SettingsGroup, SettingsGroupHeading } from '@/shared/ui/settings/settings-rows';
 
 export const RESET_LINK_INK = 'justify-self-start hover:text-[color:var(--color-text-primary)]';
-
-export const SETTING_FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
-
-const SETTING_RESET_ATTRIBUTE = 'data-setting-reset';
-
-/**
- * The control a keyboard lands on in a row: the row itself when it is one, else its tab stop. A
- * roving group's other options and the row's reset button are skipped.
- */
-export function settingRowFocusTarget(row: HTMLElement): HTMLElement | null {
-  if (row.matches(SETTING_FOCUSABLE)) return row;
-  const candidates = [...row.querySelectorAll<HTMLElement>(SETTING_FOCUSABLE)];
-  return candidates.find((element) => element.tabIndex >= 0 && !element.hasAttribute(SETTING_RESET_ATTRIBUTE)) ?? null;
-}
 
 const LANDING_HOLD_MS = MOTION.choreography.duration * 1000;
 const LANDING_FADE_MS = MOTION.slow.duration * 1000;
@@ -77,74 +61,20 @@ export function markLandedRow(row: HTMLElement, reducedMotion: boolean): () => v
   return clear;
 }
 
-function useSettingChangedById(settingId: SettingId | undefined): boolean {
-  return useSettingChanged(settingId === undefined ? undefined : settingsEntryOf(settingId)?.preference);
-}
+const preferenceOf = (id: SettingId | undefined) => (id === undefined ? undefined : settingsEntryOf(id)?.preference);
 
-function ChangedMark() {
-  const t = useTranslations('settingsSheet');
-  return (
-    <span
-      data-setting-changed
-      className="inline-flex shrink-0 items-center gap-1.5 text-label font-normal text-[color:var(--color-text-tertiary)]"
-    >
-      <span aria-hidden className="size-1.5 rounded-full bg-[color:var(--color-text-secondary)]" />
-      {t('changed')}
-    </span>
-  );
-}
-
-function ResetButton({ settingId, label }: { settingId: SettingId; label: string }) {
-  const t = useTranslations('settingsSheet');
-  return (
-    <IconButton
-      label={t('resetRow', { setting: label })}
-      size="md"
-      hoverInk="strong"
-      hoverSurface="lift"
-      {...{ [SETTING_RESET_ATTRIBUTE]: '' }}
-      data-testid={`app-settings-reset-${settingId}`}
-      onClick={(event) => {
-        const row = event.currentTarget.closest<HTMLElement>('[data-setting-id]');
-        flushSync(() => settingsEntryOf(settingId)?.preference?.reset());
-        // The button leaves with the changed state, so focus moves to the row's control, now redrawn.
-        if (row) settingRowFocusTarget(row)?.focus({ preventScroll: true });
-      }}
-    >
-      <RotateCcw size={ICON_SIZE.md} aria-hidden />
-    </IconButton>
-  );
-}
-
-/** "Changed" beside a row's label while its value differs from the default; nothing otherwise. */
 export function SettingChangedMark({ settingId }: { settingId?: SettingId }) {
-  return useSettingChangedById(settingId) ? <ChangedMark /> : null;
+  return <PreferenceChangedMark preference={preferenceOf(settingId)} />;
 }
 
-/** The row's reset to its default, shown only while the value differs from it. */
-export function SettingResetButton({ settingId, label }: { settingId?: SettingId; label: string }) {
-  const changed = useSettingChangedById(settingId);
-  return changed && settingId !== undefined ? <ResetButton settingId={settingId} label={label} /> : null;
+type OfSetting<Props> = Omit<Props, 'preference' | 'settingId'> & { settingId?: SettingId };
+
+export function SettingResetButton(row: OfSetting<ComponentProps<typeof PreferenceResetButton>>) {
+  return <PreferenceResetButton {...row} preference={preferenceOf(row.settingId)} />;
 }
 
-/** The mark and the reset together, for a row whose label and control share one line. */
-export function SettingChangeControls({
-  settingId,
-  label,
-  className,
-}: {
-  settingId?: SettingId;
-  label: string;
-  className?: string;
-}) {
-  const changed = useSettingChangedById(settingId);
-  if (!changed || settingId === undefined) return null;
-  return (
-    <span className={cn('flex shrink-0 items-center gap-2', className)}>
-      <ChangedMark />
-      <ResetButton settingId={settingId} label={label} />
-    </span>
-  );
+export function SettingChangeControls(row: OfSetting<ComponentProps<typeof PreferenceChangeControls>>) {
+  return <PreferenceChangeControls {...row} preference={preferenceOf(row.settingId)} />;
 }
 
 export function SettingsPaneHead({
@@ -171,17 +101,9 @@ export function SettingsPaneHead({
   );
 }
 
-/** The shared row, with the changed mark and the reset of the catalog entry it shows. */
-export function SettingsRow({ settingId, label, ...row }: Omit<ComponentProps<typeof PlainSettingsRow>, 'settingId' | 'mark' | 'reset'> & { settingId?: SettingId }) {
-  return (
-    <PlainSettingsRow
-      {...row}
-      label={label}
-      settingId={settingId}
-      mark={<SettingChangedMark settingId={settingId} />}
-      reset={<SettingResetButton settingId={settingId} label={label} />}
-    />
-  );
+/** The shared row, with the value of the catalog entry it shows. */
+export function SettingsRow(row: OfSetting<ComponentProps<typeof PlainSettingsRow>>) {
+  return <PlainSettingsRow {...row} preference={preferenceOf(row.settingId)} />;
 }
 
 export function Slider({

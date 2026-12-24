@@ -14,8 +14,8 @@ import {
   sendNotification,
   windowFocused,
 } from './attention-bridge';
-import { useAgentAttention as useAttentionPreferences } from './attention-preferences';
 import { EMPTY_ATTENTION_LEDGER, nextAttention, type AttentionAlert, type AttentionMoment } from './attention-moments';
+import { attention } from './attention-switches';
 import { observeChatWaits, observeHostedRuns, observeLogSessions } from './attention-sources';
 
 /** A log session ends after five quiet minutes; this is how often that is re-judged. */
@@ -72,7 +72,6 @@ export function useAgentAttentionWatch(store: ObservedRunsStore): void {
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const { agentActivityLog, handle } = useLocalVaultState('agentActivityLog', 'handle');
   const scope = useVaultSessionIdentityScope();
-  const preferences = useAttentionPreferences();
   const copyOf = useAttentionNoticeCopy();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const ledgerRef = useRef(EMPTY_ATTENTION_LEDGER);
@@ -95,21 +94,20 @@ export function useAgentAttentionWatch(store: ObservedRunsStore): void {
     ];
   }, [agentActivityLog, desktop, folderName, nowMs, scope, snapshot, waits]);
 
-  const latest = useRef({ preferences, copyOf });
+  const latestCopy = useRef(copyOf);
   useEffect(() => {
-    latest.current = { preferences, copyOf };
+    latestCopy.current = copyOf;
   });
 
   useEffect(() => {
     if (!desktop) return;
-    const { preferences: current, copyOf: copy } = latest.current;
     const moments = new Set<AttentionMoment>(
-      (['waiting', 'finished', 'failed'] as const).filter((moment) => current[moment]),
+      (['waiting', 'finished', 'failed'] as const).filter((moment) => attention[moment].read()),
     );
     const focused = document.hasFocus() && document.visibilityState === 'visible';
     const { ledger, alerts } = nextAttention(ledgerRef.current, tasks, { focused, moments });
     ledgerRef.current = ledger;
     if (alerts.length === 0) return;
-    void deliver(alerts, copy, { systemNotification: current.systemNotification, dock: current.dock });
+    void deliver(alerts, latestCopy.current, { systemNotification: attention.systemNotification.read(), dock: attention.dock.read() });
   }, [desktop, tasks]);
 }

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import type { SettingPreference } from '@/shared/lib/settings/setting-preference';
 import { VendorMark } from '@/shared/ui/marks/service-marks/vendor-mark';
+
+import { SettingChangedMark, SettingResetButton } from './setting-change';
 
 export const DETAIL_TOGGLE_CHIP =
   'justify-self-start border-[color:var(--color-border-soft)] hover:border-[color:var(--color-border-strong)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -106,8 +109,7 @@ export function SettingsRow({
   iconInk,
   monogram,
   settingId,
-  mark,
-  reset,
+  preference,
 }: {
   label: string;
   caption?: string;
@@ -121,11 +123,11 @@ export function SettingsRow({
   monogram?: string;
   /** The id in the settings catalog, by which the search opens onto the row. */
   settingId?: string;
-  /** Beside the label, and before the control. */
-  mark?: ReactNode;
-  reset?: ReactNode;
+  /** The value the row shows; while it is not its default, the row says so and offers the default back. */
+  preference?: SettingPreference;
 }) {
   const hasMarkSlot = icon !== undefined;
+  const reset = <SettingResetButton preference={preference} settingId={settingId} label={label} />;
   return (
     <div
       className={cn(
@@ -139,7 +141,7 @@ export function SettingsRow({
       <div className="min-w-0 flex-1 basis-40">
         <p className="flex flex-wrap items-center gap-x-2 text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
           {label}
-          {mark}
+          <SettingChangedMark preference={preference} />
         </p>
         {caption ? (
           <p

@@ -203,8 +203,9 @@ describe('setting preference handles', () => {
     );
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
     window.localStorage.setItem('atlas.appearance.text-size', 'larger');
+    window.localStorage.setItem('atlas.feature.agentAttention.dock', 'off');
     window.localStorage.setItem('ontology-atlas:footprint:v1', JSON.stringify({ size: 13, gap: 20, opacity: 0.7, tone: 'star' }));
-    expect(changedSettingIds(SETTINGS_CATALOG)).toEqual(['type-size', 'footprint-detail']);
+    expect(changedSettingIds(SETTINGS_CATALOG)).toEqual(['type-size', 'footprint-detail', 'agentAttention.dock']);
     resetChangedSettings(SETTINGS_CATALOG);
     expect(changedSettingIds(SETTINGS_CATALOG)).toEqual([]);
     expect(JSON.parse(window.localStorage.getItem('ontology-atlas:footprint:v1') ?? '{}')).toMatchObject({ gap: 8 });

@@ -1,5 +1,8 @@
 import { FEATURES } from '@/features/listed';
+import type { Feature } from '@/shared/lib/features/define-feature';
+import { settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
+import { switchName } from '@/shared/lib/settings/value-names';
 
 import { SETTINGS_SECTIONS } from '../settings-sections';
 import { ABOUT_CATALOG } from './about';
@@ -26,10 +29,20 @@ const BUILT_IN: Readonly<Record<SettingsSectionId, readonly SettingsCatalogEntry
   advanced: ADVANCED_CATALOG,
 };
 
+const onOffName = switchName('nav.settingsMenu.toggleOn', 'nav.settingsMenu.toggleOff');
+
+function featureEntries({ settings }: Feature): SettingsCatalogEntry[] {
+  if (!settings) return [];
+  const { section } = settings;
+  return settings.rows.map((row) =>
+    'onOff' in row ? { ...row, section, preference: settingPreference(row.onOff), valueName: onOffName } : { ...row, section },
+  );
+}
+
 /** Each section's own rows, then those of the listed features, as the panes draw them. */
 export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = SETTINGS_SECTIONS.flatMap((section) => [
   ...BUILT_IN[section],
-  ...FEATURES.flatMap(({ settings }) => (settings?.section === section ? settings.rows.map((row) => ({ ...row, section })) : [])),
+  ...FEATURES.flatMap(featureEntries).filter((entry) => entry.section === section),
 ]);
 
 const SETTINGS_BY_ID: ReadonlyMap<string, SettingsCatalogEntry> = new Map(

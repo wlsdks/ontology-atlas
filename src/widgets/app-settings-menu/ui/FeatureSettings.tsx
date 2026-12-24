@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { FEATURES } from '@/features/listed';
-import type { Feature } from '@/shared/lib/features/define-feature';
+import type { Feature, OnOffRow } from '@/shared/lib/features/define-feature';
 import type { SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 import { Button } from '@/shared/ui/controls/button';
 import { FeaturePart } from '@/shared/ui/features/feature-part';
+import { OnOffSettingsRow } from '@/shared/ui/settings/on-off-settings-row';
 import { SettingsGroup, SettingsRow } from '@/shared/ui/settings/settings-rows';
 
 export const SETTINGS_ARRIVING_ATTRIBUTE = 'data-settings-arriving';
@@ -33,6 +34,19 @@ function NotShown({ rows, onRetry }: { rows: NonNullable<Feature['settings']>['r
   );
 }
 
+function Switches({ rows }: { rows: readonly OnOffRow[] }) {
+  const t = useTranslations();
+  return (
+    <SettingsGroup>
+      {rows.map(({ id, labelKey, captionKey, onOff, available }) =>
+        available?.() === false ? null : (
+          <OnOffSettingsRow key={id} settingId={id} label={t(labelKey)} caption={captionKey && t(captionKey)} onOff={onOff} />
+        ),
+      )}
+    </SettingsGroup>
+  );
+}
+
 /** The listed features' groups of one section, below the section's own. `onArrive` must be stable. */
 export function FeatureSettings({ section, onArrive }: { section: SettingsSectionId; onArrive: () => void }) {
   return FEATURES.map(({ id, settings }) =>
@@ -43,7 +57,7 @@ export function FeatureSettings({ section, onArrive }: { section: SettingsSectio
         waiting={<Arriving onArrive={onArrive} />}
         failed={(retry) => <NotShown rows={settings.rows} onRetry={retry} />}
       >
-        <settings.group />
+        {settings.group ? <settings.group /> : <Switches rows={settings.rows} />}
       </FeaturePart>
     ) : null,
   );
