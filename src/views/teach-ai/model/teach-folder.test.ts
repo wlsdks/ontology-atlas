@@ -366,6 +366,24 @@ describe('an answer', () => {
     expect(openQuestions(work()).map(({ about }) => about)).toContain('Tax');
   });
 
+  it.each([['', 'Tax'], ['By noon', 'When']])('taken back is asked again, unless the next one is being answered: "%s"', async (typed, asked) => {
+    const { folder, work, turn } = await pasted(['a']);
+    const first = await turn(0);
+    first.say({ questions: [question('Tax'), question('When')], cases: [result(1, '[[Tax]] [[When]]', ['Tax', 'When'])] });
+    first.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(work().asked?.about).toBe('Tax');
+    const write = await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, OWNER);
+    const again = await turn(1);
+    again.say({ rules: [1, 2], questions: [question('When')], cases: [result(1, 'yes [[When]]', ['When'])] });
+    again.end();
+    await waitFor(() => expect(work().asked?.about).toBe('When'));
+    folder.update(work().id, (now) => ({ ...now, drafts: { ...now.drafts, 'ask:when': typed } }));
+    await folder.undo(write!);
+    expect(work().asked?.about).toBe(asked);
+    expect(work().drafts['ask:tax']).toBe('yes');
+  });
+
   it('taken back while a run goes loses no result that came since, and the run goes on with the rest', async () => {
     const { folder, work, turn } = await pasted(['a', 'b', 'c', 'd']);
     const first = await turn(0);

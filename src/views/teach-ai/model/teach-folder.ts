@@ -9,7 +9,7 @@ import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPr
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withDecider, withOneOpen, without, withoutDraft, withResult,
+  asBefore, draftKey, isCopied, isTouched, latestCases, MADE_UP_CASES, newCase, newWork, openedCase, unsettledBy, withAnswer, withAskedAgain, withDecider, withOneOpen, without, withoutDraft, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -710,7 +710,8 @@ export class TeachFolder {
       const { typed } = write;
       // The words go back where they were typed, unless others stand there since.
       const back = typed && !kept.drafts[typed.key]?.trim() ? withDecider({ ...kept, drafts: { ...kept.drafts, [typed.key]: typed.words } }, typed.key, typed.decider) : kept;
-      return before ? asBefore(back, before) : back;
+      const stood = before ? asBefore(back, before) : back;
+      return typed ? withAskedAgain(stood, typed.key) : stood;
     });
     await this.reread(true);
     const work = this.work(write.workId);

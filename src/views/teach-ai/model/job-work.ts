@@ -216,6 +216,14 @@ export function withOneOpen(work: JobWork): JobWork {
 export const withOpened = (work: JobWork, id: number, question: OpenQuestion | null = null): JobWork =>
   withOneOpen({ ...work, opened: id, asked: question ?? (id === work.opened ? work.asked : null), panel: question || work.panel?.kind === 'wrong' ? null : work.panel });
 
+/** The question whose words stand under `typedKey` is asked again, unless a person is typing the answer to another. */
+export function withAskedAgain(work: JobWork, typedKey: string): JobWork {
+  const one = openedCase(work);
+  const again = one && questionsOf(work, one).find(({ key }) => draftKey({ kind: 'ask', key }) === typedKey);
+  const isTyping = work.asked !== null && (work.drafts[draftKey({ kind: 'ask', key: work.asked.key })] ?? '').trim() !== '';
+  return again && !isTyping ? { ...work, asked: again } : work;
+}
+
 /** What stands in a blank of `one`'s result. */
 export type BlankLook = { kind: 'given'; words: string } | { kind: 'asked' } | { kind: 'waits'; question: OpenQuestion } | { kind: 'fill'; words: string | null };
 
