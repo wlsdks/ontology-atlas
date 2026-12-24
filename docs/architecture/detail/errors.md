@@ -95,7 +95,11 @@ an `unsettled` nor a `waiting` kind. Test T21 (a crash after each door step) fai
 
 ## 3. The reply, at every transport
 
-One reply type serves every transport: the page, the turn socket, a run and the tool server's turn tools. Field names
+One reply type serves every caller: the page, the turn socket, a run and the tool server's turn tools.
+Between the page and Rust a read does not carry it: the call resolves with the bare value and rejects
+with the `failure` object, and the page's one `call` builds the reply below from either
+([acts.md](../acts.md), section 2). A read's failure holds `code`, `class` and `retry`;
+`details` and `requestId` arrive with S10, since no read has a detail to say. Field names
 are camelCase and a union is tagged with `kind`, like every wire type (`validation-and-config.md`).
 
 ```jsonc
@@ -165,7 +169,8 @@ pub enum Outcome<F> {
   reuse a reserved name. `unsettled` is a reserved word and is not a failure code.
 - A system limit (the 41st hosted agent, Q16) is `not-now`. An input over a size limit is `invalid`.
 - `retry` is computed in one place, the dispatcher, from the failure class alone:
-  `{ "kind": "never" }`, `{ "kind": "after", "afterMs": 1000 }` (or the number a detail gives),
+  `{ "kind": "never" }`, `{ "kind": "after", "afterMs": 250 }` (after a late read, the pause the fetch
+  declares as `ASK_AGAIN`, or the number a detail gives),
   `{ "kind": "ask" }`. An author never sets it. The page and an agent read the field and hold no
   table.
 
@@ -462,8 +467,9 @@ protocol error is often shown to nobody (systems S25). The tool server already w
 
 ## 11. Migration
 
-- A family's errors become the reply object in the slice that moves its page callers to generated
-  types. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
+- A read's value stays bare on the wire (section 3); it rejects with the `failure`
+  object, and `call` makes both a `Reply`. An act's replies begin with S10.
+- A family's errors become the failure object in the first slice after that which touches it. Until then a legacy command keeps `<code>` or `<code>: <detail>`, and the page helper reads
   both.
 - The table that guesses a code from OS text (`failure-code.ts:133-141`) may not grow, and is deleted
   with the last legacy command. The page's sentences are already one `failures` catalogue.

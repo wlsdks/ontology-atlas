@@ -91,6 +91,7 @@ on:
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
       - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/shared/contract/**"
       - "src/shared/lib/agent-chat/tauri-acp.ts"
       - "src/shared/lib/open-vault/*-fixture.json"
       - "src/views/for-you/ui/harness-text.ts"
@@ -146,6 +147,7 @@ on:
       - "src/app/**"
       - "src/entities/analysis-record/model/analysis-record.mts"
       - "src/features/acp-doctor/model/acp-doctor.ts"
+      - "src/shared/contract/**"
       - "src/shared/lib/agent-chat/tauri-acp.ts"
       - "src/shared/lib/open-vault/*-fixture.json"
       - "src/views/for-you/ui/harness-text.ts"
@@ -830,6 +832,8 @@ jobs:
     # 2,586: on 2026-12-22 a 15-minute limit cut one off twice, none failed, with 38 tests and
     # then 1 still to run (build 3m28s to 4m10s, tests about 10 minutes).
     timeout-minutes: 25
+    env:
+      PLANNED: ${{ needs.plan.outputs.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -866,3 +870,10 @@ jobs:
         env:
           RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=platform)
+
+      # nextest runs no doc-test. The variable makes stable rustdoc check each block's error code.
+      - name: Doc-tests, what no caller may do with a process
+        if: env.PLANNED == 'true'
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo test --doc --manifest-path src-tauri/Cargo.toml --locked -p machine-calls --target-dir src-tauri/target/doc-tests

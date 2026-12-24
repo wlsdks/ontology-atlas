@@ -36,10 +36,11 @@ describe('which past conversation is the latest one', () => {
 
   it('treats an unreadable stamp as no stamp rather than as the epoch', () => {
     const ordered = orderSessionsByRecency([
+      session('undated', null),
       session('broken', 'yesterday afternoon'),
       session('dated', '2026-09-02T00:00:00.000Z'),
     ]);
-    expect(ordered.map((row) => row.sessionId)).toEqual(['dated', 'broken']);
+    expect(ordered.map((row) => row.sessionId)).toEqual(['dated', 'undated', 'broken']);
   });
 
   it('resumes the adapter first row when no conversation carries a time at all', () => {

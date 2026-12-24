@@ -53,7 +53,7 @@ import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
 import { NoTagsStage } from './releases/NoTagsStage';
 import { ReleasesView } from './releases/ReleasesView';
-import { briefingStatus, digestPartialCount, isReadFailure, needsSourceChoice, releaseStatus } from '../model/briefing-status';
+import { briefingStatus, digestPartialCount, isReadFailure, isUngranted, needsSourceChoice, releaseStatus } from '../model/briefing-status';
 
 /** Merged so the stage's bottom breath wins over the form frame's: the repository stages share the wait's centre. */
 const STAGE_FRAME = cn(PAGE_FRAME_FORM, PAGE_STAGE_FILL);
@@ -559,8 +559,8 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
   const crumbRepository = repositoryName && repositoryName !== vault.handle?.name ? repositoryName : null;
   /* With no repository, or one this Mac has not granted, there is no period to move through: the page is the stage that chooses one,
      with no scroll padding under it, so it shares the wait's centre. */
-  const sourceMissing = (status === 'noSource' || status === 'sourceUngranted') && !seekingLatest;
-  const ungrantedRoot = status === 'sourceUngranted' ? data?.sourceRoot : undefined;
+  const sourceMissing = (status === 'noSource' || isUngranted(status)) && !seekingLatest;
+  const ungrantedRoot = isUngranted(status) ? data?.sourceRoot || releases.list?.sourceRoot : undefined;
   return withUnverified(<main ref={mainScroll} id="main" data-briefing-surface className={cn('flex h-full min-h-0 scroll-pt-[calc(var(--app-title-bar-height)+var(--page-header-below,0px))] flex-col overflow-y-auto bg-[color:var(--color-canvas)] text-body text-[color:var(--color-text-primary)]', !sourceMissing && 'pb-8', hasTabs && TOOLBAR_BELOW)}>
     <PageHeaderBar
       frame="page"
@@ -584,7 +584,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
         <h2 data-testid="change-digest-title" className="text-title font-[var(--font-weight-strong)]">{t('digestTitle')}</h2>
         {periodBar}
       </div>}
-      {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
+      {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} newerGrants={status === 'sourceUngrantedNewer'} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
       {view === 'digest' && digestStatus === 'loading' && <div className={`${PAGE_STAGE_FILL} relative`}>
         <WaitStage mark="reading" delayed data-testid="briefing-status" className={PAGE_WAIT_LIFT} title={t('loading')} />
       </div>}

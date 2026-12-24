@@ -17,23 +17,48 @@ const VERSION_MARKER_SUFFIX: &str = ".version";
 /// Gives each write in this process its own temp name, so two installs never share one.
 static TEMP_SERIAL: AtomicU64 = AtomicU64::new(0);
 
+/// What the marker beside a copy says.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Installed {
+    /// No marker, or a blank one.
+    Unmarked,
+    Version(Version),
+    /// A marker this build cannot read, as a newer Atlas may write.
+    Unread,
+}
+
+impl Installed {
+    fn read(marker: &Path) -> Self {
+        let text = match fs::read_to_string(marker) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Self::Unmarked,
+            Err(_) => return Self::Unread,
+        };
+        match text.trim() {
+            "" => Self::Unmarked,
+            version => Version::parse(version).map_or(Self::Unread, Self::Version),
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum CopyStep {
     Keep,
     Replace,
 }
 
-/// A newer copy is never replaced by an older bundle. Equal versions replace only differing bytes,
+/// A newer copy, or one whose version cannot be read, is never replaced. Equal versions replace only differing bytes,
 /// which repairs a copy an interrupted install left at the older program.
 pub(super) fn copy_step(
-    installed: Option<&Version>,
+    installed: &Installed,
     bundled: &Version,
     copy_matches: impl FnOnce() -> bool,
 ) -> CopyStep {
     match installed {
-        Some(installed) if installed > bundled => CopyStep::Keep,
-        Some(installed) if installed == bundled && copy_matches() => CopyStep::Keep,
-        _ => CopyStep::Replace,
+        Installed::Unread => CopyStep::Keep,
+        Installed::Version(installed) if installed > bundled => CopyStep::Keep,
+        Installed::Version(installed) if installed == bundled && copy_matches() => CopyStep::Keep,
+        Installed::Version(_) | Installed::Unmarked => CopyStep::Replace,
     }
 }
 
@@ -50,10 +75,7 @@ pub(super) fn install_stable_copy(
     if !target.is_file() {
         return replace(bundled, bin_dir, &target, &marker, bundled_version);
     }
-    let installed = fs::read_to_string(&marker)
-        .ok()
-        .and_then(|text| Version::parse(text.trim()).ok());
-    match copy_step(installed.as_ref(), bundled_version, || {
+    match copy_step(&Installed::read(&marker), bundled_version, || {
         same_bytes(bundled, &target).unwrap_or(false)
     }) {
         CopyStep::Keep => Ok(target),
@@ -271,6 +293,35 @@ mod tests {
     }
 
     #[test]
+    fn a_newer_installed_program_is_kept_as_it_is() {
+        const PROGRAM: &[u8] =
+            include_bytes!("../../tests/fixtures/format-plus-one/bin/ontology-atlas-mcp");
+        const MARKER: &[u8] =
+            include_bytes!("../../tests/fixtures/format-plus-one/bin/ontology-atlas-mcp.version");
+        let root = temp_dir("unread");
+        let bin = root.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let marker = bin.join(format!("{NAME}{VERSION_MARKER_SUFFIX}"));
+        fs::write(bin.join(NAME), PROGRAM).unwrap();
+        fs::write(&marker, MARKER).unwrap();
+        let copy =
+            install_stable_copy(&bundle(&root, "2.0.0"), &bin, NAME, &version("2.0.0")).unwrap();
+        assert_eq!(fs::read(copy).unwrap(), PROGRAM);
+        assert_eq!(fs::read(&marker).unwrap(), MARKER);
+
+        for unmarked in [Some(""), None] {
+            match unmarked {
+                Some(blank) => fs::write(&marker, blank).unwrap(),
+                None => fs::remove_file(&marker).unwrap(),
+            }
+            let copy = install_stable_copy(&bundle(&root, "2.0.0"), &bin, NAME, &version("2.0.0"))
+                .unwrap();
+            assert_eq!(ask(&copy), "2.0.0 ping");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn an_equal_version_repairs_only_a_copy_whose_bytes_differ() {
         let root = temp_dir("repair");
         let bin = root.join("bin");
@@ -281,7 +332,11 @@ mod tests {
         install_stable_copy(&bundled, &bin, NAME, &version("2.1.0")).unwrap();
         assert_eq!(ask(&copy), "2.1.0 ping");
         assert_eq!(
-            copy_step(Some(&version("2.1.0")), &version("2.1.0"), || true),
+            copy_step(
+                &Installed::Version(version("2.1.0")),
+                &version("2.1.0"),
+                || true
+            ),
             CopyStep::Keep
         );
         fs::remove_dir_all(root).unwrap();
@@ -330,13 +385,17 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_or_unreadable_marker_installs_the_bundle() {
+    fn a_missing_or_older_marker_installs_the_bundle() {
         assert_eq!(
-            copy_step(None, &version("2.0.0"), || true),
+            copy_step(&Installed::Unmarked, &version("2.0.0"), || true),
             CopyStep::Replace
         );
         assert_eq!(
-            copy_step(Some(&version("1.9.0")), &version("2.0.0"), || true),
+            copy_step(
+                &Installed::Version(version("1.9.0")),
+                &version("2.0.0"),
+                || true
+            ),
             CopyStep::Replace
         );
     }

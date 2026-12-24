@@ -3,9 +3,6 @@
  * reads a source's text and searches an open folder's names for the site build and the tests. The installed app never runs it.
  *
  *   node scripts/packaging/build-site-data.mjs
- *   node scripts/packaging/build-site-data.mjs --inputs-digest
- *                              prints one digest of everything the program is built from and builds
- *                              nothing; the browser suite keys its cache of the program on it
  *   node scripts/packaging/build-site-data.mjs --restore
  *                              places this clone's stored build of the same sources, if there is one,
  *                              and builds nothing; the `post-checkout` hook runs it for a new worktree
@@ -23,10 +20,11 @@
  * turns it off.
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { programDigest } from '../lib/packaging/program-inputs.mjs';
 
 export const SITE_DATA_BUILD_COMMAND = 'node scripts/packaging/build-site-data.mjs';
 
@@ -70,15 +68,9 @@ export function siteDataBuildInputs(root) {
   return files.filter((file) => existsSync(file));
 }
 
-/** One SHA-256 over the build inputs, the pinned toolchain and this script, each by path and content. */
+/** The digest of everything the program is built from (`programDigest`), this script among it. */
 export function siteDataInputsDigest(root) {
-  const digest = createHash('sha256');
-  const files = [...siteDataBuildInputs(root), path.join(root, 'rust-toolchain.toml'), fileURLToPath(import.meta.url)];
-  const named = files.map((file) => [path.relative(root, file).split(path.sep).join('/'), file]);
-  for (const [name, file] of named.sort(([left], [right]) => (left < right ? -1 : 1))) {
-    digest.update(`${name}\0${createHash('sha256').update(readFileSync(file)).digest('hex')}\n`);
-  }
-  return digest.digest('hex');
+  return programDigest(root, { crate: PROGRAM_CRATE, files: siteDataBuildInputs(root), scripts: [fileURLToPath(import.meta.url)] });
 }
 
 /**
@@ -140,16 +132,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(1);
   };
   // Not awaited at the top level: the store imports this module, which must finish loading first.
-  const run = (store) => {
-    if (process.argv.includes('--inputs-digest')) console.log(siteDataInputsDigest(process.cwd()));
-    else if (!process.argv.includes('--restore')) build(process.cwd(), store);
+  loadStore().then((store) => {
+    if (!process.argv.includes('--restore')) build(process.cwd(), store);
     else if (store.restoreSiteData(process.cwd()) === 'restored') console.error("[site-data] Placed this clone's build of the same sources.");
-  };
-  if (process.argv.includes('--inputs-digest')) {
-    try {
-      run(null);
-    } catch (error) {
-      fail(error);
-    }
-  } else loadStore().then(run).catch(fail);
+  }).catch(fail);
 }

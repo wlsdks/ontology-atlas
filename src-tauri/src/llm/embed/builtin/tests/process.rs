@@ -150,7 +150,7 @@ fn a_question_the_worker_never_answers_ends_at_its_limit_and_the_next_gets_a_fre
 #[cfg(unix)]
 fn exists(pid: u32) -> bool {
     // Signal 0 only checks that the process exists.
-    crate::child_process::signal::process_is_signallable(pid)
+    machine_calls::signal::process_is_signallable(pid)
 }
 
 fn assert_gone(pid: u32) {

@@ -223,12 +223,11 @@ crates/<domain-crate>/
   src/
     lib.rs              what the root needs: the domain's handle and `register`. Nothing else is public
     operations.rs     the list: one line per operation
-    operations/       one file per operation, with its tests beside it
+    operations/       one file per operation, with its tests beside it, and
+                        generated_types_tests.rs: rewrites or compares this domain's page types
     present.rs          the present: the plain data the owner publishes
     owner.rs            the actor: its inbox, its lanes, when a revision rises
     ports.rs            traits for everything this crate needs from outside
-  tests/
-    catalogue.rs        the generator test: rewrites or compares this domain's generated files
 ```
 
 **Evidence.**
@@ -290,7 +289,7 @@ src-tauri/src/
   transport can reach a domain around the dispatcher.
 
 **The legacy list.** One committed file lists today's 51 modules and their 223 edges. The test fails
-on a new edge or a new mutual pair, and on a listed edge that no longer exists until its line is
+on a new edge, and on a listed edge that no longer exists until its line is
 removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
@@ -366,7 +365,7 @@ operating system answers `Unknown(NoSource)` (R-STATE-6, in
 
 | Port | macOS | Linux | Windows |
 |---|---|---|---|
-| process key: id and start time | `pbi_start_tvsec` (`work_status/worktrees/lock.rs:118-119`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (`lock.rs:152-181`) | `GetProcessTimes` (`lock.rs:134-149`) |
+| process key: id and start time | `pbi_start_tvsec` (`machine-calls/src/process_key.rs`) | `/proc/<pid>/stat` field 22 and `btime`, with the tick rate read from `sysconf(_SC_CLK_TCK)` rather than assumed to be 100 (the same file) | `GetProcessTimes` (the same file) |
 | signal by key | read the start time, then signal; a window of one system call remains, closed by the exit notice's registration on the same key | `pidfd_open`, compare, `pidfd_send_signal` on the same descriptor: no window | `OpenProcess`, compare, end through the same handle: an open handle stops the id being reused |
 | exit notice | `kqueue` `EVFILT_PROC` `NOTE_EXIT`; the lease owns the registration | a `pidfd` becomes readable at exit | the process handle, waited on by the runtime; dropping the lease unregisters and closes it |
 | ending what a program started | its process group | its process group | **one job object per started program**, closed to end every process in it; the Git runner and the agent start both use it |
@@ -403,6 +402,6 @@ the granted folder, which the planted-junction test of S27 tries.
 
 | Decision | What would change it |
 |---|---|
-| Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | S04 measures both once; it has not been measured |
+| Whether building and testing an operation in a small crate is faster than in the app crate, and by how much | measured in S04 ([quality-and-budgets.md](quality-and-budgets.md) 1.1): 0.6 s against 11 s from one changed line to a green check. A domain crate that takes as long as the app crate would reopen it |
 | Whether a composition becomes a crate | core spec 3.4, unchanged: the day a second program needs one |
 | Whether `actor-kit` should be two crates (actors; lanes and the lease table) | the day a program needs one without the other |

@@ -1,4 +1,5 @@
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
+import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { cn } from '@/shared/lib/cn';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -143,7 +144,7 @@ export function GrayAreaInspector({ open, vaultPath, vaultHandle, selection, onC
       {previousResultAt?<p className="mb-3 text-caption text-[color:var(--color-text-secondary)]">{t('continuation.previousResult',{time:previousResultAt})}</p>:null}
       {sourceAccess ? <div className="space-y-3 text-body" data-testid="gray-area-source-access">
         <p role="status">{t('sourceAccessRequired')}</p>
-        <p className="break-words text-[color:var(--color-text-secondary)]">{t('sourceAccessHint',{path:sourceAccess.sourcePath})}</p>
+        <p className="break-words text-[color:var(--color-text-secondary)]">{t(sourceAccess.detail===NEWER_GRANTS?'sourceAccessNewerHint':'sourceAccessHint',{path:sourceAccess.sourcePath})}</p>
         {sourceSelectionState?.error ? <p role="status">{t(sourceSelectionState.error)}</p>:null}
         <Button ref={sourcePickerRef} className="max-w-full" busy={sourceSelectionState?.busy} onClick={()=>void selectSource()}><span className="min-w-0 whitespace-normal">{t('selectSourceFolder')}</span></Button>
       </div> : proposal?.value && scanKey!==requestKey ? <div className="space-y-4" data-testid="gray-area-scope-preview" ref={mountResults} tabIndex={-1}><p className="text-body">{t('preview')}</p><p className="break-all rounded-card border border-[color:var(--color-divider)] p-3 font-mono text-caption">{proposal.value.sourcePath}</p><p className="text-caption text-[color:var(--color-text-secondary)]">{t('previewLimit',{limit:proposal.value.maxFiles})}</p><Button className="max-w-full" onClick={()=>void check(requestKey,proposal.value!)}><span className="min-w-0 whitespace-normal">{t('inspectFolder')}</span></Button></div> : !current && (!proposal || scanKey===requestKey) ? <div role="status" className="space-y-3 text-body text-[color:var(--color-text-secondary)]"><FileSearch size={ICON_SIZE.lg}/><p>{t('reading')}</p><p className="text-caption">{t('localOnly')}</p></div> : current?.snapshot && vaultPath ?

@@ -1,0 +1,36 @@
+[package]
+name = "machine-calls"
+version = "0.1.0"
+description = "The only code that lists, signals or measures the processes of this computer"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "machine"
+
+[features]
+# The scripted source, keys made by hand and a look at a bare process id, for tests of other crates.
+# The app's test builds ask for it; a build that ships does not.
+test-hooks = []
+
+[target.'cfg(unix)'.dependencies]
+# The process records of macOS, which `rustix` does not wrap.
+libc = "0.2"
+# `kill`, `waitid`, `pidfd` and the clock tick as safe functions; the copy the app already links.
+rustix = { version = "1", default-features = false, features = ["std", "process", "param"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# A process's creation time, and the job a started tree is held in (`CreateJobObjectW` takes
+# `Security`'s attributes; the job's access rights are `SystemServices`).
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_SystemServices", "Win32_System_Threading"] }
+
+[dev-dependencies]
+# This crate with its scripted source, which its own tests hold to the real one.
+machine-calls = { path = ".", features = ["test-hooks"] }
+tempfile = "3"
+
+[lints]
+workspace = true

@@ -26,6 +26,7 @@
   "errorRootRejected": "This folder cannot become a map. Pick a folder that holds documents, not a system folder or your whole home folder.",
   "errorPathMissing": "That folder is gone. It looks like it was moved or deleted. Pick another one.",
   "errorGrantNeeded": "After this update, choose your folder once to confirm access. Your documents are still there.",
+  "errorNewerGrants": "A newer Atlas wrote the list of folders you chose, so this Atlas cannot read it and keeps it as it is. If your folder is still where it was, choose it again to open it until you quit. Folders you chose in the newer Atlas open there.",
   "buildFromCodeWillCreate": "Create an atlas folder in {project}?",
   "buildFromCodeReuse": "{project} already has a map",
   "buildFromCodeCreateGo": "Create",

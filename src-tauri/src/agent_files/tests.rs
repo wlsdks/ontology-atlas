@@ -80,6 +80,19 @@ fn scans_the_bound_repository_and_keeps_secrets_on_the_disk() {
 }
 
 #[test]
+fn a_refused_scan_says_when_a_newer_atlas_wrote_the_code_folders() {
+    let base = crate::test_folder::TestFolder::canonical("agent-files-newer-grants");
+    let (_, vault) = repository(&base);
+    let scan = || scan_bound(&vault.to_string_lossy(), "shop", |_| {}).unwrap_err();
+    {
+        let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
+        assert_eq!(scan(), "source-root-not-granted");
+    }
+    let _scope = EnforcedScope::beside_newer_sources(&base, &[&vault]);
+    assert_eq!(scan(), "source-root-not-granted: granted-by-newer-atlas");
+}
+
+#[test]
 fn refuses_a_project_with_no_binding() {
     let base = crate::test_folder::TestFolder::canonical("agent-files-unbound");
     let (repo, vault) = repository(&base);

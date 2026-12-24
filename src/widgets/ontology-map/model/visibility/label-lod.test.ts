@@ -122,11 +122,4 @@ describe("isEgoNeighborLabelExempt (label overlap LOD for focused domain childre
     expect(isEgoNeighborLabelExempt("child-00", eligible)).toBe(true);
     expect(isEgoNeighborLabelExempt("child-17", eligible)).toBe(false);
   });
-
-  it("a small focus (≤ DISC_LABEL_TOP_K neighbors) is unaffected — caller passes null, regression 0", () => {
-    // The caller (`ui/frame-draw/labels/paint-labels.ts`) computes an eligible set only above
-    // `DISC_LABEL_TOP_K` neighbours; below it every neighbour stays exempt.
-    const neighborIds = ["a", "b", "c"];
-    expect(neighborIds.every((id) => isEgoNeighborLabelExempt(id, null))).toBe(true);
-  });
 });

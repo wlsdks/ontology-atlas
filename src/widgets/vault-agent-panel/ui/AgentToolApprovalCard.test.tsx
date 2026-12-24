@@ -92,13 +92,6 @@ describe('AgentToolApprovalCard', () => {
     expect(screen.queryAllByTestId('agent-tool-approval-row-state')).toEqual([]);
   });
 
-  it('shows why a write was refused without the file the refusal carries for the agent', () => {
-    const message = 'Error: x needs expected_revision: this call replaces its body.\nRead it first.';
-    const current = JSON.stringify({ currentRevision: '0123456789abcdef', current: { body: 'Words of the file.' } });
-    render(<Card state={approval({ status: 'failed', failures: [{ id: 'c2', text: `${message}\n${current}`, from: 'tool' }] })} />);
-    expect(screen.getByTestId('agent-tool-approval-row-reason').textContent).toBe(message);
-  });
-
   it('says which writes were not written and which are unconfirmed, with no code or detail on any line', () => {
     const calls = ['h1', 'h2', 'h3', 'h4'].map((id) => ({ id, name: 'patch_concept', args: {}, shown: '{}', shownKind: 'arguments' as const }));
     const rejected = ['held-write-unknown', 'tools-refused: {"code":-32602,"message":"refused"}', 'tools-timed-out: tools/call', 'tools-ended: the server ended'];

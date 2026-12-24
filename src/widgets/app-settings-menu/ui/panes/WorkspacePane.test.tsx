@@ -23,6 +23,7 @@ const env = vi.hoisted(() => ({
     allowedHere: (connector: { id: string }) => connector.id === 'c1',
   },
 }));
+const toast = vi.hoisted(() => ({ show: vi.fn() }));
 const vault = vi.hoisted(() => ({
   status: 'loaded' as string,
   handle: { name: 'atlas-vault' } as { name: string } | null,
@@ -36,9 +37,12 @@ const vault = vi.hoisted(() => ({
   scaffoldOntology: vi.fn(),
 }));
 
-vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => vault,
- useLocalVaultState: () => vault,
- useLocalVaultActions: () => vault }));
+vi.mock('@/entities/vault-session', async () => ({
+  ...(await vi.importActual<typeof import('@/entities/vault-session/model/local-vault/folders-not-forgotten')>('@/entities/vault-session/model/local-vault/folders-not-forgotten')),
+  useLocalVault: () => vault,
+  useLocalVaultState: () => vault,
+  useLocalVaultActions: () => vault,
+}));
 vi.mock('@/features/vault-ontology', () => ({ useVaultProblemCounts: () => env.problems }));
 vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => env.connectors }));
 vi.mock('@/features/ontology-blocks', () => ({ BlockImportModule: () => <p data-testid="block-import-module" /> }));
@@ -62,7 +66,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
   const { navigateRecorder } = await import("@/tests/helpers/navigate-recorder");
   return { ...(await importOriginal<typeof import("@tanstack/react-router")>()), useNavigate: () => navigateRecorder({ push: env.push }) };
 });
-vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
+vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => toast }));
 
 function withScope(messages: typeof enMessages, scope: string) {
   return {
@@ -127,7 +131,7 @@ describe('the Ontology folder pane', () => {
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults[0]);
   });
 
-  it('says under the row when a folder could not be taken off the list', async () => {
+  it('says so when a folder could not be taken off the list', async () => {
     vault.status = 'idle';
     vault.handle = null;
     vault.recentVaults = [{ id: '1', name: 'older' }];
@@ -138,9 +142,7 @@ describe('the Ontology folder pane', () => {
     await act(async () => {
       fireEvent.click(forget);
     });
-    expect(await screen.findByTestId('app-settings-recent-vault-forget-failed')).toHaveTextContent(
-      'Could not remove older from the list. Try again.',
-    );
+    expect(toast.show).toHaveBeenCalledWith('Could not remove older from the list. Try again.', 'warning');
   });
 
   it('counts the scheduled map check among the automations, alone or beside the others', async () => {

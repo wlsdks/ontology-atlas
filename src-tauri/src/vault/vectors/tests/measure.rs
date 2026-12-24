@@ -133,7 +133,7 @@ impl Latest {
 /// A process's current and lifetime-peak physical footprint in MiB, as Activity Monitor counts it.
 #[cfg(target_os = "macos")]
 fn footprint_of(pid: u32) -> (f64, f64) {
-    crate::system_calls::macos::processes::footprint_mib(pid)
+    machine_calls::macos::processes::footprint_mib(pid).unwrap()
 }
 
 #[cfg(not(target_os = "macos"))]
