@@ -823,3 +823,7 @@ pass the door (S10).
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
   module's name: no source says whether `vault-edit/tests/whole_keys.rs` asks about one module, and
   about 750 files under `src/` hold tests in another of the four placements.
+- 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
+  now on, not from S10: a trial that day found that a new code passed every check without a sentence.
+  Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
+  with their placeholders and the agent's line.

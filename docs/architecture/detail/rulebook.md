@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-273 rows: 93 enforced, 17 ratcheted, 149 planned, 14 withdrawn
+273 rows: 95 enforced, 17 ratcheted, 147 planned, 14 withdrawn
 
 | Area | enforced | ratcheted | planned | withdrawn | All |
 |---|---|---|---|---|---|
@@ -32,12 +32,12 @@ from its rows:
 | SER | 10 | 0 | 0 | 1 | 11 |
 | CFG | 1 | 0 | 8 | 0 | 9 |
 | TEST | 8 | 1 | 3 | 3 | 15 |
-| ERR | 5 | 2 | 6 | 0 | 13 |
+| ERR | 6 | 2 | 5 | 0 | 13 |
 | LIFE | 3 | 1 | 4 | 0 | 8 |
 | OBS | 1 | 1 | 3 | 1 | 6 |
 | PERS | 4 | 2 | 4 | 0 | 10 |
 | STATE | 1 | 0 | 5 | 0 | 6 |
-| PAGE | 0 | 6 | 15 | 1 | 22 |
+| PAGE | 1 | 6 | 14 | 1 | 22 |
 | JOINT | 1 | 0 | 2 | 0 | 3 |
 | FACT | 4 | 0 | 7 | 0 | 11 |
 | EVT | 0 | 0 | 10 | 0 | 10 |
@@ -290,7 +290,7 @@ commit.
 | R-ERR-9 | [errors.md 6](errors.md) | lint (`let_underscore_must_use`), ratchet | "[R-ERR-9] a dropped Result needs a reason: use ignore(result, Dropped::…)" | ratcheted, er-3 | new, then touched |
 | R-ERR-10 | [errors.md 6](errors.md) | review: "logged on the way" is not a shape a lint can name; the `log_line!` macro makes the edge the short path | none: held by review (section 4) | planned, S09, with the first log line of a lane | new |
 | R-ERR-11 | [errors.md 7](errors.md) | suite (scripted run, door suite) | "[R-ERR-11] retry belongs to the caller: return the failure" | planned, S10, S22 | new |
-| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | planned, S10 | new |
+| R-ERR-12 | [errors.md 8](errors.md) | generated-and-compared (a sentence and an agent line per code, four locales) | "[R-ERR-12] code X has no sentence in ko: add failures.X" | enforced for the sentences (`coded-failure-sentences.contract.test.ts`); the agent line planned, S10 | new |
 | R-ERR-13 | [errors.md 10](errors.md) | suite (engine suite, the tool server's contract tests) | "[R-ERR-13] answer isError with the failure object: a protocol error is for a malformed message" | enforced for the public tools (`answer.rs`); planned for turn tools: S16 | all |
 
 ### Lifecycle ([lifecycle.md](lifecycle.md))
@@ -352,7 +352,7 @@ commit.
 | R-PAGE-3 | [page-joint.md 3](page-joint.md) | withdrawn | withdrawn | withdrawn: the generated types already refuse a wrong fake when the page compiles | none |
 | R-PAGE-4 | [page-joint.md 4](page-joint.md) | type; lint | "[R-PAGE-4] the `failed` arm of `Reply` is not handled: show it with `FailureLine` or `treatmentOf`" | planned, S10 | new |
 | R-PAGE-5 | [page-joint.md 4](page-joint.md) | architecture test; ratchet | "[R-PAGE-5] `codedFailure('x', …)` builds a failure outside the page list: return it from the operation in Rust, or add `x` to `page-failures.ts` with its failure class" | ratcheted, 40 files, pj-1 | new, then touched |
-| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to `messages/<locale>/failures.json`" | planned, S10 | new, then touched |
+| R-PAGE-6 | [page-joint.md 5](page-joint.md) | generated-and-compared | "[R-PAGE-6] code `<code>` has no sentence in `<locale>`: add `failures.<code>` to messages/<locale>/failures.json" | enforced for the keys (`coded-failure-sentences.contract.test.ts`); the placeholders planned, S10 | new, then touched |
 | R-PAGE-7 | [page-joint.md 5](page-joint.md) | lint | "[R-PAGE-7] the failure class is read in one place: use `treatmentOf(failure)` or `FailureLine`" | planned, S10 | new |
 | R-PAGE-8 | [page-joint.md 5](page-joint.md) | architecture test; suite | "[R-PAGE-8] a screen does not repeat a call: `retry` in the failure decides, and the client does it" | planned, S10 | new |
 | R-PAGE-9 | [page-joint.md 6](page-joint.md) | lint; type | "[R-PAGE-9] a `Known` value is read with `whenKnown` or `KnownValue`, so the unknown arm cannot be skipped" | planned, S08 | new |
