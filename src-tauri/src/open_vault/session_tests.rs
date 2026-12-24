@@ -27,7 +27,9 @@ fn folder(notes: usize) -> tempfile::TempDir {
 }
 
 fn root_of(dir: &Path) -> VaultRoot {
-    VaultRoot::open(&crate::verbatim::canonicalize(dir).unwrap()).unwrap()
+    crate::vault::GrantedVault::at(&crate::verbatim::canonicalize(dir).unwrap())
+        .open()
+        .unwrap()
 }
 
 fn start(folders: &HeldFolders, window: &str, dir: &Path, open_id: u32) -> Inbox<FolderMessage> {

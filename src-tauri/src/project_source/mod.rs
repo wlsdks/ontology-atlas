@@ -6,10 +6,11 @@ pub(crate) mod access;
 pub(crate) mod continuity;
 pub(crate) mod screen;
 
-use crate::vault::scope::canonical_source_root;
 use serde::Serialize;
 use std::path::Path;
 use std::time::Duration;
+
+use crate::vault::GrantedSource;
 
 use project_source::source_digest;
 
@@ -76,7 +77,7 @@ pub(crate) fn inspect_project_source(
     vault_root: Option<String>,
 ) -> Result<ProjectSourceInspection, String> {
     crate::blocking::in_place(|| {
-        let selected_root = canonical_source_root(&root_path)?;
+        let selected_root = GrantedSource::named(&root_path)?;
         let probe = project_source::inspect_project_source(
             &selected_root,
             vault_root.as_deref().map(Path::new),

@@ -21,7 +21,7 @@ pub(crate) use runtime_removal::BusyChat;
 pub(crate) use stream::AcpStreamEvent;
 
 use crate::acp;
-use crate::vault::scope::{canonical_root, vault_root_rejection};
+use crate::vault::{GrantedVault, vault_root_rejection};
 use crate::{connectors, git};
 #[cfg(test)]
 use machine_calls::process_key::ProcessKey;
@@ -82,11 +82,12 @@ pub(crate) fn acp_start(
         let page = sessions.page_of(webview.label());
         let (root, fix) = match fix_id {
             None => {
-                let root = canonical_root(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
+                let root =
+                    GrantedVault::named(&cwd).map_err(|err| format!("cwd-unreadable:{err}"))?;
                 if let Some(reason) = vault_root_rejection(&root) {
                     return Err(format!("vault-root-rejected:{reason}"));
                 }
-                (root, None)
+                (root.into_path(), None)
             }
             Some(fix_id) => {
                 let (folder, fix) = fix_scope::begin(&app, &runtime_id, fix_id, &cwd)?;

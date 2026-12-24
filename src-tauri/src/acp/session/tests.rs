@@ -874,7 +874,7 @@ fn a_session_without_a_fix_never_gets_the_fix_verdict() {
 #[cfg(unix)]
 #[test]
 fn the_code_folder_is_the_one_granted_binding_and_nothing_else() {
-    use crate::vault::grants::{EnforcedScope, grant_source_root};
+    use crate::vault::{EnforcedScope, grant_source_root};
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-acp-code-binding");
     std::fs::create_dir_all(base.join("vault/.ontology-atlas")).unwrap();
@@ -928,7 +928,7 @@ fn the_code_folder_is_the_one_granted_binding_and_nothing_else() {
 #[cfg(unix)]
 #[test]
 fn before_any_binding_the_granted_project_above_an_atlas_vault_is_the_code_folder() {
-    use crate::vault::grants::{EnforcedScope, grant_source_root};
+    use crate::vault::{EnforcedScope, grant_source_root};
     let base_temp = tempfile::tempdir().expect("a temporary folder");
     let base = base_temp.path().join("atlas-acp-code-project");
     std::fs::create_dir_all(base.join("product/atlas")).unwrap();

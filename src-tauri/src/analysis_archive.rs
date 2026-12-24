@@ -86,10 +86,6 @@ pub(crate) async fn append_analysis_record(
         .await
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the vault was granted where its command began"
-)]
 fn append_after_open(
     root_path: &str,
     file_name: String,
@@ -97,8 +93,8 @@ fn append_after_open(
     after_open: impl FnOnce(),
 ) -> Result<AppendResult, String> {
     validate_envelope(&file_name, content)?;
-    let root = super::canonical_root(root_path)?;
-    if let Some(reason) = super::vault_root_rejection(&root) {
+    let root = crate::vault::GrantedVault::named(root_path)?;
+    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
         return Err(format!("vault root is not eligible: {reason}"));
     }
     let relative = format!("{ARCHIVE_DIRECTORY}/{file_name}");
@@ -109,7 +105,7 @@ fn append_after_open(
             reason = "the Unix write below reads `root` again"
         )
     )]
-    let sidecar = ::confined_files::VaultSidecar::of_real_path(root.clone());
+    let sidecar = root.sidecar();
     sidecar.create_folder().map_err(|error| error.to_string())?;
 
     #[cfg(unix)]
@@ -135,9 +131,10 @@ fn append_after_open(
 
     #[cfg(windows)]
     let created = {
-        let directory = super::resolve_directory_target_inside(root_path, ARCHIVE_DIRECTORY)?;
-        crate::vault::scope::create_directory_inside(root_path, &directory)?;
-        let target = super::resolve_write_target_inside(root_path, &relative)?;
+        let directory =
+            crate::vault::resolve_directory_target_inside(root_path, ARCHIVE_DIRECTORY)?;
+        crate::vault::create_directory_inside(root_path, &directory)?;
+        let target = crate::vault::resolve_write_target_inside(root_path, &relative)?;
         after_open();
         publish_held(&target, content)?
     };
@@ -232,7 +229,7 @@ fn temporary_name() -> String {
 /// is held, so it cannot be moved away meanwhile.
 #[cfg(windows)]
 fn publish_held(target: &Path, contents: &str) -> Result<bool, String> {
-    let (folder, name) = crate::vault::scope::held_parent(target)?;
+    let (folder, name) = crate::vault::held_parent(target)?;
     let created = folder
         .create_file_with(name, |file| file.write_all(contents.as_bytes()))
         .map_err(|error| error.to_string())?;
@@ -268,13 +265,10 @@ mod tests {
         fs::write(&leftover, "partial").unwrap();
         let root = crate::verbatim::canonicalize(root).unwrap();
         let later = std::time::SystemTime::now()
-            + crate::vault::temporary_files::sweep::STALE_AFTER
+            + crate::vault::STALE_AFTER
             + std::time::Duration::from_secs(1);
-        let removed = crate::vault::temporary_files::sweep::sweep_stale_temporaries(
-            &root,
-            later,
-            crate::vault::temporary_files::sweep::STALE_AFTER,
-        );
+        let removed =
+            crate::vault::sweep_stale_temporaries(&root, later, crate::vault::STALE_AFTER);
         assert_eq!(removed, 1);
     }
 

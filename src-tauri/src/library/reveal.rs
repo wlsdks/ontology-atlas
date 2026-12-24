@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::{canonical_root, resolve_existing_inside};
+use crate::vault::{GrantedVault, resolve_existing_inside};
 
 use super::import_destination::{SOURCES_DIR, refuse_linked_folder};
 
@@ -23,7 +23,7 @@ pub(crate) fn reveal_sources_folder_blocking(root_path: &str) -> Result<(), Stri
 }
 
 fn sources_folder(root_path: &str) -> Result<(), String> {
-    let target = canonical_root(root_path)?.join(SOURCES_DIR);
+    let target = GrantedVault::named(root_path)?.join(SOURCES_DIR);
     refuse_linked_folder(&target)?;
     fs::create_dir_all(&target).map_err(|err| err.to_string())?;
     reveal_path(&target)

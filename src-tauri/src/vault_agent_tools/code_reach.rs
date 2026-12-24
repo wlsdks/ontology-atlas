@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use super::vault_root;
 use crate::blocking::run_blocking;
-use crate::vault::opened_project::{is_same_folder, opened_project};
+use crate::vault::{is_same_folder, opened_project};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

@@ -10,7 +10,7 @@ use std::path::Path;
 use sha2::{Digest, Sha256};
 
 use crate::lower_hex::lower_hex;
-use crate::resolve_existing_inside;
+use crate::vault::resolve_existing_inside;
 
 #[expect(
     clippy::large_stack_arrays,

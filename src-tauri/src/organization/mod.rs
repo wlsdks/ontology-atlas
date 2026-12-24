@@ -26,11 +26,11 @@ use organization_documents::{
 use serde::Serialize;
 
 use crate::coded_error::coded;
-use crate::open_vault::pool::{Pool, run_on};
-use crate::vault::create::create_vault_text_file;
-use crate::vault::save_over::SaveOver;
-use crate::vault::scope::canonical_root;
-use crate::vault::write::{CheckedWriteError, write_vault_text_file_checked};
+use crate::open_vault::{Pool, run_on};
+use crate::vault::{
+    CheckedWriteError, GrantedVault, SaveOver, create_vault_text_file,
+    write_vault_text_file_checked,
+};
 
 /// The file changed on disk between the read a write was made from and the write: read again.
 const FILE_CHANGED: &str = "organization-file-changed";
@@ -51,8 +51,8 @@ fn day_of(today: &str) -> Result<Day, String> {
 }
 
 fn open(root_path: &str) -> Result<VaultRoot, String> {
-    let root = canonical_root(root_path)?;
-    VaultRoot::open(&root).map_err(|error| error.to_string())
+    let root = GrantedVault::named(root_path)?;
+    root.open().map_err(|error| error.to_string())
 }
 
 /// The text of the vault file `slug` names, `None` when nothing is there. A file that is not
@@ -495,7 +495,7 @@ mod tests {
 
     use super::*;
     use crate::test_folder::rewrite_keeping_its_time;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
     use tauri::async_runtime::block_on;
 
     const RULED_DOCUMENT: &str = "---\ntype: decision\ntitle: Threshold\nsummary: When.\nclaims:\n  - says: threshold\n    value: 500\n    basis: written\n    when: 2025-06-01\n    source: sources/manual.md\n    quote: \"above 500\"\n  - says: threshold\n    value: 700\n    basis: seen\n    when: 2026-11-20\n    source: sources/manual.md\n    quote: \"now 700\"\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n";

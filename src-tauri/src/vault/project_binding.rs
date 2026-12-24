@@ -8,8 +8,7 @@ use ::project_source::source_digest;
 use confined_files::sha256_hex;
 use serde_json::Value;
 
-use super::read::read_text_without_links;
-use super::scope::canonical_source_root;
+use super::granted::{GrantedSource, GrantedVault};
 
 pub(crate) struct BoundSource {
     pub root: PathBuf,
@@ -18,14 +17,24 @@ pub(crate) struct BoundSource {
     pub binding_digest: String,
 }
 
-pub(crate) fn resolve_binding(vault: &Path, project: &str) -> Result<BoundSource, String> {
+impl BoundSource {
+    /// The grant of the connected folder, asked now, for the reads of its files.
+    pub(crate) fn granted(&self) -> Result<GrantedSource, String> {
+        GrantedSource::named(&self.root.to_string_lossy())
+    }
+}
+
+pub(crate) fn resolve_binding(vault: &GrantedVault, project: &str) -> Result<BoundSource, String> {
     let binding = resolve_binding_metadata(vault, project)?;
-    canonical_source_root(&binding.root.to_string_lossy())?;
+    binding.granted()?;
     Ok(binding)
 }
 
-pub(crate) fn resolve_binding_metadata(vault: &Path, project: &str) -> Result<BoundSource, String> {
-    let text = read_text_without_links(vault, Path::new(".ontology-atlas/project-sources.json"))?;
+pub(crate) fn resolve_binding_metadata(
+    vault: &GrantedVault,
+    project: &str,
+) -> Result<BoundSource, String> {
+    let text = vault.read_text(Path::new(".ontology-atlas/project-sources.json"))?;
     let data: Value = serde_json::from_str(&text).map_err(|_| "binding_invalid")?;
     binding_from_value(&data, project)
 }

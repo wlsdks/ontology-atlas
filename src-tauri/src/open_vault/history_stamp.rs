@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use crate::blocking::run_blocking;
 use crate::git::CodeSources;
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 use crate::work_status::checkout_dir;
 
 /// What Git writes in a checkout's own folder when its `HEAD` moves; `reftable` in a repository that
@@ -35,7 +35,7 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 #[tauri::command]
 pub(crate) async fn vault_history_stamp(root_path: String) -> Result<Option<String>, String> {
     run_blocking(move || {
-        let root = canonical_root(&root_path)?;
+        let root = GrantedVault::named(&root_path)?;
         Ok(stamp_of(&checkouts(&root)))
     })
     .await

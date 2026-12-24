@@ -8,7 +8,7 @@ use raw_source_text::{
 };
 
 use crate::blocking::run_blocking;
-use crate::{canonical_root, resolve_existing_inside};
+use crate::vault::{GrantedVault, resolve_existing_inside};
 
 /// The file was written to during every attempt to read it.
 const CHANGING: &str = "source-changing";
@@ -96,7 +96,8 @@ impl<'a> SourceFolder<'a> {
     pub(crate) fn open(root_path: &'a str) -> Result<Self, String> {
         Ok(Self {
             root_path,
-            vault: ::confined_files::VaultRoot::open(&canonical_root(root_path)?)
+            vault: GrantedVault::named(root_path)?
+                .open()
                 .map_err(|error| error.to_string())?,
         })
     }
@@ -188,7 +189,7 @@ mod tests {
 
     use super::*;
     use crate::test_folder::TestFolder;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
 
     const NOTES: &str = "# Fees\n\nCards settle on T+2.\nTransfers settle the same day.\n";
 

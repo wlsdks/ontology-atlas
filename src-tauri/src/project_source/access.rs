@@ -9,10 +9,10 @@ fn grant_selected_source(path: &Path) -> Result<String, String> {
     if !root.is_dir() {
         return Err("source root must be a directory".into());
     }
-    if let Some(reason) = crate::vault_root_rejection(&root) {
+    if let Some(reason) = crate::vault::vault_root_rejection(&root) {
         return Err(format!("source-root-rejected:{reason}"));
     }
-    crate::vault::grants::grant_source_root(&root);
+    crate::vault::grant_source_root(&root);
     Ok(root.to_string_lossy().into_owned())
 }
 
@@ -40,15 +40,15 @@ mod tests {
         let root = root_temp.path().join("atlas-source-access");
         let source = root.join("source");
         std::fs::create_dir_all(&source).unwrap();
-        let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+        let _scope = crate::vault::EnforcedScope::granting(&[]);
         let chosen = grant_selected_source(&source).unwrap();
-        assert!(crate::canonical_source_root(&chosen).is_ok());
+        assert!(crate::vault::GrantedSource::named(&chosen).is_ok());
         assert_eq!(
-            crate::canonical_root(&chosen).unwrap_err(),
+            crate::vault::GrantedVault::named(&chosen).unwrap_err(),
             "vault-root-not-granted"
         );
         assert_eq!(
-            crate::canonical_source_root(root.to_str().unwrap()).unwrap_err(),
+            crate::vault::GrantedSource::named(root.to_str().unwrap()).unwrap_err(),
             "source-root-not-granted"
         );
     }

@@ -17,7 +17,7 @@ mod meanwhile_tests;
 #[cfg(test)]
 mod tests;
 
-use confined_files::{ModifiedTime, VaultConflict, VaultRoot};
+use confined_files::VaultRoot;
 use vault_document::{Document, DocumentCache, LoadedDocument, LoadedVault};
 use vault_edit::{
     EditorAlongside, EditorIdentityError, EditorNewNodeRefusal, FieldPatch, KeyChange, NodeFields,
@@ -34,10 +34,9 @@ use self::protocol::{
 };
 use super::session::HeldFolders;
 use crate::blocking::run_blocking;
-use crate::vault::save_over::{EditOf, SaveOver};
-use crate::vault::scope::{canonical_root, normalize_relative_path};
-use crate::vault::write::{
-    is_the_version_read, reading, remove_vault_entry, write_vault_text_file,
+use crate::vault::{
+    EditOf, GrantedVault, SaveOver, changed_on_disk, normalize_relative_path,
+    remove_vault_entry_checked, write_vault_text_file_checked,
 };
 
 /// A note as the save read it.
@@ -53,7 +52,9 @@ fn relative_path(slug: &str) -> Result<String, String> {
 }
 
 fn open_vault(root_path: &str) -> Result<VaultRoot, String> {
-    VaultRoot::open(&canonical_root(root_path)?).map_err(|error| error.to_string())
+    GrantedVault::named(root_path)?
+        .open()
+        .map_err(|error| error.to_string())
 }
 
 /// The note's text and the time of that very version; `None` when nothing is at the address.
@@ -69,7 +70,7 @@ fn read_note(vault: &VaultRoot, slug: &str) -> Result<Option<ReadNote>, String> 
     let text = String::from_utf8(snapshot.bytes)
         .map_err(|_| String::from("stream did not contain valid UTF-8"))?;
     #[cfg(test)]
-    crate::vault::another_writer::may_change(&vault.path().to_string_lossy());
+    crate::vault::may_change(&vault.path().to_string_lossy());
     Ok(Some(ReadNote { text, modified_ms }))
 }
 
@@ -85,18 +86,13 @@ fn missing(slug: &str) -> String {
 
 /// The conflict sentence the WebView turns into its conflict error, as the writer words it.
 fn conflict(slug: &str, expected_ms: Option<f64>, current_ms: Option<i64>) -> String {
-    VaultConflict {
-        slug: format!("{slug}.md"),
-        expected_modified: expected_ms.map(ModifiedTime::from_milliseconds),
-        current_modified: current_ms.map(reading),
-    }
-    .to_string()
+    changed_on_disk(&format!("{slug}.md"), expected_ms, current_ms).to_string()
 }
 
 /// Refuses a note changed since the version the person saw, by its time in whole milliseconds.
 fn check_version(slug: &str, of: EditOf, note: &ReadNote) -> Result<(), String> {
     match of {
-        EditOf::SeenAt(expected) if !is_the_version_read(expected, Some(note.modified_ms)) => {
+        EditOf::SeenAt(expected) if !of.is_made_from(note.modified_ms) => {
             Err(conflict(slug, Some(expected), Some(note.modified_ms)))
         }
         EditOf::SeenAt(_) | EditOf::Preview => Ok(()),
@@ -157,7 +153,7 @@ fn load_referrers(vault: &VaultRoot, moved: &str) -> Result<Referrers, String> {
             .is_some_and(|snapshot| String::from_utf8_lossy(&snapshot.bytes).contains(name))
     };
     #[cfg(test)]
-    crate::vault::another_writer::may_change(&vault.path().to_string_lossy());
+    crate::vault::may_change(&vault.path().to_string_lossy());
     Ok(Referrers {
         documents: loaded.documents().to_vec(),
         unread_naming: unread.into_iter().filter(names_moved).collect(),
@@ -203,13 +199,14 @@ fn plan_frontmatter(
 
 /// Writes `save` unless the file no longer holds the text it was made from.
 async fn write_save(root_path: &str, save: &PlannedSave) -> Result<(), String> {
-    write_vault_text_file(
+    write_vault_text_file_checked(
         root_path.to_string(),
         relative_path(&save.slug)?,
         save.after.clone(),
         SaveOver::Text(save.before.clone()),
     )
     .await
+    .map_err(String::from)
 }
 
 /// What the referrer pass would do to each note that names the moved one, with the text to write
@@ -506,7 +503,7 @@ async fn save_new_file(
         .await
     };
     checked?;
-    write_vault_text_file(
+    write_vault_text_file_checked(
         root_path.clone(),
         relative_path(&reply.slug)?,
         reply.text.clone(),
@@ -575,30 +572,30 @@ async fn move_file(
     moved: &PlannedSave,
 ) -> Result<(), String> {
     let new_path = relative_path(new_slug)?;
-    write_vault_text_file(
+    write_vault_text_file_checked(
         root_path.to_string(),
         new_path.clone(),
         moved.after.clone(),
         SaveOver::NewFile,
     )
     .await?;
-    let removed = remove_vault_entry(
+    let removed = remove_vault_entry_checked(
         root_path.to_string(),
         relative_path(old_slug)?,
         SaveOver::Text(moved.before.clone()),
     )
     .await;
     if let Err(refused) = removed {
-        let taken_back = remove_vault_entry(
+        let taken_back = remove_vault_entry_checked(
             root_path.to_string(),
             new_path,
             SaveOver::Text(moved.after.clone()),
         )
         .await;
-        if let Err(error) = taken_back {
+        if let Err(error) = taken_back.map_err(String::from) {
             log::warn!("a rename that stopped left its new file: {error}");
         }
-        return Err(refused);
+        return Err(refused.into());
     }
     Ok(())
 }
@@ -688,7 +685,7 @@ async fn save_rename(
 /// Tells the windows that hold the folder the notes a save wrote or removed, so each sends their
 /// new rows before the save answers and never serves the version the save replaced.
 async fn tell_held(folders: &HeldFolders, root_path: &str, slugs: &[String]) {
-    let Ok(root) = canonical_root(root_path) else {
+    let Ok(root) = GrantedVault::named(root_path) else {
         return;
     };
     let paths: Vec<String> = slugs

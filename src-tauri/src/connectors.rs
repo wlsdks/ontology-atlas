@@ -281,9 +281,11 @@ fn discovery_vault_root(
 pub fn discover_mcp_connectors(vault_path: Option<String>) -> Result<ConnectorDiscovery, String> {
     crate::blocking::in_place(|| {
         let home = home_dir();
-        let vault = discovery_vault_root(vault_path.as_deref(), crate::canonical_root)?;
+        let vault = discovery_vault_root(vault_path.as_deref(), |named| {
+            crate::vault::GrantedVault::named(named).map(crate::vault::GrantedVault::into_path)
+        })?;
         let vault_mcp_json = vault.as_deref().and_then(|root| {
-            crate::resolve_existing_inside(&root.to_string_lossy(), ".mcp.json").ok()
+            crate::vault::resolve_existing_inside(&root.to_string_lossy(), ".mcp.json").ok()
         });
         let fs = ConfigFs {
             read_text: &|path: &Path| std::fs::read_to_string(path).ok(),

@@ -58,7 +58,7 @@ pub(crate) fn install(app: &AppHandle, data: PathBuf) {
         clock: Arc::new(SystemClock),
         gauge: gauge(),
         parts: Arc::new(ContractParts),
-        granted: Arc::new(crate::vault::grants::is_source_granted),
+        granted: Arc::new(crate::vault::is_source_granted),
         changed: Arc::new(move |key: &str| {
             let _ = emitter.emit(
                 CHANGED_EVENT,

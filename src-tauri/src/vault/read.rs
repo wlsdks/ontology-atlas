@@ -73,6 +73,10 @@ fn refuse_note_too_large(vault: &::confined_files::VaultRoot, path: &Path) -> Re
     }
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "each read here takes the folder its grant answered with"
+)]
 fn open_vault(root: &Path) -> Result<::confined_files::VaultRoot, String> {
     ::confined_files::VaultRoot::open(root).map_err(|err| err.to_string())
 }

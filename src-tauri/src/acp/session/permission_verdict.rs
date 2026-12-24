@@ -1,6 +1,8 @@
 use super::{AcpSessions, fix_scope};
 use std::path::{Path, PathBuf};
 
+use crate::vault::GrantedVault;
+
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
 /// wording varies. No path means ask.
 pub(crate) fn permission_verdict(vault_root: &Path, file_path: Option<&str>) -> PermissionVerdict {
@@ -291,12 +293,12 @@ pub(super) fn permission_verdict_for_session(
 /// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
 /// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
 pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
-    let projects = bound_projects(vault_root);
+    let vault = GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
+    let projects = bound_projects(&vault);
     match projects.as_slice() {
-        [] => crate::vault::opened_project::project_root(vault_root),
+        [] => crate::vault::project_root(&vault),
         [project] => {
-            crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project)
-                .ok()
+            crate::harness_source::authorized_source_root(&vault.to_string_lossy(), project).ok()
         }
         _ => None,
     }
@@ -304,11 +306,8 @@ pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
 
 /// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
 /// or unreadable.
-fn bound_projects(vault_root: &Path) -> Vec<String> {
-    let Ok(text) = crate::vault::read::read_text_without_links(
-        vault_root,
-        Path::new(".ontology-atlas/project-sources.json"),
-    ) else {
+fn bound_projects(vault: &GrantedVault) -> Vec<String> {
+    let Ok(text) = vault.read_text(Path::new(".ontology-atlas/project-sources.json")) else {
         return Vec::new();
     };
     let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {

@@ -14,8 +14,7 @@ pub(super) mod text;
 use super::repo::{find_repo_root_or_refusal, require_repo_root};
 use super::runner::hardened_repository;
 use crate::coded_error::coded;
-use crate::vault::project_binding::BoundSource;
-use crate::vault::scope::{canonical_source_root, validate_vault_dir};
+use crate::vault::{BoundSource, GrantedSource, GrantedVault};
 
 #[cfg(test)]
 mod tests;
@@ -84,7 +83,7 @@ struct EvidencePlaces {
 impl EvidencePlaces {
     /// Under the vault grant, as every Git read of the page.
     fn of(vault_path: &str) -> Result<Self, String> {
-        let vault_dir = validate_vault_dir(vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         Ok(Self::around(repo_root, &vault_dir))
     }
@@ -148,7 +147,7 @@ pub(crate) fn note_dates(
     vault_path: &str,
     notes: &[String],
 ) -> Result<HashMap<String, String>, String> {
-    let vault_dir = validate_vault_dir(vault_path)?;
+    let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let Some(repo_root) = find_repo_root_or_refusal(&vault_dir)? else {
         return Ok(HashMap::new());
     };
@@ -160,7 +159,7 @@ pub(crate) fn code_dates(
     connected: &BoundSource,
     files: &[String],
 ) -> Result<HashMap<String, String>, String> {
-    let folder = canonical_source_root(&connected.root.to_string_lossy())?;
+    let folder = GrantedSource::named(&connected.root.to_string_lossy())?.into_path();
     match find_repo_root_or_refusal(&folder)? {
         Some(top) if top == folder => code_changes(top, files).map(dates_of),
         _ => Ok(HashMap::new()),

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use project_source::{BindingsRead, infer_source_folder, read_source_bindings};
 
 use super::vault_root;
-use crate::vault::opened_project::{is_same_folder, opened_project, real_folder};
+use crate::vault::{is_same_folder, opened_project, real_folder};
 
 /// The project's own binding; with no binding in the map, the project the person opened, else the
 /// folder the server would infer. `None` when none of these is certain, so the model must name
@@ -44,5 +44,5 @@ fn unbound_folder(vault_path: &str, vault: &Path) -> Option<String> {
 fn inferred_folder(vault: &Path) -> Option<PathBuf> {
     infer_source_folder(vault)
         .map(|found| found.root)
-        .filter(|root| crate::vault_root_rejection(root).is_none())
+        .filter(|root| crate::vault::vault_root_rejection(root).is_none())
 }

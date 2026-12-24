@@ -13,7 +13,7 @@ use super::repo::{
     get_upstream_ref, holds_git_data, is_head_detached, read_head, unfinished, vault_pathspec,
 };
 use super::runner::run_git;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 #[cfg(test)]
 mod tests;
@@ -81,7 +81,7 @@ pub struct GitStatusResult {
 #[tauri::command(async)]
 pub fn git_status(vault_path: String) -> Result<GitStatusResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let Some(repo_root) = find_repo_root(&vault_dir)? else {
             return Ok(GitStatusResult {
                 initialized: false,

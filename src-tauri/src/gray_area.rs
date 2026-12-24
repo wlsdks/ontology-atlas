@@ -7,8 +7,7 @@ mod rpc;
 pub(crate) mod scope;
 
 use crate::git::verify_identity;
-use crate::vault::project_binding::{BoundSource, resolve_binding, resolve_binding_metadata};
-use crate::vault::read::read_text_without_links;
+use crate::vault::{BoundSource, resolve_binding, resolve_binding_metadata};
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
@@ -199,7 +198,8 @@ fn read_evidence(
         return Err("scope_limit".into());
     }
     drop(reader);
-    let source = observe_scoped_source(&binding.root, &source_folders)?;
+    let source_root = binding.granted()?;
+    let source = observe_scoped_source(&source_root, &source_folders)?;
     let imports_available = !source.limited;
     let mut reader = EvidenceReader::start(checked.folder(), &source)?;
     let import_result = if imports_available {
@@ -282,7 +282,7 @@ fn read_evidence(
     source_paths.truncate(16);
     let witnesses: Vec<Value> = source_paths
         .iter()
-        .map(|path| source_witness(&binding.root, &source, path))
+        .map(|path| source_witness(&source_root, &source, path))
         .collect();
     let drift = read_drift(vault_path, &binding, &documents)?;
     let basis = EvidenceBasis {
@@ -334,7 +334,7 @@ pub fn read_gray_area_evidence(
     expected_binding_digest: String,
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
+        let vault = crate::vault::GrantedVault::named(&vault_path).map_err(Value::String)?;
         let binding = resolve_binding(&vault, &project_slug).map_err(Value::String)?;
         verify_identity(&binding).map_err(Value::String)?;
         if binding.binding_digest != expected_binding_digest {
@@ -395,7 +395,7 @@ fn check_basis(
     if witnesses.len() > 16 {
         return Ok(false);
     }
-    let vault = crate::canonical_root(vault_path)?;
+    let vault = crate::vault::GrantedVault::named(vault_path)?;
     let binding = resolve_binding(&vault, &basis.project_slug)?;
     if binding.source_id != basis.source_id
         || binding.binding_digest != basis.binding_digest
@@ -407,7 +407,8 @@ fn check_basis(
     if basis.source_roots.is_empty() {
         return Ok(false);
     }
-    let source = observe_scoped_source(&binding.root, &basis.source_roots)?;
+    let source_root = binding.granted()?;
+    let source = observe_scoped_source(&source_root, &basis.source_roots)?;
     if source.fingerprint != basis.source_fingerprint {
         return Ok(false);
     }
@@ -416,7 +417,7 @@ fn check_basis(
         if !excerpt_source_path(Path::new(path)) {
             return Ok(false);
         }
-        let text = read_text_without_links(&binding.root, Path::new(path))?;
+        let text = source_root.read_text(Path::new(path))?;
         if text.as_bytes().contains(&0)
             || text.len() > 256 * 1024
             || digest(text.as_bytes()).trim_start_matches("sha256:")
@@ -444,9 +445,9 @@ pub fn preview_gray_area_scope(
     expected_binding_digest: Option<String>,
 ) -> Result<Value, Value> {
     crate::blocking::in_place(|| {
-        let vault = crate::canonical_root(&vault_path).map_err(Value::String)?;
+        let vault = crate::vault::GrantedVault::named(&vault_path).map_err(Value::String)?;
         let binding = resolve_binding_metadata(&vault, &project_slug).map_err(Value::String)?;
-        if let Some(reason) = crate::vault_root_rejection(&binding.root) {
+        if let Some(reason) = crate::vault::vault_root_rejection(&binding.root) {
             return Err(json!(format!("vault-root-rejected:{reason}")));
         }
         if selected_source_path.is_some() != expected_binding_digest.is_some()
@@ -461,11 +462,11 @@ pub fn preview_gray_area_scope(
         {
             return Err(json!("source_selection_mismatch"));
         }
-        if let Err(error) = crate::canonical_source_root(&binding.root.to_string_lossy()) {
+        if let Err(error) = binding.granted() {
             if error != "source-root-not-granted" {
                 return Err(Value::String(error));
             }
-            let explained = crate::vault::grants::explain_refusal(error);
+            let explained = crate::vault::explain_refusal(error);
             let (code, detail) = explained
                 .split_once(": ")
                 .map_or((explained.as_str(), None), |(code, detail)| {
@@ -513,7 +514,7 @@ mod unsupported_platform_tests {
                 .as_nanos()
         ));
         fs::create_dir(&root).unwrap();
-        let root = crate::canonical_root(root.to_str().unwrap()).unwrap();
+        let root = crate::vault::GrantedVault::named(root.to_str().unwrap()).unwrap();
         fs::create_dir(root.join(".ontology-atlas")).unwrap();
         let source = b"export const untouched = true;\n";
         fs::write(root.join("source.ts"), source).unwrap();
@@ -554,9 +555,7 @@ mod unsupported_platform_tests {
             Some("unsupported_platform")
         );
         assert_eq!(
-            read_text_without_links(&root, Path::new("source.ts"))
-                .err()
-                .as_deref(),
+            root.read_text(Path::new("source.ts")).err().as_deref(),
             Some("unsupported_platform")
         );
         assert_eq!(

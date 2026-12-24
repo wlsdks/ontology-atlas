@@ -8,7 +8,7 @@ use crate::library::file_hashing::hash_path;
 use crate::library::fixture_folder::{HANGUL_NOTE, note_vault_fixture, take_drop_turn};
 use crate::library::source_import::{ImportControl, SourceImportResult, import_sources};
 use crate::library::source_offer::take_source_offer;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 
 const LANDING: &str = "sources/obsidian/obsidian-vault";
 

@@ -82,10 +82,9 @@ impl Fixture {
             || {},
         )
     }
-    fn grant(&self) -> crate::vault::grants::EnforcedScope {
-        let scope =
-            crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&self.vault));
-        crate::vault::grants::grant_source_root(&self.source);
+    fn grant(&self) -> crate::vault::EnforcedScope {
+        let scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&self.vault));
+        crate::vault::grant_source_root(&self.source);
         scope
     }
 }
@@ -220,7 +219,7 @@ fn merge_integration_includes_paths_but_does_not_double_count_branch_commits() {
 #[test]
 fn denies_ungranted_sources_and_missing_bindings_without_using_vault_git() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&f.vault));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&f.vault));
     f.write("file.ts", "body");
     f.commit(START, "first");
     assert_eq!(
@@ -553,7 +552,7 @@ fn source_root_replacement_invalidates_a_read_even_with_an_identical_head() {
 #[test]
 fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
+    let _scope = crate::vault::EnforcedScope::beside_newer_sources(&f.root, &[&f.vault]);
     let picked = git_source_briefing(f.source.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(picked.status, "ungranted-newer");
     assert_eq!(picked.source_root, f.source.to_string_lossy());
@@ -572,7 +571,7 @@ fn a_folder_in_a_newer_atlass_list_answers_that_a_choice_lasts_until_quit() {
 #[test]
 fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
     f.write("src/한글.ts", "before");
     f.commit(START - 10, "base");
     f.write("src/한글.ts", "after");
@@ -583,7 +582,7 @@ fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
             .status,
         "ungranted"
     );
-    crate::vault::grants::grant_source_root(&f.source);
+    crate::vault::grant_source_root(&f.source);
     let result = git_source_briefing(f.source.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(result.status, "measured");
     assert_eq!(result.commits[0].subject, "fix: retain original intent");
@@ -593,7 +592,7 @@ fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
             .contains("Why: 사용자가 돌아가기 어렵다.")
     );
     assert!(result.commits[0].message.contains("still unresolved"));
-    assert!(validate_vault_dir(f.source.to_str().unwrap()).is_err());
+    assert!(GrantedVault::named_or_code(f.source.to_str().unwrap()).is_err());
     let patch = git_source_briefing_patch(
         f.source.to_string_lossy().into(),
         result.head.clone(),
@@ -625,11 +624,11 @@ fn picked_repository_reads_full_messages_without_a_vault_or_write_grant() {
 #[test]
 fn a_picked_child_cannot_read_a_repository_above_its_grant() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
     f.write("child/file.ts", "child");
     f.commit(START, "root");
     let child = f.source.join("child");
-    crate::vault::grants::grant_source_root(&child);
+    crate::vault::grant_source_root(&child);
     let result = git_source_briefing(child.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(result.status, "not-repository");
 }
@@ -637,10 +636,10 @@ fn a_picked_child_cannot_read_a_repository_above_its_grant() {
 #[test]
 fn a_picked_folder_without_git_is_called_no_repository() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
     let plain = f.source.with_file_name("plain");
     fs::create_dir(&plain).unwrap();
-    crate::vault::grants::grant_source_root(&plain);
+    crate::vault::grant_source_root(&plain);
     let result = git_source_briefing(plain.to_string_lossy().into(), START, START + 10).unwrap();
     assert_eq!(result.status, "not-repository");
 }
@@ -648,8 +647,8 @@ fn a_picked_folder_without_git_is_called_no_repository() {
 #[test]
 fn a_picked_repository_git_refuses_is_not_called_one_without_commits() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
-    crate::vault::grants::grant_source_root(&f.source);
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
+    crate::vault::grant_source_root(&f.source);
     f.write("value.ts", "kept");
     f.commit(START + 1, "a commit that is there");
     let read = || {
@@ -813,8 +812,8 @@ fn public_repository_discovery_works_for_empty_period_but_rejects_a_stale_snapsh
 #[test]
 fn a_checkout_on_a_feature_branch_reads_the_merged_line_not_its_own_commits() {
     let f = Fixture::new();
-    let _scope = crate::vault::grants::EnforcedScope::granting(&[]);
-    crate::vault::grants::grant_source_root(&f.source);
+    let _scope = crate::vault::EnforcedScope::granting(&[]);
+    crate::vault::grant_source_root(&f.source);
     let source = f.source.to_string_lossy().to_string();
     let subjects = || -> Vec<String> {
         git_source_briefing(source.clone(), START - 100, START + 100)

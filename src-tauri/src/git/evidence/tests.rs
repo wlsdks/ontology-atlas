@@ -173,7 +173,7 @@ fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
     std::fs::create_dir_all(vault.join("domains")).unwrap();
     std::fs::write(vault.join("domains/sample.md"), "the vault's note").unwrap();
     let vault = crate::verbatim::canonicalize(&vault).unwrap();
-    let _scope = crate::vault::grants::EnforcedScope::granting(std::slice::from_ref(&vault));
+    let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&vault));
 
     let places = EvidencePlaces::of(&vault.to_string_lossy()).unwrap();
     let notes = note_changes(&places, &["domains/sample.md".into()]).unwrap();

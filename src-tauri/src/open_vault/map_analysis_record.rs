@@ -10,11 +10,11 @@ use ::map_analysis_record::{
     MapAnalysisRecordState, MapAnalysisShare, READ_MAX_BYTES, RECORD_FILE, WidestShare,
     widest_share,
 };
-use confined_files::{SidecarError, VaultRoot, VaultSidecar};
+use confined_files::SidecarError;
 
 use super::pool::{Pool, run_on};
 
-use crate::vault::scope::canonical_root;
+use crate::vault::GrantedVault;
 
 /// Reads of a record an agent keeps appending to: one that changed while it was read is read again.
 const READ_ATTEMPTS: usize = 3;
@@ -29,12 +29,8 @@ fn now_ms() -> i64 {
 
 /// The record's last [`READ_MAX_BYTES`] from a whole line, through the checks every sidecar read
 /// takes (a real `.ontology-atlas` folder inside the vault, a plain file, no link followed).
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the vault was granted where its command began"
-)]
-fn read_record(vault: &VaultRoot, now_ms: i64) -> MapAnalysisRecordState {
-    let sidecar = VaultSidecar::of_real_path(vault.path().to_path_buf());
+fn read_record(vault: &GrantedVault, now_ms: i64) -> MapAnalysisRecordState {
+    let sidecar = vault.sidecar();
     let mut attempt = 1;
     loop {
         match sidecar.read_tail(RECORD_FILE, READ_MAX_BYTES) {
@@ -57,9 +53,9 @@ fn read_record(vault: &VaultRoot, now_ms: i64) -> MapAnalysisRecordState {
 pub(crate) async fn read_map_analysis_record(
     root_path: String,
 ) -> Result<MapAnalysisRecordState, String> {
-    let root = canonical_root(&root_path)?;
-    let vault = VaultRoot::open(&root).map_err(|error| error.to_string())?;
-    Ok(run_on(Pool::Read, move || Ok(read_record(&vault, now_ms()))).await?)
+    let root = GrantedVault::named(&root_path)?;
+    root.open().map_err(|error| error.to_string())?;
+    Ok(run_on(Pool::Read, move || Ok(read_record(&root, now_ms()))).await?)
 }
 
 /// The project line with the most abilities off the map and its share, of the counts the page read
@@ -74,7 +70,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::vault::grants::EnforcedScope;
+    use crate::vault::EnforcedScope;
     use serde_json::Value;
 
     /// 2026-09-21T14:13:20.000Z.
@@ -87,7 +83,7 @@ mod tests {
     }
 
     fn state_of(vault: &Path) -> Value {
-        serde_json::to_value(read_record(&VaultRoot::open(vault).unwrap(), NOW_MS)).unwrap()
+        serde_json::to_value(read_record(&GrantedVault::at(vault), NOW_MS)).unwrap()
     }
 
     #[test]

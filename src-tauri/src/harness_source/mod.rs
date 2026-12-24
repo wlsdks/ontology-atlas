@@ -9,9 +9,9 @@ mod tests;
 
 pub(crate) use experiments::{read_experiment_records, read_experiment_text};
 
-use crate::vault::opened_project::bound_inside_a_hidden_folder;
-use crate::vault::project_binding::resolve_binding_metadata;
-use crate::vault::scope::normalize_relative_path;
+use crate::vault::{
+    bound_inside_a_hidden_folder, normalize_relative_path, resolve_binding_metadata,
+};
 use scope::{ReadClass, is_denied_name, list_class, read_class};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -36,7 +36,7 @@ pub(crate) fn authorized_source_root(
     vault_path: &str,
     project_slug: &str,
 ) -> Result<PathBuf, String> {
-    let vault = crate::canonical_root(vault_path)?;
+    let vault = crate::vault::GrantedVault::named(vault_path)?;
     if project_slug.is_empty()
         || project_slug.len() > PROJECT_SLUG_MAX_BYTES
         || project_slug.contains('\0')
@@ -52,14 +52,14 @@ pub(crate) fn authorized_source_root(
             "unsupported_platform" => "harness-unsupported-platform",
             _ => "harness-binding-unreadable",
         })?;
-    if let Some(reason) = crate::vault_root_rejection(&binding.root) {
+    if let Some(reason) = crate::vault::vault_root_rejection(&binding.root) {
         return Err(format!("source-root-rejected: {reason}"));
     }
-    let root = crate::canonical_source_root(&binding.root.to_string_lossy())?;
+    let root = crate::vault::GrantedSource::named(&binding.root.to_string_lossy())?;
     if bound_inside_a_hidden_folder(&root) {
         return Err("harness-source-root-hidden".into());
     }
-    Ok(root)
+    Ok(root.into_path())
 }
 
 /// `class` is the link target's class, not the request's.

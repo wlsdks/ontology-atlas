@@ -163,10 +163,10 @@ const CODEX_RUNS_WITHOUT_ASKING: bool = false;
 
 /// One fix's folders and the checked-out folder it was made from, spelled as every session's paths
 /// are (`crate::verbatim::canonicalize`): the edit check resolves an agent's path that way
-/// (`resolve_for_comparison`), and a vault session's folder is that way (`canonical_root`). On
+/// (`resolve_for_comparison`), and a vault session's folder is that way (`GrantedVault`). On
 /// Windows that is `\\?\D:\…`, which `Path` never compares equal to the plain `D:\…` the fix
 /// worktree code hands Git, so the plain spelling stops at this seam. Grants keep the plain spelling
-/// and match a path in either (`vault::grants::comparable`), so the checkout's grant check takes it.
+/// and match a path in either (`grants::comparable`), so the checkout's grant check takes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FixPlaces {
     /// The fix worktree first, then its check worktree when one stands.
@@ -243,8 +243,8 @@ pub(crate) fn fix_session_folder(
     if !places.folders.contains(&folder) {
         return Err("fix-cwd-outside".to_string());
     }
-    let granted = crate::vault::grants::is_source_granted(&places.checkout)
-        || crate::vault::grants::is_vault_granted(&places.checkout);
+    let granted = crate::vault::is_source_granted(&places.checkout)
+        || crate::vault::is_vault_granted(&places.checkout);
     if !granted {
         return Err("fix-checkout-not-granted".to_string());
     }

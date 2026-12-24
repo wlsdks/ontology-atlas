@@ -9,8 +9,7 @@ use super::briefing::valid_hash;
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
 use crate::coded_error::coded;
-use crate::vault::project_binding::BoundSource;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::{BoundSource, GrantedVault};
 
 #[cfg(test)]
 mod tests;
@@ -48,15 +47,17 @@ pub(crate) fn find_repo_root(vault_dir: &Path) -> Result<Option<PathBuf>, String
 
 /// The granted vault the page names, resolved, and the repository that holds it, by the rule of
 /// [`find_repo_root`].
-pub(crate) fn vault_and_repository(vault_path: &str) -> Result<(PathBuf, Option<PathBuf>), String> {
-    let vault = validate_vault_dir(vault_path)?;
+pub(crate) fn vault_and_repository(
+    vault_path: &str,
+) -> Result<(GrantedVault, Option<PathBuf>), String> {
+    let vault = GrantedVault::named_or_code(vault_path)?;
     let repository = find_repo_root(&vault)?;
     Ok((vault, repository))
 }
 
 /// The repository around the granted folder `root`, by the rule of [`require_repo_root`].
 pub(super) fn repository_around(root: &Path) -> Result<RepositoryTop, String> {
-    required_top(&validate_vault_dir(text_of(root)?)?)
+    required_top(&GrantedVault::named_or_code(text_of(root)?)?)
 }
 
 pub(super) fn text_of(root: &Path) -> Result<&str, String> {
@@ -129,7 +130,7 @@ fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<RepositoryTop> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
     (confined_files::is_repository_top_of(&canonical, vault_dir)
-        && crate::vault_root_rejection(&canonical).is_none())
+        && crate::vault::vault_root_rejection(&canonical).is_none())
     .then_some(RepositoryTop(canonical))
 }
 
