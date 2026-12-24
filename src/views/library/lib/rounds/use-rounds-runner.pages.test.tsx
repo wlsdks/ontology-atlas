@@ -23,6 +23,8 @@ const h = vi.hoisted(() => ({
   delays: {} as Record<string, number>,
   /** False for a page check that never comes back. */
   checkAnswers: true,
+  /** Page checks that were asked and never come back. */
+  checksLeftOpen: 0,
   /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
   turnsDecided: 0,
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
@@ -60,7 +62,11 @@ vi.mock('@/features/acp-session', async () => ({
 vi.mock('@/features/library', async () => ({
   appendWikiLog: vi.fn(async () => undefined),
   buildCompileBrief: () => 'compile brief',
-  judgePageWrite: ((judge) => (...asked: Parameters<typeof judge>) => (h.checkAnswers ? judge(...asked) : new Promise(() => {})))(
+  judgePageWrite: ((judge) => (...asked: Parameters<typeof judge>) => {
+    if (h.checkAnswers) return judge(...asked);
+    h.checksLeftOpen += 1;
+    return new Promise(() => {});
+  })(
     (await import('@/tests/helpers/page-write-judge-through-rust')).judgePageWriteThroughRust(() => h.files),
   ),
   keepCopy: vi.fn(async (_vault: unknown, path: string, text: string) => {
@@ -158,6 +164,10 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
 
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>;
 const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+/** Rust reads the folder's pages before the turn, in real time: the check's limit runs only from when it is asked. */
+async function untilCheckLeftOpen() {
+  while (h.checksLeftOpen < 1) await new Promise((resolve) => setImmediate(resolve));
+}
 /** Lets the Rust program's verdicts in without moving the faked clock, which the pass's own reads follow. */
 async function untilTurnDecided() {
   while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
@@ -192,7 +202,10 @@ async function pass(requests: Request[], { apply = tool, person, files = { 'wiki
   await flush();
   act(() => result.current.runNow('svc'));
   await flush();
-  if (!h.checkAnswers) await act(() => vi.advanceTimersByTimeAsync(PAGE_CHECK_LIMIT_MS));
+  if (!h.checkAnswers) {
+    await act(untilCheckLeftOpen);
+    await act(() => vi.advanceTimersByTimeAsync(PAGE_CHECK_LIMIT_MS));
+  }
   await act(untilTurnDecided);
   await act(() => vi.advanceTimersByTimeAsync(6_000));
   await act(untilPassRecorded);
@@ -216,6 +229,7 @@ afterEach(() => {
   h.links = {};
   h.delays = {};
   h.checkAnswers = true;
+  h.checksLeftOpen = 0;
 });
 
 describe('a document pass judges each write against the page as its earlier writes left it', () => {
