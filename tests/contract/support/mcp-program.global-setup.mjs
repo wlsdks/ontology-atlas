@@ -3,7 +3,8 @@
  * which refuses while no built program is as new as its sources; those children
  * write nothing the test keeps, so each case failed only with "MCP child exited before response".
  * Like the `pre-push` hook, this waits for a build after a pull, then builds a missing or stale
- * program with the same command and heavy-job lock, and stops the run once, naming the fix.
+ * program with the same command and heavy-job lock, and stops the run once, naming the fix. A run
+ * whose contracts start no program does none of it.
  *
  * CI places a current program before the sweep, so there this returns before touching the disk.
  */
@@ -11,6 +12,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { chosenTestsCanStartProgram } from '../../../scripts/lib/import-graph/test-reach.mjs';
 import { buildStaleServer } from '../../../scripts/mcp/server-build/build-stale-server.mjs';
 import { waitForServerBuild } from '../../../scripts/mcp/server-build/wait-for-server-build.mjs';
 
@@ -43,8 +45,8 @@ function sayStillPreparing() {
   return { stop: () => speaker.kill() };
 }
 
-export default async function setup() {
-  if (process.env.CI) return;
+export default async function setup(project) {
+  if (process.env.CI || !chosenTestsCanStartProgram(project, checkout)) return;
   const speaker = sayStillPreparing();
   try {
     await prepareProgram();
