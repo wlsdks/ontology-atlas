@@ -373,17 +373,35 @@ intermittent failure, not evidence that its cause was fixed.
 
 `pnpm pr:land <number>` merges a reviewed pull request and keeps its original
 commits; `.claude/rules/git.md` owns the rest of the merge workflow. A pull
-request carrying the `landing-queue` label runs no workflow of its own: the
-train it joins runs the same checks on the tree that lands, so a queued push
-would pay for them twice. While
-`main`'s newest whole browser run is red, or older than 48 hours, it prints
-one line naming that run and its failing spec files, and the pull request body
+request's own CI judges it first: a draft is marked ready, its run is awaited,
+and a red one goes back to its author. A green one merges directly when it can;
+otherwise it gets the `landing-queue` label, so its place in the queue counts
+from its green run. A train carries only labelled pull requests whose own CI is
+green on their head; one still running keeps its place until it ends. A push to
+a labelled one starts no workflow, so the queue hands it back: a `pnpm pr:land`
+still waiting runs its CI and queues it again, and a comment tells anyone else
+to. The same happens to a label an older `pnpm pr:land` put on without a run.
+`--no-wait` queues once the run has started, and leaves.
+
+When every other check is green and no attempt of a macOS Rust job ever got a
+runner, the landing waits 10 minutes from the later of the last green one and
+the job's own queue time, then merges and says in the log and on the pull
+request that macOS was not checked. The pull request's own run and the train's
+each wait, so a landing by train can wait 20. The checks are read again right
+before the merge, and an answer GitHub does not give means wait. The push to
+`main` asks for a Mac again; when its macOS jobs fail or get no runner,
+`pnpm main:health` names the newest such run until that run, rerun, or a later
+hourly or manual run of every crate passes. A macOS job that ever started is
+awaited, its failure refuses, and no job of another system is ever left out.
+
+While `main`'s newest whole browser run is red, or older than 48 hours, it
+prints one line naming that run and its failing spec files, and the train's body
 carries the same line. It still merges: whoever cuts the next stable release
 owns the red, because the release browser gate refuses it until the spec is
 fixed or quarantined with that run as evidence.
 
-Before a landing marks a draft ready or queues a pull request for a train, it
-runs the checks that take seconds on the trial merge with today's `main`, in a
+Before a landing marks a draft ready, and again before it queues one, it runs
+the checks that take seconds on the trial merge with today's `main`, in a
 temporary worktree of its own: `pnpm knip`, judged as Linux judges it, and the
 lanes CI's own plan selects that are only `node --test`. It leaves out the
 lanes that take 10 seconds or more or start a Rust program (`SLOW_LANES`,
@@ -407,7 +425,7 @@ toolchain, dependency install, cache, a handed-over artifact) or at no step at
 all. A lane that stopped at a test, lint or build step is handed back without a
 rerun, since the same commit is judged the same way; `--flaky=<job>` names a
 lane known to flake, which then reruns once without naming the aggregate. A
-job no runner took reruns up to twice, as before.
+job no runner took reruns up to twice, but for the macOS jobs above.
 
 Each `pnpm pr:land <number>` appends one JSON line to `atlas/landings.jsonl` in
 the repository's common Git folder: the pull request, its start and end, its
@@ -562,7 +580,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check, a red hourly macOS Rust run or none for six hours, or a job of one that no runner took and so never ran, with its rerun command (a Rust job its plan left idle counts for nothing); exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
+| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks run or Windows x64 Beta Check, the newest merge whose macOS jobs failed or got no runner while no run of every crate has passed since, a red hourly macOS Rust run or none for six hours, or a job of one that no runner took and so never ran, with its rerun command (a Rust job its plan left idle counts for nothing); exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm mcp:build-local` · `pnpm mcp:build-binary` | The MCP program. The local one is what an agent or a test starts from a checkout: `[profile.local]` in `src-tauri/Cargo.toml`, without the shipping link, at `src-tauri/binaries/local/`; the Git hooks build it. The other has the shipping profile, at `src-tauri/binaries/`, where Tauri packages the app from; the commands that package the app run it first. `mcp/src/index.js` starts the newer of the two |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
 | `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature. Built without LTO, as CI's shared MCP program is, so both use one set of compiled dependencies |
@@ -585,7 +603,7 @@ What each contributor command answers, sorted by command.
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
 | `pnpm pr:land --plan <n...>` | Dry-run a merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it fires that run or opens a train, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it fires that run or opens a train, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` also merges directly when it shares no file with `main` and every contract and the tests reaching both sides pass on the trial merge; otherwise it takes the train, green. A macOS job no runner takes holds it 10 minutes on its own run and 10 more on a train. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |
