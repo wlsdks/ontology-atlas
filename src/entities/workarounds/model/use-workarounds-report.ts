@@ -28,6 +28,7 @@ interface Held {
  * draws again from the moment the working tree counts differently.
  */
 let finished: Held | null = null;
+const finishedOf = (root: string | null) => (finished?.root === root ? finished : null);
 
 const isSameReport = (a: WorkaroundReport | null, b: WorkaroundReport) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -60,7 +61,7 @@ const codeOf = (error: unknown): string =>
  */
 export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount {
   const usable = vaultRoot !== null && isTauri();
-  const [held, setHeld] = useState<Held | null>(() => (finished?.root === vaultRoot ? finished : null));
+  const [held, setHeld] = useState<Held | null>(null);
   const [round, setRound] = useState(0);
   const latest = useRef(0);
 
@@ -68,21 +69,21 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
     if (!usable || vaultRoot === null) return undefined;
     const run = ++latest.current;
     const current = () => run === latest.current;
-    let shown = finished?.root === vaultRoot ? finished.report : null;
-    if (shown) setHeld(finished);
+    let shown = finishedOf(vaultRoot)?.report ?? null;
     readWorkarounds(vaultRoot, (progress) => {
       if (!current()) return;
       if (shown && (progress.kind !== 'now' || isSameReport({ ...progress.report, weeks: shown.weeks }, shown))) return;
       shown = null;
       setHeld((was) => {
-        const base = was?.root === vaultRoot ? was : { root: vaultRoot, report: null, progress: null, failed: null };
+        const base = was?.root === vaultRoot ? was : finishedOf(vaultRoot) ?? { root: vaultRoot, report: null, progress: null, failed: null };
         return { ...base, report: applyProgress(base.report, progress), progress, failed: null };
       });
     }).then(
       (report) => {
         if (!current()) return;
-        if (!shown || !isSameReport(shown, report)) finished = { root: vaultRoot, report, progress: null, failed: null };
-        setHeld(finished);
+        const isShown = shown !== null && isSameReport(shown, report);
+        if (!isShown) finished = { root: vaultRoot, report, progress: null, failed: null };
+        setHeld((was) => (isShown && was === null ? was : finished));
       },
       (error: unknown) => {
         if (!current()) return;
@@ -96,6 +97,6 @@ export function useWorkaroundsReport(vaultRoot: string | null): WorkaroundsCount
   }, [usable, vaultRoot, round]);
 
   const recount = useCallback(() => setRound((value) => value + 1), []);
-  const mine = usable && held?.root === vaultRoot ? held : null;
+  const mine = !usable ? null : held?.root === vaultRoot ? held : finishedOf(vaultRoot);
   return { report: mine?.report ?? null, progress: mine?.progress ?? null, failed: mine?.failed ?? null, recount };
 }
