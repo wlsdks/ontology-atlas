@@ -3,13 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
-  CONNECTOR_STORE_VERSION,
-  ConnectorSecretLiteralError,
   type ConnectorRecord,
   connectorFingerprint,
   connectorProblems,
   looksLikeSecretKey,
-  serializeConnectorState,
 } from './connector-record';
 
 function stdio(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
@@ -77,43 +74,6 @@ describe("what this Mac's allowance covers", () => {
 });
 
 describe('connector record', () => {
-  it('refuses to serialize a credential-shaped literal', () => {
-    // The whole reason the file can live in the vault folder. The refusal sits in the
-    // serializer because that is the only place records become bytes.
-    const state = {
-      connectors: [stdio({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] })],
-    };
-    expect(() => serializeConnectorState(state)).toThrow(ConnectorSecretLiteralError);
-    try {
-      serializeConnectorState(state);
-    } catch (error) {
-      // The error names the variable, never the value — an error message is a string that
-      // ends up in logs and screenshots.
-      expect(String(error)).toContain('notion.NOTION_TOKEN');
-      expect(String(error)).not.toContain('ntn_live_value');
-    }
-  });
-
-  it('writes a keychain reference instead, and the reference is not the secret', () => {
-    const text = serializeConnectorState({
-      connectors: [
-        stdio({ env: [{ name: 'NOTION_TOKEN', secretRef: 'connector:c1:NOTION_TOKEN' }] }),
-      ],
-    });
-    expect(JSON.parse(text).version).toBe(CONNECTOR_STORE_VERSION);
-    expect(text).toContain('connector:c1:NOTION_TOKEN');
-    expect(text).not.toContain('value');
-  });
-
-  it('still stores a value that is plainly not a credential', () => {
-    // A rule people route around stops protecting anything. A version pin does not belong in
-    // a keychain, and forcing it there would teach somebody to keep the whole file elsewhere.
-    const text = serializeConnectorState({
-      connectors: [stdio({ env: [{ name: 'NOTION_VERSION', value: '2022-06-28' }] })],
-    });
-    expect(text).toContain('2022-06-28');
-  });
-
   it('takes the same names for a credential as Rust does when it reads the file', () => {
     // `src-tauri/crates/vault-records/src/connectors_tests.rs` holds its rule to the same list.
     const { credentialNames } = JSON.parse(readFileSync('src-tauri/crates/vault-records/src/fixtures/connectors-as-the-page-read-them.json', 'utf8')) as { credentialNames: [string, boolean][] };
@@ -142,7 +102,6 @@ describe('connector record', () => {
       const record = stdio({ env: [{ name, secretRef: `connector:c1:${name}` }] });
       // The choice is the reference's presence, and nothing about the name blocks it.
       expect(connectorProblems(record)).toEqual([]);
-      expect(serializeConnectorState({ connectors: [record] })).toContain(`connector:c1:${name}`);
     }
   });
 

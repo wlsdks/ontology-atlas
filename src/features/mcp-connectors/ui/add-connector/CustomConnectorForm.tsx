@@ -305,7 +305,7 @@ export function CustomConnectorForm({
                     label={t('variableSecret')}
                     checked={secret}
                     /*
-                     * A credential name cannot be unchecked: `serializeConnectorState` refuses a
+                     * A credential name cannot be unchecked: Rust refuses a
                      * literal under one, so the whole write would fail.
                      */
                     disabled={locked}

@@ -7,14 +7,14 @@ use super::*;
 fn connector(row: &Value) -> Connector {
     let text = json!({ "version": 1, "connectors": [row] }).to_string();
     match read(text.as_bytes()) {
-        ConnectorsFile::Ready { mut connectors } => connectors.remove(0),
+        ConnectorsFile::Ready { mut connectors, .. } => connectors.remove(0),
         told => panic!("{told:?}"),
     }
 }
 
 fn servers(text: &str) -> Vec<Connector> {
     match read(text.as_bytes()) {
-        ConnectorsFile::Ready { connectors } => connectors,
+        ConnectorsFile::Ready { connectors, .. } => connectors,
         told => panic!("{told:?}"),
     }
 }

@@ -8,11 +8,9 @@ import type { ConnectorRecord } from './connector-record';
 import type { ConnectorReadResult, ConnectorWriteResult } from './connector-store';
 import {
   CONNECTORS_RELATIVE_PATH,
-  CONNECTORS_VAULT_FILE,
   createConnectorStore,
   createVaultFileConnectorStore,
 } from './connector-store';
-import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
 function record(overrides: Partial<ConnectorRecord> = {}): ConnectorRecord {
   return {
@@ -44,7 +42,7 @@ describe('connector store', () => {
 
   it('saves and reads back a connector, still off', async () => {
     const store = createMemoryConnectorStore();
-    const saved: ConnectorWriteResult = await store.save([record()]);
+    const saved: ConnectorWriteResult = await store.upsert(record());
     expect(saved.status).toBe('saved');
     const read = await store.read();
     expect(read.connectors[0]?.name).toBe('notion');
@@ -53,14 +51,13 @@ describe('connector store', () => {
     expect(read.connectors[0]?.enabled).toBe(false);
   });
 
-  it('refuses to write a credential-shaped literal and names the variable', async () => {
+  it('refuses to write a credential-shaped literal', async () => {
     const store = createMemoryConnectorStore();
-    const result = await store.save([
+    const result = await store.upsert(
       record({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }),
-    ]);
+    );
     expect(result).toMatchObject({
       status: 'blocked_secret',
-      keys: ['notion.NOTION_TOKEN'],
     });
     // …and nothing landed: a refused save leaves the previous file untouched.
     expect((await store.read()).status).toBe('missing');
@@ -76,7 +73,7 @@ describe('connector store', () => {
     const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: seed });
     const store = createVaultFileConnectorStore(disk.folder);
     expect((await store.read()).status).toBe(status);
-    for (const change of [store.save([record()]), store.upsert(record()), store.remove('c1'), store.setEnabled('c1', true), store.guardSetup(record(), null, false, () => true)]) {
+    for (const change of [store.upsert(record()), store.remove('c1'), store.setEnabled('c1', true), store.guardSetup(record(), null, false, () => true)]) {
       expect((await change).status).toBe(refused);
     }
     expect(disk.text(CONNECTORS_RELATIVE_PATH)).toBe(seed);
@@ -84,7 +81,8 @@ describe('connector store', () => {
 
   it('toggles one connector without disturbing its neighbour', async () => {
     const store = createMemoryConnectorStore();
-    await store.save([record(), record({ id: 'c2', name: 'github' })]);
+    await store.upsert(record());
+    await store.upsert(record({ id: 'c2', name: 'github' }));
     await store.setEnabled('c2', true);
     const read = await store.read();
     expect(read.connectors.map((c) => [c.name, c.enabled])).toEqual([
@@ -105,7 +103,7 @@ describe('connector store', () => {
 
   it('serializes concurrent writes so neither disappears', async () => {
     const store = createMemoryConnectorStore();
-    await store.save([record()]);
+    await store.upsert(record());
     await Promise.all([
       store.upsert(record({ id: 'c2', name: 'github' })),
       store.upsert(record({ id: 'c3', name: 'linear' })),
@@ -120,7 +118,7 @@ describe('connector store', () => {
     const disk = openAppDisk({}, notGranted);
     const store = createVaultFileConnectorStore(disk.folder);
     expect(await store.read()).toMatchObject({ status: 'unavailable', code: 'vault-root-not-granted' });
-    expect(await store.save([record()])).toMatchObject({ status: 'blocked_unavailable', code: 'vault-root-not-granted' });
+    expect(await store.upsert(record())).toMatchObject({ status: 'blocked_unavailable', code: 'vault-root-not-granted' });
     expect(disk.paths()).toEqual([]);
   });
 
@@ -137,8 +135,7 @@ describe('connector store', () => {
     const other = JSON.stringify({ version: 1, connectors: [record({ id: 'c2', name: 'github' })] });
     const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: '{"version":1,"connectors":[]}' });
     disk.before(() => {
-      // Between the read of the bytes to compare and the read of what they say, whichever comes first.
-      if (!disk.calls.some(({ command }) => /^(?:read_vault|vault_connectors)/.test(command))) return;
+      if (disk.calls.length === 0) return;
       disk.before(null);
       disk.write(CONNECTORS_RELATIVE_PATH, other);
     });
@@ -147,31 +144,27 @@ describe('connector store', () => {
     expect(saved.connectors.map(({ id }) => id)).toEqual(['c2', 'c1']);
   });
 
-  it('writes into the vault sidecar and gives that folder its own ignore rule', async () => {
-    // Somebody's vault is their own Git repository and knows nothing about this repository's
-    // root ignore rule. Without the sidecar carrying one, their first `git add .` commits the
-    // shape of their tooling.
-    const disk = openAppDisk();
-    await createVaultFileConnectorStore(disk.folder).save([record()]);
-    expect(CONNECTORS_RELATIVE_PATH).toBe(`${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`);
-    expect(disk.text(`${VAULT_SIDECAR_DIR}/.gitignore`)).toBe(
-      '# Ontology Atlas local runtime state: not for commit.\n*\n',
-    );
-    expect(disk.text(CONNECTORS_RELATIVE_PATH)).toContain('connector:c1:NOTION_TOKEN');
-  });
-
-  it('leaves an ignore file the person already wrote alone', async () => {
-    const disk = openAppDisk({ [`${VAULT_SIDECAR_DIR}/.gitignore`]: 'keep-me\n' });
-    await createVaultFileConnectorStore(disk.folder).save([record()]);
-    expect(disk.text(`${VAULT_SIDECAR_DIR}/.gitignore`)).toBe('keep-me\n');
+  it.each(['save', 'switch', 'remove'] as const)('holds no text of the file and no typed token during a %s', async (kind) => {
+    const typed = { ...record(), env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] };
+    const disk = openAppDisk({ [CONNECTORS_RELATIVE_PATH]: JSON.stringify({ version: 1, connectors: [typed], theme: 'dark' }) });
+    const store = createVaultFileConnectorStore(disk.folder);
+    const seen = (await store.read()).connectors[0]!;
+    const changed = await { save: () => store.upsert(seen), switch: () => store.setEnabled('c1', true), remove: () => store.remove('c1') }[kind]();
+    expect(changed.status).toBe('saved');
+    expect(disk.calls.map(({ command }) => command)).toEqual(['vault_connectors', 'vault_connectors', 'vault_connectors_change']);
+    const crossed = JSON.stringify([disk.calls, seen, changed]);
+    expect(crossed).not.toContain('ntn_live_value');
+    expect(crossed).not.toContain('dark');
+    expect(disk.text(CONNECTORS_RELATIVE_PATH)).toContain('dark');
+    expect(disk.text(CONNECTORS_RELATIVE_PATH)?.includes('ntn_live_value')).toBe(kind === 'switch');
   });
 
   it('reports a folder it cannot write to instead of claiming the save worked', async () => {
     const disk = openAppDisk();
     disk.before(({ command }) => {
-      if (command === 'write_vault_text_file') throw new Error('Permission denied (os error 13)');
+      if (command === 'vault_connectors_change') throw new Error('Permission denied (os error 13)');
     });
-    const result = await createVaultFileConnectorStore(disk.folder).save([record()]);
-    expect(result.status).toBe('write_failed');
+    const result = await createVaultFileConnectorStore(disk.folder).upsert(record());
+    expect(result).toMatchObject({ status: 'write_failed', code: 'permission-denied' });
   });
 });

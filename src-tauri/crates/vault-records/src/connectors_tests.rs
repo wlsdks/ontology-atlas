@@ -19,7 +19,7 @@ pub(super) fn read(text: &[u8]) -> ConnectorsFile {
 
 /// `told` as the page's parser spelled it: what is not there is left out.
 fn as_the_page_had_it(told: &ConnectorsFile) -> Value {
-    let ConnectorsFile::Ready { connectors } = told else {
+    let ConnectorsFile::Ready { connectors, .. } = told else {
         return json!({ "connectors": [], "malformed": true, "secretLiteralKeys": [] });
     };
     let mut plain = Vec::new();
@@ -74,7 +74,7 @@ fn every_shape_is_told_as_the_page_read_it() {
 #[test]
 fn what_is_told_otherwise_than_the_page_read_it() {
     let cut = br#"{"version":1,"connectors":[{"id":"c1","name":"cut \ud83d","transport":"http"}]}"#;
-    let ConnectorsFile::Ready { connectors } = read(cut) else {
+    let ConnectorsFile::Ready { connectors, .. } = read(cut) else {
         panic!("a cut emoji spoils no file")
     };
     assert_eq!(connectors[0].name, "cut \u{fffd}");
@@ -121,7 +121,7 @@ fn a_token_typed_by_hand_is_in_nothing_that_is_told() {
         let told = read(text.as_bytes());
         let wire = serde_json::to_string(&told).expect("writes");
         assert!(!format!("{told:?}{wire}").contains(PLANTED), "{wire}");
-        if let ConnectorsFile::Ready { connectors } = &told {
+        if let ConnectorsFile::Ready { connectors, .. } = &told {
             assert!(
                 connectors[0].env[0].has_plain_secret && connectors[0].headers[0].has_plain_secret
             );

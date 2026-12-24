@@ -1,4 +1,6 @@
+import type { changeTauriConnectors } from '@/shared/lib/vault-folder/native-vault/tauri-connectors-change';
 import type { toldRecord } from '@/shared/lib/vault-folder/told-record';
+import { changeAnswer } from './connectors-change-answer';
 import type { ConnectorsMedium } from '@/shared/lib/connectors/connector-store';
 
 import { RECORD_FILES, recordAnswer } from '../../scripts/design/look/source-text-program.mjs';
@@ -10,14 +12,26 @@ const toldOf = (text: string | null | undefined) => recordAnswer('vault_connecto
 /** The connectors file as a text a test holds, `null` for none, told by the app's own Rust code. */
 export const connectorsText = (read: () => string | null, write: (text: string) => Promise<void> | void): ConnectorsMedium => ({
   told: () => toldOf(read()),
-  file: { read: async () => read(), write: async (text) => write(text) },
+  change: (asked) => changeAnswer(asked, read, write),
 });
 
-const heldBy = new WeakMap<object, Map<string, string>>();
+const heldBy = new WeakMap<object, { files: Map<string, string>; writes: string[] }>();
 
 /** `told-record` for a folder of `fakeConnectorsVault`, which has no path to ask the app with. */
 export const toldFromFakeVault = {
-  toldRecord: ((_, handle) => toldOf(heldBy.get(handle)?.get(CONNECTORS))) as typeof toldRecord,
+  toldRecord: ((_, handle) => toldOf(heldBy.get(handle)?.files.get(CONNECTORS))) as typeof toldRecord,
+};
+
+/** `tauri-connectors-change` for the same folder. */
+export const changedInFakeVault = {
+  CONNECTORS_RELATIVE_PATH: CONNECTORS,
+  changeTauriConnectors: ((handle, asked) => {
+    const { files, writes } = heldBy.get(handle)!;
+    return changeAnswer(asked, () => files.get(CONNECTORS) ?? null, (text) => {
+      files.set(CONNECTORS, text);
+      writes.push(text);
+    });
+  }) as typeof changeTauriConnectors,
 };
 
 /** A folder held in memory with the connectors file in it, for the page's real store. */
@@ -25,35 +39,7 @@ export function fakeConnectorsVault(seed?: string, rootPath?: string) {
   const files = new Map<string, string>(seed === undefined ? [] : [[CONNECTORS, seed]]);
   /** Every text the connectors file was given, in order. */
   const writes: string[] = [];
-  const directories = new Set<string>(seed === undefined ? [] : ['.ontology-atlas']);
-  const missing = () => new DOMException('not found', 'NotFoundError');
-  const fileAt = (path: string) => ({
-    getFile: async () => new File([files.get(path)!], 'file'),
-    createWritable: async () => {
-      let text = '';
-      return {
-        write: async (chunk: string) => { text += chunk; },
-        close: async () => {
-          files.set(path, text);
-          if (path === CONNECTORS) writes.push(text);
-        },
-      };
-    },
-  });
-  const handle = {
-    ...(rootPath ? { rootPath } : {}),
-    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
-      if (!directories.has(name) && !options?.create) throw missing();
-      directories.add(name);
-      return {
-        getFileHandle: async (fileName: string, fileOptions?: { create?: boolean }) => {
-          const path = `${name}/${fileName}`;
-          if (!files.has(path) && !fileOptions?.create) throw missing();
-          return fileAt(path);
-        },
-      };
-    },
-  } as unknown as FileSystemDirectoryHandle;
-  heldBy.set(handle, files);
+  const handle = { ...(rootPath ? { rootPath } : {}) } as unknown as FileSystemDirectoryHandle;
+  heldBy.set(handle, { files, writes });
   return { handle, files, writes };
 }

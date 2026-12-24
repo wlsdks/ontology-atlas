@@ -569,10 +569,13 @@ newer_case = "a_newer_removed_document_is_kept_as_it_is"
 [[file]]
 place = "vault"
 path = "connectors.json"
-owner = "src/shared/lib/connectors/connector-store.ts"
+owner = "ontology_atlas::vault::connectors_change"
+written_by = ["change_connectors"]
 kind = "record"
 format = 1
 format_field = "version"
+cap = "1 MiB"
+newer_case = "a_newer_connectors_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"

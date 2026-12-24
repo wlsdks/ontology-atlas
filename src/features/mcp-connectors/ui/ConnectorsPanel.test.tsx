@@ -35,6 +35,7 @@ vi.mock('@/shared/lib/render-timing/use-prefers-reduced-motion', () => ({
 }));
 
 vi.mock('@/shared/lib/vault-folder/told-record', async () => (await import('@/tests/helpers/fake-connectors-vault')).toldFromFakeVault);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-connectors-change', async () => (await import('@/tests/helpers/fake-connectors-vault')).changedInFakeVault);
 
 vi.mock('@/shared/lib/connectors/tauri-connectors', async () => {
   const actual = await vi.importActual<typeof import('@/shared/lib/connectors/tauri-connectors')>(
@@ -1191,7 +1192,7 @@ describe('a press that writes shows the whole line first', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(row).toHaveAttribute('data-connector-enabled', 'true'));
     // One write in all, the press's own: a write on opening would stand before it.
-    expect(vault.writes).toEqual([expect.stringContaining('"enabled": true')]);
+    expect(vault.writes).toEqual([expect.stringContaining('"enabled":true')]);
     expect(writtenLines(vault.files)).toEqual([whatRuns(stdioRecord)]);
   });
 });

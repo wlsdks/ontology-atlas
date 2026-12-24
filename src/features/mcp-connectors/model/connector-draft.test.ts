@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { INSTALL_LINK_ORIGIN, serializeConnectorState } from '@/shared/lib/connectors/connector-record';
+import { INSTALL_LINK_ORIGIN } from '@/shared/lib/connectors/connector-record';
 import type { DiscoveredConnector } from '@/shared/lib/connectors/tauri-connectors';
 
 import {
@@ -75,7 +75,6 @@ describe('a draft a link filled in', () => {
     expect(prefill.fromLink).toBe(true);
     const { connector } = draftForWrite(buildDraftRecord({ ...prefill, name: 'renamed', args: 'other' }), prefill.variables, 'real');
     expect(connector.origin).toBe(INSTALL_LINK_ORIGIN);
-    expect(JSON.parse(serializeConnectorState({ connectors: [connector] })).connectors[0].origin).toBe(INSTALL_LINK_ORIGIN);
   });
 
   it('is not claimed for a server typed by hand', () => {

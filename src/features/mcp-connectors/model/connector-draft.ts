@@ -133,7 +133,7 @@ export function buildDraftRecord({
     .map((variable) => {
       const name = variable.name.trim();
       /*
-       * The name decides too: `serializeConnectorState` refuses a literal under a credential
+       * The name decides too: Rust refuses a literal under a credential
        * name, so the record agrees with the row's locked checkbox instead of failing the write.
        */
       const secret = variable.secret || looksLikeSecretKey(name);

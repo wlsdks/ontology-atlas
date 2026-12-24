@@ -11,7 +11,7 @@ import { forgetApproval, readMachineApprovals, recordApproval, useMachineApprova
 import { createConnectorSetup, type ConnectorSetup } from '@/shared/lib/connectors/connector-setup';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-/** The file is the source of truth: each change re-reads before writing (`connector-store.ts`) and the write result updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
+/** The file is the source of truth: each change is made by Rust on the version it re-read (`connector-store.ts`) and its answer updates the screen, since an optimistic copy could disagree with a folder edited elsewhere. Keychain tokens and agent spawning stay app-only. */
 export interface VaultConnectorsState {
   /**
    * `unavailable` is no open folder. `malformed`, `newer` and `unreadable` block writing, so the
@@ -136,7 +136,10 @@ export function useVaultConnectors(
         store,
         ...standingOf(result),
         connectors: [...result.connectors],
-        secretLiteralKeys: previous?.store === store ? previous.secretLiteralKeys : [],
+        secretLiteralKeys:
+          result.status === 'saved' ? result.secretLiteralKeys
+          : previous?.store === store ? previous.secretLiteralKeys
+          : [],
       }));
       return result;
     },

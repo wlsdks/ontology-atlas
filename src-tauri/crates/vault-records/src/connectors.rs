@@ -3,19 +3,21 @@
 //! the name of its place in the keychain. A token typed into the file by hand stops here: the page is
 //! told which variable holds one, never what.
 
+mod asked;
 mod change;
 
 use std::io::{self, Read};
 
 use atlas_contract::wire;
-use confined_files::{FormatStanding, number_standing};
+use confined_files::{FormatStanding, number_standing, sha256_hex};
 
 use crate::VaultRecord;
 use crate::json_layout::{Layout, WHITE_SPACE, text_of};
 use crate::log::Pass;
 use crate::record::{OneObject, OwnFormat};
 
-pub use change::{ConnectorChange, ConnectorsRefused, changed};
+pub use asked::{ConnectorsChangeAsked, ExpectedRow};
+pub use change::{ConnectorChange, ConnectorsRefused};
 
 /// A server is a few hundred bytes; a larger file is not one a person's servers fill.
 const FILE_MAX_BYTES: u64 = 1024 * 1024;
@@ -30,7 +32,11 @@ pub enum ConnectorsFile {
     Absent,
     /// The servers that read, in their order. A row without an id, a name or a transport an agent
     /// session carries is left out.
-    Ready { connectors: Vec<Connector> },
+    Ready {
+        connectors: Vec<Connector>,
+        /// Which bytes these were, for a change made on them. It says nothing else of them.
+        version: String,
+    },
     /// A newer Atlas wrote it.
     Newer,
     /// It does not read, or is too large.
@@ -83,6 +89,21 @@ pub struct ConnectorVariable {
     pub has_plain_secret: bool,
 }
 
+impl ConnectorsFile {
+    /// What a file of these bytes is told as, `None` for no file.
+    pub fn of(held: Option<&[u8]>) -> Self {
+        match held.map(|bytes| Self::read(bytes, || false)) {
+            None => Self::Absent,
+            Some(Ok(Pass::ToTheEnd(told))) => told,
+            Some(_) => Self::Damaged,
+        }
+    }
+}
+
+fn version_of(held: &[u8]) -> String {
+    sha256_hex(held)
+}
+
 impl VaultRecord for ConnectorsFile {
     const FILE: &'static str = "connectors.json";
     const ABSENT: Self = Self::Absent;
@@ -92,18 +113,19 @@ impl VaultRecord for ConnectorsFile {
             field: VERSION_KEY,
             own: VERSION,
         };
-        let read = OneObject::read(from, FILE_MAX_BYTES, own, |text| {
-            let text = std::str::from_utf8(text).ok()?;
+        let read = OneObject::read(from, FILE_MAX_BYTES, own, |held| {
+            let text = std::str::from_utf8(held).ok()?;
             let file = of_this_version(text.trim_matches(WHITE_SPACE))?;
-            Some(
-                rows_of(&file)?
+            Some(Self::Ready {
+                connectors: rows_of(&file)?
                     .values()
                     .filter_map(Connector::read)
                     .collect(),
-            )
+                version: version_of(held),
+            })
         })?;
         Ok(Pass::ToTheEnd(match read {
-            OneObject::Read(connectors) => Self::Ready { connectors },
+            OneObject::Read(ready) => ready,
             OneObject::Newer => Self::Newer,
             OneObject::Blank(_) | OneObject::Damaged => Self::Damaged,
         }))
@@ -121,6 +143,23 @@ fn rows_of<'f>(file: &'f Layout<'_>) -> Option<Layout<'f>> {
     Layout::list(file.get(LIST_KEY)?, &file.item_line())
 }
 
+impl ConnectorTransport {
+    fn of_word(word: &str) -> Option<Self> {
+        match word {
+            "stdio" => Some(Self::Stdio),
+            "http" => Some(Self::Http),
+            _ => None,
+        }
+    }
+
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Stdio => "stdio",
+            Self::Http => "http",
+        }
+    }
+}
+
 impl Connector {
     fn read(row: &str) -> Option<Self> {
         let row = Layout::object(row, "")?;
@@ -129,11 +168,7 @@ impl Connector {
         Some(Self {
             id: ConnectorId(named("id")?),
             name: named("name")?,
-            transport: match row.text("transport")?.as_str() {
-                "stdio" => ConnectorTransport::Stdio,
-                "http" => ConnectorTransport::Http,
-                _ => return None,
-            },
+            transport: ConnectorTransport::of_word(&row.text("transport")?)?,
             command: row.text("command"),
             args: list_of(row.get("args"), text_of),
             url: row.text("url"),

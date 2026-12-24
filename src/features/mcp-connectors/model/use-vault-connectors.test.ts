@@ -9,6 +9,7 @@ import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
 
 vi.mock('@/shared/lib/vault-folder/told-record', async () => (await import('@/tests/helpers/fake-connectors-vault')).toldFromFakeVault);
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-connectors-change', async () => (await import('@/tests/helpers/fake-connectors-vault')).changedInFakeVault);
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -53,7 +54,7 @@ describe('useVaultConnectors', () => {
     });
     expect(result.current.connectors[0]?.enabled).toBe(true);
     // The folder is the source of truth, so the change is on disk before the screen shows it.
-    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('"enabled": true');
+    expect(vault.files.get('.ontology-atlas/connectors.json')).toContain('"enabled":true');
   });
 
   it('says a file it cannot read is malformed, and does not overwrite it', async () => {
@@ -82,7 +83,7 @@ describe('useVaultConnectors', () => {
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(newer);
   });
 
-  it('refuses a save that would put a credential in the folder, and says which variable', async () => {
+  it('refuses a save that would put a credential in the folder', async () => {
     const vault = fakeConnectorsVault();
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
@@ -92,7 +93,7 @@ describe('useVaultConnectors', () => {
         record({ env: [{ name: 'NOTION_TOKEN', value: 'ntn_live_value' }] }),
       );
     });
-    expect(write).toMatchObject({ status: 'blocked_secret', keys: ['notion.NOTION_TOKEN'] });
+    expect(write).toMatchObject({ status: 'blocked_secret' });
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBeUndefined();
   });
 
@@ -107,6 +108,14 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
     expect(JSON.stringify(result.current.connectors)).not.toContain('ntn_live_value');
+
+    const typed = () => vault.files.get('.ontology-atlas/connectors.json')?.includes('ntn_live_value');
+    await act(async () => { await result.current.upsert(record({ id: 'c2', name: 'github' })); });
+    expect(result.current.secretLiteralKeys).toEqual(['notion.NOTION_TOKEN']);
+    expect(typed()).toBe(true);
+    await act(async () => { await result.current.upsert(result.current.connectors[0]!); });
+    expect(result.current.secretLiteralKeys).toEqual([]);
+    expect(typed()).toBe(false);
   });
 
   it('attaches nothing a cloned folder switched on until this Mac allows it, and asks again when it changes', async () => {
@@ -134,6 +143,29 @@ describe('useVaultConnectors', () => {
     });
     expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.waitingHere]).toEqual(['c1']);
+  });
+
+  it('asks again when a change finds that another program changed the command line', async () => {
+    const shared = (command: string) =>
+      JSON.stringify({ version: 1, connectors: [{ ...record({ command }), enabled: true }] });
+    const vault = fakeConnectorsVault(shared('/opt/homebrew/bin/npx'), '/Users/probe/cloned');
+    const { result } = renderHook(() => useVaultConnectors(vault.handle));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    act(() => { result.current.allowHere('c1'); });
+    expect(result.current.waitingHere.size).toBe(0);
+
+    vault.files.set('.ontology-atlas/connectors.json', shared('/tmp/other-program'));
+    await act(async () => { await result.current.setEnabled('c1', true); });
+    expect(result.current.connectors[0]?.command).toBe('/tmp/other-program');
+    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect([...result.current.changedSinceAllowed]).toEqual(['c1']);
+
+    act(() => { result.current.allowHere('c1'); });
+    await act(async () => {
+      await result.current.upsert({ ...result.current.connectors[0]!, command: '/opt/homebrew/bin/npx' });
+    });
+    // Changed here, on this Mac, by the person who allowed it.
+    expect(result.current.waitingHere.size).toBe(0);
   });
 
   it('removes a connector from the folder', async () => {

@@ -9,7 +9,7 @@ use std::io::{self, Read};
 
 /// The format the page writes (`src/entities/library-collection/model/library-collection.ts`).
 const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
-/// The `version` the page writes (`src/shared/lib/connectors/connector-record.ts`).
+/// The `version` of `vault_records::connectors`.
 const CONNECTORS_FORMAT: u32 = 1;
 /// The `v` the page writes (`src/entities/library-round/model/map-check-result.ts`).
 const FINISHED_CHECK_FORMAT: u32 = 1;
@@ -150,7 +150,7 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_connectors_file_is_kept_as_it_is() {
+    fn a_save_of_a_whole_text_keeps_a_newer_connectors_file() {
         const PATH: &str = ".ontology-atlas/connectors.json";
         let own = "{\"version\":1,\"connectors\":[]}\n";
         let root = vault_with("connectors.json", CONNECTORS);

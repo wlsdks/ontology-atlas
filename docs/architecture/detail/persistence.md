@@ -247,7 +247,7 @@ are written; these break the kind they belong to and change in the slice named:
 | `workshop-cleanup.log` | log | today's act log has no format and no reader; the act log replaces it, and the first build with the act log reads the old file once into it as settled lines | S10 |
 | `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
 | `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
-| `connectors.json`, `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule (`src/shared/lib/connectors/connector-store.ts:2-5`), against "the page reads no note" | `connectors.json` S30; `rounds.json` and `map-check-schedule.json` S19 |
+| `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S19 |
 
 A file the list does not name yet is named by S04, which writes `app-files.toml` from today's write
 calls; its inventory test fails on day one for each file this table and S04's walk find.

@@ -183,6 +183,16 @@ enabled: boolean,
 origin: string | null, };
 
 /**
+ * A server as the page sends it.
+ */
+export type ConnectorAsked = { id: ConnectorId, name: string, transport: ConnectorTransport, command?: string | null, args: Array<string>, url?: string | null, env: Array<VariableAsked>, headers: Array<VariableAsked>, enabled: boolean, origin?: string | null, };
+
+/**
+ * What a person did to one server.
+ */
+export type ConnectorChange = { "kind": "save" } & ConnectorAsked | { "kind": "remove", id: ConnectorId, } | { "kind": "switch", id: ConnectorId, isOn: boolean, };
+
+/**
  * Stays when the server is renamed, so its keychain places do.
  */
 export type ConnectorId = string;
@@ -209,7 +219,21 @@ value: string | null,
  */
 hasPlainSecret: boolean, };
 
-export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready", connectors: Array<Connector>, } | { "kind": "newer" } | { "kind": "damaged" };
+export type ConnectorsChangeAsked = { change: ConnectorChange,
+/**
+ * The version of the file it was made on; none where there was no file.
+ */
+seen?: string | null,
+/**
+ * Asked by a guided setup, which changes only the server it set up itself.
+ */
+expected?: ExpectedRow | null, };
+
+export type ConnectorsFile = { "kind": "absent" } | { "kind": "ready", connectors: Array<Connector>,
+/**
+ * Which bytes these were, for a change made on them. It says nothing else of them.
+ */
+version: string, } | { "kind": "newer" } | { "kind": "damaged" };
 
 export type ConstellationFacts = {
 /**
@@ -221,6 +245,15 @@ purpose: string | null, createdAt: Moment, updatedAt: Moment, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * What a setup last saw of its server.
+ */
+export type ExpectedRow = {
+/**
+ * None when the file did not have it yet.
+ */
+server?: ConnectorAsked | null, };
 
 export type FindingRule = "code-changed" | "cited-file-gone" | "names-gone-file" | "description-behind";
 
@@ -645,6 +678,12 @@ export type TurnOutcome = "completed" | "cancelled" | "failed";
 export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
+
+/**
+ * An environment variable or a header as the page sends it. It never holds the plain text the file
+ * has under a credential's name, since the page is not told it.
+ */
+export type VariableAsked = { name: string, secretRef?: string | null, value?: string | null, };
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 

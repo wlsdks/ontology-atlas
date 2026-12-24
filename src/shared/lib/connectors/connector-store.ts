@@ -1,34 +1,35 @@
 /**
- * The servers a person attached, as Rust tells the file (`src-tauri/crates/vault-records/src/connectors.rs`),
- * and the page's changes of it until the acts of Rust make them. A file that is not told as ready
- * blocks every write: a newer Atlas may have written it, and overwriting it would delete someone's
- * connectors. The serializer's refusal of a credential-shaped literal is surfaced, not swallowed.
+ * The servers a person attached, as Rust tells the file (`src-tauri/crates/vault-records/src/connectors.rs`)
+ * and changes it (`src-tauri/src/vault/connectors_change.rs`). The page names one change and the
+ * version it saw, and never holds the file's text. A file that is not told as ready blocks every
+ * change: overwriting one a newer Atlas wrote would delete someone's connectors.
  */
-import type { Connector, ConnectorsFile, ConnectorVariable } from '@/shared/contract/vault';
+import type {
+  Connector,
+  ConnectorAsked,
+  ConnectorChange,
+  ConnectorsChangeAsked,
+  ConnectorsFile,
+  ConnectorVariable,
+} from '@/shared/contract/vault';
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
+import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
-import {
-  ConnectorSecretLiteralError,
-  connectorFingerprint,
-  type ConnectorRecord,
-  type ConnectorValueEntry,
-  serializeConnectorState,
-} from './connector-record';
+import type { ConnectorRecord, ConnectorValueEntry } from './connector-record';
 import { retryOnceIfChanged } from '../vault-folder/checked-save';
 import { ChangedOnDiskError } from '../vault-folder/native-vault/changed-on-disk';
-import { openSharedSidecarFile, type SidecarFile } from '../vault-folder/sidecar-file';
+import { changeTauriConnectors } from '../vault-folder/native-vault/tauri-connectors-change';
 import { toldRecord, type Untold } from '../vault-folder/told-record';
-import { VAULT_SIDECAR_DIR } from '../vault-folder/vault-sidecar';
 
-export const CONNECTORS_VAULT_FILE = 'connectors.json';
-export const CONNECTORS_RELATIVE_PATH = `${VAULT_SIDECAR_DIR}/${CONNECTORS_VAULT_FILE}`;
+export { CONNECTORS_RELATIVE_PATH } from '../vault-folder/native-vault/tauri-connectors-change';
 
 type ToldConnectors = ConnectorsFile | Untold;
 type UntoldCode = Untold['code'];
 
-/** The file in the open folder: `told` is what it says, and `file` its bytes, which only a write compares. */
+/** The file in the open folder. `change` throws `ChangedOnDiskError` when the file is not the version seen. */
 export interface ConnectorsMedium {
   told(): Promise<ToldConnectors>;
-  file: SidecarFile;
+  change(asked: ConnectorsChangeAsked): Promise<ConnectorsFile>;
 }
 
 export type ConnectorReadResult =
@@ -41,28 +42,21 @@ export type ConnectorReadResult =
   /** Not known what the file holds; `code` has the sentence that says why. */
   | { status: 'unavailable'; code: UntoldCode; connectors: []; secretLiteralKeys: [] };
 
-export type ConnectorWriteResult =
-  | { status: 'saved'; connectors: ConnectorRecord[] }
-  | {
-      /** The variables that would have been written in plain text — never their values. */
-      status: 'blocked_secret';
-      connectors: ConnectorRecord[];
-      keys: string[];
-    }
-  | {
-      status: 'blocked_malformed' | 'blocked_newer' | 'write_failed' | 'conflict' | 'cancelled';
-      connectors: ConnectorRecord[];
-    }
-  | { status: 'blocked_unavailable'; code: UntoldCode; connectors: ConnectorRecord[] };
+export type ConnectorWriteResult = { connectors: ConnectorRecord[] } & (
+  | { status: 'saved'; secretLiteralKeys: string[] }
+  /** `blocked_secret`: a value under a credential's name would have been written in plain text. */
+  | { status: 'blocked_secret' | 'blocked_malformed' | 'blocked_newer' | 'conflict' | 'cancelled' }
+  | { status: 'blocked_unavailable'; code: UntoldCode }
+  /** `code` has the sentence that says why, when there is one. */
+  | { status: 'write_failed'; code: string | null }
+);
 
 export interface ConnectorStore {
   read(): Promise<ConnectorReadResult>;
-  save(connectors: ConnectorRecord[]): Promise<ConnectorWriteResult>;
-  /** Turn one connector on or off, re-reading first so a concurrent edit is not lost. */
   setEnabled(id: string, enabled: boolean): Promise<ConnectorWriteResult>;
   upsert(connector: ConnectorRecord): Promise<ConnectorWriteResult>;
   remove(id: string): Promise<ConnectorWriteResult>;
-  /** Library setup only: compare the exact prior row and sibling names inside the queue. */
+  /** Library setup only: changed while its row is the `expected` one, or none, and no sibling has its name. */
   guardSetup(record: ConnectorRecord, expected: ConnectorRecord | null, activate: boolean,
     isCurrent: () => boolean): Promise<ConnectorWriteResult>;
 }
@@ -89,6 +83,20 @@ function recordOf({ command, url, origin, env, headers, ...told }: Connector): C
   };
 }
 
+/** What the page sends of a record. A mark that the file holds a token stays here, so saving the server drops the token. */
+function askedOf({ id, name, transport, command, args, url, env, headers, enabled, origin }: ConnectorRecord): ConnectorAsked {
+  const entry = ({ name, secretRef, value, secretLiteral }: ConnectorValueEntry) => ({
+    name,
+    secretRef: secretRef ?? null,
+    value: (secretLiteral ? null : value) ?? null,
+  });
+  return {
+    id, name, transport, args, enabled,
+    command: command ?? null, url: url ?? null, origin: origin ?? null,
+    env: env.map(entry), headers: headers.map(entry),
+  };
+}
+
 function readResultOf(told: ToldConnectors): ConnectorReadResult {
   switch (told.kind) {
     case 'ready':
@@ -109,7 +117,7 @@ function readResultOf(told: ToldConnectors): ConnectorReadResult {
   }
 }
 
-/** Why a file that was read so is not written, or `null` when it may be. */
+/** Why a file that was read so is not changed, or `null` when it may be. */
 function blocked(read: ConnectorReadResult): ConnectorWriteResult | null {
   switch (read.status) {
     case 'malformed':
@@ -123,7 +131,21 @@ function blocked(read: ConnectorReadResult): ConnectorWriteResult | null {
   }
 }
 
-export function createConnectorStore({ told, file }: ConnectorsMedium): ConnectorStore {
+const REFUSALS = {
+  'connectors-damaged': 'blocked_malformed',
+  'connectors-plain-secret': 'blocked_secret',
+  'connectors-setup-conflict': 'conflict',
+  'written-by-newer-atlas': 'blocked_newer',
+} as const;
+
+/** What Rust refused, over a list that is still true. */
+function refusedWith(error: unknown, connectors: ConnectorRecord[]): ConnectorWriteResult {
+  const code = parseNativeError(error).code ?? failureCodeOf(error);
+  const status = code !== null && Object.hasOwn(REFUSALS, code) ? REFUSALS[code as keyof typeof REFUSALS] : null;
+  return status ? { status, connectors } : { status: 'write_failed', code, connectors };
+}
+
+export function createConnectorStore({ told, change }: ConnectorsMedium): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     // The next job runs after this one settles either way; its caller holds its failure.
@@ -134,108 +156,62 @@ export function createConnectorStore({ told, file }: ConnectorsMedium): Connecto
 
   const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
 
-  /** The bytes first: a write replaces only them, so one made from what was told later meets a change between the two. */
-  const readForChange = async (): Promise<ConnectorReadResult> => {
-    try {
-      await file.read();
-    } catch {
-      return { status: 'unavailable', code: 'vault-record-unreadable', ...emptyRead() };
-    }
-    return readCurrent();
-  };
-
-  const commit = async (
-    current: ConnectorReadResult,
-    connectors: ConnectorRecord[],
+  /** Made on the version just told; when another program wrote in between, once more on what it wrote. */
+  const enqueueChange = (
+    asked: Omit<ConnectorsChangeAsked, 'seen'>,
+    isCurrent: () => boolean = () => true,
   ): Promise<ConnectorWriteResult> => {
-    const block = blocked(current);
-    if (block) return block;
-    let text: string;
-    try {
-      text = serializeConnectorState({ connectors });
-    } catch (error) {
-      if (error instanceof ConnectorSecretLiteralError) {
-        return {
-          status: 'blocked_secret',
-          connectors: current.connectors,
-          keys: error.keys,
-        };
-      }
-      throw error;
-    }
-    try {
-      await file.write(text);
-    } catch (error) {
-      if (error instanceof ChangedOnDiskError) throw error;
-      return { status: 'write_failed', connectors: current.connectors };
-    }
-    return { status: 'saved', connectors };
-  };
-
-  /**
-   * Read, transform, write, all inside one queue slot, so no write of this copy lands between the
-   * two. When another program's did, the change is made once more over what it wrote.
-   */
-  const enqueueChange = <T,>(change: () => Promise<T>): Promise<T | ConnectorWriteResult> =>
-    enqueue(async () => {
+    const attempt = async (): Promise<ConnectorWriteResult> => {
+      if (!isCurrent()) return { status: 'cancelled', connectors: [] };
+      const file = await told();
+      const read = readResultOf(file);
+      if (!isCurrent()) return { status: 'cancelled', connectors: read.connectors };
+      const block = blocked(read);
+      if (block) return block;
       try {
-        return await retryOnceIfChanged(change);
+        const { connectors, secretLiteralKeys } = readResultOf(
+          await change({ ...asked, seen: file.kind === 'ready' ? file.version : null }),
+        );
+        return { status: 'saved', connectors, secretLiteralKeys };
+      } catch (error) {
+        if (error instanceof ChangedOnDiskError) throw error;
+        return refusedWith(error, read.connectors);
+      }
+    };
+    return enqueue(async () => {
+      try {
+        return await retryOnceIfChanged(attempt);
       } catch (error) {
         if (!(error instanceof ChangedOnDiskError)) throw error;
-        return { status: 'write_failed', connectors: (await readCurrent()).connectors };
+        return { status: 'write_failed', code: null, connectors: (await readCurrent()).connectors };
       }
     });
+  };
 
-  const mutate = (
-    change: (current: ConnectorRecord[]) => ConnectorRecord[],
-  ): Promise<ConnectorWriteResult> =>
-    enqueueChange(async () => {
-      const current = await readForChange();
-      return commit(current, change(current.connectors));
-    });
+  const save = (record: ConnectorRecord): ConnectorChange => ({ kind: 'save', ...askedOf(record) });
 
   return {
     read: () => enqueue(readCurrent),
-    guardSetup: (record, expected, activate, isCurrent) => enqueueChange(async () => {
-      if (!isCurrent()) return { status: 'cancelled', connectors: [] };
-      const current = await readForChange();
-      if (!isCurrent()) return { status: 'cancelled', connectors: current.connectors };
-      const block = blocked(current);
-      if (block) return block;
-      const matching = current.connectors.filter((c) => c.id === record.id);
-      const row = matching[0];
-      const collision = current.connectors.some((c) => c.id !== record.id && c.name.trim() === record.name.trim());
-      if (matching.length !== (expected ? 1 : 0) || collision || (expected ? !row || row.enabled !== expected.enabled ||
-        row.origin !== expected.origin || connectorFingerprint(row) !== connectorFingerprint(expected) : row !== undefined)) {
-        return { status: 'conflict', connectors: current.connectors };
-      }
-      const next = row ? { ...row, enabled: activate ? true : row.enabled } : { ...record, enabled: false };
-      if (row && row.enabled === next.enabled) return { status: 'saved', connectors: current.connectors };
-      return commit(current, row ? current.connectors.map((c) => c.id === row.id ? next : c) : [...current.connectors, next]);
-    }),
-    save: (connectors) => mutate(() => connectors),
-    setEnabled: (id, enabled) =>
-      mutate((current) =>
-        current.map((connector) =>
-          connector.id === id ? { ...connector, enabled } : connector,
-        ),
+    guardSetup: (record, expected, activate, isCurrent) =>
+      enqueueChange(
+        {
+          change: expected
+            ? { kind: 'switch', id: record.id, isOn: activate || expected.enabled }
+            : save({ ...record, enabled: false }),
+          expected: { server: expected && askedOf(expected) },
+        },
+        isCurrent,
       ),
-    upsert: (connector) =>
-      mutate((current) =>
-        current.some((candidate) => candidate.id === connector.id)
-          ? current.map((candidate) => (candidate.id === connector.id ? connector : candidate))
-          : [...current, connector],
-      ),
-    remove: (id) => mutate((current) => current.filter((connector) => connector.id !== id)),
+    setEnabled: (id, isOn) => enqueueChange({ change: { kind: 'switch', id, isOn } }),
+    upsert: (connector) => enqueueChange({ change: save(connector) }),
+    remove: (id) => enqueueChange({ change: { kind: 'remove', id } }),
   };
 }
 
 /** The store of the open folder's own file. */
-export function createVaultFileConnectorStore(
-  handle: FileSystemDirectoryHandle,
-): ConnectorStore {
+export function createVaultFileConnectorStore(handle: FileSystemDirectoryHandle): ConnectorStore {
   return createConnectorStore({
     told: () => toldRecord('vault_connectors', handle),
-    file: openSharedSidecarFile(handle, CONNECTORS_VAULT_FILE),
+    change: (asked) => changeTauriConnectors(handle, asked),
   });
 }

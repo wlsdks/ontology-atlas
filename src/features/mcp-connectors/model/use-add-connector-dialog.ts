@@ -64,7 +64,7 @@ export function useAddConnectorDialog({
 }: AddConnectorDialogInput) {
   const reducedMotion = usePrefersReducedMotion();
   const [query, setQuery] = useState('');
-  const [failure, setFailure] = useState<AddFailureReason | null>(null);
+  const [failure, setFailure] = useState<{ reason: AddFailureReason; code: string | null } | null>(null);
   const [prefill, setPrefill] = useState<CustomPrefill>(EMPTY_PREFILL);
   const [prefillTick, setPrefillTick] = useState(0);
   const [customOpen, setCustomOpen] = useState(false);
@@ -140,7 +140,7 @@ export function useAddConnectorDialog({
         onClose();
         return true;
       }
-      setFailure(reason);
+      setFailure({ reason, code: result?.status === 'write_failed' ? result.code : null });
       return false;
     },
     [onClose],

@@ -2,22 +2,30 @@
 //! is about differs. A key, a row or a variable this build cannot read stays as its writer left it,
 //! and so does a token typed by hand into a server the change does not save.
 
-use serde::Serialize;
+use std::fmt;
+
+use atlas_contract::{FailureClass, FailureCode, PageType, lists_codes};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{
-    Connector, ConnectorId, ConnectorTransport, ConnectorVariable, ConnectorsFile, FILE_MAX_BYTES,
-    LIST_KEY, VERSION, names_a_credential, of_this_version, rows_of,
+    Connector, ConnectorId, ConnectorVariable, ConnectorsFile, FILE_MAX_BYTES, LIST_KEY, VERSION,
+    names_a_credential, of_this_version, rows_of,
 };
-use crate::VaultRecord;
 use crate::json_layout::{Layout, WHITE_SPACE, text_of};
-use crate::log::Pass;
 
 /// What a person did to one server.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, PageType)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 pub enum ConnectorChange {
     /// Saved it: the server of its id, or a new one at the end.
-    Save(Connector),
+    Save(#[ts(as = "super::asked::ConnectorAsked")] Connector),
     Remove {
         id: ConnectorId,
     },
@@ -39,11 +47,54 @@ pub enum ConnectorsRefused {
     PlainSecret {
         variables: Vec<String>,
     },
+    /// The server a setup is about is not the one it set up, or another one took its name.
+    SetupConflict,
+}
+
+#[lists_codes]
+impl FailureCode for ConnectorsRefused {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Newer => "written-by-newer-atlas",
+            Self::Damaged => "connectors-damaged",
+            Self::TooLarge => "connectors-too-large",
+            Self::PlainSecret { .. } => "connectors-plain-secret",
+            Self::SetupConflict => "connectors-setup-conflict",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::Newer | Self::Damaged => FailureClass::Outside,
+            Self::TooLarge | Self::PlainSecret { .. } => FailureClass::Invalid,
+            Self::SetupConflict => FailureClass::Changed,
+        }
+    }
+}
+
+impl fmt::Display for ConnectorsRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())?;
+        match &*self.detail() {
+            "" => Ok(()),
+            detail => write!(f, ": {detail}"),
+        }
+    }
+}
+
+impl ConnectorsRefused {
+    /// The names of the variables it is about, for beside the code.
+    pub fn detail(&self) -> String {
+        match self {
+            Self::PlainSecret { variables } => variables.join(", "),
+            Self::Newer | Self::Damaged | Self::TooLarge | Self::SetupConflict => String::new(),
+        }
+    }
 }
 
 /// The file after `change`, or `None` when it says so already and is not written. `held` is the file's
 /// bytes, `None` for no file.
-pub fn changed(
+pub(super) fn changed(
     held: Option<&[u8]>,
     change: &ConnectorChange,
 ) -> Result<Option<String>, ConnectorsRefused> {
@@ -68,12 +119,12 @@ pub fn changed(
 
 /// The bytes as a text, when [`ConnectorsFile`] tells them as ready.
 fn readable(held: &[u8]) -> Result<&str, ConnectorsRefused> {
-    match ConnectorsFile::read(held, || false) {
-        Ok(Pass::ToTheEnd(ConnectorsFile::Ready { .. })) => {
+    match ConnectorsFile::of(Some(held)) {
+        ConnectorsFile::Ready { .. } => {
             std::str::from_utf8(held).map_err(|_| ConnectorsRefused::Damaged)
         }
-        Ok(Pass::ToTheEnd(ConnectorsFile::Newer)) => Err(ConnectorsRefused::Newer),
-        Ok(_) | Err(_) => Err(ConnectorsRefused::Damaged),
+        ConnectorsFile::Newer => Err(ConnectorsRefused::Newer),
+        ConnectorsFile::Absent | ConnectorsFile::Damaged => Err(ConnectorsRefused::Damaged),
     }
 }
 
@@ -141,7 +192,7 @@ fn in_file(text: &str, change: &ConnectorChange) -> Option<String> {
 fn saved(row: &str, line: &str, connector: &Connector) -> Option<String> {
     let mut row = Layout::object(row, line)?;
     set_text(&mut row, "name", Some(&connector.name));
-    set_text(&mut row, "transport", Some(word(connector.transport)));
+    set_text(&mut row, "transport", Some(connector.transport.word()));
     set_text(&mut row, "command", connector.command.as_deref());
     set_text(&mut row, "url", connector.url.as_deref());
     set_text(&mut row, "origin", connector.origin.as_deref());
@@ -225,13 +276,6 @@ fn set_variables(row: &mut Layout<'_>, key: &str, wanted: &[ConnectorVariable]) 
     Some(())
 }
 
-const fn word(transport: ConnectorTransport) -> &'static str {
-    match transport {
-        ConnectorTransport::Stdio => "stdio",
-        ConnectorTransport::Http => "http",
-    }
-}
-
 /// A server as the file spells it, its keys in the order they are written.
 #[derive(Serialize)]
 struct Row<'a> {
@@ -265,7 +309,7 @@ impl<'a> Row<'a> {
         Self {
             id: &connector.id.0,
             name: &connector.name,
-            transport: word(connector.transport),
+            transport: connector.transport.word(),
             command: connector.command.as_deref(),
             args: &connector.args,
             url: connector.url.as_deref(),

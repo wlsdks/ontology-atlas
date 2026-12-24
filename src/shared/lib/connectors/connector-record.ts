@@ -1,15 +1,13 @@
 /**
  * `.ontology-atlas/connectors.json`: the external MCP servers attached to in-app agent sessions.
  * It is plain text in the person's folder, so it never holds a secret: a credential-shaped variable
- * carries only a keychain `secretRef`, and the serializer throws on a literal. Rust reads the file
- * (`src-tauri/crates/vault-records/src/connectors.rs`): it flags a hand-written literal and does not
- * tell it, so the next save drops it.
+ * carries only a keychain `secretRef`. Rust reads and changes the file
+ * (`src-tauri/crates/vault-records/src/connectors.rs`): it refuses to write a literal, and flags a
+ * hand-written one without telling it, so saving that server drops it.
  */
 
 import { readConnectorAddress } from './connector-address';
 import { HIDDEN_IN_CONNECTOR_TEXT } from './connector-hidden-character';
-
-export const CONNECTOR_STORE_VERSION = 1;
 
 /**
  * The transports an ACP `session/new` carries (claude-agent-acp 0.74.0, codex-acp 1.6.2); neither
@@ -21,7 +19,7 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
 /**
  * `secretRef` is the person's per-variable choice of keychain over file; its presence is that
  * choice. The name still sets a floor: a credential-shaped name may never carry a literal in the
- * file (`serializeConnectorState` refuses it).
+ * file (Rust refuses it: `connectors-plain-secret`).
  */
 export interface ConnectorValueEntry {
   name: string;
@@ -60,10 +58,6 @@ export interface ConnectorRecord {
 
 /** The `origin` of a connector whose form a link from outside Atlas filled in. */
 export const INSTALL_LINK_ORIGIN = 'install-link';
-
-export interface ConnectorState {
-  connectors: ConnectorRecord[];
-}
 
 /**
  * What a form asks of a name being typed. Rust asks the same of the file (`names_a_credential`), and
@@ -199,51 +193,4 @@ export function connectorFingerprint(connector: ConnectorRecord): string {
 function entryHoldsSecretLiteral(entry: ConnectorValueEntry): boolean {
   if (entry.secretLiteral) return true;
   return typeof entry.value === 'string' && looksLikeSecretKey(entry.name);
-}
-
-export class ConnectorSecretLiteralError extends Error {
-  readonly keys: string[];
-  constructor(keys: string[]) {
-    super(`connector-secret-literal:${keys.join(',')}`);
-    this.keys = keys;
-    this.name = 'ConnectorSecretLiteralError';
-  }
-}
-
-/** Throws on a credential-shaped literal: the only path from records to bytes is the last stop. */
-export function serializeConnectorState(state: ConnectorState): string {
-  const offenders = state.connectors.flatMap((connector) =>
-    [...connector.env, ...connector.headers]
-      .filter((entry) => typeof entry.value === 'string' && looksLikeSecretKey(entry.name))
-      .map((entry) => `${connector.name}.${entry.name}`),
-  );
-  if (offenders.length > 0) throw new ConnectorSecretLiteralError(offenders);
-  return `${JSON.stringify(
-    {
-      version: CONNECTOR_STORE_VERSION,
-      connectors: state.connectors.map((connector) => ({
-        id: connector.id,
-        name: connector.name,
-        transport: connector.transport,
-        ...(connector.command === undefined ? {} : { command: connector.command }),
-        args: connector.args,
-        ...(connector.url === undefined ? {} : { url: connector.url }),
-        env: connector.env.map(serializeEntry),
-        headers: connector.headers.map(serializeEntry),
-        enabled: connector.enabled,
-        ...(connector.origin === undefined ? {} : { origin: connector.origin }),
-      })),
-    },
-    null,
-    2,
-  )}\n`;
-}
-
-/** A `secretLiteral` entry is written **without** the literal — a save cleans the file. */
-function serializeEntry(entry: ConnectorValueEntry) {
-  return {
-    name: entry.name,
-    ...(entry.secretRef === undefined ? {} : { secretRef: entry.secretRef }),
-    ...(entry.value === undefined || entry.secretLiteral ? {} : { value: entry.value }),
-  };
 }
