@@ -169,6 +169,10 @@ export function createGithub(slug, run = ghRun) {
     }
   }
 
+  /** Whether main's commit `newer` is `older` or a later one; false when GitHub cannot tell. */
+  const contains = (older, newer) => Boolean(older) && (older === newer
+    || read(['api', `repos/${slug}/compare/${older}...${newer}?per_page=1`, '--jq', '{status}']).value?.status === 'ahead');
+
   /** The titles of the pull requests merged after `from` up to `to`, oldest first; `null` when unreadable. */
   const mergedBetween = (from, to) => {
     const titles = run(['api', '--paginate', `repos/${slug}/compare/${from}...${to}?per_page=100`,
@@ -191,7 +195,7 @@ export function createGithub(slug, run = ghRun) {
      * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`), and
      * with `wholeRustRun` also what merged since the last green one. With `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false, planJob = null } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, wholeRustRun = false, holdsMerges = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -211,7 +215,7 @@ export function createGithub(slug, run = ghRun) {
         return null;
       }
       if (holdsMerges) {
-        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson, planJob });
+        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson, contains });
         return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' });
       }
       if (!fullBrowser) {
@@ -299,9 +303,9 @@ export function createGithub(slug, run = ghRun) {
       });
       return starts.includes(null) ? null : Math.max(...starts);
     },
-    /** Main's newest own checks that were not cancelled: when they started, in ms, and their commit; `startedAt` 0 when none is listed, `null` when unreadable. */
-    newestMainChecks: () => {
-      const out = run(['run', 'list', '--workflow', 'checks.yml', '--branch', 'main', '--event', MAIN_EVENT, '--limit', '20', '--json', 'conclusion,createdAt,headSha'], { allowFailure: true });
+    /** Main's newest own run of `workflow`, a check that holds merges, that was not cancelled: when it started, in ms, and its commit; `startedAt` 0 when none is listed, `null` when unreadable. */
+    newestMainChecks: (workflow = 'checks.yml') => {
+      const out = run(['run', 'list', '--workflow', workflow, '--branch', 'main', '--event', MAIN_EVENT, '--limit', '20', '--json', 'conclusion,createdAt,headSha'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       try {
         const newest = JSON.parse(out).find((row) => row.conclusion !== 'cancelled');

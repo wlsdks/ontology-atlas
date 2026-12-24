@@ -24,7 +24,7 @@ export function component(number, extra = {}) {
 /** A ready pull request whose own CI is green. */
 export const ready = (number, extra = {}) => component(number, { isDraft: false, statusCheckRollup: green(), ...extra });
 
-const MAIN = 'main'.padEnd(40, '0');
+export const MAIN = 'main'.padEnd(40, '0');
 
 /**
  * An in-memory GitHub and Git.
@@ -37,8 +37,8 @@ const MAIN = 'main'.padEnd(40, '0');
  *   head behind `main`.
  * - `mainHead()` is `origin/main`'s sha now; a test moves `main` by returning another.
  * - `mainConflicts` is the set of numbers whose trial merge onto `main` conflicts.
- * - `mainRun(workflow, events)` answers `readMainRun`; the default is a green run of today.
- * - `mainChecks()` is main's newest own checks; the default started at the world's first moment.
+ * - `mainRun(workflow, events)` answers `readMainRun`; the default is a green run of today on main's head.
+ * - `mainChecks(workflow)` is main's newest own run of a check that holds merges; the default started at the world's first moment.
  * - `sharedTests(input)` and `fastChecks(input)` answer those runs; every call is in `calls`.
  * - `landings` holds each line the landing log wrote.
  */
@@ -69,8 +69,8 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
     }),
     readChangedFiles: (number) => pulls.get(number).files,
     readRequiredContexts: () => ({ contexts: REQUIRED_CONTEXTS, failure: null }),
-    readMainRun: (...args) => (mainRun ? mainRun(...args) : { conclusion: 'success', createdAt: new Date(clock).toISOString(), url: 'https://x/green' }),
-    newestMainChecks: () => (mainChecks ? mainChecks() : checked),
+    readMainRun: (...args) => (mainRun ? mainRun(...args) : { conclusion: 'success', createdAt: new Date(clock).toISOString(), url: 'https://x/green', headSha: MAIN }),
+    newestMainChecks: (workflow) => (mainChecks ? mainChecks(workflow) : checked),
     readMainHead: () => ({ sha: MAIN, at: checked.startedAt }),
     startOnMain: call('startOnMain', () => true),
     mergePr: call('mergePr', (number) => {

@@ -2,7 +2,7 @@
 
 import { ownVerdict, readChecks } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
-import { redOnMain, startMainChecks, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
+import { redOnMain, startChecksOfHead, startMainChecks, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
 
 /** GitHub refuses a merge while another one is moving `main`, or while it still tries this one. */
 const MERGE_ATTEMPTS = 6;
@@ -24,6 +24,9 @@ function heldByRedMain({ pr, deps, args, again = false }) {
   }
   deps.error(`PR #${pr.number} is green, but main is red, so nothing merges until it is repaired:`);
   for (const line of lines) deps.error(`  ${line}`);
+  // A repair may have landed with no start left to check it: no refused landing merges, so none would start one.
+  const start = startChecksOfHead(deps);
+  if (start) deps.error(`  ${start}`);
   deps.error('  `pnpm pr:land <number> --repairs-main` merges the pull request that repairs it.');
   const ended = red.filter(({ rerunning }) => !rerunning);
   if (ended.length > 0) deps.error(`  When the runner failed and not the code, \`${ended.map(({ databaseId }) => `gh run rerun ${databaseId} --failed`).join(' && ')}\` runs it again.`);
@@ -77,11 +80,13 @@ function refusedOnMain({ pr, deps }) {
   }
   if (tests.failsOnMain?.length > 0) {
     const them = tests.failsOnMain.join(', ');
-    if (!redOnMain(deps).green) {
-      return `was not judged: main alone already fails ${them} on this computer, and its own runs on GitHub are not all green to say that main is sound.\n`
-        + `  Repair main or this computer, then \`pnpm pr:land ${number}\` again.`;
+    // A green run of an older commit says nothing about what merged since, which may have broken them.
+    if (redOnMain(deps).green !== main) {
+      return `was not judged: main@${short(main)} alone already fails ${them} on this computer, and its own runs on GitHub have not passed that commit.\n`
+        + `  ${startChecksOfHead(deps) ?? "main's head already has its runs; `pnpm main:health` says how they ended."}\n`
+        + `  Once they are green, or main or this computer is repaired, \`pnpm pr:land ${number}\` again.`;
     }
-    log(`main alone fails ${them} the same way on this computer while its own runs on GitHub are green, so that does not hold PR #${number}`);
+    log(`main alone fails ${them} the same way on this computer while its own runs on GitHub passed that commit, so that does not hold PR #${number}`);
   }
   git.fetch(['main']);
   const now = git.revParse('origin/main');
@@ -145,7 +150,10 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
   if (kept) log(`kept ${fresh.headRefName} on GitHub: ${kept}`);
   startMainChecks(deps, { repair: args.repairsMain });
   // The website names a new release as soon as its facts are on main (`refreshDownloadPage`).
-  if (fresh.headRefName.startsWith(DOWNLOAD_FACTS_BRANCH) && deps.gh.startOnMain('deploy-pages.yml')) log('started the website, which names the new release');
+  if (fresh.headRefName.startsWith(DOWNLOAD_FACTS_BRANCH)) {
+    if (gh.startOnMain('deploy-pages.yml')) log('started the website, which names the new release');
+    else error('warning: the website could not be started, so it does not name the new release yet; start it: `gh workflow run deploy-pages.yml --ref main`');
+  }
   startWholeRunIfDue(deps);
   startWholeRustRunIfDue(deps);
   deps.git.prune();

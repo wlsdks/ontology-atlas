@@ -30,9 +30,7 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'checks.yml',
     events: [MAIN_EVENT],
     name: 'post-merge Checks run',
-    // It plans from the last green commit when it starts, which can be long after it was created.
-    planJob: 'Check impact plan',
-    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
+    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a later run is green',
     idle: null,
     holdsMerges: true,
   },
@@ -41,7 +39,7 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'windows-beta-check.yml',
     events: [MAIN_EVENT],
     name: 'post-merge Rust run',
-    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
+    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a later run is green',
     idle: null,
     holdsMerges: true,
   },
@@ -64,6 +62,22 @@ export const MAIN_RUN_CHECKS = [
     red: 'merging continues, but a finding is open or the scan did not finish: open the run, then the code scanning page',
     idle: 'a weakness in a workflow file merged since then is unknown (`gh workflow run codeql.yml` looks now)',
     unread: 'weaknesses in the workflow files are unknown (`gh workflow run codeql.yml` looks now)',
+  },
+  // A bot starts the next two, so GitHub mails nobody when one fails.
+  {
+    workflow: 'dependency-audit.yml',
+    events: [MAIN_EVENT],
+    name: 'hourly dependency audit',
+    red: 'merging continues, but a shipped package has a high advisory or the audit could not run: open the run',
+    idle: 'an advisory published since then is unknown (`gh workflow run dependency-audit.yml` looks now)',
+  },
+  {
+    // `pnpm pr:land` starts it by hand for the facts of a release.
+    workflow: 'deploy-pages.yml',
+    events: [MAIN_EVENT, 'workflow_dispatch'],
+    name: 'website deploy',
+    red: 'merging continues, but the website may still show an older main: open the run, then `gh workflow run deploy-pages.yml --ref main`',
+    idle: null,
   },
 ];
 const MAIN_RUN_STALE_HOURS = 48;
@@ -101,22 +115,17 @@ function sinceLastGreen({ lastGreen, merges }) {
 
 /**
  * The run that says whether `main` holds merges, among main's own `rows`, newest first. A red run counts
- * until its own rerun passes or a run created after its first attempt ended does: a run created
- * earlier may have planned only its own difference, and a later failed rerun undoes no repair. With
- * `planJob`, the job in which a run plans from the last green commit, a later run also lifts it when
- * that job started after the red ended, however long the run had waited. Red
+ * until its own rerun passes or a run created after it does whose commit contains its commit
+ * (`contains`). Such a run planned from the last green commit, which the red one is not, so it
+ * covered the red one's merges, even when it was created before the red ended; and a later failed
+ * rerun undoes no repair. Red
  * is a job that failed on any attempt, or was cut off; not one that no runner took or that a person
  * cancelled (`cancelledByPerson`), nor one that only read others. Without a red run it is the newest
  * one with a verdict, and `null` when none has one that can be read.
  */
-export function holdingRun({ rows, jobsOf, cancelledByPerson, planJob = null }) {
-  const planned = new Map();
-  const plannedAt = (row) => {
-    if (!planned.has(row)) planned.set(row, Date.parse(jobsOf(row.databaseId)?.find((job) => job.name === planJob)?.started_at));
-    return planned.get(row);
-  };
-  const liftedAfter = (end, red) => rows.some((row) => row.conclusion === 'success' && (Date.parse(row.createdAt) > end
-    || (planJob !== null && Date.parse(row.createdAt) > Date.parse(red.createdAt) && plannedAt(row) > end)));
+export function holdingRun({ rows, jobsOf, cancelledByPerson, contains }) {
+  const lifted = (red) => rows.some((row) => row.conclusion === 'success' && Date.parse(row.createdAt) > Date.parse(red.createdAt)
+    && contains(red.headSha, row.headSha));
   let verdict = null;
   let unread = null;
   for (const row of rows) {
@@ -125,13 +134,12 @@ export function holdingRun({ rows, jobsOf, cancelledByPerson, planJob = null }) 
       continue;
     }
     const rerun = row.attempt > 1;
-    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt), row))) continue;
+    if ((!rerun && !row.conclusion) || lifted(row)) continue;
     const jobs = jobsOf(row.databaseId, { everyAttempt: rerun });
     if (!jobs) {
       unread ??= row;
       continue;
     }
-    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))), row)) continue;
     const failed = jobs.filter((job) => job.status === 'completed' && !['success', 'skipped'].includes(job.conclusion)
       && !neverAcquiredRunner(job) && !readsOtherJobs(job) && !(job.conclusion === 'cancelled' && cancelledByPerson(job.id)));
     const ended = row.conclusion && row.conclusion !== 'cancelled';
@@ -188,32 +196,66 @@ export function fullBrowserRunKind(conclusion, artifactNames) {
 /**
  * What holds every merge: `red`, each check on main with a red run nothing has lifted
  * (`holdingRun`), with the jobs that failed, and `unread`, the names of those with no verdict that
- * could be read. `green` when every check passed.
+ * could be read. `green` is the commit every one of them passed on, or `null`.
  */
 export function redOnMain(deps) {
-  const found = { red: [], unread: [], green: true };
+  const found = { red: [], unread: [], green: null };
+  const passed = new Set();
   for (const check of MAIN_RUN_CHECKS.filter((row) => row.holdsMerges)) {
     const run = readCheckRun(deps, check);
-    found.green &&= run?.conclusion === 'success';
+    passed.add(run?.conclusion === 'success' ? run.headSha : null);
     if (!run || (run.conclusion === 'failure' && !run.unrunJobs && !run.failedJobs)) found.unread.push(check.name);
     else if (run.failedJobs) found.red.push({ ...run, name: check.name });
   }
+  if (passed.size === 1) [found.green] = passed;
   return found;
 }
 
 const MAIN_CHECKS_WORKFLOW = 'main-checks.yml';
 const START_MAIN_CHECKS = `\`gh workflow run ${MAIN_CHECKS_WORKFLOW} --ref main -f now=true\``;
-/** How long main's head may wait for its checks before it is told: a landing starts them hourly, GitHub's schedule late or never. */
+/** How old the newest start may be under an unchecked head before it is told: a landing starts one hourly, GitHub's schedule late or never. */
 const UNCHECKED_HOURS = 2;
+/** A merge of some minutes ago is no finding: its landing is asking for the checks, or GitHub is listing them. */
+const NEW_HEAD_MINUTES = 15;
 
-/** That main's head has waited hours with no run of its checks, or `null`. */
-function describeUncheckedHead(deps) {
+/**
+ * Main's head and which of the checks that hold merges have no run on it, each with when its newest
+ * run started; `null` when GitHub cannot tell. A run still going counts, a cancelled one does not.
+ */
+function runsOfHead(deps) {
   const head = deps.gh.readMainHead?.();
-  const newest = head && deps.gh.newestMainChecks?.();
-  if (!newest || newest.headSha === head.sha) return null;
-  const hours = Math.floor((deps.now() - head.at) / 3_600_000);
-  if (hours < UNCHECKED_HOURS) return null;
-  return `main's head ${head.sha.slice(0, 9)} merged ${hours} hours ago and no run has checked it; the next landing starts one, or ${START_MAIN_CHECKS}`;
+  if (!head) return null;
+  const checks = MAIN_RUN_CHECKS.filter((row) => row.holdsMerges).map(({ name, workflow }) => ({ name, newest: deps.gh.newestMainChecks?.(workflow) }));
+  if (checks.some(({ newest }) => !newest)) return null;
+  const missing = checks.filter(({ newest }) => newest.headSha !== head.sha);
+  return { head, missing, none: missing.length === checks.length };
+}
+
+/** That checks of main's head are missing though a start was due long ago, or `null`. */
+function describeUncheckedHead(deps) {
+  const found = runsOfHead(deps);
+  if (!found || deps.now() - found.head.at < NEW_HEAD_MINUTES * 60_000) return null;
+  const late = found.missing.filter(({ newest }) => deps.now() - newest.startedAt >= UNCHECKED_HOURS * 3_600_000);
+  if (late.length === 0) return null;
+  const newest = Math.max(...late.map((check) => check.newest.startedAt));
+  const since = newest ? `the newest started ${Math.floor((deps.now() - newest) / 3_600_000)} hours ago` : 'none is listed for any commit';
+  return `main's head ${found.head.sha.slice(0, 9)} has no ${late.map(({ name }) => name).join(' and no ')}, and ${since}; start them: ${START_MAIN_CHECKS}`;
+}
+
+/**
+ * Starts main's checks within the hour when merges wait for a verdict on a head that has no run.
+ * Returns what to tell, or `null` when the head has its runs. Every waiting landing may call it: one
+ * that comes later finds the run, and of several at once `main-checks.yml` starts one.
+ */
+export function startChecksOfHead(deps) {
+  const found = runsOfHead(deps);
+  if (!found) return `Whether main's head is being checked could not be read; if it is not: ${START_MAIN_CHECKS}`;
+  if (found.missing.length === 0) return null;
+  const head = `main@${found.head.sha.slice(0, 9)}`;
+  // Its other checks started, so the same start would likely miss this one again, once for each landing.
+  if (!found.none) return `${head} has no ${found.missing.map(({ name }) => name).join(' and no ')}, though its other checks started; once those end: ${START_MAIN_CHECKS}`;
+  if (deps.gh.startOnMain(MAIN_CHECKS_WORKFLOW, ['now=true'])) return `No run had checked ${head}, so its checks were asked for now.`;
+  return `No run has checked ${head} and its checks could not be started; start them: ${START_MAIN_CHECKS}`;
 }
 
 /** One line per red or stalled check on main, and one for a head nothing has checked. */
@@ -223,7 +265,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), wholeRustRun: Boolean(check.wholeRustRun), holdsMerges: Boolean(check.holdsMerges), planJob: check.planJob ?? null }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), wholeRustRun: Boolean(check.wholeRustRun), holdsMerges: Boolean(check.holdsMerges) }) ?? null;
 }
 
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */

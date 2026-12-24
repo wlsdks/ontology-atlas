@@ -2,8 +2,8 @@
  * The quarantine registry, `tests/quarantine.json`: whole test files that block neither a merge
  * nor the release gate while a fix is under way. Each entry names its owner, the reason, the
  * Actions run where the file failed and then passed on a rerun of the same commit, the issue that
- * tracks the fix, and a window of at most 14 days. Gating runs leave the files out, a push to main
- * (Vitest) or a whole browser run (Playwright) still runs them, and an entry past its window fails
+ * tracks the fix, and a window of at most 14 days. Gating runs leave the files out, main's hourly
+ * run (Vitest) or a whole browser run (Playwright) still runs them, and an entry past its window fails
  * the whole browser run, never a landing lane.
  */
 import { existsSync, readFileSync } from 'node:fs';

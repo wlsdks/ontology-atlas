@@ -19,7 +19,8 @@ of the same tests: the website was built ten times, and an empty installation on
 
 One small workflow starts the five sets together, for every merge since the last start. After a merge,
 `pnpm pr:land` asks for it when none started for an hour. A repair of a broken `main` asks for it at
-once, because every other landing waits for the answer. A commit that already has a run starts nothing.
+once, because every other landing waits for the answer, and so does a landing that is held while nothing
+has checked the newest commit. A commit that already has a run starts nothing.
 A new release reaches the website without waiting.
 
 A schedule asks every hour too, but only as a second way: from 19 to 24
@@ -63,7 +64,7 @@ runs followed within an hour, each of which would build for about 2.5 minutes.
 
 A fault that only the joined code shows is found up to an hour later, with several merges to look
 through. The last merge of an evening can wait until GitHub's schedule or the next landing comes; a new
-agent session names it after two hours. Go back if faults on `main` stop merging for more than an hour
+agent session names it once the last start is two hours old. Go back if faults on `main` stop merging for more than an hour
 twice in a week, or if a day's records do not show `main` at less than half its minutes.
 
 ## Where the idea came from
