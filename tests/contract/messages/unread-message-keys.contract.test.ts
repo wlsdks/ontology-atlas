@@ -17,6 +17,23 @@ const ROOT = process.cwd();
 
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
+  'docs/specs/2026-12-24-start-work.md': [
+    'workStatus.startWork.screen', 'workStatus.startWork.hint', 'workStatus.startWork.new', 'workStatus.startWork.ask', 'workStatus.startWork.start',
+    'workStatus.startWork.newBranch', 'workStatus.startWork.branch', 'workStatus.startWork.from', 'workStatus.startWork.fetched',
+    'workStatus.startWork.local', 'workStatus.startWork.folder', 'workStatus.startWork.keeps', 'workStatus.startWork.missing',
+    'workStatus.startWork.missingWhat', 'workStatus.startWork.picture', 'workStatus.startWork.tooLong', 'workStatus.startWork.offMap',
+    'workStatus.startWork.making', 'workStatus.startWork.trust', 'workStatus.startWork.agentEnded', 'workStatus.startWork.answer',
+    'workStatus.startWork.terminal', 'workStatus.startWork.closeTerminal', 'workStatus.startWork.elsewhere', 'workStatus.startWork.computer',
+    'workStatus.startWork.end', 'workStatus.startWork.endAsk', 'workStatus.startWork.ended', 'workStatus.startWork.stopped',
+    'workStatus.startWork.continue', 'workStatus.startWork.rename', 'workStatus.startWork.takeOff', 'workStatus.startWork.takenOff',
+    'workStatus.startWork.putBack', 'workStatus.startWork.again', 'workStatus.startWork.macOnly', 'workStatus.startWork.reads',
+    'workStatus.startWork.pane.changedFiles', 'workStatus.startWork.pane.code', 'workStatus.startWork.pane.test', 'workStatus.startWork.pane.doc',
+    'workStatus.startWork.pane.folderOf', 'workStatus.startWork.pane.rest', 'workStatus.startWork.pane.more', 'workStatus.startWork.pane.open',
+    'workStatus.startWork.pane.moreDeleted', 'workStatus.startWork.pane.noText', 'workStatus.startWork.pane.now', 'workStatus.startWork.pane.deleted',
+    'workStatus.startWork.pane.none', 'workStatus.startWork.quit.ask', 'workStatus.startWork.quit.body', 'workStatus.startWork.quit.quit',
+    'workStatus.startWork.fail.noCommit', 'workStatus.startWork.fail.folder', 'workStatus.startWork.fail.leftover', 'workStatus.startWork.fail.setup',
+    'workStatus.startWork.fail.agent', 'workStatus.startWork.fail.shell', 'workStatus.startWork.fail.limit',
+  ],
   'docs/specs/2026-12-09-workshop-tower.md': [
     'workStatus.act.leftover.button', 'workStatus.act.leftover.what', 'workStatus.act.leftover.ask', 'workStatus.act.leftover.result',
   ],
