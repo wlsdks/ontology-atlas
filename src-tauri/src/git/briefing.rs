@@ -21,7 +21,6 @@ use super::repo::verify_identity;
 use super::runner::{self, git_command};
 use crate::vault::{GrantedVault, SourceRefusal, resolve_binding_metadata};
 
-pub(super) mod evidence_changes;
 pub(super) mod last_work;
 pub(super) mod prs;
 pub(super) mod source_chat;
@@ -34,8 +33,7 @@ const HISTORY_BYTES: usize = 8 * 1024 * 1024;
 const PATH_LIMIT: usize = 20_000;
 const PATCH_BYTES: usize = 32 * 1024;
 const READ_DEADLINE: Duration = Duration::from_secs(30);
-/// Above the changes a person opens in one sitting on Review; `RECEIPT_BYTES` bounds the memory.
-const RECEIPT_LIMIT: usize = 128;
+const RECEIPT_LIMIT: usize = 32;
 const RECEIPT_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
@@ -198,7 +196,7 @@ pub(super) fn read_bounded_git(
 ) -> Result<BoundedOutput, String> {
     read_bounded_git_within(root, args, limit, READ_DEADLINE)
 }
-fn read_bounded_git_within(
+pub(super) fn read_bounded_git_within(
     root: &Path,
     args: &[&str],
     limit: usize,

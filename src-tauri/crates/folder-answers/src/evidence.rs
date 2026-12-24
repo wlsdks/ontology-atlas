@@ -48,6 +48,9 @@ pub enum EvidenceQuestion {
     /// The notes of domains, capabilities and elements whose cited code moved after them, with
     /// the commits a recheck reads the difference from.
     StaleNotes,
+    /// The same of every concept with a note of its own, a project's too, as `states` lists them;
+    /// answered with `stale-notes`.
+    MovedCode,
     /// The capabilities that cite each of these repository paths, or a folder it lies in.
     CitedBy {
         paths: Vec<String>,

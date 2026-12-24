@@ -1,7 +1,7 @@
 {
   "ariaLabel": "{runtime}との会話",
   "emptyHint": "エージェントはこのフォルダのファイルをもとに答えます。",
-  "emptySeatedHint": "おすすめの質問を入力欄に入れました。編集するか、そのまま送信できます。",
+  "emptySeatedHint": "送る文を入力欄に入れました。編集するか、そのまま送信できます。",
   "codeCopy": "コピー",
   "codeCopied": "コピーしました",
   "jumpToLatest": "最新へ移動",

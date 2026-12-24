@@ -141,7 +141,7 @@ test('a write in the example is refused with the reason and the way to a folder'
 
   await page.getByTestId('changes-tab-recheck').click();
   await expect(page.getByTestId('recheck-section')).toBeVisible();
-  await expect(page.getByTestId('recheck-pane-still-true')).toHaveCount(0);
+  await expect(page.getByTestId('review-still-right')).toHaveCount(0);
   await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toHaveText(/The example has no Git history/);
 });
@@ -170,8 +170,8 @@ test('a document opened from Changes reads as the example and keeps no edit, tab
   const before = await openExampleAfterReading(page);
 
   await navigateInApp(page, '/en/changes/?guides=off');
-  await page.getByTestId('recheck-row').filter({ hasText: 'Account Closure' }).click();
-  await page.getByTestId('recheck-pane').getByRole('link', { name: 'Decide Account Closure in its document' }).click();
+  await expect(page.getByTestId('review-asked')).toContainText('Account Closure');
+  await page.getByTestId('review-question').getByRole('link', { name: 'Decide Account Closure in its document' }).click();
   await expect(page.getByTestId('docs-example-label')).toHaveText('Example · read only');
   await expect(page.getByTestId('docs-example-label')).toHaveAttribute('title', /The example is read only\./);
   await expect(page.getByTestId('docs-example-open-mine')).toHaveText('Open my folder');
