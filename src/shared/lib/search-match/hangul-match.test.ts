@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findHangulMatch, hangulIncludes, hangulStartsWith } from "./hangul-match";
+import { findAcrossSpaces, findHangulMatch, hangulIncludes, hangulStartsWith } from "./hangul-match";
 
 /** The corpus Rust's parity test reads: a query, the text it was matched in, the range found. */
 interface CorpusCase {
@@ -10,7 +10,17 @@ interface CorpusCase {
   range?: [number, number] | null;
 }
 
-const corpusPath = join(import.meta.dirname, "..", "..", "..", "..", "src-tauri", "crates", "name-match", "tests", "fixtures", "parity-corpus.json");
+const fixtures = join(import.meta.dirname, "..", "..", "..", "..", "src-tauri", "crates", "name-match", "tests", "fixtures");
+const corpusPath = join(fixtures, "parity-corpus.json");
+
+describe("findAcrossSpaces", () => {
+  const cases: { name: string; query: string; found: [number, number] | null }[] =
+    JSON.parse(readFileSync(join(fixtures, "spacing-cases.json"), "utf8"));
+
+  it.each(cases)("finds $query in $name where Rust ranks it", ({ name, query, found }) => {
+    expect(findAcrossSpaces(name, query)).toEqual(found && { start: found[0], end: found[1] });
+  });
+});
 
 describe("findHangulMatch with an initial-consonant query", () => {
   it("leaves a query mixing syllables, vowels or Latin to the other paths", () => {

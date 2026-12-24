@@ -594,10 +594,10 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       await refresh();
     } finally {
       releaseTurn();
-      // Only something new rings the rail tile; every other end is read on the schedule's row.
-      const newConcepts = run.counts?.newConcepts ?? 0;
-      workRuns.finishScheduled(claim.seatKey, newConcepts > 0
-        ? { stopped: false, result: { outcome: "stale", checked: run.counts!.compared, stale: newConcepts, written: 0, summary: "" } }
+      // Only what a first check found, or something new, rings the rail tile; every other end is read on the schedule's row.
+      const toldConcepts = (run.counts?.isFirst ? run.counts.foundConcepts : run.counts?.newConcepts) ?? 0;
+      workRuns.finishScheduled(claim.seatKey, toldConcepts > 0
+        ? { stopped: false, result: { outcome: "stale", checked: run.counts!.compared, stale: toldConcepts, written: 0, summary: "" } }
         : { stopped: true }, Date.parse(run.endedAt));
     }
   }, [allowedNow, claimTurn, finishedCheck, isOpenFolder, ledger, moveOn, refresh, releaseTurn, rootPath, showWaiting]);

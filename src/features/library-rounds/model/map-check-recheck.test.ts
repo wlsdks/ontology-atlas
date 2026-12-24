@@ -11,7 +11,7 @@ const readingOf = (findings: KeptMapCheckFinding[]): MapCheckReading => ({
   status: 'ok',
   check: {
     v: 1, id: 'm1', endedAt: '2026-12-17T03:00:02.000Z', branch: 'main', otherBranch: null, concepts: 87, compared: 84, notDated: 3, leftOut: [], partlyListed: true,
-    hasCode: true, totalFindings: findings.length, tooMany: false, newKnown: true, findings,
+    hasCode: true, totalFindings: findings.length, tooMany: false, isFirst: false, newKnown: true, findings,
   },
 });
 

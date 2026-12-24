@@ -107,7 +107,7 @@ no box round it. The rows fall into groups:
 The last two come only from the map check, so they stand under the time it finished and what it
 could not compare, read or keep, and they stay as it left them until the next one. A finding known to
 be new since the check before carries **New since the last check**, on the code-changed rows too, and
-leads its group. A concept removed since the check has no row. Before any check finished, the section
+leads its group; a first check has none before it, so it marks nothing. A concept removed since the check has no row. Before any check finished, the section
 says those two lists are missing and offers **Schedule the nightly check**, or opens the schedule that
 exists; a result it cannot read says so and never that nothing is due. Outside Git, where a check
 compares nothing, it offers none. Each group draws 40 rows and adds 40 at a press, which moves focus to
