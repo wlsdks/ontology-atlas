@@ -98,14 +98,17 @@ describe('the quarantine commands', () => {
     expect(runQuarantine(['check-expiry', '--today=2099-01-01'], { registry: { entries: [] }, log: quiet().log, env: {} })).toBe(0);
   });
 
-  it(`prove stops at the first failing repeat and counts the passes before it, out of ${PROVE_REQUIRED}`, () => {
+  it(`prove runs five copies at once, stops at the first group that fails and counts those before it, out of ${PROVE_REQUIRED}`, () => {
     let runs = 0;
-    const spawn = () => ({ status: ++runs === 7 ? 1 : 0, stdout: '', stderr: 'planted failure' });
+    const spawn = (_program: string, args: string[]) => {
+      expect(args.slice(1)).toEqual(['--passes=5', 'src/shared/ui/routing/route-focus-manager.test.tsx']);
+      return { status: ++runs === 3 ? 1 : 0, stdout: '', stderr: 'planted failure' };
+    };
     const out = quiet();
     const file = 'src/shared/ui/routing/route-focus-manager.test.tsx';
     expect(runQuarantine(['prove', file], { spawn, log: out.log, env: {} })).toBe(1);
-    expect(out.lines.at(-1)).toBe(`[quarantine] prove ${file}: 6 of 65 passed; stopped at the first failure`);
-    expect(runs).toBe(7);
+    expect(out.lines.at(-1)).toBe(`[quarantine] prove ${file}: 10 of 65 passed; stopped at the first failure`);
+    expect(runs).toBe(3);
     runs = -1_000;
     const green = quiet();
     expect(runQuarantine(['prove', file], { spawn, log: green.log, env: {} })).toBe(0);
