@@ -796,6 +796,50 @@ describe('a job in use', () => {
 
   const FILES = () => ({ Quotes: ['Write quotes'], Mail: ['Answer mail'] });
 
+  it.each([
+    ['is overtaken by a later one', false],
+    ['fails', true],
+  ])('opens the last one used when the first list %s', async (_, fails) => {
+    const { folder, calls, work } = stage(FILES());
+    preference.used = ['Mail'];
+    const { jobs } = calls;
+    let release = () => {};
+    calls.jobs = async (root) => {
+      calls.jobs = jobs;
+      await new Promise<void>((resolve) => { release = resolve; });
+      return fails ? { kind: 'failed', failure: { code: 'starting' } as never } : jobs(root);
+    };
+    const arriving = folder.arrive();
+    if (!fails) await folder.reread();
+    release();
+    await arriving;
+    if (fails) await folder.reread();
+    expect(work().name).toBe('Mail');
+    expect(folder.get().works?.map(({ name }) => name)).toEqual(['Mail', 'Quotes']);
+  });
+
+  it.each(['keep', 'writeAgain'] as const)('stays one job when a list is read while its file is new: %s', async (how) => {
+    const { folder, calls, work, files } = await tried();
+    if (how === 'writeAgain') {
+      await folder.keep(work().id, { kind: 'sentence' }, OWNER);
+      delete files.Quotes;
+      // It stood under another file name than the one it is written to again.
+      folder.update(work().id, (now) => ({ ...now, jobPath: 'Old quotes', file: 'gone' }));
+    }
+    const { id } = work();
+    const { job, keep } = calls;
+    let lists = 0;
+    // Once before the page knows the path and once after, as a slow disk has it.
+    const listed = async <Value>(of: Promise<Value>) => { const value = await of; if (lists < 2) { lists += 1; await folder.reread(); } return value; };
+    calls.keep = (...said) => listed(keep(...said));
+    calls.job = (...at) => listed(job(...at));
+    if (how === 'keep') await folder.keep(id, { kind: 'sentence' }, OWNER);
+    else await folder.writeAgain(id);
+    await folder.reread();
+    expect(folder.get()).toMatchObject({ open: id, works: [{ id, jobPath: 'Quotes', file: 'there' }] });
+    expect(folder.get().works).toHaveLength(1);
+  });
+
   it('opens the last one used, with the others behind it', async () => {
     preference.used = ['Mail'];
     const { folder, work } = stage(FILES());

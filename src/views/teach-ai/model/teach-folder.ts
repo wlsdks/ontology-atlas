@@ -178,14 +178,8 @@ export class TeachFolder {
 
   /** The page opened: the jobs in the order they were last used, which then stays while it is open. */
   async arrive(): Promise<void> {
-    const isFirst = this.state.works === null;
-    if (!isFirst) this.set({ works: this.byUse(this.state.works ?? []) });
+    if (this.state.works !== null) this.set({ works: this.byUse(this.state.works) });
     await this.reread();
-    if (!isFirst || this.state.works === null) return;
-    const works = this.byUse(this.state.works);
-    this.set({ works });
-    // A person who began to type meanwhile stays where they are.
-    if (works[0] && !this.state.first.text && this.state.open === null) await this.open(works[0].id);
   }
 
   private byUse(works: readonly JobWork[]): JobWork[] {
@@ -199,7 +193,7 @@ export class TeachFolder {
     return [...works].sort((a, b) => place(a) - place(b));
   }
 
-  /** Reads the jobs again, as after a change of the folder, and the open one's rules. `isOwn` after a change this page made and carried out. */
+  /** Reads the jobs, again after a change of the folder, and the open one's rules; the first list opens the job used last. `isOwn` after a change this page made and carried out. */
   async reread(isOwn = false): Promise<void> {
     this.listing += 1;
     const listing = this.listing;
@@ -209,7 +203,14 @@ export class TeachFolder {
       this.set({ unread: this.state.works === null });
       return;
     }
+    const isFirstList = this.state.works === null;
     this.takeList(reply.value);
+    if (isFirstList) {
+      const works = this.byUse(this.state.works ?? []);
+      this.set({ works });
+      // A person who began to type meanwhile stays where they are.
+      if (works[0] && !this.state.first.text && this.state.open === null) return this.open(works[0].id);
+    }
     const open = this.state.open === null ? null : this.work(this.state.open);
     if (open?.jobPath) await this.readRules(open.id, isOwn);
   }
@@ -245,6 +246,16 @@ export class TeachFolder {
       notRead: list.notRead.map(({ jobPath }) => jobPath),
       open: open === null || works.some((work) => work.id === open) ? open : works[0]?.id ?? null,
     });
+  }
+
+  /** The job `id` has its file from now on. A list read since the file was written made another job of it, which goes. */
+  private holdFile(id: string, jobPath: string): void {
+    const path = composedPath(jobPath);
+    const works = (this.state.works ?? [])
+      .filter((work) => work.id === id || work.jobPath === null || composedPath(work.jobPath) !== path)
+      .map((work): JobWork => (work.id === id ? { ...work, jobPath, file: 'there' } : work));
+    const { open } = this.state;
+    this.set({ works, open: works.some((work) => work.id === open) ? open : id });
   }
 
   private async readRules(id: string, isOwn = false): Promise<void> {
@@ -585,6 +596,7 @@ export class TeachFolder {
       ...by,
     });
     if (!kept) return null;
+    this.holdFile(id, kept.jobPath);
     const isFirstName = readTaughtJobPreference(this.rootPath).signs === null;
     if (isFirstName) {
       keepSignature(this.rootPath, by.typedBy);
@@ -606,8 +618,6 @@ export class TeachFolder {
     this.update(id, (now) => {
       const next: JobWork = {
         ...now,
-        jobPath: kept.jobPath,
-        file: 'there',
         name: kept.name,
         sentence: work.jobPath === null && said.kind === 'correct' ? said.words : now.sentence,
         rules: rules.kind === 'ok' ? rules.value : now.rules,
@@ -672,9 +682,10 @@ export class TeachFolder {
       for (const receipt of receipts.reverse()) await this.calls.undo(this.rootPath, receipt);
       throw error;
     }
+    this.holdFile(id, kept.jobPath);
     noteJobUsed(this.rootPath, kept.jobPath);
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
-    this.update(id, (now) => underNumbers({ ...now, jobPath: kept.jobPath, name: kept.name, file: 'there', rules: rules.kind === 'ok' ? rules.value : now.rules }, numbers));
+    this.update(id, (now) => underNumbers({ ...now, name: kept.name, rules: rules.kind === 'ok' ? rules.value : now.rules }, numbers));
     return numbers;
   }
 

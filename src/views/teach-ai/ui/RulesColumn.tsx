@@ -22,8 +22,8 @@ import { useSignedLine } from './use-rule-words';
 const LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong' });
 const PART = 'border-b border-[color:var(--color-divider)] py-3.25 last:border-b-0';
 
-/** The rules that stand; until something is kept, the sentence is the one rule, signed by nobody. */
-export const standingRules = (work: JobWork): readonly JobEntry[] => work.jobPath === null
+/** The rules that stand; until the job's file is read, the sentence is the one rule, signed by nobody. */
+export const standingRules = (work: JobWork): readonly JobEntry[] => work.rules === null && work.sentence
   ? [{ number: 1, about: work.name, question: null, words: work.sentence, decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null }]
   : work.rules?.rules ?? [];
 
