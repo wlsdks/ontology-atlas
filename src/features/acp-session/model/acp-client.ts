@@ -25,8 +25,6 @@ export interface AcpTransport {
 
 /** Only the handshake and queries time out; a conversation turn (`prompt`) can take longer. */
 const CALL_TIMEOUT_MS = 45_000;
-/** Asked last, before the process is ended: its end must not wait long for a courtesy. */
-const DELETE_TIMEOUT_MS = 5_000;
 
 export interface AcpClientHandlers {
   onUpdate?: (update: Record<string, unknown>, context: { sessionId: string | null }) => void;
@@ -97,8 +95,6 @@ export interface AcpClient {
   /** Some adapters do not offer this (claude's `session/set_model` is "no such method"), so failure is swallowed and false returned. */
   setModel(sessionId: string, modelId: string): Promise<boolean>;
   setMode(sessionId: string, modeId: string): Promise<boolean>;
-  /** False when the agent offers no removal, refuses it or does not answer in time. */
-  deleteSession(sessionId: string): Promise<boolean>;
   ingest(line: string): void;
   /** Restarts the deadline on every in-flight call: a first launch downloads via `npx` and nothing answers `initialize` meanwhile. */
   extendPendingDeadlines(): void;
@@ -402,14 +398,6 @@ export function createAcpClient(
     setMode: async (sessionId, modeId) => {
       try {
         await call('session/set_mode', { sessionId, modeId });
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    deleteSession: async (sessionId) => {
-      try {
-        await call('session/delete', { sessionId }, DELETE_TIMEOUT_MS);
         return true;
       } catch {
         return false;

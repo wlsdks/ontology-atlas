@@ -115,7 +115,7 @@ export class TeachFolder {
     this.calls = calls;
   }
 
-  /** The program a run is handed to, as the chat chose it; the page keeps it up to date. */
+  /** The program a run is handed to; the page keeps it up to date. */
   handTo(runtimeId: string | null): void {
     this.runtimeId = runtimeId;
   }

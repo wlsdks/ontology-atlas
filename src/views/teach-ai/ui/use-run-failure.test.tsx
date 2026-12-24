@@ -15,9 +15,8 @@ describe('what a run without an answer says', () => {
   it.each([
     ['claude-acp', 'usage limit reached, resets 3pm', said.limit.title, null],
     ['claude-acp', 'authentication_failed', said.auth.titleClaude, { kind: 'signIn', runtimeId: 'claude-acp' }],
-    ['codex-acp', 'Authentication required', said.auth.title, { kind: 'setUp', runtimeId: 'codex-acp' }],
     ['claude-acp', 'fetch failed: ENOTFOUND', said.network.title, null],
-    ['codex-acp', 'spawn npx ENOENT', said.launch.title, { kind: 'setUp', runtimeId: 'codex-acp' }],
+    ['claude-acp', 'spawn npx ENOENT', said.launch.title, { kind: 'setUp', runtimeId: 'claude-acp' }],
     ['claude-acp', 'something else', 'no answer', null],
   ])('%s: %s', (runtimeId, error, sentence, repair) => {
     expect(read(runtimeId, error, ['a line'])).toEqual({ sentence, repair, raw: `${error}\na line` });

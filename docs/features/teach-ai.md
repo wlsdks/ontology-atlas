@@ -10,8 +10,8 @@ decisions: [f09b54bb]
 # Teach the AI
 
 Teach the AI is the first page of an [organization folder](organization.md): a
-person without engineering skill tells their agent a job in a sentence, answers
-what it does not know, and has the job done on the same page. The plan, what was
+person without engineering skill tells Claude a job in a sentence, answers what
+it does not know, and has the job done on the same page. The plan, what was
 measured and what comes later live in
 [the spec](../specs/2026-12-24-teach-the-ai-a-job.md).
 
@@ -100,14 +100,15 @@ exist, shows that case with no result and says so.
 - It never sends, pays, orders or changes another program. A result is text to
   copy. Files, spreadsheets, pictures and scans are not read yet: a job that needs
   one is said not to work here, and the page asks for one that works from text.
-- The job's own file and the cases go to the person's agent program, in a session
-  with no tools. In a pasted case, phone numbers, e-mail addresses, resident
-  registration, card and account numbers are masked before sending. They are found
-  by their shape and some can be missed, so the page says that. In the words
-  a person types to teach, only registration and card numbers are, because a
-  shop's own number is often the rule. A name cannot be found by a script, so the
-  page asks the person to remove it. With Codex the
-  conversation text stays on the computer, and the page says so.
+- The job's own file and the cases go to Claude, in a session with no tools that
+  saves no conversation. No other program does a job here, since none can be held
+  to that; without Claude the page says so and keeps the text.
+- In a pasted case, phone numbers, e-mail addresses, resident registration, card
+  and account numbers are masked before sending. They are found by their shape and
+  some can be missed, so the page says that. In the words a person types to teach,
+  only registration and card numbers are, because a shop's own number is often the
+  rule. A name cannot be found by a script, so the page asks the person to remove
+  it.
 
 ## What is kept
 

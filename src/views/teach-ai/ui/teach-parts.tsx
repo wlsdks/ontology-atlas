@@ -3,6 +3,7 @@ import { Plug, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
+import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { cn } from '@/shared/lib/cn';
 import { Button, buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -76,22 +77,21 @@ export function StopButton({ onStop, size = 'sm' }: { onStop: () => void; size?:
   );
 }
 
-/** Stands where the press that would send stands, while no program can take it. */
+/** Stands where the press that would send stands, while no program can take it: the page works with Claude alone. */
 export function ConnectAgent({ size = 'sm', variant }: { size?: 'xs' | 'sm'; variant?: 'outline' }) {
   const t = useTranslations('teachAi');
   return (
-    <Link {...AGENTS_CHAT_ADDRESS} data-testid="teach-connect-agent" className={cn(buttonVariants({ size, variant }), 'flex-none')}>
+    <Link {...AGENTS_CHAT_ADDRESS} onClick={() => selectOnAgentsPage('claude-acp')} data-testid="teach-connect-agent" className={cn(buttonVariants({ size, variant }), 'flex-none')}>
       <Plug size={ICON_SIZE.sm} aria-hidden />
       {t('first.connect')}
     </Link>
   );
 }
 
-/** Who receives the text, what is masked in it, and what stays with them. A case loses more than the words a person teaches with. */
+/** Who receives the text and what is masked in it, or that no program here can. A case loses more than the words a person teaches with. */
 export function useSentLine(agent: TeachAgent, text: 'teaching' | 'case'): string | null {
   const t = useTranslations('teachAi');
   if (agent.state === 'checking') return null;
   if (agent.state === 'missing') return t('first.noAgent');
-  const line = agent.keepsConversation ? 'sentAndKept' : 'sent';
-  return t(text === 'teaching' ? `first.${line}` : line, { agent: agent.name });
+  return t(text === 'teaching' ? 'first.sent' : 'sent', { agent: agent.name });
 }

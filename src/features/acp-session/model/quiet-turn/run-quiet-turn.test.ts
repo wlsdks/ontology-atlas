@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AGENT_EXITED } from '../trouble/acp-trouble';
-import { quietTurnSaving } from './quiet-session';
 import { runQuietTurn, type QuietTurnEnd } from './run-quiet-turn';
 
 const waitFor = (check: () => void) => vi.waitFor(check, { interval: 1 });
@@ -20,17 +19,19 @@ interface Program {
 
 const native = vi.hoisted(() => ({
   programs: [] as unknown[],
+  prepared: 0,
   starts: 0,
   /** Holds each program's start until called. */
   holdStart: null as Promise<void> | null,
-  /** The errors the program answers a method with. */
-  refuse: {} as Record<string, string>,
 }));
 const programs = native.programs as Program[];
 const programOf = (id: string) => programs[Number(id)];
 
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  prepareAcpAdapter: async () => 'ready',
+  prepareAcpAdapter: async () => {
+    native.prepared += 1;
+    return 'ready';
+  },
   startAcpSession: async () => {
     native.starts += 1;
     await native.holdStart;
@@ -42,10 +43,7 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     const message = JSON.parse(line) as Message;
     program.sent.push(message);
     if (message.id === undefined || !message.method || message.method === 'session/prompt') return;
-    const error = native.refuse[message.method];
-    program.onMessage?.(JSON.stringify(error
-      ? { jsonrpc: '2.0', id: message.id, error: { code: -32000, message: error } }
-      : { jsonrpc: '2.0', id: message.id, result: message.method === 'session/new' ? { sessionId: 's' } : {} }));
+    program.onMessage?.(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: message.method === 'session/new' ? { sessionId: 's' } : {} }));
   },
   listenToAcpSession: async (id: string, handlers: Partial<Program>) => {
     Object.assign(programOf(id), handlers);
@@ -91,9 +89,9 @@ function turn(runtimeId = 'claude-acp') {
 
 beforeEach(() => {
   programs.length = 0;
+  native.prepared = 0;
   native.starts = 0;
   native.holdStart = null;
-  native.refuse = {};
 });
 
 describe('runQuietTurn', () => {
@@ -109,7 +107,6 @@ describe('runQuietTurn', () => {
       } } },
     });
     expect(program.sent[2].params?.prompt).toEqual([{ type: 'text', text: 'Answer these' }]);
-    expect(quietTurnSaving('claude-acp')).toBe('nothing-saved');
   });
 
   it('hands over whole lines, the last one when the answer ends, then ends the program', async () => {
@@ -201,23 +198,23 @@ describe('runQuietTurn', () => {
     expect(gone.ends).toEqual([{ outcome: 'failed', error: AGENT_EXITED }]);
   });
 
-  it('promises nothing for another program, gates it, and asks it to drop the conversation', async () => {
-    const { over, answering } = turn('codex-acp');
-    const program = await answering();
-    expect(quietTurnSaving('codex-acp')).toBe('not-known');
-    answerPrompt(program, { result: { stopReason: 'end_turn' } });
-    await over;
-    expect(program.ended).toBe(true);
-    expect(methods(program)).toEqual(['initialize', 'session/new', 'session/set_mode', 'session/prompt', 'session/delete']);
-    expect(program.sent[1].params).toEqual({ cwd: '/shop', mcpServers: [] });
-  });
-
-  it('asks nothing of a program that would not take its gate', async () => {
-    native.refuse = { 'session/set_mode': 'no such mode' };
+  it('starts nothing for a program it cannot keep from its tools', async () => {
     const { ends, over } = turn('codex-acp');
     await over;
-    expect(ends[0].outcome).toBe('failed');
-    expect(programs[0].ended).toBe(true);
-    expect(methods(programs[0])).not.toContain('session/prompt');
+    expect(ends).toEqual([{ outcome: 'failed', error: 'quiet-turn-unsupported' }]);
+    expect(native).toMatchObject({ prepared: 0, starts: 0 });
+  });
+
+  it('ends with its program when the agent uses a tool', async () => {
+    const { lines, ends, over, answering } = turn();
+    const program = await answering();
+    program.onMessage?.(JSON.stringify({
+      jsonrpc: '2.0', method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'tool_call', toolCallId: 't', title: 'Read', kind: 'read' } },
+    }));
+    say(program, 'read from a file\n');
+    await over;
+    expect(ends).toEqual([{ outcome: 'failed', error: 'quiet-turn-used-a-tool' }]);
+    expect(lines).toEqual([]);
+    expect(program.ended).toBe(true);
   });
 });

@@ -12,10 +12,9 @@ import { createAcpClient, type AcpClient } from '../acp-client';
 import { textValue } from '../adapter-json';
 import { readAdapterNotice } from '../connection/adapter-notice';
 import { keptModelToApply } from '../connection/open-session';
-import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { rememberedModel } from '../session-choices/remembered-choices';
 import { AGENT_EXITED, isDiagnosticStderr } from '../trouble/acp-trouble';
-import { quietSessionMeta, quietTurnSaving } from './quiet-session';
+import { canTakeQuietTurn, quietSessionMeta } from './quiet-session';
 import { wholeLines } from './whole-lines';
 
 export interface QuietTurnRequest {
@@ -46,7 +45,8 @@ const BYTES_PER_MB = 1024 * 1024;
 
 /**
  * One prompt to a program started for it alone, in a new session, never the chat's: each `acp_start`
- * is its own process. Every permission request is refused. Aborting `signal` stops it at any step.
+ * is its own process, and only one that `canTakeQuietTurn` is started. A turn that uses a tool all the
+ * same ends there, and every permission request is refused. Aborting `signal` stops it at any step.
  * Resolves once the program is ended, however the turn went; it never rejects.
  */
 export async function runQuietTurn(
@@ -71,6 +71,7 @@ export async function runQuietTurn(
   let client: AcpClient | null = null;
   let sessionId: string | null = null;
   try {
+    if (!canTakeQuietTurn(runtimeId)) throw new Error('quiet-turn-unsupported');
     await orCut(prepareAcpAdapter(runtimeId, (bytes) => {
       if (!signal.aborted) reports.onDownload(bytes === null ? null : Math.floor(bytes / BYTES_PER_MB));
     }));
@@ -94,6 +95,11 @@ export async function runQuietTurn(
     }, {
       onUpdate: (update, context) => {
         if (signal.aborted || sessionId === null || context.sessionId !== sessionId) return;
+        if (update.sessionUpdate === 'tool_call') {
+          // Nothing it says from here on is taken.
+          sessionId = null;
+          cutShort(new Error('quiet-turn-used-a-tool'));
+        }
         if (update.sessionUpdate !== 'agent_message_chunk') return;
         const text = (update.content as { text?: unknown } | undefined)?.text;
         if (typeof text === 'string') lines.add(text, textValue(update.messageId));
@@ -129,8 +135,6 @@ export async function runQuietTurn(
       preferredConversationModel(rememberedModel(folder, runtimeId), runtimeId, readAgentDefaults().conversation),
     );
     if (model !== null) await orCut(opened.setModel(sessionId, model));
-    const mode = GATED_SESSION_MODE[runtimeId];
-    if (mode && !await orCut(opened.setMode(sessionId, mode))) throw new Error(`gate-mode-failed:${mode}`);
 
     const answer = opened.prompt(sessionId, [{ type: 'text', text: prompt }]);
     reports.onAnswering();
@@ -145,8 +149,6 @@ export async function runQuietTurn(
       : { outcome: 'failed', error: error instanceof Error ? error.message : String(error) });
   } finally {
     signal.removeEventListener('abort', onAbort);
-    // A program that may have saved the conversation is asked to drop it, or the chat would list it.
-    if (client && sessionId !== null && quietTurnSaving(runtimeId) === 'not-known') await client.deleteSession(sessionId);
     client?.dispose();
     detach?.();
     if (acpSessionId !== null) {
