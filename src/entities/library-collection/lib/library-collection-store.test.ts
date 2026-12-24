@@ -32,12 +32,12 @@ describe('reading a vault that has no saved collections', () => {
     expect(await loadLibraryCollections(openAppDisk({ [FILE]: raw }).folder)).toEqual({ parsed: { status }, expectedContent: null });
   });
 
-  it('surfaces a real read failure instead of pretending the vault is empty', async () => {
+  it.each(['vault-record-unreadable', 'deadline-passed', 'vault-root-not-granted'])('says why the file was not read instead of pretending the vault is empty: %s', async (code) => {
     const disk = openAppDisk();
     disk.before(() => {
-      throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
+      throw { code, class: 'outside', retry: { kind: 'ask' } };
     });
-    await expect(loadLibraryCollections(disk.folder)).rejects.toMatchObject({ code: 'vault-record-unreadable' });
+    await expect(loadLibraryCollections(disk.folder)).rejects.toMatchObject({ code });
   });
 });
 

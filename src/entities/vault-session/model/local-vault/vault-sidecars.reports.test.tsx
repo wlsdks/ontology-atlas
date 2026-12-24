@@ -28,7 +28,7 @@ describe('an activity log that was not read', () => {
     refused('deadline-passed', 'not-now'),
   ])('is unreadable and never "nothing on record": $code', async (failure) => {
     app.invoke.mockRejectedValue(failure);
-    expect(await read()).toEqual({ kind: 'unreadable' });
+    expect(await read()).toMatchObject({ kind: 'unreadable' });
     // Its code is in the app log already, written by Rust.
     expect(app.invoke).toHaveBeenCalledTimes(1);
   });

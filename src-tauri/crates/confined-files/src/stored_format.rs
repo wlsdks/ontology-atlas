@@ -59,14 +59,20 @@ pub fn written_by_newer_atlas(text: &str, field: &str, own: u32) -> bool {
 /// [`written_by_newer_atlas`] of what `reader` gives, holding none of it but `field`, so a file of
 /// any size can be asked. Fails only when the reading does.
 pub fn reads_as_newer(reader: impl Read, field: &str, own: u32) -> io::Result<bool> {
+    let found = field_of(reader, field)?;
+    Ok(number_standing(found.as_ref(), own) == FormatStanding::Newer)
+}
+
+/// `field` of the JSON object `reader` gives, holding none of the rest; `None` when it gives none.
+fn field_of(reader: impl Read, field: &str) -> io::Result<Option<Value>> {
     let mut json = serde_json::Deserializer::from_reader(reader);
-    match FieldOf(field).deserialize(&mut json).and_then(|found| {
-        json.end()?;
-        Ok(found)
-    }) {
-        Ok(found) => Ok(number_standing(Some(&found), own) == FormatStanding::Newer),
+    match FieldOf(field)
+        .deserialize(&mut json)
+        .and_then(|found| json.end().map(|()| found))
+    {
+        Ok(found) => Ok(Some(found)),
         Err(error) if error.is_io() => Err(error.into()),
-        Err(_) => Ok(false),
+        Err(_) => Ok(None),
     }
 }
 
@@ -95,15 +101,14 @@ fn split_tag(tag: &str) -> Option<(&str, u32)> {
 
 /// Whether `text` is a JSON object whose `field` is a tag above `own`.
 pub fn json_tag_is_newer(text: &str, field: &str, own: &str) -> bool {
-    let mut json = serde_json::Deserializer::from_str(text);
-    let found = FieldOf(field)
-        .deserialize(&mut json)
-        .and_then(|found| json.end().map(|()| found));
-    found.is_ok_and(|found| {
-        found
-            .as_str()
-            .is_some_and(|tag| tag_standing(tag, own) == FormatStanding::Newer)
-    })
+    reads_as_newer_tag(text.as_bytes(), field, own).unwrap_or(false)
+}
+
+/// [`json_tag_is_newer`] of what `reader` gives, as [`reads_as_newer`] asks a number.
+pub fn reads_as_newer_tag(reader: impl Read, field: &str, own: &str) -> io::Result<bool> {
+    let found = field_of(reader, field)?;
+    let tag = found.as_ref().and_then(Value::as_str);
+    Ok(tag.is_some_and(|tag| tag_standing(tag, own) == FormatStanding::Newer))
 }
 
 /// Whether the frontmatter of `markdown` names a tag above `own` in `field`, whatever else a newer

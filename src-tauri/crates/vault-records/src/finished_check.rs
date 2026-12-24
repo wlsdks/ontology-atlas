@@ -13,10 +13,10 @@ use crate::VaultRecord;
 use crate::fields::{Fields, Word};
 use crate::ledger::RunId;
 use crate::log::Pass;
-use crate::record::OneObject;
+use crate::record::{OneObject, OwnFormat};
 
 /// Twice what Atlas writes; a longer file is not one of its own.
-const FILE_MAX_BYTES: usize = 4_000_000;
+const FILE_MAX_BYTES: u64 = 4_000_000;
 const FINDINGS_MAX: usize = 5_000;
 /// As many as the check names.
 const LEFT_OUT_MAX: usize = 5_000;
@@ -112,9 +112,11 @@ impl VaultRecord for FinishedCheckRead {
     const ABSENT: Self = Self::Absent;
 
     fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
-        let read = OneObject::read(from, FILE_MAX_BYTES, FORMAT, parse)?;
+        let read = OneObject::read(from, FILE_MAX_BYTES, OwnFormat::Number(FORMAT), |text| {
+            Fields::read(text).and_then(parse)
+        })?;
         Ok(Pass::ToTheEnd(match read {
-            OneObject::Blank => Self::Absent,
+            OneObject::Blank(_) => Self::Absent,
             OneObject::Read(check) => Self::Finished { check },
             OneObject::Newer => Self::Newer,
             OneObject::Damaged => Self::Damaged,

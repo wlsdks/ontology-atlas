@@ -6,11 +6,13 @@ use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, OtherFields, wire};
 use saved_constellations::{
-    COLLECTIONS_MAX_BYTES, Collections, FILE_NAME, FileSays, Folder, Item, Target, judge,
+    COLLECTIONS_MAX_BYTES, COLLECTIONS_SCHEMA, Collections, FILE_NAME, FileSays, Folder, Item,
+    Target, judge,
 };
 
 use crate::VaultRecord;
 use crate::log::Pass;
+use crate::record::{OneObject, OwnFormat};
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,29 +98,27 @@ impl VaultRecord for CollectionsFile {
     const FILE: &'static str = FILE_NAME;
     const ABSENT: Self = Self::Absent;
 
-    /// Holds at most [`COLLECTIONS_MAX_BYTES`].
     fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
-        let mut bytes = Vec::new();
-        from.take(COLLECTIONS_MAX_BYTES + 1)
-            .read_to_end(&mut bytes)?;
-        let told = String::from_utf8(bytes)
-            .ok()
-            .filter(|text| text.len() as u64 <= COLLECTIONS_MAX_BYTES)
-            .map_or(Self::Damaged, Self::of);
-        Ok(Pass::ToTheEnd(told))
+        let own = OwnFormat::Schema(COLLECTIONS_SCHEMA);
+        let read = OneObject::read(from, COLLECTIONS_MAX_BYTES, own, Self::of)?;
+        Ok(Pass::ToTheEnd(match read {
+            OneObject::Blank(text) => {
+                String::from_utf8(text).map_or(Self::Damaged, |text| Self::Blank { text })
+            }
+            OneObject::Read(told) => told,
+            OneObject::Newer => Self::Newer,
+            OneObject::Damaged => Self::Damaged,
+        }))
     }
 }
 
 impl CollectionsFile {
-    fn of(text: String) -> Self {
-        if text.trim().is_empty() {
-            return Self::Blank { text };
-        }
-        match judge(&text) {
-            FileSays::Ready(saved) => Self::ready(text, saved).unwrap_or(Self::Damaged),
-            FileSays::Damaged(_) => Self::Damaged,
-            FileSays::Newer => Self::Newer,
-            FileSays::Unsupported => Self::Unsupported,
+    fn of(text: &[u8]) -> Option<Self> {
+        let text = std::str::from_utf8(text).ok()?;
+        match judge(text) {
+            FileSays::Ready(saved) => Self::ready(text.to_owned(), saved),
+            FileSays::Unsupported => Some(Self::Unsupported),
+            FileSays::Damaged(_) | FileSays::Newer => None,
         }
     }
 
@@ -239,8 +239,10 @@ mod tests {
         let newer =
             include_str!("../../../tests/fixtures/format-plus-one/library-collections.json");
         let large = "x".repeat(1024 * 1024 + 1);
+        let large_newer = newer.replacen('{', &format!(r#"{{"note":"{large}","#), 1);
         for (text, kind) in [
             (newer, "newer"),
+            (large_newer.as_str(), "newer"),
             (r#"{"schema":"another/v2"}"#, "unsupported"),
             ("{oops", "damaged"),
             (large.as_str(), "damaged"),

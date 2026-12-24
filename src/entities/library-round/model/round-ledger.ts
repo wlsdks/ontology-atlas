@@ -115,7 +115,7 @@ export function createRoundLedger(file: SidecarFile, ask: () => Promise<RoundsLe
 export function createVaultRoundLedger(handle: FileSystemDirectoryHandle): RoundLedger {
   return createRoundLedger(openSharedSidecarFile(handle, ROUNDS_LEDGER_FILE), async () => {
     const told = await toldRecord('vault_rounds_ledger', handle);
-    if (told.kind === 'gone' || told.kind === 'unreadable') throw codedFailure('vault-record-unreadable');
+    if (told.kind === 'gone' || told.kind === 'unreadable') throw codedFailure(told.code);
     return told;
   });
 }

@@ -34,7 +34,7 @@ export async function loadLibraryCollections(handle: FileSystemDirectoryHandle):
     case 'ready':
       return { parsed: { status: 'ready', value: libraryCollectionsOf(told) }, expectedContent: told.text };
     case 'unreadable':
-      throw codedFailure('vault-record-unreadable');
+      throw codedFailure(told.code);
     default:
       return { parsed: { status: told.kind }, expectedContent: null };
   }

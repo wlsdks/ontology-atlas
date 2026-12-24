@@ -7,8 +7,8 @@ mod constellation_context;
 mod constellation_list;
 
 pub use collections_file::{
-    COLLECTIONS_MAX_BYTES, COLLECTIONS_PATH, CollectionsSource, FILE_NAME, FileSays,
-    SavedCollections, Status, judge, read_saved_collections,
+    COLLECTIONS_MAX_BYTES, COLLECTIONS_PATH, COLLECTIONS_SCHEMA, CollectionsSource, FILE_NAME,
+    FileSays, SavedCollections, Status, judge, read_saved_collections,
 };
 pub use collections_validation::{Collections, ConstellationFacts, Folder, Item, Target};
 pub use constellation_context::{

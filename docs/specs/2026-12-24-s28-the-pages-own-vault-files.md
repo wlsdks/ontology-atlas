@@ -515,7 +515,8 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - What was the same for every read is said once. In Rust a file is a type with the trait `VaultRecord`: its
     path, its largest size, and what its bytes say. `RecordOf` reads it inside the vault, keeps the deadline
     and holds the one failure code, `vault-record-unreadable`, where each of S28f's three fetches had an enum
-    with its sentences. On the page `toldRecord` gives the answer, `absent`, `gone` or `unreadable`, and
+    with its sentences. On the page `toldRecord` gives the answer, `absent`, or `gone` or
+    `unreadable` with the failure's own code, so a screen says that the time was up and not that the file is large; and
     `fileWord` turns a word of the wire into the file's own, so the two tables of S28f went.
   - One more such read, counted on the finished check, outside its parser and what the page makes of it:
     its operation file is 11 lines and was 76; 8 files name it in 13 lines by hand, and it was 17 files in 26;
@@ -528,7 +529,7 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - `vault_collections` reads `library-collections.json` with the judge the MCP server has, so the two
     cannot differ and the test that compared them is gone. Fields this build does not know cross to the page
     and back, and stay through a save. A file past 1 MiB is damaged, where it was a failed read; the screens
-    say the same.
+    say the same. A newer Atlas's file is told as newer past that size too.
   - `vault_analyses` reads `analyses/` with the MCP server's reader, which moved whole into the crate
     `analysis-archive-format`. It tells the newest 30 files, as the page did. A file a newer Atlas wrote was
     counted among the unreadable ones and has a sentence of its own now. A record whose text holds half of

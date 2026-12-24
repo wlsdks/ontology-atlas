@@ -11,10 +11,10 @@ use confined_files::{FormatStanding, number_standing};
 use crate::VaultRecord;
 use crate::fields::{Fields, Word};
 use crate::log::Pass;
-use crate::record::OneObject;
+use crate::record::{OneObject, OwnFormat};
 
 /// A heartbeat is a few hundred bytes; a larger file is not one.
-const FILE_MAX_BYTES: usize = 1024 * 1024;
+const FILE_MAX_BYTES: u64 = 1024 * 1024;
 const FORMAT: u32 = 1;
 /// A heartbeat nobody renewed for longer says nothing of now. `agent-work-session.ts` ends a silent
 /// session after the same time.
@@ -77,11 +77,13 @@ impl VaultRecord for HeartbeatRead {
     const ABSENT: Self = Self::Absent;
 
     fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
-        let read = OneObject::read(from, FILE_MAX_BYTES, FORMAT, parse)?;
+        let read = OneObject::read(from, FILE_MAX_BYTES, OwnFormat::Number(FORMAT), |text| {
+            Fields::read(text).and_then(parse)
+        })?;
         Ok(Pass::ToTheEnd(match read {
             OneObject::Read(heartbeat) => Self::Written { heartbeat },
             OneObject::Newer => Self::Newer,
-            OneObject::Blank | OneObject::Damaged => Self::Damaged,
+            OneObject::Blank(_) | OneObject::Damaged => Self::Damaged,
         }))
     }
 }

@@ -15,7 +15,7 @@ use crate::collections_validation::{Collections, validate};
 /// As much of the file as is read.
 pub const COLLECTIONS_MAX_BYTES: u64 = 1024 * 1024;
 pub const COLLECTIONS_PATH: &str = ".ontology-atlas/library-collections.json";
-const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
+pub const COLLECTIONS_SCHEMA: &str = "ontology-atlas/library-collections/v1";
 pub const FILE_NAME: &str = "library-collections.json";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

@@ -52,5 +52,5 @@ it('tells a folder that was not read apart from one without answers', async () =
   disk.before(() => {
     throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
   });
-  expect(await readAnalyses(disk.folder)).toEqual({ kind: 'unreadable' });
+  expect(await readAnalyses(disk.folder)).toMatchObject({ kind: 'unreadable' });
 });

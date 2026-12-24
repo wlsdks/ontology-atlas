@@ -1,5 +1,5 @@
 import type { VaultOperations } from '@/shared/contract/vault';
-import { call } from '@/shared/lib/atlas-client/call';
+import { call, type SharedCode } from '@/shared/lib/atlas-client/call';
 
 import { getTauriVaultRootPath } from './native-vault/tauri-vault-runtime';
 
@@ -8,8 +8,12 @@ export type RecordFetch = {
   [Name in keyof VaultOperations]: 'vault-record-unreadable' extends VaultOperations[Name]['code'] ? Name : never;
 }[keyof VaultOperations];
 
-/** Not known what the file holds, which is no vault without the file. `gone`: the whole folder is not there. */
-type Untold = { kind: 'gone' } | { kind: 'unreadable' };
+/**
+ * Not known what the file holds, which is no vault without the file. `gone`: the whole folder is not there.
+ * `code` is the failure's own, whose sentence says why.
+ */
+type Untold = { kind: 'gone'; code: UntoldCode } | { kind: 'unreadable'; code: UntoldCode };
+type UntoldCode = VaultOperations[RecordFetch]['code'] | SharedCode;
 
 /** One file of the open folder as Rust tells it. Never rejects; a folder without a path has no file. */
 export async function toldRecord<Name extends RecordFetch>(
@@ -20,7 +24,8 @@ export async function toldRecord<Name extends RecordFetch>(
   if (!vaultPath) return { kind: 'absent' };
   const reply = await call<RecordFetch>(name, { vaultPath });
   if (reply.kind === 'ok') return reply.value;
-  return { kind: reply.failure.code === 'vault-missing' ? 'gone' : 'unreadable' };
+  const { code } = reply.failure;
+  return { kind: code === 'vault-missing' ? 'gone' : 'unreadable', code };
 }
 
 /** A word Rust tells in kebab-case, as the files the page writes spell it. */

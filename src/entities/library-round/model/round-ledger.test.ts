@@ -95,10 +95,10 @@ describe('the rounds ledger of a folder', () => {
     expect(disk.text(LEDGER)!.split('\n').slice(0, 2)).toEqual([newer, '{ broken']);
   });
 
-  it('says a ledger that cannot be read was not read, never that nothing ran', async () => {
-    const unreadable: OperationFakes = { vault_rounds_ledger: () => ({ refused: { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } } }) };
+  it.each(['vault-record-unreadable', 'deadline-passed', 'vault-root-not-granted', 'vault-missing'] as const)('says why a ledger was not read, never that nothing ran: %s', async (code) => {
+    const unreadable: OperationFakes = { vault_rounds_ledger: () => ({ refused: { code, class: 'outside', retry: { kind: 'ask' } } }) };
     const disk = openAppDisk({}, unreadable);
-    await expect(createVaultRoundLedger(disk.folder).read()).rejects.toMatchObject({ code: 'vault-record-unreadable' });
+    await expect(createVaultRoundLedger(disk.folder).read()).rejects.toMatchObject({ code });
   });
 });
 
