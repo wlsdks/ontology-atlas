@@ -44,13 +44,14 @@ function readFile(text) {
     if (ts.isTypeAliasDeclaration(statement)) types.set(statement.name.text, statement.type);
     if (!ts.isInterfaceDeclaration(statement)) continue;
     for (const member of statement.members) {
-      const part = (name) => member.type.members.find((one) => one.name.getText() === name).type;
+      const part = (name) => member.type.members.find((one) => one.name.getText() === name)?.type;
       operations.push({
         name: member.name.getText(),
         summary: ts.getJSDocCommentsAndTags(member).map((doc) => ts.getTextOfJSDocComment(doc.comment)).join(' '),
         kind: part('kind').literal.text,
         input: part('input'),
-        output: part('output'),
+        // What an act answers is what each target became.
+        output: part('output') ?? part('did'),
         codes: wordsOf(part('code')),
       });
     }

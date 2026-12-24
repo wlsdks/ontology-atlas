@@ -28,7 +28,7 @@ const shippedPage = new Map(
 );
 
 /** The functions whose first argument the compiler holds to the names of the operations. */
-const HOLDS_THE_NAME = new Set(['call', 'toldRecord']);
+const HOLDS_THE_NAME = new Set(['call', 'toldRecord', 'pressAtOnce']);
 
 /** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {

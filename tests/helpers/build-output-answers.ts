@@ -1,0 +1,32 @@
+import type { BuildOutputFigure, BuildOutputRead, ClearEnding } from '@/shared/contract/work-status';
+
+type Offered = Extract<BuildOutputRead, { kind: 'offered' }>;
+
+const GB = 1_000_000_000;
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+const figure = (incrementalGb: number, wholeProfileGb: number, hasOutput = true): BuildOutputFigure => ({
+  incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, readAt: minutesAgo(0),
+});
+const offered = (patch: Partial<Offered>): Offered => ({
+  kind: 'offered', diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, figure: null, isMeasuring: false, clearing: null, lastClear: null, ...patch,
+});
+const ended = (ending: ClearEnding, patch: Partial<Offered>) => offered({ lastClear: { endedAt: minutesAgo(1), ending }, ...patch });
+
+/** What `build_output_read` answers in each state of `docs/specs/2026-12-25-build-output.md` that has no rule in it. */
+export const buildOutputAnswers = () => ({
+  measuring: offered({ isMeasuring: true }),
+  somethingToClear: offered({ figure: figure(81.4, 153.7) }),
+  measuringAgain: offered({ figure: { ...figure(81.4, 153.7), readAt: minutesAgo(12) }, isMeasuring: true }),
+  clearing: offered({ figure: figure(81.4, 153.7), clearing: 'clearing' }),
+  stopping: offered({ figure: figure(81.4, 153.7), clearing: 'stopping' }),
+  awaitingSpace: offered({ clearing: 'awaiting-space' }),
+  endedAndMeasuring: ended({ kind: 'cleared', gainedBytes: 78.9 * GB }, { freeBytes: 397.1 * GB, isMeasuring: true }),
+  endedWithMore: ended({ kind: 'cleared', gainedBytes: 78.9 * GB }, { freeBytes: 397.1 * GB, figure: figure(0, 46.2) }),
+  endedWithNothingMore: ended({ kind: 'cleared', gainedBytes: 44.8 * GB }, { freeBytes: 441.9 * GB, figure: figure(0, 0) }),
+  freeSpaceDidNotGrow: ended({ kind: 'free-space-did-not-grow' }, { figure: figure(0, 46.2) }),
+  failed: ended({ kind: 'failed' }, { figure: figure(81.4, 153.7) }),
+  nothingToClear: offered({ figure: figure(0, 0) }),
+  noOutput: offered({ figure: figure(0, 0, false) }),
+  onAnotherSystem: { kind: 'not-offered', why: 'system' },
+}) satisfies Record<string, BuildOutputRead>;

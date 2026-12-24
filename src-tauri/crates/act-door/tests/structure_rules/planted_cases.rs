@@ -139,6 +139,13 @@ fn what_is_answered_at_once_names_nothing_that_waits() {
     }
     let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
     assert!(read.is_empty(), "a fetch may: {read:#?}");
+    let act = GOOD.replace("impl Fetch for", "impl Act for");
+    let act = found(
+        &LISTED.replace("fetch", "act"),
+        &format!("{act}{writes}"),
+        &[],
+    );
+    assert!(act.is_empty(), "an act may: {act:#?}");
 }
 
 #[test]

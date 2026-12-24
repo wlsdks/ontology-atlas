@@ -4,6 +4,12 @@
 import type { Reading } from './reading';
 
 export interface WorkStatusOperations {
+  /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
+  build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+  /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
+  build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
+  /** Ends a clear of build output after the folder being cleared. */
+  build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
   /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
   work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
   /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
@@ -165,6 +171,63 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
+export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep, };
+
+/**
+ * What a clear would give back: files nothing else holds, in folders that no build and no program
+ * uses. A folder that would give back under 1 GB counts for nothing. Exact: the page rounds.
+ */
+export type BuildOutputFigure = { incrementalBytes: ByteSize,
+/**
+ * `incremental` among it.
+ */
+wholeProfileBytes: ByteSize,
+/**
+ * False where Cargo built in no worktree of the repository.
+ */
+hasOutput: boolean, readAt: Moment, };
+
+/**
+ * The disk of the open repository and the Cargo build output of all its worktrees.
+ */
+export type BuildOutputRead = { "kind": "not-offered", why: WhyNotOffered, } | { "kind": "offered", diskBytes: ByteSize, freeBytes: ByteSize,
+/**
+ * The last one read, with its time; `null` before the first and from the end of a clear until
+ * the next is read.
+ */
+figure: BuildOutputFigure | null,
+/**
+ * A figure is being read now: ask again in a second.
+ */
+isMeasuring: boolean,
+/**
+ * `null` while no clear is under way.
+ */
+clearing: ClearPhase | null,
+/**
+ * The last clear since Atlas started, `null` before the first.
+ */
+lastClear: LastBuildOutputClear | null, };
+
+export type BuildOutputReadInput = { repositoryPath: AskedRepository,
+/**
+ * Read the figure again, as the screen that shows it opens. An ask without it reads the disk's
+ * free space alone; a figure nobody asks after for 15 seconds is given up.
+ */
+readsFigure: boolean, };
+
+/**
+ * How much a press clears.
+ */
+export type BuildOutputStep = "incremental" | "whole-profile";
+
+export type BuildOutputStopInput = Record<symbol, never>;
+
+/**
+ * A size in bytes; its field ends in `Bytes`.
+ */
+export type ByteSize = number;
+
 export type ChangedFile = {
 /**
  * Relative to the worktree, in Git's `/` spelling.
@@ -178,6 +241,27 @@ changedAt: number | null,
  * In no commit yet.
  */
 isNew: boolean, };
+
+export type ClearEnding = { "kind": "cleared",
+/**
+ * How much the free space of the disk grew.
+ */
+gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "nothing-to-clear" } | { "kind": "failed" };
+
+export type ClearPhase = "clearing" | "stopping" | "awaiting-space";
+
+/**
+ * One folder that was cleared.
+ */
+export type ClearedFolder = {
+/**
+ * Free space right after it; `null` where the disk did not say.
+ */
+freeBytes: ByteSize | null,
+/**
+ * Atlas quit before the whole folder was gone.
+ */
+isCutShort: boolean, };
 
 export type CommandLineRead = { line: StepLine, push: PushTarget | null,
 /**
@@ -301,6 +385,8 @@ worktrees: { [key in string]: WorktreePulse }, };
  * One hand: a session's lead (no `subagent`) or a subagent by its number.
  */
 export type HandKey = { pid: number, subagent: number | null, };
+
+export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding, };
 
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load
@@ -608,6 +694,8 @@ files: Array<StepFile>, };
  * Why nothing was read of a repository.
  */
 export type Unread = "ungranted" | "ungranted-newer" | "unreadable" | "not-repository" | "git-refused" | "git-missing";
+
+export type WhyNotOffered = "system" | "volume" | "unread";
 
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
 

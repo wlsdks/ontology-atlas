@@ -10,8 +10,12 @@ import { endLastingFailure, reportLastingFailure } from '@/shared/lib/failures/r
 /** Each domain's generated map joins here once. The map of a feature that can leave whole joins it from its own folder. */
 export interface Operations extends WorkStatusOperations, GrayAreaOperations, GitOperations, VaultOperations {}
 
+/** The operations that change something: they are pressed (`press.ts`) and have no output. */
+export type ActName = { [Name in keyof Operations]: Operations[Name] extends { kind: 'act' } ? Name : never }[keyof Operations];
+export type ReadName = Exclude<keyof Operations, ActName>;
+
 /** An input as a caller holds it: its lists may be read-only. */
-type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
+export type Sent<Input> = { readonly [Field in keyof Input]: Input[Field] extends Array<infer Item> ? readonly Item[] : Input[Field] };
 
 /** What any ask can fail with: a code of Rust's dispatcher, or the one the page makes below. */
 export type SharedCode = DoorCode | 'bridge-broken';
@@ -46,7 +50,7 @@ export async function replyOf<Value, Code extends string = SharedCode>(answer: P
  * under that name, once until the operation answers again: report no code twice. Only a call Rust
  * never heard is written from here, as often and by its name alone.
  */
-export async function call<Name extends keyof Operations>(
+export async function call<Name extends ReadName>(
   name: Name,
   input: Sent<Operations[Name]['input']>,
 ): Promise<Reply<Operations[Name]['output'], Operations[Name]['code'] | SharedCode>> {
