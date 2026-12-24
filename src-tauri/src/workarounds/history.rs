@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use time::{Date, Duration, Month, OffsetDateTime, UtcOffset};
@@ -18,6 +18,7 @@ use workaround_count::attribute::{self, Attribution};
 use workaround_count::{PlaceId, WorkaroundFinding, WorkaroundProgress, WorkaroundWeek};
 
 use super::count::git::{self, LineCommit};
+use super::count::kept_weeks::PerFile;
 use super::count::{Classify, CountCache, Counted, MAX_FILE_BYTES, is_counted, sort_findings};
 
 /// How many weeks the strip shows.
@@ -120,34 +121,37 @@ pub(super) fn weeks(
 ) -> Result<History, String> {
     let line = git::first_parent_line(repo_root)?;
     let snapshots = week_snapshots(&line, today);
-    let mut counted_commits: HashMap<String, (u32, BTreeMap<PlaceId, u32>)> = HashMap::new();
+    let mut read: Vec<(String, PerFile)> = Vec::with_capacity(snapshots.len());
     let mut newest_first = Vec::with_capacity(snapshots.len());
     for (index, snapshot) in snapshots.iter().enumerate() {
-        let (total, by_place) = if let Some(known) = counted_commits.get(&snapshot.commit) {
-            known.clone()
-        } else {
-            let counted = count_commit(repo_root, &snapshot.commit, cache, classify)?;
-            let per_file = counted.per_file();
-            let by_place = attribute::count_by_place(
-                per_file.iter().map(|(file, count)| (*file, *count)),
-                attribution,
-            );
-            let total = u32::try_from(counted.findings.len()).unwrap_or(u32::MAX);
-            counted_commits.insert(snapshot.commit.clone(), (total, by_place.clone()));
-            (total, by_place)
+        // A week with no commit of its own shows the one before it.
+        let again = read.last().filter(|(commit, _)| *commit == snapshot.commit);
+        let per_file = match again {
+            Some((_, per_file)) => per_file.clone(),
+            None => match cache.weeks.of(&snapshot.commit) {
+                Some(kept) => kept,
+                None => count_commit(repo_root, &snapshot.commit, cache, classify)?.per_file(),
+            },
         };
         let week = WorkaroundWeek {
             week_start: day_text(snapshot.start),
             commit: snapshot.commit.clone(),
-            total,
-            by_place,
+            total: per_file.values().sum(),
+            by_place: attribute::count_by_place(
+                per_file.iter().map(|(file, count)| (file.as_str(), *count)),
+                attribution,
+            ),
         };
+        if again.is_none() {
+            read.push((snapshot.commit.clone(), per_file));
+        }
         progress(WorkaroundProgress::Week {
             index: u8::try_from(index + 1).unwrap_or(u8::MAX),
             week: week.clone(),
         });
         newest_first.push(week);
     }
+    cache.weeks.keep(read);
     let eight_weeks_ago = newest_first
         .get(EIGHT_WEEKS_AGO)
         .map(|week| week.by_place.clone());

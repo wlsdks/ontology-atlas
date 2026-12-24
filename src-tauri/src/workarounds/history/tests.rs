@@ -363,6 +363,62 @@ fn a_folder_without_typescript_or_commits_says_so() {
 }
 
 #[test]
+fn the_weeks_outlive_the_app_and_only_the_files_on_the_disk_are_read_again() {
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    let Made { repository, .. } = made();
+    let kept = crate::test_folder::TestFolder::new("workaround-weeks-kept");
+    let counting = |path: &str, text: &str| {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+        marked(path, text)
+    };
+    let count_after_a_start = || {
+        let cache = CountCache::default();
+        cache.weeks.keep_in(&kept);
+        CALLS.store(0, Ordering::SeqCst);
+        let progress = &|_| {};
+        let report = count_repository(
+            &repository.root,
+            &library(),
+            &cache,
+            &counting,
+            wednesday(),
+            progress,
+        )
+        .unwrap();
+        (report, CALLS.load(Ordering::SeqCst))
+    };
+    let (first, read_first) = count_after_a_start();
+    let (second, read_second) = count_after_a_start();
+    assert_eq!(first, second);
+    let on_the_disk = usize::try_from(first.files_counted).unwrap();
+    assert!(read_first > on_the_disk, "the weeks add no version");
+    assert_eq!(read_second, on_the_disk);
+
+    let file = kept.join("workaround-weeks/1/weeks.json");
+    std::fs::write(&file, "{ damaged").unwrap();
+    assert_eq!(count_after_a_start(), (first, read_first));
+}
+
+#[test]
+fn a_newer_workaround_weeks_file_is_kept_as_it_is() {
+    let kept = crate::test_folder::TestFolder::new("workaround-weeks-newer");
+    let newer = kept.join("workaround-weeks/2/weeks.json");
+    std::fs::create_dir_all(newer.with_file_name("")).unwrap();
+    std::fs::write(&newer, r#"{"format":2}"#).unwrap();
+
+    let cache = CountCache::default();
+    cache.weeks.keep_in(&kept);
+    cache.weeks.keep(vec![(
+        "commit".to_string(),
+        [("a.ts".to_string(), 1)].into(),
+    )]);
+
+    assert_eq!(std::fs::read_to_string(&newer).unwrap(), r#"{"format":2}"#);
+    assert!(kept.join("workaround-weeks/1/weeks.json").exists());
+}
+
+#[test]
 fn weeks_start_on_monday_and_take_the_newest_commit_before_the_next() {
     let line: Vec<LineCommit> = [
         ("f", "2026-12-14"),

@@ -8,10 +8,10 @@
 mod classified;
 mod concepts;
 pub(super) mod git;
+pub(super) mod kept_weeks;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use confined_files::{DiskSource, ScanRoots, SourceFiles, SourceReadError};
@@ -23,6 +23,7 @@ use workaround_count::{
 
 pub(super) use classified::Classify;
 pub(crate) use classified::CountCache;
+use kept_weeks::PerFile;
 
 /// A file larger than this is left out as unreadable: a generated bundle, not code a person wrote.
 pub(super) const MAX_FILE_BYTES: usize = 1024 * 1024;
@@ -38,10 +39,10 @@ pub(super) struct Counted {
 
 impl Counted {
     /// Each file's count, for the week strip.
-    pub(super) fn per_file(&self) -> HashMap<&str, u32> {
-        let mut files = HashMap::new();
+    pub(super) fn per_file(&self) -> PerFile {
+        let mut files = PerFile::new();
         for finding in &self.findings {
-            *files.entry(finding.file.as_str()).or_insert(0) += 1;
+            *files.entry(finding.file.clone()).or_insert(0) += 1;
         }
         files
     }
@@ -63,6 +64,9 @@ pub(crate) fn read(
 ) -> Result<WorkaroundReport, String> {
     let (vault_dir, repo_root) = crate::git::vault_and_repository(vault_root)?;
     let cache = app.state::<CountCache>();
+    if let Ok(folder) = app.path().app_cache_dir() {
+        cache.weeks.keep_in(&folder);
+    }
     let classify: &Classify = &workaround_count::classify::classify_file;
     let Some(repo_root) = repo_root else {
         let report = empty_report(ReportStatus::NoRepository, String::new());

@@ -12,6 +12,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use rayon::prelude::*;
 use workaround_count::WorkaroundFinding;
 
+use super::kept_weeks::KeptWeeks;
+
 /// The classifier: a repository-relative path and its text to the workarounds in it.
 pub(in crate::workarounds) type Classify = dyn Fn(&str, &str) -> Vec<WorkaroundFinding> + Sync;
 
@@ -33,11 +35,12 @@ struct Kept {
     blob_texts: HashMap<String, TextKey>,
 }
 
-/// What counting keeps between reads while the app runs.
+/// What counting keeps between reads: the versions while the app runs, the weeks across starts.
 #[derive(Default)]
 pub(crate) struct CountCache {
     kept: Mutex<Kept>,
     threads: OnceLock<Option<rayon::ThreadPool>>,
+    pub(in crate::workarounds) weeks: KeptWeeks,
 }
 
 fn text_key(text: &str) -> TextKey {
