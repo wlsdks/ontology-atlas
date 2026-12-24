@@ -1,12 +1,14 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
-//! without an ending means one thing: Atlas has no record of how it ended. A line holds what the
-//! act's `Record` says and no path, no text of a person and nothing an agent said.
+//! without an ending means one thing: Atlas has no record of how it ended. A line says of its target
+//! only what the act put in its `Record`: numbers, short names and the last part of a path.
 
 use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-use confined_files::{Durable, OwnLog, OwnLogRefused, epoch_milliseconds};
+use confined_files::{
+    Durable, OwnLog, OwnLogRefused, epoch_milliseconds, without_invisible_characters,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -25,35 +27,42 @@ const CUT_PAST_BYTES: usize = 1024 * 1024;
 const KEPT_BYTES: usize = 768 * 1024;
 const NAME_CHARACTERS: usize = 120;
 
-/// What the log says of a target: named numbers and short names. Of a whole path it keeps the last
-/// part, since a line never says where a person keeps anything.
+/// What the log says of a target. An act puts no text of a person or an agent in it: nothing here can
+/// tell that from a name. A key said again is numbered, as `branch-2`.
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Record(serde_json::Map<String, Value>);
 
 impl Record {
     #[must_use]
     pub fn name(mut self, key: &'static str, name: &str) -> Self {
-        let name = if Path::new(name).is_absolute() {
-            name.trim_end_matches(['/', '\\'])
-                .rsplit(['/', '\\'])
-                .next()
-                .unwrap_or_default()
-        } else {
-            name
-        };
-        let short: String = name
-            .chars()
-            .filter(|character| !character.is_control())
-            .take(NAME_CHARACTERS)
-            .collect();
-        self.0.insert(key.to_string(), short.into());
+        let visible = without_invisible_characters(name);
+        let short: String = visible.chars().take(NAME_CHARACTERS).collect();
+        self.put(key, short.into());
         self
+    }
+
+    /// The last part of `path` alone, since a line never says where a person keeps anything.
+    #[must_use]
+    pub fn place(self, key: &'static str, path: &Path) -> Self {
+        let last = path.file_name().unwrap_or_default();
+        self.name(key, &last.to_string_lossy())
     }
 
     #[must_use]
     pub fn number(mut self, key: &'static str, number: u64) -> Self {
-        self.0.insert(key.to_string(), number.into());
+        self.put(key, number.into());
         self
+    }
+
+    fn put(&mut self, key: &'static str, value: Value) {
+        let mut free = key.to_string();
+        for n in 2.. {
+            if !self.0.contains_key(&free) {
+                break;
+            }
+            free = format!("{key}-{n}");
+        }
+        self.0.insert(free, value);
     }
 }
 
@@ -86,6 +95,9 @@ enum Says<'a> {
 /// A line without an ending.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unended {
+    /// With `n`, which change it is: as the log spells the offer's id, and the target counted from 0.
+    pub id: String,
+    pub n: u64,
     pub act: String,
     /// Milliseconds since 1970.
     pub at: i64,

@@ -57,6 +57,7 @@ fn a_change_with_its_ending_is_named_no_more() {
         panic!("{:?}", log.unended());
     };
     assert_eq!((one.act.as_str(), &one.will), ("probe", &json!({ "n": 1 })));
+    assert_eq!((&one.id, one.n), (&offer.to_string(), 1));
 }
 
 #[test]
@@ -99,19 +100,19 @@ fn a_torn_line_is_skipped_and_the_lines_around_it_are_read() {
 }
 
 #[test]
-fn a_record_says_the_last_part_of_a_path_and_no_long_or_hidden_text() {
-    let whole_path = if cfg!(windows) {
-        "C:\\Users\\someone\\shop"
-    } else {
-        "/Users/someone/shop/"
-    };
+fn a_record_says_the_last_part_of_a_path_and_each_name_short_and_visible() {
     let record = Record::default()
-        .name("folder", whole_path)
-        .name("branch", "feat/one\u{1b}[31m")
+        .place("folder", Path::new("someone/shop/"))
+        .place("folder", Path::new("/"))
+        .name("branch", "feat/one\u{1b}[31m\u{202e}\u{200b}")
         .name("long", &"n".repeat(500))
-        .number("worktrees", 2);
+        .number("worktrees", 2)
+        .number("worktrees", 3);
     assert_eq!(
         json!(record),
-        json!({ "folder": "shop", "branch": "feat/one[31m", "long": "n".repeat(120), "worktrees": 2 })
+        json!({
+            "folder": "shop", "folder-2": "", "branch": "feat/one[31m", "long": "n".repeat(120),
+            "worktrees": 2, "worktrees-2": 3
+        })
     );
 }

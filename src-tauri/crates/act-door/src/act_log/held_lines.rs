@@ -82,7 +82,10 @@ impl HeldLine<'_> {
     }
 
     fn as_unended(&self) -> Option<Unended> {
+        let (id, n) = self.change()?;
         Some(Unended {
+            id: id.to_string(),
+            n,
             act: self
                 .says("act")
                 .and_then(Value::as_str)
