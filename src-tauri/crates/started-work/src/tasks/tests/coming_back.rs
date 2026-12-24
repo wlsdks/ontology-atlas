@@ -625,3 +625,111 @@ fn a_work_another_atlas_took_off_is_no_longer_said_to_be_kept() {
         "and is not written again"
     );
 }
+
+#[test]
+fn a_work_whose_folder_is_gone_says_nothing_of_another_from_the_same_lost_worktree() {
+    let mut desk = Desk::new();
+    let (shop, first) = (desk.at("shop"), desk.at("first"));
+    let first_name = first.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "first", first_name]);
+    let one = desk.start_in(&first, "one thing");
+    desk.wait_for_begin(one.id);
+    let two = desk.start_in(&first, "two things");
+    desk.wait_for_begin(two.id);
+    for gone in [&first, &one.folder] {
+        let gone = gone.to_str().unwrap();
+        git(&shop, &["worktree", "remove", "--force", gone]);
+    }
+    desk.restart();
+    let all = desk.work.list().unwrap();
+    let of = |session| all.iter().find(|row| row.session == session).unwrap();
+    assert_eq!(of(one.session).place, Some(Place::RepositoryNotFound));
+    assert_eq!(of(two.session).place, Some(Place::There));
+}
+
+#[test]
+fn a_removed_worktree_is_gone_beside_a_stray_file_and_a_longer_number() {
+    let mut desk = Desk::new();
+    let start = |branch: &str| {
+        let ask = Ask {
+            branch: Some(branch.into()),
+            ..desk.ask(branch)
+        };
+        let StartAnswer::Started { task } = desk.work.start(&ask) else {
+            panic!()
+        };
+        desk.wait_for_begin(task.id);
+        task
+    };
+    let (short, long) = (start("issue-12"), start("issue-123"));
+    let shop = desk.at("shop");
+    fs::write(shop.join(".git/worktrees/.DS_Store"), "x").unwrap();
+    let folder = short.folder.to_str().unwrap();
+    git(&shop, &["worktree", "remove", "--force", folder]);
+    desk.restart();
+    let all = desk.work.list().unwrap();
+    let places: Vec<_> = all
+        .iter()
+        .map(|row| (row.session, row.place.clone()))
+        .collect();
+    let branch_is_there = true;
+    let gone = Some(Place::Gone { branch_is_there });
+    assert_eq!(
+        places,
+        [(short.session, gone), (long.session, Some(Place::There))]
+    );
+    assert_eq!(desk.kept().len(), 1);
+}
+
+/// The entry keeps its number when the folder moves on.
+#[test]
+fn a_moved_folder_whose_entry_got_a_number_is_not_said_to_be_gone() {
+    let mut desk = Desk::new();
+    let shop = desk.at("shop");
+    let namesake = desk.at("elsewhere/fix-login");
+    let namesake = namesake.to_str().unwrap();
+    git(&shop, &["worktree", "add", "-qb", "namesake", namesake]);
+    let row = stopped(&mut desk, "fix login");
+    assert!(shop.join(".git/worktrees/fix-login1").is_dir());
+    git(&row.folder, &["checkout", "-q", "--detach"]);
+    let (from, to) = (row.folder.to_str().unwrap(), desk.at("moved"));
+    git(&shop, &["worktree", "remove", "--force", namesake]);
+    git(&shop, &["worktree", "move", from, to.to_str().unwrap()]);
+    assert_eq!(place(&desk), Place::Unknown);
+    assert!(only(&desk).is_kept);
+}
+
+#[test]
+fn a_line_is_said_to_be_kept_again_once_its_folder_can_be_read() {
+    let mut desk = Desk::new();
+    stopped(&mut desk, "fix login");
+    let allow = |mode| {
+        let mode = fs::Permissions::from_mode(mode);
+        fs::set_permissions(desk.at("home/kept"), mode).unwrap();
+    };
+    allow(0o000);
+    assert!(!only(&desk).is_kept);
+    allow(0o755);
+    assert!(only(&desk).is_kept);
+}
+
+#[test]
+fn a_work_outlives_the_worktree_of_a_submodule_it_was_started_from() {
+    let mut desk = Desk::new();
+    desk.repository("outer");
+    let (outer, sub) = (desk.at("outer"), desk.at("outer/sub"));
+    let shop = desk.at("shop");
+    let add = ["submodule", "--quiet", "add", shop.to_str().unwrap(), "sub"];
+    git(&outer, &add);
+    git(&outer, &["commit", "-qm", "sub"]);
+    let first = desk.at("first");
+    let first_name = first.to_str().unwrap();
+    git(&sub, &["worktree", "add", "-qb", "first", first_name]);
+    fs::create_dir_all(outer.join(".git/info")).unwrap();
+    fs::write(outer.join(".git/info/exclude"), "sub-worktrees\n").unwrap();
+    let task = desk.start_in(&first, "fix login");
+    desk.wait_for_begin(task.id);
+    git(&sub, &["worktree", "remove", "--force", first_name]);
+    desk.restart();
+    assert_eq!(place(&desk), Place::There);
+}

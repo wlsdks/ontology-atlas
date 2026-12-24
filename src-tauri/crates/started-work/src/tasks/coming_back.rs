@@ -98,7 +98,7 @@ impl StartedWork {
         let lines = self.lines();
         let Some(store) = lines.as_ref() else { return };
         for task in &mut self.held().tasks {
-            task.is_kept = task.is_kept && store.has(task.session);
+            task.is_kept = store.has(task.session);
         }
     }
 

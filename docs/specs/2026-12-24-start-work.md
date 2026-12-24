@@ -379,8 +379,10 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 - 2026-12-25: slice 3, the Rust side. A work may have two conversations, and its line holds both. Git leaves a worktree out of
   its list without a word when it cannot read the entry, so a line goes by itself only when that list is whole, has no such
   worktree, and nothing stands at the folder.
-- 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token the next word goes, a secret or
-  not, and after a mask no word stays that may be the end of the secret. A name the person types is masked the same way.
+- 2026-12-25: masking keeps fewer words when in doubt. After a word like password or token and a `:` or `=` the next word
+  goes. After a space or "is" only one with a digit, a symbol or mixed case goes, so "fix the token refresh bug" stays whole,
+  and a secret that is an ordinary word is not known there. After a mask no word stays that may be the end of the secret. A
+  name the person types is masked the same way.
 - 2026-12-25: slice 3, the screen. A row says when the work began, since nobody saw when it stopped. A moved folder gets the
   command that moves it back, because Claude Code finds the conversation only in the first place. "Cannot tell" is never
   worded as gone. What was taken off the list is forgotten as the screen is left, or it would be back after a restart.

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use confined_files::{ProbeFacts, ProbeFolder, composed_name, is_same_folder};
+use confined_files::{ProbeFacts, ProbeFolder, composed_name, is_same_folder, real_path};
 
 use crate::answers::{Place, Refusal};
 use crate::project::{Checkout, is_something_at};
@@ -71,7 +71,11 @@ impl<'a> Look<'a> {
         let entries = whole_list(checkout);
         match (stands(folder), entries) {
             (Some(true), Some(_)) => Seen::at(Place::NotItsCheckout),
-            (Some(false), Some(entries)) if !entries.iter().any(|one| may_be_of(one, folder)) => {
+            (Some(false), Some(entries))
+                if !entries
+                    .iter()
+                    .any(|one| may_be_of(one, folder, checkout.shared())) =>
+            {
                 Seen {
                     is_over: true,
                     ..Seen::at(gone(checkout, branch))
@@ -85,18 +89,19 @@ impl<'a> Look<'a> {
     /// then names the main checkout, which has to be granted as well.
     fn repository(&mut self, repository: &Path, folder: &Path) -> &Result<Checkout, Refusal> {
         let settings = self.settings;
-        self.repositories
-            .entry(repository.to_path_buf())
-            .or_insert_with(|| {
-                if is_something_at(repository) {
-                    return Checkout::granted(repository, settings);
-                }
-                main_checkout_named_by(folder)
-                    .filter(|main| is_something_at(main))
-                    .map_or(Err(Refusal::NoRepository), |main| {
-                        Checkout::granted(&main, settings)
-                    })
-            })
+        // Remembered by where Git is asked: another work's folder may name what this one's no longer does.
+        let asked = if is_something_at(repository) {
+            repository.to_path_buf()
+        } else {
+            main_checkout_named_by(folder).unwrap_or_else(|| repository.to_path_buf())
+        };
+        self.repositories.entry(asked).or_insert_with_key(|asked| {
+            if is_something_at(asked) {
+                Checkout::granted(asked, settings)
+            } else {
+                Err(Refusal::NoRepository)
+            }
+        })
     }
 }
 
@@ -116,15 +121,19 @@ fn is_same_place(one: &Path, other: &Path) -> bool {
     is_same_folder(one, other) || composed(one) == composed(other)
 }
 
+const ENTRIES: &str = "worktrees";
+/// A `.git` or `gitdir` file holds one path; a larger one is none of Git's.
+const LONGEST_FILE: u64 = 16 * 1024;
+
 /// The names under which the repository keeps its worktrees, if Git's list has one for each: Git
 /// leaves one it cannot read out of the list without a word.
 fn whole_list(checkout: &Checkout) -> Option<Vec<String>> {
-    const ENTRIES: &str = "worktrees";
     let shared = ProbeFolder::open(checkout.shared()).ok()?;
-    let entries = match shared.facts(ENTRIES).ok()? {
+    let mut entries = match shared.facts(ENTRIES).ok()? {
         Some(_) => shared.list(ENTRIES).ok()?,
         None => Vec::new(),
     };
+    entries.retain(|entry| entry.is_directory);
     // The list begins with the main checkout.
     (entries.len() + 1 == checkout.folders.len())
         .then(|| entries.into_iter().map(|entry| entry.name).collect())
@@ -132,11 +141,28 @@ fn whole_list(checkout: &Checkout) -> Option<Vec<String>> {
 
 /// Git names an entry after the folder it was made for, with a number where that name is in use, and
 /// moves no entry with its folder.
-fn may_be_of(entry: &str, folder: &Path) -> bool {
+fn may_be_of(entry: &str, folder: &Path, shared: &Path) -> bool {
     let name = folder.file_name().unwrap_or_default().to_string_lossy();
-    composed_name(entry)
-        .strip_prefix(&*composed_name(&name))
-        .is_some_and(|number| number.bytes().all(|byte| byte.is_ascii_digit()))
+    match composed_name(entry).strip_prefix(&*composed_name(&name)) {
+        Some("") => true,
+        Some(number) if number.bytes().all(|byte| byte.is_ascii_digit()) => {
+            !is_named_as_its_folder(entry, shared)
+        }
+        _ => false,
+    }
+}
+
+/// `issue-123` is the entry of a folder `issue-123`, and no second one of `issue-12`.
+fn is_named_as_its_folder(entry: &str, shared: &Path) -> bool {
+    let text = ProbeFolder::open(shared)
+        .and_then(|shared| shared.read_prefix(&format!("{ENTRIES}/{entry}/gitdir"), LONGEST_FILE));
+    let text = text.ok().and_then(|text| String::from_utf8(text).ok());
+    let named = text.as_deref().map(|text| Path::new(text.trim_end()));
+    let name = named
+        .and_then(Path::parent)
+        .and_then(Path::file_name)
+        .map(|name| name.to_string_lossy());
+    name.is_some_and(|name| composed_name(&name) == composed_name(entry))
 }
 
 fn gone(checkout: &Checkout, branch: &str) -> Place {
@@ -152,7 +178,6 @@ fn gone(checkout: &Checkout, branch: &str) -> Place {
 /// The repository that the `.git` file of a worktree names, read as text: Git runs in no folder of
 /// which nobody knows yet whose it is.
 fn repository_named_by(folder: &Path) -> Option<PathBuf> {
-    const LONGEST_FILE: u64 = 16 * 1024;
     let text = ProbeFolder::open(folder)
         .and_then(|folder| folder.read_prefix(".git", LONGEST_FILE))
         .ok()?;
@@ -161,15 +186,24 @@ fn repository_named_by(folder: &Path) -> Option<PathBuf> {
         text.strip_prefix("gitdir: ")?
             .trim_end_matches(['\n', '\r']),
     );
-    let entries = entry
-        .parent()
-        .filter(|above| above.ends_with("worktrees"))?;
+    let entries = entry.parent().filter(|above| above.ends_with(ENTRIES))?;
     entries.parent().map(Path::to_path_buf)
 }
 
+/// `Checkout::granted` asks Git whether it is one. A submodule's repository names its checkout.
 fn main_checkout_named_by(folder: &Path) -> Option<PathBuf> {
-    let shared = repository_named_by(folder).filter(|shared| shared.ends_with(".git"))?;
-    shared.parent().map(Path::to_path_buf)
+    const NAMES_ITS_CHECKOUT: &str = "worktree = ";
+    let shared = repository_named_by(folder)?;
+    if shared.ends_with(".git") {
+        return shared.parent().map(Path::to_path_buf);
+    }
+    let config = ProbeFolder::open(&shared)
+        .and_then(|shared| shared.read_prefix("config", LONGEST_FILE))
+        .ok()?;
+    let config = String::from_utf8(config).ok()?;
+    let mut lines = config.lines().map(str::trim);
+    let named = lines.find_map(|line| line.strip_prefix(NAMES_ITS_CHECKOUT))?;
+    real_path(&shared.join(named)).ok()
 }
 
 /// Git goes on listing a folder that was replaced by hand.

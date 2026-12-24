@@ -5,8 +5,7 @@ use icu_properties::props::{DefaultIgnorableCodePoint, GeneralCategory};
 use icu_properties::{CodePointMapData, CodePointSetData};
 use secret_text::{MASK, begins_as_token, mask_secrets};
 
-/// What a person calls a secret, in lower case. The value follows after a sign, a word like "is" or
-/// a space.
+/// What a person calls a secret, in lower case.
 const LABELS: [&str; 30] = [
     "password",
     "passwd",
@@ -109,29 +108,85 @@ fn is_no_word(text: &str) -> bool {
         && run().any(|byte| byte.is_ascii_alphabetic())
 }
 
+/// What a label is given: after `:` or `=` whatever stands there; after a space or "is" only what looks
+/// like a secret, as people write more about tokens and passwords than they paste.
 fn labelled(text: &str) -> Option<(usize, usize)> {
-    let is_joint = |next: char| next.is_whitespace() || ":=：＝\"'`([{<「『“‘".contains(next);
+    const IS: &str = "is";
     let label = LABELS.iter().find_map(|label| {
         let said = text.get(..label.len())?;
         said.eq_ignore_ascii_case(label).then_some(label.len())
     })?;
     let after = text.get(label..)?;
     let glued = GLUED_IS.iter().find_map(|word| after.strip_prefix(word));
-    let mut value = glued.unwrap_or(after).trim_start_matches(is_joint);
-    if glued.is_none() && value.len() == after.len() {
+    if glued.is_none() && !after.starts_with(is_joint) {
         return None;
     }
+    let mut value = past_joints(glued.unwrap_or(after));
     if let Some(told) = value
-        .get(..2)
-        .filter(|word| word.eq_ignore_ascii_case("is"))
+        .get(..IS.len())
+        .filter(|word| word.eq_ignore_ascii_case(IS))
+        .and_then(|word| value.get(word.len()..))
+        .filter(|told| told.starts_with(is_joint))
     {
-        let told = value.get(told.len()..).unwrap_or_default();
-        if told.starts_with(is_joint) {
-            value = told.trim_start_matches(is_joint);
-        }
+        value = past_joints(told);
+    }
+    if value.is_empty() || value.starts_with(MASK) {
+        return None;
     }
     let from = text.len() - value.len();
-    (!value.is_empty()).then(|| (from, word_end(text, from)))
+    let is_given = text.get(label..from)?.contains([':', '=', '：', '＝']);
+    let to = word_end(text, from);
+    (is_given || looks_like_a_secret(text.get(from..to)?)).then_some((from, to))
+}
+
+fn is_joint(next: char) -> bool {
+    next.is_whitespace() || ":=：＝\"'`([{<「『“‘".contains(next)
+}
+
+/// From the next word on that has a letter or a digit, or a mask.
+fn past_joints(text: &str) -> &str {
+    let mut rest = text.trim_start_matches(is_joint);
+    loop {
+        let end = word_end(rest, 0);
+        let word = rest.get(..end).unwrap_or_default();
+        if word.is_empty() || word.contains(char::is_alphanumeric) || word.starts_with(MASK) {
+            return rest;
+        }
+        rest = rest
+            .get(end..)
+            .unwrap_or_default()
+            .trim_start_matches(is_joint);
+    }
+}
+
+/// A digit, a symbol that no word has, or a capital after its first letter beside small ones.
+fn looks_like_a_secret(word: &str) -> bool {
+    let word = word
+        .split(|next: char| !next.is_ascii() && !next.is_alphanumeric())
+        .next()
+        .unwrap_or_default();
+    // Closing marks, and the particle after a word in Latin letters.
+    let word = if word.starts_with(|next: char| next.is_ascii()) {
+        word.trim_end_matches(|next: char| !next.is_ascii_alphanumeric())
+    } else {
+        word.trim_end_matches(|next: char| !next.is_alphanumeric())
+    };
+    let mut before = None;
+    let has_a_symbol = word.chars().any(|next| {
+        let is_in_a_word = match before.replace(next) {
+            Some(before) => "-'.,/".contains(next) || (next == '(' && !before.is_ascii()),
+            None => false,
+        };
+        next.is_ascii_punctuation() && !is_in_a_word
+    });
+    let is_mixed = |part: &str| {
+        part.chars().skip(1).any(char::is_uppercase) && part.contains(char::is_lowercase)
+    };
+    has_a_symbol
+        || word.contains(char::is_numeric)
+        || word
+            .split(|next: char| next.is_ascii_punctuation())
+            .any(is_mixed)
 }
 
 /// What stands before the `@` of an address, or may stand there: a password can hold a `/`, and the
