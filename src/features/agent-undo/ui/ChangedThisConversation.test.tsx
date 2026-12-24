@@ -319,6 +319,9 @@ describe('Changed this conversation', () => {
     tauri.invoke.mockResolvedValueOnce({ ...rename, groups: [first!, second!] });
     show();
     expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(en.agentUndo.allUndone);
+    expect(screen.getByTestId('agent-undo-reopen')).toHaveTextContent(en.agentUndo.showFiles);
+    fireEvent.click(screen.getByTestId('agent-undo-reopen'));
+    expect(screen.queryByTestId('agent-undo-all')).toBeNull();
   });
 
   it('holds every Undo while a turn runs, and shows nothing for a conversation that changed nothing', async () => {
