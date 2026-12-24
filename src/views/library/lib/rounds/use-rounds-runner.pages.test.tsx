@@ -80,7 +80,7 @@ vi.mock('@/features/library', async () => ({
     delete h.files[path];
   }),
 }));
-vi.mock('@/features/mcp-connectors', () => ({ useVaultConnectors: () => ({ connectors: [], allowedHere: () => false, isOnHere: () => false }) }));
+vi.mock('@/features/mcp-connectors', () => ({ readVaultConnectors: async () => ({ connectors: [], allowedHere: () => false }) }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true, isolated: true }]),
 }));

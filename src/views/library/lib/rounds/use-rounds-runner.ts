@@ -62,8 +62,8 @@ import {
   type ScopeRequest,
 } from "@/features/library-rounds";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
-import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue, ServiceList } from "@/features/library-rounds";
-import { useVaultConnectors } from "@/features/mcp-connectors";
+import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
+import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
 import { answerTurns } from "@/widgets/acp-chat-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
@@ -346,7 +346,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   }, [refresh]);
 
   const agentServer = useAgentServer();
-  const connectors = useVaultConnectors(handle);
   const scan = useGuardedAcpRuntime(rootPath);
   const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
@@ -360,11 +359,14 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             validForCurrentVault: codexConfigValid,
           }
         : null;
-    return [
-      ...vaultMcpServers(agentServer.launch, rootPath, registration, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId), organizationFolder }),
-      ...connectorAcpServers(connectors.connectors, runtimeId, connectors.allowedHere),
-    ];
-  }, [agentServer.launch, connectors.allowedHere, connectors.connectors, organizationFolder, rootPath, runtimeId, codexConfigValid, codexRegisteredCommand]);
+    return vaultMcpServers(agentServer.launch, rootPath, registration, { ownsWriteGate: runtimeOwnsWriteGate(runtimeId), organizationFolder });
+  }, [agentServer.launch, organizationFolder, rootPath, runtimeId, codexConfigValid, codexRegisteredCommand]);
+  /** This runner outlives every screen that changes or allows a server, so a run reads both when it begins. */
+  const readMoreServers = useCallback(async () => {
+    if (!handle) return [];
+    const { connectors, allowedHere } = await readVaultConnectors(handle);
+    return connectorAcpServers(connectors, runtimeId, allowedHere);
+  }, [handle, runtimeId]);
 
   // Read live, not from a render's snapshot, so a stale closure cannot run an unallowed round.
   const allowedNow = useCallback(
@@ -426,6 +428,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     runtimeId: runtimeId ?? "",
     vaultRoot: rootPath,
     mcpServers,
+    readMoreServers,
     approvalSettleMs: 0,
     autoDecide,
     onTurnStarted,
@@ -1132,19 +1135,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     () => unallowedRoundIds([...rounds, ...mapChecks], approvals, rootPath),
     [approvals, mapChecks, rootPath, rounds],
   );
-  const connectorIsOnHere = connectors.isOnHere;
-  const { status: connectorStatus, connectors: connectorRecords } = connectors;
-  const services = useMemo((): ServiceList => {
-    if (connectorStatus !== "ready") return { status: connectorStatus === "loading" ? "reading" : "unread" };
-    return {
-      status: "read",
-      rows: connectorRecords.map((connector) => ({
-        id: connector.id,
-        name: connector.name,
-        here: connectorIsOnHere(connector) ? "on" : connector.enabled ? "waiting" : "off",
-      })),
-    };
-  }, [connectorIsOnHere, connectorRecords, connectorStatus]);
 
   const shownStoreStatus: RoundsStoreStatus = store && storeStatus === "no-vault" ? "loading" : storeStatus;
 
@@ -1179,7 +1169,6 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     running,
     agent,
     agentLabel,
-    services,
     inRepository,
     revision,
     notAllowedHere,
@@ -1196,7 +1185,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     mapCheck,
   }), [
     agent, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
-    rounds, runNow, running, save, services, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
+    rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
   ]);
 }
 

@@ -400,7 +400,7 @@ vault server.
   again as well when a pull puts it back. That is decided as the row is written, from the row
   that is replaced (`src/shared/lib/connectors/connector-consent.ts`). The allowances live in this
   app's own storage, keyed by the folder's path, never in the folder, and hold a digest of the
-  line rather than its text.
+  line rather than its text. A scheduled run reads the list and the consent when it begins.
 - **A reference is the connector's own.** A variable pointing at another connector's
   keychain entry keeps the connector off and says why, and removing it never deletes the
   other connector's token.

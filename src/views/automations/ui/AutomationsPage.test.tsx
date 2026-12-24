@@ -45,7 +45,6 @@ function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerV
     running: null,
     agent: 'ready',
     agentLabel: 'Claude',
-    services: { status: 'read', rows: [] },
     revision: 1,
     notAllowedHere: new Set(),
     changedSinceAllowed: new Set(),
