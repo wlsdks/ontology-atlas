@@ -8,7 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import { operationsOf } from './contract.mjs';
 
@@ -55,7 +55,7 @@ function main(asked) {
   if (found.length + old.length === 0) console.log(`No operation or command holds ${asked.join(' and ')}. \`pnpm catalogue:find\` prints all ${operations.length} operations.`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2).filter((arg) => arg !== '--'));
   } catch (error) {

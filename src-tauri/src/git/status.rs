@@ -12,7 +12,8 @@ use super::repo::{
     divergence_counts, find_repo_root, get_current_branch, get_head_short_hash, get_remote_url,
     get_upstream_ref, holds_git_data, is_head_detached, read_head, unfinished, vault_pathspec,
 };
-use super::runner::{run_git, validate_vault_dir};
+use super::runner::run_git;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

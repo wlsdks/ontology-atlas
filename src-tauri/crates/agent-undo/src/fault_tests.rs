@@ -586,6 +586,59 @@ fn telling_of_a_crash_cut_short_anywhere_is_told_in_the_end() {
     });
 }
 
+/// A deletion cut short anywhere leaves a store the next launch still knows and ends, or no copy.
+#[test]
+fn a_removed_store_whose_deletion_was_cut_short_is_ended_by_the_next_launch() {
+    let mut cases = 0;
+    for (name, fault) in FAULTS {
+        for at in 0.. {
+            let place = Place::new();
+            let store = place.store();
+            let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+            place.first_write();
+            store.end_turn(CONVERSATION, &turn, false).unwrap();
+            assert!(UndoStore::mark_taken_off(&place.stores, &place.vault).unwrap());
+            let run = FaultRun::under(&place.root, at, fault());
+            let _ = UndoStore::forget(&place.stores, &place.vault);
+            let is_reached = run.reached().is_some();
+            drop(run);
+            if !is_reached {
+                break;
+            }
+            cases += 1;
+            place.relaunched();
+            UndoStore::settle_marked(&place.stores, |_, _| MarkedStore::Delete).unwrap();
+            let mut left = Folder::new();
+            collect(&place.stores, &place.stores, &mut left);
+            assert!(left.is_empty(), "{name} at {at}: left {:?}", left.keys());
+        }
+    }
+    assert!(cases >= 9, "only {cases} cases ran");
+}
+
+/// The mark goes with the folder itself, after every copy.
+#[test]
+fn a_store_that_cannot_be_deleted_whole_still_says_whose_it_is() {
+    for at in 0..2 {
+        let place = Place::new();
+        let store = place.store();
+        let turn = store.begin_turn(CONVERSATION, false).unwrap().turn_id;
+        place.first_write();
+        store.end_turn(CONVERSATION, &turn, false).unwrap();
+        assert!(UndoStore::mark_taken_off(&place.stores, &place.vault).unwrap());
+        let run = FaultRun::under(&place.root, at, Fault::Fails);
+        UndoStore::forget(&place.stores, &place.vault).unwrap_err();
+        let (operation, path) = run.reached().unwrap();
+        assert_eq!(operation, Operation::Remove);
+        let holds = path.parent().and_then(Path::parent).unwrap();
+        assert!(
+            confined_files::is_within(&place.stores, holds)
+                && confined_files::is_within(holds, &place.stores),
+            "the copies go before the folder that says whose they are: {path:?}"
+        );
+    }
+}
+
 /// The folder as the turn began is needed to say what changed. Without it no file is named.
 #[test]
 fn a_crash_whose_saved_scan_cannot_be_read_names_no_file() {

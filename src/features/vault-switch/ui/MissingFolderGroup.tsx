@@ -1,6 +1,6 @@
 import { FolderSearch, FolderX } from 'lucide-react';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import type { useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
@@ -8,6 +8,8 @@ import { Button, Dialog } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
+import { useMissingFolderNotes } from '../model/use-missing-folder-notes';
+import type { TellRemovals } from '../model/use-removal-notes';
 
 /**
  * Folders that are gone, as one quiet line at the end of the list that opens a centred review.
@@ -24,6 +26,7 @@ export function MissingFolderGroup({
   onForget,
   onForgetAll,
   onLocate,
+  tellRemovals,
   t,
 }: {
   rows: readonly RecentVaultRow[];
@@ -35,6 +38,7 @@ export function MissingFolderGroup({
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll: (records: readonly LocalFsHandleRecord[]) => void;
   onLocate?: () => void;
+  tellRemovals: TellRemovals;
   t: ReturnType<typeof useTranslations>;
 }) {
   const [open, setOpen] = useState(false);
@@ -110,6 +114,7 @@ export function MissingFolderGroup({
           onForget={onForget}
           onForgetAll={onForgetAll}
           onLocate={onLocate}
+          tellRemovals={tellRemovals}
           t={t}
         />
       )}
@@ -127,6 +132,7 @@ export function MissingFolderReviewDialog({
   onForget,
   onForgetAll,
   onLocate,
+  tellRemovals,
   t,
 }: {
   open: boolean;
@@ -137,10 +143,13 @@ export function MissingFolderReviewDialog({
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll: (records: readonly LocalFsHandleRecord[]) => void;
   onLocate?: () => void;
+  tellRemovals: TellRemovals;
   t: ReturnType<typeof useTranslations>;
 }) {
   const titleId = useId();
   const count = rows.length;
+  const tFolder = useTranslations('settingsFolder');
+  const { asking, noteOf, allNote } = useMissingFolderNotes(open ? rows : [], tellRemovals);
   /*
    * After a forget, focus stays on the review it was pressed in, never `<body>`, once the forgotten
    * rows have left it. Keyed on the rows, not their count: a late answer that lands with the removal
@@ -189,7 +198,10 @@ export function MissingFolderReviewDialog({
         {t('missing.summary', { count })}
       </h2>
       <div className="mt-2 grid gap-4">
-        <MissingFolderReview rows={rows} busy={busy} nowMs={nowMs} onForget={forgetOne} t={t} />
+        <MissingFolderReview rows={rows} busy={busy || asking} noteOf={noteOf} nowMs={nowMs} onForget={forgetOne} t={t} />
+        <p role="status" data-testid="recent-vault-forget-missing-note" className="text-label leading-body text-[color:var(--color-text-secondary)] empty:hidden">
+          {asking ? tFolder('recentForgetChecking') : allNote}
+        </p>
       </div>
       {/* 44px coarse floor on each, since no sweep reaches this dialog. */}
       <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
@@ -215,6 +227,7 @@ export function MissingFolderReviewDialog({
             data-testid="recent-vault-forget-missing"
             onClick={forgetAll}
             busy={busy}
+            disabled={asking}
           >
             {t('missing.forgetAll', { count })}
           </Button>
@@ -228,12 +241,14 @@ export function MissingFolderReviewDialog({
 function MissingFolderReview({
   rows,
   busy,
+  noteOf,
   nowMs,
   onForget,
   t,
 }: {
   rows: readonly RecentVaultRow[];
   busy: boolean;
+  noteOf: (key: string) => string | null;
   nowMs: number;
   onForget: (record: LocalFsHandleRecord) => void;
   t: ReturnType<typeof useTranslations>;
@@ -245,7 +260,7 @@ function MissingFolderReview({
       </p>
       <ul className="grid rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]">
         {rows.map((row) => (
-          <MissingFolderRow key={row.key} row={row} busy={busy} nowMs={nowMs} onForget={onForget} t={t} />
+          <MissingFolderRow key={row.key} row={row} busy={busy} note={noteOf(row.key)} nowMs={nowMs} onForget={onForget} t={t} />
         ))}
       </ul>
     </>
@@ -255,12 +270,15 @@ function MissingFolderReview({
 function MissingFolderRow({
   row,
   busy,
+  note,
   nowMs,
   onForget,
   t,
 }: {
   row: RecentVaultRow;
   busy: boolean;
+  /** What else a forget takes, said before the press. */
+  note: string | null;
   nowMs: number;
   onForget: (record: LocalFsHandleRecord) => void;
   t: ReturnType<typeof useTranslations>;
@@ -300,6 +318,11 @@ function MissingFolderRow({
             ))}
           </p>
         ) : null}
+        {note ? (
+          <p data-testid="recent-vault-forget-note" className="mt-1 text-label leading-body text-[color:var(--color-text-secondary)]">
+            {note}
+          </p>
+        ) : null}
       </div>
       <Button
         variant="ghost"
@@ -307,7 +330,7 @@ function MissingFolderRow({
         data-testid="recent-vault-forget"
         onClick={() => onForget(row.record)}
         disabled={busy}
-        aria-label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
+        aria-label={[t('forgetFolder', { name: row.name }), row.path, note].filter(Boolean).join(' · ')}
         className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)]"
       >
         {t('forget')}

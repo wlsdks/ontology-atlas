@@ -1,12 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
+import type { AgentSessionRow, AgentSessionsRead, AgentSteps, AgentSubagents } from '@/shared/contract/work-status';
 import { HIDDEN_KEEP_MS, SESSIONS_ASK_MS, useAgentSessions } from './use-agent-sessions';
 
-const native = vi.hoisted(() => ({ readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
+const native = vi.hoisted(() => ({ readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
-const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
+const WAITING: AgentSessionsRead = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('useAgentSessions', () => {
@@ -194,19 +195,19 @@ describe('useAgentSessions', () => {
   });
 
   it('hands on a new tool-use step on a row whose state and name did not change', async () => {
-    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 1 }] };
+    const row: AgentSessionRow = { worktreeId: 'feat-a', pid: 41, state: 'working', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 1 }] };
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
     const { result } = renderHook(() => useAgentSessions('/repo', true));
     await settle(0);
-    const stepped = { ...row, toolUses: [...row.toolUses, { atMs: 40_000, count: 2 }] };
+    const stepped = { ...row, toolUses: [...row.toolUses!, { atMs: 40_000, count: 2 }] };
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 2, rows: [stepped] });
     await settle(SESSIONS_ASK_MS);
     expect(result.current.rows[0].toolUses).toEqual(stepped.toolUses);
   });
 
   it('keeps the model, tool uses and subagents of a row while names are off', async () => {
-    const subagents = { status: 'read', running: [], unknown: 1 };
-    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents };
+    const subagents: AgentSubagents = { status: 'read', running: [], unknown: 1 };
+    const row: AgentSessionRow = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', model: 'claude-opus-5-5', toolUses: [{ atMs: 20_000, count: 3 }], subagents };
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
     const { result } = renderHook(() => useAgentSessions('/repo', true, false));
     await settle(0);
@@ -239,9 +240,9 @@ describe('useAgentSessions', () => {
   });
 
   it('holds no step, question or task 10 s after it is hidden, and asks for all of it at once when shown', async () => {
-    const steps = { recent: [{ tool: 'Bash', line: { words: ['PLANTED'] }, startedAtMs: 1, endedAtMs: null, failed: false }], background: [], question: 'PLANTED', contextTokens: 1 };
-    const subagents = { status: 'read', unknown: 0, running: [{ type: 'implementer', number: 1, task: 'PLANTED', steps }] };
-    const row = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', steps, subagents };
+    const steps: AgentSteps = { recent: [{ tool: 'Bash', line: { words: ['PLANTED'], full: null, description: null, scriptLines: null, kind: null }, startedAtMs: 1, endedAtMs: null, failed: false }], background: [], question: 'PLANTED', contextTokens: 1 };
+    const subagents: AgentSubagents = { status: 'read', unknown: 0, running: [{ type: 'implementer', model: null, worktreeId: null, startedAtMs: null, lastRecordAtMs: null, toolUses: [], number: 1, task: 'PLANTED', steps }] };
+    const row: AgentSessionRow = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', steps, subagents };
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
     const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
     await settle(0);
@@ -266,14 +267,14 @@ describe('useAgentSessions', () => {
   });
 
   it('holds no step of an answer that lands long after the page hid', async () => {
-    let answer = (_: unknown) => {};
+    let answer = (_: AgentSessionsRead) => {};
     native.readAgentSessions.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
     const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
     await settle(0);
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await settle(HIDDEN_KEEP_MS + 1000);
-    await act(async () => answer({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', steps: { question: 'PLANTED' } }] }));
+    await act(async () => answer({ status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'working', steps: { recent: [], background: [], question: 'PLANTED', contextTokens: null } }] }));
     expect(result.current.rows).toEqual([{ worktreeId: 'feat-a', pid: 41, state: 'working' }]);
   });
 

@@ -1,3 +1,5 @@
+use std::fs;
+
 use super::*;
 
 const NEWER_RECORD: &[u8] =

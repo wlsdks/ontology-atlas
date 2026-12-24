@@ -1,33 +1,40 @@
 //! The files `pnpm operation:new` writes an operation from, compiled against today's traits and
 //! registered, so a template that falls behind fails before anyone uses it.
 
-#[path = "operation_templates/new_fetch.rs"]
-mod new_fetch;
-#[path = "operation_templates/new_query.rs"]
-mod new_query;
+mod operation_templates {
+    use crate::the_domain::TheDomain;
+
+    act_door::operations! {
+        pub register for TheDomain;
+        fetch new_fetch::NewFetch;
+        query new_query::NewQuery;
+        cue new_cue::NewCue;
+    }
+
+    pub fn page_types() -> atlas_contract::page_types::PageTypes {
+        with_listed(atlas_contract::page_types::PageTypes::new("NewOperations"))
+    }
+}
 
 mod the_domain {
+    #[derive(Clone)]
     pub struct TheDomain;
 }
 
 use act_door::{CatalogueBuilder, Dispatched, Failure, PageMint};
-use atlas_contract::page_types::PageTypes;
 use serde_json::json;
 
-use new_fetch::NewFetch;
-use new_query::NewQuery;
 use the_domain::TheDomain;
 
 #[test]
 fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field() {
     let mut catalogue = CatalogueBuilder::default();
-    catalogue.fetch::<NewFetch>(TheDomain);
-    catalogue.query::<NewQuery>(TheDomain);
+    operation_templates::register(&mut catalogue, &TheDomain);
     let catalogue = catalogue.build().expect("no name twice");
-    let page = PageTypes::new("NewOperations")
-        .fetch::<NewFetch>()
-        .query::<NewQuery>();
-    assert_eq!(page.names(), ["new_fetch", "new_query"]);
+    assert_eq!(
+        operation_templates::page_types().names(),
+        ["new_cue", "new_fetch", "new_query"]
+    );
 
     let caller = PageMint::take().expect("the one mint").caller();
     let ask = |name, input| catalogue.dispatch(&caller, name, &input);
@@ -39,7 +46,12 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
         ask("new_query", json!({})),
         Ok(Dispatched::Answered(_))
     ));
+    assert!(matches!(
+        ask("new_cue", json!({})),
+        Ok(Dispatched::Answered(_))
+    ));
     for (name, input) in [
+        ("new_cue", json!({ "unknown": 1 })),
         ("new_fetch", json!({ "isBrief": true, "unknown": 1 })),
         ("new_query", json!({ "unknown": 1 })),
     ] {

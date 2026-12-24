@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
+use tauri::{AppHandle, Emitter};
+
 use super::discovery_rules::{
     DISCOVERY_MAX_DEPTH, DISCOVERY_MIN_FILE_BYTES, SkipReason, discovery_accepts_directory,
     discovery_skip_reason,
@@ -16,7 +18,7 @@ use super::note_vault::{NoteVaultPick, remember_note_vault};
 use super::source_offer::{SourceOffer, forget_source_offers, remember_source_offer};
 
 /// The page listens on this name; the Library stage is the only listener.
-pub(crate) const SOURCE_DROP_EVENT: &str = "source-drop";
+const SOURCE_DROP_EVENT: &str = "source-drop";
 
 /// A folder drop lists at most this many files; past it the offer says it stopped.
 const DROP_MAX_FILES: usize = 20_000;
@@ -126,6 +128,37 @@ pub enum SourceDropEvent {
 fn last_drop_keys() -> &'static Mutex<Vec<String>> {
     static LAST: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
     LAST.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// The native window drop is the only way a dropped path reaches the Library: Rust offers
+/// what was dropped and the page gets the offer, never a path it could name itself. The
+/// walk runs on its own thread because this callback is on the main thread.
+pub(crate) fn answer_drag_drop(app: &AppHandle, event: &tauri::DragDropEvent) {
+    if !drop_armed() {
+        return;
+    }
+    match event {
+        tauri::DragDropEvent::Enter { .. } => {
+            let _ = app.emit(SOURCE_DROP_EVENT, SourceDropEvent::Over);
+        }
+        tauri::DragDropEvent::Leave => {
+            let _ = app.emit(SOURCE_DROP_EVENT, SourceDropEvent::Leave);
+        }
+        tauri::DragDropEvent::Drop { paths, .. } => {
+            let Some(drop) = begin_armed_drop() else {
+                return;
+            };
+            let _ = app.emit(SOURCE_DROP_EVENT, SourceDropEvent::Reading);
+            let app = app.clone();
+            let paths = paths.clone();
+            std::thread::spawn(move || {
+                answer_drop(drop, &paths, |event| {
+                    let _ = app.emit(SOURCE_DROP_EVENT, event);
+                });
+            });
+        }
+        _ => {}
+    }
 }
 
 /// Walks what drop number `drop` carried, then, only if no later drop has begun, withdraws the

@@ -1,6 +1,7 @@
 use super::*;
 use crate::git::recheck::{RecheckCommit, commit_as_seen, commit_in_turn, open_vault_with_journal};
-use crate::git::test_support::{Scratch, connect};
+use crate::git::test_support::Scratch;
+use crate::test_git::connect;
 use std::fs;
 use std::process::Command;
 

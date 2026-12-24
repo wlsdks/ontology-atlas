@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -209,7 +209,7 @@ export function pendingSpecs(): string[] {
     .map(({ spec }) => spec);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const tests = pendingTests();
   const specs = pendingSpecs();
   if (process.argv.includes("--json")) {

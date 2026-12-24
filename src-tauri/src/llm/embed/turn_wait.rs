@@ -36,7 +36,7 @@ pub(crate) fn ring() {
 }
 
 /// Sets a job's stop and wakes every turn wait, which reads its stop only when woken.
-pub(crate) fn stop(flag: &AtomicBool) {
+pub(crate) fn stop_embedding(flag: &AtomicBool) {
     flag.store(true, Ordering::SeqCst);
     ring();
 }

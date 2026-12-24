@@ -550,7 +550,7 @@ describe('focused check suggestions', () => {
 
   it('runs the native bridge tests and the readiness check for every native vault bridge file, a security surface', () => {
     const folder = 'src/shared/lib/vault-folder/native-vault';
-    for (const name of ['tauri-vault-files', 'tauri-library-sources', 'tauri-audit-source']) {
+    for (const name of ['tauri-vault-files', 'tauri-library-sources', 'tauri-map-analysis-record']) {
       const path = `${folder}/${name}.ts`;
       assert.ok(existsSync(path), path);
       const suggested = suggestFocusedChecks([path]);
@@ -666,6 +666,7 @@ describe('focused check suggestions', () => {
       'pnpm rust:test -p ontology-atlas -p project-source',
     ]);
     assert.deepEqual(crateTests(['src/shared/lib/project-source/agent-file-scan-protocol.ts']), ['pnpm rust:test -p agent-file-scan'], 'the types a crate writes');
+    assert.deepEqual(crateTests(['src/features/any-feature/contract.ts']), ['pnpm rust:test -p ontology-atlas'], 'the types a feature writes');
     assert.deepEqual(
       crateTests(['src/features/map/ui/Map.tsx']),
       [],

@@ -14,9 +14,7 @@ function isConceptKind(kind: unknown): boolean {
 }
 
 function turnCompletedAt(status: LocalVaultState["agentActivityStatus"]): number | null {
-  if (!status.valid || status.heartbeat?.state !== "complete") return null;
-  const atMs = Date.parse(status.heartbeat.updatedAt);
-  return Number.isFinite(atMs) ? atMs : null;
+  return status.kind === "written" && status.heartbeat.state === "complete" ? Date.parse(status.heartbeat.updatedAt) : null;
 }
 
 function latestLineAtMs(record: LocalVaultState["mapAnalysisRecord"]): number | null {

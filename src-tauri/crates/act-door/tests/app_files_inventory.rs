@@ -13,7 +13,7 @@
 //! - a file name built when the code runs (`format!`), or one with no ending of `ENDINGS` that is
 //!   neither the last part of a write call's argument nor put in place by `with_file_name`;
 //! - which folder a function that is given one, and names the file in it, is called with
-//!   (`llm_audit::reserve`);
+//!   (`llm_audit::append`);
 //! - which of the files it names a listed function still writes, once it writes one of them;
 //! - whether a method is ours when its value's type is not written in the function: it then counts
 //!   as ours;

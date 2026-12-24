@@ -117,7 +117,7 @@ export const rules = [
     reason: 'the Unknowns screen or its reader changed — two e2e specs measure its pipeline row and long list',
     matches: [
       /^src\/views\/unknowns\//,
-      /^src-tauri\/(?:src\/vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,
+      /^src-tauri\/(?:src\/open_vault|crates\/vault-document\/src)\/recorded_unknowns\.rs$/,
     ],
   },
   {

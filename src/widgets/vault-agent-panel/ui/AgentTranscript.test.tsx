@@ -108,7 +108,7 @@ describe('AgentTranscript', () => {
     expect(screen.getByTestId('agent-turn-receipt')).toHaveTextContent(panel('en')('receiptNoReads', { requests: 1 }));
   });
 
-  it.each(['agent-turn-running', 'request-too-large: 262144'])('says why the app refused the turn (%s), with its code and the refusal under Details', (refusal) => {
+  it.each(['agent-turn-running', 'request-too-large: 262144', 'audit-end-failed: audit-log-busy'])('says why the app ended the turn (%s), with its code and the whole failure under Details', (refusal) => {
     const notice = panel('ko')('notice.failed');
     renderTranscript([turn({ status: 'failed', events: [...turn().events, { kind: 'notice', code: 'failed', text: `${notice} (${refusal})` }] })]);
     const card = screen.getByTestId('agent-error');

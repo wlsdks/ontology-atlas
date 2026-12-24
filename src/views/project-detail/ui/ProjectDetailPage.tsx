@@ -74,7 +74,7 @@ import { CompositionLegend, UnheldConcepts } from "./composition/CompositionLege
 import { CompositionEmpty } from "./composition/CompositionEmpty";
 import { PageHeaderBar } from "@/shared/ui/layout/page-header-bar";
 import { textOfAddress } from "@/shared/lib/navigation/app-address";
-import { useOpenWhereWaiting } from "@/features/agent-attention";
+import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 
 const NO_CONCEPTS: ProjectHoldings["unheld"] = [];

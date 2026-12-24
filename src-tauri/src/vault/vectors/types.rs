@@ -44,7 +44,10 @@ pub(crate) enum VectorFailure {
     /// `ModelFailedDetail`.
     ModelFailed,
     Write,
+    /// Nothing was sent.
     AuditBlocked,
+    /// Something was sent, and its end could not be written.
+    AuditEndFailed,
     Unreadable,
 }
 

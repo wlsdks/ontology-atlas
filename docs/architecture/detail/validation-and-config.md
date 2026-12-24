@@ -289,7 +289,8 @@ rewrite".
 
 **R-CFG-9. Every key the page stores is on one list, goes through the one helper, and a new key
 starts with `atlas.`** Today there are seven prefixes; the existing keys stay as they are, since a
-rename would lose every person's preferences. *Held by.* The key test, extended; a lint on a
+rename would lose every person's preferences. A feature that stands in one folder needs no line on the
+list: its keys start with `atlas.feature.<id>.`, by which they are found when it leaves (S35). *Held by.* The key test, extended; a lint on a
 direct `localStorage` call (2 files today, counted down).
 
 ---

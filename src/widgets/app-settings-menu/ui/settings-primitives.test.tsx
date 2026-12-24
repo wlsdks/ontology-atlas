@@ -4,10 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences/text-size';
 import en from '../../../../messages/en.json';
-import {
-  SettingsRow,
-  ArmedChip,
-} from './settings-primitives';
+import { SettingsRow } from './settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 
 const push = vi.fn();
 vi.mock("@tanstack/react-router", async (importOriginal) => {

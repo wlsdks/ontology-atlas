@@ -1,37 +1,35 @@
-//! The turn's tool server: the conversation's bundled MCP child (`vault_agent_tools`), whose
-//! allowlist, cleared environment and reply cut apply to every call. Each reply is
-//! remembered there for the audit line of the body that carries it.
+//! The turn's tool server: the conversation's tools, as the root's `FolderSide` runs them. Its
+//! allowlist, cleared environment and reply cut apply to every call. Each reply is remembered
+//! there for the audit line of the body that carries it.
 
 use serde_json::Value;
 
 use super::ordered_json::{self, Json};
+use super::protocol::ProviderName;
 use super::provider::AgentTool;
 use super::rounds::Server;
 use super::tool_branches::ServerReply;
 use crate::coded_error::coded;
-use crate::vault_agent_tools::{Conversations, Program, allowed_tools, folder_to_connect};
+use crate::llm::folder_side::{Conversation, FolderSide, ToolCall};
 
 pub(super) struct BridgeServer<'a> {
-    conversations: &'a Conversations,
-    program: &'a (dyn Fn() -> Result<Program, String> + Send + Sync),
-    window: &'a str,
-    conversation: &'a str,
+    folder_side: &'a dyn FolderSide,
+    conversation: Conversation<'a>,
+    provider: ProviderName,
     vault_path: &'a str,
 }
 
 impl<'a> BridgeServer<'a> {
     pub(super) fn new(
-        conversations: &'a Conversations,
-        program: &'a (dyn Fn() -> Result<Program, String> + Send + Sync),
-        window: &'a str,
-        conversation: &'a str,
+        folder_side: &'a dyn FolderSide,
+        conversation: Conversation<'a>,
+        provider: ProviderName,
         vault_path: &'a str,
     ) -> Self {
         BridgeServer {
-            conversations,
-            program,
-            window,
+            folder_side,
             conversation,
+            provider,
             vault_path,
         }
     }
@@ -39,32 +37,23 @@ impl<'a> BridgeServer<'a> {
 
 impl Server for BridgeServer<'_> {
     fn tools(&self) -> Vec<AgentTool> {
-        allowed_tools()
-            .iter()
-            .map(AgentTool::from_catalog)
-            .collect()
+        self.folder_side.tools()
     }
 
     fn call(&mut self, name: &str, args: &Json) -> Result<ServerReply, String> {
         // The model's arguments as it wrote them; the child reads them as JSON, key order aside.
         let arguments: Value = serde_json::from_str(&ordered_json::to_text(args))
             .map_err(|_| coded("tool-arguments-invalid", name))?;
-        let reply = self.conversations.call(
-            || (self.program)(),
-            self.window,
-            self.conversation,
-            self.vault_path,
+        self.folder_side.call(&ToolCall {
+            conversation: self.conversation,
+            provider: self.provider,
+            vault_path: self.vault_path,
             name,
-            &arguments,
-        )?;
-        Ok(ServerReply {
-            text: reply.text,
-            is_error: reply.is_error,
-            wrote_nothing: reply.wrote_nothing,
+            arguments: &arguments,
         })
     }
 
     fn folder_to_connect(&self, project: Option<&str>) -> Option<String> {
-        folder_to_connect(self.vault_path, project)
+        self.folder_side.folder_to_connect(self.vault_path, project)
     }
 }

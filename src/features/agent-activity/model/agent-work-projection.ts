@@ -1,4 +1,5 @@
-import type { AgentActivityState, AgentActivityStatus } from '@/entities/vault-session';
+import { freshHeartbeat, type AgentActivityStatus } from '@/entities/vault-session';
+import type { AgentState } from '@/shared/contract/vault';
 import type { AgentWorkSession } from '@/shared/lib/agent-activity/agent-work-session';
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 
@@ -8,7 +9,7 @@ export interface AgentWorkProjection {
   mode: AgentWorkMode;
   agentName: string | null;
   rawAgentName: string | null;
-  phase: AgentActivityState | null;
+  phase: AgentState | null;
   summary: string | null;
   targetSlug: string | null;
   files: string[];
@@ -20,7 +21,7 @@ export interface AgentWorkProjection {
 
 export interface AgentLiveWorkInput {
   rawAgentName: string | null;
-  phase: Exclude<AgentActivityState, 'complete'>;
+  phase: Exclude<AgentState, 'complete'>;
   summary: string | null;
   targetSlug: string | null;
   lastTool: string | null;
@@ -67,22 +68,21 @@ export function deriveAgentWorkProjection(
       startedAt: liveWork.startedAt,
     };
   }
-  const beat = status?.valid && !status.stale ? status.heartbeat : null;
+  const beat = freshHeartbeat(status);
   const last = sessions.at(-1) ?? null;
 
   if (beat && beat.state !== 'complete') {
-    const updatedAt = Date.parse(beat.updatedAt);
     return {
       mode: 'live',
       agentName: agentDisplayName(beat.agent),
       rawAgentName: beat.agent,
       phase: beat.state,
-      summary: beat.focus.summary,
-      targetSlug: beat.focus.ontologySlug,
-      files: beat.focus.files,
-      nextStep: beat.plan[0] ?? null,
-      lastTool: beat.evidence.mcp.at(-1) ?? null,
-      updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
+      summary: beat.summary,
+      targetSlug: beat.concept,
+      files: beat.files,
+      nextStep: beat.nextStep,
+      lastTool: beat.lastTool,
+      updatedAt: Date.parse(beat.updatedAt),
     };
   }
 
@@ -92,9 +92,9 @@ export function deriveAgentWorkProjection(
       agentName: agentDisplayName(last.agent),
       rawAgentName: last.agent,
       phase: null,
-      summary: beat?.focus.summary ?? null,
-      targetSlug: beat?.focus.ontologySlug ?? last.lastTarget,
-      files: beat?.focus.files ?? [],
+      summary: beat?.summary ?? null,
+      targetSlug: beat?.concept ?? last.lastTarget,
+      files: beat?.files ?? [],
       nextStep: null,
       lastTool: last.lastTool,
       updatedAt: last.endAt,
@@ -102,18 +102,17 @@ export function deriveAgentWorkProjection(
   }
 
   if (beat) {
-    const updatedAt = Date.parse(beat.updatedAt);
     return {
       mode: 'completed',
       agentName: agentDisplayName(beat.agent),
       rawAgentName: beat.agent,
       phase: null,
-      summary: beat.focus.summary,
-      targetSlug: beat.focus.ontologySlug,
-      files: beat.focus.files,
+      summary: beat.summary,
+      targetSlug: beat.concept,
+      files: beat.files,
       nextStep: null,
-      lastTool: beat.evidence.mcp.at(-1) ?? null,
-      updatedAt: Number.isFinite(updatedAt) ? updatedAt : null,
+      lastTool: beat.lastTool,
+      updatedAt: Date.parse(beat.updatedAt),
     };
   }
 

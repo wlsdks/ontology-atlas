@@ -1,15 +1,21 @@
-use act_door::CatalogueBuilder;
-
 use super::reads::Reads;
 
 #[cfg(test)]
-mod generated_types_tests;
-mod vault_activity_log;
+mod asked_page_tests;
 #[cfg(test)]
-mod vault_activity_log_tests;
+mod generated_types_tests;
+#[cfg(test)]
+mod vault_records_tests;
 
-use vault_activity_log::VaultActivityLog;
-
-pub(crate) fn register(catalogue: &mut CatalogueBuilder, reads: &Reads) {
-    catalogue.fetch::<VaultActivityLog>(reads.clone());
+act_door::operations! {
+    pub(crate) register for Reads;
+    fetch vault_activity_log::VaultActivityLog;
+    fetch vault_agent_heartbeat::VaultAgentHeartbeat;
+    fetch vault_agent_work::VaultAgentWork;
+    fetch vault_analyses::VaultAnalyses;
+    fetch vault_collections::VaultCollections;
+    fetch vault_finished_check::VaultFinishedCheck;
+    fetch vault_rounds_ledger::VaultRoundsLedger;
+    fetch vault_removals_told::VaultRemovalsTold;
+    fetch vault_sent_log::VaultSentLog;
 }

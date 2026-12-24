@@ -126,7 +126,8 @@ pub(crate) fn create_index_dir(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn named_by_key(dir: &Path) -> bool {
+/// Whether `dir` is a real folder, no link, with the form of name [`crate::vault_key`] gives.
+pub fn named_by_key(dir: &Path) -> bool {
     dir.file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| {

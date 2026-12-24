@@ -62,8 +62,14 @@ process the same thing.
   and rejects with the failure. The page's one `call` makes both a `Reply`
   ([detail/page-joint.md](detail/page-joint.md), R-PAGE-4), so a screen reads one form while the
   wire, and every fake of it, stays as it is.
-- **A shell command is not an operation.** A command that needs the window, the tray or the app
-  itself stays an ordinary Tauri command on a named list. Only the page can call it.
+- **A shell command is not an operation.** A command of the app itself that needs the window or the tray
+  stays an ordinary Tauri command on a named list. Only the page can call it.
+- **A cue is an operation, and not an act.** It is a small effect on the person's own screen that keeps
+  nothing and that nothing depends on, as a notification: there is no target to offer, nothing to verify and
+  nothing to settle. It is answered at once, as a query is. What changes a file, a program, a repository
+  or another computer is an act. Until S10 only the page calls the dispatcher; S10 gives the cue its row
+  in the table of section 5, and `dispatch` does not compile with a second kind of caller before that is
+  decided.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
   every operation both ways and compares the answers.
 - **The thread is the dispatcher's choice, never the author's.** The kind of operation decides, as
@@ -445,7 +451,7 @@ each new caller would need its own copy.
 
 **Evidence.** Section 1, each VERIFIED. Record `4ad7e639`'s own falsifier. The three costs of 5.11,
 answered in section 2. The repository already refuses a function by lint outside its one allowed
-place (`src-tauri/clippy.toml:9-16`, `:26-33` keep every network send inside `send_logged`) and
+place (`src-tauri/clippy.toml` refuses each network send outside the calls that say why they may) and
 already proves with a planted bypass that a write cannot skip its check
 (`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change

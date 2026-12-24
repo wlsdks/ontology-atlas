@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FieldLight, FieldLightsRead, FieldRead } from '@/shared/lib/work-status/tauri-work-status-field';
 
-import { lateRead } from '@/tests/helpers/late-read';
+import { lateRead, type ReadOf } from '@/tests/helpers/late-read';
 
 import { NO_LIGHTS, useField, withLights } from './use-field';
 
-const native = vi.hoisted(() => ({ readField: vi.fn(), readFieldLights: vi.fn() }));
+const native = vi.hoisted(() => ({ readField: vi.fn<ReadOf<'work_status_field'>>(), readFieldLights: vi.fn<ReadOf<'work_status_field_lights'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status-field', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
 const light = (path: string, dot = 1): FieldLight => ({ dot, path, hands: [], uncommitted: [], isNew: false, isFolder: false });

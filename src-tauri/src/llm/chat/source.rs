@@ -6,9 +6,10 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use super::super::folder_side::InstalledFolderSide;
+use super::super::requests::claim_request;
 use super::*;
 use serde_json::{Value, json};
-use std::path::PathBuf;
 
 #[cfg(test)]
 mod tests;
@@ -44,14 +45,15 @@ fn endpoint(base_url: &str) -> Result<String, String> {
 }
 fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<Value, String> {
     let url = format!("{base}/api/{path}");
+    let address = Address::read(&url).map_err(|_| "model-unavailable")?;
     let payload = body.unwrap_or("");
     let draft = AuditDraft {
         v: 1,
         at: llm_audit::now_iso(),
         provider: LOCAL_PROVIDER.into(),
-        host: host_of(&url).into(),
+        host: host_of(&url),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -64,25 +66,29 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
         embed: None,
         download: None,
     };
-    let reservation =
-        llm_audit::reserve(audit, draft).map_err(|e| format!("{AUDIT_BLOCKED_PREFIX}{e}"))?;
+    let reservation = llm_audit::reserve(audit, draft, llm_audit::START_WAIT)
+        .map_err(|e| format!("{AUDIT_BLOCKED_PREFIX}{e}"))?;
     let headers = vec![("content-type".into(), "application/json".into())];
     let call = match body {
-        Some(body) => Call::post(&url, body.as_bytes()),
+        Some(body) => Call::post(&address, body.as_bytes()),
         None => Call::get(&url),
     };
     let started = Instant::now();
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let echo = send_text(&call.headers(&headers).total(METADATA_TIMEOUT), Stop::Never)
         .map_err(|_| "model-unavailable".to_string());
     let status = echo.as_ref().ok().map(|(status, _)| *status);
-    llm_audit::finalize(
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
-            outcome: if status == Some(200) { "ok" } else { "error" }.into(),
+            outcome: if status == Some(200) {
+                AuditEnd::Ok
+            } else {
+                AuditEnd::Error
+            },
             http_status: status,
             response_chars: echo
                 .as_ref()
@@ -90,6 +96,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
                 .map_or(0, |(_, body)| body.chars().count()),
             duration_ms: llm_audit::elapsed_ms(started),
         },
+        llm_audit::END_WAIT,
     )?;
     let (status, body) = echo?;
     if status != 200 || body.len() > 512 * 1024 {
@@ -166,15 +173,31 @@ fn require_same_capacity(
     }
     Ok(())
 }
+/// Where a question about sources writes its line: the app's own folder, since no vault is open to it.
+pub(in crate::llm) fn source_audit_dir(
+    app: &tauri::AppHandle,
+) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    let root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|_| "audit-blocked:app-data-unavailable")?
+        .join("source-briefing");
+    std::fs::create_dir_all(&root).map_err(|_| "audit-blocked:app-data-unavailable")?;
+    let metadata =
+        std::fs::symlink_metadata(&root).map_err(|_| "audit-blocked:app-data-unavailable")?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err("audit-blocked:app-data-unavailable".into());
+    }
+    Ok(root)
+}
 #[tauri::command(async)]
 pub fn source_model_capacity(
     app: tauri::AppHandle,
     base_url: String,
     model: String,
 ) -> Result<SourceModelCapacity, String> {
-    crate::blocking::in_place(|| {
-        capacity(&super::super::source_audit_dir(&app)?, &base_url, &model)
-    })
+    crate::blocking::in_place(|| capacity(&source_audit_dir(&app)?, &base_url, &model))
 }
 fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result<String, String> {
     if packet.len() > limit {
@@ -217,64 +240,89 @@ fn request_body(packet: &str, model: &str, locale: &str, limit: usize) -> Result
     }
     Ok(json!({"model":model,"stream":false,"temperature":0,"max_tokens":OUTPUT_TOKENS,"reasoning_effort":"none","response_format":{"type":"json_schema","json_schema":{"name":"git_briefing","strict":true,"schema":serde_json::from_str::<Value>(RESPONSE_SCHEMA).map_err(|_| "invalid-packet")?}},"messages":[{"role":"system","content":format!("{PROMPT} Every reason, check and limit must use the same claim object as change, never a string. JSON schema: {RESPONSE_SCHEMA}. All natural-language titles and claim text MUST be in {language}, regardless of the source language. Translate source wording. Keep JSON property names, numerical values and evidence IDs unchanged.{writing_rule}")},{"role":"user","content":packet}]}).to_string())
 }
-#[expect(
-    clippy::too_many_arguments,
-    reason = "each argument is a named field of the command the WebView sends"
-)]
-#[tauri::command]
-pub async fn source_briefing_chat(
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    request_id: String,
-    source_path: String,
-    head: String,
-    snapshot: String,
-    base_url: String,
-    model: String,
-    locale: String,
-    packet: String,
-    expected_capacity: SourceModelCapacity,
+/// What the person asked of the model on this computer about one source packet.
+pub(crate) struct SourceQuestion {
+    pub base_url: String,
+    pub model: String,
+    pub locale: String,
+    pub packet: String,
+    pub expected_capacity: SourceModelCapacity,
+}
+
+/// Asks it for the request the page prepared, which its Stop ends. The line goes to the app's own
+/// folder. `verify_snapshot` is [`answer`]'s.
+pub(crate) async fn ask_about_sources(
+    window: &tauri::WebviewWindow,
+    request_id: &str,
+    question: SourceQuestion,
+    verify_snapshot: impl Fn() -> Result<(), String> + Send + 'static,
 ) -> Result<LlmChatEcho, String> {
-    let mut owned = requests::registry().claim(window.label(), &request_id)?;
-    let audit: PathBuf = super::super::source_audit_dir(&app)?;
+    use tauri::Manager;
+    let mut ticket = claim_request(window, request_id)?;
+    let audit = source_audit_dir(window.app_handle())?;
+    let folder_side = InstalledFolderSide::clone(&window.state::<InstalledFolderSide>());
     tauri::async_runtime::spawn_blocking(move || {
-        crate::git::briefing::verify_source_snapshot(&source_path, &head, &snapshot)?;
-        if !matches!(
-            owned.receiver.try_recv(),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
-        ) {
-            return Err("cancelled".into());
-        }
-        let actual_capacity = capacity(&audit, &base_url, &model)?;
-        if !matches!(
-            owned.receiver.try_recv(),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty)
-        ) {
-            return Err("cancelled".into());
-        }
-        require_same_capacity(&actual_capacity, &expected_capacity)?;
-        let body = request_body(&packet, &model, &locale, actual_capacity.input_byte_limit)?;
-        let result = chat_with(
-            ProviderName::Local,
+        answer(
+            &question,
+            &mut ticket,
             &audit,
-            &model,
-            None,
-            &Target::Address {
-                base_url: &base_url,
-            },
-            &body,
-            AuditScopeInput {
-                nodes: vec![],
-                prompt_chars: body.chars().count(),
-                vault_chars: 0,
-                tools: vec![],
-            },
-            |request| send_chat(request, SOURCE_TIMEOUT, &mut owned.receiver),
-        )?;
-        crate::git::briefing::verify_source_snapshot(&source_path, &head, &snapshot)?;
-        require_same_capacity(&capacity(&audit, &base_url, &model)?, &expected_capacity)?;
-        Ok(result)
+            &*folder_side,
+            verify_snapshot,
+        )
     })
     .await
     .map_err(|_| "analysis-failed".to_string())?
+}
+
+/// Asks it, logged in `audit`. `verify_snapshot` fails when the source moved from what the packet
+/// was made of; it is asked before anything is sent and again of the answer.
+fn answer(
+    question: &SourceQuestion,
+    ticket: &mut Request,
+    audit: &Path,
+    folder_side: &dyn FolderSide,
+    verify_snapshot: impl Fn() -> Result<(), String>,
+) -> Result<LlmChatEcho, String> {
+    let SourceQuestion {
+        base_url,
+        model,
+        locale,
+        packet,
+        expected_capacity,
+    } = question;
+    verify_snapshot()?;
+    if !matches!(
+        ticket.receiver.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ) {
+        return Err("cancelled".into());
+    }
+    let actual_capacity = capacity(audit, base_url, model)?;
+    if !matches!(
+        ticket.receiver.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ) {
+        return Err("cancelled".into());
+    }
+    require_same_capacity(&actual_capacity, expected_capacity)?;
+    let body = request_body(packet, model, locale, actual_capacity.input_byte_limit)?;
+    let result = chat_with(
+        ProviderName::Local,
+        audit,
+        model,
+        None,
+        &Target::Address { base_url },
+        &body,
+        AuditScopeInput {
+            nodes: vec![],
+            prompt_chars: body.chars().count(),
+            vault_chars: 0,
+            tools: vec![],
+        },
+        folder_side,
+        |request| send_chat(request, SOURCE_TIMEOUT, &mut ticket.receiver),
+    )?;
+    verify_snapshot()?;
+    require_same_capacity(&capacity(audit, base_url, model)?, expected_capacity)?;
+    Ok(result)
 }

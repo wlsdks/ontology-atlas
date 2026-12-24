@@ -6,6 +6,7 @@
 
 mod reply_shape;
 
+use analysis_archive_format::{AnalysisArchive, ArchiveError};
 use ontology_graph::{
     Direction, NodeSort, Operation, QueryError, QueryRequest, RELATION_TYPE_VALUES,
     SEARCH_BUDGET_MAX, SelectionArguments, is_match_nodes, match_nodes,
@@ -17,7 +18,6 @@ use super::argument_checks::{
     optional_one_of, optional_positive_integer, optional_text_list, positive_integer,
     required_non_blank_text,
 };
-use crate::analysis_records::{AnalysisArchive, ArchiveError};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
 use crate::dispatch::CallContext;

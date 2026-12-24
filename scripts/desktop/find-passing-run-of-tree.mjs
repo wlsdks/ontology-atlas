@@ -15,7 +15,6 @@
  */
 import { appendFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
 
 const DEFAULT_REPO = "wlsdks/ontology-atlas";
 export const RUN_LIMIT = 40;
@@ -114,6 +113,6 @@ function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (import.meta.main) {
   main();
 }

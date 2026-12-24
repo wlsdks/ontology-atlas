@@ -22,7 +22,7 @@ fn beside<T>(planted: &Planted, before: &str, after: &str, press: impl FnOnce() 
          exit $code"
     );
     crate::test_program::write_stand_in(&folder.join("git"), &git);
-    let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+    let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
     let answer = press();
     drop(own_git);
     answer

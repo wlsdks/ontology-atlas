@@ -12,10 +12,11 @@ use quote::{quote, quote_spanned};
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
-    Attribute, Error, Expr, ExprLit, Field, Fields, GenericArgument, Generics, Ident, Item, Lit,
-    Meta, PathArguments, Token, Type, TypePath, parse_macro_input,
+    Attribute, Error, Expr, ExprLit, Field, Fields, GenericArgument, Generics, Ident, Item,
+    ItemImpl, Lit, Meta, PathArguments, Token, Type, TypePath, parse_macro_input,
 };
 
+mod failure_codes;
 #[cfg(test)]
 mod tests;
 
@@ -49,6 +50,14 @@ pub fn wire(way: TokenStream, item: TokenStream) -> TokenStream {
     let way = parse_macro_input!(way as Way);
     let item = parse_macro_input!(item as Item);
     spelled(&way, &item)
+        .unwrap_or_else(Error::into_compile_error)
+        .into()
+}
+
+/// On an `impl FailureCode`: writes its `codes` from its `code`.
+#[proc_macro_attribute]
+pub fn lists_codes(_: TokenStream, item: TokenStream) -> TokenStream {
+    failure_codes::listed(parse_macro_input!(item as ItemImpl))
         .unwrap_or_else(Error::into_compile_error)
         .into()
 }

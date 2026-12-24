@@ -20,6 +20,8 @@ export interface BuildFromCodeState {
   stage: BuildFromCodeStage;
   /** The screen must render `displayPath` before offering `confirm`. */
   location: ProjectVaultLocation | null;
+  /** The folder chosen in the picker, which is the map itself when one was picked. */
+  picked: string | null;
   reusesExisting: boolean;
   /** An `atlas/` there holds something that is no map, so none can be made in it. */
   atlasTaken: boolean;
@@ -27,7 +29,7 @@ export interface BuildFromCodeState {
 }
 
 export interface BuildFromCodeDeps {
-  openRecord: (record: LocalFsHandleRecord) => Promise<unknown>;
+  openRecord: (record: LocalFsHandleRecord, options: { picked: string | null }) => Promise<unknown>;
   /** Called with the project root, never the vault. */
   handoff: (location: ProjectVaultLocation) => void;
 }
@@ -35,6 +37,7 @@ export interface BuildFromCodeDeps {
 const IDLE: BuildFromCodeState = {
   stage: 'idle',
   location: null,
+  picked: null,
   reusesExisting: false,
   atlasTaken: false,
   errorText: null,
@@ -62,6 +65,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
     setState({
       stage: 'confirm',
       location: project ? { ...location, projectRoot: project } : location,
+      picked,
       reusesExisting: map !== null,
       atlasTaken: map === null && folder?.atlasTaken === true,
       errorText: null,
@@ -101,14 +105,14 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
         name,
         createdAt: now,
         lastAccessedAt: now,
-      });
+      }, { picked: state.picked });
       handoff(location);
       setState(IDLE);
     } catch (error) {
       // Staying on `confirm` keeps the path and button, so a fixable failure is one press from retry.
       setState((s) => ({ ...s, stage: 'confirm', errorText: failureCodeOrEmpty(error) }));
     }
-  }, [state.location, state.stage, state.reusesExisting, state.atlasTaken, openRecord, handoff]);
+  }, [state.location, state.picked, state.stage, state.reusesExisting, state.atlasTaken, openRecord, handoff]);
 
   /** Opens the project folder itself, unchanged: a docs site, or a folder whose `atlas` holds something else. */
   const openAsIs = useCallback(async () => {
@@ -124,8 +128,8 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       name: handle.name,
       createdAt: now,
       lastAccessedAt: now,
-    });
-  }, [state.location, state.stage, openRecord]);
+    }, { picked: state.picked });
+  }, [state.location, state.picked, state.stage, openRecord]);
 
   return { ...state, chooseProject, offerProject, confirm, openAsIs, reset };
 }

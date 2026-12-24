@@ -11,7 +11,7 @@ use serde::Serialize;
 use std::path::Path;
 use std::time::Duration;
 
-pub(crate) use project_source::source_digest;
+use project_source::source_digest;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

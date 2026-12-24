@@ -52,7 +52,7 @@ const native = vi.hoisted(() => {
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true }));
 
 import type { AcpEvent, AcpTurnCompletion } from '@/features/acp-session';
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { answerOutcome, type DocumentAnswers } from '@/features/question-answer';
 import { workCardHoldsSeat, workRuns } from '@/features/work-run';
 import { documentDraftScope, holdEditorText } from '@/entities/docs-vault';

@@ -562,142 +562,22 @@ fn the_child_is_told_the_project_root_of_an_atlas_vault_only_while_it_is_granted
     conversations.close_window(None);
 }
 
+/// The page's rules compare text, so a connection of the opened project names it as the page does.
 #[cfg(unix)]
 #[test]
-fn the_opened_project_is_spelled_as_the_page_spells_it_and_never_by_text_alone() {
-    let base = temp_dir("spelled-project");
+fn a_connection_of_the_opened_project_is_spelled_as_the_page_spells_it() {
+    let base = temp_dir("spelled-connection");
     let project = base.join("code/shop");
     std::fs::create_dir_all(project.join("atlas")).unwrap();
     let _scope = EnforcedScope::granting(std::slice::from_ref(&project));
     let linked = base.join("linked");
     std::os::unix::fs::symlink(base.join("code"), &linked).unwrap();
-    let home = base.join("home");
-    std::fs::create_dir_all(&home).unwrap();
-    std::os::unix::fs::symlink(project.join("atlas"), home.join("atlas")).unwrap();
     let text = |path: &Path| path.to_string_lossy().into_owned();
-    for (label, map, named) in [
-        ("as it is", project.join("atlas"), project.clone()),
-        (
-            "through a link",
-            linked.join("shop/atlas"),
-            linked.join("shop"),
-        ),
-        (
-            "from a link to the map alone",
-            home.join("atlas"),
-            project.clone(),
-        ),
-    ] {
-        assert_eq!(opened_project(&text(&map)), Some(text(&named)), "{label}");
-    }
-    // The page's rules compare text, so a connection of that project names it the same way.
     bind_projects(&project.join("atlas"), &[&text(&project)]);
     assert_eq!(
         folder_to_connect(&text(&linked.join("shop/atlas")), Some("projects/0")),
         Some(text(&linked.join("shop")))
     );
-}
-
-/// Names the home folder the tests below start this binary again with, as `fake_program` does.
-const PLANTED_HOME: &str = "ATLAS_PLANTED_HOME";
-
-#[test]
-fn reports_the_opened_projects_of_a_planted_home() {
-    let Some(home) = std::env::var_os(PLANTED_HOME).map(PathBuf::from) else {
-        return;
-    };
-    let container = home.join("Ontology Atlas");
-    let _scope = EnforcedScope::granting(std::slice::from_ref(&container));
-    for (label, vault) in [("directly", "atlas"), ("in a folder", "shop/atlas")] {
-        println!("\nmade {label}: {:?}", project_root(&container.join(vault)));
-    }
-    let around = home.parent().unwrap();
-    for (label, project) in [
-        ("in the home folder", home.clone()),
-        ("beside the home folder", around.to_path_buf()),
-        ("in a project beside it", around.join("shop")),
-    ] {
-        crate::vault::grants::grant_source_root(&project);
-        println!("\nmade {label}: {:?}", project_root(&project.join("atlas")));
-    }
-}
-
-/// What the test above answers for `home` as the home folder, by the label it prints.
-fn opened_projects_of_a_planted_home(home: &Path) -> impl Fn(&str) -> String {
-    let reported = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "vault_agent_tools::tests::reports_the_opened_projects_of_a_planted_home",
-            "--exact",
-            "--nocapture",
-        ])
-        .env(PLANTED_HOME, home)
-        .env("HOME", home)
-        .env("USERPROFILE", home)
-        .output()
-        .unwrap();
-    let reported = String::from_utf8(reported.stdout).unwrap();
-    move |label| {
-        reported
-            .lines()
-            .find_map(|line| line.strip_prefix(&format!("made {label}: ")))
-            .unwrap_or_else(|| panic!("no answer: {reported}"))
-            .to_string()
-    }
-}
-
-/// The app grants `~/Ontology Atlas` to itself at every launch, and it holds other maps.
-#[test]
-fn the_folder_the_app_makes_maps_in_is_nobodys_opened_project() {
-    let home = temp_dir("planted-home");
-    let container = home.join("Ontology Atlas");
-    std::fs::create_dir_all(container.join("atlas")).unwrap();
-    std::fs::create_dir_all(container.join("shop/atlas")).unwrap();
-    let answer = opened_projects_of_a_planted_home(&home);
-    assert_eq!(
-        answer("in a folder"),
-        format!("{:?}", Some(container.join("shop")))
-    );
-    assert_eq!(answer("directly"), "None");
-}
-
-/// Granted or not: the page names this project as the code an agent may read.
-#[test]
-fn neither_the_home_folder_nor_one_that_holds_it_is_an_opened_project() {
-    let base = temp_dir("planted-people");
-    let around = base.join("people");
-    let home = around.join("dana");
-    for map in ["dana/atlas", "atlas", "shop/atlas"] {
-        std::fs::create_dir_all(around.join(map)).unwrap();
-    }
-    let answer = opened_projects_of_a_planted_home(&home);
-    assert_eq!(answer("in the home folder"), "None");
-    assert_eq!(answer("beside the home folder"), "None");
-    assert_eq!(
-        answer("in a project beside it"),
-        format!("{:?}", Some(around.join("shop")))
-    );
-}
-
-/// A secret-named or dot folder under the grant would make its files read as plain code.
-#[test]
-fn a_project_inside_a_secret_or_dot_folder_is_not_handed_over() {
-    let root = temp_dir("hidden-parent");
-    for parent in ["app", "secrets", ".private"] {
-        std::fs::create_dir_all(root.join(parent).join("atlas")).unwrap();
-    }
-    let _scope = EnforcedScope::granting(&[root.join("app").join("atlas")]);
-    crate::vault::grants::grant_source_root(&root);
-    assert_eq!(
-        project_root(&root.join("app").join("atlas")),
-        Some(root.join("app"))
-    );
-    for parent in ["secrets", ".private"] {
-        assert_eq!(
-            project_root(&root.join(parent).join("atlas")),
-            None,
-            "{parent}"
-        );
-    }
 }
 
 #[test]

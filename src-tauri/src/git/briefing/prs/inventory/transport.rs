@@ -238,7 +238,7 @@ pub(super) fn fetch(
     deadline: Instant,
     cancelled: &AtomicBool,
 ) -> Result<Page, PageError> {
-    use crate::llm::http::{self, Failure, Stop};
+    use crate::llm::{Failure, Stop};
     if cancelled.load(Ordering::Acquire) {
         return Err(PageError::Cancelled);
     }
@@ -247,21 +247,14 @@ pub(super) fn fetch(
         .ok_or(PageError::Deadline)?;
     let url = format!("https://api.github.com/repos/{path}");
     let headers = response::github_headers();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
-    )]
-    let answer = http::send(
-        &public_call(&url, &headers, remaining.min(PAGE_TIMEOUT), limit),
-        Stop::Flag(cancelled),
-        Some(deadline),
-    )
-    .map_err(|failure| match failure {
-        Failure::Cancelled => PageError::Cancelled,
-        Failure::Deadline => PageError::Deadline,
-        Failure::TooLarge => PageError::Oversized,
-        _ => PageError::Unavailable,
-    })?;
+    let answer = public_request(&url, &headers, remaining.min(PAGE_TIMEOUT), limit)
+        .answer(Stop::Flag(cancelled), Some(deadline))
+        .map_err(|failure| match failure {
+            Failure::Cancelled => PageError::Cancelled,
+            Failure::Deadline => PageError::Deadline,
+            Failure::TooLarge => PageError::Oversized,
+            _ => PageError::Unavailable,
+        })?;
     let link = response::header(&answer.headers, "link");
     parse_response(
         &answer.body,
@@ -273,20 +266,17 @@ pub(super) fn fetch(
 }
 
 /// An anonymous GET straight to GitHub: no proxy, no redirect, https only, at most `limit` bytes.
-pub(super) fn public_call<'a>(
+pub(super) fn public_request<'a>(
     url: &'a str,
     headers: &'a [(String, String)],
     timeout: Duration,
     limit: usize,
-) -> crate::llm::http::Call<'a> {
-    use crate::llm::http::{Call, Redirects, Route};
-    Call {
-        route: Route::Direct,
-        redirects: Redirects::Refuse,
-        https_only: true,
-        max_body: limit as u64,
-        ..Call::get(url).headers(headers).total(timeout)
-    }
+) -> crate::llm::Get<'a> {
+    crate::llm::Get::over_https(url)
+        .headers(headers)
+        .total(timeout)
+        .max_body(limit as u64)
+        .past_proxies()
 }
 
 pub(super) fn parse_response(

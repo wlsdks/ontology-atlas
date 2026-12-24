@@ -130,11 +130,14 @@ transport's envelope ([joints.md](joints.md)).
 // Rewrite: pnpm catalogue:check -- --write
 export type AgentSessionsInput = { repository: RepositoryId };
 export type AgentSessions = { read: Known<null>; sessions: AgentSession[]; from: Revisions };
-export type AgentSessionsCode = 'repository-not-granted' | DoorCode;
 export interface AgentFactsOperations {
-  agent_sessions: { kind: 'query'; input: AgentSessionsInput; output: AgentSessions; code: AgentSessionsCode };
+  agent_sessions: { kind: 'query'; input: AgentSessionsInput; output: AgentSessions; code: 'repository-not-granted' };
 }
 ```
+
+`code` holds the operation's own codes, or `never`. `call` adds those every ask can meet: `DoorCode` of
+`failure.ts` and the page's own. So a page that compares with a code the operation cannot give does
+not type-check, nor does one that still names a code Rust renamed.
 
 **Why.** The alternatives are hand mirrors (today's 348 types; a renamed Rust field is a silent
 `undefined`) and types inferred from a runtime schema library on the page (a second source of truth
@@ -219,7 +222,8 @@ switch (reply.kind) {
 | **C. Resolve with a tagged value** (chosen) | ++ a caller cannot use the value without asking whether it failed; "cannot tell" is an arm, not an error | + one envelope per reply, about 20 bytes | + the wire keeps a read's bare value, so no fake changes; `call` builds the envelope | ++ a fake answers a failure as plain data | ++ |
 | **D. Two calls**: one for the value, one for "what went wrong last" | −− a race between the two | + | − | − | − |
 
-**Today** a read's rejection holds `code`, `class` and `retry`, and `call` returns `ok` or `failed`;
+**Today** `Reply<Value>` alone holds the shared codes; one of an operation with codes of its own is
+`Reply<Value, Code>`, so a wrapper cannot lose them. A read's rejection holds `code`, `class` and `retry`, and `call` returns `ok` or `failed`;
 `details`, `requestId` and the arms of an act arrive with S10. A `Reply` holds a type parameter, which
 no wire type may, so the page writes that one type by hand around the generated failure. Until S10,
 `bridge-broken` below stands in `call.ts`, the only code the page makes.
@@ -279,8 +283,9 @@ class, the request id and the app's version.
 const { sentence } = useFailureSentence(reply.failure);   // one argument; no fallback text to pass
 ```
 
-Today's hook takes a fallback because a code may be missing (`use-failure-sentence.ts`). In the
-target a code cannot be missing, so the fallback argument goes.
+Today's hook takes a fallback because a code of an old command may be missing
+(`use-failure-sentence.ts`). It takes a catalogue failure too, whose code always has a sentence; one
+the page does not know still reads as the fallback. The argument goes with the last old command.
 
 **Why.** The form of the sentence itself (what happened, why, what to do) is
 [errors.md](errors.md)'s. This rule is only that the page has one road from failure to words.
@@ -296,10 +301,11 @@ target a code cannot be missing, so the fallback argument goes.
 (plural or gender agreement over two details), that sentence gets an ICU message in the same
 table; the table does not split.
 
-**Held by.** A generated-then-compared test: "code `worktree-busy` has no sentence in `ko`: add
-`failures.worktree-busy` to `messages/ko/failures.json`"; "sentence `x` names `{count}`, which is
-not a detail of `x`: use one of `agent`, `worktree`"; "`failures.y` is no code of any operation:
-delete it". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
+**Held by.** `coded-failure-sentences.contract.test.ts`, over the generated files: "code
+`worktree-busy` has no sentence in ko: add `failures.worktree-busy` to messages/ko/failures.json", and
+"`failures.y` is the code of no failure: delete it". A word in quotes anywhere in the shipped source
+counts as a use. With S10, when a code has details: "sentence `x` names `{count}`, which is
+not a detail of `x`: use one of `agent`, `worktree`". Ratchets: files that derive a code from text (pj-1, to 0, when the four lists of
 `failure-code.ts:50-72` are deleted). The page already holds its sentences in one `failures`
 catalogue of 122 (VERIFIED at `abd83933b4`, commit `3c4068b626`), so what remains is keying it by
 generated codes.

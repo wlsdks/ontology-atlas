@@ -27,20 +27,6 @@ pub(crate) struct AgentTool {
     pub previews: bool,
 }
 
-impl AgentTool {
-    /// The bridge's catalog entry as the panel held it: its schema serialized by `serde_json`
-    /// and read back by `JSON.parse`.
-    pub(crate) fn from_catalog(tool: &crate::vault_agent_tools::VaultAgentTool) -> Self {
-        Self {
-            name: tool.name.clone(),
-            description: tool.description.clone(),
-            parameters: ordered_json::js_normalized(&ordered_json::from_serde(&tool.input_schema)),
-            read_only: tool.read_only,
-            previews: tool.previews,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ToolResultPayload {
     pub id: String,

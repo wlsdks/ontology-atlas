@@ -44,8 +44,8 @@ function parse(path: string, text: string): ts.SourceFile {
 /**
  * The property names this repository gives raw failure text.
  *
- * `message` is a thrown `Error`'s. `errorMessage` is `vault-state`'s cause string and
- * `agent-activity-status`'s parse complaint. `errorText` is what `use-build-from-code` hands over —
+ * `message` is a thrown `Error`'s. `errorMessage` is `vault-state`'s cause string.
+ * `errorText` is what `use-build-from-code` hands over —
  * since v1.2.2 a bare kebab-case *code*, which is worse on screen than a sentence, not better.
  * `errorDetail` is the machine half a repaired screen carries beside its sentence.
  */
@@ -412,14 +412,6 @@ const PERMITTED_SITES: readonly { path: string; count: number; reason: string }[
     // row from `code` and `detail` only (`structural-rows.ts`, `StructuralGroup.tsx`); verified by
     // search. The module was `.mjs`, outside this scan, until it became TypeScript.
     reason: 'validator finding English kept for agents; screens render code and detail only',
-  },
-  {
-    path: 'src/entities/vault-session/model/agent-activity-status.ts',
-    count: 1,
-    // A field on the parse result for a malformed `agent-activity.json`. Nothing in `src/` reads
-    // it — verified by search: the only reader is this module's own unit test. The screens read
-    // `valid`, `stale` and `heartbeat` and write their own sentences from those.
-    reason: 'errorMessage on the heartbeat parse result; no surface reads it, only its unit test',
   },
   {
     path: 'src/shared/lib/llm-connection/local-endpoint.ts',

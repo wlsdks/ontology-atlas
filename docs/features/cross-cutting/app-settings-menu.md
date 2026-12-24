@@ -39,7 +39,7 @@ routes: []
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;
-  allowances on this computer (MCP servers and automations per folder), recent folders, each forget behind a two-press `ArmedChip`);
+  allowances on this computer (MCP servers and automations per folder), recent folders with the count of folders Atlas may read that no list shows, or that it cannot tell, whose Clear all takes back every permission and deletes every undo store, and stays while either is left; each forget behind a two-press `ArmedChip`);
   Ontology folder (folder, path, shape, documents, import from another folder with its Undo, which removes only the files it made and
   keeps one changed since, last the one row that empties the concepts, and what the folder keeps: agent
   connections (MCP), every automation the Automations screen lists, Git, project sources); About (current app or website version,
@@ -83,9 +83,9 @@ routes: []
   tail of `.ontology-atlas/llm-audit.jsonl` where every call is recorded. The
   key is written once and never readable back (only its last 4 characters);
   the Rust side refuses to send at all when the audit line cannot be appended
-  (log-before-send). Audit writes reject symbolic/hard-linked and non-regular files, hold one
-  exclusive reservation per vault, and recheck the reserved tail before
-  finalizing; existing audit files are narrowed to owner-only `0600`. This
+  (log-before-send). Audit writes reject symbolic/hard-linked and non-regular files and only
+  add to the file: a request's line before the send, then a line that names its `id` and
+  says how it ended, each under a lock held for that line alone; existing audit files are narrowed to owner-only `0600`. This
   native LLM path is currently enabled only on Unix/macOS;
   the public Windows beta fails closed until equivalent reparse-point and
   file-identity proof exists (the map, vault, and bundled MCP remain available).

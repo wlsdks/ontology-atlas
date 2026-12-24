@@ -3,7 +3,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelConnectionsPanel } from './ModelConnectionsPanel';
 import type { AiConnectionState } from '../model/use-ai-connection';
-import type { LlmAuditEntry } from '@/shared/lib/llm-connection/llm-audit-log';
+import type { SentLog, SentRow } from '@/shared/contract/vault';
 import { buildJevPayload } from '@/shared/lib/llm-connection/tauri-jev';
 
 const mocks = vi.hoisted(() => ({
@@ -63,6 +63,8 @@ vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link")
 
 const NS = 'agents.models';
 
+const sent = (rows: SentRow[], counts: Partial<SentLog> = {}): SentLog => ({ rows, total: rows.length, newer: 0, damaged: 0, ...counts });
+
 function makeConnection(overrides: Partial<AiConnectionState> = {}): AiConnectionState {
   return {
     statuses: { anthropic: null, openai: null, gemini: null },
@@ -72,8 +74,7 @@ function makeConnection(overrides: Partial<AiConnectionState> = {}): AiConnectio
     keysRead: true,
     keyReads: { anthropic: true, openai: true, gemini: true },
     jevRead: true,
-    auditEntries: [],
-    auditTotal: 0,
+    auditLog: sent([]),
     auditError: null,
     refreshAudit: vi.fn(),
     ...overrides,
@@ -572,52 +573,30 @@ describe('Jev evidence check (experimental)', () => {
 describe('sent log', () => {
   it.each(['changed', 'expired', 'failed'] as const)('offers retry for %s evidence without presenting stale counts', async auditError => {
     const refreshAudit = vi.fn();
-    renderPanel(makeConnection({ auditError, auditTotal: 12, refreshAudit }));
+    renderPanel(makeConnection({ auditError, auditLog: null, refreshAudit }));
     expect(screen.getByTestId('ai-audit-error')).toBeInTheDocument();
     expect(screen.queryByTestId('ai-audit-count')).toBeNull();
     expect(screen.queryByTestId('ai-audit-row')).toBeNull();
     fireEvent.click(screen.getByTestId('ai-audit-retry'));
     expect(refreshAudit).toHaveBeenCalledTimes(1);
   });
-  const entry: LlmAuditEntry = {
-    v: 1,
-    at: '2026-07-26T09:12:33.120Z',
-    provider: 'jev',
-    host: 'api.typesafe.ai',
-    model: 'jev-latest',
+  const row: SentRow = {
+    sentAt: '2026-07-26T09:12:33.120Z',
+    to: 'api.typesafe.ai',
     purpose: 'judgment',
-    question: null,
-    scope: { nodes: [], promptChars: 400, vaultChars: 57 },
-    tools: null,
-    payloadSha256: 'e3b0',
-    outcome: 'ok',
-    httpStatus: 200,
-    responseChars: 42,
-    durationMs: 640,
-    embed: null,
-    download: null,
+    what: { kind: 'pasted', chars: 400 },
+    ended: 'ok',
   };
 
   it('names search by meaning and model downloads by what left, and an unclosed run as not finished', () => {
-    const local = { ...entry, provider: 'local', host: '127.0.0.1:11434', model: 'bge-m3' };
-    const run = { run: 'r', ended: null };
+    const local = { ...row, to: '127.0.0.1:11434' };
     renderPanel(
       makeConnection({
-        auditTotal: 3,
-        auditEntries: [
-          {
-            ...local,
-            purpose: 'embed-build',
-            outcome: 'open',
-            embed: { ...run, phase: 'start', filesPlanned: 3, passagesPlanned: 7, charsPlanned: 900, passagesSent: 0, charsSent: 0 },
-          },
-          { ...local, purpose: 'embed-query', scope: { nodes: [], promptChars: 17, vaultChars: 0 } },
-          {
-            ...local,
-            purpose: 'model-download',
-            download: { ...run, phase: 'close', ended: 'complete', source: 'ollama-pull', revision: 'sha256:x', bytes: 1 },
-          },
-        ],
+        auditLog: sent([
+          { ...local, purpose: 'embed-build', what: { kind: 'passages', passages: 7, chars: 900 }, ended: 'open' },
+          { ...local, purpose: 'embed-query', what: { kind: 'question', chars: 17 } },
+          { ...local, purpose: 'model-download', what: { kind: 'download', model: 'bge-m3' } },
+        ]),
       }),
     );
     const [download, query, build] = screen.getAllByTestId('ai-audit-row');
@@ -632,6 +611,47 @@ describe('sent log', () => {
     expect(download).toHaveTextContent(`${NS}.auditScopeDownload:bge-m3`);
   });
 
+  it('says of a request whose own line is gone where it went, and that the rest is not recorded', () => {
+    renderPanel(makeConnection({ auditLog: sent([{ ...row, purpose: 'unknown', what: { kind: 'unknown' }, ended: 'error' }]) }));
+    const gone = screen.getByTestId('ai-audit-row');
+    expect(gone).toHaveTextContent(`api.typesafe.ai · ${NS}.auditPurposeUnknown · ${NS}.auditScopeUnknown`);
+    expect(gone).toHaveTextContent(`${NS}.auditOutcomeError`);
+  });
+
+  it('says of a request the app refused that nothing was sent, and claims no characters for it', () => {
+    renderPanel(makeConnection({ auditLog: sent([{ ...row, what: { kind: 'pasted', chars: 41 }, ended: 'not-sent' }]) }));
+    const refused = screen.getByTestId('ai-audit-row');
+    expect(refused).toHaveTextContent(`${NS}.auditOutcomeNotSent`);
+    expect(refused).not.toHaveTextContent('41');
+  });
+
+  it('counts no transfer when the only request was refused, and never says the file does not exist', () => {
+    renderPanel(makeConnection({ auditLog: { ...sent([{ ...row, ended: 'not-sent' }]), total: 0 } }));
+    expect(screen.getByTestId('ai-audit-count')).toHaveTextContent(`${NS}.auditSummary:0`);
+    expect(screen.getByTestId('ai-audit-open')).toBeInTheDocument();
+  });
+
+  it('says how many lines are not in the list, of a newer Atlas and damaged, and nothing when none is', () => {
+    const view = renderPanel(makeConnection({ auditLog: sent([row], { newer: 2, damaged: 3 }) }));
+    expect(screen.getByTestId('ai-audit-newer')).toHaveTextContent(`${NS}.auditNewer:2`);
+    expect(screen.getByTestId('ai-audit-damaged')).toHaveTextContent(`${NS}.auditDamaged:3`);
+    view.unmount();
+    renderPanel(makeConnection({ auditLog: sent([row]) }));
+    expect(screen.queryByTestId('ai-audit-newer')).toBeNull();
+    expect(screen.queryByTestId('ai-audit-damaged')).toBeNull();
+  });
+
+  it.each([
+    [{ newer: 1 }, `${NS}.auditNewer:1`],
+    [{ damaged: 2 }, `${NS}.auditDamaged:2`],
+    [{ newer: 1, damaged: 2 }, `${NS}.auditNewer:1${NS}.auditDamaged:2`],
+  ])('says only what it could not read of a log with no request it could: %j', (unread, words) => {
+    renderPanel(makeConnection({ auditLog: sent([], unread) }));
+    const list = screen.getByTestId('ai-audit-tail');
+    expect(within(list).queryByTestId('ai-audit-count')).toBeNull();
+    expect(list.textContent).toBe(`${NS}.auditTitle${NS}.auditOpen${words}.ontology-atlas/llm-audit.jsonl · ${NS}.auditPathNote`);
+  });
+
   it('is not ashamed of an empty log — nothing sent is the promise kept', () => {
     renderPanel(makeConnection());
     expect(screen.getByTestId('ai-audit-count')).toHaveTextContent(`${NS}.auditEmpty`);
@@ -639,7 +659,7 @@ describe('sent log', () => {
   });
 
   it('states the whole count and lists the newest lines with their scope and purpose', () => {
-    renderPanel(makeConnection({ auditEntries: [entry], auditTotal: 12 }));
+    renderPanel(makeConnection({ auditLog: sent([row], { total: 12 }) }));
     expect(screen.getByTestId('ai-audit-count')).toHaveTextContent(`${NS}.auditSummary:12`);
     const rows = screen.getAllByTestId('ai-audit-row');
     expect(rows).toHaveLength(1);
@@ -654,14 +674,14 @@ describe('sent log', () => {
     const empty = renderPanel(makeConnection());
     expect(screen.queryByTestId('ai-audit-open')).toBeNull();
     empty.unmount();
-    renderPanel(makeConnection({ auditEntries: [entry], auditTotal: 1 }));
+    renderPanel(makeConnection({ auditLog: sent([row]) }));
     expect(screen.getByText('.ontology-atlas/llm-audit.jsonl')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('ai-audit-open'));
     expect(mocks.reveal).toHaveBeenCalledWith('/vault', '.ontology-atlas/llm-audit.jsonl');
   });
 
   it('says nothing about the count before the log has been read', () => {
-    renderPanel(makeConnection({ auditTotal: null }));
+    renderPanel(makeConnection({ auditLog: null }));
     expect(screen.queryByTestId('ai-audit-count')).toBeNull();
     expect(screen.getByTestId('ai-audit-reading')).toBeEmptyDOMElement();
   });

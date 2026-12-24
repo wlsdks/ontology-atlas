@@ -2,15 +2,17 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use super::address::host_of;
 use super::cloud_model::drop_cloud_models;
+use super::folder_side::InstalledFolderSide;
 use super::http::{Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_DEFAULT_BASE_URL, LOCAL_MODELS_PATH, LOCAL_PROVIDER, is_loopback_url, local_endpoint,
     normalize_base_url,
 };
-use super::{AUDIT_BLOCKED_PREFIX, host_of};
+use super::logged::AUDIT_BLOCKED_PREFIX;
 use crate::coded_error::coded;
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope};
+use crate::llm_audit::{self, AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditScope};
 use crate::secrets;
 use serde::Serialize;
 use std::path::Path;
@@ -148,7 +150,7 @@ fn send_over_http(request: &VerifyRequest) -> Result<HttpEcho, String> {
         .total(VERIFY_TIMEOUT);
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let (status, body) = send_text(&call, Stop::Never)?;
     Ok(HttpEcho {
@@ -172,7 +174,7 @@ fn picker_list(url: &str, list: String) -> String {
     }
 }
 
-/// Sender injected for tests. Order is the contract: reserve, send only on success, finalize.
+/// Sender injected for tests. Order is the contract: reserve, send only on success, record the end.
 fn verify_with<S>(
     provider: &str,
     vault_dir: &Path,
@@ -191,9 +193,9 @@ where
         at: logged_at.clone(),
         provider: provider.to_string(),
         // Records the host, not the provider label: where the request really went.
-        host: host_of(&request.url).to_string(),
+        host: host_of(&request.url),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -207,7 +209,7 @@ where
         download: None,
     };
     // No transmission if recording fails.
-    let reservation = llm_audit::reserve(vault_dir, draft)
+    let reservation = llm_audit::reserve(vault_dir, draft, llm_audit::START_WAIT)
         .map_err(|error| format!("{AUDIT_BLOCKED_PREFIX}{error}"))?;
 
     let started = Instant::now();
@@ -223,11 +225,11 @@ where
             let ok = (200..300).contains(&status);
             let denied = !ok && request.denied_statuses.contains(&status);
             let label = if ok {
-                "ok"
+                AuditEnd::Ok
             } else if denied {
-                "denied"
+                AuditEnd::Denied
             } else {
-                "error"
+                AuditEnd::Error
             };
             // Only successful bodies reach the UI; a failure body could be misread as a list.
             let body = if ok && request.returns_body {
@@ -237,18 +239,19 @@ where
             };
             (label, ok, denied, Some(status), body_chars, None, body)
         }
-        Err(err) => ("error", false, false, None, 0, Some(err), None),
+        Err(err) => (AuditEnd::Error, false, false, None, 0, Some(err), None),
     };
 
-    // A failed finalize keeps the reservation line but must not report success.
-    llm_audit::finalize(
+    // An end that cannot be written leaves the request's line but must not report success.
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
-            outcome: outcome.to_string(),
+            outcome,
             http_status,
             response_chars,
             duration_ms,
         },
+        llm_audit::END_WAIT,
     )?;
 
     Ok(LlmVerifyResult {
@@ -267,12 +270,13 @@ where
 /// there; a named vendor with an address is rejected, or the key could leave.
 #[tauri::command(async)]
 pub fn secret_verify(
+    folder_side: tauri::State<'_, InstalledFolderSide>,
     provider: String,
     vault_path: String,
     base_url: Option<String>,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = crate::git::validate_vault_dir(&vault_path)?;
+        let vault_dir = folder_side.granted_vault(&vault_path)?;
         if provider == LOCAL_PROVIDER {
             let base_url = base_url.unwrap_or_else(|| LOCAL_DEFAULT_BASE_URL.to_string());
             return verify_with(
@@ -304,7 +308,7 @@ pub fn source_model_verify(
     base_url: String,
 ) -> Result<LlmVerifyResult, String> {
     crate::blocking::in_place(|| {
-        let audit_dir = super::source_audit_dir(&app)?;
+        let audit_dir = super::chat::source::source_audit_dir(&app)?;
         verify_with(
             LOCAL_PROVIDER,
             &audit_dir,

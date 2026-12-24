@@ -31,7 +31,8 @@ pnpm improvements:index
 ```
 
 The folder is the group: `checks`, `app-speed`, `map`, `memory`, `agents-and-mcp`, `release`,
-`reliability` or `ways-of-working` (`IMPROVEMENT_GROUPS` in `scripts/lib/docs/doc-types.mjs`).
+`reliability`, `architecture` or
+`ways-of-working` (`IMPROVEMENT_GROUPS` in `scripts/lib/docs/doc-types.mjs`).
 
 ## The shape
 
@@ -70,3 +71,74 @@ names no alternative".
 `status` of each file. `pnpm docs:meta`, which runs before a push and on every pull request, fails
 while the list differs. Lines are in file-name order, so two branches seldom write the same place;
 when they do, `pnpm conflicts:resolve` writes the list again.
+
+## The architecture series
+
+From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
+and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
+story. Each says where it stands: on 2026-12-24 pull request #5056, which contains the closed #5032,
+was not merged, nor was #5075 with the slices built after it. Those after that had none yet.
+
+**Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
+again. The structure is for that, not for speed. Its parts were tried in small models first
+([the proofs](../experiments/2026-12-22-architecture-joint-proofs.md)).
+
+**The first repairs**, which needed no new structure:
+
+1. [A stop reaches the right program](architecture/a-program-is-stopped-only-if-it-is-the-same-one.md): a number is not a name.
+2. [An agent nobody can answer is ended](architecture/an-agent-no-screen-can-answer-is-ended.md): what a reload left behind.
+3. [Windows keeps the same promises](architecture/windows-ends-and-writes-what-it-was-asked-to.md): stop, save, and "cannot see".
+
+**One door for operations:**
+
+4. [A question is described once](architecture/an-operation-is-written-in-one-place.md): the page's types come from Rust.
+5. [A rule has a check](architecture/a-rule-of-the-structure-has-a-check.md): old offenders by name, and only fewer.
+6. [A late read answers what it has](architecture/a-late-read-answers-what-it-has.md): from nothing after 30 s to most of it after 5.
+7. [A wrong message does not compile](architecture/a-wrong-message-does-not-compile.md): 23 mistakes nobody can make.
+8. [A failure says whether to ask again](architecture/a-failure-says-whether-to-ask-again.md): the page stops guessing.
+9. [The page names a folder, not a file](architecture/the-page-names-a-folder-and-not-a-file.md): permission is the only way in.
+
+**One owner for each fact:**
+
+10. [The programs are listed once](architecture/the-programs-of-a-computer-are-listed-once.md): "refused" is not "nobody".
+11. [What the computer spends is read once](architecture/what-the-computer-spends-is-read-once.md): four faults, one cause.
+
+**Files a newer version wrote:**
+
+12. [A newer file is left alone](architecture/a-newer-file-is-left-alone.md): a failed read is not an absent file.
+13. [A log says what it cannot show](architecture/a-log-says-what-it-cannot-show.md): a short list that admits it.
+14. [A request and its end are two lines](architecture/a-request-and-its-end-are-two-lines.md): nothing written is changed.
+15. [A folder off the list stays off](architecture/a-folder-off-the-list-stays-off.md): what only the running app showed.
+
+**The knot:**
+
+16. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
+17. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
+18. [Git is asked in one place](architecture/the-app-asks-git-in-one-place.md): a clean-up that found an old fault.
+
+**What the trial changed:**
+
+19. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
+20. [A failure without a sentence is refused](architecture/a-failure-without-a-sentence-is-refused.md): the silence it found.
+21. [An operation is one shared line](architecture/an-operation-is-registered-by-one-line.md): two branches stop colliding.
+22. [A test cannot answer what Rust never says](architecture/a-test-cannot-answer-what-rust-never-says.md): stand-ins that proved nothing.
+23. [The run history is read in Rust](architecture/the-run-history-is-read-in-rust.md): the first use of that line, and what did not fit.
+24. [Half an emoji costs no record](architecture/half-an-emoji-costs-no-record.md): what the move would have broken.
+25. [A small feature is one folder and one line](architecture/a-small-feature-is-one-folder-and-one-line.md): made to be taken out.
+
+**Towards the conversation in Rust:**
+
+26. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+
+**On the way:**
+
+27. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+28. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+
+The next slice adds its part in its own pull request, once it is built and reviewed:
+
+- If it finishes something a file above tells, it updates that file, its figures and its last heading.
+  If it is something new, it gets a file in `architecture/`, named by what is now true, and one line here.
+- The file says what went wrong on the way and what the review found, with the commit.
+- A figure is written down on the day it is measured, with its source. Notes outside the repository go.
+- A slice that only prepares another waits for that one. What is planned is not told as done.

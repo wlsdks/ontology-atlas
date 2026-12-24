@@ -124,13 +124,13 @@ impl Pair {
 
     /// As [`Scratch::with_git`].
     #[cfg(unix)]
-    fn with_git(&self, first: &str) -> crate::git::stand_in::Guard {
+    fn with_git(&self, first: &str) -> crate::test_git::stand_in::Guard {
         self.scratch.with_git(first)
     }
 
     /// Git before 2.38, which has no `merge-tree --write-tree`.
     #[cfg(unix)]
-    fn with_old_git(&self) -> crate::git::stand_in::Guard {
+    fn with_old_git(&self) -> crate::test_git::stand_in::Guard {
         self.with_git("for argument in \"$@\"; do [ \"$argument\" = merge-tree ] && exit 129; done")
     }
 

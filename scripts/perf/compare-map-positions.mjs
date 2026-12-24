@@ -5,8 +5,6 @@
 // Usage: node scripts/perf/compare-map-positions.mjs before.json after.json
 // Exits 1 when the two hold different concepts or the displacement passes the goldens' tight bound.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 /** The goldens' tight bound, in median nearest-neighbour distances. */
 export const TIGHT_P95 = 0.001;
@@ -87,4 +85,4 @@ function main([beforePath, afterPath]) {
   return failures.length ? 1 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));

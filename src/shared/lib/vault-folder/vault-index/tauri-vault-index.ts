@@ -1,5 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { listen } from '@tauri-apps/api/event';
+import type { RemovalsTold } from '@/shared/contract/vault';
+import { call } from '@/shared/lib/atlas-client/call';
 import { definePreference } from '@/shared/lib/preferences/preference-storage/define-preference';
 
 /**
@@ -80,11 +82,23 @@ export async function clearVaultIndex(rootPath: string | null): Promise<VaultInd
   return invoke('vault_index_clear', { rootPath, enabled: enabled() });
 }
 
-/** Deletes the index of a folder taken off the folder list; the folder itself is never touched. */
-export async function forgetVaultIndex(rootPath: string): Promise<void> {
+/** Deletes what Atlas keeps of a folder taken off the folder list, and its permission but for the folders staying on it; the folder itself is never touched. */
+export async function forgetVaultIndex(rootPath: string, stayingRootPaths: readonly string[]): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke) return;
-  await invoke('vault_index_forget', { rootPath });
+  await invoke('vault_index_forget', { rootPath, stayingRootPaths });
+}
+
+/** Takes back every permission Atlas saved, also one that no folder of the list shows, and deletes every undo history. */
+export async function forgetEveryGrant(): Promise<void> {
+  await nativeInvoke()?.('vault_index_forget', { rootPath: null, stayingRootPaths: [] });
+}
+
+/** What each of `removals` would take off `listed`, the whole list, or `untold` when the app could not tell. */
+export async function askRemovals(listed: readonly string[], removals: readonly string[][]): Promise<RemovalsTold | 'untold'> {
+  if (!nativeInvoke()) return { removals: removals.map(() => ({ maps: [], codeFolders: [], unchecked: false })), unlisted: 0, undoLeft: false };
+  const reply = await call('vault_removals_told', { listed, removals });
+  return reply.kind === 'ok' ? reply.value : 'untold';
 }
 
 /**

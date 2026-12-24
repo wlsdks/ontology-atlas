@@ -37,7 +37,7 @@ describe('useSavedConstellations vault scope', () => {
     });
     rerender({ current: secondHandle });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    first.resolve({ parsed: { status: 'corrupt', raw: '{bad', reason: 'old vault' }, expectedContent: '{bad' });
+    first.resolve({ parsed: { status: 'damaged' }, expectedContent: null });
     await act(async () => { await first.promise; });
     expect(result.current.status).toBe('ready');
     expect(result.current.error).toBeNull();
@@ -99,7 +99,7 @@ describe('useSavedConstellations deletion', () => {
     disk = { ...emptyLibraryCollections(), folders: [set(FIRST, 'First', 0), set(SECOND, 'Second', 1)] };
     mocks.load.mockReset().mockImplementation(async () => ({ parsed: { status: 'ready', value: disk }, expectedContent: JSON.stringify(disk) }));
     mocks.save.mockReset().mockImplementation(async (_handle, read: LibraryCollectionsSnapshot, value: LibraryCollections) => {
-      if (read.expectedContent !== JSON.stringify(disk)) throw new LibraryCollectionsConflictError(JSON.stringify(disk));
+      if (read.expectedContent !== JSON.stringify(disk)) throw new LibraryCollectionsConflictError();
       disk = value;
       return { parsed: { status: 'ready', value }, expectedContent: JSON.stringify(value) };
     });
@@ -127,6 +127,23 @@ describe('useSavedConstellations deletion', () => {
     disk = { ...disk, folders: [set(SECOND, 'Renamed since', 1)] };
     await act(async () => { await restoreConstellation(folder, removed!); });
     expect(names(page.result.current)).toEqual(['First', 'Renamed since']);
+  });
+
+  it('keeps the fields it does not know when a set is saved again', async () => {
+    const uid = '33333333-3333-4333-8333-333333333333';
+    const saved = { id: '44444444-4444-4444-8444-444444444444', folderId: FIRST, order: 0, label: 'Review', pinned: true, target: { kind: 'ontology' as const, uid, lastKnownPath: 'capabilities/review', line: 3 } };
+    disk = { ...disk, note: 'kept', folders: [{ ...set(FIRST, 'First', 0), ...{ colour: 'red' } }], items: [saved] } as LibraryCollections;
+    const folder = handle('vault');
+    const { result } = renderHook(() => useSavedConstellations(folder));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await act(async () => {
+      await result.current.saveConstellation({ id: FIRST, name: 'Renamed', purpose: '', members: [{ uid, lastKnownPath: 'capabilities/moved', label: 'Moved' }] });
+    });
+    expect(disk).toMatchObject({
+      note: 'kept',
+      folders: [{ name: 'Renamed', colour: 'red' }],
+      items: [{ id: saved.id, label: 'Moved', pinned: true, target: { lastKnownPath: 'capabilities/moved', line: 3 } }],
+    });
   });
 
   it('deletes from the latest file when it changed outside, and says nothing left when the set is already gone', async () => {

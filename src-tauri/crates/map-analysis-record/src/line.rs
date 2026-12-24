@@ -4,6 +4,7 @@
 
 use answer_format::iso_time::parse_iso;
 use answer_format::number::safe_integer;
+use confined_files::written_by_newer_atlas;
 use serde_json::{Map, Value};
 
 use crate::shapes::{is_commit, is_id, runtime_agent};
@@ -67,6 +68,15 @@ pub struct ReadLine {
     pub abilities: Option<MapAnalysisShare>,
     pub areas: Option<MapAnalysisAreas>,
     pub concepts: MapAnalysisConcepts,
+}
+
+/// The `v` this build's server writes.
+const LINE_FORMAT: u32 = 1;
+
+/// Whether a line [`parse_line`] gave nothing for is a newer Atlas's, and so no damage: it is
+/// counted, and every rewrite of the file keeps it.
+pub fn is_newer_line(text: &str) -> bool {
+    written_by_newer_atlas(text, "v", LINE_FORMAT)
 }
 
 /// One line, or `None` when it is not a version 1 line: an id, a session, a number from 1 to

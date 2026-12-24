@@ -12,22 +12,23 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tauri::ipc::{Channel, InvokeResponseBody};
 
-use super::super::command::{TurnControl, end_window, live_turns};
-use super::super::outbound::{Network, Transport};
+use super::super::command::{TurnControl, end_requests_of, live_turns};
 use super::super::protocol::TurnErrorCode;
 use super::super::tests::fake_provider::{self, FakeProvider, Received, Reply};
+use super::super::tests::harness::fake_folder_side;
 use super::command::drive;
 use super::folder::VaultFolder;
 use super::protocol::{CompilePage, CompileSource, CompileTurnEnd, CompileTurnRequest};
 use super::tools::Surroundings;
 use crate::llm::http::{Answer, Call, Failure, Stop};
+use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
 use crate::test_folder::TestFolder;
 
 /// A hang detector, not a budget.
 const HANG: Duration = Duration::from_secs(60);
-/// From Stop to a finalized line: the panel turn's own budget.
+/// From Stop to a recorded end: the panel turn's own budget.
 const STOP_BUDGET: Duration = Duration::from_millis(200);
 
 const PLAN: &str = "# Quarter plan\n\nWe ship the Library in Q3.\n\nSources stay verbatim.";
@@ -118,7 +119,14 @@ pub(super) fn start_with(
     std::thread::spawn({
         let (window, request_id) = (window.to_string(), request_id.clone());
         move || {
-            let turn = drive(window, request_id, turn, channel, transport);
+            let turn = drive(
+                window,
+                request_id,
+                turn,
+                channel,
+                transport,
+                fake_folder_side(),
+            );
             let _ = done.send(tauri::async_runtime::block_on(turn));
         }
     });
@@ -199,11 +207,8 @@ fn new_page(slug: &str) -> Value {
 }
 
 pub(super) fn audit_lines(folder: &Path) -> Vec<Value> {
-    std::fs::read_to_string(crate::llm_audit::audit_log_path(folder))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(folder)).unwrap_or_default();
+    crate::llm_audit::tests::requests_in(&log)
 }
 
 /// Every file of the folder but the app's own records, with its text.
@@ -489,7 +494,7 @@ fn a_closed_window_ends_the_turn_and_a_new_one_starts_after_it() {
     wait_until("the runner holds the second request", || {
         provider.chats().len() == 2
     });
-    end_window(Some("compile-closed"));
+    end_requests_of(Some("compile-closed"));
     assert_eq!(run.end(), Ok(CompileTurnEnd::Cancelled));
     wait_until("the runner saw the hang-up", || {
         !provider.hung_up().is_empty()
@@ -519,6 +524,7 @@ fn a_ticket_of_another_window_starts_nothing() {
         request(&folder, &provider.base_url()),
         Channel::new(|_| Ok(())),
         Arc::new(Network),
+        fake_folder_side(),
     );
     assert!(tauri::async_runtime::block_on(turn).is_err());
     assert_eq!(provider.connections(), 0);
@@ -534,7 +540,7 @@ impl Transport for TimesOut {
         call: &Call<'_>,
         _stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        if call.url.ends_with("/api/show") {
+        if call.place.as_str().ends_with("/api/show") {
             return Ok(Answer {
                 status: 200,
                 body: fake_provider::LOCAL_MODEL_SHOWN.into(),
@@ -568,7 +574,7 @@ impl Transport for Panics {
         call: &Call<'_>,
         _stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        panic!("panic-marker {}", call.url)
+        panic!("panic-marker {}", call.place.as_str())
     }
 }
 
@@ -690,7 +696,7 @@ fn a_request_cannot_declare_a_body_a_scope_or_a_tool() {
         .unwrap()
         .to_string();
     let parameters: Vec<&str> = signature
-        .split(',')
+        .split(",\n")
         .map(str::trim)
         .filter(|parameter| !parameter.is_empty())
         .collect();
@@ -698,6 +704,7 @@ fn a_request_cannot_declare_a_body_a_scope_or_a_tool() {
         parameters,
         [
             "window: tauri::WebviewWindow",
+            "folder_side: tauri::State<'_, InstalledFolderSide>",
             "request_id: String",
             "turn: CompileTurnRequest",
             "events: Channel<AgentTurnEvent>",
@@ -747,7 +754,8 @@ fn with_folder<T>(
     use_it: impl FnOnce(&mut VaultFolder<'_>) -> T,
 ) -> T {
     let control = TurnControl::new("compile-folder", "r", "");
-    use_it(&mut VaultFolder::open(root, pages, &control).unwrap())
+    let folder_side = fake_folder_side();
+    use_it(&mut VaultFolder::open(root, pages, &control, &*folder_side).unwrap())
 }
 
 #[test]

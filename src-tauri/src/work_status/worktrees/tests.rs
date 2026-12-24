@@ -6,7 +6,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Halt};
 
 #[cfg(unix)]
-use crate::git::test_support::PlantedPipe;
+use crate::test_git::PlantedPipe;
 use machine_calls::process_key::ProcessKey;
 
 use super::Unread;
@@ -877,8 +877,8 @@ fn a_slow_git_still_names_the_base() {
     repo.commit(&ahead, "a.md");
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
-    crate::git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
-    let _installed = crate::git::stand_in::install(&stand_ins, Duration::from_secs(30));
+    crate::test_git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
+    let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(30));
     let read = read_within(&repo, Duration::from_secs(30));
     assert_eq!(read.base_branch.as_deref(), Some("main"));
     assert_eq!(row(&read.rows, "feat/ahead").ahead, Some(1));
@@ -901,8 +901,8 @@ fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
     let budget = Duration::from_secs(2);
     let without = |hung_on: &str| {
         repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
-        crate::git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
-        let _installed = crate::git::stand_in::install(&stand_ins, budget);
+        crate::test_git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
+        let _installed = crate::test_git::stand_in::install(&stand_ins, budget);
         read_repository(&repo.main, &[], &[], &Budget::of(budget))
     };
     let no_base = without("refs/heads/main").expect("the rows are answered");

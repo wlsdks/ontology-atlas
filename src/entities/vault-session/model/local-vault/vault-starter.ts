@@ -24,6 +24,8 @@ interface VaultStarterRequest {
 
 export interface VaultOpenOptions {
   starter?: VaultStarterRequest;
+  /** The folder chosen in the system's picker that led here: the opened one, or one around it. Rust records it, so it reads after a restart. */
+  picked?: string | null;
 }
 
 export interface VaultOpenResult {

@@ -31,7 +31,6 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
   const ageOf = agesAfter(comparedWith);
   const fresh = new Set(unseen.filter((finding) => ageOf(finding) === 'new'));
   return {
-    v: 1,
     id,
     endedAt: endedAt.toISOString(),
     branch: result.branch,

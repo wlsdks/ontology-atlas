@@ -1,0 +1,15 @@
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"moon_phase","phase":"full","lit":0.98}}}
+= {"update":"moon_phase","sessionId":"s1"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"hologram","text":"Still words."}}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"Still words."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"tool_call","toolCallId":"toolu_1","kind":"teleport","status":"sleeping"}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_1","title":"","toolKind":"teleport","status":"sleeping"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"tool_call","toolCallId":"toolu_2","title":7,"locations":[{"line":3},{"path":"a.md","line":"three"}],"content":"none"}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_2","title":"","toolKind":"other","status":"pending","locations":[{"path":"a.md","line":null}]}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"note":"no kind"}}}
+= {"update":null,"sessionId":"s1"}
+< {"jsonrpc":"2.0","method":"_stand_in/heartbeat","params":{"beat":1}}
+< {"jsonrpc":"2.0","id":42,"method":"fs/write_text_file","params":{"path":"/work/launch/x.md","content":"x"}}
+= {"notice":"declined:fs/write_text_file"}
+> {"jsonrpc":"2.0","id":42,"error":{"code":-32601,"message":"capability not declared: fs/write_text_file"}}
+< {"jsonrpc":"2.0","id":999,"result":{}}

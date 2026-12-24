@@ -15,12 +15,14 @@ mod wrong_additions;
 mod wrong_shapes;
 
 pub use budget::{Budget, Halt, Late};
-pub use failure::{FailureClass, FailureCode, OperationFailure, Retry};
-pub use operation::{Answers, Fetch, Fetches, Operation, Query};
+pub use failure::{DoorCode, FailureClass, FailureCode, OperationFailure, Retry};
+pub use operation::{Answers, Cue, Fetch, Fetches, Gives, Operation, Query};
 pub use reading::{Reading, Why};
 pub use subject::Subject;
-pub use wire::{ByteSize, Count, Definite, Millis, Moment, WireInput, WireOutput};
-pub use wire_shape::wire;
+pub use wire::{
+    ByteSize, Count, Definite, Millis, Moment, OtherFields, Text, WireInput, WireOutput,
+};
+pub use wire_shape::{lists_codes, wire};
 
 /// The page's type of a type that says by hand what it is on the wire. A build that writes no
 /// TypeScript derives nothing.
@@ -33,6 +35,7 @@ pub use wire_shape::NoPageType as PageType;
 /// on this one alone.
 #[doc(hidden)]
 pub mod for_the_macro {
+    pub use super::failure::codes_of_the_held;
     pub use serde::{self, Deserialize, Serialize};
     #[cfg(feature = "typescript")]
     pub use ts_rs;

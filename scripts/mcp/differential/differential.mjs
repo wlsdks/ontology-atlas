@@ -133,7 +133,7 @@ async function main() {
   process.exit(code > 0 || manifestProblems.length > 0 ? 1 : 0);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   main().catch((error) => {
     console.error(error);
     process.exit(2);

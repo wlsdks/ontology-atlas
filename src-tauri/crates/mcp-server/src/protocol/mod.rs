@@ -23,7 +23,6 @@ mod methods;
 mod params;
 mod reply;
 mod server_requests;
-mod surrogates;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};

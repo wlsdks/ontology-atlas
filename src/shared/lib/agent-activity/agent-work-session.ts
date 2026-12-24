@@ -1,7 +1,7 @@
 /**
  * Groups activity-log lines into work sessions. Atlas only watches a folder, so the end of a session
  * is inferred from how long writing has stopped. The idle threshold is 2.24x the largest observed
- * in-session silence and equals `AGENT_ACTIVITY_STALE_AFTER_MS`.
+ * in-session silence and equals `STALE_AFTER_MS` of `src-tauri/crates/vault-records/src/heartbeat.rs`.
  */
 import type { ActivityEntry } from "@/shared/contract/vault";
 import { toSlugTarget } from "./agent-activity-log";

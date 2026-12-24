@@ -16,7 +16,8 @@ use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
 use super::repo::{read_head, require_repo_root, vault_pathspec};
-use super::runner::{hardened_repository, run_git, validate_vault_dir};
+use super::runner::{hardened_repository, run_git};
+use crate::vault::scope::validate_vault_dir;
 
 pub(super) mod message;
 #[cfg(test)]

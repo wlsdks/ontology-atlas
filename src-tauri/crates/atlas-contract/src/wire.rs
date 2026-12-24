@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use serde::de::DeserializeOwned;
-use serde::{Serialize, Serializer};
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use iso_time::{parse_iso, to_iso_string};
 
@@ -22,7 +22,7 @@ pub trait WireOutput: Serialize {}
 #[diagnostic::on_unimplemented(
     message = "`{Self}` is not read from a caller",
     label = "no value a caller sends",
-    note = "[R-VAL-2] a text, a list or a 64-bit number has a type that states its limit and refuses what is over it",
+    note = "[R-VAL-2] a text is a `Text<MAX>`; a list or a 64-bit number has a type that states its limit and refuses what is over it",
     note = "a number is a `u8`, a `u16` or a `u32`: none below zero and none with a fraction is read yet",
     note = "a struct or an enum of ours has `#[wire(input)]`; a folder is an `AskedVault` or an `AskedRepository`"
 )]
@@ -55,6 +55,44 @@ impl<T: WireOutput> WireOutput for BTreeMap<String, T> {}
 impl<T: WireInput + Definite> WireInput for Option<T> {}
 impl<T> Definite for Vec<T> {}
 impl<T> Definite for BTreeMap<String, T> {}
+
+/// A text a caller sends, of at most `MAX` characters: a longer one is refused as it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Text<const MAX: usize>(String);
+
+impl<const MAX: usize> Text<MAX> {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl<'de, const MAX: usize> Deserialize<'de> for Text<MAX> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        if text.chars().nth(MAX).is_some() {
+            return Err(D::Error::custom(format!("over {MAX} characters")));
+        }
+        Ok(Self(text))
+    }
+}
+
+impl<const MAX: usize> WireInput for Text<MAX> {}
+impl<const MAX: usize> Definite for Text<MAX> {}
+
+/// To the page it is a `string`: the limit is Rust's to hold.
+#[cfg(feature = "typescript")]
+impl<const MAX: usize> ts_rs::TS for Text<MAX> {
+    type WithoutGenerics = Self;
+    type OptionInnerType = Self;
+
+    fn name(config: &ts_rs::Config) -> String {
+        String::name(config)
+    }
+
+    fn inline(config: &ts_rs::Config) -> String {
+        String::inline(config)
+    }
+}
 
 /// The largest whole number the page reads exactly, 2^53 - 1.
 const EXACT: u64 = (1 << 53) - 1;
@@ -90,6 +128,33 @@ quantity! {
     /// A duration or an age in milliseconds; its field ends in `Ms`.
     Millis
 }
+
+/// What another build wrote in a record beside the fields this one knows. The page gives it back as it
+/// is when it saves the record, and reads nothing in it.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[cfg_attr(
+    feature = "typescript",
+    derive(ts_rs::TS),
+    ts(type = "{ [field: string]: unknown }")
+)]
+pub struct OtherFields(serde_json::Map<String, serde_json::Value>);
+
+impl OtherFields {
+    /// Those of `record` that are none of `known`.
+    pub fn beside(known: &[&str], record: &serde_json::Map<String, serde_json::Value>) -> Self {
+        let others = record
+            .iter()
+            .filter(|(name, _)| !known.contains(&name.as_str()));
+        Self(
+            others
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+        )
+    }
+}
+
+impl WireOutput for OtherFields {}
+impl Definite for OtherFields {}
 
 /// A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
 /// in `At`.

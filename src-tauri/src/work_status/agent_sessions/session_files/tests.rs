@@ -795,6 +795,18 @@ fn only_tool_use_blocks_are_counted_and_no_input_is_read() {
     );
 }
 
+/// Claude Code cuts a text at a UTF-16 unit, which leaves `\ud83d` of an emoji.
+#[test]
+fn a_record_holding_half_an_emoji_still_tells_its_steps() {
+    let block = tool_use_block("Bash", &json!({"command": "echo CUT"})).replace("CUT", r"\ud83d");
+    let record = with_blocks(
+        json!({"type": "assistant", "message": {"model": "m", "content": "BLOCKS"}}),
+        &block,
+    );
+    let read = read_record(record.as_bytes(), true).expect("a record");
+    assert_eq!((read.tool_uses, read.uses.len()), (1, 1));
+}
+
 #[test]
 fn a_model_of_41_characters_or_none_left_is_no_model() {
     let forty = "m".repeat(MODEL_MAX_CHARS);

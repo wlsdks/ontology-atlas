@@ -1,6 +1,9 @@
 //! The commands that read one sent file: its units, a passage, its outline, a search in it, and the
-//! map analysis record and the activity log.
+//! map analysis record, the files a vault keeps for the app and the sent log.
 
+use std::collections::BTreeMap;
+
+use analysis_archive_format::{NewestFiles, record_of_file};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use confined_files::sha256_hex;
@@ -9,8 +12,10 @@ use raw_source_text::{
     SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError, reply_for,
 };
 use serde::{Deserialize, Serialize};
-use vault_records::activity::{ActivityLog, ENTRIES_SHOWN};
+use vault_records::VaultRecord;
+use vault_records::analyses::{Analyses, FILES_TOLD};
 use vault_records::log::Pass;
+use vault_records::sent::{ROWS_SHOWN, SentLog};
 
 use super::{Answer, malformed, written};
 
@@ -80,13 +85,43 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
     ))
 }
 
-/// The log as the app's `vault_activity_log` tells it for a file of these bytes.
-pub(super) fn answer_activity_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
+/// A record as the app's fetch of it tells it for a file of these bytes.
+pub(super) fn answer_record<Told: VaultRecord>(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |file| Told::read(file, || false))
+}
+
+/// The archive as the app's `vault_analyses` tells it for a folder of these files.
+pub(super) fn answer_analyses(files: &BTreeMap<String, String>) -> serde_json::Result<Vec<u8>> {
+    let mut newest = NewestFiles::up_to(FILES_TOLD);
+    for name in files.keys() {
+        newest.add(name.clone());
+    }
+    let read = |name: &str| record_of_file(name, files.get(name).map_or("", String::as_str));
+    match Analyses::of(newest, read, || false) {
+        Pass::ToTheEnd(told) => serde_json::to_vec(&Answer::Ok(told)),
+        Pass::OutOfTime => malformed(&"no time was set"),
+    }
+}
+
+/// The log as the app's `vault_sent_log` tells it for a file of these bytes.
+pub(super) fn answer_sent_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |log| {
+        Ok(match SentLog::read(log, ROWS_SHOWN, || false)? {
+            Pass::ToTheEnd((log, _)) => Pass::ToTheEnd(log),
+            Pass::OutOfTime => Pass::OutOfTime,
+        })
+    })
+}
+
+fn answer_log<Log: Serialize>(
+    bytes: &str,
+    read: impl FnOnce(&[u8]) -> std::io::Result<Pass<Log>>,
+) -> serde_json::Result<Vec<u8>> {
     let bytes = match STANDARD.decode(bytes) {
         Ok(bytes) => bytes,
         Err(error) => return malformed(&error),
     };
-    match ActivityLog::read(bytes.as_slice(), ENTRIES_SHOWN, || false) {
+    match read(&bytes) {
         Ok(Pass::ToTheEnd(log)) => serde_json::to_vec(&Answer::Ok(log)),
         Ok(Pass::OutOfTime) => malformed(&"no time was set"),
         Err(error) => malformed(&error),

@@ -14,7 +14,6 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 import { parse, stringify } from 'yaml';
 
@@ -47,7 +46,6 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/quarantine.mjs run-unit', runs: 'itself' },
   { command: 'node scripts/ci/rust-impact.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/rust-test-crates.mjs', runs: 'nothing' },
-  { command: 'node scripts/ci/wait-for-run-artifact.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/build-updater-manifest.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/check-macos-release-secrets.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/check-release-full-checks.mjs', runs: 'itself' },
@@ -540,7 +538,7 @@ async function main(argv) {
   return 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main(process.argv.slice(2)).then(
     (code) => { process.exitCode = code; },
     (error) => {

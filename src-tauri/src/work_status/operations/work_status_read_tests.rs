@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::work_status_read::WorkStatusSnapshot;
+use super::WorkStatusSnapshot;
 use crate::work_status::unread::Unread;
 
 #[test]

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { HarnessImproveDismissed, HarnessImproveKeptRow, HarnessImproveProposal, HarnessImproveState } from '../../src/shared/lib/harness-improve/tauri-harness-improve';
+import { boardAnswer, worktreeAnswer } from '../helpers/work-status-answers';
+import { fakeOperations } from './fake-operations';
 import { longQuestion, shortQuestion, type AskedQuestion } from './for-you-documents-fixture';
 import { installDesktopRailRuntime, mountDesktopVault } from './desktop-rail-arrival-harness';
 import { installHarnessRuntime, mountHarnessVault } from './harness-tab-fixture';
@@ -168,9 +170,9 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
   };
   const questions = scene.questions ?? [];
   const documents = scene.documents ?? [];
-  const sessions = scene.sessions ?? null;
+  const { sessions } = scene;
   const keepRefused = scene.keepRefused ?? false;
-  await page.addInitScript(({ initial, questions, documents, sessions, keepRefused }: { initial: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; sessions: Scene['sessions'] | null; keepRefused: boolean }) => {
+  await page.addInitScript(({ initial, questions, documents, hasSessions, keepRefused }: { initial: HarnessImproveState; questions: QuestionRow[]; documents: RowDocument[]; hasSessions: boolean; keepRefused: boolean }) => {
     type Internals = { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     const internals = (window as unknown as { __TAURI_INTERNALS__: Internals }).__TAURI_INTERNALS__;
     const inner = internals.invoke.bind(internals);
@@ -178,15 +180,10 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
     const aside = new Map<string, HarnessImproveState['proposals'][number]>();
     const keeps: Record<string, unknown>[] = [];
     (window as unknown as KeepLog).__forYouKeeps = keeps;
-    const worktrees = [...new Map((sessions ?? []).map((session) => [session.worktree, session.branch ?? null]))].map(([name, branch]) => ({ id: name, branch, path: `/Users/probe/storefront/.claude/worktrees/${name}` }));
     internals.invoke = (command, args = {}) => {
       if (command === 'for_you_rows') return Promise.resolve({ kept: [], questions, documents });
       if (command === 'for_you_row_count') return Promise.resolve(questions.length);
-      if (sessions && command === 'work_status_read') return Promise.resolve({ status: 'ready', root: '/Users/probe/storefront', repository: 'storefront', host: 'github.com', baseBranch: 'main', agentProcessesRead: { kind: 'known' }, worktrees });
-      if (sessions && command === 'work_status_agent_sessions') {
-        return Promise.resolve({ status: 'read', readSerial: 1, rows: sessions.map((session, at) => ({ worktreeId: session.worktree, pid: 100 + at, state: session.state })) });
-      }
-      if (sessions && command.startsWith('work_status_')) return Promise.resolve(null);
+      if (hasSessions && command.startsWith('work_status_')) return Promise.resolve(null);
       if (!command.startsWith('harness_improve_')) return inner(command, args);
       const kind = (args as { kind?: string }).kind;
       if (command === 'harness_improve_dismiss') {
@@ -218,7 +215,16 @@ async function installImproveStore(page: Page, scene: Scene = { proposals: [LONG
       if (command === 'harness_improve_state') return Promise.resolve(structuredClone(held));
       return Promise.resolve(null);
     };
-  }, { initial: state, questions, documents, sessions, keepRefused });
+  }, { initial: state, questions, documents, hasSessions: sessions !== undefined, keepRefused });
+  if (!sessions) return;
+  const branches = new Map(sessions.map((session) => [session.worktree, session.branch ?? null]));
+  await fakeOperations(page, {
+    work_status_read: () => boardAnswer({
+      root: '/Users/probe/storefront', repository: 'storefront', host: 'github.com',
+      worktrees: [...branches].map(([name, branch]) => worktreeAnswer(name, { branch, path: `/Users/probe/storefront/.claude/worktrees/${name}` })),
+    }),
+    work_status_agent_sessions: () => ({ status: 'read', readSerial: 1, rows: sessions.map((session, at) => ({ worktreeId: session.worktree, pid: 100 + at, state: session.state })) }),
+  });
 }
 
 test.describe('a Claude Code memory proposal', () => {
@@ -383,16 +389,10 @@ async function openScene(page: Page, name: SceneName, locale: 'ko' | 'en') {
 }
 
 /** Rust's reading of every waiting command: shown whole, or cut. */
-async function answerCommandRead(page: Page, whole: boolean) {
-  await page.addInitScript((whole) => {
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> } }).__TAURI_INTERNALS__;
-    const inner = internals.invoke.bind(internals);
-    internals.invoke = (command, args = {}) =>
-      command === 'work_status_command_line'
-        ? Promise.resolve({ line: { words: whole ? [String(args.command)] : ['pnpm', 'build'], full: String(args.command), description: null, scriptLines: null, kind: 'test' }, push: null, whole })
-        : inner(command, args);
-  }, whole);
-}
+const answerCommandRead = (page: Page, whole: boolean) =>
+  fakeOperations(page, {
+    work_status_command_line: ({ command }) => ({ line: { words: whole ? [command] : ['pnpm', 'build'], full: command, description: null, scriptLines: null, kind: 'test' }, push: null, whole }),
+  });
 
 /** A chain and a loop: more than one command, so Rust shows only its first and never calls it whole. */
 const CHAINED_COMMAND = 'pnpm build && for width in 1040 1440 1728; do\n  node scripts/design/ui-look.mjs --route=/ko/for-you/ --widths=$width --out=shots/$width\ndone';
