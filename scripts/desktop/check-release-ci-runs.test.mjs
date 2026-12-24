@@ -90,7 +90,9 @@ function runCommand(runsByFile) {
       `#!/usr/bin/env node
 const args = process.argv.slice(2);
 const workflow = args[args.indexOf("--workflow") + 1];
-process.stdout.write(JSON.stringify(${JSON.stringify(runsByFile)}[workflow] ?? []));
+const event = args.includes("--event") ? args[args.indexOf("--event") + 1] : null;
+const runs = (${JSON.stringify(runsByFile)}[workflow] ?? []).filter((run) => event === null || run.event === event);
+process.stdout.write(JSON.stringify(runs.slice(0, Number(args[args.indexOf("--limit") + 1]))));
 `,
     );
     chmodSync(gh, 0o755);
@@ -126,4 +128,14 @@ test("the command refuses a tag whose only missing verdict is the Linux lane, an
   const passed = runCommand({ ...withoutLinux, "linux-check.yml": green("push") });
   assert.equal(passed.status, 0, passed.stderr);
   assert.match(passed.stdout, /Linux App Check passed on this commit/);
+});
+
+test("hourly runs neither count for a release nor push its red manual run off the page", () => {
+  const hourly = Array.from({ length: 40 }, (_, index) => ({ ...green("schedule")[0], databaseId: 100 + index, createdAt: "2026-12-01T10:00:00Z" }));
+  const others = { "checks.yml": green("push"), "linux-check.yml": green("push") };
+  const refused = runCommand({ ...others, "windows-beta-check.yml": hourly });
+  assert.match(refused.stderr, /no finished Windows x64 Beta Check run/);
+  const red = runCommand({ ...others, "windows-beta-check.yml": [...hourly, { ...green("workflow_dispatch")[0], conclusion: "failure" }] });
+  assert.equal(red.status, 1);
+  assert.match(red.stderr, /Windows x64 Beta Check run on this commit concluded failure/);
 });

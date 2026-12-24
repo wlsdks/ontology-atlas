@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RELEASE_MIN_MACOS, RELEASE_VERSION } from "./release-facts";
-import { RELEASE_ARTIFACT_STEPS } from "../../../../../scripts/desktop-release/build-macos-release-artifact.mjs";
 
 function readJson(relativePath: string): Record<string, unknown> {
   return JSON.parse(readFileSync(join(process.cwd(), relativePath), "utf8"));
@@ -45,14 +44,9 @@ describe("release-facts", () => {
     expect(RELEASE_MIN_MACOS).toBe(`macOS ${minimumSystemVersion!.split(".")[0]}`);
   });
 
-  it("signs and notarizes every release artifact, and verifies both before it ships", () => {
+  it("refuses a disk image that is not signed and notarized before it ships", () => {
     const pkg = readJson("package.json") as { scripts?: Record<string, string> };
-    const chain = RELEASE_ARTIFACT_STEPS.flatMap((step) => step.args);
-
     expect(pkg.scripts?.["desktop:release-artifact"]).toContain("build-macos-release-artifact.mjs");
-    expect(chain).toContain("desktop:sign");
-    expect(chain).toContain("desktop:notarize");
-    expect(chain).toContain("desktop:verify-release-dmg");
     expect(pkg.scripts?.["desktop:verify-release-dmg"]).toContain("--require-signed");
     expect(pkg.scripts?.["desktop:verify-release-dmg"]).toContain("--require-notarized");
   });

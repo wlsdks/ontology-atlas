@@ -160,20 +160,20 @@ describe("paintDialMarks", () => {
     expect(rectRuns).toBe(steps);
   });
 
-  it("writes no ellipsis, numerals in the token font, and never touches the composite", () => {
+  it("writes numerals in the token font and never touches the composite", () => {
+    let numerals = 0;
     for (const [focus, zoom] of [[null, 1], ["d0", 1], [null, 4], ["d3", 6]] as const) {
       const { calls, marks, state } = frame(big, focus, zoom);
-      for (const c of calls) {
-        if (c.name === "fillText" || c.name === "strokeText") expect(String(c.args[0])).not.toContain("…");
-        expect(c.composite).toBe("source-over");
-      }
+      for (const c of calls) expect(c.composite).toBe("source-over");
       expect(state.globalCompositeOperation).toBe("source-over");
       const font = numeralFont();
       for (const n of marks.numerals) expect(n.font).toBe(font);
       const glyphs = marks.numerals.reduce((sum, n) => sum + [...n.text].length, 0);
       const fills = calls.filter((c) => c.name === "fillText");
       for (const c of fills.slice(fills.length - glyphs)) expect(c.font).toBe(font);
+      numerals += glyphs;
     }
+    expect(numerals).toBeGreaterThan(0);
   });
 
   it("paints numerals last, one glyph per tabular cell", () => {

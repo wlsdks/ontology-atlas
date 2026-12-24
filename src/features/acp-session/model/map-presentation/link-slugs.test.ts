@@ -33,8 +33,8 @@ describe('picks up only names it knows', () => {
   });
 
   it('does not pick up a known name inside a file path; that is not the node', () => {
-    // `docs/ontology/capabilities/invoice.md` is a file, not a reference to that node.
-    const out = linkSlugs('docs/ontology/capabilities/invoice.md 를 열었어요', known);
+    // Nothing follows the name here, so only what stands before it can tell.
+    const out = linkSlugs('docs/ontology/capabilities/invoice 를 열었어요', known);
     expect(out.some((s) => 'slug' in s)).toBe(false);
   });
 
@@ -73,9 +73,8 @@ describe('picks up only names it knows', () => {
     expect(out[0]).toEqual({ text: 'a/b-c', slug: 'a/b-c' });
   });
 
-  it('does not pick up a name directly flanked by letters, which is only part of a name', () => {
-    const out = linkSlugs('xcapabilities/invoicey', known);
-    expect(out.some((s) => 'slug' in s)).toBe(false);
+  it.each(['xcapabilities/invoice', 'capabilities/invoicey'])('does not pick up a name inside the longer word %s', (word) => {
+    expect(linkSlugs(word, known).some((s) => 'slug' in s)).toBe(false);
   });
 
   it('picks up a name next to brackets, quotes and periods, as sentences really use them', () => {

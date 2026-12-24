@@ -183,17 +183,27 @@ const handAssembledRoleSelectors = [
 ].map((selector) => ({ selector, message: handAssembledRoleMessage }));
 
 /*
- * A rejected promise turned into null, undefined or {} reads as "none" further on, so a screen
+ * A rejected promise, or a failed reply, turned into null, undefined or {} reads as "none" further on, so a screen
  * shows an empty or stale state for a read that failed. The failure stays a value until the
  * screen that words it.
  */
 const swallowedFailureMessage =
-  'A failure turned into null, undefined or {} reads as "none" on screen. Carry it as a failure value the screen words (a `failed` status, as useWorktreeLoad and useFilePulse do), let a call nothing waits on reject (`void call()`: WebviewErrorReporter writes it to the app log), or chain a queue with `.then(job, job)`. A site whose failure cannot matter says why: `// eslint-disable-next-line no-restricted-syntax -- <reason>`.';
+  'A failure turned into null, undefined or {} reads as "none" on screen. Carry it as a failure value the screen words (a `failed` status, as useWorktreeLoad and useFilePulse do), let a command nothing waits on reject (`void invoke()`: WebviewErrorReporter writes it to the app log; `call` never rejects, and Rust logs its failures), or chain a queue with `.then(job, job)`. A site whose failure cannot matter says why: `// eslint-disable-next-line no-restricted-syntax -- <reason>`.';
 const swallowedFailureSelectors = [
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Literal'][body.raw='null']",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='Identifier'][body.name='undefined']",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[params.length=0][body.type='ObjectExpression'][body.properties.length=0]",
   "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression[body.type='BlockStatement'][body.body.length=0]",
+  // A `Reply` or what a judge makes of one: `reply.kind === 'ok' ? reply.value : null`, and its mirrors.
+  ...[
+    ["===", "ok", "consequent", "alternate"],
+    ["!==", "ok", "alternate", "consequent"],
+    ["===", "failed", "alternate", "consequent"],
+    ["!==", "failed", "consequent", "alternate"],
+  ].flatMap(([operator, kind, kept, dropped]) => {
+    const asksKind = `ConditionalExpression[test.type='BinaryExpression'][test.operator='${operator}'][test.left.property.name='kind'][test.right.value='${kind}'][${kept}.property.name='value']`;
+    return [`${asksKind}[${dropped}.raw='null']`, `${asksKind}[${dropped}.type='Identifier'][${dropped}.name='undefined']`];
+  }),
 ].map((selector) => ({ selector, message: swallowedFailureMessage }));
 
 /*

@@ -41,6 +41,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use atlas_contract::Reading;
 use serde::{Serialize, Serializer};
 
 use attribute::{Measured, SessionLoad, ToolGroup, by_session, group_for};
@@ -52,11 +53,11 @@ use programs::{OutsidePrograms, is_an_apps_own, is_macos_own, outside_programs, 
 use source::{CpuTicks, LoadSource, Pressure, Usage};
 use spent::Totals;
 
-use super::agent_processes::{Listing, ProcessFacts, self_and_ancestors};
-use super::known::Reading;
 #[cfg(target_os = "macos")]
 use super::lease::Lease;
 use super::process_signal::{StopTarget, Surroundings};
+use super::switch::Switch;
+use machine_facts::{Listing, ProcessFacts, self_and_ancestors};
 
 /// The page asks every 5 s; an ask sooner than this answers from the last sample.
 const SAMPLE_GAP: Duration = Duration::from_secs(4);
@@ -98,6 +99,7 @@ impl<'a> Asked<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum LoadStatus {
     Read,
@@ -106,18 +108,19 @@ pub(crate) enum LoadStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct MacLoad {
     pub(crate) memory_used_bytes: u64,
     pub(crate) memory_total_bytes: u64,
     /// A level macOS reports outside its documented three reads as normal: no warning on doubt.
     pub(crate) pressure: Pressure,
-    /// `None` on the first sample.
+    /// None on the first sample.
     pub(crate) cpu_cores: Option<f64>,
     pub(crate) core_count: u32,
-    /// `None` when this Mac reports no GPU figure.
+    /// None when this Mac reports no GPU figure.
     pub(crate) gpu_percent: Option<u8>,
-    /// The Mac's 1-minute load average; `None` when macOS refuses it, leaving the rest standing.
+    /// The Mac's 1-minute load average; none when macOS refuses it, leaving the rest standing.
     #[serde(rename = "loadAverage1")]
     pub(crate) load_average_1: Option<f64>,
 }
@@ -125,12 +128,14 @@ pub(crate) struct MacLoad {
 /// What a load ask answers when it is answered at all: a sample, or that this system has no load
 /// source, which no later ask can change.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(untagged))]
 pub(crate) enum LoadAnswer {
     Read(Box<LoadRead>),
     #[cfg_attr(
         target_os = "macos",
         allow(dead_code, reason = "only a system without a load source answers it")
     )]
+    #[cfg_attr(test, ts(as = "Reading"))]
     NoSource,
 }
 
@@ -144,15 +149,16 @@ impl Serialize for LoadAnswer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LoadRead {
     pub(crate) status: LoadStatus,
     /// By session pid, only pids the page sent: each session's own command tree.
     pub(crate) sessions: BTreeMap<u32, SessionLoad>,
     pub(crate) mac: Option<MacLoad>,
-    /// One row a server; `None`: not read in this sample.
+    /// One row a server; none: not read in this sample.
     pub(crate) ports: Option<Vec<PortRow>>,
-    /// `None`: not read in this sample.
+    /// None: not read in this sample.
     pub(crate) outside_programs: Option<OutsidePrograms>,
 }
 
@@ -326,7 +332,7 @@ pub(crate) fn sample(
     now: Instant,
     now_epoch_seconds: i64,
 ) -> Result<(LoadRead, Sample), ()> {
-    let listing = source.processes().ok_or(())?;
+    let listing = source.processes().map_err(|_| ())?;
     let by_pid = listing.by_pid();
     let folders_read = previous.map(|earlier| &earlier.folders);
     let scripts_read = previous.map(|earlier| &earlier.scripts);
@@ -467,8 +473,8 @@ struct AskedFor {
 
 #[derive(Default)]
 struct Sampler {
-    /// The person switched load off: no ask samples, whoever sends it.
-    off: bool,
+    /// Only while this is on does an ask sample, whoever sends it.
+    switch: Switch,
     asked_for: Option<AskedFor>,
     previous: Option<Sample>,
     last: Option<(Instant, LoadRead)>,
@@ -480,8 +486,8 @@ static SAMPLER: Mutex<Option<Sampler>> = Mutex::new(None);
 impl Sampler {
     /// The load of each of the first `MAX_SESSION_PIDS` of
     /// `session_pids` and of this Mac. Samples when `SAMPLE_GAP` has passed or another repository
-    /// or other sessions are asked about, else answers with the last sample; `None` while load is
-    /// switched off.
+    /// or other sessions are asked about, else answers with the last sample; `None` unless load is
+    /// switched on.
     fn answer(
         &mut self,
         source: &mut impl LoadSource,
@@ -490,7 +496,7 @@ impl Sampler {
         now: Instant,
         now_epoch_seconds: i64,
     ) -> Option<LoadRead> {
-        if self.off {
+        if !self.switch.is_on() {
             return None;
         }
         let asked = Asked {
@@ -547,8 +553,8 @@ impl Sampler {
     }
 
     fn switch(&mut self, on: bool) {
-        self.off = !on;
-        if self.off {
+        self.switch = Switch::of(on);
+        if !on {
             self.forget();
         }
     }

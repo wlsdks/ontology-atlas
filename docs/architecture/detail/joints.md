@@ -34,7 +34,7 @@ with its command and its limits, and the code replaces each sketch with a test o
 
 | # | The joint | What crosses | Who owns the contract | Status | Shown by | Replaced in the code by |
 |---|---|---|---|---|---|---|
-| J1 | the page's calls and the dispatcher, in front of the framework's handler list | a name, an input, a request id in a header; a reply | [acts.md](../acts.md) 2; [page-joint.md](page-joint.md) 4 | **shown** | [the joint proofs](../../experiments/2026-12-22-architecture-joint-proofs.md), J1: on tauri 2.13.1's mock runtime, 9 of 9 fall-through replies equal the old handler's byte for byte, among them a `Channel` argument, a raw-bytes reply and a command that is not `async`; a wrapper that forgets the old list turns the test red. A real webview was not run | S04's probe: three fall-through commands answer byte for byte as before, on all three CI runners |
+| J1 | the page's calls and the dispatcher, in front of the framework's handler list | a name, an input, a request id in a header; back, a read's bare value or its failure, which `call` makes a reply | [acts.md](../acts.md) 2; [page-joint.md](page-joint.md) 4 | **shown** | [the joint proofs](../../experiments/2026-12-22-architecture-joint-proofs.md), J1: on tauri 2.13.1's mock runtime, 9 of 9 fall-through replies equal the old handler's byte for byte, among them a `Channel` argument, a raw-bytes reply and a command that is not `async`; a wrapper that forgets the old list turns the test red. A real webview was not run | S04's probe: three fall-through commands answer byte for byte as before, on all three CI runners |
 | J2 | the catalogue and the act door: one list line registers an act whose authority class picks its ports | the operation's types; the two proofs | [acts.md](../acts.md) 3; [ai-extension.md](../ai-extension.md) 1 | **shown** | [the joint proofs](../../experiments/2026-12-22-architecture-joint-proofs.md), J2: the six-crate sketch compiles; six wrong additions fail to compile, each with its own error; one query and two acts of two classes run through one dispatcher. Concurrency and a real act log were not run | compile-fail cases, one per wrong addition (S04), with T1 and T3 for a duplicate name |
 | J3 | the act door and the fact owners: verify and settle | a target; the owner's level and its revision | [acts.md](../acts.md) 4; [facts.md](../facts.md) 2.3 | **shown** | [the joint proofs](../../experiments/2026-12-22-architecture-joint-proofs.md), J3: 5 tests pass; the receipt carries exactly the revision the owner raised; an owner that cannot tell gives `Unsettled`, never `Done`; a target changed after the offer is refused with no effect. Two planted faults turn the tests red. The owner's real read inside a blocking class was not run | the three scripted worlds of each act (T21), plus the door suite's refuse-before-effect and unknown-never-done cases (S10) |
 | J4 | fact owners, the hub and the page: a signal, then a query, then a redraw | `(topic, revision)`; a fact sheet with the revisions it was built from | [events.md](../events.md) 6; [page-joint.md](page-joint.md) 7 | **shown** | [the joint proofs](../../experiments/2026-12-22-architecture-joint-proofs.md), J4: 1,000 signals leave 1 slot at revision 1,000; a stuck subscriber under 100,000 publishes costs 10 ns each and 3 slots; in a 20,000-step replay with out-of-order replies 1,838 older replies are dropped against 1,824 frames sent, and every topic ends at the owner's revision; with the compare switched off the view ends stale. The page side in TypeScript and the real channel were not run | the page's own test: committed frames replayed through the page's store with out-of-order replies, asserting the last revision read equals the owner's and an older reply is dropped (page-joint.md 7; S08) |
@@ -161,15 +161,15 @@ written but not shown, or still to be built, and the slice that closes it.
 - **Against an older build.** The same build.
 - **Linux and Windows.** A `pidfd` per tracked process on Linux, closed with the lease (run). On
   Windows a process handle opened for waiting, released with the lease (documentation only, not
-  run); with no process source there nothing is tracked (S05).
+  run); with no process source there nothing is tracked (S05b).
 - **Seam tests.**
   - One shape: pass. A lease: holder, topics, freshness.
   - One word: pass. Lease, lane, exit notice.
   - One way: pass. The lease table in `actor-kit`; only a lane calls a source.
   - One failure form: pass. A gap with its reason.
   - One test style: gap. Counting is shown on macOS and Linux, and differs there: a descriptor count
-    on Linux, a count of registrations at the port on macOS. Windows has none until S05 gives it a
-    source. The lease's expiry (Q6) and renewal were not run (S06).
+    on Linux, a count of registrations at the port on macOS. Windows has none, because it has
+    no process source. The lease's expiry (Q6) and renewal were not run (S06).
   - No visible joint: gap. One renewal per visible screen (R-PAGE-14) is a page test (S06).
 
 ### J6. The turn engine and the act door (a stop never queues)
@@ -409,7 +409,7 @@ written but not shown, or still to be built, and the slice that closes it.
   - One way: pass. The clock port; the lint refuses any other clock read (I17).
   - One failure form: pass. None.
   - One test style: gap. A test that owns all three readings is written as a rule and not yet as a
-    test (S05).
+    test (S09).
   - No visible joint: gap on Windows. An age after a sleep being the age it had before holds on macOS
     and Linux and is the thing A18 puts at risk.
 

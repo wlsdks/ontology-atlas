@@ -18,7 +18,7 @@ describe('squareLayout', () => {
 
 describe('justChanged', () => {
   it('counts files written in the last minute and none of unknown time', () => {
-    const at = (secondsAgo: number | null) => ({ path: 'sample.ts', changedAt: secondsAgo === null ? null : 1000 - secondsAgo });
+    const at = (secondsAgo: number | null) => ({ path: 'sample.ts', changedAt: secondsAgo === null ? null : 1000 - secondsAgo, isNew: false });
     expect(justChanged([at(1), at(59), at(60), at(null)], 1_000_000)).toBe(2);
   });
 });

@@ -31,49 +31,18 @@ export interface ProposedFileChange {
   after: string;
 }
 
-export type ProposalToolName =
-  | 'add_concept'
-  | 'add_concepts'
-  | 'add_relation'
-  | 'add_relations'
-  | 'patch_concept'
-  /** A Compile turn's wiki page. */
-  | 'propose_wiki_page';
-
 export interface ProposalChange {
   id: string;
-  tool: ProposalToolName;
   summary: string;
   files: ProposedFileChange[];
-  selected: boolean;
   /** Required for the patch family — the mtime at proposal time. If it differs on apply, nothing is written. */
   expectedMtime?: number;
 }
 
-type ProposalStatus =
-  | 'pending'
-  /** The write is in flight; the reentrancy guard and the button lock both read it, or a double press writes twice. */
-  | 'applying'
-  | 'applied'
-  /** The write itself failed; distinct from 'pending' because files may already have changed. */
-  | 'failed'
-  | 'cancelled'
-  | 'conflict'
-  | 'copy-degraded';
-
+/** The pages one Compile turn would write, each file once. */
 export interface AgentProposal {
   id: string;
-  status: ProposalStatus;
   changes: ProposalChange[];
-  /** Defaults to true when the vault is a git repository. */
-  snapshotRequested: boolean;
-  applyErrorMessage?: string;
-  writtenPaths?: string[];
-  refreshErrorMessage?: string;
-  /** It applied as soon as it was built, with no card; nobody is named as having approved it. */
-  appliedWithoutReview?: true;
-  /** Nodes read this turn; a proposal editing another file gets a warning row, narrowing injection-laundered consent. */
-  readNodesThisTurn: string[];
 }
 
 /** One write that waits for the person, with the exact text the card shows. */
@@ -138,7 +107,6 @@ export type AgentEvent =
       /** The next single step from the response's last line; a chip is a prefill, not a send. */
       nextStep?: string | null;
     }
-  | { kind: 'proposal'; proposal: AgentProposal }
   | { kind: 'notice'; code: NoticeCode; text: string };
 
 type AgentTurnStatus =

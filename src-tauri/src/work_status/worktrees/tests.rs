@@ -3,20 +3,27 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::child_process::process_key::ProcessKey;
+use atlas_contract::{Budget, Halt};
 
+#[cfg(unix)]
+use crate::git::test_support::PlantedPipe;
+use machine_calls::process_key::ProcessKey;
+
+use super::Unread;
 use super::lock::{
     LockState, LockTool, ProcessStart, judge_lock, parse_lock_reason, process_start,
 };
 use super::remote::host_and_slug;
 use super::{
-    KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository, measure_heads,
-    parse_porcelain, read_repository, standing_of,
+    Base, KnownHeads, Listing, Standing, WorktreeRow, ZeroAheadEvidence, list_repository,
+    measure_heads, parse_porcelain, read_repository, standing_of,
 };
-use crate::work_status::agent_processes::{
-    AgentProcess, AgentTool, ProcessFacts, credit_to_agents, remember, tool_for_executable,
-    under_agents,
-};
+#[cfg(unix)]
+use super::{RepositoryRead, known_heads::WORKERS};
+use crate::work_status::agent_processes::{AgentProcess, credit_to_agents, remember, table_of};
+use machine_facts::{AgentTool, ProcessFacts};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use machine_facts::{Known, MachineFacts};
 
 /// Git cannot take a Windows verbatim path (`\\?\C:\...`) as an argument, and the canonical
 /// fixture root is one there.
@@ -25,6 +32,10 @@ fn git_arg(path: &Path) -> String {
     text.strip_prefix(r"\\?\")
         .map(str::to_owned)
         .unwrap_or(text)
+}
+
+fn unhurried() -> Budget {
+    Budget::of(Duration::from_mins(1))
 }
 
 struct Repo {
@@ -93,7 +104,7 @@ impl Repo {
     }
 
     fn rows(&self) -> Vec<WorktreeRow> {
-        read_repository(&self.main, &[], &[])
+        read_repository(&self.main, &[], &[], &unhurried())
             .expect("repository reads")
             .rows
     }
@@ -170,6 +181,13 @@ fn only_a_head_merged_off_the_first_parent_line_is_merged() {
     assert_eq!(merged_rows, 1);
 }
 
+fn against(head: &str) -> Base<'_> {
+    Base {
+        branch: Some("main"),
+        head: Some(head),
+    }
+}
+
 #[test]
 fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
     let repo = Repo::new("known-heads");
@@ -178,8 +196,15 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
     repo.commit(&still, "a.md");
     repo.commit(&moved, "b.md");
     let base = repo.git(&repo.main, &["rev-parse", "HEAD"]);
-    let first = repo.rows();
-    let known = KnownHeads::of(&first, Some(&base), |row| !row.main_checkout);
+    let mut first = repo.rows();
+    let (known, is_whole) = measure_heads(
+        &repo.main,
+        &mut first,
+        against(&base),
+        &KnownHeads::default(),
+        &unhurried(),
+    );
+    assert!(is_whole);
 
     repo.commit(&moved, "c.md");
     let mut again = repo.rows();
@@ -192,11 +217,10 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
         }
         measure_heads(
             &no_repository,
-            &no_repository,
             &mut again,
-            Some("main"),
-            Some(base_head),
+            against(base_head),
             &known,
+            &unhurried(),
         );
         let facts = |branch| {
             let row = row(&again, branch);
@@ -219,7 +243,7 @@ fn git_is_asked_only_about_a_head_or_a_base_that_moved() {
 fn a_listing_holds_until_git_or_a_folder_changes() {
     let repo = Repo::new("kept-listing");
     let worktree = repo.worktree("feat/kept");
-    let listed = || list_repository(&repo.main).expect("repository reads");
+    let listed = || list_repository(&repo.main, &unhurried()).expect("repository reads");
     let holds = |listing: &Listing| listing.holds(&repo.main, listing.read_at);
 
     let listing = listed();
@@ -518,7 +542,7 @@ fn every_worktree_the_listing_reports_has_a_row() {
     );
 
     let started = std::time::Instant::now();
-    let read = read_repository(&repo.main, &[], &[]).expect("repository reads");
+    let read = read_repository(&repo.main, &[], &[], &unhurried()).expect("repository reads");
     let elapsed = started.elapsed();
     assert_eq!(read.rows.len(), expected);
     for index in 0..12 {
@@ -526,32 +550,6 @@ fn every_worktree_the_listing_reports_has_a_row() {
     }
     // Measured on this repository: 34 worktrees in 0.7 s at load 50 (2026-11-21).
     assert!(elapsed < std::time::Duration::from_secs(10), "{elapsed:?}");
-}
-
-#[test]
-fn an_agent_is_known_by_its_executable_path() {
-    let tool = |path: &str| tool_for_executable(Path::new(path));
-    assert_eq!(
-        tool("/Users/a/.local/bin/claude"),
-        Some(AgentTool::ClaudeCode)
-    );
-    assert_eq!(
-        tool("/Users/a/.local/share/claude/versions/2.1.330"),
-        Some(AgentTool::ClaudeCode)
-    );
-    assert_eq!(
-        tool("/Users/a/.codex/packages/app-server-daemon/bin/codex"),
-        Some(AgentTool::Codex)
-    );
-    for other in [
-        "/usr/bin/node",
-        "/opt/x/versions/2.1.0",
-        "/bin/zsh",
-        "/x/claude-helper",
-        "/x/Codex",
-    ] {
-        assert_eq!(tool(other), None, "{other}");
-    }
 }
 
 #[test]
@@ -565,7 +563,7 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
         name: String::new(),
     };
     let credited = credit_to_agents(
-        &[
+        &table_of([
             fact(1, 0, None, Some("/")),
             fact(2, 1, None, None),
             fact(10, 2, Some(AgentTool::Codex), Some("/repo")),
@@ -582,7 +580,7 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
             fact(60, 1, Some(AgentTool::Codex), Some("/repo")),
             fact(61, 60, Some(AgentTool::Codex), Some("/repo")),
             fact(62, 61, None, Some("/repo/wt/f")),
-        ],
+        ]),
         &[50],
     );
     let seen: Vec<(u32, &str)> = credited
@@ -603,45 +601,6 @@ fn a_command_is_credited_to_the_agent_session_above_it() {
         credited[..3]
             .iter()
             .all(|p| p.tool == AgentTool::Codex && p.started_at == Some(10))
-    );
-}
-
-#[test]
-fn only_an_agents_command_tree_needs_its_working_folder_read() {
-    let fact = |pid, parent, tool, folder: Option<&str>| ProcessFacts {
-        pid,
-        parent,
-        started_at: Some(i64::from(pid)),
-        tool,
-        folder: folder.map(PathBuf::from),
-        name: String::new(),
-    };
-    let facts = vec![
-        fact(1, 0, None, Some("/")),
-        fact(10, 1, Some(AgentTool::Codex), Some("/repo")),
-        fact(11, 10, None, Some("/repo/wt/a")),
-        fact(12, 11, None, Some("/repo/wt/a/src")),
-        fact(20, 1, None, Some("/repo/wt/b")),
-        fact(30, 99, None, Some("/repo/wt/c")),
-        fact(40, 1, Some(AgentTool::ClaudeCode), Some("/repo/wt/d")),
-    ];
-    let mut wanted: Vec<u32> = under_agents(&facts).into_iter().collect();
-    wanted.sort_unstable();
-    assert_eq!(wanted, vec![10, 11, 12, 40]);
-    // Reading folders only there credits exactly what reading every folder does.
-    let trimmed: Vec<ProcessFacts> = facts
-        .iter()
-        .cloned()
-        .map(|mut fact| {
-            if !wanted.contains(&fact.pid) {
-                fact.folder = None;
-            }
-            fact
-        })
-        .collect();
-    assert_eq!(
-        credit_to_agents(&trimmed, &[]),
-        credit_to_agents(&facts, &[])
     );
 }
 
@@ -668,6 +627,7 @@ fn an_agent_program_belongs_to_the_deepest_worktree_holding_its_folder() {
             process(8, &repo.main),
             process(9, &outside),
         ],
+        &unhurried(),
     )
     .expect("repository reads");
     let pids = |row: &WorktreeRow| {
@@ -697,16 +657,27 @@ fn a_running_program_named_codex_is_found_in_its_worktree() {
         .current_dir(&held)
         .spawn()
         .expect("the stand-in starts");
-    let found = crate::work_status::agent_processes::agent_processes(&[]);
+    let runtime = tauri::async_runtime::handle();
+    let machine = MachineFacts::of_this_computer(runtime.inner());
+    let table = tauri::async_runtime::block_on(machine.processes(unhurried().left().unwrap()));
     let _ = child.kill();
     let _ = child.wait();
-    let read = read_repository(&repo.main, &[], found.rows()).expect("repository reads");
+    let Known::Yes(table) = table else {
+        panic!("this computer tells its processes");
+    };
+    let read = read_repository(
+        &repo.main,
+        &[],
+        &credit_to_agents(&table, &[]),
+        &unhurried(),
+    )
+    .expect("repository reads");
     let codex_row = row(&read.rows, "feat/codex-held");
     assert!(
         codex_row
             .agent_processes
             .iter()
-            .any(|p| p.tool == AgentTool::Codex && p.started_at.is_some()),
+            .any(|p| p.tool == super::AgentTool::Codex && p.started_at.is_some()),
         "{:?}",
         codex_row.agent_processes
     );
@@ -794,6 +765,7 @@ fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
             folder: inside,
             terminal: None,
         }],
+        &unhurried(),
     )
     .expect("repository reads");
     assert!(read.rows.iter().all(|row| row.agent_processes.is_empty()));
@@ -804,23 +776,163 @@ fn a_repository_git_refuses_is_not_called_a_folder_without_one() {
     let repo = Repo::new("refused");
     let plain = repo.dir.join("plain");
     fs::create_dir_all(&plain).unwrap();
-    let status = |folder: &Path| read_repository(folder, &[], &[]).err();
+    let status = |folder: &Path| read_repository(folder, &[], &[], &unhurried()).err();
     assert_eq!(status(&repo.main), None);
-    assert_eq!(status(&plain), Some("not-repository"));
+    assert_eq!(status(&plain), Some(Halt::Refused(Unread::NotRepository)));
     let inner = repo.main.join("inner");
     fs::create_dir_all(&inner).unwrap();
     fs::write(repo.main.join(".git/config"), "[core\n").unwrap();
-    assert_eq!(status(&repo.main), Some("git-refused"));
-    assert_eq!(status(&inner), Some("git-refused"));
+    assert_eq!(status(&repo.main), Some(Halt::Refused(Unread::GitRefused)));
+    assert_eq!(status(&inner), Some(Halt::Refused(Unread::GitRefused)));
+}
+
+#[cfg(unix)]
+fn read_within(repo: &Repo, limit: Duration) -> RepositoryRead {
+    read_repository(&repo.main, &[], &[], &Budget::of(limit))
+        .expect("the rest of the board is answered in time")
+}
+
+/// The board without the head Git cannot read, and the next ask reads that one alone.
+#[cfg(unix)]
+#[test]
+fn a_head_git_cannot_read_costs_its_own_row_and_the_next_read_asks_only_about_it() {
+    let repo = Repo::new("planted-head");
+    let [stuck, other] = ["feat/stuck", "feat/other"].map(|branch| {
+        let path = repo.worktree(branch);
+        repo.commit(&path, &branch.replace('/', "-"));
+        repo.git(&path, &["rev-parse", "HEAD"])
+    });
+    let pipe = PlantedPipe::over(&repo.main, &stuck);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(!read.is_whole);
+    let rows = read.rows;
+    assert_eq!(row(&rows, "feat/stuck").standing, Standing::Unknown);
+    assert_eq!(row(&rows, "feat/other").ahead, Some(1));
+    assert!(row(&rows, "feat/other").last_commit_at.is_some());
+
+    let started = std::time::Instant::now();
+    let again = read_within(&repo, Duration::from_secs(3));
+    assert!(!again.is_whole);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "nothing changed, and Git ran for the stuck head again"
+    );
+
+    pipe.lift();
+    repo.git(&repo.main, &["config", "atlas.moved", "lifted"]);
+    let _answered_before = PlantedPipe::over(&repo.main, &other);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
+    assert_eq!(
+        row(&rows, "feat/stuck").ahead,
+        Some(1),
+        "it was not asked again"
+    );
+    assert_eq!(
+        row(&rows, "feat/other").ahead,
+        Some(1),
+        "what Git answered was lost"
+    );
+}
+
+/// More heads than Git runs at once wait for ever: the ones behind them have their turn next time.
+#[cfg(unix)]
+#[test]
+fn heads_git_cannot_read_go_last_in_the_next_read() {
+    let repo = Repo::new("many-planted");
+    let heads: Vec<String> = (0..=WORKERS)
+        .map(|index| {
+            let path = repo.worktree(&format!("feat/{index}"));
+            repo.commit(&path, &format!("{index}.md"));
+            repo.git(&path, &["rev-parse", "HEAD"])
+        })
+        .collect();
+    let (last, stuck) = heads.split_last().unwrap();
+    for head in stuck {
+        let _pipe = PlantedPipe::over(&repo.main, head);
+    }
+    let last_row = |rows: Vec<WorktreeRow>| {
+        let found = rows.into_iter().find(|row| row.head.as_ref() == Some(last));
+        found.expect("its row").ahead
+    };
+    let behind_them = last_row(read_within(&repo, Duration::from_secs(2)).rows);
+    assert_eq!(
+        behind_them, None,
+        "every turn was held, or this proves nothing"
+    );
+    repo.git(&repo.main, &["config", "atlas.moved", "again"]);
+    assert_eq!(
+        last_row(read_within(&repo, Duration::from_secs(2)).rows),
+        Some(1)
+    );
+}
+
+/// Naming the base asks Git some six things. A Git of most of a second each names it still.
+#[cfg(unix)]
+#[test]
+fn a_slow_git_still_names_the_base() {
+    let repo = Repo::new("slow");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    crate::git::stand_in::git_that_waits(&stand_ins, "--verify", "2");
+    let _installed = crate::git::stand_in::install(&stand_ins, Duration::from_secs(30));
+    let read = read_within(&repo, Duration::from_secs(30));
+    assert_eq!(read.base_branch.as_deref(), Some("main"));
+    assert_eq!(row(&read.rows, "feat/ahead").ahead, Some(1));
+}
+
+/// Each step the listing can do without, on the thread that asks: its rows are unknown for this
+/// answer alone.
+#[cfg(unix)]
+#[test]
+fn a_late_base_leaves_rows_unknown_and_the_counts_git_gave_kept() {
+    let repo = Repo::new("late");
+    let ahead = repo.worktree("feat/ahead");
+    repo.commit(&ahead, "a.md");
+    let head = repo.git(&ahead, &["rev-parse", "HEAD"]);
+    repo.worktree("feat/fresh");
+    assert_eq!(row(&repo.rows(), "feat/ahead").ahead, Some(1));
+
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir_all(&stand_ins).unwrap();
+    let budget = Duration::from_secs(2);
+    let without = |hung_on: &str| {
+        repo.git(&repo.main, &["config", "atlas.moved", hung_on]);
+        crate::git::stand_in::git_that_never_finishes(&stand_ins, hung_on);
+        let _installed = crate::git::stand_in::install(&stand_ins, budget);
+        read_repository(&repo.main, &[], &[], &Budget::of(budget))
+    };
+    let no_base = without("refs/heads/main").expect("the rows are answered");
+    assert_eq!(no_base.base_branch, None);
+    assert!(!no_base.is_whole);
+    assert_eq!(row(&no_base.rows, "feat/ahead").standing, Standing::Unknown);
+    assert!(row(&no_base.rows, "feat/ahead").last_commit_at.is_some());
+
+    let no_line = without("--first-parent").expect("the rows are answered");
+    assert!(!no_line.is_whole);
+    assert_eq!(row(&no_line.rows, "feat/ahead").standing, Standing::Ahead);
+    assert_eq!(row(&no_line.rows, "feat/fresh").standing, Standing::Unknown);
+
+    assert_eq!(without("list").err(), Some(Halt::Late));
+
+    let _counted_before = PlantedPipe::over(&repo.main, &head);
+    let read = read_within(&repo, Duration::from_secs(3));
+    assert!(read.is_whole);
+    let rows = read.rows;
+    assert_eq!(row(&rows, "feat/ahead").standing, Standing::Ahead);
+    assert_eq!(row(&rows, "feat/fresh").standing, Standing::NoCommits);
 }
 
 mod terminal {
-    use std::cell::Cell;
     use std::path::PathBuf;
 
     use crate::work_status::agent_processes::{
-        AgentTool, ProcessFacts, TerminalProgram, credit_with_hop, terminal_for_name,
+        TerminalProgram, credit_to_agents, terminal_for_name,
     };
+    use machine_facts::{AgentTool, ProcessFacts, ProcessTable};
 
     fn fact(pid: u32, parent: u32, name: &str, tool: Option<AgentTool>) -> ProcessFacts {
         ProcessFacts {
@@ -843,70 +955,55 @@ mod terminal {
         ]
     }
 
-    #[test]
-    fn a_shell_under_a_root_login_reads_its_terminal_through_one_hop() {
-        let hops = Cell::new(0);
-        let hop = |pid: u32| {
-            hops.set(hops.get() + 1);
-            (pid == 51).then(|| (50, "login".to_string()))
+    fn terminal(processes: Vec<ProcessFacts>, logins: &[(u32, u32)]) -> Option<TerminalProgram> {
+        let table = ProcessTable {
+            logins: logins.iter().copied().collect(),
+            ..super::table_of(processes)
         };
-        let credited = credit_with_hop(&terminal_chain(), &[], &hop);
-        assert_eq!(credited[0].terminal, Some(TerminalProgram::Terminal));
-        assert_eq!(hops.get(), 1);
-
-        let not_login = |_: u32| Some((50, "sshd".to_string()));
-        assert_eq!(
-            credit_with_hop(&terminal_chain(), &[], &not_login)[0].terminal,
-            None
-        );
-        let refused = |_: u32| None;
-        assert_eq!(
-            credit_with_hop(&terminal_chain(), &[], &refused)[0].terminal,
-            None
-        );
+        credit_to_agents(&table, &[])
+            .first()
+            .expect("an agent")
+            .terminal
     }
 
     #[test]
-    fn only_one_parent_outside_the_listing_is_ever_read() {
-        let hops = Cell::new(0);
-        // login's parent is missing too: the walk stops instead of reading a second process.
-        let hop = |pid: u32| {
-            hops.set(hops.get() + 1);
-            Some((pid - 1, "login".to_string()))
-        };
+    fn a_shell_under_a_root_login_reads_its_terminal_across_it() {
+        let above_login = terminal(terminal_chain(), &[(51, 50)]);
+        assert_eq!(above_login, Some(TerminalProgram::Terminal));
+        assert_eq!(terminal(terminal_chain(), &[]), None);
+    }
+
+    #[test]
+    fn only_one_login_is_ever_crossed() {
         let facts = vec![
+            fact(49, 1, "Terminal", None),
             fact(52, 51, "zsh", None),
             fact(53, 52, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&facts, &[], &hop)[0].terminal, None);
-        assert_eq!(hops.get(), 1);
+        assert_eq!(terminal(facts, &[(51, 50), (50, 49)]), None);
     }
 
     #[test]
-    fn a_chain_inside_the_listing_reads_nothing_more_and_tmux_names_no_terminal() {
-        let never = |_: u32| -> Option<(u32, String)> { panic!("no hop inside the listing") };
+    fn a_chain_inside_the_listing_needs_no_login_and_tmux_names_no_terminal() {
         let vscode = vec![
             fact(10, 1, "Code", None),
             fact(11, 10, "Code Helper (Plu", None),
             fact(12, 11, "zsh", None),
             fact(13, 12, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(
-            credit_with_hop(&vscode, &[], &never)[0].terminal,
-            Some(TerminalProgram::Vscode)
-        );
+        assert_eq!(terminal(vscode, &[]), Some(TerminalProgram::Vscode));
         let tmux = vec![
             fact(20, 1, "tmux", None),
             fact(21, 20, "zsh", None),
             fact(22, 21, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&tmux, &[], &never)[0].terminal, None);
+        assert_eq!(terminal(tmux, &[]), None);
         let looped = vec![
             fact(30, 31, "zsh", None),
             fact(31, 30, "zsh", None),
             fact(32, 30, "claude", Some(AgentTool::ClaudeCode)),
         ];
-        assert_eq!(credit_with_hop(&looped, &[], &never)[0].terminal, None);
+        assert_eq!(terminal(looped, &[]), None);
     }
 
     #[test]
@@ -959,6 +1056,7 @@ fn two_conversations_in_one_worktree_both_show() {
             (ProcessKey::fixture(43), outside),
         ],
         &[],
+        &unhurried(),
     )
     .expect("repository reads");
     let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();

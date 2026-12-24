@@ -3,17 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { permissionIntent } from './permission-intent';
 
 describe('says what it is about to do', () => {
-  it('separates changing from reading', () => {
-    expect(permissionIntent('read')).toBe('read');
-    expect(permissionIntent('edit')).toBe('edit');
-  });
-
-  it('counts deleting separately, since undoing is the most expensive', () => {
-    expect(permissionIntent('delete')).toBe('delete');
-  });
-
-  it('counts execution separately, a different kind of permission from touching files', () => {
-    expect(permissionIntent('execute')).toBe('execute');
+  it.each(['read', 'edit', 'delete', 'execute'])('keeps %s apart from the other acts', (kind) => {
+    expect(permissionIntent(kind)).toBe(kind);
   });
 
   it('is not shaken by letter case or surrounding whitespace', () => {

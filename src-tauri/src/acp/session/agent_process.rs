@@ -1,6 +1,6 @@
 #[cfg(unix)]
-use crate::child_process::process_key::ActError;
-use crate::child_process::process_key::ProcessKey;
+use machine_calls::process_key::ActError;
+use machine_calls::process_key::ProcessKey;
 use std::process::{Child, ExitStatus};
 
 /// Bounded so an adapter that never writes a newline cannot grow the buffer until the
@@ -71,15 +71,18 @@ const OWNED_TREE_WAIT: std::time::Duration = GRACEFUL_EXIT_WAIT.saturating_mul(2
 
 /// The whole group is probed, so a TERM-ignoring grandchild is seen.
 #[cfg(unix)]
-fn process_group_is_running(pgid: u32) -> Result<bool, String> {
-    let Err(err) = crate::child_process::signal::probe_group(pgid) else {
+fn process_group_is_running(leader: ProcessKey) -> Result<bool, String> {
+    let Err(err) = leader.probe_group() else {
         return Ok(true);
     };
     match err.raw_os_error() {
         Some(libc::ESRCH) => Ok(false),
         // EPERM can appear while a TERMed group is reaped, so it counts as alive until the final signal.
         Some(libc::EPERM) => Ok(true),
-        _ => Err(format!("failed to inspect process group {pgid}: {err}")),
+        _ => Err(format!(
+            "failed to inspect process group {}: {err}",
+            leader.pid()
+        )),
     }
 }
 
@@ -89,7 +92,7 @@ fn process_group_is_running(pgid: u32) -> Result<bool, String> {
 #[cfg(unix)]
 fn signal_group_or_leader(
     target: ProcessKey,
-    signal: crate::child_process::signal::Signal,
+    signal: machine_calls::signal::Signal,
 ) -> Result<(), String> {
     let pid = target.pid();
     let group_err = match target.signal_group(signal) {
@@ -125,7 +128,7 @@ fn ask_to_end(target: ProcessKey) -> Result<(), String> {
     // Held over the signal, so the thread that sees the exit it causes finds the key here.
     let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
     if !asked.contains(&target) {
-        signal_group_or_leader(target, crate::child_process::signal::Signal::TERM)?;
+        signal_group_or_leader(target, machine_calls::signal::Signal::TERM)?;
         asked.push(target);
     }
     Ok(())
@@ -136,7 +139,7 @@ fn ask_to_end(target: ProcessKey) -> Result<(), String> {
 pub(crate) enum StartFailure {
     Spawn(std::io::Error),
     /// The child started but its key could not be read; it was killed.
-    Key(crate::child_process::process_key::KeyError),
+    Key(machine_calls::process_key::KeyError),
 }
 
 impl std::fmt::Display for StartFailure {
@@ -164,8 +167,7 @@ pub(crate) fn start(
             .map_err(StartFailure::Spawn)?
     };
     #[cfg(windows)]
-    let (mut child, job) =
-        crate::child_process::job::spawn_held(command).map_err(StartFailure::Spawn)?;
+    let (mut child, job) = machine_calls::job::spawn_held(command).map_err(StartFailure::Spawn)?;
     #[cfg(not(any(unix, windows)))]
     let mut child = command.spawn().map_err(StartFailure::Spawn)?;
     match ProcessKey::of_child(&child) {
@@ -189,8 +191,8 @@ pub(crate) fn start(
 mod held_jobs {
     use std::sync::{Mutex, MutexGuard, PoisonError};
 
-    use crate::child_process::job::TreeJob;
-    use crate::child_process::process_key::ProcessKey;
+    use machine_calls::job::TreeJob;
+    use machine_calls::process_key::ProcessKey;
 
     enum Held {
         Running(TreeJob),
@@ -244,12 +246,12 @@ pub(crate) fn terminate_tree(target: ProcessKey) -> Result<(), String> {
         ask_to_end(target)?;
         let deadline = std::time::Instant::now() + GRACEFUL_EXIT_WAIT;
         while std::time::Instant::now() < deadline {
-            if !process_group_is_running(target.pid())? {
+            if !process_group_is_running(target)? {
                 return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        signal_group_or_leader(target, crate::child_process::signal::Signal::KILL)
+        signal_group_or_leader(target, machine_calls::signal::Signal::KILL)
     }
     #[cfg(windows)]
     {
@@ -273,7 +275,7 @@ pub(crate) fn end_tree(child: &mut Child, key: ProcessKey) -> std::io::Result<Ex
     {
         // An error leaves nothing to ask: the exited process alone answers `EPERM` on macOS.
         let _ = ask_to_end(key);
-        crate::child_process::signal::outwait_group(child, OWNED_TREE_WAIT);
+        machine_calls::signal::outwait_group(child, OWNED_TREE_WAIT);
     }
     #[cfg(not(unix))]
     if let Err(err) = terminate_tree(key) {
@@ -289,7 +291,7 @@ pub(crate) fn try_wait_tree(
     key: ProcessKey,
 ) -> std::io::Result<Option<ExitStatus>> {
     #[cfg(unix)]
-    let exited = crate::child_process::signal::exit_uncollected(child)?.is_some();
+    let exited = machine_calls::signal::exit_uncollected(child)?.is_some();
     #[cfg(not(unix))]
     let exited = child.try_wait()?.is_some();
     exited.then(|| end_tree(child, key)).transpose()
@@ -298,7 +300,7 @@ pub(crate) fn try_wait_tree(
 /// Waits for the process [`start`] gave to end, as [`try_wait_tree`] asks.
 pub(crate) fn wait_tree(mut child: Child, key: ProcessKey) -> std::io::Result<ExitStatus> {
     #[cfg(unix)]
-    crate::child_process::signal::wait_uncollected(&child)?;
+    machine_calls::signal::wait_uncollected(&child)?;
     #[cfg(not(unix))]
     child.wait()?;
     end_tree(&mut child, key)
