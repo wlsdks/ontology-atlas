@@ -293,7 +293,7 @@ pub(super) fn permission_verdict_for_session(
 pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
     let projects = bound_projects(vault_root);
     match projects.as_slice() {
-        [] => crate::vault_agent_tools::project_root(vault_root),
+        [] => crate::vault::opened_project::project_root(vault_root),
         [project] => {
             crate::harness_source::authorized_source_root(&vault_root.to_string_lossy(), project)
                 .ok()

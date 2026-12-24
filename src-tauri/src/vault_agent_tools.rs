@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 use crate::coded_error::coded;
 use crate::llm::agent_turn::protocol::ApplyHeldReply;
 use crate::llm_audit::{AuditToolReply, sha256_hex};
+use crate::vault::opened_project::{plainly_spelled, project_root};
 
 mod bound_folders;
 pub(crate) mod code_reach;
@@ -173,67 +174,6 @@ pub(crate) fn bundled_program(agent: Option<&str>) -> Result<Program, String> {
         args: Vec::new(),
         client: client_name(agent),
     })
-}
-
-/// The folder Atlas made the vault in: `<project>/atlas`, and only while that project is a granted
-/// source and not a position the picker refuses (home, a system folder), nor the container the app
-/// grants to itself. `read_picked_folder` and `read_code_reach` tell the page the same answer, which
-/// its permission rules go by. Without it the server finds the repository by itself, which for
-/// `<project>/atlas` may be the vault alone.
-pub(crate) fn project_root(vault: &Path) -> Option<PathBuf> {
-    if vault.file_name()? != "atlas" {
-        return None;
-    }
-    let parent = vault.parent()?;
-    // A vault at a filesystem root has no project above it.
-    parent.parent()?;
-    (crate::vault::grants::is_source_granted(parent)
-        && !is_the_apps_container(parent)
-        && crate::vault_root_rejection(parent).is_none()
-        && !crate::harness_source::bound_inside_a_hidden_folder(parent)
-        && !is_code_itself(vault))
-    .then(|| parent.to_path_buf())
-}
-
-fn is_the_apps_container(folder: &Path) -> bool {
-    use crate::vault::grants::comparable;
-    crate::vault::location::just_start_container()
-        .is_some_and(|container| comparable(&container) == comparable(folder))
-}
-
-/// `project_root` of a vault by the path the page holds, spelled as the page would: it and the
-/// agents compare paths as text. The page's own parent folder counts only when it leads to that
-/// project, since a vault reached by a link has another one.
-pub(crate) fn opened_project(vault_path: &str) -> Option<String> {
-    let project = project_root(&vault_root(vault_path).ok()?)?;
-    let spelled = Path::new(vault_path)
-        .parent()
-        .filter(|parent| is_same_folder(parent, &project))
-        .map_or_else(|| plainly_spelled(project), Path::to_path_buf);
-    Some(spelled.to_string_lossy().into_owned())
-}
-
-/// Whether two paths, however they are spelled, lead to one folder.
-fn is_same_folder(one: &Path, other: &Path) -> bool {
-    real_folder(one).is_some_and(|folder| real_folder(other) == Some(folder))
-}
-
-/// Where a path leads; `None` when nothing is there, or the disk may not be asked about it.
-fn real_folder(path: &Path) -> Option<PathBuf> {
-    crate::vault::scope::may_look_at(path)
-        .then(|| confined_files::real_path(path).ok())
-        .flatten()
-}
-
-/// A folder as another program and the page take it: without the `\\?\` Windows may put before it.
-fn plainly_spelled(folder: PathBuf) -> PathBuf {
-    confined_files::real_path(&folder).unwrap_or(folder)
-}
-
-/// A repository that is itself called `atlas`, opened as it is: the folder above is not its code.
-fn is_code_itself(vault: &Path) -> bool {
-    confined_files::VaultRoot::open(vault)
-        .is_ok_and(|root| folder_answers::picked_folder::read_picked_folder(&root).is_code)
 }
 
 /// Whether the repository the server would find around the vault is one the app refuses, and so

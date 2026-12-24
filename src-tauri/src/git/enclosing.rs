@@ -99,7 +99,7 @@ fn enclosing_beside(vault: &Path, project: &str, container: Option<&Path>) -> En
         Ok(Some(root)) if container != Some(root.as_path()) && is_source_granted(&root) => {
             Enclosing::WorkTree(root)
         }
-        Ok(None) => match crate::vault_agent_tools::project_root(vault) {
+        Ok(None) => match crate::vault::opened_project::project_root(vault) {
             Some(project_folder)
                 if container != Some(project_folder.as_path())
                     && plainly_untracked(&project_folder) =>
