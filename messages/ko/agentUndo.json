@@ -34,7 +34,8 @@
   "change": {
     "created": "추가",
     "modified": "변경",
-    "deleted": "삭제"
+    "deleted": "삭제",
+    "madeAndRemoved": "만들었다 지움"
   },
   "refused": "그대로 둠: {paths}. 에이전트가 쓴 뒤에 고쳐진 파일이라 그 쓰기는 되돌리지 않았어요.",
   "refusedUnsaved": "그대로 둠: {paths}. 편집기에 저장하지 않은 글이 있어서, 그 글이 사라지지 않게 되돌리지 않았어요. 되돌리려면 편집기에서 그 글을 먼저 버리세요.",

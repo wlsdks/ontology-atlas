@@ -2,6 +2,7 @@
   "title": "工作状态",
   "tool": {
     "acp": "Atlas 中的代理",
+    "hosted": "Atlas 中的 {agent}",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "代理"
@@ -441,7 +442,7 @@
     "elsewhere": "{branch} {count} 个",
     "servers": "仍在运行的开发服务器",
     "inResources": "在资源中查看",
-    "nothing": "没有未提交的文件，也没有仍在运行的开发服务器。",
+    "nothing": "没有未提交的文件，也没有仍在运行的 Node.js、Python 或 Java 服务器。",
     "noFiles": "没有未提交的文件。"
   }
 }

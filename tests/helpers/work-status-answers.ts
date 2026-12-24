@@ -7,7 +7,7 @@ export const boardAnswer = (patch: Partial<WorkStatusSnapshot> = {}): WorkStatus
 
 /** A worktree nobody works in, one commit ahead of the base, and what the test says of it. */
 export const worktreeAnswer = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({
-  id, path: `/repo/${id}`, branch: id, head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [], ...patch,
+  id, path: `/repo/${id}`, branch: id, head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [], ...patch,
 });
 
 /** A Claude Code program the process list shows, and what the test says of it. */

@@ -7,7 +7,7 @@ import { lastCommitOf, leftFilesOf, startCommand } from './left-behind';
 const AT = 1_766_000_000;
 const worktree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({
   id, path: `/repo/${id}`, branch: `feat/${id}`, head: 'abc', mainCheckout: id === 'main', missing: false, standing: 'ahead', ahead: 0,
-  lastCommitAt: AT, lastCommitAuthor: null, lock: null, acpPids: [], agentProcesses: [], ...patch,
+  lastCommitAt: AT, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [], ...patch,
 });
 const read = (patch: Partial<WorktreeActivity> = {}): WorktreeActivity => ({
   stamp: 's', commits: [], onBase: true, uncommitted: 0, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: 0, unpushed: 0, committedFiles: [], committedCount: 0, whole: true, ...patch,

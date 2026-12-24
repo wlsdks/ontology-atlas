@@ -30,6 +30,12 @@ export interface WorkStatusOperations {
   work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
 }
 
+export type AcpAgent = { pid: number,
+/**
+ * None for an agent this list has no name for.
+ */
+tool: AgentTool | null, };
+
 export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
@@ -747,9 +753,9 @@ id: string, path: string, branch: string | null, head: string | null, mainChecko
  */
 lastCommitAt: number | null, lastCommitAuthor: string | null, lock: WorktreeLock | null,
 /**
- * The pid of each Atlas agent session whose folder lies in this worktree, ascending.
+ * The agent of each Atlas conversation whose folder lies in this worktree, by ascending pid.
  */
-acpPids: Array<number>,
+acpAgents: Array<AcpAgent>,
 /**
  * Agent programs whose own working folder lies in this worktree and in no deeper one.
  */

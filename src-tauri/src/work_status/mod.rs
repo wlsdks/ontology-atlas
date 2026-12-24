@@ -39,21 +39,20 @@ use std::path::PathBuf;
 use atlas_contract::{Budget, Fetch};
 use tauri::{AppHandle, Manager, Runtime, State};
 
-use crate::acp::session::AcpSessions;
+use crate::acp::session::{AcpSessions, HostedAgent};
 #[cfg(test)]
 pub(crate) use agent_sessions::start_no_program;
 pub(crate) use agent_sessions::worktree_folders;
 use asked_repository::AskedRepository;
 pub(crate) use fingerprint::{checkout_dir, common_dir, modified};
-use machine_calls::process_key::ProcessKey;
 
 /// The pid of each running Atlas agent session, which the process reads credit to that session.
 fn acp_pids(sessions: &AcpSessions) -> Vec<u32> {
-    pids_of(&sessions.session_roots())
+    pids_of(&sessions.hosted_agents())
 }
 
-fn pids_of(sessions: &[(ProcessKey, PathBuf)]) -> Vec<u32> {
-    sessions.iter().map(|(key, _)| key.pid()).collect()
+fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
+    agents.iter().map(|agent| agent.key.pid()).collect()
 }
 
 /// Which Claude Code sessions stand in the worktree of the open folder, for Git's bar: each one's

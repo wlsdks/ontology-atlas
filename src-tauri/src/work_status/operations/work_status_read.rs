@@ -90,7 +90,7 @@ impl Fetches<WorkStatusRead> for Running {
     ) -> Result<WorkStatusSnapshot, Halt<Infallible>> {
         let read = || {
             let root = input.repository_path.granted().map_err(Halt::Refused)?;
-            let agents = self.agent_roots();
+            let agents = self.hosted_agents();
             let outside = self.agents_outside(&pids_of(&agents), budget)?;
             let (processes, processes_read) = agent_processes::on_the_board(outside);
             let read = worktrees::read_repository(&root, &agents, &processes, budget)?;
