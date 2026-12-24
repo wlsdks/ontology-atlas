@@ -352,6 +352,13 @@ shell_commands = [
   "reveal_app_log_dir",
   "save_text_file",
   "take_install_link",
+  "terminal_attach",
+  "terminal_detach",
+  "terminal_drawn",
+  "terminal_end",
+  "terminal_resize",
+  "terminal_write",
+  "terminals_list",
 ]
 
 kept_names = [
@@ -657,6 +664,7 @@ unowned_reads = [
   "process listing: ontology_atlas::acp::install::node::older",
   "process listing: ontology_atlas::work_status::cleanup",
   "process listing: ontology_atlas::work_status::process_signal",
+  "process listing: terminal_host::terminals",
   "session files: ontology_atlas::harness_improve::memory::folders",
   "session files: ontology_atlas::harness_improve::runtime::check",
   "session files: ontology_atlas::work_status::agent_sessions",

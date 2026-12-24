@@ -1,0 +1,39 @@
+[package]
+name = "terminal-host"
+version = "0.1.0"
+description = "The terminals Atlas runs for the person: their shell, or Claude Code in it, each with its own output and end"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[dependencies]
+# A session's id is one by its type, so no text reaches the shell's line with it; the app already
+# links this version.
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The account's record and the reset of signals a started program inherits, which `rustix` does not
+# wrap; the app already links it.
+libc = "0.2"
+# Which programs run in a terminal, and the only way to signal one.
+machine-calls = { path = "../machine-calls" }
+# The pseudo-terminal itself, as safe functions of the copy the app already links. A pty crate was
+# not taken: portable-pty 0.9 would add ten crates, second copies of nix, winreg and bitflags among
+# them, and it marks the terminal private to Atlas only after it was opened.
+rustix = { version = "1", default-features = false, features = ["std", "event", "fs", "pipe", "process", "pty", "stdio", "termios"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+rustix = { version = "1", default-features = false, features = ["time"] }
+tempfile = "3"
+
+[lints]
+workspace = true

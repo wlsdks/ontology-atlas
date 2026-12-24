@@ -160,5 +160,13 @@
   "tools-wrote-nothing": "Atlas's MCP server answered that it changed nothing, so nothing was written. Ask the agent to check the map and try again.",
   "reveal-failed": "Could not show it in its folder. Nothing was changed. It may have moved or been deleted; check that it is still there, then try again.",
   "write-refused": "Not saved. The app is not allowed to change this file. Unlock it or allow writing to it, then save again.",
-  "source-damaged-pdf": "This file does not open as a PDF. It is damaged or was not fully downloaded."
+  "source-damaged-pdf": "This file does not open as a PDF. It is damaged or was not fully downloaded.",
+  "terminal-not-supported": "Terminals open in Atlas on a Mac only, for now.",
+  "terminal-too-many": "12 terminals are open, which is the most Atlas runs at once. End one, then try again.",
+  "terminal-folder-missing": "No terminal was opened, because its folder is gone. It may have been moved or deleted.",
+  "terminal-message-not-carried": "Claude Code was not started, because the first message is too long or holds a character that cannot be passed on. Shorten it, or start without one and paste it in the terminal.",
+  "terminal-unknown": "This terminal is not open any more.",
+  "terminal-ended": "This terminal has ended, so nothing more can be typed in it. Open a new one.",
+  "terminal-input-full": "The program in this terminal is not reading what is typed, and too much is waiting. The last text was not sent.",
+  "terminal-not-started": "The terminal could not be opened. Close programs you do not need, then try again."
 }

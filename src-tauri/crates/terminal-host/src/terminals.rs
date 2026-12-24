@@ -1,0 +1,281 @@
+use std::ffi::{OsStr, OsString};
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use machine_calls::process_key::ProcessKey;
+use machine_calls::processes::KernelProcesses;
+use uuid::Uuid;
+
+use crate::account::Account;
+use crate::carrier::{Carried, carry};
+use crate::claude_line::claude_line;
+use crate::end_rule::{Ending, Root, terminate};
+use crate::environment::environment;
+use crate::flow::Life;
+use crate::pseudo_terminal::{Start, start};
+use crate::{Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State};
+
+/// Terminals whose program ended are kept with their last output, the newest this many.
+const MOST_ENDED: usize = MOST_TERMINALS;
+
+/// How long an end waits for the programs it signalled.
+const END_LIMIT: Duration = Duration::from_secs(2);
+const LOOK_GAP: Duration = Duration::from_millis(20);
+
+/// The terminals of the app. A clone is the same terminals.
+#[derive(Clone, Default)]
+pub struct Terminals(Arc<Mutex<Held>>);
+
+#[derive(Default)]
+struct Held {
+    /// In the order they were opened.
+    terminals: Vec<Arc<Terminal>>,
+    /// Places taken by terminals that are starting now.
+    starting: usize,
+    /// The app is ending: nothing starts any more.
+    is_over: bool,
+}
+
+struct Terminal {
+    id: String,
+    kind: Kind,
+    root: Root,
+    carried: Carried,
+}
+
+impl Terminal {
+    fn has_ended(&self) -> bool {
+        self.carried.flow().life() == Life::Ended
+    }
+}
+
+impl Terminals {
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn find(&self, id: &str) -> Result<Arc<Terminal>, Refusal> {
+        let held = self.held();
+        let found = held.terminals.iter().find(|terminal| terminal.id == id);
+        found.cloned().ok_or(Refusal::Unknown)
+    }
+
+    /// Starts `opening` in a terminal of its own and returns the terminal's id. Its output is held
+    /// until a page [attaches](Self::attach).
+    pub fn open(&self, opening: Opening) -> Result<String, Refusal> {
+        let account = Account::of_this_person().ok_or_else(|| {
+            Refusal::NotStarted(std::io::Error::other("this account has no record"))
+        })?;
+        self.open_as(&account, opening)
+    }
+
+    pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
+        {
+            let mut held = self.held();
+            let ended = |terminal: &&Arc<Terminal>| terminal.has_ended();
+            let running = held.terminals.len() - held.terminals.iter().filter(ended).count();
+            if held.is_over || running + held.starting >= MOST_TERMINALS {
+                return Err(Refusal::TooMany);
+            }
+            held.starting += 1;
+        }
+        let started = started(account, opening);
+        let mut held = self.held();
+        held.starting -= 1;
+        let terminal = started?;
+        if held.is_over {
+            drop(held);
+            end_these(&[terminal]);
+            return Err(Refusal::TooMany);
+        }
+        let id = terminal.id.clone();
+        held.terminals.push(terminal);
+        held.forget_the_oldest_ended();
+        Ok(id)
+    }
+
+    /// Sends the terminal to `page`: what is held of it, then what it draws, then its end. A second
+    /// page takes the place of the first. Returns the number to [detach](Self::detach) it by.
+    pub fn attach(&self, id: &str, page: Page) -> Result<u32, Refusal> {
+        let show = |flow: &mut crate::flow::Flow| flow.show_on(page, Instant::now());
+        Ok(self.find(id)?.carried.change(show))
+    }
+
+    /// The page of `attach` listens no more, and the program runs on without it. A page that was
+    /// attached since stays.
+    pub fn detach(&self, id: &str, attach: u32) -> Result<(), Refusal> {
+        let leave = |flow: &mut crate::flow::Flow| flow.leave(attach);
+        self.find(id)?.carried.change(leave);
+        Ok(())
+    }
+
+    /// Types `text`, after all that was typed before. Never waits for the program.
+    pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
+        self.find(id)?.carried.change(|flow| flow.type_in(text))
+    }
+
+    pub fn resize(&self, id: &str, size: Size) -> Result<(), Refusal> {
+        self.find(id)?.carried.change(|flow| flow.resize(size));
+        Ok(())
+    }
+
+    /// The page has drawn `bytes` more of what it was sent.
+    pub fn drawn(&self, id: &str, bytes: usize) -> Result<(), Refusal> {
+        let confirm = |flow: &mut crate::flow::Flow| flow.confirm(bytes, Instant::now());
+        self.find(id)?.carried.change(confirm);
+        Ok(())
+    }
+
+    /// Ends the terminal and every program that started under it. Returns how many still run after
+    /// [`END_LIMIT`]: a program may take its time, and none is killed.
+    pub fn end(&self, id: &str) -> Result<usize, Refusal> {
+        Ok(end_these(&[self.find(id)?]))
+    }
+
+    pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
+        let held = self.held();
+        let listed = held.terminals.iter().map(|terminal| Listed {
+            id: terminal.id.clone(),
+            kind: terminal.kind,
+            state: if terminal.has_ended() {
+                State::Ended
+            } else {
+                State::Running
+            },
+        });
+        Ok(listed.collect())
+    }
+
+    /// The window loads its page anew: every terminal runs on, and is held for the next page.
+    pub fn detach_pages(&self) {
+        for terminal in &self.held().terminals {
+            terminal.carried.change(crate::flow::Flow::leave_the_page);
+        }
+    }
+
+    /// Ends every terminal with the app, and lets none start after. Returns how many programs still
+    /// run after [`END_LIMIT`].
+    pub fn end_all(&self) -> usize {
+        let terminals = {
+            let mut held = self.held();
+            held.is_over = true;
+            std::mem::take(&mut held.terminals)
+        };
+        let still_run = end_these(&terminals);
+        for terminal in terminals {
+            terminal.carried.change(crate::flow::Flow::dismiss);
+        }
+        still_run
+    }
+}
+
+impl Held {
+    fn forget_the_oldest_ended(&mut self) {
+        let ended = self.terminals.iter().filter(|one| one.has_ended()).count();
+        let mut too_many = ended.saturating_sub(MOST_ENDED);
+        self.terminals.retain(|terminal| {
+            let forgets = too_many > 0 && terminal.has_ended();
+            if forgets {
+                too_many -= 1;
+                terminal.carried.change(crate::flow::Flow::dismiss);
+            }
+            !forgets
+        });
+    }
+}
+
+fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal> {
+    if !opening.folder.is_dir() {
+        return Err(Refusal::NoFolder);
+    }
+    let held = |name: &str| std::env::var_os(name);
+    let mut environment = environment(account, &opening.folder, held);
+    let (kind, shell, line) = match opening.program {
+        Program::Shell => (Kind::Shell, account.shell.clone(), None),
+        Program::Claude(start) => {
+            let told = claude_line(&account.shell, start)?;
+            environment.extend(told.variable);
+            (Kind::Claude, told.shell, Some(told.line))
+        }
+    };
+    let arguments = line.as_ref().map(|line| ["-i", "-c", line].map(OsStr::new));
+    let (carried, listener) = Carried::new().map_err(Refusal::NotStarted)?;
+    let started = start(Start {
+        program: &shell,
+        called: login_name(&shell),
+        arguments: arguments.into_iter().flatten().collect(),
+        environment,
+        folder: &opening.folder,
+        size: opening.size,
+    })
+    .map_err(Refusal::NotStarted)?;
+    // Not collected yet, so its number is its own whatever has become of it.
+    let key = ProcessKey::of_child(&started.program)
+        .map_err(|error| Refusal::NotStarted(std::io::Error::other(error.to_string())))?;
+    let terminal = Arc::new(Terminal {
+        id: Uuid::new_v4().to_string(),
+        kind,
+        root: Root {
+            key,
+            device: started.device,
+        },
+        carried,
+    });
+    let carrying = Arc::clone(&terminal);
+    thread::Builder::new()
+        .name("terminal".into())
+        .spawn(move || {
+            carry(
+                &carrying.carried,
+                &listener,
+                started.atlas_side,
+                started.program,
+            );
+        })
+        .map_err(Refusal::NotStarted)?;
+    Ok(terminal)
+}
+
+/// A shell whose name starts with `-` reads the person's login files, whichever shell it is.
+fn login_name(shell: &Path) -> OsString {
+    let mut name = OsString::from("-");
+    name.push(shell.file_name().unwrap_or(shell.as_os_str()));
+    name
+}
+
+/// The end rule for `terminals` together: what runs in them is listed, each terminal is closed, and
+/// each program is told to end.
+fn end_these(terminals: &[Arc<Terminal>]) -> usize {
+    let running: Vec<&Arc<Terminal>> = terminals.iter().filter(|one| !one.has_ended()).collect();
+    if running.is_empty() {
+        return 0;
+    }
+    let until = Instant::now() + END_LIMIT;
+    let roots: Vec<Root> = running.iter().map(|terminal| terminal.root).collect();
+    let mut ending = Ending::default();
+    // Without a listing the closed terminal still hangs up its shell, and nothing is signalled.
+    let is_listed = ending.find(&KernelProcesses, &roots).is_ok();
+    for terminal in &running {
+        terminal.carried.change(crate::flow::Flow::close);
+    }
+    for terminal in &running {
+        let left = until.saturating_duration_since(Instant::now());
+        terminal.carried.wait_until_closed(left);
+    }
+    let mut still_run = running.len();
+    loop {
+        if is_listed && let Ok(count) = ending.signal(&KernelProcesses, terminate) {
+            still_run = count;
+        }
+        let have_ended = running.iter().all(|terminal| terminal.has_ended());
+        if (have_ended && (still_run == 0 || !is_listed)) || Instant::now() >= until {
+            return if is_listed { still_run } else { 0 };
+        }
+        thread::sleep(LOOK_GAP);
+    }
+}
+
+#[cfg(test)]
+mod tests;

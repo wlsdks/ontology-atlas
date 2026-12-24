@@ -4,6 +4,9 @@ paths:
   - "src-tauri/src/system_calls/**"
   - "src-tauri/crates/machine-calls/**"
   - "src-tauri/crates/machine-facts/**"
+  - "src-tauri/crates/terminal-host/**"
+  - "src-tauri/src/app_shell/terminal.rs"
+  - "src/shared/lib/terminal-host/**"
   - "src-tauri/src/child_process/**"
   - "src-tauri/src/child_process.rs"
   - "src-tauri/src/git/runner.rs"
@@ -110,8 +113,9 @@ Another read, signal or target needs a record.
 ## Workshop: hosting the person's agent tools in terminals
 
 <!--exception:hosted-agent-terminal-->
-The thirteenth, `hosted-agent-terminal`, specified, not built
-(`docs/specs/2026-12-01-workshop-terminals.md`):
+The thirteenth, `hosted-agent-terminal`
+(`docs/specs/2026-12-01-workshop-terminals.md`). Built: the terminals, their
+bytes and their end (`src-tauri/crates/terminal-host/`). Nothing opens one yet:
 
 | | |
 |---|---|
@@ -122,11 +126,11 @@ The thirteenth, `hosted-agent-terminal`, specified, not built
 | Passed to the agent | answers to its terminal queries, made only of Atlas's fixed values and never more than 64 KiB waiting; the captured environment; `TERM`, `COLORTERM`, `TERM_PROGRAM`; two variables of Atlas's (notice socket path, session token); hook entries for this session on its command line. The agent also inherits Atlas's raised limit on open files in place of the shell's own |
 | Read from the agent | one word per hook event; nothing from a hook's payload; no transcript or session file of a hosted session is opened, and the fifth exception skips them (the tenth reads named fields of session files, never conversation text) |
 | Carried | its terminal bytes: drawn, held in memory, read only as terminal control sequences; never logged, stored, signalled, put in a fact sheet or sent. Typed input is parsed only to tell Enter, a digit, a lone Escape and Ctrl+C apart; a link in the output opens only if `http` or `https`, on a press |
-| Read from the Mac | at spawn, the root's pid and start time; at End, one listing of the session's programs: pid, parent, group, terminal, owner, start time |
+| Read from the Mac | at spawn, the root's pid and start time; at End, the session's programs, those under its root and those on its terminal: pid, parent, terminal, owner, start time; listed before the PTY closes, then again for 2 seconds at most, by parent alone |
 | Signal | at End, at Atlas's Quit, on the exit path of Dock Quit, logout and Mac restart, and before an update's restart: the PTY closed, then `SIGTERM` to each listed program after the check below. On Stop of one listed program, after one question: `SIGTERM` to it, same check |
 | Kept | the notice socket file, new for each run, in `<app data>/sessions/<channel>/` (0700) or, for a long home path, the per-user temporary folder; one line per live session (repository, worktree id, tool, start time) in one file (0600), always in app data, never the temporary folder. In `<app data>/settings.json` (0600): the switch, notifications on, finished turns on. In memory only: a start name (20 characters at most); the last hour's words, 256 at most |
 | Said on screen | before a start: it ends when Atlas quits. Before Atlas's own Quit or the last window's close with agents alive: how many will end. After End, always: programs an agent detached earlier may still be running and Atlas cannot see them |
-| Never | `SIGKILL`, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed; a listing by process group once the root has been collected; a program outside a session Atlas started; a settings, transcript or session file opened or written; a captured environment value in the page, a log or a file; a clipboard read answered; a listening port; the network |
+| Never | `SIGKILL`, `SIGSTOP`; a signal to pid 1 or less, to Atlas or its ancestors, to another user's process, or to a pid whose start time, owner or parent changed, except to pid 1 when the parent it had was one of the session's own and has ended; a listing by terminal once the PTY is closed; a program outside a session Atlas started; a settings, transcript or session file opened or written; a captured environment value in the page, a log or a file; a clipboard read answered; a listening port; the network |
 | Not covered | what one macOS account lets any program do: read another session's token from the process table and falsify its row |
 | Platforms | macOS; Windows and Linux show one line |
 | Gate | no planted marker leaves the terminal road; no listening port; the tool's settings file byte-identical before and after; a wrong token moves nothing; a variable planted in the app's environment is absent from the agent; a stranger holding an exited root's number is not signalled; a planted session file of a hosted stand-in is never opened; a hosted session's root is in the follower's skip set; a `file:`, custom-scheme or `javascript:` link opens nothing |
