@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
+import { nearTests } from './near-tests.mjs';
 import { MAIN_EVENT, comparableBranch, lastGreenCommit } from './plan-base.mjs';
 import { readDurations } from './vitest-weights.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
@@ -609,7 +610,8 @@ export function decide({ base, head, files = [], deletedFiles = [], eventName = 
   const forceFull = mergeGroup ||
     (!['pull_request', MAIN_EVENT].includes(eventName) && !comparedDispatch) || !base || (head && base === head);
   const fullReason = mergeGroup ? 'merge group: this combination has never been built — exhaustive lanes' : null;
-  return buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts, known });
+  const plan = buildImpactPlan({ files, deletedFiles, forceFull, fullReason, packageScripts, known });
+  return eventName === 'pull_request' && plan.lanes.unit.affected ? { ...plan, near: true } : plan;
 }
 
 /** Every lane idle, keeping the changed paths as evidence of what the reused verdict covered. */
@@ -620,8 +622,8 @@ function idleLanes() {
 }
 
 /**
- * A run of main whose tree an earlier Checks run passed in every job (a pull request's or
- * a nightly run's, found by `find-passing-run-of-tree.mjs`) runs no lane again.
+ * A run of main whose tree an earlier run of main or the full set passed in every job (found by
+ * `find-passing-run-of-tree.mjs`) runs no lane again.
  */
 export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
   const id = Number(run);
@@ -852,6 +854,12 @@ export const COMMAND_SECONDS = Object.freeze({
 });
 const OTHER_COMMAND_SECONDS = 2;
 
+/** The unit tests the plan's changed files start. */
+function startedTests({ paths, known, near }) {
+  const change = readTestReach().forChange(known);
+  return near ? nearTests(paths, change.unseenSources(paths)).near : change.testsReaching(paths).unit;
+}
+
 /** The measured seconds of the plan's unit and contract tests. */
 function testWeight(plan) {
   const { unit } = plan.lanes;
@@ -859,7 +867,7 @@ function testWeight(plan) {
   const weights = Object.entries(readDurations());
   // Vitest answers a file its configuration is loaded from with every test.
   const everyTest = unit.mode === 'full' || plan.paths.some((path) => testConfigFiles().has(path));
-  const reached = everyTest ? null : new Set(readTestReach().forChange(plan.known).testsReaching(plan.paths).unit);
+  const reached = everyTest ? null : new Set(startedTests(plan));
   return weights.reduce((sum, [key, weight]) => {
     const path = key.slice(key.indexOf(':') + 1);
     return reached === null || path.startsWith('tests/contract/') || reached.has(path) ? sum + weight : sum;

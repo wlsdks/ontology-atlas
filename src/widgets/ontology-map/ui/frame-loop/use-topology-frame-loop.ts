@@ -41,6 +41,13 @@ interface Configuration {
 
 const frameRequests = new Set<() => void>();
 
+/**
+ * What is left of a motion this long after the last activity is a fade's faint end, so until the
+ * grace runs out the map draws thirty times a second, not at the display's 120.
+ */
+const EBB_AFTER_MS = 400;
+const EBB_FRAME_MS = 32;
+
 type Frame = Exclude<ReturnType<ReturnType<typeof createFrameGate>>, typeof FRAME_ASLEEP | typeof FRAME_NOT_READY>;
 
 export function requestOntologyMapFrame(): void {
@@ -117,6 +124,8 @@ export function useTopologyFrameLoop(configuration: Configuration) {
       !(trailLensPropRef.current?.current ?? false);
     const still = createStillFrame(canvas, ctx);
     let gateActiveMs = Number.NaN;
+    let gatedAt = Number.NEGATIVE_INFINITY;
+    let wasAwake = true;
     let quietSince = Number.NEGATIVE_INFINITY;
     let stillFocusId: string | null = null;
     let lastDrawnAt = Number.NaN;
@@ -185,8 +194,15 @@ export function useTopologyFrameLoop(configuration: Configuration) {
     };
     const drawFrame = (now: number) => {
       const bumped = lastActiveMsRef.current !== gateActiveMs;
+      const isEbbing = !bumped && !wasAwake && !renderedRef.current && now - gateActiveMs > EBB_AFTER_MS;
+      if (isEbbing && now - gatedAt < EBB_FRAME_MS) {
+        requestFrame();
+        return;
+      }
       const frameState = runFrameGate(now);
       gateActiveMs = lastActiveMsRef.current;
+      gatedAt = now;
+      wasAwake = typeof frameState === "string" || frameState.awake;
       // The gate commits a resize first, which restarts the bitmap black.
       paintGroundWithoutWorld();
       if (frameState === FRAME_ASLEEP) {

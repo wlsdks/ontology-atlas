@@ -77,7 +77,8 @@ jobs:
           # The planner reads commits and trees only.
           filter: blob:none
 
-      # A pull request's run skips the canary job, so that job alone is exempt from "every job passed".
+      # A pull request's run leaves its far tests to this one (`scripts/ci/near-tests.mjs`), so its pass is
+      # not main's. The canary job may be skipped, so that job alone is exempt from "every job passed".
       - name: Find a passing run of this tree
         id: tree
         if: github.event_name == 'repository_dispatch'
@@ -87,6 +88,7 @@ jobs:
           node scripts/desktop/find-passing-run-of-tree.mjs
           --repo="$GITHUB_REPOSITORY" --workflow=checks.yml
           --tree="$(git rev-parse 'HEAD^{tree}')" --exclude-run="$GITHUB_RUN_ID"
+          --exclude-event=pull_request
           --exempt-job="Windows install canary" --dispatch-title="Checks: full set"
 
       # On a line of its own, so a list GitHub does not give ends the job: with an empty one the ratchets

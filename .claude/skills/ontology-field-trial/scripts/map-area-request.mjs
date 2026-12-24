@@ -21,7 +21,8 @@ async function importFrom(checkout, file) {
 
 /** `{ uncovered, total }` from the first project note that keeps the summary line, as the app's Rust reads it, or null. */
 export async function noteFigures(checkout, vault) {
-  const { readFolderFiles, startOpenFolder } = await importFrom(checkout, 'scripts/design/look/open-folder-program.mjs');
+  const { readFolderFiles } = await importFrom(checkout, 'scripts/design/look/folder-files.mjs');
+  const { startOpenFolder } = await importFrom(checkout, 'scripts/design/look/open-folder-program.mjs');
   const notes = readFolderFiles(vault).filter(({ relativePath }) => relativePath.endsWith('.md'));
   const opened = await startOpenFolder(notes);
   if ('error' in opened) throw new Error(`the vault could not be read: ${opened.error}`);

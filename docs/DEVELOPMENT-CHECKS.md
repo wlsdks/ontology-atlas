@@ -284,7 +284,9 @@ MCP program against its size ceiling.
 Before merge, a pull request's Checks run every contract test, whatever
 changed, and beside them what the change can affect: changed-file lint, the
 typecheck, and the unit suites whose import graph reaches it (a message part
-counts as its composed catalogue). `pnpm checks:changed` plans the same suite
+counts as its composed catalogue). A pull request runs those within two imports, the quick ones and the
+nearest of every changed file (`scripts/ci/near-tests.mjs`); main's hourly run starts every one, and there a
+file that failed runs once more in a new process (`scripts/ci/failed-once.mjs`), because a red main holds every merge. `pnpm checks:changed` plans the same suite
 once (`pnpm test:contracts`), documents included: a contract reads the tree from
 disk as often as through an import, so no list of files can say which one judges
 a change (`docs/improvements/checks/every-change-runs-every-contract-test.md`).
@@ -323,9 +325,10 @@ run yet:
 
 The runs of `Checks` on main share one group: a run that began finishes, and of those waiting only the
 newest stays. Such a run plans, and its ratchets compare, from the newest commit of main whose own run
-was green, and without one it runs every lane. One whose Git tree an earlier Checks run passed in every job (the
-pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and
-says which run it reused, when the commit before it was green. The full set, including `pnpm knip` and every unit test, runs on a
+was green, and without one it runs every lane. One whose Git tree an earlier run of main or the full
+set passed in every job (`scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and says which
+run it reused, when the commit before it was green; a pull request's pass never counts, because it leaves
+its far tests to main. The full set, including `pnpm knip` and every unit test, runs on a
 manual run without `compare_to`, which every release requires on its commit, so
 a suite no plan reached turns that run red before the release ships; `pnpm pr:land` and `pnpm main:health`, which every agent
 session reads as it starts, warn while main's runs are red. The tests
@@ -634,7 +637,7 @@ What each contributor command answers, sorted by command.
 | `pnpm harness:seed-ledger -- --repo=<repository>` | Seeds `tests/fixtures/harness-improve-ledger/four-weeks.json` into the app data folder's Harness Improve store for that repository, every `atMs` and `*AtMs` moved by whole days so its latest moment falls within the last day; refuses to overwrite an existing history without `--replace`; for recording the verdict moment in the installed app ([spec](specs/2026-11-27-harness-self-improvement.md), criterion 1) |
 | `pnpm harness:tokens -- --since=<date>` | Where Claude Code tokens went per agent type, from local transcripts, and which runs broke the compaction window or turn caps ([budget](engineering/agent-effort.md#token-budget)); what a builder costs on each model and how often the lead wrote to it after the brief; agent-teams teammates count as `teammate:<type>` under their lead's session, not as leads. `-- --by-pr --merged=<day or day..day>` (UTC; default yesterday) reports each landed pull request instead (train heads excluded): the session that created it, else landed it, else pushed its head branch, and lists the rest as unattributed; lead tokens (split by PR creation-time windows when one session made several, marked `~`), agent and teammate tokens, agents used, formation, lead SendMessages and those matching `/review\|finding\|blocker\|fix/i`, reviewer verdicts, rounds and sends back to the implementer, each heuristic named in the output. It calls `gh pr list`; `--prs=<file.json>` reads a saved list, and `--json` prints the whole report |
 | `pnpm heavy:who` | Who holds this computer's heavy slots now: per slot, the command's name, the worktree's folder name, the process and how long; a holder whose process is gone or whose lock is free is listed as stale (see "Heavy slots" under Default gate) |
-| `pnpm improvements:index` | Rewrites the list in `docs/improvements/INDEX.md` from the files beside it; `pnpm docs:meta` fails while it differs |
+| `pnpm improvements:index` | Prints one line for each file of `docs/improvements/` |
 | `pnpm integration:add <branch>` | In the integration worktree: merge one returned slice with `--no-ff` (refusing anything but a merge commit whose second parent is the slice head, and a fifth slice unless `--over="<why>"` says why it cannot land apart), stop on a conflict with its files listed, run the light `pnpm checks:changed -- --run --slice --keep-going` on the slice's files, and leave the push to `integration:pr`; run it again after resolving a conflict or committing a fix |
 | `pnpm integration:pr -- --title=<title> [--notes=<file>]` | Merge `origin/main` into the integration branch, run `pnpm checks:changed -- --run --keep-going` on every path the branch changed with `pnpm knip` and `pnpm typecheck` added once (`--also`), report every failure with the command that reruns it (a failed generator, build or type check ends the run), push, and open or update its one draft with each component @ head sha, a `### Conflicts` section and the lanes run |
 | `pnpm integration:prune -- [<integration branch>] [--apply]` | After the integration pull request merged: the integration branch and every component it merged, through `pnpm bundle:prune`, deleted only when `git merge-base --is-ancestor` puts the head in `origin/main`; exits 1 and names each branch kept |

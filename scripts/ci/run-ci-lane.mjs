@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { commandLoads, decodePlan, FULL_LANE_COMMANDS, isRelatedSweep, lanesOn } from './classify-change.mjs';
 import { collapseCoveredNodeTests } from './suggest-focused-checks.mjs';
 import { MERGE_SMOKE_SPECS } from './merge-smoke-specs.mjs';
+import { MAIN_EVENT } from './plan-base.mjs';
 import { quarantinedVitestFiles, readQuarantine, vitestExcludeGlob } from '../lib/ci/quarantine.mjs';
 import { handedCommand } from '../lib/ci/source-rules-command.mjs';
 
@@ -48,7 +49,7 @@ const QUARANTINE_LANES = Object.freeze(['unit', 'perf']);
  * name their own files are left as written.
  */
 function withoutQuarantined(command, quarantinedVitest) {
-  if (quarantinedVitest.length === 0 || !/^(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
+  if (quarantinedVitest.length === 0 || !/^(?:node scripts\/ci\/failed-once\.mjs )?(?:pnpm (?:exec vitest (?:run|related)|test:perf)|node scripts\/ci\/vitest-related-changed\.mjs)\b/.test(command)) return command;
   return `${command}${quarantinedVitest.map((file) => ` --exclude=${shellArgument(vitestExcludeGlob(file))}`).join('')}`;
 }
 
@@ -139,7 +140,9 @@ export function commandsForLane({
   if (lane === 'unit') {
     const unit = plan.lanes.unit;
     const [index, total] = shardParts(shard);
-    const sharded = (command) => (total > 1 ? `${command} --shard=${index}/${total}` : command);
+    // A red main holds every merge, so there a failed test counts once it failed in two processes.
+    const twice = eventName === MAIN_EVENT ? 'node scripts/ci/failed-once.mjs ' : '';
+    const sharded = (command) => `${twice}${command}${total > 1 ? ` --shard=${index}/${total}` : ''}`;
     const wholeGraphOnly = index === 1;
     if (unit.mode === 'full') {
       return [...FULL_LANE_COMMANDS.unit.flatMap((command) => {
@@ -158,7 +161,7 @@ export function commandsForLane({
       if (!base) throw new Error('affected Vitest lane requires a comparison base');
       const sources = unique(joined.flatMap(relatedSources));
       commands.push(sharded(
-        `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)} -- --passWithNoTests --exclude='tests/contract/**' ${[...sources, MEASURED_LANES_EXCLUDED].join(' ')}`,
+        `node scripts/ci/vitest-related-changed.mjs --changed=${shellArgument(base)}${plan.near ? ' --near' : ''} -- --passWithNoTests --exclude='tests/contract/**' ${[...sources, MEASURED_LANES_EXCLUDED].join(' ')}`,
       ));
     }
     if (unit.mode !== 'skip') commands.push(sharded(`pnpm exec vitest run tests/contract ${MEASURED_LANES_EXCLUDED}`));

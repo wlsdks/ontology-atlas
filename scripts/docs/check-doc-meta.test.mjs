@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { checkDoc, citationProblems, contractBumpProblems, datedDocProblems, listLivingDocs, routeExists, run } from './check-doc-meta.mjs';
 import { createDoc } from './new-doc.mjs';
 import { formerPaths } from './doc-history.mjs';
-import { IMPROVEMENTS_INDEX, improvementsIndex } from './improvements-index.mjs';
+import { improvementsList } from './improvements-index.mjs';
 import { DOC_TYPES } from '../lib/docs/doc-types.mjs';
 
 const SOURCE_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -188,33 +188,23 @@ test('doc:history follows a document back through every path it had', () => {
   assert.deepEqual(formerPaths('docs/A.md', {}), ['docs/A.md']);
 });
 
-test('the list of improvements is generated, and a hand edit or an unlisted file fails docs:meta', () => {
+test('the list of improvements names every file, and a folder that is no group is refused', () => {
   const improvement = (title, status) =>
     `---\ntitle: ${title}\ndoc_type: improvement\nstatus: ${status}\narea: map\ndate: 2026-12-19\nresult: "from 4 s to 1 s: measured"\n---\n`;
   const root = fixture({
     'docs/improvements/map/b-second.md': improvement('Second', 'historical'),
     'docs/improvements/map/a-first.md': improvement('First', 'current'),
   });
-  const index = path.join(root, IMPROVEMENTS_INDEX);
   const keys = () => run(root).problems.map(({ file, key }) => `${file}:${key}`);
-  const stale = [`${IMPROVEMENTS_INDEX}:index`];
   try {
-    assert.deepEqual(keys(), stale);
-    writeFileSync(index, improvementsIndex(root));
     assert.deepEqual(keys(), []);
-    assert.deepEqual(readFileSync(index, 'utf8').match(/^- .*$/gm), [
+    assert.deepEqual(improvementsList(root).match(/^- .*$/gm), [
       '- [First](map/a-first.md): from 4 s to 1 s: measured (2026-12-19)',
       '- [Second](map/b-second.md): from 4 s to 1 s: measured (2026-12-19, no longer in use)',
     ]);
-    writeFileSync(index, improvementsIndex(root).replace('4 s', '3 s'));
-    assert.deepEqual(keys(), stale);
-    writeFileSync(index, improvementsIndex(root));
-    writeFileSync(path.join(root, 'docs/improvements/map/c-third.md'), improvement('Third', 'current'));
-    assert.deepEqual(keys(), stale);
-    // A folder that is no group would be left out of the list, so the kind check refuses it.
     mkdirSync(path.join(root, 'docs/improvements/other'));
     writeFileSync(path.join(root, 'docs/improvements/other/d.md'), improvement('Fourth', 'current'));
-    assert.ok(keys().includes('docs/improvements/other/d.md:doc_type'));
+    assert.ok(keys().includes('docs/improvements/other/d.md:doc_type'), 'the list would leave it out');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
