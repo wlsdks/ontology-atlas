@@ -66,6 +66,7 @@
     "saveAgain": "다시 저장"
   },
   "ask": {
+    "unsettled": "이 답으로는 {name} 칸을 채울 수 없었어요",
     "left": "답할 질문 {count}",
     "placeholder": "새로 온 직원에게 말하듯 적으세요",
     "who": "누가 정했나요?",

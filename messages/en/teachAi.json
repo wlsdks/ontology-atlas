@@ -66,6 +66,7 @@
     "saveAgain": "Save again"
   },
   "ask": {
+    "unsettled": "This answer did not settle {name}",
     "left": "Questions to answer {count}",
     "placeholder": "Write it as you would tell a new colleague",
     "who": "Who decided?",

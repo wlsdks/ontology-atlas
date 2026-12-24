@@ -117,4 +117,14 @@ describe('AnswerPanel', () => {
     await act(async () => fireEvent.keyDown(answer(), commandEnter));
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('takes "it differs each time" typed by hand as the press of that name', () => {
+    const [onKeep, onDiffers] = [vi.fn(async () => null), vi.fn(async () => null)];
+    const words = `${messages.teachAi.ask.differs}. x`;
+    show({ signs: 'Owner', onKeep, onDiffers });
+    fireEvent.change(answer(), { target: { value: words } });
+    fireEvent.keyDown(answer(), commandEnter);
+    expect(onKeep).not.toHaveBeenCalled();
+    expect(onDiffers).toHaveBeenCalledWith(words, 'Owner', words);
+  });
 });

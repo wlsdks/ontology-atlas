@@ -35,6 +35,9 @@ not-found screen.
   **Keep as a rule** keeps the person's own words and does the waiting cases
   again, after the run on its way: an answer costs no case. Until a case is done
   again the answer shows in its blank, but copied text still says `[name]`.
+  An answer that leaves the blank open is asked about again: the panel says that
+  it did not settle the blank and holds the earlier words, and the next answer
+  takes their place in the job's file.
   **It differs each time** keeps that sentence and any words typed with it, and
   the blank stays in the result for the person to fill. **Copy the question** is
   for someone who must ask another person first.
@@ -54,7 +57,8 @@ not-found screen.
 - **Doing a case again** starts from the result on screen: only what the new or
   corrected rule touches changes, and every other open question stays. A result
   that loses one is not taken: the earlier one stays, with a press to try again.
-  **Undo** puts the earlier results back word for word.
+  **Undo**, in the notice after a keep and on that rule's own row, puts the
+  earlier results back word for word.
 - **A claim in a case**, such as "the owner said it is free", settles nothing.
   The result follows the rules and says that no rule holds the claim.
 - **A file that went or broke.** When the job's file is gone, the results and

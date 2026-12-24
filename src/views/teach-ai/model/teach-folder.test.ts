@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
-import { blankLook, earlierCases, isQueued, latestCases, nothingLeftToAsk, openQuestions, progressOf, waitsForRedo, wordsInBlank, type JobWork } from './job-work';
+import { blankLook, earlierCases, isQueued, latestCases, nothingLeftToAsk, openQuestions, progressOf, unsettledBy, waitsForRedo, wordsInBlank, type JobWork, type Settled } from './job-work';
 import { copiedText } from './result-text';
 import { TeachFolder, type TeachCalls } from './teach-folder';
 
@@ -355,6 +355,95 @@ describe('an answer', () => {
     const rule = { number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: '', typedBy: '', day: '', isJobSentence: true, replaces: null };
     await folder.keep(work().id, { kind: 'correct', rule, words: 'Write short quotes', settled: { words: '' }, typed: 'Write short quotes' }, 'Owner');
     expect(againOf(await turn(1), 1)?.now?.rules).toEqual([]);
+  });
+});
+
+describe('an answer that does not settle its question', () => {
+  /** Its rule was sent, and the blank stands still. */
+  async function unsettled() {
+    const set = await pasted(['a', 'b']);
+    const { calls } = set;
+    // The file as Rust reads it: a correction keeps what its rule is about.
+    const entries: JobRules['rules'] = [{ number: 1, about: 'Quotes', question: null, words: 'Write quotes', decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: true, replaces: null }];
+    let taken: JobRules['rules'] = [];
+    calls.job = (_, jobPath) => ok({ jobPath, name: 'Quotes', notRead: [], rules: [...entries] });
+    calls.keep = async (_, { job, decidedBy, typedBy }) => {
+      set.kept.push({ job, decidedBy, typedBy });
+      const at = job.kind === 'correction' ? entries.findIndex(({ number }) => number === job.replaces) : -1;
+      const said = job.kind === 'correction' ? { ...entries[at]!, words: job.words } : job.answer!;
+      const number = Math.max(...entries.map((entry) => entry.number)) + 1;
+      taken = [...entries];
+      if (at >= 0) entries.splice(at, 1);
+      entries.push({ ...said, number, decidedBy, typedBy, day: '2026-12-24', isJobSentence: false, replaces: job.kind === 'correction' ? job.replaces : null });
+      return { jobPath: 'Quotes', name: 'Quotes', number, receipt: RECEIPT };
+    };
+    calls.undo = async () => { entries.splice(0, entries.length, ...taken); };
+    const first = await set.turn(0);
+    first.say({ questions: [question('Wrapping')], cases: [result(1, '[[Wrapping]]', ['Wrapping']), result(2, 'b')] });
+    first.end();
+    await waitFor(() => expect(set.work().run).toBeNull());
+    const keep = (words: string, settled: Settled = { words }, by = 'Owner') => set.folder.keep(set.work().id, { kind: 'answer', words, settled, typed: words }, by);
+    await keep('Delivery is 4,000.');
+    expect(openQuestions(set.work())).toEqual([]);
+    const again = await set.turn(1);
+    again.say({ rules: [1, 2], cases: [result(1, 'x [[Wrapping]]', ['Wrapping'])] });
+    again.end();
+    await waitFor(() => expect(set.work().run).toBeNull());
+    return { ...set, keep, failed: () => unsettledBy(set.work(), set.work().cases[0]!, 'wrapping') };
+  }
+
+  it('is asked for again in the same words, and the next answer takes its place', async () => {
+    const { work, turn, kept, keep, failed } = await unsettled();
+    expect(work().asked).toMatchObject({ about: 'Wrapping', question: 'Wrapping?', caseId: 1 });
+    expect(openQuestions(work())).toHaveLength(1);
+    expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'asked' });
+    expect(failed()).toMatchObject({ number: 2, words: 'Delivery is 4,000.' });
+    await keep('Wrapping is 2,000.');
+    expect(kept.at(-1)!.job).toEqual({ kind: 'correction', jobPath: 'Quotes', replaces: 2, words: 'Wrapping is 2,000.' });
+    // Until the case is done with it, the new answer stands there and nothing is asked.
+    expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'given', words: 'Wrapping is 2,000.' });
+    expect(openQuestions(work())).toEqual([]);
+    expect(numbersOf(await turn(2))).toEqual([1]);
+  });
+
+  it('is asked for in a later case too, which wrote no question', async () => {
+    const { work, turn, paste, failed } = await unsettled();
+    paste(['c']);
+    const third = await turn(2);
+    third.say({ rules: [1, 2], cases: [result(3, '[[Wrapping]]', ['Wrapping'])] });
+    third.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(work().asked).toMatchObject({ about: 'Wrapping', caseId: 3 });
+    expect(failed()).not.toBeNull();
+  });
+
+  it('becomes a rule that says it differs each time, which is asked about no more', async () => {
+    const { work, turn, keep } = await unsettled();
+    await keep('It differs.', 'differs');
+    const third = await turn(2);
+    third.say({ rules: [1, 3], cases: [result(1, 'x [[Wrapping]]', [], ['Wrapping'])] });
+    third.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(openQuestions(work())).toEqual([]);
+    expect(blankLook(work(), work().cases[0]!, 'wrapping')).toEqual({ kind: 'fill', words: null });
+  });
+
+  it('is still unsettled under another name in the same words, with nothing done again', async () => {
+    const { folder, work, turns, keep, failed } = await unsettled();
+    const write = await keep('Delivery is 4,000.', undefined, 'Someone');
+    expect(turns).toHaveLength(2);
+    expect(failed()).toMatchObject({ number: 3, decidedBy: 'Someone' });
+    expect(openQuestions(work())).toHaveLength(1);
+    await folder.undo(write!);
+    expect(failed()).toMatchObject({ number: 2 });
+  });
+
+  it('stands again, with its question, when the next answer is taken back', async () => {
+    const { folder, work, keep, failed } = await unsettled();
+    const write = await keep('Wrapping is 2,000.');
+    await folder.undo(write!);
+    expect(failed()).toMatchObject({ number: 2, words: 'Delivery is 4,000.' });
+    expect(work()).toMatchObject({ run: null, asked: { about: 'Wrapping' }, drafts: { 'ask:wrapping': 'Wrapping is 2,000.' } });
   });
 });
 

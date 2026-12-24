@@ -8,7 +8,7 @@ import { composedPath, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPr
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 
 import {
-  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, withAnswer, withoutDraft, withQuestion, withResult,
+  asBefore, draftKey, isTouched, JOB_NAME_DRAFT, latestCases, MADE_UP_CASES, newCase, newWork, unsettledBy, withAnswer, withoutDraft, withQuestion, without, withResult,
   type BeforeKeep, type JobWork, type NoAnswer, type Settled, type TaughtCase, type ToDo, type Touch, type WorkRun,
 } from './job-work';
 import { blankKey } from './result-text';
@@ -232,7 +232,7 @@ export class TeachFolder {
     const path = this.work(id)?.jobPath;
     if (!path) return;
     const reply = await this.calls.job(this.rootPath, path);
-    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? { ...work, name: reply.value.name, rules: reply.value } : work));
+    if (reply.kind === 'ok') this.update(id, (work) => (work.jobPath === path ? withQuestion({ ...work, name: reply.value.name, rules: reply.value }) : work));
   }
 
   async open(id: string): Promise<void> {
@@ -549,8 +549,11 @@ export class TeachFolder {
     if (said.kind === 'answer' && !asked) return null;
     const signed = readTaughtJobPreference(this.rootPath).signs;
     const answer = saidWords(work, said);
+    const home = work.cases.find((one) => one.id === asked?.caseId);
+    // Another answer to a question the last one did not settle takes that one's place.
+    const replaced = said.kind === 'correct' ? said.rule : said.kind === 'answer' && home ? unsettledBy(work, home, asked!.key) : null;
     const kept = await this.calls.keep(this.rootPath, {
-      job: jobToKeep(work, said, answer),
+      job: jobToKeep(work, said, answer, replaced),
       decidedBy,
       typedBy: signed ?? decidedBy,
     });
@@ -561,12 +564,13 @@ export class TeachFolder {
     const rules = await this.calls.job(this.rootPath, kept.jobPath);
 
     // The same words under another name change no result.
-    const changesResults = said.kind !== 'sentence' && !(said.kind === 'correct' && said.words === said.rule.words);
+    const isResigned = said.kind !== 'sentence' && said.words === replaced?.words;
+    const changesResults = said.kind !== 'sentence' && !isResigned;
     const isSentence = said.kind === 'correct' && said.rule.isJobSentence;
     const touch: Touch = {
       all: said.kind === 'wrong' || isSentence,
       blank: said.kind === 'answer' ? asked?.key : said.kind === 'correct' ? blankKey(said.rule.about) : null,
-      rule: said.kind === 'correct' ? said.rule.number : null,
+      rule: replaced?.number ?? null,
     };
     this.update(id, (now) => {
       const next: JobWork = {
@@ -577,16 +581,16 @@ export class TeachFolder {
         name: kept.name,
         sentence: work.jobPath === null && said.kind === 'correct' ? said.words : now.sentence,
         rules: rules.kind === 'ok' ? rules.value : now.rules,
+        resigned: { ...without(now.resigned, String(kept.number)), ...(isResigned && replaced ? { [kept.number]: replaced.number } : {}) },
       };
       if (said.kind === 'sentence') return next;
       if (said.kind === 'answer' && asked) {
-        return withAnswer(next, asked.key, said.settled);
+        return changesResults ? withAnswer(next, asked.key, said.settled) : { ...next, drafts: withoutDraft(next.drafts, draftKey({ kind: 'ask', key: asked.key })) };
       }
       if (!changesResults) return closed(next);
       const clean = closed({ ...next, cases: next.cases.map((one) => (work.jobPath === null && isSentence ? underNewSentence(one) : { ...one, was: null })) });
-      if (said.kind !== 'correct') return clean;
-      const key = blankKey(said.rule.about);
-      return clean.settled[key] === undefined ? clean : { ...clean, settled: { ...clean.settled, [key]: said.settled } };
+      if (said.kind !== 'correct' || said.rule.question === null) return clean;
+      return withQuestion({ ...clean, settled: { ...clean.settled, [blankKey(said.rule.about)]: said.settled } });
     });
     if (changesResults) {
       this.touches.set(id, [...(this.touches.get(id) ?? []), touch]);
@@ -687,7 +691,7 @@ function underNumbers(work: JobWork, numbers: ReadonlyMap<number, number>): JobW
   const { panel } = work;
   const renumbered = (rules: readonly number[]) => rules.flatMap((rule) => numbers.get(rule) ?? []);
   const cases = work.cases.map((one) => ({ ...one, result: one.result && { ...one.result, used: renumbered(one.result.used), rules: renumbered(one.result.rules) } }));
-  return { ...work, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
+  return { ...work, resigned: {}, cases, drafts, panel: panel?.kind === 'correct' ? { ...panel, rule: numbers.get(panel.rule) ?? panel.rule } : panel };
 }
 
 function typedWords(work: JobWork, said: ToKeep): KeptWrite['typed'] {
@@ -712,10 +716,10 @@ function closed(work: JobWork): JobWork {
   return work.panel === null ? work : withQuestion({ ...work, panel: null, drafts: withoutDraft(work.drafts, draftKey(work.panel)) });
 }
 
-function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null): JobAnswerToKeep['job'] {
+function jobToKeep(work: JobWork, said: ToKeep, answer: SaidWords | null, replaced: JobEntry | null): JobAnswerToKeep['job'] {
   // A corrected sentence of a job nothing is kept of keeps the job, in the new words.
   if (work.jobPath === null) return { kind: 'new', name: work.name, sentence: said.kind === 'correct' ? said.words : work.sentence, answer };
-  if (said.kind === 'correct') return { kind: 'correction', jobPath: work.jobPath, replaces: said.rule.number, words: said.words };
+  if (replaced && said.kind !== 'sentence') return { kind: 'correction', jobPath: work.jobPath, replaces: replaced.number, words: said.words };
   if (!answer) throw new Error('nothing to keep');
   return { kind: 'kept', jobPath: work.jobPath, answer };
 }

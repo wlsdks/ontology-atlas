@@ -66,6 +66,7 @@
     "saveAgain": "重新保存"
   },
   "ask": {
+    "unsettled": "这个答案没有说明 {name}",
     "left": "待回答的问题 {count}",
     "placeholder": "像告诉新同事那样写",
     "who": "是谁决定的？",
