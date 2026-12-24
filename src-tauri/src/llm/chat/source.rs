@@ -63,8 +63,8 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
         embed: None,
         download: None,
     };
-    let reservation =
-        llm_audit::reserve(audit, draft).map_err(|e| format!("{AUDIT_BLOCKED_PREFIX}{e}"))?;
+    let reservation = llm_audit::reserve(audit, draft, llm_audit::START_WAIT)
+        .map_err(|e| format!("{AUDIT_BLOCKED_PREFIX}{e}"))?;
     let headers = vec![("content-type".into(), "application/json".into())];
     let call = match body {
         Some(body) => Call::post(&url, body.as_bytes()),
@@ -78,7 +78,7 @@ fn metadata(audit: &Path, base: &str, path: &str, body: Option<&str>) -> Result<
     let echo = send_text(&call.headers(&headers).total(METADATA_TIMEOUT), Stop::Never)
         .map_err(|_| "model-unavailable".to_string());
     let status = echo.as_ref().ok().map(|(status, _)| *status);
-    llm_audit::finalize(
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
             outcome: if status == Some(200) { "ok" } else { "error" }.into(),

@@ -1,4 +1,5 @@
 mod file_guards;
+#[cfg(any(unix, windows))]
 mod lock_retry;
 
 use super::log_file::{AUDIT_FILE_C, SIDECAR_DIR_C};
@@ -12,10 +13,50 @@ fn names_stay_in_step() {
     assert_eq!(AUDIT_FILE_C.to_str(), Ok(AUDIT_FILE));
 }
 
+/// Long enough for another writer's one line, short enough to wait out in a test.
+const SHORT: Duration = Duration::from_millis(500);
+
 fn temp_vault(tag: &str) -> crate::test_folder::TestFolder {
     let dir = crate::test_folder::TestFolder::new(&format!("llm-audit-{tag}"));
     fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// The requests a log tells, each as one object: the fields of its line, and those of its end.
+pub(crate) fn requests_in(log: &str) -> Vec<Value> {
+    let mut requests: Vec<Value> = Vec::new();
+    for line in log.lines() {
+        let line: Value = serde_json::from_str(line).unwrap();
+        if line.get("closes").is_none() {
+            requests.push(line);
+            continue;
+        }
+        let request = requests
+            .iter_mut()
+            .find(|request| request["id"] == line["closes"])
+            .expect("an end names a request above it");
+        for field in ["outcome", "httpStatus", "responseChars", "durationMs"] {
+            assert!(request.get(field).is_none(), "two ends of one request");
+            request[field] = line[field].clone();
+        }
+    }
+    for request in &mut requests {
+        request.as_object_mut().unwrap().remove("id");
+    }
+    requests
+}
+
+/// Holds the log as a build up to 2.17.13 does from before its send to after the answer, until dropped.
+#[cfg(any(unix, windows))]
+pub(crate) fn held_by_an_older_build(vault: &Path) -> impl Drop + Send + use<> {
+    let canonical = canonical_vault_dir(vault).unwrap();
+    LockedLog(open_audit_file(&canonical, SHORT).unwrap().1)
+}
+
+pub(crate) fn only_request(log: &str) -> Value {
+    let mut requests = requests_in(log);
+    assert_eq!(requests.len(), 1, "{log}");
+    requests.remove(0)
 }
 
 fn verify_draft() -> AuditDraft {
@@ -58,23 +99,14 @@ fn an_agent_line_records_which_tools_rode_along() {
         name: "get_concept".into(),
         target: "capabilities/payment".into(),
     }]);
-    let reservation = reserve(&vault, draft).unwrap();
-    finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 812,
-            duration_ms: 1240,
-        },
-    )
-    .unwrap();
+    let reservation = reserve(&vault, draft, SHORT).unwrap();
+    record_end(reservation, &ok_outcome()).unwrap();
     let raw = fs::read_to_string(audit_log_path(&vault)).unwrap();
-    let line: Value = serde_json::from_str(raw.trim()).unwrap();
+    let line = only_request(&raw);
     assert_eq!(line["purpose"], "agent");
     assert_eq!(line["tools"][0]["name"], "get_concept");
     assert_eq!(line["tools"][0]["target"], "capabilities/payment");
-    assert_eq!(line["responseChars"], 812);
+    assert_eq!(line["responseChars"], 42);
     assert!(line.get("responseBody").is_none());
     fs::remove_dir_all(&vault).ok();
 }
@@ -95,54 +127,12 @@ fn sha256_matches_the_published_test_vectors() {
 #[test]
 fn reserved_line_is_on_disk_before_anything_is_sent() {
     let vault = temp_vault("reserve");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
+    let reservation = reserve(&vault, verify_draft(), SHORT).unwrap();
     let raw = fs::read_to_string(audit_log_path(&vault)).unwrap();
     let parsed: Value = serde_json::from_str(raw.trim()).unwrap();
     assert_eq!(parsed["purpose"], "verify");
     assert!(parsed.get("outcome").is_none());
-    assert_eq!(reservation.offset, 0);
-    fs::remove_dir_all(&vault).ok();
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn finalize_replaces_only_the_reserved_line_and_keeps_history() {
-    let vault = temp_vault("finalize");
-    let first = reserve(&vault, verify_draft()).unwrap();
-    finalize(
-        first,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 42,
-            duration_ms: 640,
-        },
-    )
-    .unwrap();
-    let second = reserve(&vault, verify_draft()).unwrap();
-    finalize(
-        second,
-        &AuditOutcome {
-            outcome: "denied".into(),
-            http_status: Some(401),
-            response_chars: 118,
-            duration_ms: 210,
-        },
-    )
-    .unwrap();
-
-    let raw = fs::read_to_string(audit_log_path(&vault)).unwrap();
-    let lines: Vec<&str> = raw.lines().collect();
-    assert_eq!(
-        lines.len(),
-        2,
-        "finalizing adds no line (one call, one line)"
-    );
-    let first_line: Value = serde_json::from_str(lines[0]).unwrap();
-    let second_line: Value = serde_json::from_str(lines[1]).unwrap();
-    assert_eq!(first_line["outcome"], "ok");
-    assert_eq!(first_line["httpStatus"], 200);
-    assert_eq!(second_line["outcome"], "denied");
+    assert_eq!(parsed["id"], reservation.id);
     fs::remove_dir_all(&vault).ok();
 }
 
@@ -156,7 +146,7 @@ fn the_audit_log_leaves_the_ignore_file_that_keeps_it_out_of_git() {
         if made_before {
             fs::create_dir(vault.join(SIDECAR_DIR)).unwrap();
         }
-        reserve(&vault, verify_draft()).unwrap();
+        reserve(&vault, verify_draft(), SHORT).unwrap();
         assert_eq!(
             fs::read_to_string(vault.join(SIDECAR_DIR).join(".gitignore")).unwrap(),
             ::confined_files::SIDECAR_IGNORE_TEXT,
@@ -171,7 +161,7 @@ fn reserve_fails_loudly_when_the_vault_cannot_hold_the_log() {
     // A file where the sidecar goes must fail the reservation, so nothing is sent.
     let vault = temp_vault("blocked");
     fs::write(vault.join(SIDECAR_DIR), b"not a directory").unwrap();
-    assert!(reserve(&vault, verify_draft()).is_err());
+    assert!(reserve(&vault, verify_draft(), SHORT).is_err());
     fs::remove_dir_all(&vault).ok();
 }
 
@@ -179,7 +169,7 @@ fn reserve_fails_loudly_when_the_vault_cannot_hold_the_log() {
 #[test]
 fn unsupported_native_platforms_fail_before_creating_or_sending_anything() {
     let vault = temp_vault("unsupported-platform");
-    let result = reserve(&vault, verify_draft());
+    let result = reserve(&vault, verify_draft(), SHORT);
 
     assert!(result.is_err());
     assert!(
@@ -187,178 +177,6 @@ fn unsupported_native_platforms_fail_before_creating_or_sending_anything() {
         "an unverified platform must not create the audit path"
     );
     fs::remove_dir_all(&vault).ok();
-}
-
-/// Refused for a path that does not exist, so only the registry can have answered.
-#[test]
-fn a_second_claim_on_one_path_is_refused_without_touching_the_file() {
-    let path = std::env::temp_dir()
-        .join("atlas-llm-audit-claim-only")
-        .join(SIDECAR_DIR)
-        .join(AUDIT_FILE);
-    assert!(
-        !path.exists(),
-        "the proof needs a path with nothing behind it"
-    );
-
-    let first = ReservedPath::claim(&path).expect("the first claim takes the path");
-    assert_eq!(
-        ReservedPath::claim(&path).err().as_deref(),
-        Some("audit-log-busy"),
-        "a second reservation on one audit log fails closed"
-    );
-    drop(first);
-    assert!(
-        ReservedPath::claim(&path).is_ok(),
-        "the claim is given back when the reservation drops"
-    );
-    assert!(!path.exists(), "claiming a path must not create anything");
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn a_second_reservation_fails_closed_until_the_first_is_finalized() {
-    let vault = temp_vault("concurrent-reservations");
-    let first = reserve(&vault, verify_draft()).unwrap();
-
-    let second = reserve(&vault, verify_draft());
-    assert!(
-        second.is_err(),
-        "two reservations must not own the same file tail"
-    );
-
-    finalize(
-        first,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 1,
-            duration_ms: 1,
-        },
-    )
-    .unwrap();
-    let third = reserve(&vault, verify_draft()).unwrap();
-    finalize(
-        third,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 2,
-            duration_ms: 2,
-        },
-    )
-    .unwrap();
-
-    let raw = fs::read_to_string(audit_log_path(&vault)).unwrap();
-    assert_eq!(raw.lines().count(), 2);
-    fs::remove_dir_all(&vault).ok();
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn finalize_preserves_the_file_when_the_reserved_tail_changed() {
-    let vault = temp_vault("tail-changed");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
-    let mut outsider = fs::OpenOptions::new()
-        .write(true)
-        .open(audit_log_path(&vault))
-        .unwrap();
-    outsider
-        .seek(SeekFrom::Start(reservation.offset + 1))
-        .unwrap();
-    outsider.write_all(b"X").unwrap();
-    outsider.sync_all().unwrap();
-    let before = fs::read(audit_log_path(&vault)).unwrap();
-
-    let result = finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 42,
-            duration_ms: 640,
-        },
-    );
-    let after = fs::read(audit_log_path(&vault)).unwrap();
-
-    fs::remove_dir_all(&vault).ok();
-    assert!(result.is_err(), "must not truncate a changed reserved line");
-    assert_eq!(after, before, "a failure must preserve existing bytes");
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn finalize_preserves_an_unexpected_appended_tail() {
-    let vault = temp_vault("tail-appended");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
-    let mut outsider = fs::OpenOptions::new()
-        .append(true)
-        .open(audit_log_path(&vault))
-        .unwrap();
-    outsider.write_all(b"{\"unexpected\":true}\n").unwrap();
-    outsider.sync_all().unwrap();
-    let before = fs::read(audit_log_path(&vault)).unwrap();
-
-    let result = finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 42,
-            duration_ms: 640,
-        },
-    );
-    let after = fs::read(audit_log_path(&vault)).unwrap();
-
-    fs::remove_dir_all(&vault).ok();
-    assert!(result.is_err(), "must not truncate an unexpected tail");
-    assert_eq!(after, before, "a failure must preserve existing bytes");
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn writer_matches_the_shared_reader_fixture() {
-    // Writer and reader (`vault-records/src/sent.rs`) share this fixture; update the
-    // reader's test with it. Only the first two lines are writer output.
-    let fixture = include_str!("../../../tests/fixtures/llm-audit-log.sample.jsonl");
-    let lines: Vec<&str> = fixture.lines().filter(|l| !l.trim().is_empty()).collect();
-    let expected_final: Value = serde_json::from_str(lines[0]).unwrap();
-    let expected_pending: Value = serde_json::from_str(lines[1]).unwrap();
-
-    let vault = temp_vault("fixture");
-    let reservation = reserve(&vault, verify_draft()).unwrap();
-    let pending: Value =
-        serde_json::from_str(fs::read_to_string(audit_log_path(&vault)).unwrap().trim()).unwrap();
-    finalize(
-        reservation,
-        &AuditOutcome {
-            outcome: "ok".into(),
-            http_status: Some(200),
-            response_chars: 42,
-            duration_ms: 640,
-        },
-    )
-    .unwrap();
-    let final_line: Value =
-        serde_json::from_str(fs::read_to_string(audit_log_path(&vault)).unwrap().trim()).unwrap();
-
-    assert_eq!(final_line, expected_final);
-    assert_eq!(pending, expected_pending);
-    fs::remove_dir_all(&vault).ok();
-}
-
-#[test]
-fn the_fixture_keeps_a_line_from_before_host_existed() {
-    // `host` is additive; the fixture proves a legacy line keeps being read.
-    let fixture = include_str!("../../../tests/fixtures/llm-audit-log.sample.jsonl");
-    let legacy = fixture
-        .lines()
-        .filter(|line| !line.trim().is_empty())
-        .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .find(|line| line.get("host").is_none());
-    let legacy = legacy.expect("fixture must contain a legacy line without host");
-    assert_eq!(legacy["v"], 1, "legacy lines share the schema version");
-    assert_eq!(legacy["outcome"], "ok");
 }
 
 fn ok_outcome() -> AuditOutcome {
@@ -410,88 +228,155 @@ fn one_of_each() -> Vec<AuditDraft> {
     vec![verify_draft(), agent, toolless, build, download]
 }
 
-/// Whoever reads in the gap, or after a crash there, meets a line without its end and never a whole
-/// log that lacks the request.
 #[cfg(any(unix, windows))]
 #[test]
-fn every_entry_is_closed_by_adding_to_it_and_ends_as_the_same_bytes() {
-    let vault = temp_vault("adds-only");
-    let log = || fs::read(audit_log_path(&vault)).unwrap();
-    let mut finished = Vec::new();
-    for draft in one_of_each() {
-        let mut whole = serde_json::to_vec(&AuditLine {
-            draft: &draft,
-            outcome: &ok_outcome(),
-        })
-        .unwrap();
-        whole.push(b'\n');
-        let reservation = reserve(&vault, draft).unwrap();
-        let reserved = log();
-        finalize_with(reservation, &ok_outcome(), |mut file, rest| {
-            assert_eq!(log(), reserved[..reserved.len() - b"}\n".len()]);
-            file.write_all(rest)
-        })
-        .unwrap();
-        finished.extend(whole);
-        assert_eq!(log(), finished);
-    }
-}
-
-#[cfg(any(unix, windows))]
-#[test]
-fn a_line_the_outcome_does_not_only_add_to_is_never_cut() {
-    let vault = temp_vault("not-only-added");
-    let mut reservation = reserve(&vault, verify_draft()).unwrap();
-    let before = fs::read(audit_log_path(&vault)).unwrap();
-    reservation.draft.purpose = "agent".into();
-    let error = finalize(reservation, &ok_outcome()).unwrap_err();
-    assert!(error.contains("audit-log-write-failed"), "{error}");
-    assert_eq!(fs::read(audit_log_path(&vault)).unwrap(), before);
-}
-
-/// A crash there leaves the line cut for good.
-#[cfg(any(unix, windows))]
-#[test]
-fn a_request_after_a_line_left_cut_starts_its_own_line() {
-    let vault = temp_vault("after-a-cut");
-    drop(reserve(&vault, verify_draft()).unwrap());
-    let path = audit_log_path(&vault);
-    let log = fs::OpenOptions::new().write(true).open(&path).unwrap();
-    let whole = log.metadata().unwrap().len();
-    log.set_len(whole - b"}\n".len() as u64).unwrap();
-    drop(log);
-    finalize(reserve(&vault, verify_draft()).unwrap(), &ok_outcome()).unwrap();
-    let log = fs::read_to_string(&path).unwrap();
-    let lines: Vec<_> = log.lines().collect();
-    assert_eq!(lines.len(), 2, "{log}");
-    assert!(serde_json::from_str::<Value>(lines[0]).is_err());
+fn two_requests_in_flight_both_get_their_end_in_either_order() {
+    let vault = temp_vault("in-flight");
+    let first = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let mut agent = verify_draft();
+    agent.purpose = "agent".into();
+    let second = reserve(&vault, agent, SHORT).unwrap();
+    assert_ne!(first.id, second.id);
+    let denied = AuditOutcome {
+        outcome: "denied".into(),
+        ..ok_outcome()
+    };
+    record_end(second, &denied).unwrap();
+    record_end(first, &ok_outcome()).unwrap();
+    let requests = requests_in(&fs::read_to_string(audit_log_path(&vault)).unwrap());
+    let ended: Vec<_> = requests
+        .iter()
+        .map(|request| (&request["purpose"], &request["outcome"]))
+        .collect();
+    let text = |text: &str| Value::from(text);
     assert_eq!(
-        serde_json::from_str::<Value>(lines[1]).unwrap()["outcome"],
-        "ok"
+        ended,
+        [
+            (&text("verify"), &text("ok")),
+            (&text("agent"), &text("denied"))
+        ]
     );
 }
 
-/// An older Atlas on the same folder appends its line without looking at how the file ends.
+/// R-PERS-2, and what a build up to 2.17.13 needs to pass over an end.
 #[cfg(any(unix, windows))]
 #[test]
-fn an_outcome_the_disk_has_no_room_for_leaves_the_reserved_line_whole() {
-    let vault = temp_vault("no-room");
+fn every_entry_is_ended_by_a_line_of_its_own_and_nothing_written_before_it_changes() {
+    let vault = temp_vault("adds-only");
+    let log = || fs::read_to_string(audit_log_path(&vault)).unwrap_or_default();
+    let mut before = String::new();
+    let mut added = |lines: usize| {
+        let after = log();
+        let rest = after.strip_prefix(&before).expect("only added to");
+        assert!(rest.ends_with('\n'));
+        assert_eq!(rest.lines().count(), lines, "{rest}");
+        let line: Value = serde_json::from_str(rest.trim()).unwrap();
+        before = after;
+        line
+    };
+    for draft in one_of_each() {
+        let whole = serde_json::to_value(&draft).unwrap();
+        let reservation = reserve(&vault, draft, SHORT).unwrap();
+        let mut start = added(1);
+        let id = start.as_object_mut().unwrap().remove("id").unwrap();
+        assert_eq!(start, whole);
+
+        record_end(reservation, &ok_outcome()).unwrap();
+        let mut end = added(1);
+        let at = end.as_object_mut().unwrap().remove("at").unwrap();
+        assert!(at.is_string());
+        assert_eq!(
+            end,
+            serde_json::json!({ "v": 1, "closes": id, "outcome": "ok", "httpStatus": 200, "responseChars": 42, "durationMs": 640 })
+        );
+    }
+}
+
+/// A crash can leave a line cut for good.
+#[cfg(any(unix, windows))]
+#[test]
+fn a_line_after_one_left_cut_starts_its_own() {
+    let vault = temp_vault("after-a-cut");
     let path = audit_log_path(&vault);
-    let reservation = reserve(&vault, verify_draft()).unwrap();
-    let reserved = fs::read(&path).unwrap();
-    let error = finalize_with(reservation, &ok_outcome(), |mut file, rest| {
-        file.write_all(&rest[..rest.len() / 2])?;
+    let cut = || {
+        let log = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        log.set_len(log.metadata().unwrap().len() - 2).unwrap();
+    };
+    let on_its_way = reserve(&vault, verify_draft(), SHORT).unwrap();
+    reserve(&vault, verify_draft(), SHORT).unwrap();
+    cut();
+    record_end(on_its_way, &ok_outcome()).unwrap();
+    cut();
+    reserve(&vault, verify_draft(), SHORT).unwrap();
+    let log = fs::read_to_string(&path).unwrap();
+    let reads: Vec<_> = log
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).is_ok())
+        .collect();
+    assert_eq!(reads, [true, false, false, true], "{log}");
+}
+
+#[test]
+fn a_line_the_disk_has_no_room_for_leaves_the_log_as_it_was() {
+    let vault = temp_vault("no-room");
+    let path = vault.join("log");
+    fs::write(&path, "whole\n").unwrap();
+    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    let error = add_or_leave(&mut file, |file| {
+        file.write_all(b"half a li")?;
         Err(std::io::Error::other("no room"))
     })
     .unwrap_err();
-    assert!(error.contains("no room"), "the first error: {error}");
-    assert_eq!(fs::read(&path).unwrap(), reserved);
+    assert_eq!(error.to_string(), "no room");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "whole\n");
+}
 
-    let mut older = fs::OpenOptions::new().append(true).open(&path).unwrap();
-    older.write_all(&reserved).unwrap();
-    let log = fs::read_to_string(&path).unwrap();
-    assert_eq!(log.lines().count(), 2);
-    for line in log.lines() {
-        serde_json::from_str::<Value>(line).unwrap();
+/// The lines of the shared fixture this module writes: a request's own, and its end.
+fn fixture_request(purpose: &str, outcome: &str) -> [Value; 2] {
+    let lines: Vec<Value> = include_str!("../../../tests/fixtures/llm-audit-log.sample.jsonl")
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let start = |line: &&Value| line["purpose"] == purpose && line.get("id").is_some();
+    let start = lines.iter().find(start).expect("a start");
+    let end = |line: &&Value| line["closes"] == start["id"] && line["outcome"] == outcome;
+    [
+        start.clone(),
+        lines.iter().find(end).expect("an end").clone(),
+    ]
+}
+
+/// What `log` holds, against the fixture's lines for the same request but for its id and its times.
+pub(crate) fn assert_is_the_fixture_request(log: &str, purpose: &str, outcome: &str) {
+    let mut written: Vec<Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let mut expected = fixture_request(purpose, outcome);
+    assert_eq!(written.len(), 2, "{log}");
+    assert_eq!(written[0]["id"], written[1]["closes"]);
+    for line in written.iter_mut().chain(&mut expected) {
+        for volatile in ["at", "id", "closes", "durationMs"] {
+            if let Some(value) = line.get_mut(volatile) {
+                *value = Value::Null;
+            }
+        }
     }
+    assert_eq!(written, expected);
+}
+
+/// Writer and reader (`vault-records/src/sent.rs`) share this fixture; update the reader's test with it.
+#[cfg(any(unix, windows))]
+#[test]
+fn writer_matches_the_shared_reader_fixture() {
+    let vault = temp_vault("fixture");
+    let reservation = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let denied = AuditOutcome {
+        outcome: "denied".into(),
+        http_status: Some(401),
+        ..ok_outcome()
+    };
+    record_end(reservation, &denied).unwrap();
+    let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
+    assert_is_the_fixture_request(&log, "verify", "denied");
 }

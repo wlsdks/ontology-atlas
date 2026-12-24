@@ -28,7 +28,7 @@ use crate::test_folder::TestFolder;
 
 /// A hang detector, not a budget.
 const HANG: Duration = Duration::from_secs(60);
-/// From Stop to a finalized line: the panel turn's own budget.
+/// From Stop to a recorded end: the panel turn's own budget.
 const STOP_BUDGET: Duration = Duration::from_millis(200);
 
 const PLAN: &str = "# Quarter plan\n\nWe ship the Library in Q3.\n\nSources stay verbatim.";
@@ -207,11 +207,8 @@ fn new_page(slug: &str) -> Value {
 }
 
 pub(super) fn audit_lines(folder: &Path) -> Vec<Value> {
-    std::fs::read_to_string(crate::llm_audit::audit_log_path(folder))
-        .unwrap_or_default()
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect()
+    let log = std::fs::read_to_string(crate::llm_audit::audit_log_path(folder)).unwrap_or_default();
+    crate::llm_audit::tests::requests_in(&log)
 }
 
 /// Every file of the folder but the app's own records, with its text.

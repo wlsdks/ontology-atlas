@@ -247,6 +247,7 @@ where
             embed: None,
             download: None,
         },
+        llm_audit::START_WAIT,
     )
     .map_err(|err| format!("audit-blocked:{err}"))?;
     let headers = [
@@ -268,7 +269,7 @@ where
     } else {
         None
     };
-    llm_audit::finalize(
+    llm_audit::record_end(
         reservation,
         &AuditOutcome {
             outcome: if parsed.as_ref().is_some_and(Result::is_ok) {
@@ -457,8 +458,8 @@ mod tests {
         .unwrap();
         assert!(sent.get());
         assert_eq!(judgment.choice, "contradicted");
-        let line = fs::read_to_string(&audit_path).unwrap();
-        assert_eq!(line.lines().count(), 1);
+        let log = fs::read_to_string(&audit_path).unwrap();
+        let line = crate::llm_audit::tests::only_request(&log).to_string();
         assert!(line.contains("\"host\":\"api.typesafe.ai\""));
         assert!(line.contains("\"purpose\":\"judgment\""));
         assert!(line.contains("\"outcome\":\"ok\""));

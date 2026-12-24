@@ -1,7 +1,9 @@
-//! `llm-audit.jsonl`: what left the computer for a model, one line for each request. The app writes a
-//! request's line before it sends and its outcome after (`src-tauri/src/llm_audit.rs`).
+//! `llm-audit.jsonl`: what left the computer for a model. The app writes a request's line before it
+//! sends, and when the request ends one more line that names it (`src-tauri/src/llm_audit.rs`). Builds
+//! up to 2.17.13 wrote the outcome into the request's own line, and those lines read as they did.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
+use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
@@ -83,7 +85,7 @@ pub enum SentEnded {
     Error,
     /// A run without its closing line: it is under way, or was cut off.
     Open,
-    /// The line says nothing of how it ended.
+    /// No line says how it ended.
     Unknown,
 }
 
@@ -96,8 +98,8 @@ pub enum LastLine {
 }
 
 impl SentLog {
-    /// Reads a whole log and keeps the last `most` rows. O(bytes) time, O(`most` + longest line + the
-    /// ids of the runs left open) memory; an answer holds at most two names of [`NAME_MAX_BYTES`] for each row.
+    /// Reads a whole log and keeps the last `most` rows. O(bytes) time, O(`most` + longest line)
+    /// memory and a few bytes for each request that has an id; an answer holds at most two names of [`NAME_MAX_BYTES`] for each row.
     pub fn read(
         from: impl Read,
         most: usize,
@@ -106,7 +108,8 @@ impl SentLog {
         let mut requests = Requests {
             kept: VecDeque::with_capacity(most),
             most,
-            open: HashSet::new(),
+            standing: HashMap::new(),
+            hasher: RandomState::new(),
             total: 0,
         };
         let (mut newer, mut damaged) = (0_u64, 0_u64);
@@ -124,7 +127,8 @@ impl SentLog {
                 }
             };
             match read {
-                Parsed::Request(row, run) => requests.push(row, run),
+                Parsed::Request(row, link) => requests.push(row, link),
+                Parsed::End { of, ended } => damaged += u64::from(!requests.end(&of, ended)),
                 Parsed::Newer => newer += 1,
                 Parsed::Damaged => damaged += 1,
             }
@@ -146,49 +150,105 @@ impl SentLog {
 
 /// The requests a pass has met.
 struct Requests {
-    /// The last rows, each with the run it opened.
-    kept: VecDeque<(SentRow, Option<String>)>,
+    /// The last rows, each with the key of the request or run it began.
+    kept: VecDeque<(SentRow, Option<u64>)>,
     most: usize,
-    /// The runs without an end so far, in the whole file.
-    open: HashSet<String>,
+    /// Every request and run with an id, in the whole file, by the hash of the id.
+    standing: HashMap<u64, Standing>,
+    hasher: RandomState,
     total: u64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    Begun,
+    Ended,
+}
+
 impl Requests {
-    /// A run's end takes its start's place: the end says what was sent and how it ended. An end
-    /// without a start is a request like any other.
-    fn push(&mut self, row: SentRow, run: Option<Run>) {
+    /// A run's end takes its start's place: the end says what was sent and how it ended. One without a
+    /// start is a request like any other.
+    fn push(&mut self, row: SentRow, link: Option<Link>) {
         let mut is_counted = false;
-        let opened = match run {
-            Some(Run::Opens(id)) => {
-                self.open.insert(id.clone());
-                Some(id)
+        let begun = match link {
+            Some(link @ (Link::Begins(_) | Link::Opens(_))) => {
+                let key = self.hasher.hash_one(link.id());
+                self.standing.insert(key, Standing::Begun);
+                Some(key)
             }
-            Some(Run::Closes(id)) => {
-                is_counted = self.open.remove(&id);
-                self.kept.retain(|(_, opened)| opened.as_ref() != Some(&id));
+            Some(link @ Link::Closes(_)) => {
+                let key = self.hasher.hash_one(link.id());
+                if self.standing.get(&key) == Some(&Standing::Begun) {
+                    is_counted = true;
+                    self.standing.insert(key, Standing::Ended);
+                    self.kept.retain(|(_, begun)| *begun != Some(key));
+                }
                 None
             }
             None => None,
         };
         self.total += u64::from(!is_counted);
-        self.kept.push_back((row, opened));
+        self.kept.push_back((row, begun));
         if self.kept.len() > self.most {
             self.kept.pop_front();
         }
     }
+
+    /// Says how a request ended, in its row while that is kept; the first end holds. `false` when no
+    /// line above began it.
+    fn end(&mut self, of: &str, ended: SentEnded) -> bool {
+        let key = self.hasher.hash_one((LinkKind::Request, of));
+        let Some(standing) = self.standing.get_mut(&key) else {
+            return false;
+        };
+        if *standing == Standing::Begun {
+            *standing = Standing::Ended;
+            for (row, _) in self
+                .kept
+                .iter_mut()
+                .filter(|(_, begun)| *begun == Some(key))
+            {
+                row.ended = ended;
+            }
+        }
+        true
+    }
 }
 
 enum Parsed {
-    Request(SentRow, Option<Run>),
+    Request(SentRow, Option<Link>),
+    /// The line a request's end is written as.
+    End {
+        of: String,
+        ended: SentEnded,
+    },
     Newer,
     Damaged,
 }
 
-/// Which end of a run of many requests a line is, by the run's id.
-enum Run {
+/// What another line can name a request's line by.
+enum Link {
+    /// The request's own id.
+    Begins(String),
+    /// The id of a run of many requests, at its start.
     Opens(String),
+    /// The same, at its end.
     Closes(String),
+}
+
+#[derive(Hash)]
+enum LinkKind {
+    Request,
+    Run,
+}
+
+impl Link {
+    fn id(&self) -> (LinkKind, &str) {
+        match self {
+            Self::Begins(id) => (LinkKind::Request, id),
+            Self::Opens(id) | Self::Closes(id) => (LinkKind::Run, id),
+        }
+    }
 }
 
 /// The fields of a line that a row is made of, whatever each holds.
@@ -205,6 +265,8 @@ struct Line {
     embed: Value,
     download: Value,
     outcome: Value,
+    id: Value,
+    closes: Value,
 }
 
 fn parse(line: &[u8]) -> Parsed {
@@ -212,9 +274,15 @@ fn parse(line: &[u8]) -> Parsed {
         return Parsed::Damaged;
     };
     match number_standing(line.v.as_ref(), FORMAT) {
-        FormatStanding::Own => {
-            request(&line).map_or(Parsed::Damaged, |(row, run)| Parsed::Request(row, run))
-        }
+        FormatStanding::Own => match line.closes.as_str() {
+            Some(of) => Parsed::End {
+                of: of.to_string(),
+                ended: outcome(&line).unwrap_or(SentEnded::Unknown),
+            },
+            None => {
+                request(&line).map_or(Parsed::Damaged, |(row, link)| Parsed::Request(row, link))
+            }
+        },
         FormatStanding::Newer => Parsed::Newer,
         FormatStanding::Absent | FormatStanding::Older | FormatStanding::NotANumber => {
             Parsed::Damaged
@@ -222,7 +290,16 @@ fn parse(line: &[u8]) -> Parsed {
     }
 }
 
-fn request(line: &Line) -> Option<(SentRow, Option<Run>)> {
+fn outcome(line: &Line) -> Option<SentEnded> {
+    match line.outcome.as_str()? {
+        "ok" => Some(SentEnded::Ok),
+        "denied" => Some(SentEnded::Denied),
+        "error" => Some(SentEnded::Error),
+        _ => None,
+    }
+}
+
+fn request(line: &Line) -> Option<(SentRow, Option<Link>)> {
     let provider = line.provider.as_str()?;
     let to = line
         .host
@@ -241,8 +318,8 @@ fn request(line: &Line) -> Option<(SentRow, Option<Run>)> {
     let download = run_of(&line.download);
     let what = if let Some(run) = &embed {
         let (passages, chars) = match run {
-            Run::Opens(_) => ("passagesPlanned", "charsPlanned"),
-            Run::Closes(_) => ("passagesSent", "charsSent"),
+            Link::Closes(_) => ("passagesSent", "charsSent"),
+            Link::Opens(_) | Link::Begins(_) => ("passagesPlanned", "charsPlanned"),
         };
         SentWhat::Passages {
             passages: count(&line.embed, passages)?,
@@ -265,14 +342,14 @@ fn request(line: &Line) -> Option<(SentRow, Option<Run>)> {
             },
         }
     };
-    let run = embed.or(download);
-    let ended = match line.outcome.as_str() {
-        Some("ok") => SentEnded::Ok,
-        Some("denied") => SentEnded::Denied,
-        Some("error") => SentEnded::Error,
-        _ if matches!(run, Some(Run::Opens(_))) => SentEnded::Open,
-        _ => SentEnded::Unknown,
-    };
+    let named = embed
+        .or(download)
+        .or_else(|| Some(Link::Begins(line.id.as_str()?.to_string())));
+    let ended = outcome(line).unwrap_or(if matches!(named, Some(Link::Opens(_))) {
+        SentEnded::Open
+    } else {
+        SentEnded::Unknown
+    });
     let is_within_names = to.len() <= NAME_MAX_BYTES
         && !matches!(&what, SentWhat::Download { model } if model.len() > NAME_MAX_BYTES);
     let row = SentRow {
@@ -282,14 +359,14 @@ fn request(line: &Line) -> Option<(SentRow, Option<Run>)> {
         what,
         ended,
     };
-    is_within_names.then_some((row, run))
+    is_within_names.then_some((row, named))
 }
 
-fn run_of(run: &Value) -> Option<Run> {
+fn run_of(run: &Value) -> Option<Link> {
     let id = run.get("run")?.as_str()?.to_string();
     match run.get("phase")?.as_str()? {
-        "start" => Some(Run::Opens(id)),
-        "close" => Some(Run::Closes(id)),
+        "start" => Some(Link::Opens(id)),
+        "close" => Some(Link::Closes(id)),
         _ => None,
     }
 }

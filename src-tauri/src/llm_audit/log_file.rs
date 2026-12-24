@@ -1,12 +1,13 @@
 // Opens the audit log inside the vault and re-checks it before every write. The
 // log is never reached through a link, never shared with another path, and is held
-// under an exclusive lock from reservation to finalize; a platform that cannot
-// verify that fails closed rather than sending without a record.
+// under an exclusive lock while one line is added; a platform that cannot verify
+// that fails closed rather than sending without a record.
 
 use std::fs;
 use std::path::{Path, PathBuf};
-#[cfg(any(unix, windows, test))]
 use std::time::Duration;
+#[cfg(any(unix, windows))]
+use std::time::Instant;
 
 use crate::coded_error::coded;
 
@@ -18,22 +19,37 @@ pub(super) const SIDECAR_DIR_C: &std::ffi::CStr = c".ontology-atlas";
 #[cfg(any(unix, test))]
 pub(super) const AUDIT_FILE_C: &std::ffi::CStr = c"llm-audit.jsonl";
 
-/// A busy `flock` is retried within a fixed budget, then fails closed. Our own child between
-/// `fork` and `exec` no longer holds it: a reservation unlocks before it closes (`LockedLog`).
-#[cfg(any(unix, windows, test))]
-pub(super) const AUDIT_LOCK_RETRY_PAUSE: Duration = Duration::from_micros(250);
-#[cfg(any(unix, windows, test))]
-pub(super) const AUDIT_LOCK_RETRIES: u32 = 52;
+/// The pause between two tries for a held lock doubles from the first to the second of these. A child
+/// of ours between `fork` and `exec` never holds it: a writer unlocks before it closes (`LockedLog`).
+const FIRST_PAUSE: Duration = Duration::from_micros(250);
+const LONGEST_PAUSE: Duration = Duration::from_millis(16);
+#[cfg(unix)]
+const OPEN_RETRIES: u32 = 8;
 
-/// Lets the positive control prove the overlap really happened.
-#[cfg(all(test, unix))]
-pub(super) static ABSORBED_INHERITED_BUSY: std::sync::atomic::AtomicUsize =
-    std::sync::atomic::AtomicUsize::new(0);
+/// Asks for the lock until it is given or `wait` is up; at least once. A `flock` that could wait by
+/// itself has no time limit.
+#[cfg(any(unix, windows))]
+pub(super) fn lock_within(
+    wait: Duration,
+    mut try_lock: impl FnMut() -> std::io::Result<bool>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let mut pause = FIRST_PAUSE;
+    while !try_lock().map_err(|error| coded("audit-log-write-failed", error))? {
+        let left = wait.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return Err(coded("audit-log-busy", ""));
+        }
+        std::thread::sleep(pause.min(left));
+        pause = (pause * 2).min(LONGEST_PAUSE);
+    }
+    Ok(())
+}
 
-/// The open log of one reservation. A child spawned while it is open shares its open file
+/// The open log of one line. A child spawned while it is open shares its open file
 /// description until the child execs, and a `flock` belongs to that description, so closing our
 /// descriptor alone would leave the lock with the child. Unlocking first releases it from every
-/// copy, and the next reservation never waits on a child.
+/// copy, and the next line never waits on a child.
 #[derive(Debug)]
 pub(super) struct LockedLog(pub(super) fs::File);
 
@@ -86,7 +102,10 @@ pub(super) fn create_sidecar_folder(canonical_vault: &Path) -> Result<(), String
 }
 
 #[cfg(unix)]
-pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::File), String> {
+pub(super) fn open_audit_file(
+    canonical_vault: &Path,
+    wait: Duration,
+) -> Result<(PathBuf, fs::File), String> {
     use std::os::unix::fs::MetadataExt;
 
     use crate::directory_handles::{open_with_at, try_lock_exclusive};
@@ -111,13 +130,21 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
             )
         })?;
 
-    let file = open_with_at(
-        &sidecar,
-        AUDIT_FILE_C,
-        OFlags::RDWR | OFlags::CREATE | OFlags::APPEND | OFlags::NONBLOCK,
-        0o600,
-    )
-    .map_err(|error| {
+    let open = || {
+        let flags = OFlags::RDWR | OFlags::CREATE | OFlags::APPEND | OFlags::NONBLOCK;
+        open_with_at(&sidecar, AUDIT_FILE_C, flags, 0o600)
+    };
+    // macOS says so to one of two callers that create the file at once; the next try finds it.
+    let made_by_another = |error: &std::io::Error| error.kind() == std::io::ErrorKind::NotFound;
+    let mut opened = open();
+    for _ in 0..OPEN_RETRIES {
+        if !opened.as_ref().is_err_and(made_by_another) {
+            break;
+        }
+        std::thread::sleep(FIRST_PAUSE);
+        opened = open();
+    }
+    let file = opened.map_err(|error| {
         coded(
             "audit-log-tampered",
             format!("llm-audit.jsonl is a link or cannot be opened: {error}"),
@@ -142,21 +169,11 @@ pub(super) fn open_audit_file(canonical_vault: &Path) -> Result<(PathBuf, fs::Fi
         ));
     }
 
-    // LOCK_NB keeps a conflict from waiting as long as the network timeout; a busy
-    // answer retries within the budget, then fails closed.
-    let mut retries = 0;
-    while let Err(error) = try_lock_exclusive(&file) {
-        if error.kind() != std::io::ErrorKind::WouldBlock {
-            return Err(coded("audit-log-write-failed", error));
-        }
-        if retries == AUDIT_LOCK_RETRIES {
-            return Err(coded("audit-log-busy", ""));
-        }
-        retries += 1;
-        #[cfg(test)]
-        ABSORBED_INHERITED_BUSY.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        std::thread::sleep(AUDIT_LOCK_RETRY_PAUSE);
-    }
+    lock_within(wait, || match try_lock_exclusive(&file) {
+        Ok(()) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(false),
+        Err(error) => Err(error),
+    })?;
     Ok((super::audit_log_path(canonical_vault), file))
 }
 
@@ -167,13 +184,16 @@ mod windows;
 pub(super) use windows::open_audit_file;
 
 #[cfg(not(any(unix, windows)))]
-pub(super) fn open_audit_file(_canonical_vault: &Path) -> Result<(PathBuf, fs::File), String> {
+pub(super) fn open_audit_file(
+    _canonical_vault: &Path,
+    _wait: Duration,
+) -> Result<(PathBuf, fs::File), String> {
     // A platform with neither the `openat` walk nor the Windows handle checks fails
     // closed rather than sending without a record.
     Err(coded("audit-log-unsupported", ""))
 }
 
-pub(super) fn ensure_reservation_path(path: &Path, file: &fs::File) -> Result<(), String> {
+pub(super) fn ensure_open_log_is_at(path: &Path, file: &fs::File) -> Result<(), String> {
     #[cfg(not(any(unix, windows)))]
     let _ = file;
     let path_metadata =
@@ -181,7 +201,7 @@ pub(super) fn ensure_reservation_path(path: &Path, file: &fs::File) -> Result<()
     if path_metadata.file_type().is_symlink() || !path_metadata.is_file() {
         return Err(coded(
             "audit-log-tampered",
-            "the reserved path became a link or stopped being a file",
+            "the log became a link or stopped being a file",
         ));
     }
 
@@ -194,13 +214,13 @@ pub(super) fn ensure_reservation_path(path: &Path, file: &fs::File) -> Result<()
         if opened.dev() != path_metadata.dev() || opened.ino() != path_metadata.ino() {
             return Err(coded(
                 "audit-log-tampered",
-                "the reserved file was swapped for another",
+                "the log was swapped for another",
             ));
         }
         if opened.nlink() != 1 || path_metadata.nlink() != 1 {
             return Err(coded(
                 "audit-log-tampered",
-                "the reserved file is hard-linked from another path",
+                "the log is hard-linked from another path",
             ));
         }
     }

@@ -1,97 +1,86 @@
-#[cfg(unix)]
 use super::*;
-#[cfg(unix)]
-use crate::llm_audit::log_file::{ABSORBED_INHERITED_BUSY, canonical_vault_dir, open_audit_file};
-use crate::llm_audit::log_file::{AUDIT_LOCK_RETRIES, AUDIT_LOCK_RETRY_PAUSE};
-#[cfg(unix)]
-use std::sync::atomic::Ordering;
-use std::time::Duration;
 
-/// Serializes the tests that move the counter.
-#[cfg(all(test, unix))]
-static CONTENDING_TESTS: Mutex<()> = Mutex::new(());
-
-/// The ceiling is the measured worst hold (12 658 µs) rounded up to whole pauses;
-/// it must not grow into waiting for any holder.
 #[test]
-fn the_inherited_lock_retry_budget_stays_bounded() {
-    let ceiling = AUDIT_LOCK_RETRY_PAUSE * AUDIT_LOCK_RETRIES;
-    assert_eq!(
-        ceiling,
-        Duration::from_millis(13),
-        "13 ms is the measured 12.658 ms worst hold rounded up to whole \
-         {AUDIT_LOCK_RETRY_PAUSE:?} pauses; changing it needs a new measurement"
-    );
-    assert!(
-        AUDIT_LOCK_RETRY_PAUSE <= Duration::from_micros(250),
-        "a coarser pause spends the budget on sleeping, not on waiting out an exec"
-    );
-}
-
-/// A lock this process cannot account for is waited out for the whole budget and
-/// then refused; `open_audit_file` is called directly as a second process would.
-#[cfg(unix)]
-#[test]
-fn the_budget_is_spent_and_then_the_lock_still_fails_closed() {
-    let _serialized = CONTENDING_TESTS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let vault = temp_vault("budget-spent");
-    let canonical = canonical_vault_dir(&vault).unwrap();
-    let holder = open_audit_file(&canonical).expect("the first owner takes the lock");
-
-    let before = ABSORBED_INHERITED_BUSY.load(Ordering::Relaxed);
-    let refused = open_audit_file(&canonical);
-    let retried = ABSORBED_INHERITED_BUSY.load(Ordering::Relaxed) - before;
-
+fn a_request_is_refused_once_its_wait_for_the_log_is_up() {
+    let vault = temp_vault("refused");
+    let holder = held_by_an_older_build(&vault);
+    let wait = Duration::from_millis(40);
+    let started = Instant::now();
+    let refused = reserve(&vault, verify_draft(), wait).unwrap_err();
+    assert_eq!(refused, "audit-log-busy");
+    assert!(started.elapsed() >= wait);
     drop(holder);
-    fs::remove_dir_all(&vault).ok();
-
     assert_eq!(
-        refused.err().as_deref(),
-        Some("audit-log-busy"),
-        "a lock we cannot account for still fails closed"
-    );
-    assert_eq!(
-        retried, AUDIT_LOCK_RETRIES as usize,
-        "the whole budget is spent before giving up, and no more"
+        fs::read(audit_log_path(&vault)).unwrap(),
+        b"",
+        "nothing is recorded of a request that is not sent"
     );
 }
 
-/// A child spawned while a line is reserved holds a copy of the log's open file description until
-/// it execs, which under load outlasts any budget. `try_clone` is that copy: the finalized line
-/// must take its lock along, so the next reservation does not wait on the copy at all.
+#[test]
+fn the_end_of_a_sent_request_waits_longer_than_a_start() {
+    let vault = temp_vault("end-waits");
+    let sent = reserve(&vault, verify_draft(), SHORT).unwrap();
+    let holder = held_by_an_older_build(&vault);
+    let released = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        drop(holder);
+    });
+    record_end(sent, &ok_outcome()).unwrap();
+    released.join().unwrap();
+    let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
+    assert_eq!(only_request(&log)["outcome"], "ok");
+    assert!(END_WAIT > START_WAIT);
+}
+
+#[test]
+fn requests_of_many_threads_all_get_their_lines_whole() {
+    let vault = temp_vault("many-threads");
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..5 {
+                    let sent = reserve(&vault, verify_draft(), START_WAIT).unwrap();
+                    record_end(sent, &ok_outcome()).unwrap();
+                }
+            });
+        }
+    });
+    let requests = requests_in(&fs::read_to_string(audit_log_path(&vault)).unwrap());
+    assert_eq!(requests.len(), 20);
+    assert!(requests.iter().all(|request| request["outcome"] == "ok"));
+}
+
+/// macOS can answer one of two callers that create a file at once that there is no such file.
+#[test]
+fn the_first_requests_of_a_folder_can_make_the_log_together() {
+    for round in 0..60 {
+        let vault = temp_vault(&format!("first-together-{round}"));
+        let together = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    together.wait();
+                    reserve(&vault, verify_draft(), START_WAIT).unwrap();
+                });
+            }
+        });
+        let log = fs::read_to_string(audit_log_path(&vault)).unwrap();
+        assert_eq!(requests_in(&log).len(), 4);
+    }
+}
+
+/// A child spawned while the log is open holds a copy of its open file description until it execs,
+/// which under load outlasts any wait. `try_clone` is that copy: a closed log must take its lock
+/// along, so the next line does not wait on the copy at all.
 #[cfg(unix)]
 #[test]
 fn a_copy_of_the_log_a_spawned_child_inherited_does_not_keep_it_locked() {
     let vault = temp_vault("inherited-copy");
-    for close in [true, false] {
-        let reservation = reserve(&vault, verify_draft()).unwrap();
-        let inherited = reservation.file.try_clone().unwrap();
-        if close {
-            finalize(
-                reservation,
-                &AuditOutcome {
-                    outcome: "ok".into(),
-                    http_status: Some(200),
-                    response_chars: 0,
-                    duration_ms: 1,
-                },
-            )
-            .unwrap();
-        } else {
-            drop(reservation);
-        }
-        let next = reserve(&vault, verify_draft());
-        assert!(
-            next.is_ok(),
-            "after {}: {next:?}",
-            if close {
-                "a finalize"
-            } else {
-                "a dropped line"
-            }
-        );
-        drop(inherited);
-    }
+    let canonical = canonical_vault_dir(&vault).unwrap();
+    let log = LockedLog(open_audit_file(&canonical, SHORT).unwrap().1);
+    let inherited = log.try_clone().unwrap();
+    drop(log);
+    reserve(&vault, verify_draft(), Duration::ZERO).unwrap();
+    drop(inherited);
 }

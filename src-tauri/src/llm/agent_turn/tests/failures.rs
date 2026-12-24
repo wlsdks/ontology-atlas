@@ -152,37 +152,33 @@ fn a_model_name_that_cannot_be_sent_is_said_before_the_runner_is_asked() {
     assert_eq!(provider.connections(), 0);
 }
 
-/// The loopback provider's transport, which also appends to the audit file while the request is
-/// out, as another process writing it would: the line can no longer be finished.
-struct AppendsToTheLog {
+/// The loopback provider's transport, which also puts a folder where the audit file was while the
+/// request is out: its end can no longer be written.
+struct TakesTheLogAway {
     to: ToLoopback,
     log: std::path::PathBuf,
 }
 
-impl Transport for AppendsToTheLog {
+impl Transport for TakesTheLogAway {
     fn post(
         &self,
         line: &AuditReservation,
         call: &Call<'_>,
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        use std::io::Write;
         let answer = self.to.post(line, call, stop);
-        let mut log = std::fs::OpenOptions::new()
-            .append(true)
-            .open(&self.log)
-            .unwrap();
-        writeln!(log, "{{\"written\":\"elsewhere\"}}").unwrap();
+        std::fs::remove_file(&self.log).unwrap();
+        std::fs::create_dir(&self.log).unwrap();
         answer
     }
 }
 
 #[test]
-fn an_answer_whose_record_could_not_be_finished_is_not_shown_nor_called_unreachable() {
+fn an_answer_whose_end_could_not_be_recorded_is_not_shown_nor_called_unreachable() {
     let folder = vault("unrecorded");
     let provider = FakeProvider::start(vec![Reply::ok(&anthropic_text("The answer."))]);
     let deps = super::super::command::Deps {
-        transport: Arc::new(AppendsToTheLog {
+        transport: Arc::new(TakesTheLogAway {
             to: ToLoopback(provider.address),
             log: crate::llm_audit::audit_log_path(&folder),
         }),

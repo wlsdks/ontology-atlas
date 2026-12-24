@@ -1,50 +1,19 @@
-//! A closing line waits out a query that holds the log.
+//! A closing line waits out an older build that holds the log for its own send.
 
 use super::*;
 
 #[cfg(any(unix, windows))]
 fn hold_the_log(vault: &Path, for_how_long: Duration) -> JoinHandle<()> {
-    let held = crate::llm_audit::reserve(
-        vault,
-        crate::llm_audit::AuditDraft {
-            v: 1,
-            at: crate::llm_audit::now_iso(),
-            provider: "local".into(),
-            host: "127.0.0.1:11434".into(),
-            model: Some("bge-m3".into()),
-            purpose: "embed-query".into(),
-            question: Some("held".into()),
-            scope: crate::llm_audit::AuditScope {
-                nodes: vec![],
-                prompt_chars: 4,
-                vault_chars: 0,
-            },
-            tools: None,
-            tool_replies: Vec::new(),
-            payload_sha256: crate::llm_audit::sha256_hex(""),
-            embed: None,
-            download: None,
-        },
-    )
-    .unwrap();
+    let held = crate::llm_audit::tests::held_by_an_older_build(vault);
     std::thread::spawn(move || {
         std::thread::sleep(for_how_long);
-        crate::llm_audit::finalize(
-            held,
-            &crate::llm_audit::AuditOutcome {
-                outcome: "ok".into(),
-                http_status: Some(200),
-                response_chars: 1,
-                duration_ms: 1,
-            },
-        )
-        .unwrap();
+        drop(held);
     })
 }
 
 #[cfg(any(unix, windows))]
 #[test]
-fn a_closing_line_waits_for_a_query_that_holds_the_log() {
+fn a_closing_line_waits_for_the_older_build_that_holds_the_log() {
     let vault = temp_vault("close-wait");
     let fake = Fake::new(|request| Ok((200, embeddings_json(request_input_count(request), 4))));
     let runner = fake_runner("http://127.0.0.1:11434", &fake).unwrap();
@@ -55,14 +24,9 @@ fn a_closing_line_waits_for_a_query_that_holds_the_log() {
     holder.join().unwrap();
     let phases: Vec<_> = audit_lines(&vault)
         .iter()
-        .map(|line| {
-            line["embed"]["phase"]
-                .as_str()
-                .unwrap_or("query")
-                .to_string()
-        })
+        .map(|line| line["embed"]["phase"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(phases, ["start", "query", "close"]);
+    assert_eq!(phases, ["start", "close"]);
     std::fs::remove_dir_all(&vault).ok();
 }
 

@@ -1,6 +1,6 @@
 //! The runner's only way to the network. Every send first writes and syncs its audit line
 //! (`llm_audit::reserve`), and the one function that sends, `send_logged`, takes that line by
-//! value and finalizes it on every exit, so a send with no line does not compile. The scope on
+//! value and records its end on every exit, so a send with no line does not compile. The scope on
 //! the line is the runner's own count, never one the WebView declared; the key is read from the
 //! key store for each send and leaves this module only inside the request's header.
 
@@ -78,7 +78,7 @@ impl Keys for Keychain {
 #[derive(Debug)]
 pub(super) struct Sent {
     pub answer: Result<(u16, String), Failure>,
-    /// `Err` is the code the audit log's finalize gave.
+    /// `Err` is the code the audit log gave for the end.
     pub closed: Result<(), String>,
 }
 
@@ -106,11 +106,11 @@ fn refused(refusal: RequestRefusal) -> SendFailure {
 /// The first characters of a key, by which an error that quotes any of it is never shown.
 const KEY_PART_CHARS: usize = 8;
 
-/// The outcome a finalized line records for a status, a response length and a duration.
+/// The outcome recorded for a status, a response length and a duration.
 type LineOutcome = fn(Option<u16>, usize, u64) -> AuditOutcome;
 
 /// The one function that sends. It takes the reserved line by value, so the line exists before
-/// the first byte leaves, and it finalizes that line with what came back whatever happened.
+/// the first byte leaves, and it records what came back whatever happened.
 fn send_logged(
     line: AuditReservation,
     call: &Call<'_>,
@@ -136,7 +136,7 @@ fn send_logged(
         Ok((status, text)) => (Some(*status), text.chars().count()),
         Err(_) => (None, 0),
     };
-    let closed = llm_audit::finalize(line, &outcome(status, response_chars, duration_ms));
+    let closed = llm_audit::record_end(line, &outcome(status, response_chars, duration_ms));
     Sent { answer, closed }
 }
 
@@ -151,7 +151,7 @@ fn sending() -> MutexGuard<'static, HashSet<PathBuf>> {
 }
 
 /// One agent send at a time on a vault: a turn started right after Stop, or one in another
-/// window, waits for the line in flight instead of finding the audit file busy.
+/// window, waits for the one in flight.
 struct VaultSend(PathBuf);
 
 impl VaultSend {
@@ -259,7 +259,7 @@ impl<'a> LoggedOutbound<'a> {
     /// server. Only the model's name goes out, so a check whose line could not be written or
     /// finished sent nothing of the question: the audit is what blocked it.
     fn check_model(&self, url: &str, body: &str) -> Result<(u16, String), SendFailure> {
-        let line = llm_audit::reserve(self.vault, verify_draft(url, body))
+        let line = llm_audit::reserve(self.vault, verify_draft(url, body), llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
         let headers = [("content-type".to_string(), "application/json".to_string())];
         let call = Call::post(url, body.as_bytes())
@@ -354,7 +354,8 @@ impl<'a> LoggedOutbound<'a> {
             send.body,
             self.folder_side,
         );
-        let line = llm_audit::reserve(self.vault, draft).map_err(|_| SendFailure::AuditBlocked)?;
+        let line = llm_audit::reserve(self.vault, draft, llm_audit::START_WAIT)
+            .map_err(|_| SendFailure::AuditBlocked)?;
         let call = Call::post(&route.url, send.body.as_bytes())
             .headers(&route.headers)
             .total(timeout);
