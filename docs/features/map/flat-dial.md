@@ -518,8 +518,8 @@ A save shows itself the same way whoever made it, an agent or the person's own e
 - **A new relation** is drawn from its source to its target and one light runs along it
   ([`light.md`](light.md)). Four relations of a save draw themselves; the rest stand whole.
 - **A removed concept** leaves a dashed teal outline and its name struck through, a removed
-  relation a dashed line. Both are gone two seconds later, and no other name takes that
-  room before then. A concept another file still lists stays on the map.
+  relation a dashed line. Both are gone two seconds later, or as soon as another folder is
+  opened, and no other name takes that room before then. A concept another file still lists stays on the map.
 - **A new component too small to draw at this zoom** shows as a teal rim on its capability.
 
 Nothing plays when a folder opens or the map is returned to: what was saved meanwhile stands

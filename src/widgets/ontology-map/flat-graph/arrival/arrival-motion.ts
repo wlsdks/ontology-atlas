@@ -133,6 +133,13 @@ export class ArrivalMotion {
     this.clock.stop();
   }
 
+  /** Another folder is on the map: nothing of the last one's saves is drawn on it. */
+  forget(): void {
+    this.births.clear();
+    [this.relations, this.outlines, this.cuts, this.lit] = [[], [], [], null];
+    this.clock.stop();
+  }
+
   /** The person's own selection lights the map now, so the new relations' light does not come back after it. */
   dropLight(): void {
     this.lit = null;
