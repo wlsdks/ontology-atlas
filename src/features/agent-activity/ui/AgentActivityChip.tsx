@@ -156,7 +156,7 @@ export function AgentActivityChip({
 
   // The inbox behind the bell is the one place that says the activity log could not be read, or that a newer Atlas wrote some of the work.
   const showBell =
-    (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.activityLogUnreadable;
+    (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.newerHeartbeat || feed.activityLogUnreadable;
   // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
   const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
   const showStatus = feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);

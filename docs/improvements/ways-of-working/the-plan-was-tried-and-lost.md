@@ -28,8 +28,8 @@ It lost. In added lines the middle change took 68 by hand against 42. In added a
 rule said, all three took more. It caught 4 of 5 mistakes where the old way caught 2.
 
 We kept the structure for what it catches, not for its cost. The plan got seven new steps, S31 to S37.
-Taking out one small feature had touched 37 files and left five stored settings behind; one step is for
-that.
+Taking out one small feature had touched 37 files and left five stored settings behind;
+[one step](../architecture/a-small-feature-is-one-folder-and-one-line.md) is for that.
 
 ## What we compared it with
 
@@ -40,8 +40,8 @@ Going on without a trial, or asking for opinions. Neither would have shown the m
 The first summary was too kind. It gave the new way 52 s of checks against 31 s, from two different
 features, and called the lines cheaper for a read. Comparing each figure with its log corrected both.
 
-One author made both sides, once. The first three parts of S34 were built the same day: a new operation
-is [one shared line](../architecture/an-operation-is-registered-by-one-line.md) in place of six, and
+One author made both sides, once. S34 was built the same day: a new operation is
+[one shared line](../architecture/an-operation-is-registered-by-one-line.md) in place of six, and
 [a missing sentence fails](../architecture/a-failure-without-a-sentence-is-refused.md). The trial was not
 repeated, so whether the new way still loses is not known. If it does, better tools are not the answer.
 

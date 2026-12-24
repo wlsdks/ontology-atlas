@@ -44,6 +44,7 @@ const FOR_TESTS: Record<string, string> = {
   'turn-engine: SessionRows': 'the answer to session/list, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: TurnEnded': 'the answer to session/prompt, held to the goldens until the protocol runner reads it (S16)',
   'turn-engine: takes_system_prompt': 'what an agent says of itself, held to the goldens until the protocol runner reads it (S16)',
+  'test-git-settings: TESTER': 'who commits in the plain repository that a test makes; the crate is only ever a dev-dependency',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

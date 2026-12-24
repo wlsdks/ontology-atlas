@@ -262,6 +262,42 @@ fn each_of_two_requests_in_flight_gets_its_own_end_whichever_comes_first() {
 }
 
 #[test]
+fn a_request_the_app_refused_after_its_line_is_told_as_not_sent() {
+    let told = read(&log_of(&[sent("a.example", "a"), end("a", "not-sent")]), 9);
+    assert_eq!(ends(&told), [("a.example", "not-sent")]);
+}
+
+#[test]
+fn a_request_that_never_left_is_in_no_total_wherever_its_lines_stand() {
+    let (start, refused) = (sent("a", "1"), end("1", "not-sent"));
+    let own_word = with(line("a"), json!({ "outcome": "not-sent" }));
+    for lines in [
+        vec![start.clone(), refused.clone()],
+        vec![refused.clone(), start.clone()],
+        vec![refused.clone()],
+        vec![
+            start.clone(),
+            refused.clone(),
+            refused.clone(),
+            start.clone(),
+        ],
+        vec![own_word.clone()],
+        vec![with(own_word, json!({ "id": "1" })), refused.clone()],
+    ] {
+        let told = read(&log_of(&lines), 5);
+        assert_eq!(
+            (counts(&told), rows(&told).len()),
+            ([0, 0, 0], 1),
+            "{lines:?}"
+        );
+        let beside_one_that_left = [lines, vec![line("b")]].concat();
+        assert_eq!(counts(&read(&log_of(&beside_one_that_left), 1)), [1, 0, 0]);
+    }
+    let past = read(&log_of(&[start, line("b"), refused]), 1);
+    assert_eq!((counts(&past), hosts(&past)), ([1, 0, 0], vec!["b"]));
+}
+
+#[test]
 fn an_end_after_a_cut_line_still_reaches_its_request() {
     let log = format!("{}\n{{\"v\":1,\"at\n{}\n", sent("a", "1"), end("1", "ok"));
     let told = read(&log, 5);

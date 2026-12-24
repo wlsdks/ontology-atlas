@@ -15,11 +15,11 @@ use super::document::withheld::{GuardedChange, moved_by_commits};
 use super::document::{NamedCommit, is_inside, vault_document_path};
 use super::passages::words::WordCounts;
 use super::passages::{CommitEntries, commit_versions, words_of};
-use super::repo::{get_head_hash, require_repo_root, vault_pathspec};
+use super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::runner::{hardened_repository, run_git};
 use crate::vault::scope::validate_vault_dir;
 
-mod message;
+pub(super) mod message;
 #[cfg(test)]
 mod tests;
 
@@ -69,7 +69,7 @@ pub struct GitDiffResult {
     /// New files appear only in the list.
     diff: String,
     too_large: bool,
-    /// The subject `git_snapshot` would write for `files`, so the panel predicts it from Rust.
+    /// What `files` changes in one line.
     summary: String,
     /// `files` by status, from the same entries as the list and the summary.
     counts: SnapshotCounts,
@@ -191,8 +191,13 @@ pub(super) fn read_history(
     let named: Vec<NamedCommit> = commits.iter().map(GitCommitInfo::named).collect();
     let vault_spec = vault_pathspec(repo_root, vault_dir);
     let (withheld, uncommitted) = std::thread::scope(|scope| {
-        let uncommitted =
-            scope.spawn(|| GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec));
+        // The commits of a range did not leave the files that are here now, so nothing is known of
+        // those and no row takes a name from them.
+        let uncommitted = scope.spawn(|| {
+            range
+                .is_none()
+                .then(|| GuardedChange::uncommitted(repo_root, vault_dir, &vault_spec))
+        });
         let withheld = moved_by_commits(repo_root, &vault_spec, &named);
         (withheld, uncommitted.join())
     });
@@ -205,7 +210,7 @@ pub(super) fn read_history(
             names.unwrap_or_else(|| every().collect())
         })
         .collect();
-    let uncommitted = uncommitted.ok().and_then(Result::ok);
+    let uncommitted = uncommitted.ok().flatten().and_then(Result::ok);
     withhold_names(
         repo_root,
         vault_dir,
@@ -524,7 +529,7 @@ pub fn git_diff(vault_path: String, include_patch: Option<bool>) -> Result<GitDi
             String::new()
         } else {
             // Falls back to the index when there is no HEAD.
-            let has_head = get_head_hash(&repo_root)?.is_some();
+            let has_head = read_head(&repo_root)?.is_some();
             let args: &[&str] = if has_head {
                 &["diff", "HEAD"]
             } else {

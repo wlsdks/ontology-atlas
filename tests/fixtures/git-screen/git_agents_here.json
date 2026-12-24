@@ -1,0 +1,126 @@
+[
+  {
+    "answer": {
+      "readSerial": 2,
+      "sessions": [
+        {
+          "state": "working",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "working"
+  },
+  {
+    "answer": {
+      "readSerial": 3,
+      "sessions": [
+        {
+          "state": "waiting",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "waiting"
+  },
+  {
+    "answer": {
+      "readSerial": 4,
+      "sessions": [
+        {
+          "state": "waiting",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "waiting for an answer"
+  },
+  {
+    "answer": {
+      "readSerial": 5,
+      "sessions": [
+        {
+          "state": "open",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "replied"
+  },
+  {
+    "answer": {
+      "readSerial": 6,
+      "sessions": [
+        {
+          "state": "open",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "failed"
+  },
+  {
+    "answer": {
+      "readSerial": 8,
+      "sessions": [
+        {
+          "state": "open",
+          "worktreeId": "main"
+        },
+        {
+          "state": "working",
+          "worktreeId": "main"
+        },
+        {
+          "state": "waiting",
+          "worktreeId": "main"
+        }
+      ]
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "several"
+  },
+  {
+    "answer": {
+      "readSerial": 10,
+      "sessions": []
+    },
+    "args": {
+      "readSerial": null
+    },
+    "case": "ended"
+  },
+  {
+    "answer": {
+      "readSerial": 10
+    },
+    "args": {
+      "readSerial": 10
+    },
+    "case": "unchanged"
+  },
+  {
+    "answer": null,
+    "args": {
+      "readSerial": null
+    },
+    "case": "switched off, or another read runs"
+  }
+]

@@ -25,13 +25,12 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
   const { kept, bytes } = fitting(result.findings.slice(0, MAX_KEPT_FINDINGS).map(asKept), MAX_KEPT_BYTES);
   const tooMany = kept.length < result.findings.length || result.totalFindings > kept.length;
   const before = previous.status === 'ok' ? previous.check : null;
-  const canCompare = !tooMany && previous.status !== 'unreadable' && !before?.tooMany;
-  const known = new Set(before?.findings.map(keyOf));
-  const unseen = canCompare ? kept.filter((finding) => !known.has(keyOf(finding))) : [];
-  const ageOf = agesAfter(before);
+  const comparedWith = tooMany || before?.tooMany ? null : before;
+  const known = new Set(comparedWith?.findings.map(keyOf));
+  const unseen = comparedWith ? kept.filter((finding) => !known.has(keyOf(finding))) : [];
+  const ageOf = agesAfter(comparedWith);
   const fresh = new Set(unseen.filter((finding) => ageOf(finding) === 'new'));
   return {
-    v: 1,
     id,
     endedAt: endedAt.toISOString(),
     branch: result.branch,
@@ -44,7 +43,8 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
     hasCode: result.hasCode,
     totalFindings: Math.max(result.totalFindings, result.findings.length),
     tooMany,
-    newKnown: canCompare && (fresh.size > 0 || unseen.every((finding) => ageOf(finding) !== 'unknown')),
+    isFirst: previous.status === 'none',
+    newKnown: comparedWith !== null && (fresh.size > 0 || unseen.every((finding) => ageOf(finding) !== 'unknown')),
     findings: kept.map((finding) => ({ ...finding, isNew: fresh.has(finding) })),
   };
 }
@@ -56,7 +56,7 @@ export function finishMapCheck({ result, previous, id, endedAt }: {
  * what it left out; one it found something in was compared.
  */
 function agesAfter(before: FinishedMapCheck | null): (finding: MapCheckFinding) => 'new' | 'leftOut' | 'unknown' {
-  if (!before) return () => 'new';
+  if (!before) return () => 'unknown';
   const endedAt = Date.parse(before.endedAt);
   const leftOut = new Set(before.leftOut);
   const namesAllLeftOut = !before.partlyListed && leftOut.size === before.notDated;
@@ -101,6 +101,7 @@ export function mapCheckCounts(check: FinishedMapCheck): MapCheckCounts {
     foundConcepts: check.tooMany ? null : distinctConcepts(check.findings),
     newConcepts: distinctConcepts(newFindings),
     tooMany: check.tooMany,
+    isFirst: check.isFirst,
     newKnown: check.newKnown,
   };
 }

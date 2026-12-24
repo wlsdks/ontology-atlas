@@ -110,6 +110,9 @@ export function AutomationHistoryHeading({ name, onShowAll }: { name: string | n
 /** A line of Run history: any pass, or a map check, which has its own record. */
 export type HistoryRun = RoundPassEntry | MapCheckRun;
 
+/** The Mac slept over a due time: a line of the ledger, and no run. */
+export const isGap = (run: HistoryRun) => 'outcome' in run && run.outcome === 'asleep';
+
 const NO_ENTRIES: readonly RoundPassEntry[] = [];
 
 export function AutomationRunHistory({ entries, named, landedRunId = null, ledger = NO_ENTRIES, onUndoRecheck }: {
@@ -121,7 +124,7 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
   const t = useTranslations('automations');
-  const recent = runsNewestFirst(entries.filter((entry) => entry.outcome !== 'asleep'));
+  const recent = runsNewestFirst(entries.filter((entry) => !isGap(entry)));
   const landedIndex = landedRunId ? recent.findIndex((entry) => entry.id === landedRunId) : -1;
   const [shown, setShown] = useState(() => Math.max(RUNS_PER_PAGE, Math.ceil((landedIndex + 1) / RUNS_PER_PAGE) * RUNS_PER_PAGE));
   const landOn = useLandOnce();
@@ -132,7 +135,7 @@ export function AutomationRunHistory({ entries, named, landedRunId = null, ledge
       <ol data-testid="automations-history" className="divide-y divide-[color:var(--color-divider)] border-y border-[color:var(--color-divider)]">
         {recent.slice(0, shown).map((entry, index) => {
           const place = { named, latest: index === 0, landOn: entry.id === landedRunId ? landOn : null };
-          return entry.kind === 'mapCheck'
+          return 'end' in entry
             ? <MapCheckRunEntry key={entry.id} run={entry} {...place} />
             : <RunEntry key={entry.id} entry={entry} {...place} ledger={ledger} onUndoRecheck={onUndoRecheck} />;
         })}

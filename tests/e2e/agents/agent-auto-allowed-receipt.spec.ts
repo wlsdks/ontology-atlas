@@ -41,7 +41,7 @@ const FITTING_PAGE = [
 test('an explicit question report still asks before a write when the folder allows automatic Wiki writes', async ({ page }) => {
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
-    writeMode: 'auto', filePermission: true, permissionText: FITTING_PAGE,
+    writeMode: 'auto', filePermission: true, permissionText: FITTING_PAGE, askBeforeEveryWrite: false, pathVerdict: 'allow-inside-vault',
   });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/library/?tab=wiki&guides=off&e2e=1');

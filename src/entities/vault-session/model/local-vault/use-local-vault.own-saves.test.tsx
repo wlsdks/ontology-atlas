@@ -50,7 +50,7 @@ const folderAt = (mtime: number) => ({
 async function openVault(save: () => unknown) {
   installInvokeCalls(tauriApiMock, ({ command }) => {
     if (command === 'vault_edit_frontmatter') return save();
-    return command === 'vault_path_exists' ? true : null;
+    return command === 'vault_path_exists' ? true : { kind: 'absent' };
   });
   heldOpens.read.mockResolvedValue(folderAt(1));
   const hook = renderHook(() => useLocalVaultInternal());

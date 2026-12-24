@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -9,8 +10,7 @@ use vault_document::Document;
 
 use super::changes::{FolderChanges, PorcelainRow, classify_change, file_time, get_folder_changes};
 use super::classify::first_nonempty_line;
-use super::recheck::operation_in_progress;
-use super::repo::{require_repo_root, vault_pathspec};
+use super::repo::{require_repo_root, unfinished, vault_pathspec};
 use super::runner::{filtered_files, refuse_filtered, run_git, run_git_write};
 use crate::coded_error::coded;
 use crate::vault::scope::validate_vault_dir;
@@ -233,6 +233,8 @@ pub fn git_document_diff(
 pub struct GitRestoreResult {
     /// `false` when the document already had the text of `source`.
     restored: bool,
+    /// Whether the document differs from the last commit after the restore.
+    uncommitted: bool,
     path: String,
     /// `HEAD` or the source commit hash.
     source: String,
@@ -448,10 +450,15 @@ pub fn git_restore_file(
         let repo_rel = vault_document_path(&relative_path, &vault_spec)?;
         let src = validate_restore_source(&source)?;
         // A bisect holds no side to lose: it only checks out commits.
-        if let Some(operation) = operation_in_progress(&repo_root)?
-            && operation != "bisect"
+        if let Some(operation) = unfinished(&repo_root)?
+            && operation != OperationInProgress::Bisect
         {
-            return Err(coded("restore-during-operation", operation));
+            // The page itself finishes and aborts a merge, and no other of these.
+            return Err(if operation == OperationInProgress::Merge {
+                coded("restore-during-merge", "")
+            } else {
+                coded("restore-during-operation", operation.name())
+            });
         }
         // First, because the checks below would read the stored form as another document.
         let name = std::slice::from_ref(&repo_rel);
@@ -537,7 +544,12 @@ pub fn git_restore_file(
             ));
         }
 
+        // The document is written by now, so a status that cannot be read is no failure of the restore.
+        let uncommitted = get_folder_changes(&repo_root, &repo_rel)
+            .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
+
         Ok(GitRestoreResult {
+            uncommitted,
             restored: before.is_none() || fs::read_to_string(&file).ok() != before,
             path: repo_rel,
             source: src,

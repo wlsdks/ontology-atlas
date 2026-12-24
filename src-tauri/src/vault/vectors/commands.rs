@@ -12,7 +12,7 @@ use super::types::{
 };
 use super::{Vectors, app, bind};
 use crate::blocking::run_blocking;
-use crate::llm::{
+use crate::llm::meaning::{
     BuiltinModel, EmbedError, check_runner_address_and_model, runner_embedding_models,
 };
 use crate::vault::index::granted_root;

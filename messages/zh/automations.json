@@ -65,7 +65,10 @@
   "resume": "恢复",
   "historyTitle": "运行历史",
   "noRuns": "还没有运行过。",
-  "runsUnread": "没能读取运行记录。请检查文件夹的访问权限。",
+  "historyNewer": "此文件夹的运行记录中有 {count} 行由较新的 Atlas 写入，此 Atlas 无法显示。",
+  "historyDamaged": "此文件夹的运行记录中有 {count} 行已损坏或不完整，因此这里可能缺少某次运行。打开 .ontology-atlas/rounds-ledger.jsonl 可查看剩余内容。",
+  "runsUnread": "没能读取运行记录。文件可能太大，或 Atlas 没有读取此文件夹的权限。",
+  "runsPartlyRead": "此文件夹的运行记录有一部分无法读取，因此可能缺少某次运行。",
   "noSummary": "运行已结束，但没有保存摘要。",
   "failedNoResult": "智能体没有完成回复，所以本次运行没有结果。",
   "noAgentReview": "这台电脑上没有可用的编码智能体，所以这次审阅没有运行。请打开“智能体设置”登录后再运行。",
@@ -222,13 +225,15 @@
       "skipped": "{document} 在本次运行后又有改动，Atlas 保持原样。",
       "failed": "无法确认撤销是否完成，部分文档可能已恢复为之前的内容。请在 Git 中查看，如果还有没恢复的文档，请再撤销一次。",
       "gone": "本次运行的提交已不在当前分支上，无法在这里撤销。请在 Git 页面打开文档历史，恢复为之前的内容。",
+      "heldBranch": "未撤销。{branch} 是远程仓库的默认分支，而撤销只提交到工作分支。请切换到工作分支后再撤销。",
+      "heldGit": "未撤销。{reason}",
       "unrecorded": "无法在 .ontology-atlas/rounds-ledger.jsonl 运行记录中记下这次撤销，因此这些文档可能仍显示为可撤销。"
     },
     "heldRefused": "此计划上次的更改未能提交，所以这次没有运行。请先解决阻止提交的问题，然后按“立即运行”。有一次运行提交成功后，会恢复按时运行。",
     "headMoved": "本次运行期间仓库移到了另一个提交，所以 Atlas 没有更改任何文档。请再运行一次。",
     "commitHeldBranch": "智能体完成时检出的是远程默认分支 {branch}，所以 Atlas 没有更改任何文档。请切换到工作分支后再运行。",
     "commitHeldGit": "智能体完成时无法提交，所以没有更改任何文档。{reason}",
-    "commitRewritten": "Git 钩子在提交时更改了 {files}，所以该提交包含 Atlas 没有写入的内容。提交保持原样：请检查，如果不是你想要的，就撤销这次运行。",
+    "commitRewritten": "Atlas 提交期间 {files} 发生了变化，所以该提交也包含 Atlas 没有写入的内容。提交保持原样，请检查。撤销这次运行也会一并撤销这些内容。",
     "offHere": "这项重新检查随文件夹而来，从未在这台电脑上获得允许，所以不会在这里运行。要在这里重新检查，请删除它并自行安排。",
     "sent": "已把 {size} 的文档和代码改动发送给智能体。"
   },
@@ -330,8 +335,10 @@
     "failed": {
       "folder": "无法读取文件夹，所以什么都没有检查。请确认文件夹仍在 Atlas 打开它的位置，然后按“立即运行”。",
       "git": "与 Git 的对照没有完成，所以这次检查不计入。请打开 Git 查看状态，然后按“立即运行”。",
-      "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。"
+      "record": "无法把结果保存到 {file}，所以这次检查不计入。请确认文件夹可以写入，然后按“立即运行”。",
+      "recordNewer": "{file} 由较新的 Atlas 写入，因此此 Atlas 保留原样，这次检查不计入。更新 Atlas 后即可保存新的检查。"
     },
+    "firstFound": "已对照 {checked, number} 个概念，首次检查发现 {listed, number} 项待审阅。从下一次检查起，Atlas 会标出哪些是新出现的。",
     "newUnknown": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。上次检查无法读取或有遗漏，所以 Atlas 无法判断哪些是新出现的。",
     "manyFound": "已对照 {checked, number} 个概念，这次检查发现 {listed, number} 项待审阅。",
     "nothingCompared": "没有一个概念可以对照，所以这次检查不计入。",

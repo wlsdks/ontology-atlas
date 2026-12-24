@@ -9,7 +9,7 @@ import { createVaultFileMapCheckStore, createVaultFileRoundStore } from '@/entit
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
-import { folderCountsLabel, useForgetFolders, useStayingMapsNote } from '@/features/vault-switch';
+import { folderCountsLabel, useForgetFolders, useRemovalNote } from '@/features/vault-switch';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { listAutomations } from '@/shared/lib/automations/tauri-automations';
 import { cn } from '@/shared/lib/cn';
@@ -117,9 +117,9 @@ export function WorkspacePane({
   const revealFailure = useRevealFailure();
   const { state: copyState, copy } = useCopyFeedback();
   const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
-  const forgetNote = useStayingMapsNote(localVault.recentVaults);
-  const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
+  const { forgetRecent, tellRemovals, open, openRecent, requestPermission } = useLocalVaultActions();
   const forgetFolders = useForgetFolders(forgetRecent);
+  const removalNote = useRemovalNote(tellRemovals);
   const scopeTag = (
     <span className={SETTINGS_SECTION_LABEL}>
       {tNav(`settingsMenu.scope.${SETTINGS_SECTION_SCOPE.workspace}`)}
@@ -359,7 +359,7 @@ export function WorkspacePane({
                 <ArmedChip
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
-                  note={forgetNote(record)}
+                  ask={{ label: t('recentForgetChecking'), note: () => removalNote(record) }}
                   onConfirm={async () => void (await forgetFolders(record))}
                   testId="app-settings-recent-vault-forget"
                 />

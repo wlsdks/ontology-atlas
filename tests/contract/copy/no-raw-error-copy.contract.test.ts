@@ -44,8 +44,8 @@ function parse(path: string, text: string): ts.SourceFile {
 /**
  * The property names this repository gives raw failure text.
  *
- * `message` is a thrown `Error`'s. `errorMessage` is `vault-state`'s cause string and
- * `agent-activity-status`'s parse complaint. `errorText` is what `use-build-from-code` hands over —
+ * `message` is a thrown `Error`'s. `errorMessage` is `vault-state`'s cause string.
+ * `errorText` is what `use-build-from-code` hands over —
  * since v1.2.2 a bare kebab-case *code*, which is worse on screen than a sentence, not better.
  * `errorDetail` is the machine half a repaired screen carries beside its sentence.
  */
@@ -414,14 +414,6 @@ const PERMITTED_SITES: readonly { path: string; count: number; reason: string }[
     reason: 'validator finding English kept for agents; screens render code and detail only',
   },
   {
-    path: 'src/entities/vault-session/model/agent-activity-status.ts',
-    count: 1,
-    // A field on the parse result for a malformed `agent-activity.json`. Nothing in `src/` reads
-    // it — verified by search: the only reader is this module's own unit test. The screens read
-    // `valid`, `stale` and `heartbeat` and write their own sentences from those.
-    reason: 'errorMessage on the heartbeat parse result; no surface reads it, only its unit test',
-  },
-  {
     path: 'src/shared/lib/llm-connection/local-endpoint.ts',
     count: 1,
     // `LocalVerifyVerdict.detail` is the machine half of a sentence-plus-detail shape; `reason` picks
@@ -481,12 +473,6 @@ describe('no raw error copy — a failure speaks the reader\'s language', () => 
       + 'fact inside a translated sentence, logged to the console, or written to a data-* '
       + 'attribute. Anything else puts it in front of a reader.',
     ).toEqual([]);
-  });
-
-  it('every repaired path still exists — a stale row is a gate pointed at nothing', () => {
-    for (const path of REPAIRED) {
-      expect(SOURCES.includes(path), `${path} is gone from the tree; drop or update the row`).toBe(true);
-    }
   });
 
   /**

@@ -7,7 +7,7 @@ import { Chip } from '@/shared/ui/controls/controls';
 import { useToast } from '@/shared/ui/toast/toast';
 import { cn } from '@/shared/lib/cn';
 import { SettingsGroupHeading } from '../settings-primitives';
-import { auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
+import { auditEndLabel, auditPurposeLabel, auditScopeLabel, formatAuditTime } from './audit-labels';
 import { ROW_CHIP } from './ModelRow';
 
 /** The sent log: its newest requests, the count of all of them, and how many lines are in neither. */
@@ -27,7 +27,7 @@ export function AuditSection({
   const toast = useToast();
   const revealFailure = useRevealFailure();
   const shown = !error && vaultRootPath ? log : null;
-  const hasLog = shown !== null && shown.total + shown.newer + shown.damaged > 0;
+  const hasLog = shown !== null && shown.rows.length + shown.newer + shown.damaged > 0;
   return (
     <section aria-labelledby="ai-audit-title" className="min-w-0" data-testid="ai-audit-tail">
       <SettingsGroupHeading id="ai-audit-title" label={t('auditTitle')} />
@@ -50,7 +50,7 @@ export function AuditSection({
           <p className="text-body text-[color:var(--color-text-tertiary)]" data-testid="ai-audit-count" data-count={0}>
             {t('auditEmpty')}
           </p>
-        ) : log.total > 0 ? (
+        ) : log.rows.length > 0 ? (
           <p className="text-body text-[color:var(--color-text-secondary)]" data-testid="ai-audit-count" data-count={log.total}>
             {t('auditSummary', { count: log.total })}
           </p>
@@ -90,8 +90,8 @@ export function AuditSection({
                   {formatAuditTime(row.sentAt)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-label text-[color:var(--color-text-tertiary)]">
-                  {row.to} · {auditPurposeLabel(row.purpose, t)} ·{' '}
-                  {auditScopeLabel(row.what, t)}
+                  {row.to} · {auditPurposeLabel(row.purpose, t)}
+                  {row.ended === 'not-sent' ? null : ` · ${auditScopeLabel(row.what, t)}`}
                 </span>
                 <span
                   className={cn(
@@ -103,15 +103,7 @@ export function AuditSection({
                         : 'text-[color:var(--color-danger-text)]',
                   )}
                 >
-                  {row.ended === 'ok'
-                    ? t('auditOutcomeOk')
-                    : row.ended === 'denied'
-                      ? t('auditOutcomeDenied')
-                      : row.ended === 'error'
-                        ? t('auditOutcomeError')
-                        : row.ended === 'open'
-                          ? t('auditOutcomeOpen')
-                          : t('auditOutcomeUnknown')}
+                  {auditEndLabel(row.ended, t)}
                 </span>
               </li>
             ))}

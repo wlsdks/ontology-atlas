@@ -1,14 +1,6 @@
 import { useMemo } from "react";
 
-interface AgentHeartbeatStatus {
-  valid?: boolean;
-  stale?: boolean;
-  heartbeat?: {
-    updatedAt: string;
-    agent?: string | null;
-    focus: { ontologySlug: string | null };
-  } | null;
-}
+import type { AgentActivityStatus } from "@/entities/vault-session";
 
 type AgentConnectState =
   | { kind: "connected" }
@@ -16,7 +8,7 @@ type AgentConnectState =
   | { kind: "none" };
 
 export interface UseAgentConnectModelArgs {
-  agentActivityStatus: AgentHeartbeatStatus | null;
+  agentActivityStatus: AgentActivityStatus | null;
 }
 
 export interface AgentConnectModel {
@@ -28,10 +20,8 @@ export function useAgentConnectModel({
 }: UseAgentConnectModelArgs): AgentConnectModel {
 
   const status = useMemo<AgentConnectState>(() => {
-    const hb = agentActivityStatus?.heartbeat ?? null;
-    if (!hb || !agentActivityStatus?.valid) return { kind: "none" };
-    if (agentActivityStatus.stale) return { kind: "stale" };
-    return { kind: "connected" };
+    if (agentActivityStatus?.kind !== "written") return { kind: "none" };
+    return { kind: agentActivityStatus.stale ? "stale" : "connected" };
   }, [agentActivityStatus]);
 
   return { status };

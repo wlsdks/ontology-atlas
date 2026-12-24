@@ -3,7 +3,14 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { FoldersNotForgotten, type LocalVaultActions } from '@/entities/vault-session';
+import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
+import { forgetEveryGrant } from '@/shared/lib/vault-folder/vault-index/tauri-vault-index';
 import { useToast } from '@/shared/ui';
+
+const FORGET_EVERY_SENTENCES: Readonly<Record<string, 'forgetEveryNewer' | 'forgetEveryUndoLeft'>> = {
+  'folder-list-newer': 'forgetEveryNewer',
+  'folder-traces-not-deleted': 'forgetEveryUndoLeft',
+};
 
 type ForgetFolders = (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => Promise<'forgotten' | 'refused'>;
 
@@ -28,5 +35,25 @@ export function useForgetFolders(forgetRecent: LocalVaultActions['forgetRecent']
       }
     },
     [forgetRecent, format, t, toast],
+  );
+}
+
+/** Takes every folder off the list, and then back every permission a record still holds, a row for it or not. */
+export function useForgetEverything(forgetRecent: LocalVaultActions['forgetRecent']): (listed: readonly LocalFsHandleRecord[]) => Promise<'forgotten' | 'refused'> {
+  const t = useTranslations('vaultSwitch');
+  const toast = useToast();
+  const forgetFolders = useForgetFolders(forgetRecent);
+  return useCallback(
+    async (listed) => {
+      if ((await forgetFolders(listed)) === 'refused') return 'refused';
+      try {
+        await forgetEveryGrant();
+        return 'forgotten';
+      } catch (error) {
+        toast.show(t(FORGET_EVERY_SENTENCES[parseNativeError(error).code ?? ''] ?? 'forgetEveryFailed'), 'warning');
+        return 'refused';
+      }
+    },
+    [forgetFolders, t, toast],
   );
 }

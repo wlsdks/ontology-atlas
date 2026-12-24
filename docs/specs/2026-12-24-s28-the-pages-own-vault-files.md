@@ -476,3 +476,38 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
     ship together.
   - One agent turn at a time still sends on a folder (`VaultSend` in `llm/agent_turn/outbound.rs`). The log
     no longer needs that.
+- 2026-12-24: S28f, as built. Where this and the text above differ, this holds.
+  - Three fetches: `vault_rounds_ledger`, `vault_finished_check` and `vault_agent_heartbeat`. The ledger is a
+    log, so its newer and its damaged lines are counted; the other two are one object and answer `absent`,
+    `newer` or `damaged`. A newer file is told as newer past the size this build reads, too. The ledger's
+    answer is the last 500 lines, the most the page keeps; the counts are of the whole file.
+  - The ledger is as lenient as the page was: a word this build does not know costs its own field, and an item
+    its own place in a list. The check result stays strict: anything unexpected makes the whole file damaged.
+  - The guard reads the format of `map-check-result.json` at the rename and at the removal, not when the write
+    begins, so a newer Atlas that writes in between keeps its file too. A blank, cut or damaged file is replaced
+    as before. The heartbeat is scratch, so a newer one is replaced.
+  - A screen says so: the run history how many runs a newer Atlas wrote, To recheck and the check's own run
+    that the result was kept, and the bell that an agent at work may be missing. The check that was refused
+    ends `failedRecord` with the code in `detail`, which an older build shows as any record not saved.
+  - The page still writes the three files, with the same bytes. A line the page adds pushes the oldest out at
+    500, and a newer line can be that one: the page may not parse it, and S19 takes the writing.
+  - The wire holds words in kebab-case and the files hold them in camelCase, so the page has one table for the
+    ends of a check and one for its rules, each `satisfies Record` of the generated type.
+  - `tests/contract/vault-data/page-parses-no-vault-file.contract.test.ts` finds each module that reads a
+    vault file and parses it, or hands it to one that does. Three of them wait for no slice: `analyses/`,
+    `library-collections.json` and `acp-work.jsonl`, which S29 taught to keep a newer file. They are listed
+    apart from the files of S19 and S30, so the plan can give them one.
+  - No second parser is left in the tests either: they ask the `site-data serve` program, which runs the same
+    readers.
+- 2026-12-24: S28f, after its review.
+  - A text the page had cut inside an emoji cost its whole line: the run left the history with its Undo, and a
+    heartbeat cut so hid the agent. Half a pair now reads as U+FFFD, in the crate `whole-characters`, which
+    took the place of the copies in `turn-engine` and `mcp-server`; the MCP server's own read of the heartbeat
+    had the fault too. The page cuts on whole characters through `cutText`. Two readers of files another
+    program writes still lose such a line, each shown by a probe: Claude Code's session records with the steps
+    read on, and Improve's reader of the same files. (Both read through the crate since S33 part 2.)
+  - The history says how many lines a newer Atlas wrote and how many are damaged, lines of the folder and not
+    runs of a schedule. A schedule with no run to show says that one may be missing while either is above none.
+  - A recheck runs on no unread history. It reads once more, and stays due while that fails.
+  - A state of a hidden file goes only forward: a reading that began before the one shown is dropped.
+  - A check's result and its counts tell `isFirst`, which the map check gained on main meanwhile.

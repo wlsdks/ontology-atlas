@@ -391,8 +391,8 @@ into the sources folder** and **Choose files to copy** (the find dialog, filled)
 offered only from the open folder, never a file the ontology knows as a concept (`kind:`),
 never under `sources/`, `wiki/` or `.ontology-atlas/`, and never a repository guide; Rust and
 the renderer apply the same rules (`source-discovery-rules.contract.test.ts`). Files only a
-connected code folder holds, outside its `test` and `tests` folders, stay a quiet suggestion
-below the folder line: up to four sheets,
+connected code folder holds, outside its `test` and `tests` folders and less the plain text, CSV
+and TSV files under any `src` or `scripts` folder, stay a quiet suggestion below the folder line: up to four sheets,
 **Add N**, and **Hide this suggestion**, which the find dialog can undo.
 
 **Drops copy in the background.** A file or folder dropped anywhere on the window while the
@@ -774,11 +774,25 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   without asking, with *Ask me first*, the same setting (2026-12-23); Settings › *When the agent writes a wiki
   page* — "Write at once" / "Ask each time" — brings the card back for every page, a
   setting rather than a door because it governs every Compile, Fix and proposal (owner,
-  2026-09-07: two chips beside the doors read as scattered). A page that does not fit,
-  and for a page under `wiki/` the card shows the verdict first: the page as the write
+  2026-09-07: two chips beside the doors read as scattered). On "Write at once" an edit
+  still asks when the page does not fit, no check came back, the page is a saved answer, or
+  the setting or the open folder changed during the check. A page that fits then goes the way
+  of any other Markdown file in the folder: *Ask before every write*, a path Rust does not
+  place inside it, an instruction file and a turn without a restore point still ask. A turn
+  that only answers a question asks before every file (2026-12-24).
+  For a page under `wiki/` the card shows the verdict first: the page as the write
   would leave it (a whole file, or an edit applied to the page on disk), judged against
   the contract, one quiet line when it fits and the codes with the first message when it
-  does not. Allow and Don't stay where they are; the gate is the person.
+  does not. While that check runs, one line says so and every Allow waits; Deny works at
+  once and keeps the focus. A check that fails, cannot know the text, or is not back within
+  five seconds ends as "The page could not be checked", and Allow turns on (2026-12-24).
+  One rule says which requests write a wiki page, for the card, for "Write at once" and for a
+  scheduled run (`src/views/library/lib/turns/wiki-write.ts`): every file the request names
+  counts, in its path or in its own list, with empty and `.` steps dropped and `.md` in any
+  letter case. A move, an edit of several files, and a path holding `..` or `\` cannot be
+  checked, so the card says so at once. `Wiki/` is the wiki only where the disk opens it as
+  `wiki/`; where nothing can tell, Atlas asks.
+  Allow and Don't stay where they are; the gate is the person.
   The dock opens on this screen, above `AcpDockHeader` a lucide `Library` glyph and the
   destination's name: Compile is a job, not a place, and the job runs beside the shelf it
   is compiling. The brief lists the pages that already exist and asks the

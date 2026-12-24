@@ -1,11 +1,12 @@
 //! What the app asks a model, and what of it leaves the computer. What other modules may ask stands
-//! here, and the compiler refuses them everything below but `commands`, which the structure rules
-//! leave to `lib.rs` (T24).
+//! here and, for search by meaning, in `meaning`. The compiler refuses them everything else below but
+//! `commands`, which the structure rules leave to `lib.rs` (T24).
 //!
 //! A key never crosses to the page and leaves this process only for the host it is for. A body
 //! another module sends goes out only with the line the transfer log already holds for it. Nothing
 //! is asked without a person's press.
 
+mod address;
 mod agent_turn;
 mod chat;
 mod cloud_model;
@@ -16,6 +17,7 @@ mod folder_side;
 mod http;
 mod local_endpoint;
 mod logged;
+pub(crate) mod meaning;
 mod requests;
 mod verify;
 
@@ -45,33 +47,6 @@ pub(crate) use folder_side::{Conversation, ToolCall, WriteToHold};
 /// The questions a turn asks, and the one that is installed.
 pub(crate) use folder_side::{FolderSide, InstalledFolderSide};
 
-// What does a text mean, as numbers? Asked of the built-in model or of a runner on this computer.
-
-/// Why there are no numbers, by the code the page has words for.
-pub(crate) use embed::EmbedError;
-/// A runner on this computer; any other address is refused before anything is asked.
-pub(crate) use embed::LocalRunner;
-/// The longest passage or question a source takes, in characters.
-pub(crate) use embed::MAX_PASSAGE_CHARS;
-/// The model Atlas downloads and runs in a process of its own.
-pub(crate) use embed::builtin::client::BuiltinModel;
-/// The built-in model over a store a measurement prepared.
-#[cfg(test)]
-pub(crate) use embed::builtin::measured::{model_of_measured_store, serve_measured_store};
-/// The built-in model's process: whether this one was started as it, and its whole run.
-pub(crate) use embed::builtin::worker::{is_embed_worker, run_embed_worker};
-/// How far the built-in model's download and conversion are, and where it runs.
-pub(crate) use embed::builtin::{ModelProgress, ModelStage, infer::ModelRuntime};
-/// Refuses what [`LocalRunner`] would, and asks the runner nothing: it may not even run.
-pub(crate) use embed::check_runner_address_and_model;
-/// The embedding models a runner lists.
-pub(crate) use embed::runner_embedding_models;
-/// Ends a build and wakes it if it waits for its turn.
-pub(crate) use embed::turn_wait::stop_embedding;
-/// Any source of vectors, and one build with it. A source writes its own lines, in the folder the
-/// caller names: the caller answers for that folder's grant.
-pub(crate) use embed::{BuildPlan, EmbedSession, Embedder, RunEnd};
-
 // How does another module reach the network? A body goes with its line, and a GET has no body.
 
 /// One GET over https, with no line in the transfer log.
@@ -84,4 +59,4 @@ pub(crate) use http::{Failure, Flow, Receive, Stop};
 #[cfg(test)]
 pub(crate) use logged::answer_with_line;
 /// One request with a body, sent once to the host and with the bytes its line names.
-pub(crate) use logged::{LoggedPost, OutcomeWord, send_with_line};
+pub(crate) use logged::{EndOfAnswer, LoggedPost, send_with_line};

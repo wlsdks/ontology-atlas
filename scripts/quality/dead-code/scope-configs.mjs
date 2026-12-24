@@ -27,7 +27,7 @@ export const SCOPE_CONFIGS = Object.freeze({
   }),
   scripts: Object.freeze({
     cwd: '.',
-    runtime: source(['app/globals.css', 'app/styles/*.css', 'scripts/lib/check-rules/*.mjs', 'scripts/lib/research/guard-tool-call.mjs', 'scripts/web/site/prerender-site.mjs', 'scripts/vite/*.ts'], ['scripts/**/*.mjs', '!scripts/**/*.test.mjs', '!scripts/quality/dead-code/**', 'app/**/*.css'], WITHOUT_MANIFEST),
+    runtime: source(['app/globals.css', 'app/styles/*.css', 'scripts/lib/check-rules/*.mjs', 'scripts/lib/guards/judge-shell-call.mjs', 'scripts/lib/research/guard-tool-call.mjs', 'scripts/web/site/prerender-site.mjs', 'scripts/vite/*.ts'], ['scripts/**/*.mjs', '!scripts/**/*.test.mjs', '!scripts/quality/dead-code/**', 'app/**/*.css'], WITHOUT_MANIFEST),
     verification: source(['scripts/**/*.test.mjs', 'app/globals.css', 'app/styles/*.css'], ['scripts/**/*.test.mjs', 'app/**/*.css'], WITHOUT_MANIFEST),
   }),
   mcp: Object.freeze({

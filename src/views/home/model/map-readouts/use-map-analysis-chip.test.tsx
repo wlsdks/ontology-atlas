@@ -1,4 +1,5 @@
 import { renderHook } from "@testing-library/react";
+import { NO_HEARTBEAT, heartbeatStatus } from "@/tests/helpers/agent-heartbeat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { MapAnalysisRecordState } from "@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record";
@@ -35,8 +36,8 @@ const readAfterLine = (atMs: number, added: number): MapAnalysisRecordState => (
   readAtMs: Date.now(),
 });
 
-const idleAgent = { heartbeat: null, valid: false, stale: false };
-const workingAgent = { heartbeat: { state: "editing" }, valid: true, stale: false };
+const idleAgent = NO_HEARTBEAT;
+const workingAgent = heartbeatStatus();
 
 /** The folder as the vault hook hands it over after a reread. */
 const vaultWith = (mapAnalysisRecord: MapAnalysisRecordState, agentActivityStatus: object = idleAgent) => ({

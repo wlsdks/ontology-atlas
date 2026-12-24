@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,7 @@ const toast = vi.hoisted(() => ({ show: vi.fn() }));
 const vault = vi.hoisted(() => ({
   recentVaults: [] as { id: string; name: string }[],
   forgetRecent: vi.fn(async () => {}),
+  tellRemovals: vi.fn(async (): Promise<unknown> => ({ removals: [], unlisted: 0, undoLeft: false })),
 }));
 
 vi.mock('@/entities/vault-session', async () => ({
@@ -22,6 +23,11 @@ vi.mock('@/entities/vault-session', async () => ({
   useLocalVault: () => vault,
   useLocalVaultState: () => vault,
   useLocalVaultActions: () => vault,
+}));
+const forgetEveryGrant = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/shared/lib/vault-folder/vault-index/tauri-vault-index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/vault-index/tauri-vault-index')>()),
+  forgetEveryGrant,
 }));
 vi.mock('@/shared/ui/toast/toast', () => ({ useToast: () => toast }));
 
@@ -49,6 +55,8 @@ beforeEach(() => {
   window.localStorage.clear();
   vault.recentVaults = [];
   vault.forgetRecent.mockReset();
+  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [], unlisted: 0, undoLeft: false });
+  forgetEveryGrant.mockReset().mockResolvedValue(undefined);
 });
 
 describe('Privacy · data says what can leave and what this computer remembers', () => {
@@ -142,15 +150,78 @@ describe('Privacy · data says what can leave and what this computer remembers',
     });
     expect(vault.forgetRecent).toHaveBeenCalledWith(vault.recentVaults);
     expect(toast.show).toHaveBeenCalledWith('Could not remove alpha and beta from the list. Try again.', 'warning');
+    expect(forgetEveryGrant).not.toHaveBeenCalled();
   });
 
-  it('says that clearing the recent list deletes the undo history too, before the press that does it', () => {
+  it('says that clearing the recent list takes back every permission and deletes the undo history, before the press that does it', () => {
     vault.recentVaults = [{ id: '1', name: 'alpha' }];
     mount();
     const row = screen.getByTestId('app-settings-recent-folders');
-    expect(row).toHaveTextContent("the agent's undo history for them is deleted too");
+    expect(row).toHaveTextContent("after a restart Atlas cannot read them until you choose them again, except those in ~/Ontology Atlas. The agent's undo history goes too, also for folders no longer listed.");
     fireEvent.click(screen.getByTestId('app-settings-recent-forget-all'));
-    expect(row).toHaveTextContent("Press again to clear all, with the agent's undo history");
+    expect(row).toHaveTextContent("Press again to clear the list, permissions and undo history");
+  });
+
+  const clearAll = async () => {
+    const all = screen.getByTestId('app-settings-recent-forget-all');
+    fireEvent.click(all);
+    await act(async () => {
+      fireEvent.click(all);
+    });
+  };
+
+  it('counts the folders no list shows, and Clear all takes their permissions back with no row left', async () => {
+    vault.tellRemovals.mockResolvedValueOnce({ removals: [], unlisted: 2, undoLeft: false });
+    mount();
+    const row = screen.getByTestId('app-settings-recent-folders');
+    await waitFor(() => expect(row).toHaveTextContent('None saved · 2 more folders Atlas may read that no list shows'));
+    await clearAll();
+    expect(forgetEveryGrant).toHaveBeenCalledOnce();
+    await waitFor(() => expect(row).not.toHaveTextContent('no list shows'));
+    expect(screen.queryByTestId('app-settings-recent-forget-all')).toBeNull();
+  });
+
+  it.each([
+    ['folder-list-newer: a newer Atlas wrote it', 'A newer Atlas saved the permissions, so this Atlas cannot take them back. Clear the list in that Atlas.'],
+    ['folder-traces-not-deleted: busy', "Atlas could not delete all of the agent's undo history. Clear the list again to retry."],
+    ['folder-list-not-saved: the disk is full', 'The list is clear, but Atlas could not take back every permission. Try again.'],
+  ])('says so when the permissions stay: %s', async (refusal, sentence) => {
+    vault.recentVaults = [{ id: '1', name: 'alpha' }];
+    forgetEveryGrant.mockRejectedValueOnce(refusal);
+    mount();
+    await clearAll();
+    expect(toast.show).toHaveBeenCalledWith(sentence, 'warning');
+  });
+
+  it.each([
+    ['the app gave no answer', 'untold'],
+    ['a newer Atlas wrote the list', { removals: [], unlisted: null, undoLeft: false }],
+  ])('keeps Clear all and says it cannot tell what no list shows: %s', async (_, told) => {
+    vault.tellRemovals.mockResolvedValue(told);
+    mount();
+    const row = screen.getByTestId('app-settings-recent-folders');
+    await waitFor(() => expect(row).toHaveTextContent('None saved · Atlas cannot tell whether it may read folders no list shows'));
+    expect(screen.getByTestId('app-settings-recent-forget-all')).toBeTruthy();
+  });
+
+  it('keeps Clear all while undo history waits to be deleted', async () => {
+    vault.tellRemovals.mockResolvedValue({ removals: [], unlisted: 0, undoLeft: true });
+    mount();
+    const row = screen.getByTestId('app-settings-recent-folders');
+    await waitFor(() => expect(row).toHaveTextContent("some of the agent's undo history is not deleted yet"));
+    expect(screen.getByTestId('app-settings-recent-forget-all')).toBeTruthy();
+  });
+
+  it('keeps Clear all after one that could not delete everything, though the list is empty', async () => {
+    vault.tellRemovals.mockResolvedValueOnce({ removals: [], unlisted: 1, undoLeft: false });
+    forgetEveryGrant.mockRejectedValueOnce('folder-traces-not-deleted: read-only');
+    mount();
+    await screen.findByTestId('app-settings-recent-forget-all');
+    await clearAll();
+    await waitFor(() => expect(screen.getByTestId('app-settings-recent-folders')).not.toHaveTextContent('no list shows'));
+    await clearAll();
+    expect(forgetEveryGrant).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('app-settings-recent-forget-all')).toBeNull();
   });
 
   it('draws in Korean', () => {

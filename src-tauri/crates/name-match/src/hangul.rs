@@ -266,6 +266,95 @@ pub(crate) fn find_typed_syllables(text: &[u16], needle: &[u16]) -> Option<Hangu
     None
 }
 
+/// What a word must say to count beside a space: two letters, or one character of a script that
+/// writes a syllable or a word in it.
+const WORD_WEIGHT: usize = 2;
+
+fn weight_of(character: char) -> usize {
+    let is_letter_of_a_word = character.is_ascii() || character.is_lowercase();
+    if is_letter_of_a_word { 1 } else { WORD_WEIGHT }
+}
+
+/// Where `name` says `query` with the spaces elsewhere; the last syllable may be in progress. The
+/// words a space parts on either side must say something of their own, so `to` is not found in
+/// `project overview`, nor `projects` in `project source`. Both are normalised for matching. The
+/// WebView marks the same stretch (`findAcrossSpaces`, held to it by
+/// `tests/fixtures/spacing-cases.json`). O(|name| * |query|).
+pub(crate) fn find_across_spaces(name: &str, query: &str) -> Option<usize> {
+    let first = query.chars().next()?;
+    // A lone character may be a syllable in progress, which its name does not start with.
+    let is_lone = query.len() == first.len_utf8();
+    let mut word_starts = std::iter::once(0)
+        .chain(name.match_indices(' ').map(|(space, _)| space + 1))
+        .filter(|&start| {
+            is_lone
+                || name
+                    .get(start..)
+                    .is_some_and(|rest| rest.starts_with(first))
+        });
+    let Some((first_word, _)) = query.split_once(' ') else {
+        return word_starts
+            .find(|&start| crossed_from(name, start, query).is_some_and(|spaces| spaces > 0));
+    };
+    let weight: usize = first_word.chars().map(weight_of).sum();
+    if weight < WORD_WEIGHT {
+        return None;
+    }
+    let found = word_starts.find(|&start| crossed_from(name, start, query).is_some());
+    if found.is_some() || weight == WORD_WEIGHT {
+        return found;
+    }
+    name.match_indices(first)
+        .map(|(start, _)| start)
+        .find(|&start| crossed_from(name, start, query) == Some(0))
+}
+
+/// How many spaces lie inside the stretch of `name` that says `query` from `start` on; `None`
+/// when it does not, or when what follows the last space of either side is less than a word's
+/// weight and not a whole word of `name`.
+fn crossed_from(name: &str, start: usize, query: &str) -> Option<usize> {
+    let mut rest = name.get(start..)?.chars().peekable();
+    let mut wanted = query.chars().peekable();
+    let mut spaces = 0;
+    let mut weight = 0;
+    while let Some(next_wanted) = wanted.next() {
+        if next_wanted == ' ' {
+            weight = 0;
+            continue;
+        }
+        while rest.next_if_eq(&' ').is_some() {
+            spaces += 1;
+            weight = 0;
+        }
+        let target = rest.next()?;
+        weight += weight_of(next_wanted);
+        if target == next_wanted {
+            continue;
+        }
+        if wanted.peek().is_some() {
+            return None;
+        }
+        let ahead = rest.clone().take_while(|&next| next == ' ').count();
+        let next = rest.clone().nth(ahead);
+        match typed_reach(target, next, next_wanted) {
+            0 => return None,
+            1 => {}
+            _ => spaces += ahead,
+        }
+    }
+    let ends_word = rest.peek().is_none_or(|&next| next == ' ');
+    (weight >= WORD_WEIGHT || ends_word).then_some(spaces)
+}
+
+/// [`prefix_reach`] over characters, 0 for one outside the basic plane.
+fn typed_reach(target: char, next: Option<char>, wanted: char) -> usize {
+    let unit = |character: char| u16::try_from(u32::from(character)).ok();
+    match (unit(target), unit(wanted)) {
+        (Some(target), Some(wanted)) => prefix_reach(target, next.and_then(unit), wanted),
+        _ => 0,
+    }
+}
+
 /// Initial consonants against the text's initials, spaces dropped from both sides and mapped back,
 /// so the highlight spans the space again.
 fn find_initials(text: &[u16], needle: &[u16]) -> Option<HangulMatchRange> {
@@ -344,6 +433,32 @@ mod tests {
             find_hangul_match("\u{d558}\u{b098}", HAN),
             Some(HangulMatchRange { start: 0, end: 2 })
         );
+    }
+
+    #[test]
+    fn a_name_is_found_whichever_side_leaves_a_space_out() {
+        #[derive(serde::Deserialize)]
+        struct SpacingCase {
+            name: String,
+            query: String,
+            /// `[start, end)` in UTF-16 code units; the names hold none of two units before it.
+            found: Option<(usize, usize)>,
+        }
+        let cases: Vec<SpacingCase> =
+            serde_json::from_str(include_str!("../tests/fixtures/spacing-cases.json"))
+                .expect("the spacing cases parse");
+        assert!(cases.len() > 20);
+        for case in cases {
+            let name = crate::text::normalize_for_match(&case.name);
+            let query = crate::text::normalize_for_match(&case.query);
+            let start = find_across_spaces(&name, &query)
+                .map(|start| name.get(..start).unwrap_or("").chars().count());
+            assert_eq!(
+                start,
+                case.found.map(|(start, _)| start),
+                "{query} in {name}"
+            );
+        }
     }
 
     #[test]

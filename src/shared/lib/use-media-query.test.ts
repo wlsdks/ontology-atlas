@@ -37,8 +37,14 @@ describe("useMediaQuery", () => {
 
   it("answers the current match from the first render and follows a change", () => {
     const media = installMatchMedia(true);
-    const { result } = renderHook(() => useMediaQuery("(pointer: coarse)"));
-    expect(result.current).toBe(true);
+    // `renderHook` runs effects before it returns, so only a list of every render shows a wrong first one.
+    const rendered: boolean[] = [];
+    const { result } = renderHook(() => {
+      const matches = useMediaQuery("(pointer: coarse)");
+      rendered.push(matches);
+      return matches;
+    });
+    expect(new Set(rendered)).toEqual(new Set([true]));
     act(() => media.emit(false));
     expect(result.current).toBe(false);
   });

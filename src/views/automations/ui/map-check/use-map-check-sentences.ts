@@ -17,7 +17,7 @@ export interface MapCheckSentences {
   raw?: string;
 }
 
-type CountedFacts = { kind: 'somethingNew' | 'nothingNew' | 'nothingFound'; notes: MapCheckNotes } & MapCheckFigures;
+type CountedFacts = { kind: 'firstFound' | 'somethingNew' | 'nothingNew' | 'nothingFound'; notes: MapCheckNotes } & MapCheckFigures;
 
 /** What one map check says of itself, in words that claim only what it compared. */
 export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapCheckSentences {
@@ -29,6 +29,7 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
     const { compared: checked, newConcepts: fresh, foundConcepts } = facts;
     if (facts.kind === 'nothingFound') return t('nothingFound', { checked });
     if (foundConcepts === null) return t('manyFound', { checked, listed: facts.totalFindings });
+    if (facts.kind === 'firstFound') return t('firstFound', { checked, listed: foundConcepts });
     if (!facts.newKnown) return t('newUnknown', { checked, listed: foundConcepts });
     return facts.kind === 'somethingNew' ? t('summary', { checked, fresh, listed: foundConcepts }) : t('nothingNew', { checked, listed: foundConcepts });
   };
@@ -44,6 +45,7 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
 
   return (facts) => {
     switch (facts.kind) {
+      case 'firstFound':
       case 'somethingNew':
       case 'nothingNew':
       case 'nothingFound':
@@ -62,6 +64,8 @@ export function useMapCheckSentences(): (facts: MapCheckOutcomeFacts) => MapChec
         return { outcome: tOutcome('failed'), result: failureSentence(facts.detail, t('failed.git'), 'other-program').sentence, notes: [], raw: facts.detail };
       case 'failedRecord':
         return { outcome: tOutcome('failed'), result: t('failed.record', { file: facts.file }), notes: [] };
+      case 'failedRecordNewer':
+        return { outcome: tOutcome('failed'), result: t('failed.recordNewer', { file: facts.file }), notes: [] };
     }
   };
 }

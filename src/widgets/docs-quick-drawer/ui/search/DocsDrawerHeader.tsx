@@ -3,7 +3,7 @@ import { BookOpen, Hash, Search, X } from "lucide-react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { useLatinEyebrow } from "@/shared/lib/locale-text/latin-eyebrow";
-import { IconButton, controlClass } from "@/shared/ui";
+import { CloseButton, IconButton, controlClass } from "@/shared/ui";
 import { fieldClass } from "@/shared/ui/control-class";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cycleSlug } from "../../lib/doc-catalog";
@@ -59,14 +59,7 @@ export function DocsDrawerHeader({
             <BookOpen size={ICON_SIZE.sm} />
             {t("openAllLabel")}
           </Link>
-          <IconButton
-            label={t("closeAriaLabel")}
-            size="lg"
-            onClick={onClose}
-            className="hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-border-strong)]"
-          >
-            <X size={ICON_SIZE.md} />
-          </IconButton>
+          <CloseButton label={t("closeAriaLabel")} onClick={onClose} />
         </div>
       </div>
 

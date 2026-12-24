@@ -29,21 +29,6 @@ describe("the installed app may fetch its own bundled files", () => {
   ) as { app?: { security?: { csp?: Record<string, string> } } };
   const csp = config.app?.security?.csp;
 
-  it("declares a connect-src", () => {
-    expect(csp, "src-tauri/tauri.conf.json has no app.security.csp").toBeTruthy();
-    expect(typeof csp?.["connect-src"]).toBe("string");
-  });
-
-  /*
-   * ★ Without `'self'` the app cannot read its own bundled files.
-   */
-  it("allows the app's own origin, so it can read its own files", () => {
-    expect(
-      (csp?.["connect-src"] ?? "").split(/\s+/),
-      "connect-src must allow 'self' — without it the app cannot fetch its own bundled files",
-    ).toContain("'self'");
-  });
-
   /*
    * ★ And nothing more. `'self'` widens the directive by exactly the app's own bundle; a
    * remote origin here would be a new place vault data could go

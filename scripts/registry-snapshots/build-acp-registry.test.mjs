@@ -9,7 +9,6 @@ import {
   isolatedRuntimeIds,
   launchLabel,
   npmPackageSpec,
-  runtimeLaunchPinIds,
   runtimeLaunchPinIssues,
   withDependencyCutoff,
   withLaunchedVersions,
@@ -123,23 +122,14 @@ test("a launch without a package still gets a label instead of undefined", () =>
   assert.equal(launchLabel({}), "(none)");
 });
 
-test("no launch pin stands today, and the mechanism reports nothing", () => {
-  /*
-   * The Codex pin table is empty but kept so a measured boundary failure can pin again with a named
-   * upstream subject. An empty table must scan to nothing, not an error.
-   */
-  assert.deepEqual(runtimeLaunchPinIds(), []);
-  assert.deepEqual(
-    runtimeLaunchPinIssues([
-      {
-        id: "codex-acp",
-        distribution: {
-          npx: { package: "@agentclientprotocol/codex-acp@2.0.0", args: [] },
-        },
-      },
-    ]),
-    [],
-  );
+test("a pinned launch is reported once upstream moves from the version that was reviewed", () => {
+  // No pin stands today, so the table is given here; the release stops on what this returns.
+  const pins = { "codex-acp": { package: "codex-acp@1.9.0", reviewedUpstreamPackage: "codex-acp@2.0.0" } };
+  const upstream = (version) => [{ id: "codex-acp", distribution: { npx: { package: `codex-acp@${version}`, args: [] } } }];
+  const moved = (actualUpstream) => [{ id: "codex-acp", pinned: "codex-acp@1.9.0", reviewedUpstream: "codex-acp@2.0.0", actualUpstream }];
+  assert.deepEqual(runtimeLaunchPinIssues(upstream("2.0.0"), pins), []);
+  assert.deepEqual(runtimeLaunchPinIssues(upstream("2.1.0"), pins), moved("codex-acp@2.1.0"));
+  assert.deepEqual(runtimeLaunchPinIssues([], pins), moved("(missing-or-not-npx)"));
 });
 
 test("an installed agent follows the version the registry launches, and an adapter's own CLI stays", () => {

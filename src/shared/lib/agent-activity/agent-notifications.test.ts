@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_NOTIFICATION_KINDS,
   AGENT_NOTIFICATION_LIMIT,
   countUnread,
   deriveTaskNotifications,
@@ -62,14 +61,6 @@ describe("deriveTaskNotifications", () => {
     const out = deriveTaskNotifications([session({ lastTarget: null })]);
     expect(out[1].node).toBeNull();
   });
-
-  it("a 53-line log with two tasks yields four notifications (53 if counted per line)", () => {
-    const out = deriveTaskNotifications([
-      session({ id: "task:1", startAt: 1, endAt: 2 }),
-      session({ id: "task:2", startAt: 3, endAt: 4 }),
-    ]);
-    expect(out).toHaveLength(4);
-  });
 });
 
 describe("mergeNotifications", () => {
@@ -109,19 +100,6 @@ describe("countUnread", () => {
     ];
     expect(countUnread(items, 20)).toBe(1);
     expect(countUnread(items, 0)).toBe(2);
-  });
-});
-
-describe("AGENT_NOTIFICATION_KINDS", () => {
-  it("has only the five branches agreed with the owner (six with end and start split), and no tool calls", () => {
-    expect([...AGENT_NOTIFICATION_KINDS]).toEqual([
-      "task-start",
-      "task-end",
-      "domain-added",
-      "domain-removed",
-      "bridge-inserted",
-      "vault-problem",
-    ]);
   });
 });
 

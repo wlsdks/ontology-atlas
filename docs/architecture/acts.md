@@ -451,7 +451,7 @@ each new caller would need its own copy.
 
 **Evidence.** Section 1, each VERIFIED. Record `4ad7e639`'s own falsifier. The three costs of 5.11,
 answered in section 2. The repository already refuses a function by lint outside its one allowed
-place (`src-tauri/clippy.toml:9-16`, `:26-33` keep every network send inside `send_logged`) and
+place (`src-tauri/clippy.toml` refuses each network send outside the calls that say why they may) and
 already proves with a planted bypass that a write cannot skip its check
 (`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change

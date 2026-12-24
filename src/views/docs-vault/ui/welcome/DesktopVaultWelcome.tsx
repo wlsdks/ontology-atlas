@@ -2,6 +2,7 @@ import { Bot, Check, Clipboard, FilePlus, FolderOpen, HardDrive, Network, Termin
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
+import type { LocalVaultActions } from "@/entities/vault-session";
 import { useCopyFeedback } from "@/shared/lib/clipboard/use-copy-feedback";
 import { Chip, StaggeredFadeIn } from "@/shared/ui";
 import { RecentVaultList } from "@/features/vault-switch";
@@ -21,6 +22,7 @@ export function DesktopVaultWelcome({
   onOpenDogfoodPath,
   onOpenRecent,
   onForgetRecent,
+  tellRemovals,
   currentVaultKey,
   choosing = false,
   showDogfoodHint,
@@ -32,6 +34,7 @@ export function DesktopVaultWelcome({
   onOpenDogfoodPath?: () => void;
   onOpenRecent: (record: LocalFsHandleRecord) => void;
   onForgetRecent?: (record: LocalFsHandleRecord) => void;
+  tellRemovals: LocalVaultActions['tellRemovals'];
   currentVaultKey?: string | null;
   /**
    * The launch chooser, not a first run: the app knows two or more folders and stopped rather
@@ -105,6 +108,7 @@ export function DesktopVaultWelcome({
           emphasis={choosing}
           onOpen={onOpenRecent}
           onForget={onForgetRecent ?? (() => {})}
+          tellRemovals={tellRemovals}
           onLocate={onOpen}
           footnote={choosing ? (
             <p className="text-caption leading-body text-[color:var(--color-text-quaternary)]">

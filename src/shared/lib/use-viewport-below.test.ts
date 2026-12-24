@@ -51,8 +51,10 @@ describe("useViewportBelow", () => {
 
   it("answers the real width from the first render, without catching up after a wrong frame", () => {
     installMatchMedia(true);
-    const { result } = renderHook(() => useViewportBelow(LG_BREAKPOINT_PX));
-    expect(result.current).toBe(true);
+    // `renderHook` runs effects before it returns, so only a list of every render shows a wrong first one.
+    const rendered: boolean[] = [];
+    renderHook(() => rendered.push(useViewportBelow(LG_BREAKPOINT_PX)));
+    expect(new Set(rendered)).toEqual(new Set([true]));
   });
 
   it("the boundary matches CSS: true only below min-width", () => {

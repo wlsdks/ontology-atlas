@@ -14,20 +14,29 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
-import type { ActivityLog, SentLog } from "../../src/shared/contract/vault";
+import type { ActivityLog, HeartbeatRead, FinishedCheckRead, RoundsLedger, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
-import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { RECORD_FILES, serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
 import { serveFakeSynthFolder, type FakeSynthFolderWindow } from "./fake-synth-folder";
 import { serveFakeOpenFolder, type FakeFolderFile, type FakeOpenFolderWindow } from "./fake-open-folder";
 import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-protocol";
+
+const recordedByRust = (command: string) =>
+  JSON.parse(readFileSync(path.join(process.cwd(), "tests/fixtures/git-screen", `${command}.json`), "utf8"));
+
+/** Git's answers as Rust recorded them (`src-tauri/src/git/tests/`). */
+const GIT_RECORDED = {
+  incoming: recordedByRust("git_incoming")[0].answer as Record<string, unknown>,
+  repositoryChanges: recordedByRust("git_repository_changes") as { state: string; answer: { total: number } | null }[],
+};
 
 /**
  * The faked app runtime: the installed app's native bridge (`window.__TAURI_INTERNALS__`) answered
@@ -89,7 +98,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * analysis record (`read_map_analysis_record`) and the files of `RECORD_FILES` are read by
  * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
@@ -222,6 +231,10 @@ export interface StubPathChange {
 }
 
 export interface DesktopRuntimeOptions {
+  /** What taking each folder, by its path, off the list takes with it; a folder left out takes nothing more. */
+  removalTakes?: Record<string, { maps?: string[]; codeFolders?: string[] }>;
+  /** Folders the app may read that no row shows, or `null` when it cannot tell; default 0. */
+  unlistedGrants?: number | null;
   /**
    * Milliseconds each native answer waits, 0 by default. `NATIVE_LATENCY_MS` for a spec whose
    * verdict depends on the frames between an ask and its answer; see its comment.
@@ -375,6 +388,7 @@ export async function installDesktopRailRuntime(
   await page.addInitScript(
     (input: {
       root: string;
+      recordFiles: typeof RECORD_FILES;
       latency: number;
       files: Record<string, string>;
       commits: unknown[];
@@ -383,6 +397,7 @@ export async function installDesktopRailRuntime(
       documentDiffs?: Record<string, string>;
       scopeHistoryByPath?: boolean;
       gitStatus?: Record<string, unknown>;
+      gitRecorded: typeof GIT_RECORDED;
       gitDiffSummary: { summary: string; counts: Record<string, number> };
       runtimeResponses?: { fast: unknown[]; probed: unknown[] };
       gitPathChanges?: Record<string, { exists: boolean; isDir: boolean; lastChangedAt: string | null }>;
@@ -395,6 +410,8 @@ export async function installDesktopRailRuntime(
       writable?: boolean;
       folders?: Record<string, Record<string, string>>;
       ungrantedFolders?: string[];
+      removalTakes?: DesktopRuntimeOptions['removalTakes'];
+      unlistedGrants?: number | null;
       vaultPick: string | null;
       externalFiles?: Record<string, string | { bytes: number[] }>;
       binaryFiles?: Record<string, number[]>;
@@ -931,6 +948,12 @@ export async function installDesktopRailRuntime(
         stagedOutsideVault: [],
         ...(input.gitStatus ?? {}),
       };
+      /** The recorded list of changed files whose repository stands as this `git_status` says. */
+      const recordedChanges = () => {
+        const { operation, detached } = status as { operation?: string | null; detached?: boolean };
+        const state = operation ?? (detached ? "no branch" : status.changedCount > 0 ? "every kind" : "nothing changed");
+        return input.gitRecorded.repositoryChanges.find((recorded) => recorded.state === state)!.answer!;
+      };
 
       /**
        * The editor's saves, made by the app's own Rust (`site-data serve`, `serve/vault_edit.rs`):
@@ -1018,8 +1041,22 @@ export async function installDesktopRailRuntime(
         const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
         return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
       };
+      const readRecord = <Read>(command: keyof typeof RECORD_FILES, vaultPath: string) =>
+        readLog<Read | { kind: "absent" }>(command, vaultPath, input.recordFiles[command], { kind: "absent" });
       const operations: OperationFakes = {
-        vault_activity_log: ({ vaultPath }) => readLog<ActivityLog>("vault_activity_log", vaultPath, ".ontology-atlas/activity.jsonl", { kind: "absent" }),
+        vault_activity_log: ({ vaultPath }) => readRecord<ActivityLog>("vault_activity_log", vaultPath),
+        vault_agent_heartbeat: ({ vaultPath }) => readRecord<HeartbeatRead>("vault_agent_heartbeat", vaultPath),
+        vault_finished_check: ({ vaultPath }) => readRecord<FinishedCheckRead>("vault_finished_check", vaultPath),
+        vault_rounds_ledger: ({ vaultPath }) => readRecord<RoundsLedger>("vault_rounds_ledger", vaultPath),
+        vault_removals_told: ({ removals }) => {
+          const takes = input.removalTakes ?? {};
+          const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
+          return {
+            removals: removals.map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
+            unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
+            undoLeft: false,
+          };
+        },
         vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
       };
 
@@ -1076,6 +1113,19 @@ export async function installDesktopRailRuntime(
             return slow({ installed: true, version: "git version 2.49.0", path: "/usr/bin/git" });
           case "git_status":
             return slow(status);
+          case "git_incoming":
+            return slow({
+              ...input.gitRecorded.incoming,
+              ...(status.behind ? {} : { commits: [], shared: [] }),
+              upstream: status.upstream,
+              lastCheck: status.upstream ? Date.now() - 12 * 60_000 : null,
+              total: status.behind,
+              inFolder: status.behind,
+            });
+          case "git_changed_file_count":
+            return slow(recordedChanges().total);
+          case "git_repository_changes":
+            return slow(recordedChanges());
           case "git_history": {
             const path = typeof args.path === "string" ? args.path : null;
             if (!path || !input.scopeHistoryByPath) return slow(commits);
@@ -1483,6 +1533,10 @@ export async function installDesktopRailRuntime(
             }
             return slow(null);
           }
+          // No Claude Code session is seen: Git's bar then says nothing about an agent.
+          case "git_agents_here":
+          case "work_status_set_agent_sessions_read":
+            return slow(null);
           case "quit_words_held":
           case "quit_question_answered":
             quitMessages.push(args.held ?? args.answer);
@@ -1535,6 +1589,7 @@ export async function installDesktopRailRuntime(
     },
     {
       root: DESKTOP_VAULT_ROOT,
+      recordFiles: RECORD_FILES,
       latency: options.latency ?? 0,
       files: served,
       commits: [...(options.commits ?? COMMITS)],
@@ -1543,12 +1598,15 @@ export async function installDesktopRailRuntime(
       documentDiffs: options.documentDiffs,
       scopeHistoryByPath: options.scopeHistoryByPath,
       gitStatus: options.gitStatus,
+      gitRecorded: GIT_RECORDED,
       gitDiffSummary: options.gitDiffSummary ?? PENDING_SUMMARY,
       runtimeResponses,
       gitPathChanges: options.gitPathChanges,
       models: options.models,
       writable: options.writable,
       folders: options.folders,
+      removalTakes: options.removalTakes,
+      unlistedGrants: options.unlistedGrants,
       ungrantedFolders: options.ungrantedFolders ? [...options.ungrantedFolders] : undefined,
       vaultPick: options.vaultPick === undefined ? DESKTOP_VAULT_ROOT : options.vaultPick,
       externalFiles,

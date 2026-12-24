@@ -5,6 +5,7 @@
 mod request;
 pub(crate) mod source;
 
+use super::address::{Address, host_of};
 use super::agent_turn::protocol::ProviderName;
 use super::cloud_model::{
     CLOUD_MODEL_REFUSED, Shown, has_remote_marker, ollama_api_url, refuse_cloud_name,
@@ -15,11 +16,13 @@ use super::http::{self, Call, Stop, send_text};
 use super::local_endpoint::{
     LOCAL_PROVIDER, is_loopback_authority, is_loopback_url, normalize_base_url,
 };
-use super::logged::{AUDIT_BLOCKED_PREFIX, host_of};
+use super::logged::AUDIT_BLOCKED_PREFIX;
 use super::requests::Request;
 use super::verify::{AUTH_DENIED_STATUSES, Target};
 use crate::coded_error::coded;
-use crate::llm_audit::{self, AuditDraft, AuditOutcome, AuditScope, AuditToolRef};
+use crate::llm_audit::{
+    self, AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditScope, AuditToolRef,
+};
 pub(in crate::llm) use request::RequestRefusal;
 use request::{ChatRequest, chat_request, model_placement, validate_model_id};
 use serde::Serialize;
@@ -79,12 +82,13 @@ fn send_chat(
     cancellation: &mut tokio::sync::oneshot::Receiver<()>,
 ) -> Result<ChatEcho, String> {
     construction_request_policy(request)?;
-    let call = Call::post(&request.url, request.body.as_bytes())
+    let address = Address::read(&request.url)?;
+    let call = Call::post(&address, request.body.as_bytes())
         .headers(&request.headers)
         .total(timeout);
     #[expect(
         clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
+        reason = "a send inside `llm`, whose caller answers for the line"
     )]
     let answer =
         http::send(&call, Stop::Signal(cancellation), None).map_err(|failure| failure.coded())?;
@@ -140,9 +144,9 @@ pub(in crate::llm) fn verify_draft(url: &str, body: &str) -> AuditDraft {
         v: 1,
         at: llm_audit::now_iso(),
         provider: LOCAL_PROVIDER.into(),
-        host: host_of(url).into(),
+        host: host_of(url),
         model: None,
-        purpose: "verify".into(),
+        purpose: AuditPurpose::Verify,
         question: None,
         scope: AuditScope {
             nodes: vec![],
@@ -164,7 +168,11 @@ pub(in crate::llm) fn verify_outcome(
     duration_ms: u64,
 ) -> AuditOutcome {
     AuditOutcome {
-        outcome: if status == Some(200) { "ok" } else { "error" }.into(),
+        outcome: if status == Some(200) {
+            AuditEnd::Ok
+        } else {
+            AuditEnd::Error
+        },
         http_status: status,
         response_chars,
         duration_ms,
@@ -198,7 +206,7 @@ pub(in crate::llm) fn agent_route(
         return Err(RequestRefusal::CloudModel);
     }
     Ok(AgentRoute {
-        host: host_of(&url).to_string(),
+        host: host_of(&url),
         model: validate_model_id(model, model_placement(provider))?.to_string(),
         url,
         headers,
@@ -221,7 +229,7 @@ pub(in crate::llm) fn agent_draft(
         provider: provider.word().to_string(),
         host: route.host.clone(),
         model: Some(route.model.clone()),
-        purpose: "agent".into(),
+        purpose: AuditPurpose::Agent,
         question: question.map(str::to_string),
         scope: AuditScope {
             nodes: scope.nodes,
@@ -246,12 +254,12 @@ pub(in crate::llm) fn agent_outcome(
     duration_ms: u64,
 ) -> AuditOutcome {
     let label = match status {
-        Some(status) if (200..300).contains(&status) => "ok",
-        Some(status) if AUTH_DENIED_STATUSES.contains(&status) => "denied",
-        _ => "error",
+        Some(status) if (200..300).contains(&status) => AuditEnd::Ok,
+        Some(status) if AUTH_DENIED_STATUSES.contains(&status) => AuditEnd::Denied,
+        _ => AuditEnd::Error,
     };
     AuditOutcome {
-        outcome: label.to_string(),
+        outcome: label,
         http_status: status,
         response_chars,
         duration_ms,

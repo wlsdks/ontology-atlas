@@ -270,10 +270,12 @@ export function matchesShelfQuery(runtime: Pick<AcpRuntimeStatus, 'id' | 'label'
 }
 
 /**
- * The code project a map sits inside, whose agents start there and never read a config file in the
- * map's own folder; null for any other folder. The command that connects them is written for a POSIX
- * shell, so a Windows path keeps the files.
+ * Whether the map lies as Atlas places one, `<project>/atlas`: its agents start in the project and
+ * never read a config file in the map's own folder, so a command connects them. Judged by the
+ * folder's name, which is enough to offer the command and never to name a project in it: for a map
+ * at `~/atlas` that would be the home folder (`openedProjectOf` is the app's answer). The command is
+ * written for a POSIX shell, so a Windows path keeps the files.
  */
-export function projectConnectedByCommand(vaultPath: string | null | undefined): string | null {
-  return vaultPath?.startsWith('/') ? projectRootForVault(vaultPath) : null;
+export function isConnectedByCommand(vaultPath: string | null | undefined): boolean {
+  return !!vaultPath?.startsWith('/') && projectRootForVault(vaultPath) !== null;
 }

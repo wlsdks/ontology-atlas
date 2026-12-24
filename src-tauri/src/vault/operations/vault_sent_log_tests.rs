@@ -6,7 +6,7 @@ use serde_json::json;
 use super::super::asked_page_tests::{Page, with_record};
 use super::*;
 use crate::llm_audit::{
-    AuditDraft, AuditOutcome, AuditReservation, AuditScope, START_WAIT, audit_log_path, record_end,
+    AuditDraft, AuditEnd, AuditOutcome, AuditPurpose, AuditReservation, AuditScope, START_WAIT, audit_log_path, record_end,
     reserve,
 };
 use crate::test_folder::TestFolder;
@@ -88,7 +88,7 @@ fn question() -> AuditDraft {
         provider: "local".into(),
         host: "127.0.0.1:11434".into(),
         model: None,
-        purpose: "agent".into(),
+        purpose: AuditPurpose::Agent,
         question: None,
         scope: AuditScope {
             nodes: Vec::new(),
@@ -105,7 +105,7 @@ fn question() -> AuditDraft {
 
 fn answered() -> AuditOutcome {
     AuditOutcome {
-        outcome: "ok".into(),
+        outcome: AuditEnd::Ok,
         http_status: Some(200),
         response_chars: 1,
         duration_ms: 1,

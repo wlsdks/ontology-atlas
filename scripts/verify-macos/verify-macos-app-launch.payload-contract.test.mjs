@@ -29,6 +29,17 @@ import {
  * does not exist were green only because nobody ran them.
  */
 
+const MESSAGES_DIR = new URL("../../messages/", import.meta.url);
+const CATALOGUE_LOCALES = readdirSync(MESSAGES_DIR, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+const message = (locale, namespace, keyPath) =>
+  keyPath
+    .split(".")
+    .reduce((node, key) => node?.[key], JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8")));
+/** The labels the rail draws, in the order a person reads them. */
+const railText = (locale) => ["forYou", "map", "architecture", "library", "agents"].map((key) => message(locale, "navRail", key)).join("\n");
+
 /**
  * The minimal payload that passes the contract — each check is verified by
  * breaking one thing at a time from here.
@@ -44,7 +55,7 @@ function validPayload({ markers: markerOverrides, ...overrides } = {}) {
   return {
     href: "tauri://localhost/ko/docs/",
     title: "Ontology Atlas",
-    bodyText: "Atlas\n지도\n문서함\n공방\n인사이트\n프로젝트\n지형도\nINDEX",
+    bodyText: railText("ko"),
     bodyChildren: 21,
     readyState: "complete",
     bg: "rgb(8, 9, 10)",
@@ -66,18 +77,13 @@ function validPayload({ markers: markerOverrides, ...overrides } = {}) {
   };
 }
 
-test("payload contract · the workbench markers accept the current Korean shell", () => {
-  const koreanShell = "Atlas\n지도\n문서함\n공방\n인사이트\n프로젝트\n지형도\nINDEX\n내 프로젝트";
-  assert.equal(
-    WEBVIEW_WORKBENCH_MARKERS.every((marker) => marker.test(koreanShell)),
-    true,
-    "the current shell copy does not pass the markers, so the markers are stale",
-  );
-  // Idling guard: if the markers pass anything, this check does not exist.
-  assert.equal(
-    WEBVIEW_WORKBENCH_MARKERS.every((marker) => marker.test("lorem ipsum")),
-    false,
-  );
+test("payload contract · the workbench markers accept the rail in every catalogue locale, and no page without it", () => {
+  const accepts = (body) => WEBVIEW_WORKBENCH_MARKERS.every((marker) => marker.test(body));
+  for (const locale of CATALOGUE_LOCALES) {
+    assert.equal(accepts(railText(locale)), true, `${locale}: ${JSON.stringify(railText(locale))}`);
+    assert.equal(accepts(message(locale, "navRail", "map")), false, `${locale}: one label is not a drawn rail`);
+  }
+  assert.equal(accepts("Ontology Atlas\nLoading"), false);
 });
 
 test("payload contract · the Agents route proves itself by its own body without map copy", () => {
@@ -137,14 +143,6 @@ test("navigation probe reports the rail's map and Library links, whatever a link
   dom.window.close();
 });
 
-const MESSAGES_DIR = new URL("../../messages/", import.meta.url);
-const CATALOGUE_LOCALES = readdirSync(MESSAGES_DIR, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
-const message = (locale, namespace, keyPath) =>
-  keyPath
-    .split(".")
-    .reduce((node, key) => node?.[key], JSON.parse(readFileSync(new URL(`${locale}/${namespace}.json`, MESSAGES_DIR), "utf8")));
 const translationKeys = (source, binding) =>
   [...source.matchAll(new RegExp(`\\b${binding}\\('([\\w.]+)'`, "g"))].map((match) => match[1]);
 

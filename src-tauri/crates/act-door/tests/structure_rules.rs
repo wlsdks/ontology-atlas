@@ -100,6 +100,7 @@ fn tree_offenders() -> (Vec<String>, Vec<tree_names::Offender>) {
     let mut misnamed = tree_names::type_name_offences(&files);
     misnamed.extend(tree_names::test_name_offences(&files));
     misnamed.extend(front_doors::offences(&files));
+    misnamed.extend(front_doors::second_clients(&files));
     let linked = shipped_source::linked_by(&shipped_source::manifest(&workspace()));
     misnamed.extend(linked_crates::offences(&linked, &files));
     let mut offenders = tree_names::offenders(&files);

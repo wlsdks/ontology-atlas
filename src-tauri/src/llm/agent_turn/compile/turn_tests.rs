@@ -540,7 +540,7 @@ impl Transport for TimesOut {
         call: &Call<'_>,
         _stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        if call.url.ends_with("/api/show") {
+        if call.place.as_str().ends_with("/api/show") {
             return Ok(Answer {
                 status: 200,
                 body: fake_provider::LOCAL_MODEL_SHOWN.into(),
@@ -574,7 +574,7 @@ impl Transport for Panics {
         call: &Call<'_>,
         _stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        panic!("panic-marker {}", call.url)
+        panic!("panic-marker {}", call.place.as_str())
     }
 }
 

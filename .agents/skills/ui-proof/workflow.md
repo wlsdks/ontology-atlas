@@ -17,7 +17,7 @@ several classes runs each row once.
 | token, ramp, primitive interface | `ui:look` over `tests/e2e/audited-routes.ts` | [design-system-audit](guides/design-system-audit.md) | no |
 | new or removed primary surface; navigation or grouping | `ui:look`, full surface | full [responsive-sweep](guides/responsive-sweep.md), [user-walkthrough](guides/user-walkthrough.md), [directions](../ui-build/guides/directions.md) | one `code-reviewer` |
 
-Computer Use is for the installed app and the motion recording only. The
+Computer Use is for the installed app only. The
 [design-audit](guides/design-audit.md) guide explains what `pnpm ui:audit`
 measures and how to read it.
 

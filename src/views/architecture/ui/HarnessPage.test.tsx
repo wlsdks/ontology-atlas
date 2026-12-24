@@ -52,7 +52,6 @@ const state = {
 const readExperimentText = vi.fn<(file: string) => Promise<ExperimentText>>();
 const noticeShown = vi.fn(() => Promise.resolve());
 const pickSourceDirectory = vi.fn<(title?: string) => Promise<string | null>>();
-const pickCodeFolder = vi.fn<() => Promise<{ root: string } | null>>();
 const measureSource = vi.fn<(question: { projectSlug: string; rootPath: string | null }) => Promise<{ kind: string }>>();
 
 vi.mock('@/entities/vault-session', () => {
@@ -90,10 +89,6 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (im
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-project-source')>()),
   pickTauriSourceDirectory: (title?: string) => pickSourceDirectory(title),
   measureTauriProjectSource: (question: { projectSlug: string; rootPath: string | null }) => measureSource(question),
-}));
-vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-location', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-location')>()),
-  pickTauriVaultDirectory: () => pickCodeFolder(),
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
@@ -203,7 +198,6 @@ beforeEach(() => {
   readExperimentText.mockImplementation((file) => Promise.resolve({ file, text: `# ${file}\n`, bytes: 0, followUps: [] }));
   noticeShown.mockClear();
   pickSourceDirectory.mockReset();
-  pickCodeFolder.mockReset();
   measureSource.mockReset().mockResolvedValue({ kind: 'measured' });
   /* Only the wait-screen tests fake timers; they must not leak into the arrival's count-up. */
   vi.useRealTimers();
@@ -556,8 +550,7 @@ describe('honest degradation', () => {
   it('connects the other folder picked, or any other, in place of the one the app may not read', async () => {
     state.vaultPath = '/Users/probe/shop/atlas';
     state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code: 'source-root-not-granted', message: '.: source-root-not-granted' };
-    pickSourceDirectory.mockResolvedValue('/Users/probe/elsewhere');
-    pickCodeFolder.mockResolvedValue({ root: '/Users/probe/third' });
+    pickSourceDirectory.mockResolvedValueOnce('/Users/probe/elsewhere').mockResolvedValueOnce('/Users/probe/third');
     await mount();
     await act(async () => { fireEvent.click(screen.getByTestId('harness-grant-pick')); });
     const instead = within(await screen.findByTestId('harness-grant-other')).getByRole('button', { name: 'elsewhere 폴더로 바꿔 연결' });
@@ -572,7 +565,7 @@ describe('honest degradation', () => {
   it('offers another folder beside a retry when the connected one cannot be read', async () => {
     state.vaultPath = '/Users/probe/shop/atlas';
     state.report = { status: 'failed', sourceRoot: '/repo', projectSlug: 'shop', code: 'harness-read-failed', message: 'harness-read-failed' };
-    pickCodeFolder.mockResolvedValue({ root: '/Users/probe/shop' });
+    pickSourceDirectory.mockResolvedValue('/Users/probe/shop');
     await mount();
     expect(screen.getByTestId('harness-retry')).toBeInTheDocument();
     const before = state.reloadNonce;
@@ -594,11 +587,11 @@ describe('honest degradation', () => {
   });
 
   it.each(['harness-binding-invalid', 'harness-binding-changed', 'harness-binding-ambiguous'])(
-    'offers connecting the folder again, with no retry and no Improve, when the app refuses the connection record (%s)',
+    'offers checking the connection on the map, with no retry and no Improve, when the app refuses the connection record (%s)',
     async (code) => {
       state.app = true;
       state.improve = improveStateFixture();
-      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', code, message: `.: ${code}` };
+      state.report = { status: 'failed', sourceRoot: '/Users/probe/storefront', projectSlug: 'shop', code, message: `.: ${code}` };
       await mount();
       const stage = screen.getByTestId('harness-unread-stage');
       expect(stage).toHaveAttribute('data-harness-unread', 'binding-refused');
@@ -608,11 +601,27 @@ describe('honest degradation', () => {
       expect(screen.queryByTestId('harness-failed-stage')).toBeNull();
       expect(screen.queryByTestId('harness-retry')).toBeNull();
       expect(screen.queryByRole('tablist')).toBeNull();
-      expect(screen.getByRole('link', { name: koMessages.codeFolder.connect })).toHaveAttribute('href', '/projects/');
+      expect(screen.getByRole('link', { name: koMessages.harness.connectionOnMap })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
       expect(state.improveRoot).toBeNull();
       expect(state.conflictsRoot).toBeNull();
     },
   );
+
+  it('says the connection record was not read, never that no folder is connected or that part of one failed', async () => {
+    state.app = true;
+    state.improve = improveStateFixture();
+    state.docs = [{ slug: 'shop', title: 'Shop', excerpt: '', frontmatter: { kind: 'project' } }];
+    state.report = { status: 'failed', sourceRoot: '', projectSlug: '', code: 'harness-binding-unreadable', message: 'malformed' };
+    await mount();
+    expect(screen.getByTestId('harness-failed-reason')).toHaveTextContent(new RegExp(`^${koMessages.harness.failedRecord}$`));
+    expect(screen.queryByTestId('harness-unread-stage')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(state.improveRoot).toBeNull();
+    expect(screen.getByRole('link', { name: koMessages.harness.failedRecordReason })).toHaveAttribute('href', '/topology/?p=project%3Ashop');
+    const before = state.reloadNonce;
+    fireEvent.click(screen.getByTestId('harness-retry'));
+    expect(state.reloadNonce).toBe(before + 1);
+  });
 
   it('names the files it could not read in one line and still draws the tabs', async () => {
     const skipped = [

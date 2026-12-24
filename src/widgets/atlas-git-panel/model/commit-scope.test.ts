@@ -11,12 +11,11 @@ const tracking: CommitScopeInput = {
   aheadIdsCut: false,
   aheadWithoutMerges: 2,
   aheadInFolder: 1,
-  inSubfolder: true,
   commits: listed,
 };
 
 describe("readCommitScope", () => {
-  it("without ids from an older bridge claims no listed commit and only says the count may reach outside", () => {
+  it("without ids claims no listed commit and names none outside", () => {
     const scope = readCommitScope({
       ...tracking,
       aheadHashes: undefined,
@@ -25,8 +24,7 @@ describe("readCommitScope", () => {
       aheadInFolder: undefined,
     });
     expect(scope.stretches).toEqual(["commits", "commits"]);
-    expect(scope.outsideFolder).toBe("maybe");
-    expect(readCommitScope({ ...tracking, aheadHashes: undefined, inSubfolder: false }).outsideFolder).toBeNull();
+    expect(scope.outsideFolder).toBeNull();
   });
 
   it("with ids the bridge cut short leaves the commits past them unclaimed", () => {
@@ -62,7 +60,7 @@ describe("readCommitScope", () => {
       commits: [],
     });
     expect(atRoot.outsideFolder).toBeNull();
-    expect(readCommitScope({ ...tracking, inSubfolder: false }).outsideFolder).toBe(1);
+    expect(readCommitScope(tracking).outsideFolder).toBe(1);
   });
 
   it("without any remote every listed commit is only here", () => {

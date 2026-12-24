@@ -1071,6 +1071,140 @@ fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
 }
 
 #[test]
+fn forgetting_every_store_leaves_none_that_says_whose_it_is() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let other = Fixture::new(&[("a.md", "before\n")]);
+    for vault in [&fixture.vault, &other.vault] {
+        let store = UndoStore::new(&fixture.stores, vault);
+        let turn = store.begin_turn("own", false).unwrap().turn_id;
+        write(vault, "a.md", "two\n");
+        store.end_turn("own", &turn, false).unwrap();
+    }
+    UndoStore::forget_every(&fixture.stores).unwrap();
+    for vault in [&fixture.vault, &other.vault] {
+        let dir = fixture.stores.join(vault_index::vault_key(vault));
+        assert!(!dir.exists());
+        assert!(vault.join("a.md").exists());
+    }
+}
+
+/// Clear all is the person's word for every store, one that cannot say whose it is too.
+#[test]
+fn forgetting_every_store_takes_those_that_do_not_say_whose_they_are() {
+    let fixture = Fixture::new(&[]);
+    let place = |name: &str| fixture.stores.join(name);
+    for (name, owner) in [
+        ("0000000000000001", None),
+        ("0000000000000002", Some("cut sho")),
+        ("0000000000000003", Some(r#"{ "format": 999 }"#)),
+    ] {
+        std::fs::create_dir_all(place(name).join("conversations")).unwrap();
+        if let Some(owner) = owner {
+            std::fs::write(place(name).join("root.txt"), owner).unwrap();
+        }
+    }
+    std::fs::create_dir_all(place("not-a-store")).unwrap();
+    std::fs::write(place("0000000000000004"), "a file").unwrap();
+    UndoStore::forget_every(&fixture.stores).unwrap();
+    for name in ["0000000000000001", "0000000000000002", "0000000000000003"] {
+        assert!(!place(name).exists(), "{name}");
+    }
+    assert!(place("not-a-store").exists());
+    assert!(place("0000000000000004").exists());
+}
+
+/// A folder no list ever held, as in the app's own folder, may be worked in again before a launch.
+#[test]
+fn a_turn_begun_in_a_cleared_store_loses_what_was_cleared_and_keeps_its_own_undo() {
+    let fixture = Fixture::new(&[("a.md", "one")]);
+    let store = fixture.store();
+    let turn = |text: &str| {
+        let id = store.begin_turn("talk", false).unwrap().turn_id;
+        write(&fixture.vault, "a.md", text);
+        store.end_turn("talk", &id, false).unwrap();
+    };
+    turn("two");
+    let (_marks, marked) = UndoStore::mark_every(&fixture.stores);
+    marked.unwrap();
+    turn("three");
+    UndoStore::settle_marked(&fixture.stores, |_, _| MarkedStore::Delete).unwrap();
+    assert_eq!(store.changes("talk").unwrap().groups.len(), 1);
+}
+
+#[test]
+fn marks_taken_back_leave_the_one_that_was_there() {
+    let fixture = Fixture::new(&[]);
+    let store = fixture.store();
+    store.begin_turn("talk", false).unwrap();
+    let decided = || {
+        let seen = std::cell::Cell::new(None);
+        UndoStore::settle_marked(&fixture.stores, |_, by| {
+            seen.set(Some(by));
+            MarkedStore::Leave
+        })
+        .unwrap();
+        seen.get()
+    };
+    let every = || UndoStore::mark_every(&fixture.stores).0;
+    let marks = every();
+    assert_eq!(decided(), Some(MarkedBy::Everything));
+    marks.take_back().unwrap();
+    assert_eq!(decided(), None);
+    UndoStore::mark_taken_off(&fixture.stores, &fixture.vault).unwrap();
+    every().take_back().unwrap();
+    assert_eq!(decided(), Some(MarkedBy::Folder));
+}
+
+#[cfg(unix)]
+#[test]
+fn no_store_is_deleted_through_a_link() {
+    let fixture = Fixture::new(&[("notes/a.md", "the person's\n")]);
+    std::fs::create_dir_all(&fixture.stores).unwrap();
+    let linked = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    std::os::unix::fs::symlink(&fixture.vault, &linked).unwrap();
+    UndoStore::forget_every(&fixture.stores).unwrap();
+    let _ = UndoStore::forget(&fixture.stores, &fixture.vault);
+    assert_eq!(fixture.read("notes/a.md").unwrap(), "the person's\n");
+
+    let elsewhere = Fixture::new(&[]);
+    let behind = elsewhere.vault.join("0000000000000001");
+    std::fs::create_dir_all(&behind).unwrap();
+    std::fs::write(behind.join("kept"), "x").unwrap();
+    let stores = elsewhere.stores.join("linked-stores");
+    std::os::unix::fs::symlink(&elsewhere.vault, &stores).unwrap();
+    UndoStore::forget_every(&stores).unwrap_err();
+    assert!(behind.join("kept").exists());
+}
+
+#[test]
+fn an_entry_that_vanishes_during_a_deletion_leaves_none_of_the_others() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "two\n");
+    store.end_turn("own", &turn, false).unwrap();
+    let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+    for name in ["conversations", "content"] {
+        let entry = dir.join(name);
+        let vanishing = entry.clone();
+        let taken = FaultRun::under(
+            &entry,
+            0,
+            Fault::Meanwhile(Box::new(move || {
+                std::fs::remove_dir_all(vanishing).unwrap();
+            })),
+        );
+        UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+        drop(taken);
+        assert!(!dir.exists(), "{name}");
+        let turn = store.begin_turn("own", false).unwrap().turn_id;
+        write(&fixture.vault, "a.md", name);
+        store.end_turn("own", &turn, false).unwrap();
+    }
+}
+
+#[test]
 fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
     use confined_files::fault_points::{Fault, FaultRun};
     let fixture = Fixture::new(&[("a.md", "before\n")]);

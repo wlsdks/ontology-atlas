@@ -17,7 +17,8 @@ const EXACT_SCOPE_PROVIDERS = [
     "vaultIdentityScope",
     "useVaultIdentityScope",
     "setChangeBaselineScope",
-    "growthProjectKey"
+    "growthProjectKey",
+    "documentDraftScope"
 ] as const;
 /**
  * ⚠️ **`vaultScopeKey()` alone is not a scope.**
@@ -296,14 +297,17 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
     note: "active tab; same as above",
   },
 
-  // Per-vault content that is **not protected** (see KNOWN_UNPROTECTED below)
   {
     key: "ontology-atlas:docs-vault-editor-draft:",
     kind: "storage",
     scope: "vault-scoped",
+    scopedBy: "documentDraftScope",
     file: "src/entities/docs-vault/lib/editor-text.ts",
-    note: "editor draft; a data-loss path, being fixed by PR #827",
+    provenBy: "src/entities/docs-vault/lib/editor-draft.test.ts",
+    note: "editor draft, by the folder's full path; a shared one would save one project's words into another's file",
   },
+
+  // Per-vault content that is **not protected** (see KNOWN_UNPROTECTED below)
   {
     key: "demo:recent-search-slugs:v1",
     kind: "storage",
@@ -363,8 +367,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
  * fails immediately.
  */
 const KNOWN_UNPROTECTED: Record<string, string> = {
-  "ontology-atlas:docs-vault-editor-draft:":
-    "PR #827 is adding the vault scope; it is not yet in the base of this branch (origin/main)",
   "demo:recent-search-slugs:v1":
     "the consumer filters by intersection with the current node, so nothing false shows on screen; low repair priority",
 };
@@ -583,8 +585,9 @@ describe("scope registry: persisted storage keys", () => {
         }).map((entry) => `${entry.key} (scopedBy=${entry.scopedBy})`);
         expect(wrong).toEqual([]);
     });
-    it("each known but unfixed case is a registered vault-scoped key with a reason", () => {
+    it("each known but unfixed case is a registered vault-scoped key that still has no room for a scope", () => {
         for (const key of Object.keys(KNOWN_UNPROTECTED)) {
+            expect(key.endsWith(":"), `${key} takes a scope now; name its proof in the registry and drop it here`).toBe(false);
             expect(REGISTERED.get(key)?.scope, `${key} must be in the registry as vault-scoped`).toBe("vault-scoped");
             expect(KNOWN_UNPROTECTED[key].length, `${key} has no reason`).toBeGreaterThan(10);
         }

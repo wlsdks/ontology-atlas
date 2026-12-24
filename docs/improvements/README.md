@@ -41,7 +41,7 @@ made. `result` is one line for the list: what it saved, or "not measured".
 
 | Heading | What it answers |
 |---|---|
-| The problem | What a person or we noticed, with the figure |
+| The problem | What a person or we noticed, with the figure; why it is so, and what shows that: shown, likely or unknown |
 | What we did | The idea in words a non-specialist follows, then the one or two files that hold it |
 | What it saved | Before, after, how and when it was measured, on which machine, how many runs |
 | What we compared it with | The other ways, and why not |
@@ -77,7 +77,7 @@ when they do, `pnpm conflicts:resolve` writes the list again.
 From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
 story. Each says where it stands: on 2026-12-24 pull request #5056, which contains the closed #5032,
-was not merged, and the slices built after it had none yet.
+was not merged, nor was #5075 with the slices built after it. Those after that had none yet.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -121,14 +121,19 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 19. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
 20. [A failure without a sentence is refused](architecture/a-failure-without-a-sentence-is-refused.md): the silence it found.
 21. [An operation is one shared line](architecture/an-operation-is-registered-by-one-line.md): two branches stop colliding.
+22. [A test cannot answer what Rust never says](architecture/a-test-cannot-answer-what-rust-never-says.md): stand-ins that proved nothing.
+23. [The run history is read in Rust](architecture/the-run-history-is-read-in-rust.md): the first use of that line, and what did not fit.
+24. [Half an emoji costs no record](architecture/half-an-emoji-costs-no-record.md): what the move would have broken.
+25. [A small feature is one folder and one line](architecture/a-small-feature-is-one-folder-and-one-line.md): made to be taken out.
 
 **Towards the conversation in Rust:**
 
-22. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+26. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
 
 **On the way:**
 
-23. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+27. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+28. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

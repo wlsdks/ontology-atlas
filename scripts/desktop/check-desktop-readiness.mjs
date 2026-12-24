@@ -704,27 +704,27 @@ if (!downloadPage.includes('/docs/?intent=local')) {
 
 /*
  * Checks facts, not sentences: a sentence pin goes red when the copy improves, the failure direction
- * .claude/rules/documentation.md forbids. The one contract kept: the shortcut description and the
- * open label name the folder they open, and neither advertises browser File System Access as a
+ * .claude/rules/documentation.md forbids. The one contract kept: the title of the
+ * folder picker names the folder it opens, and does not advertise browser File System Access as a
  * capability.
  */
 const desktopRoutingCopy = [
-  enMessages.featuresMisc.localVaultPicker.openLabel,
-  koMessages.featuresMisc.localVaultPicker.openLabel,
+  enMessages.featuresMisc.localVaultPicker.pickerTitle,
+  koMessages.featuresMisc.localVaultPicker.pickerTitle,
 ];
 const advertisesBrowserFsa = desktopRoutingCopy.some((text) => text.includes("File System Access"));
 const namesTheFolder = (text, locale) => matches("folderWord", locale, text);
 
 if (
   !advertisesBrowserFsa &&
-  // An open label must name **what it opens**. Which word it uses is not pinned.
-  namesTheFolder(enMessages.featuresMisc.localVaultPicker.openLabel, "en") &&
-  namesTheFolder(koMessages.featuresMisc.localVaultPicker.openLabel, "ko")
+  // The title must name **what it opens**. Which word it uses is not pinned.
+  namesTheFolder(enMessages.featuresMisc.localVaultPicker.pickerTitle, "en") &&
+  namesTheFolder(koMessages.featuresMisc.localVaultPicker.pickerTitle, "ko")
 ) {
-  pass("the open label names the folder it opens and does not advertise FSA as a capability");
+  pass("the picker title names the folder it opens and does not advertise FSA as a capability");
 } else {
   fail(
-    "the open label must name what it opens (the folder), and may not advertise browser File System Access as a capability",
+    "the picker title must name what it opens (the folder), and may not advertise browser File System Access as a capability",
   );
 }
 

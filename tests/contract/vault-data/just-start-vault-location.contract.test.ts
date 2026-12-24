@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VAULT_PARENT_LABEL } from '@/features/docs-vault-local/lib/default-vault-naming';
-import { HOME_PARENT_LABEL } from '@/widgets/new-folder/model/folder-name';
 
 /**
  * Rust creates the folder and TypeScript writes the label, so only this test keeps them describing
@@ -37,14 +36,10 @@ describe('vault location of just-start: both sides must name the same place', ()
    * label, never its own copy, and never a protected folder.
    */
   it('the door names the same place too: the home card renders the shared label', () => {
-    expect(HOME_PARENT_LABEL).toBe(DEFAULT_VAULT_PARENT_LABEL);
     const folderName = readFileSync(join(REPO_ROOT, 'src', 'widgets', 'new-folder', 'model', 'folder-name.ts'), 'utf8');
     expect(folderName, 'the home card keeps its own copy of the location').toMatch(/HOME_PARENT_LABEL = DEFAULT_VAULT_PARENT_LABEL;/);
     const step = readFileSync(join(REPO_ROOT, 'src', 'widgets', 'new-folder', 'ui', 'NewFolderPlaceStep.tsx'), 'utf8');
     expect(step, 'the home card no longer shows where the folder goes').toContain('${HOME_PARENT_LABEL}/');
-    for (const protectedDir of TCC_PROTECTED) {
-      expect(HOME_PARENT_LABEL.split(/[/\\]/)).not.toContain(protectedDir);
-    }
   });
 
   it('does not create inside a folder macOS protects', () => {

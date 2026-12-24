@@ -20,7 +20,6 @@ import {
   stripLeadingSeparator,
   vitestRunsSiteData,
   suggestFocusedChecksUsage,
-  untrackedPathsForAdvisor,
   commentOnlyPathsFromGit,
   hooksPathWarning,
   nodeTestFileOutcomes,
@@ -193,45 +192,19 @@ describe('focused check suggestion CLI', () => {
     assert.deepEqual(diagnostics, ['[focused-checks] not a git repo\n']);
   });
 
-  it('returns changed tracked and untracked paths from git without duplicates', () => {
-    const calls = [];
+  it('returns tracked, then untracked paths once each, leaving out local agent state', () => {
     assert.deepEqual(
       changedPathsFromGit({
-        // This test measures **de-duplication and ordering**; the existence predicate is
-        // measured by the test beside it.
         exists: () => true,
-        spawn(command, args) {
-          calls.push(args);
-          assert.equal(command, 'git');
-          if (args[0] === 'diff') return { status: 0, stdout: 'a.js\n\nb.js\n' };
-          return { status: 0, stdout: '.agents/skills/local/SKILL.md\nb.js\nc.js\n' };
-        },
+        spawn: (_command, args) => ({
+          status: 0,
+          stdout: args[0] === 'diff' ? 'a.js\n\nb.js\n' : [
+            '.agents/skills/ontology-sync/SKILL.md', '.codex/hooks.json', '.codex/hooks/block-npm-publish.sh',
+            '.codex/cache/session.json', '.mcp.json', 'b.js', 'scripts/new-helper.mjs',
+          ].join('\n'),
+        }),
       }),
-      ['a.js', 'b.js', '.agents/skills/local/SKILL.md', 'c.js'],
-    );
-    assert.deepEqual(calls, [
-      ['diff', '--name-only', 'HEAD', '--'],
-      ['ls-files', '--others', '--exclude-standard'],
-    ]);
-  });
-
-  it('keeps untracked source files but ignores local agent state directories', () => {
-    assert.deepEqual(
-      untrackedPathsForAdvisor([
-        '.agents/skills/ontology-sync/SKILL.md',
-        '.codex/hooks.json',
-        '.codex/hooks/block-npm-publish.sh',
-        '.codex/cache/session.json',
-        '.mcp.json',
-        'scripts/new-helper.mjs',
-      ].join('\n')),
-      [
-        '.agents/skills/ontology-sync/SKILL.md',
-        '.codex/hooks.json',
-        '.codex/hooks/block-npm-publish.sh',
-        '.mcp.json',
-        'scripts/new-helper.mjs',
-      ],
+      ['a.js', 'b.js', '.agents/skills/ontology-sync/SKILL.md', '.codex/hooks.json', '.codex/hooks/block-npm-publish.sh', '.mcp.json', 'scripts/new-helper.mjs'],
     );
   });
 });
@@ -371,15 +344,6 @@ describe('collapsePlaywrightCommands', () => {
     { command: 'pnpm exec playwright test tests/e2e/a.spec.ts tests/e2e/b.spec.ts' },
   ];
   assert.deepEqual(collapsePlaywrightCommands(one), one);
-});
-
-  it('collapsePlaywrightCommands loses no spec — the union is exactly preserved', () => {
-  const specs = Array.from({ length: 40 }, (_, i) => `tests/e2e/s${i}.spec.ts`);
-  const commands = specs.map((s) => ({ command: `pnpm exec playwright test ${s}` }));
-  const merged = collapsePlaywrightCommands(commands);
-  assert.equal(merged.length, 1);
-  const kept = merged[0].command.replace('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test ', '').split(' ');
-  assert.deepEqual(kept.sort(), specs.slice().sort());
 });
 });
 

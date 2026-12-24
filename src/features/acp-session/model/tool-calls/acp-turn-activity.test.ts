@@ -50,6 +50,11 @@ describe('deriveAcpTurnActivity', () => {
     ).toMatchObject({ state: 'blocked', summary: '관계를 추가해줘' });
   });
 
+  it('cuts a long goal between two characters', () => {
+    const activity = deriveAcpTurnActivity('thinking', [{ kind: 'user', id: 'u1', text: '🚀'.repeat(100) }], null, known);
+    expect(activity?.summary).toBe(`${'🚀'.repeat(79)}…`);
+  });
+
   it('creates no activity when nobody has the turn', () => {
     expect(deriveAcpTurnActivity('ready', [], null, known)).toBeNull();
   });

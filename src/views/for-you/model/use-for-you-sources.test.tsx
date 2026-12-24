@@ -9,7 +9,7 @@ const native = vi.hoisted(() => ({
   setSessionNamesRead: vi.fn(async () => undefined),
 }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
-const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, settled: false } }));
+const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, unread: false, settled: false } }));
 vi.mock('@/features/harness-report', () => ({ useBoundCodeFolder: () => bound.now }));
 
 import { useHarnessRows, useSessionRows } from './use-for-you-sources';
@@ -44,4 +44,10 @@ it('waits for Harness until it is known which code folder is connected, and coun
   bound.now = { ...bound.now, settled: true };
   rerender();
   expect(result.current.read).toEqual({ status: 'ready', rows: [] });
+});
+
+it('says Harness was not read when the record of the connected code folder could not be', () => {
+  bound.now = { root: null, goneProject: null, unread: true, settled: true };
+  const { result } = renderHook(() => useHarnessRows(null));
+  expect(result.current.read).toEqual({ status: 'failed' });
 });

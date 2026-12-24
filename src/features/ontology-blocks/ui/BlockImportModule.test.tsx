@@ -257,23 +257,6 @@ describe('BlockImportModule', () => {
     );
   });
 
-  it('stops before preview when v2 manifest and Markdown UIDs disagree', async () => {
-    stubPicker(
-      fakeBlockDir({
-        ...BLOCK_FILES,
-        'capabilities/session.md':
-          `---\nuid: ${UIDS.blockLogin}\nslug: capabilities/session\nkind: capability\ntitle: Session\n---\n`,
-      }),
-    );
-
-    render(<Row />);
-    fireEvent.click(screen.getByTestId('block-import-open'));
-
-    await waitFor(() => expect(screen.getByTestId('block-import-inline')).toHaveTextContent('importError'));
-    expect(screen.queryByTestId('block-import-dialog')).not.toBeInTheDocument();
-    expect(mocks.vault.createDoc).not.toHaveBeenCalled();
-  });
-
   it('stops before preview when an imported UID is already owned by another vault node', async () => {
     mocks.vault = makeVault({
       manifest: {

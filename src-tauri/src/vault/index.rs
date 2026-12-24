@@ -2,6 +2,7 @@
 //! passed in, and a search that never creates an index. The WebView holds the on/off choice and
 //! sends it with every command; off means no index files exist.
 
+use super::grants::{ListedFolder, TakenOff};
 use super::scope::resolve_existing_inside;
 use super::walk::listed_metadata;
 use super::watch::{VaultChangeBatch, VaultPathKind};
@@ -751,23 +752,42 @@ pub(crate) struct ImproveHistory {
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
 /// undo store and the Harness Improve history of the repositories at it are deleted at once,
 /// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
-/// this build's file. Of a folder no list grants only the undo store goes
-/// (`folder-permission-not-found`). When a staying path is the same folder, nothing goes. Nothing is
-/// deleted when the list itself could not be written (`folder-list-not-saved`) or is a newer Atlas's
-/// (`folder-list-newer`). The folder stays on the list when what Atlas keeps of it could not be
-/// deleted (`folder-traces-not-deleted`); its index alone does not hold it there, as one left behind
-/// goes after two weeks.
+/// this build's file. The grants go that `vault_removals_told` said. Of a folder no list grants only
+/// the undo store goes (`folder-permission-not-found`). When a staying path is the same folder,
+/// nothing goes. Nothing is deleted when the list itself could not be written
+/// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the list
+/// when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index alone
+/// does not hold it there, as one left behind goes after two weeks. Without `root_path`, every grant
+/// goes that a record holds, a row or none, and every undo store.
 #[tauri::command]
 pub(crate) async fn vault_index_forget(
     history: tauri::State<'_, ImproveHistory>,
-    root_path: String,
+    root_path: Option<String>,
     staying_root_paths: Vec<String>,
 ) -> Result<(), String> {
     let forget_history = history.forget;
-    run_blocking(move || forget_folder(&root_path, staying_root_paths, forget_history)).await
+    run_blocking(move || match root_path {
+        Some(root_path) => forget_folder(&root_path, staying_root_paths, forget_history),
+        None => forget_every_grant(),
+    })
+    .await
 }
 
-fn forget_folder(
+fn not_deleted(why: String) -> String {
+    log::error!("what Atlas keeps of a folder off the list could not be deleted: {why}");
+    crate::coded_error::coded("folder-traces-not-deleted", why)
+}
+
+pub(super) fn forget_every_grant() -> Result<(), String> {
+    let marks = super::undo_store::mark_every();
+    if let Err(why) = super::grants::removal::forget_everything() {
+        super::undo_store::unmark_every(marks);
+        return Err(why);
+    }
+    super::undo_store::forget_every().map_err(not_deleted)
+}
+
+pub(super) fn forget_folder(
     root_path: &str,
     staying_root_paths: Vec<String>,
     forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
@@ -777,49 +797,50 @@ fn forget_folder(
         return Err("vault-index-forget-needs-an-absolute-path".into());
     }
     // The list holds real paths.
-    let root = super::grants::place_of(&named);
-    let staying: Vec<PathBuf> = staying_root_paths
+    let folder = super::removal::listed_folder(&named);
+    let root = folder.place.clone();
+    let staying: Vec<ListedFolder> = staying_root_paths
         .into_iter()
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
-        .map(|path| super::grants::place_of(&path))
+        .map(|path| super::removal::listed_folder(&path))
         .collect();
     let is_granted = is_granted_now(&named);
     // Another row lists the same folder by another name: only this row goes.
-    if staying.contains(&root) {
+    if staying.iter().any(|folder| folder.place == root) {
         return Ok(());
     }
-    let not_deleted = |why: String| {
-        log::error!("what Atlas keeps of a folder off the list could not be deleted: {why}");
-        crate::coded_error::coded("folder-traces-not-deleted", why)
-    };
     // Before the list is written, so a launch can end a removal that a crash cut short.
-    let is_newly_marked = crate::vault::undo_store::mark_taken_off(&root).map_err(not_deleted)?;
+    let is_newly_marked = super::undo_store::mark_taken_off(&root).map_err(not_deleted)?;
     let unmark = || {
         if is_newly_marked {
-            crate::vault::undo_store::unmark(&root);
+            super::undo_store::unmark(&root);
         }
     };
     // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
-    let change = super::grants::forget_recorded_root(&root, &staying).inspect_err(|_| unmark())?;
-    if change.is_none() && !is_granted {
+    let change = super::grants::removal::forget(&TakenOff {
+        removed: &[folder],
+        staying: &staying,
+    })
+    .inspect_err(|_| unmark())?;
+    let is_listed = change.is_known || is_granted;
+    let deleted = if is_listed {
+        delete_traces(&root, forget_history)
+    } else {
         // The person agreed to delete the undo copies, and a list that lost the folder is no reason
         // to keep them.
-        crate::vault::undo_store::forget(&root).map_err(|why| {
-            unmark();
-            not_deleted(why)
-        })?;
+        super::undo_store::forget(&root)
+    };
+    if let Err(why) = deleted {
+        super::grants::removal::put_back(&change);
+        unmark();
+        return Err(not_deleted(why));
+    }
+    if !is_listed {
         return Err(crate::coded_error::coded(
             "folder-permission-not-found",
             "no recorded folder grants it",
         ));
-    }
-    if let Err(why) = delete_traces(&root, forget_history) {
-        if let Some(change) = &change {
-            super::grants::put_back_recorded_root(change);
-        }
-        unmark();
-        return Err(not_deleted(why));
     }
     super::last_place::forget(&root);
     delete_indexes(Some(&crate::verbatim::as_once_canonical(&root)))
@@ -843,7 +864,7 @@ fn is_spelled_plainly(root: &Path) -> bool {
 
 /// Whether a name the page gives is a folder granted in this launch, as every listed folder the
 /// launch restored is, one taken off the list included. Any other name is looked for in the list
-/// (`grants::forget_recorded_root`); one that is not there loses its undo store alone and is
+/// (`grants::removal`); one that is not there loses its undo store alone and is
 /// answered alike, on the disk or not, so the page learns nothing of it.
 fn is_granted_now(root: &Path) -> bool {
     (is_spelled_plainly(root) && super::grants::is_vault_granted(root))
@@ -874,6 +895,11 @@ mod tests {
 
     fn forget_folder(root_path: &str, staying: Vec<String>) -> Result<(), String> {
         super::forget_folder(root_path, staying, |_| Ok(()))
+    }
+
+    fn chosen_and_opened(root: &Path) {
+        super::super::location::choose(root);
+        super::super::location::opened(root, Some(root));
     }
 
     fn temp_vault(label: &str) -> crate::test_folder::TestFolder {
@@ -1421,7 +1447,7 @@ mod tests {
 
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         assert_eq!(taking_off(&map, &[]), Ok(()));
-        super::super::location::choose(&shop);
+        chosen_and_opened(&shop);
         std::fs::write(map.join("a.md"), "the agent's").unwrap();
         undo.end_turn("talk", &turn, false).unwrap();
         assert_eq!(undo.changes("talk").unwrap().groups.len(), 1);
@@ -1534,7 +1560,7 @@ mod tests {
                 crate::vault::undo_store::mark_taken_off(&around.join("map")),
                 Ok(true)
             );
-            super::super::location::choose(&around);
+            chosen_and_opened(&around);
         }
         std::fs::write(&store, "[]").unwrap();
         let _next = launch_from(&records);
@@ -1576,11 +1602,11 @@ mod tests {
             &records.join("granted-vault-roots.json"),
             &records.join("granted-source-roots.json"),
         );
-        super::super::location::choose(&folder);
+        chosen_and_opened(&folder);
 
         let turn = undo.begin_turn("talk", false).unwrap().turn_id;
         assert_eq!(forget_folder(&named, Vec::new()), Ok(()));
-        super::super::location::choose(&folder);
+        chosen_and_opened(&folder);
         std::fs::write(folder.join("a.md"), "the agent's").unwrap();
         undo.end_turn("talk", &turn, false).unwrap();
 

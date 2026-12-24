@@ -331,8 +331,7 @@ export const colorLiteralSelectors = [
       'Design charter: no rgb()/rgba()/hsl() literals (template literal). Reference --color-* tokens via var().',
   },
   {
-    selector:
-      'JSXAttribute[name.name="style"] Property[key.name=/^(?:color|backgroundColor|background|borderColor|outlineColor|fill|stroke|caretColor|accentColor)$/] > Literal[value=/#[0-9a-fA-F]{3,8}/]',
+    selector: `Property[key.name=/^(?:color|background|backgroundColor|border(?:Top|Right|Bottom|Left)?(?:Color)?|outline|outlineColor|boxShadow|textShadow|textDecorationColor|fill|stroke|caretColor|accentColor)$/] :matches(Literal[value=/#[0-9a-fA-F]{3,8}/], TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}/])`,
     message:
       'Design charter: no hex colors in an inline style; it creates no class, so the bracket-hex gate cannot see it. Reference --color-* tokens via var().',
   },
@@ -623,8 +622,8 @@ export const rampCoveredGlobs = ['src/**/*.{ts,tsx}'];
 
 /**
  * Files exempted from the ramp. The key is a file, never a directory glob, or new files beside it
- * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks the paths exist, debt
- * stays within the ledger, and the cover glob is not narrowed.
+ * would be exempt. tests/contract/typography/type-ramp-coverage.contract.test.ts checks that the list
+ * stays empty and that ESLint gives a path that does not exist yet every ramp selector.
  */
 export const rampDebtExemptions = [
   // Empty. A file put back here turns the ramp off for it; add a ramp step instead.
@@ -1037,6 +1036,7 @@ const eslintConfig = defineConfig([
           message:
             'Do not use the docs-surface decorative quarantine amber in the settings sheet (template literal). Use the --color-amber-source-* / --color-amber-source-text-* ladders.',
         },
+        ...colorLiteralSelectors,
         ...closureScopeSelectors,
         ...handAssembledRoleSelectors,
         ...swallowedFailureSelectors,

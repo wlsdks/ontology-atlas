@@ -101,7 +101,7 @@ export function vaultMcpServers(
 
 /**
  * The folder above a vault placed as Atlas places one, `<project>/atlas`, by its name alone; null for any other shape.
- * For wording and setup commands only: what may be read, bound or sent goes by `openedProjectOf`, the app's own answer.
+ * For what a screen offers only: what may be read, bound or sent, or named in a setup text, goes by `openedProjectOf`, the app's own answer.
  */
 export function projectRootForVault(vaultPath: string): string | null {
   const trimmed = vaultPath.trim().replace(/[/\\]+$/, '');

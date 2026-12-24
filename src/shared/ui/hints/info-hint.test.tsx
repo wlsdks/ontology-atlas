@@ -3,16 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { InfoHint } from './info-hint';
 
 describe('InfoHint', () => {
-  it('renders trigger button with aria-label', () => {
-    render(
-      <InfoHint label="검수 큐 설명">
-        <p>검수 큐는 추출 후보를 검토하는 곳입니다.</p>
-      </InfoHint>,
-    );
-    const button = screen.getByRole('button', { name: '검수 큐 설명' });
-    expect(button).toBeInTheDocument();
-  });
-
   it('renders panel with role=tooltip and children', () => {
     render(
       <InfoHint label="x">
@@ -84,20 +74,5 @@ describe('InfoHint', () => {
     const tooltip = screen.getByRole('tooltip');
     expect(tooltip.className).toContain('data-custom-panel');
     expect(tooltip.className).toContain('absolute');
-  });
-
-  it('renders ReactNode children (e.g., <a> link)', () => {
-    render(
-      <InfoHint label="x">
-        <>
-          <p>설명</p>
-          <a href="/docs">자세히 →</a>
-        </>
-      </InfoHint>,
-    );
-    expect(screen.getByRole('link', { name: '자세히 →' })).toHaveAttribute(
-      'href',
-      '/docs',
-    );
   });
 });

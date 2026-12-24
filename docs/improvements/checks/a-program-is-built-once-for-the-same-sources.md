@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-24
-result: "expected: unit test jobs wait 10.6 h instead of 14.8 h over the same 301 runs; not measured yet"
+result: "expected, from replaying 301 past runs: test jobs wait 10.6 h instead of 14.8 h; not measured in CI yet"
 ---
 
 # A pull request builds a helper program only when it changes one
@@ -14,9 +14,11 @@ result: "expected: unit test jobs wait 10.6 h instead of 14.8 h over the same 30
 The unit tests start two Rust programs: one lays out the map, one is the MCP server. One CI job builds
 each, and the test jobs wait. From 19 to 23 December 2026, 110 of 301 pull request runs built the
 layout program, 166 s each (median), and the test jobs waited 14.8 hours. No stored program had been
-deleted. They were not found, for two reasons. The name they are stored under changed with things that
+deleted, so space was not the cause. They were not found, for two reasons, both shown by the replay below. The name they are stored under changed with things that
 never reach the program, such as the app's version. And only `main` stored programs, so a pull request
 that did change one built it again on every run.
+
+With many pull requests open at once, each built the same program for itself.
 
 ## What we did
 
@@ -28,14 +30,14 @@ that did change one built it again on every run.
 
 ## What it saved
 
-Expected, from replaying those 301 runs: 75 builds instead of 110. Of the 216 runs that change nothing
-in the layout program, 5 build it instead of 25. 39 runs finish sooner, by 130 s (median).
+Replayed, not measured in CI since the change. The new names, worked out over those 301 past runs, give
+75 builds of the layout program (before: 110), 78 of the MCP server (113) and 10.6 hours of waiting
+(14.8). It acts on the cause: the name no longer changes with what never reaches the program. 39 runs finish sooner, by 130 s (median).
 
 ## What we compared it with
 
 - Storing compiled libraries: the build took 91.5 s with them and 95.9 s without (one run each, Mac).
-- Running the tests that need a program in one job: they are 253 of 1,962 files but about 42 % of the
-  test time, in every job.
+- Running the tests that need a program in one job: they are about 42 % of the test time.
 
 ## What it can miss, and when to go back
 
@@ -48,4 +50,4 @@ ever ran against a program of other sources.
 
 ## Commits or pull requests
 
-The commit that adds this file.
+Pull request #5033, merged on 2026-12-24; commit `6200389d6e`.

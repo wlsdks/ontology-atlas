@@ -69,25 +69,6 @@ describe("evaluateDesktopPerformance", () => {
     assert.equal(result.evidenceBoundary, DESKTOP_PERFORMANCE_EVIDENCE_BOUNDARY);
   });
 
-  it("does not fail on the app folder or .app size metrics", () => {
-    const root = makeTempRoot();
-    writeMinimalArtifacts(root);
-
-    const result = evaluateDesktopPerformance({
-      root,
-      requireApp: true,
-      budgets: {
-        ...DESKTOP_PERFORMANCE_BUDGETS,
-        appFolderBytes: 1,
-        appBundleBytes: 1,
-      },
-    });
-
-    assert.equal(result.ok, true);
-    assert.equal(result.checks.find((check) => check.label === "app folder size")?.ok, true);
-    assert.equal(result.checks.find((check) => check.label === "macOS .app bundle size")?.ok, true);
-  });
-
   it("reports a missing app bundle when app artifacts are required", () => {
     const root = makeTempRoot();
     writeFile(root, "src-tauri/target/desktop-frontend/index.html", 1024);

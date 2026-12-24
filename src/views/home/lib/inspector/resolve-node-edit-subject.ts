@@ -1,4 +1,4 @@
-import type { AgentActivityStatus } from "@/entities/vault-session";
+import { freshHeartbeat, type AgentActivityStatus } from "@/entities/vault-session";
 import { pickLastEditSubject, type LastEditSubjectFact } from "@/shared/lib/edit-provenance/last-edit-subject";
 import { hasUnaccountedMtimeChange } from "@/shared/lib/edit-provenance/mtime-conflict";
 
@@ -16,16 +16,11 @@ export function resolveNodeLastEditSubject(params: {
   selfEditTimestamps: ReadonlyMap<string, number>;
 }): LastEditSubjectFact | null {
   const { nodeId, sourceSlug, agentActivityStatus, agentFocusNodeId, selfEditTimestamps } = params;
-  const heartbeat = agentActivityStatus.heartbeat;
-  const hasFreshHeartbeat = Boolean(
-    heartbeat && agentActivityStatus.valid && !agentActivityStatus.stale,
-  );
-  const agentMatches = hasFreshHeartbeat && agentFocusNodeId === nodeId;
-  const agentAtMs = agentMatches && heartbeat ? Date.parse(heartbeat.updatedAt) : Number.NaN;
+  const heartbeat = agentFocusNodeId === nodeId ? freshHeartbeat(agentActivityStatus) : null;
   const selfEditAtMs = sourceSlug ? selfEditTimestamps.get(sourceSlug) ?? null : null;
 
   return pickLastEditSubject([
-    { kind: "agent", atMs: Number.isFinite(agentAtMs) ? agentAtMs : null },
+    { kind: "agent", atMs: heartbeat && Date.parse(heartbeat.updatedAt) },
     { kind: "human", atMs: selfEditAtMs },
   ]);
 }

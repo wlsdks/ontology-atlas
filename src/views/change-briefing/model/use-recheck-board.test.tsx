@@ -451,13 +451,13 @@ describe('what a mark covers', () => {
     expect(result.current.notices).toEqual({});
   });
 
-  it('keeps what a hook did to the commit with the press, telling a document Undo cannot take back from one it can', async () => {
+  it('keeps what someone saved while a press was committed, telling a document Undo cannot take back from one it can', async () => {
     const list = partsAt({ a: ONE, b: ONE });
-    git.commit.mockImplementation(async (input) => committed(pathsOf(input), { rewritten: pathsOf(input), diskDiffers: ['capabilities/b.md'], alsoCommitted: ['src/pay.ts'] }));
+    git.commit.mockImplementation(async (input) => committed(pathsOf(input), { rewritten: pathsOf(input), diskDiffers: ['capabilities/b.md'] }));
     const { result } = board(list);
     await steadied(result);
     press(result, ONE, staleRows(list));
-    await waitFor(() => expect(Object.values(result.current.presses)).toMatchObject([{ rewritten: ['a'], diskDiffers: ['b'], alsoCommitted: ['src/pay.ts'] }]));
+    await waitFor(() => expect(Object.values(result.current.presses)).toMatchObject([{ rewritten: ['a'], diskDiffers: ['b'] }]));
   });
 
   it('forgets why a row was left once a later press on its group marks it', async () => {
@@ -493,6 +493,21 @@ describe('what a mark covers', () => {
     act(() => result.current.undo(first));
     await waitFor(() => expect(Object.values(result.current.presses).map((kept) => kept.names)).toEqual([['b']]));
     expect(result.current.triage.total).toBe(1);
+  });
+
+  it('keeps a press, and says why, when Git can make no commit for its Undo', async () => {
+    const list = partsAt({ a: ONE });
+    const { result } = board(list);
+    await steadied(result);
+    press(result, 'row:a', staleRows(list));
+    await waitFor(() => expect(result.current.settled).toBe(1));
+    const [id] = Object.keys(result.current.presses);
+    const hold = { reason: 'git', detail: 'no name or email for commits' };
+    git.undo.mockResolvedValue({ outcome: 'held', commit: null, undone: [], skipped: [], detail: null, hold });
+    act(() => result.current.undo(id));
+    await waitFor(() => expect(result.current.notices).toEqual({ [id]: { kind: 'undo-held', ...hold } }));
+    expect(Object.keys(result.current.presses)).toEqual([id]);
+    expect(result.current.settled).toBe(1);
   });
 
   it('names only the parts still marked once an Undo took some of a press back', async () => {

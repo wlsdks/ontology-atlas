@@ -1,9 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use ::project_source::source_digest;
-use hardened_git::GitReadError;
+use confined_files::has_no_git_entry;
+use hardened_git::{GitReadError, OperationInProgress};
 use source_scan::{FolderPlacementError, place_folder};
 
+use super::briefing::valid_hash;
 use super::classify::first_nonempty_line;
 use super::runner::{GitRun, hardened_repository, run_git};
 use crate::coded_error::coded;
@@ -26,6 +28,15 @@ impl RepositoryTop {
     pub(crate) fn into_path(self) -> PathBuf {
         self.0
     }
+}
+
+/// What a file inside `.git` holds. Anything else under its name is an error: a pipe there would hold
+/// the read for ever.
+pub(super) fn read_plain_file(file: &Path) -> std::io::Result<Vec<u8>> {
+    if !std::fs::symlink_metadata(file)?.is_file() {
+        return Err(std::io::Error::other("not a plain file"));
+    }
+    std::fs::read(file)
 }
 
 /// `Ok(None)` outside a git repo, and also in one Git refuses: [`find_repo_root_or_refusal`] tells
@@ -81,16 +92,6 @@ fn printed_root(vault_dir: &Path, out: &GitRun) -> Option<RepositoryTop> {
         .flatten()
 }
 
-/// No `.git` in `folder` or in any folder above it. One that cannot be looked for counts as there.
-pub(super) fn has_no_git_entry(folder: &Path) -> bool {
-    folder.ancestors().all(|folder| {
-        matches!(
-            std::fs::symlink_metadata(folder.join(".git")),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound
-        )
-    })
-}
-
 /// What stands around a folder, for a caller that stops the search and reads why it failed.
 pub(crate) enum RepositoryAround {
     At(RepositoryTop),
@@ -127,9 +128,18 @@ pub(crate) fn locate_repository(
 fn trusted_root(vault_dir: &Path, printed: PathBuf) -> Option<RepositoryTop> {
     // Canonicalized to match vault_dir's pathspec base (for example /var vs /private/var).
     let canonical = crate::verbatim::canonicalize(&printed).unwrap_or(printed);
-    // On Windows the top is now spelled `\\?\C:\…` and `vault_dir` may be plain, as grants keep it.
-    (repo_toplevel_is_trustworthy(&canonical) && confined_files::is_within(&canonical, vault_dir))
-        .then_some(RepositoryTop(canonical))
+    (confined_files::is_repository_top_of(&canonical, vault_dir)
+        && crate::vault_root_rejection(&canonical).is_none())
+    .then_some(RepositoryTop(canonical))
+}
+
+/// The top of the worktree around `vault_dir`, by the rule of [`find_repo_root`] but without starting
+/// Git: `.git` is looked for on the way up.
+pub(crate) fn top_without_git(vault_dir: &Path) -> Option<PathBuf> {
+    let top = vault_dir
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())?;
+    trusted_root(vault_dir, top.to_path_buf()).map(RepositoryTop::into_path)
 }
 
 /// Whether the bound folder is still what it was connected as: the top of its own repository, or a
@@ -148,8 +158,23 @@ pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn repo_toplevel_is_trustworthy(toplevel: &Path) -> bool {
-    toplevel.join(".git").exists() && crate::vault_root_rejection(toplevel).is_none()
+/// Whether `folder` holds what Git keeps, not files a person works on: a bare repository, a `.git`
+/// folder, any folder inside either, or a folder whose `.git` names a bare repository. None has a
+/// work tree, so [`find_repo_root`] answers as it does outside a repository. A `git init` there would
+/// put a second, empty repository where everybody who has the folder as a remote then arrives.
+///
+/// Every run here refuses to find a bare repository by itself (`hardened_git`), which would read as
+/// "no" to this question. It is allowed for this one alone: `rev-parse` starts no program.
+pub(super) fn holds_git_data(folder: &Path) -> Result<bool, String> {
+    let asked = [
+        "-c",
+        "safe.bareRepository=all",
+        "rev-parse",
+        "--is-inside-git-dir",
+        "--is-bare-repository",
+    ];
+    let out = run_git(folder, &asked)?;
+    Ok(out.success && out.stdout.lines().any(|answer| answer == "true"))
 }
 
 /// `Err` outside a repo; this never auto-inits. The `git_init` button is a separate,
@@ -227,8 +252,27 @@ pub(super) fn divergence_counts(
     Ok((ahead, behind))
 }
 
-pub(super) fn get_head_hash(repo_root: &Path) -> Result<Option<String>, String> {
-    answer(repo_root, &["rev-parse", "HEAD"])
+/// The commit `HEAD` names, `None` before the first one. Git ends alike when it only failed, and what
+/// no commit holds is read with other rules, so that is an error here.
+pub(super) fn read_head(repo_root: &Path) -> Result<Option<String>, String> {
+    let named = run_git(repo_root, &["rev-parse", "HEAD"])?;
+    let hash = named.stdout.trim();
+    if named.success && valid_hash(hash) {
+        return Ok(Some(hash.to_string()));
+    }
+    // Before its first commit a branch is checked out that no list of branches holds.
+    if let Some(branch) = answer(repo_root, &["symbolic-ref", "-q", "HEAD"])? {
+        let same = ["for-each-ref", "--format=%(refname)", &branch];
+        let same = run_git(repo_root, &same)?;
+        if same.success && !same.stdout.lines().any(|name| name == branch) {
+            return Ok(None);
+        }
+    }
+    let said = first_nonempty_line(&named.stderr);
+    Err(coded(
+        "git-command-failed",
+        said.unwrap_or_else(|| "HEAD".into()),
+    ))
 }
 
 pub(super) fn get_remote_url(
@@ -238,20 +282,15 @@ pub(super) fn get_remote_url(
     answer(repo_root, &["remote", "get-url", remote_name])
 }
 
-/// A merge or rebase git stopped in the middle of, read from the marker files git leaves in its
-/// directory. While one stands, a commit, Pull or Push would act on a half-finished state.
-pub(super) fn operation_in_progress(repo_root: &Path) -> Result<Option<&'static str>, String> {
-    let marker = |name: &str| -> Result<bool, String> {
-        let place = answer(repo_root, &["rev-parse", "--git-path", name])?;
-        Ok(place.is_some_and(|place| repo_root.join(place).exists()))
-    };
-    Ok(if marker("rebase-merge")? || marker("rebase-apply")? {
-        Some("rebase")
-    } else if marker("MERGE_HEAD")? {
-        Some("merge")
-    } else {
-        None
-    })
+/// What Git was stopped in the middle of. One that did not answer is an error, never "nothing".
+pub(super) fn unfinished(repo_root: &Path) -> Result<Option<OperationInProgress>, String> {
+    let place = run_git(repo_root, &["rev-parse", "--absolute-git-dir"])?;
+    if !place.success {
+        let said = first_nonempty_line(&place.stderr);
+        return Err(coded("git-command-failed", said.unwrap_or_default()));
+    }
+    let git_dir = place.stdout.trim_end_matches(['\r', '\n']);
+    Ok(OperationInProgress::in_git_dir(Path::new(git_dir)))
 }
 
 /// `git symbolic-ref -q HEAD` fails exactly then.

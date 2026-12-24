@@ -24,7 +24,10 @@
   "documentsCtaStatic": "시작하기",
   "recentForget": "목록에서 제거",
   "recentForgetArmed": "한 번 더 누르면 에이전트 되돌리기 기록과 함께 제거",
-  "recentForgetMapsStay": "{names} 지도는 남지만, 코드를 읽으려면 코드 폴더를 다시 골라야 할 수 있어요.",
+  "recentForgetMapsStay": "{names} 지도는 목록에 남지만, Atlas를 다시 켜면 코드 폴더를 다시 고를 때까지 코드를 읽지 못해요.",
+  "recentForgetCodeToo": "Atlas를 다시 켜면 {names} 코드를 읽지 못해요. 목록의 다른 지도는 이 코드를 쓰지 않아요.",
+  "recentForgetChecking": "함께 사라지는 것을 확인하는 중…",
+  "recentForgetUnchecked": "남는 지도가 코드를 읽지 못하게 되는지 확인하지 못했어요.",
   "keywords": {
     "folder": "폴더 열기 바꾸기 전환 위치",
     "path": "경로 위치 파인더 복사",

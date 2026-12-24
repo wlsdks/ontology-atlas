@@ -31,7 +31,7 @@
 place = "app-data"
 path = "granted-vault-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::forget_recorded", "Registry::persist", "Registry::put_back"]
+written_by = ["Registry::persist", "removal::Registry::forget", "removal::Registry::forget_everything", "removal::Registry::put_back"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -41,7 +41,7 @@ newer_case = "a_newer_vault_grants_file_is_kept_as_it_is"
 place = "app-data"
 path = "granted-source-roots.json"
 owner = "ontology_atlas::vault::grants"
-written_by = ["Registry::persist_sources"]
+written_by = ["Registry::persist_sources", "removal::Registry::forget_everything", "removal::Registry::forget_sources"]
 kind = "record"
 consent = true
 cap = "1 MiB"
@@ -106,7 +106,7 @@ newer_case = "a_newer_undo_vault_root_is_kept_as_it_is"
 place = "app-data"
 path = "agent-undo/<vault key>/taken-off-the-list"
 owner = "agent_undo::undo_store::removal"
-written_by = ["UndoStore::mark_taken_off"]
+written_by = ["write_mark"]
 kind = "scratch"
 
 [[file]]
@@ -237,6 +237,7 @@ written_by = ["append"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_source_briefing_log_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
@@ -579,6 +580,7 @@ kind = "log"
 format = 1
 format_field = "v"
 cap = "500 lines"
+newer_case = "a_newer_rounds_ledger_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -587,7 +589,8 @@ owner = "src/entities/library-round/model/map-check-result.ts"
 kind = "record"
 format = 1
 format_field = "v"
-cap = "4,000,000 characters"
+cap = "4,000,000 bytes"
+newer_case = "a_newer_map_check_result_is_kept_as_it_is"
 
 [[file]]
 place = "vault"

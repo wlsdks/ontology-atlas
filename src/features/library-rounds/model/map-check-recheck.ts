@@ -20,6 +20,8 @@ export type MapCheckRecheck =
   | { state: 'none' }
   /** The result file could not be read. */
   | { state: 'failed' }
+  /** A newer Atlas wrote the result file. */
+  | { state: 'newer' }
   | {
       state: 'ready';
       checkedAt: string;
@@ -40,6 +42,7 @@ export function selectMapCheckRecheck(reading: MapCheckReading | null): MapCheck
   if (!reading) return { state: 'reading' };
   if (reading.status === 'none') return { state: 'none' };
   if (reading.status === 'unreadable') return { state: 'failed' };
+  if (reading.status === 'newer') return { state: 'newer' };
   const { check } = reading;
   const newlyStale = new Set<string>();
   const areaBehind: AreaBehindRow[] = [];

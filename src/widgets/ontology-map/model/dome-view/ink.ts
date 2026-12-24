@@ -113,3 +113,8 @@ export const DOME_NODE_PX: Readonly<Record<DomeViewKind, number>> = {
  * floor. `dome-rim-contrast.contract.test.ts` derives it from the tokens.
  */
 export const DOME_RIM_FOG_FLOOR = 0.75;
+
+/** What the rim's alpha is multiplied by at this fog, so the rim keeps the floor while the body fades. */
+export function domeRimAlphaScale(fog: number): number {
+  return fog > 1e-4 ? Math.max(1, DOME_RIM_FOG_FLOOR / fog) : 1;
+}

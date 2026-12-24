@@ -6,7 +6,6 @@ import { groupLedgerByDay, passDurationSeconds } from "./ledger-days";
 
 function pass(overrides: Partial<RoundPassEntry> = {}): RoundPassEntry {
   return {
-    v: 1,
     id: "p",
     roundId: "r1",
     roundName: "Pages still match",

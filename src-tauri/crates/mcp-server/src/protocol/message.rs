@@ -13,7 +13,6 @@ use indexmap::IndexMap;
 use serde_json::value::RawValue;
 
 use super::id::Id;
-use super::surrogates::{contains_lone, without_lone};
 use crate::raw_json::{Kind, string_value};
 
 /// The members of a request's `params`, in the order sent, each left as text.
@@ -185,7 +184,7 @@ fn malformed_arguments(text: &str) -> Vec<String> {
     arguments
         .into_iter()
         .flatten()
-        .filter(|(_, value)| contains_lone(value.get()))
+        .filter(|(_, value)| matches!(whole_characters::in_json_text(value.get()), Cow::Owned(_)))
         .map(|(name, _)| name)
         .collect()
 }
@@ -218,7 +217,7 @@ fn restore_exact_ids(text: &str, inbound: &mut Inbound) {
 /// id and a cancelled request id are read from the line as written, so a lone surrogate in one is
 /// neither lost nor merged with another id, and the arguments that held one are named.
 pub fn read_line(text: &str) -> Option<Inbound> {
-    let readable = without_lone(text);
+    let readable = whole_characters::in_json_text(text);
     let mut inbound = classify(&readable)?;
     if matches!(readable, Cow::Owned(_)) {
         restore_exact_ids(text, &mut inbound);

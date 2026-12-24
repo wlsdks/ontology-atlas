@@ -91,8 +91,10 @@ const MAC_PATH = '/Users/me/acme/organization/roles/x.md';
 
 const applied = (events: AcpEvent[]) => events.some((event) => event.kind === 'notice' && event.text === 'applied-without-review');
 
+interface CardCondition { name: string; setting: SessionSetting; undoReady?: boolean; tracked?: boolean; undoNotice?: boolean }
+
 /** Each way the person's setting or the undo store keeps a card for a write that would otherwise apply. */
-const CARD_CONDITIONS: Array<{ name: string; setting: SessionSetting; undoReady?: boolean; tracked?: boolean; undoNotice?: boolean }> = [
+const CARD_CONDITIONS: CardCondition[] = [
   { name: 'Ask before every write', setting: { writesWithoutCard: false } },
   { name: 'undo is not ready', setting: {}, undoReady: false, undoNotice: true },
   { name: 'plan mode', setting: { modeId: 'plan' } },
@@ -178,6 +180,44 @@ describe('the judge is not passed by a change of letter case', () => {
     expect(await askPermission(edit('/Users/me/acme/wiki/a.md'), value)).toBe('allow');
     expect(judge.judge).not.toHaveBeenCalled();
     expect(applied(events)).toBe(true);
+  });
+});
+
+describe('a page the screen found fitting', () => {
+  const PAGE = '/Users/me/acme/wiki/a.md';
+
+  it('applies where any vault Markdown write would, and the notice names the page as checked', async () => {
+    const { value, events, pending } = session(MAC_ROOT, null);
+    value.autoDecideRef.current = async () => ({ fits: 'wiki/a.md' });
+    expect(await askPermission(edit(PAGE), value)).toBe('allow');
+    expect(events).toEqual([expect.objectContaining({ kind: 'notice', text: 'auto-allowed', detail: 'wiki/a.md' })]);
+    expect(pending).toHaveLength(0);
+  });
+
+  it.each<CardCondition & { pathVerdict?: 'ask' }>([
+    ...CARD_CONDITIONS,
+    { name: 'Rust places the file outside the folder', setting: {}, pathVerdict: 'ask' },
+  ])('shows the card when $name', async ({ setting, undoReady = true, tracked = true, pathVerdict = 'allow-inside-vault' as const }) => {
+    undo.ready = undoReady;
+    undo.tracked = tracked;
+    const { value, events, pending } = session(MAC_ROOT, null, setting);
+    value.autoDecideRef.current = () => ({ fits: 'wiki/a.md' });
+    void askPermission({ ...edit(PAGE), pathVerdict }, value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(events.some((event) => event.kind === 'notice' && event.text === 'auto-allowed')).toBe(false);
+  });
+});
+
+describe('a screen rule that fails', () => {
+  it.each([
+    ['throws', () => { throw new Error('gone'); }],
+    ['rejects', () => Promise.reject(new Error('gone'))],
+  ])('keeps the card for a write that would otherwise apply when it %s', async (_how, rule) => {
+    const { value, events, pending } = session(MAC_ROOT, judging([]));
+    value.autoDecideRef.current = rule;
+    void askPermission(edit('/Users/me/acme/wiki/a.md'), value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    expect(applied(events)).toBe(false);
   });
 });
 

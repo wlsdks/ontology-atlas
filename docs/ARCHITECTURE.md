@@ -65,7 +65,8 @@ stays in this file.
 │ ├─ /ontology/edit          compatibility redirect      │
 │ ├─ /ontology/studio        compatibility → topology    │
 │ ├─ /ontology/insights      compatibility → map         │
-│ ├─ /git                    vault Git workbench         │
+│ ├─ /git                    Git: repository · ontology  │
+│ │                          tabs                        │
 │ ├─ /changes                Review: to review ·         │
 │ │                          unverified · merged         │
 │ ├─ /work-status            Monitor: sessions ·         │
@@ -178,7 +179,7 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass both logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`) and `llm-audit.jsonl` (`vault_sent_log`) are read so. |
+| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`) and `agent-activity.json` (`vault_agent_heartbeat`) are read so. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -378,6 +379,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
@@ -830,7 +832,7 @@ desktop-only ability. The canonical roster is the bridge table in
 | Bridge | Module | What it does in the app |
 |---|---|---|
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
-| Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the vault's history and snapshots |
+| Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
 | Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/src/gray_area.rs` | Inspects the bound code root |
 | Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/src/agent_files/`, `src-tauri/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
@@ -1095,7 +1097,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   local-time cadence math, the `.ontology-atlas/rounds.json` store and the
   `rounds-ledger.jsonl` pass ledger (500-line cap), and the map check's two files beside
   them: `map-check-schedule.json`, apart so an older build never meets its kind, and
-  `map-check-result.json`, the last finished check. `src/features/library-rounds/`
+  `map-check-result.json`, the last finished check. Rust reads the ledger and that check
+  (`src-tauri/crates/vault-records/`); the page writes them. `src/features/library-rounds/`
   holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as
   code), the service pass brief, the local consistency pass, and the tick planner.
   `src/views/library/lib/rounds/use-rounds-runner.ts` is the clock and the hands: one
@@ -1337,8 +1340,7 @@ in a test browser that installs the faked app runtime). The bundled
                            "download this app" to someone who is already running it, and the
                            shell chrome and the content always agree on which of the two
 /topology                  map + contextual relation editor + change review. Any link labelled
-                           "map" or "edit relation" points here, not at / (gate:
-                           tests/contract/routes/map-destination-route.contract.test.ts)
+                           "map" or "edit relation" points here, not at /
 /architecture              the Harness destination (relabelled from Architecture since
                            2026-09-13; route unchanged). Tabs on ?view=: context,
                            guardrails, checks and improve (app only, with a connected
@@ -1365,8 +1367,9 @@ in a test browser that installs the faked app runtime). The bundled
                            /architecture/?view=overview with other flags kept; tab=library →
                            /library/?tab=wiki; review=analysis:<id> or node=<slug> →
                            /topology/?p=<canonical id>; anything else → /topology/
-/git                       local vault git history / snapshot workbench; remains a
-                           primary desktop-rail destination with contextual links too
+/git                       Git for the repository around the open folder. Opens on Repository
+                           (changes, commit, history); ?tab=ontology reads the same history by
+                           concept and document. A primary desktop-rail destination
 /agents                    coding agents this computer can run — the app launches them and
                            you talk to them here. Fetches Node and the pinned CLI into an
                            app-only folder when they are missing, runs the eight-step

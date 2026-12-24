@@ -12,6 +12,7 @@ function confirmFor(atlasTaken: boolean): ReturnType<typeof useBuildFromCode> {
   return {
     stage: 'confirm',
     location: { projectRoot: '/Users/dana/shop', vaultRoot: '/Users/dana/shop/atlas', displayPath: '/Users/dana/shop/atlas' },
+    picked: '/Users/dana/shop',
     reusesExisting: false,
     atlasTaken,
     errorText: null,

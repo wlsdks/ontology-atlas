@@ -44,16 +44,9 @@ describe('vault-local agent config validation', () => {
     }
   });
 
-  it('rejects the retired npm launch even when its package name looks right', () => {
-    const command = 'npx';
-    const args = ['-y', 'ontology-atlas-mcp'];
-
-    expect(looksLikeOmotMcpJson(mcpJson(command, args), { expectedVault: '.' })).toBe(false);
-    expect(looksLikeOmotCodexToml(codexToml(command, args), { expectedVault: '.' })).toBe(false);
-  });
-
   it('rejects arbitrary or incomplete launch shapes instead of matching a substring', () => {
     const invalidLaunches: Array<[string, string[]]> = [
+      ['npx', ['-y', 'ontology-atlas-mcp']],
       ['node', []],
       ['node', ['/tmp/not-atlas.js']],
       ['node', [sourceEntrypoint, '--extra']],

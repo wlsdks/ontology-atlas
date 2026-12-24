@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   parseWebviewVerifyPayload,
   validateWebviewVerifyPayload,
   waitForWebviewVerifyPayload,
 } from "./verify-macos-app-launch.mjs";
+
+const rail = JSON.parse(readFileSync(new URL("../../messages/en/navRail.json", import.meta.url), "utf8"));
 
 test("WebView verification payload parser uses the latest reported DOM snapshot", () => {
   const loadingPayload = {
@@ -19,7 +22,7 @@ test("WebView verification payload parser uses the latest reported DOM snapshot"
   };
   const loadedPayload = {
     ...loadingPayload,
-    bodyText: "Workspace\nOntology\nRelief\nConcept map",
+    bodyText: `${rail.map}\n${rail.library}`,
     bodyChildren: 19,
     readyState: "complete",
     markers: {

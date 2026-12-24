@@ -7,6 +7,7 @@ const session = vi.hoisted(() => ({
 const health = vi.hoisted(() => ({ ask: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => session.vault,
+  freshHeartbeat: () => null,
   useVaultIdentityScope: () => 'test',
   heldFolderOf: (manifest: { identity: unknown } | null) => manifest,
 }));

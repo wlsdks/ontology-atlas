@@ -48,7 +48,8 @@ Needs input), and the waiting count stays on its tile.
 - Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills
   the rest of the window, beside the queue at every app width; each side scrolls on its own and the
   button stays in view. Every item takes one form: who asks, the ask as the headline, the answer or the
-  buttons with a line that says what each does, then what the document says under a rule.
+  buttons with a line that says what each does, then what the document says under a rule. A question is
+  headed by its last sentence; what its writer said before it, why it is asked, stands under it.
 - A kept document is headed by its agent's note or, without one, its first open question; the rest of
   its questions stand under it, and the line beside the button says to write the decision in the
   document and mark it decided there. A document that says neither says so.

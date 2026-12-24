@@ -17,8 +17,8 @@ use crate::llm::chat::{
     refuse_remote_local_model, verify_draft, verify_outcome,
 };
 use crate::llm::folder_side::FolderSide;
-use crate::llm::http::{Call, Failure, Stop};
-use crate::llm::logged::{Sent, Transport, send_logged};
+use crate::llm::http::{Failure, Stop};
+use crate::llm::logged::{LoggedPost, Sent, Transport, send_logged};
 use crate::llm::verify::Target;
 use crate::llm_audit::{self, AuditOutcome, AuditToolRef};
 
@@ -198,13 +198,16 @@ impl<'a> LoggedOutbound<'a> {
         let line = llm_audit::reserve(self.vault, verify_draft(url, body), llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
         let headers = [("content-type".to_string(), "application/json".to_string())];
-        let call = Call::post(url, body.as_bytes())
-            .headers(&headers)
-            .total(SHOW_TIMEOUT);
+        let post = LoggedPost {
+            url,
+            headers: &headers,
+            body,
+            total: SHOW_TIMEOUT,
+        };
         let mut stopped = self.control.arm_send();
         let sent = send_logged(
             line,
-            &call,
+            &post,
             self.transport,
             Stop::Signal(&mut stopped),
             counted(verify_outcome),
@@ -294,13 +297,16 @@ impl<'a> LoggedOutbound<'a> {
         );
         let line = llm_audit::reserve(self.vault, draft, llm_audit::START_WAIT)
             .map_err(|_| SendFailure::AuditBlocked)?;
-        let call = Call::post(&route.url, send.body.as_bytes())
-            .headers(&route.headers)
-            .total(timeout);
+        let post = LoggedPost {
+            url: &route.url,
+            headers: &route.headers,
+            body: send.body,
+            total: timeout,
+        };
         let mut stopped = self.control.arm_send();
         let exchange = send_logged(
             line,
-            &call,
+            &post,
             self.transport,
             Stop::Signal(&mut stopped),
             counted(agent_outcome),

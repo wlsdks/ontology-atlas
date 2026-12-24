@@ -35,7 +35,6 @@
   },
   "state": {
     "missing": "이 경로에 더 이상 없어요. 이름이 바뀌거나 이동되었거나, 마운트되지 않은 볼륨에 있어요.",
-    "missingShort": "폴더를 찾을 수 없어요",
     "unknown": "이 폴더에 닿는지 확인하지 못했어요."
   },
   "choose": {
@@ -118,6 +117,9 @@
   "forgetFailed": "{name} 폴더를 목록에서 빼지 못했어요. 다시 시도해 주세요.",
   "forgetNewer": "폴더 목록을 더 새 버전의 Atlas가 저장해서 이 Atlas에서는 {name} 폴더를 뺄 수 없어요. 그 Atlas에서 빼 주세요.",
   "forgetPermissionNotFound": "{name} 폴더를 목록에서 뺐지만, 그 폴더의 권한 기록은 찾지 못해서 권한은 거두지 못했어요.",
+  "forgetEveryNewer": "권한을 더 새 버전의 Atlas가 저장해서 이 Atlas에서는 거둘 수 없어요. 그 Atlas에서 목록을 지워 주세요.",
+  "forgetEveryFailed": "목록은 지웠지만 권한을 모두 거두지는 못했어요. 다시 시도해 주세요.",
+  "forgetEveryUndoLeft": "에이전트 되돌리기 기록을 모두 지우지는 못했어요. 목록을 다시 지워 주세요.",
   "door": {
     "another": "다른 폴더 열기…",
     "missing": "찾을 수 없음 {count}",

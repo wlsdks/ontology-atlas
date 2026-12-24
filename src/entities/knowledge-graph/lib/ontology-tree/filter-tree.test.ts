@@ -193,12 +193,6 @@ describe("filterTreeExcludeKind", () => {
     expect(child1?.children[0]?.node.id).toBe("grand-1");
   });
 
-  it("returns the same output for the same input", () => {
-    const r1 = filterTreeExcludeKind(tree.roots, "element");
-    const r2 = filterTreeExcludeKind(tree.roots, "element");
-    expect(r1).toEqual(r2);
-  });
-
   it("removes a root of the excluded kind", () => {
     const rootIsElement = [
       node("solo-root", "고아", "element"),

@@ -4,7 +4,7 @@
 use super::failure::During;
 use super::lock;
 use super::types::VectorSource;
-use crate::llm::{
+use crate::llm::meaning::{
     BuildPlan, BuiltinModel, EmbedError, EmbedSession, Embedder, LocalRunner, ModelProgress,
     ModelRuntime,
 };

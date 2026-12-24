@@ -165,6 +165,10 @@ pub(crate) fn start_in(
     {
         return Err(ALREADY_RUNNING.to_string());
     }
+    // The commit of the fix would be refused once the agent is done.
+    if !crate::git::has_identity(repo_root, &[]).map_err(|reason| failed(&reason))? {
+        return Err(crate::git::NO_IDENTITY.to_string());
+    }
     let base_commit = head_commit(repo_root)?;
     let branch = free_name(starts, fixes_root, repo_root, &wanted)?;
     own_folder(&group)?;

@@ -1031,9 +1031,11 @@ name = "confined-files"
 version = "0.1.0"
 dependencies = [
  "confined-files",
+ "dirs",
  "dunce",
  "icu_normalizer",
  "insta",
+ "nix",
  "proptest",
  "regex",
  "rustix",
@@ -3445,6 +3447,7 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
 ]
 
@@ -4141,6 +4144,7 @@ dependencies = [
  "confined-files",
  "dirs",
  "dunce",
+ "flate2",
  "folder-answers",
  "futures-util",
  "hardened-git",
@@ -4159,6 +4163,7 @@ dependencies = [
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
+ "once_cell",
  "ontology-graph",
  "open-folder",
  "organization-documents",
@@ -4201,6 +4206,7 @@ dependencies = [
  "vault-index",
  "vault-records",
  "vault-validation",
+ "whole-characters",
  "wiki-pages",
  "windows-native-keyring-store",
  "windows-sys 0.101.0",
@@ -6949,6 +6955,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -7153,6 +7160,7 @@ dependencies = [
  "memchr",
  "serde",
  "serde_json",
+ "whole-characters",
 ]
 
 [[package]]
@@ -7508,6 +7516,13 @@ dependencies = [
  "thiserror 2.0.21",
  "windows",
  "windows-core",
+]
+
+[[package]]
+name = "whole-characters"
+version = "0.1.0"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

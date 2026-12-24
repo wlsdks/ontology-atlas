@@ -14,24 +14,13 @@ impl Scratch {
         let dir = crate::test_folder::TestFolder::new(&format!("remote-state-{name}"));
         let work = dir.join("work");
         let origin = dir.join("origin.git");
-        fs::create_dir_all(&work).unwrap();
+        test_git_settings::repository(&work, &test_git_settings::TESTER);
         let scratch = Self {
             _dir: dir,
             work,
             origin,
         };
-        scratch.git(&["init", "-q", "-b", "main"]);
-        scratch.git(&["config", "user.email", "test@example.invalid"]);
-        scratch.git(&["config", "user.name", "atlas test"]);
-        scratch.git(&["config", "commit.gpgsign", "false"]);
-        scratch.git(&["config", "core.autocrlf", "false"]);
         scratch.commit("one.md", "one");
-        let out = Command::new("git")
-            .args(["init", "-q", "--bare", "-b", "main"])
-            .arg(&scratch.origin)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git init --bare");
         scratch
     }
 
@@ -68,23 +57,17 @@ impl Scratch {
         self.git(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
     }
 
-    /// The process id a hook wrote to `.git/<file>`, once it has.
+    /// Until the guard drops, Atlas runs a program that does `first` and is then the real Git.
     #[cfg(unix)]
-    pub(super) fn written_pid(&self, file: &str) -> u32 {
-        let path = self.work.join(".git").join(file);
-        let started = std::time::Instant::now();
-        loop {
-            if let Ok(text) = fs::read_to_string(&path)
-                && let Ok(pid) = text.trim().parse()
-            {
-                return pid;
-            }
-            assert!(
-                started.elapsed() < std::time::Duration::from_secs(30),
-                "no pid in {file}"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(20));
-        }
+    pub(super) fn with_git(&self, first: &str) -> crate::test_git::stand_in::Guard {
+        let folder = self.work.with_file_name("stand-in-git");
+        fs::create_dir_all(&folder).unwrap();
+        let real_path = std::env::var("PATH").unwrap();
+        crate::test_program::write_stand_in(
+            &folder.join("git"),
+            &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
+        );
+        crate::test_git::stand_in::install(&folder, std::time::Duration::from_secs(60))
     }
 
     /// The locks a `git` that ended without cleaning up left in `.git`.
@@ -97,8 +80,10 @@ impl Scratch {
             .collect()
     }
 
+    /// Makes the bare repository and names it `origin`.
     pub(super) fn add_origin(&self) {
         let origin = self.origin.to_string_lossy().into_owned();
+        self.git(&["init", "-q", "--bare", "-b", "main", &origin]);
         self.git(&["remote", "add", "origin", &origin]);
     }
 

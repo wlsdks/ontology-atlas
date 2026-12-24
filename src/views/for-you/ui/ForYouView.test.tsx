@@ -832,6 +832,9 @@ describe('A row that arrives while an item is open', () => {
 });
 
 describe('Answering a question', () => {
+  // A failed case must not leave its clock to the next one.
+  afterEach(() => vi.restoreAllMocks());
+
   const typed = 'Yes, one cache for all.';
   const asked = { ...question, document: cacheDocument };
   const other = { ...question, slug: 'capabilities/queue', statement: 'Is the queue ordered?', document: { ...cacheDocument, slug: 'capabilities/queue' } };
@@ -1085,7 +1088,7 @@ describe('Answering a question', () => {
 
   it('clears one result for a double click or a second J, and the next once the press is a new one', () => {
     let now = NOW;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const rows = ['capabilities/audit', asked.slug].map((slug): ForYouQuestionRow => ({ ...asked, slug, asSent: { ...asked, slug }, left: true }));
     for (const press of [
       () => fireEvent.click(within(stage()).getByTestId('for-you-done')),
@@ -1108,7 +1111,6 @@ describe('Answering a question', () => {
       cleanup();
       now += 401;
     }
-    clock.mockRestore();
   });
 
   it('clears nothing on the last row for an arrow or a held key, or while a turn or its undo runs', () => {
@@ -1220,7 +1222,6 @@ describe('Answering a question', () => {
     now += 500;
     fireEvent.click(discard, { detail: 1 });
     expect(onDiscard).toHaveBeenCalledTimes(1);
-    vi.restoreAllMocks();
   });
 
   it('keeps words typed for a question that is gone where they were typed, to finish, move or discard and never to send', () => {
@@ -1257,7 +1258,6 @@ describe('Answering a question', () => {
     expect(onDiscard).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ statement: asked.statement }));
     update(reads(reworded), answersOf());
     expect(shownRows()[0]).toHaveFocus();
-    vi.restoreAllMocks();
   });
 
   it('offers no send for a question gone after its answer was undone or came to nothing, and lets both go with the words', () => {
@@ -1306,7 +1306,6 @@ describe('Answering a question', () => {
     expect(field()).toHaveValue(typed);
     expect(field()).toHaveFocus();
     expect((field() as HTMLTextAreaElement).selectionStart).toBe(typed.length);
-    vi.restoreAllMocks();
   });
 
   it('names no question to move to where the document asks none that is free', () => {

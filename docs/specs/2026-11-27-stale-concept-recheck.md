@@ -508,4 +508,8 @@ None. The owner delegated three choices to the lead, who decided them on 2026-11
   the run and leaves the commit to undo; an undone concept waits for a change; two answers for
   one concept are none; the map's line counts a mark only while the document is unchanged since;
   a concept too large for any run is listed instead of waiting.
+- 2026-12-24: the edge case "Signed commits and hooks", Flow step 5 and criterion 6 no longer hold for
+  hooks. The commit of a run and its undo are Atlas's own: they start no hook and no signing program
+  only the repository names, and a missing name or email holds the run before the agent's turn
+  (`docs/records/decisions/2026-12-24-recheck-commit-runs-no-hook-902ffeb8-cc08-4e75-a3af-7d590e4e07ca.md`).
 - 2026-12-19: status set to historical. Built: src-tauri/src/git/recheck.rs implements the scheduled recheck it specifies.

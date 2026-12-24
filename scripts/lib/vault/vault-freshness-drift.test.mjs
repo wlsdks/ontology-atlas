@@ -99,15 +99,14 @@ test("buildFreshnessCommentMarkdown — returns null for an empty stale list (no
   assert.equal(buildFreshnessCommentMarkdown(undefined), null);
 });
 
-test("buildFreshnessCommentMarkdown — includes the stable marker and one row per stale node", () => {
+test("buildFreshnessCommentMarkdown — includes the stable marker, one row per stale node and the file to edit", () => {
   const markdown = buildFreshnessCommentMarkdown([
-    { slug: "capabilities/auth", kind: "capability", matchedFiles: ["src/features/auth/token.ts"] },
-    { slug: "elements/token", kind: "element", matchedFiles: ["src/token.ts"] },
+    { slug: "capabilities/auth", file: "docs/ontology/capabilities/auth.md", kind: "capability", matchedFiles: ["src/features/auth/token.ts"] },
+    { slug: "elements/token", file: "docs/ontology/elements/token.md", kind: "element", matchedFiles: ["src/token.ts"] },
   ]);
   assert.ok(markdown.startsWith(FRESHNESS_COMMENT_MARKER));
   assert.match(markdown, /2 node\(s\) may go stale/);
   assert.match(markdown, /`capabilities\/auth`/);
   assert.match(markdown, /`src\/features\/auth\/token\.ts`/);
-  assert.match(markdown, /ontology-atlas node capabilities\/auth/);
-  assert.match(markdown, /ontology-atlas node elements\/token/);
+  assert.match(markdown, /^- `docs\/ontology\/capabilities\/auth\.md`\n- `docs\/ontology\/elements\/token\.md`$/m);
 });

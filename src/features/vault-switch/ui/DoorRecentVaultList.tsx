@@ -20,11 +20,12 @@ import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { FolderPathLine } from './FolderPathLine';
-import { ForgetFolderButton } from './ForgetFolderButton';
+import { ForgetFolderButton, ForgetFolderQuestion } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
-import { useStayingMapsNote } from '../model/use-staying-maps-note';
+import { useRemovalNote, type TellRemovals } from '../model/use-removal-notes';
+import { useArmedPress } from '@/shared/ui/controls/armed-chip';
 
 const KIND_GLYPH = { code: 'code', fde: 'organization' } as const;
 
@@ -66,6 +67,7 @@ export function DoorRecentVaultList({
   onForget,
   onForgetAll,
   onLocate,
+  tellRemovals,
 }: {
   records: ReadonlyArray<LocalFsHandleRecord>;
   currentKey: string | null;
@@ -86,6 +88,7 @@ export function DoorRecentVaultList({
   onForget: (record: LocalFsHandleRecord) => void;
   onForgetAll?: (records: readonly LocalFsHandleRecord[]) => void;
   onLocate?: () => void;
+  tellRemovals: TellRemovals;
 }) {
   const t = useTranslations('vaultSwitch');
   const reachability = useRecentVaultReachability(records);
@@ -94,7 +97,7 @@ export function DoorRecentVaultList({
   const listRef = useRef<HTMLDivElement>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
-  const forgetNote = useStayingMapsNote(records);
+  const removalNote = useRemovalNote(tellRemovals);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
   const fallback = defaultActiveRow(shown);
@@ -211,7 +214,7 @@ export function DoorRecentVaultList({
                 onActive={onActiveChange}
                 onOpen={onOpen}
                 onForget={forgetListed}
-                forgetNote={forgetNote}
+                removalNote={removalNote}
                 t={t}
               />
             ))}
@@ -240,6 +243,7 @@ export function DoorRecentVaultList({
           onForget={forgetMissing}
           onForgetAll={forgetAllMissing}
           onLocate={onLocate}
+          tellRemovals={tellRemovals}
           t={t}
         />
       </div>
@@ -257,7 +261,7 @@ function DoorRecentVaultRow({
   onActive,
   onOpen,
   onForget,
-  forgetNote,
+  removalNote,
   t,
 }: {
   row: RecentVaultRow;
@@ -270,7 +274,7 @@ function DoorRecentVaultRow({
   onActive: (record: LocalFsHandleRecord, reachability: RecentVaultReachability) => void;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
-  forgetNote: (record: LocalFsHandleRecord) => string | null;
+  removalNote: ReturnType<typeof useRemovalNote>;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
@@ -282,6 +286,7 @@ function DoorRecentVaultRow({
   const number = counts?.organization?.documents ?? counts?.conceptCount ?? null;
   const unit = number === null ? null : t(counts?.organization ? 'organizationUnit' : 'conceptUnit', { count: number });
   const forgettable = !row.isCurrent;
+  const forget = useArmedPress(() => onForget(row.record), () => removalNote(row.record));
   const openAriaLabel = [t('openFolder', { name: row.name }), row.path, contents, when, row.kind ? t(`kind.${row.kind}`) : null, unreached ? t('state.unknown') : null]
     .filter(Boolean)
     .join(' · ');
@@ -295,6 +300,8 @@ function DoorRecentVaultRow({
       className="group relative"
       onPointerEnter={() => onActive(row.record, row.reachability)}
     >
+      {/* The remove mark centres on this, not on the row, so a question under it moves nothing. */}
+      <div className="relative">
       <button
         type="button"
         data-testid="recent-vault-open"
@@ -367,9 +374,11 @@ function DoorRecentVaultRow({
       {/* A fixed column over the row's right edge; the folder last open keeps it empty. */}
       <div className="absolute inset-y-0 right-1.5 flex items-center">
         {forgettable ? (
-          <ForgetFolderButton name={row.name} path={row.path} busy={busy} note={forgetNote(row.record)} onForget={() => onForget(row.record)} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
+          <ForgetFolderButton name={row.name} path={row.path} busy={busy} forget={forget} className="shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100" />
         ) : null}
       </div>
+      </div>
+      <ForgetFolderQuestion forget={forget} className="pl-[2.75rem] pr-10 pt-1.5" />
     </div>
   );
 }

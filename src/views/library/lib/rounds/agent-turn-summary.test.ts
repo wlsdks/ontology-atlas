@@ -30,6 +30,7 @@ describe("summarizeAgentTurn", () => {
     const summary = summarizeAgentTurn([agent("first"), agent(`last\n  words ${"x".repeat(400)}`)]);
     expect(summary.answer?.startsWith("last words x")).toBe(true);
     expect(summary.answer).toHaveLength(280);
+    expect(summarizeAgentTurn([agent(`x${"🚀".repeat(200)}`)]).answer).toBe(`x${"🚀".repeat(139)}`);
   });
 
   it("has no answer when the agent said nothing", () => {

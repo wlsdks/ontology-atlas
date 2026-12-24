@@ -229,7 +229,10 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     if (committed.rewritten.length > 0) {
       // The commit stays for the person to read and undo; Atlas never rewrites history.
       record.error = "commit-rewritten";
-      record.rewritten = committed.rewritten;
+      const differs = committed.diskDiffers ?? [];
+      const rewritten = committed.rewritten.filter((path) => !differs.includes(path));
+      if (rewritten.length > 0) record.rewritten = rewritten;
+      if (differs.length > 0) record.diskDiffers = differs;
       return finish("failed", { ...toolFacts, checked });
     }
     return finish("rechecked", { ...toolFacts, checked });
@@ -361,7 +364,6 @@ export function buildRecheckUndoEntry(input: {
   const recheck: RecheckRecord = { concepts: [], sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, undoOf: input.run.id, undone: [...input.undone] };
   if (input.commit) recheck.commit = input.commit;
   const entry: RoundPassEntry = {
-    v: 1,
     id: input.id,
     kind: "recheck",
     startedAt: at,
@@ -392,7 +394,6 @@ export function buildInterruptedRecheckEntry(input: {
 }): RoundPassEntry {
   const at = input.at.toISOString();
   const entry: RoundPassEntry = {
-    v: 1,
     id: input.id,
     roundId: input.roundId,
     kind: "recheck",

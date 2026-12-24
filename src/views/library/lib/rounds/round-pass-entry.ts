@@ -4,7 +4,7 @@ import { pageIdentity, passLedgerFacts } from "@/features/library-rounds";
 
 export type PassEntryStart = Pick<
   RoundPassEntry,
-  "v" | "id" | "roundId" | "roundName" | "kind" | "startedAt" | "places" | "trigger"
+  "id" | "roundId" | "roundName" | "kind" | "startedAt" | "places" | "trigger"
 >;
 
 interface FinishedPassFacts {

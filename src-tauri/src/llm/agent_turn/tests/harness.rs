@@ -20,7 +20,7 @@ use super::super::outbound::Keys;
 use super::super::protocol::{AgentTurnRequest, GateAnswer, ProviderName};
 use super::super::scope::counted_chars;
 use crate::llm::folder_side::InstalledFolderSide;
-use crate::llm::http::{self, Answer, Call, Failure, Route, Stop};
+use crate::llm::http::{self, Answer, Call, Failure, Place, Route, Stop};
 use crate::llm::logged::{Network, Transport};
 use crate::llm::requests;
 use crate::llm_audit::AuditReservation;
@@ -78,9 +78,9 @@ impl Transport for ToLoopback {
         call: &Call<'_>,
         stop: Stop<'_>,
     ) -> Result<Answer, Failure> {
-        let url = to_loopback(call.url, self.0);
+        let url = to_loopback(call.place.as_str(), self.0);
         let rerouted = Call {
-            url: &url,
+            place: Place::Text(&url),
             route: Route::for_url(&url),
             ..*call
         };

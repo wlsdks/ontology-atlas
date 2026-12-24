@@ -77,15 +77,7 @@ pub(super) fn dating_cases(tag: &str) -> Vec<DatingCase> {
     let mut out = Vec::new();
     for (index, case) in table["cases"].as_array().unwrap().iter().enumerate() {
         let root = crate::test_folder::TestFolder::canonical(&format!("dating-{tag}-{index}"));
-        for setting in [
-            ["init", "-q", "-b", "main"].as_slice(),
-            &["config", "user.email", "test@example.invalid"],
-            &["config", "user.name", "atlas test"],
-            &["config", "commit.gpgsign", "false"],
-            &["config", "core.autocrlf", "false"],
-        ] {
-            case_git(&root, 0, setting);
-        }
+        test_git_settings::repository(&root, &test_git_settings::TESTER);
         let mut labels = std::collections::HashMap::new();
         for (minute, step) in case["steps"].as_array().unwrap().iter().enumerate() {
             let minute = minute + 1;

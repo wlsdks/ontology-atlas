@@ -20,7 +20,8 @@ function productSources(): string[] {
 }
 
 function opensWebgl(file: string, source: string): boolean {
-  return WEBGL.test(blankComments(file, source));
+  // Blanking comments is the cost, so only a file that names WebGL at all pays it.
+  return /webgl/i.test(source) && WEBGL.test(blankComments(file, source));
 }
 
 describe("WebGL context census", () => {
