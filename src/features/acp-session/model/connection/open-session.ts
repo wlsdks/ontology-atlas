@@ -12,6 +12,7 @@ import { rememberOfferedModels, rememberedModel } from '../session-choices/remem
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
 import { latestSession, orderSessionsByRecency } from '../session-recency';
 import type { AcpSessionSummary } from '../session-summaries';
+import { withEndedEarlyMarks } from '../turns/ended-early';
 import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
 export interface SessionOpening {
@@ -152,7 +153,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
   }
   if (session.sessionId !== replay?.sessionId) replayRef.current = null;
   else if (shownSessionIdRef.current !== session.sessionId) {
-    updateEvents((previous) => [...replay.rows, ...previous.filter(isGateOff)]);
+    updateEvents((previous) => [...withEndedEarlyMarks(replay.sessionId, replay.rows), ...previous.filter(isGateOff)]);
   }
   sessionIdRef.current = session.sessionId;
   shownSessionIdRef.current = session.sessionId;
