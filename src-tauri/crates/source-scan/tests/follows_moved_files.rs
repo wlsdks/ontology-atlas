@@ -7,7 +7,7 @@
 
 mod support;
 
-use hardened_git::{CommitId, RepoPath, Repository};
+use hardened_git::{RepoPath, Repository};
 use source_scan::{DATING_WINDOW_COMMITS, MovedFile, follow_moves};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -31,17 +31,17 @@ fn moved(repo: &Path, from: &str, to: &str) -> String {
 }
 
 fn follow(repo: &Path, path: &str) -> Option<MovedFile> {
-    let ended_by = git(
-        repo,
-        &["log", "-1", "--no-renames", "--format=%H", "--", path],
-    );
     let path = RepoPath::new(path).expect("path");
-    let gone = [(path.clone(), CommitId::new(&ended_by).expect("commit"))];
+    let gone = [path.clone()];
     let repository = Repository::at(repo);
     let head = repository.head().expect("read").expect("a commit");
     let mut found: HashMap<_, _> =
         follow_moves(&repository, &head, &gone, DATING_WINDOW_COMMITS).expect("followed");
     found.remove(&path)
+}
+
+fn later_names(found: &MovedFile) -> Vec<&str> {
+    found.later_names.iter().map(RepoPath::as_str).collect()
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn a_file_moved_edited_and_moved_again_is_found_and_dated_by_its_newest_change()
     let last_move = moved(&repo, "lib/pay.ts", "core/money/pay.ts");
 
     let found = follow(&repo, "src/pay.ts").expect("found");
-    assert_eq!(found.now.as_str(), "core/money/pay.ts");
+    assert_eq!(later_names(&found), ["lib/pay.ts", "core/money/pay.ts"]);
     assert_eq!(found.dated.commit.as_str(), last_move);
 
     write(&repo, "core/money/pay.ts", &TEXT.replace("one", "zero"));
@@ -64,7 +64,7 @@ fn a_file_moved_edited_and_moved_again_is_found_and_dated_by_its_newest_change()
 }
 
 #[test]
-fn a_deleted_file_went_nowhere_and_one_moved_then_deleted_keeps_the_name_it_ended_with() {
+fn a_deleted_file_went_nowhere_even_after_a_move() {
     let scratch = Scratch::new("moved-deleted");
     let repo = repository(&scratch);
     git(&repo, &["rm", "-q", "src/other.ts"]);
@@ -73,13 +73,26 @@ fn a_deleted_file_went_nowhere_and_one_moved_then_deleted_keeps_the_name_it_ende
 
     moved(&repo, "src/pay.ts", "lib/pay.ts");
     git(&repo, &["rm", "-q", "lib/pay.ts"]);
-    let deleted = commit_all(&repo, "deleted there");
-    let found = follow(&repo, "src/pay.ts").expect("found");
-    assert_eq!(
-        (found.now.as_str(), found.dated.commit.as_str()),
-        ("lib/pay.ts", deleted.as_str()),
-        "the caller sees that nothing is there"
-    );
+    commit_all(&repo, "deleted there");
+    assert_eq!(follow(&repo, "src/pay.ts"), None);
+}
+
+#[test]
+fn a_removal_not_committed_yet_is_not_a_move_of_long_ago() {
+    let scratch = Scratch::new("moved-back");
+    let repo = repository(&scratch);
+    moved(&repo, "src/pay.ts", "lib/pay.ts");
+    moved(&repo, "lib/pay.ts", "src/pay.ts");
+    git(&repo, &["mv", "src/pay.ts", "lib/pay.ts"]);
+    assert_eq!(follow(&repo, "src/pay.ts"), None);
+}
+
+#[test]
+fn a_file_that_became_hidden_is_not_named() {
+    let scratch = Scratch::new("moved-hidden");
+    let repo = repository(&scratch);
+    moved(&repo, "src/pay.ts", ".env.local");
+    assert_eq!(follow(&repo, "src/pay.ts"), None);
 }
 
 #[test]
@@ -96,5 +109,5 @@ fn a_file_moved_on_a_merged_branch_is_followed() {
         &["merge", "-q", "--no-ff", "-m", "merge", "refactor"],
     );
     let found = follow(&repo, "src/pay.ts").expect("found");
-    assert_eq!(found.now.as_str(), "lib/pay.ts");
+    assert_eq!(later_names(&found), ["lib/pay.ts"]);
 }

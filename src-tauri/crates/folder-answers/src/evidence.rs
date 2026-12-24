@@ -176,6 +176,8 @@ pub struct StaleNote {
 pub struct MovedCode {
     /// Its name now.
     pub path: String,
+    /// The names it had before, the one the note cites it by first; empty for one no commit moved.
+    pub earlier_names: Vec<String>,
     pub commit: Option<String>,
 }
 
@@ -272,7 +274,13 @@ pub struct CodeFacts {
 impl CodeFacts {
     /// Where the file cited as `path` stands now, when commits moved it.
     pub fn moved_to(&self, path: &str) -> Option<&str> {
-        self.cited.get(path)?.moved_to.as_deref()
+        self.cited.get(path)?.moved_to()
+    }
+
+    /// The names commits gave the file cited as `path`, the last one its name now.
+    pub fn later_names(&self, path: &str) -> &[String] {
+        let change = self.cited.get(path);
+        change.map_or(&[], |change| change.later_names.as_slice())
     }
 
     /// The name of the file cited as `path` in the working tree.

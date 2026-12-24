@@ -125,7 +125,11 @@ export type MovedCode = {
 /**
  * Its name now.
  */
-path: string, commit: string | null, };
+path: string,
+/**
+ * The names it had before, the one the note cites it by first; empty for one no commit moved.
+ */
+earlierNames: Array<string>, commit: string | null, };
 
 /**
  * What a screen asks about when notes changed.

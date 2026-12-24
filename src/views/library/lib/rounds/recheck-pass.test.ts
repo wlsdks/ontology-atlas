@@ -13,7 +13,7 @@ const HEAD = "a".repeat(40);
 const doc = (title: string) => `---\nkind: capability\ntitle: ${title}\nevidence:\n  - src/${title}.ts\n---\n\n${title} body.\n`;
 
 function candidate(slug: string, at: string, moved = [`src/${slug.split("/")[1]}.ts`]): RecheckCandidate {
-  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt: at, moved, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
+  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt: at, moved, earlierNames: {}, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
 }
 
 const ready: RecheckGitState = { repository: true, repoRoot: "/repo", head: HEAD, branch: "work", remoteDefault: "main", hold: null };
@@ -237,9 +237,9 @@ describe("a recheck run", () => {
     const diffs = vi.fn(async (requests: readonly { commit: string; path: string }[]) => requests.map((request) => ({ ...request, refused: false, diff: "+new", lines: 900, cut: true })));
     const accurate = answer([{ slug: "capabilities/pay", verdict: "accurate" }]);
     const agentTurn = vi.fn(async () => turnWith(accurate, { sourceReads: [{ path: "src/pay.ts", root: "/code" }] }));
-    const port = ports({ uncommitted, diffs, agentTurn }, [{ ...pay, source: "/code", comparedFrom: "d1" }, other]);
+    const port = ports({ uncommitted, diffs, agentTurn }, [{ ...pay, source: "/code", comparedFrom: "d1", earlierNames: { "src/pay.ts": ["src/charge.ts"] } }, other]);
     const result = await runRecheckPass(input(port));
-    expect(diffs).toHaveBeenCalledWith([{ commit: "d1", path: "src/pay.ts", source: "/code" }], expect.any(Number));
+    expect(diffs).toHaveBeenCalledWith([{ commit: "d1", path: "src/pay.ts", earlierNames: ["src/charge.ts"], source: "/code" }], expect.any(Number));
     expect(result.recheck.concepts.map((concept) => [concept.slug, concept.outcome])).toEqual([["capabilities/pay", "accurate"]]);
     expect(result.recheck.skippedUncommitted).toBe(1);
   });

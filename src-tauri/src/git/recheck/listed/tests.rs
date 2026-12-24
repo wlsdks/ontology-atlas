@@ -461,3 +461,46 @@ fn a_part_whose_file_moved_is_listed_by_its_name_now_and_a_later_change_there_st
     let pressed = shop.press(PAY, &[seen]);
     assert_eq!(pressed.code_moved, [PAY]);
 }
+
+#[test]
+fn a_change_made_between_two_moves_is_among_the_changes_behind_the_part() {
+    let shop = Shop::new("listed-between-moves");
+    let text = |last: &str| format!("one\ntwo\nthree\nfour\nfive\n{last}\n");
+    let guide = "docs/capabilities/ship.md";
+    shop.commit(
+        3,
+        "feat: ship",
+        &[
+            ("src/ship.ts", &text("six")),
+            (
+                guide,
+                "---\nkind: capability\ntitle: Ship\npath: src/ship.ts\n---\nShips.\n",
+            ),
+        ],
+    );
+    let work = &shop.scratch.work;
+    let to = |day, message: &str, from: &str, to: &str| {
+        fs::create_dir_all(work.join(to).parent().unwrap()).unwrap();
+        fs::rename(work.join(from), work.join(to)).unwrap();
+        shop.commit(day, message, &[])
+    };
+    to(4, "refactor: move", "src/ship.ts", "lib/ship.ts");
+    let charged = shop.commit(
+        5,
+        "feat: ship twice",
+        &[("lib/ship.ts", &text("six, twice"))],
+    );
+    let last = to(6, "refactor: move again", "lib/ship.ts", "core/ship.ts");
+
+    let standing = shop.standing("capabilities/ship.md", None, "core/ship.ts", &last);
+    let part = &standing.parts[0];
+    assert!(part.is_listed);
+    assert_eq!(part.seen.moved_to, ["lib/ship.ts", "core/ship.ts"]);
+    let behind: Vec<&str> = part
+        .changes
+        .iter()
+        .flatten()
+        .map(|change| &*standing.changes[change.change].commit)
+        .collect();
+    assert!(behind.contains(&&*charged), "{behind:?}");
+}

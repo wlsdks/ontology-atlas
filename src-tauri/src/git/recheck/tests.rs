@@ -512,11 +512,13 @@ fn a_secret_named_path_is_never_read_and_a_long_diff_is_cut() {
             RecheckDiffRequest {
                 commit: from.clone(),
                 path: ".env.production".into(),
+                earlier_names: Vec::new(),
                 source: None,
             },
             RecheckDiffRequest {
                 commit: from,
                 path: "pay.ts".into(),
+                earlier_names: Vec::new(),
                 source: None,
             },
         ],
@@ -593,6 +595,7 @@ fn a_connected_code_folder_answers_for_its_own_files() {
         let request = RecheckDiffRequest {
             commit: from.clone(),
             path: "pay.ts".into(),
+            earlier_names: Vec::new(),
             source: Some(source.to_string()),
         };
         git_recheck_diffs(vault.clone(), vec![request], 10).unwrap()[0]
@@ -637,6 +640,7 @@ fn a_connected_code_folder_sends_no_secret_and_names_a_hidden_edit() {
     let request = |path: &str| RecheckDiffRequest {
         commit: from.clone(),
         path: path.into(),
+        earlier_names: Vec::new(),
         source: source.clone(),
     };
     let asked = ["settings.txt", "pay.ts", "ship.ts"].map(request);
@@ -1269,6 +1273,7 @@ fn a_huge_diff_is_read_only_up_to_the_ceiling() {
     let request = RecheckDiffRequest {
         commit: from,
         path: "big.ts".into(),
+        earlier_names: Vec::new(),
         source: None,
     };
     let read = &git_recheck_diffs(vault, vec![request], 10).unwrap()[0];
@@ -1658,4 +1663,38 @@ fn a_document_whose_name_the_disk_keeps_decomposed_is_committed_and_undone() {
         read(&scratch, &format!("docs/{name}")),
         STALE.replace("Pay", "pay")
     );
+}
+
+#[test]
+fn a_moved_file_is_compared_with_what_it_was_under_its_earlier_name() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-moved");
+    let text = |last: &str| format!("one\ntwo\nthree\nfour\nfive\nsix\nseven\n{last}\n");
+    let commit = |message: &str| {
+        scratch.git(&["add", "-A"]);
+        scratch.git(&["commit", "-qm", message]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    fs::write(scratch.work.join("pay.ts"), text("once")).unwrap();
+    let from = commit("code");
+    fs::remove_file(scratch.work.join("pay.ts")).unwrap();
+    fs::write(scratch.work.join("charge.ts"), text("twice")).unwrap();
+    commit("move and change");
+    let request = |earlier: &str| RecheckDiffRequest {
+        commit: from.clone(),
+        path: "charge.ts".into(),
+        earlier_names: vec![earlier.into()],
+        source: None,
+    };
+    let diffs =
+        git_recheck_diffs(vault, vec![request("pay.ts"), request(".env.local")], 50).unwrap();
+    let changed: Vec<&str> = diffs[0]
+        .diff
+        .as_deref()
+        .unwrap()
+        .lines()
+        .filter(|line| line.starts_with(['+', '-']))
+        .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+        .collect();
+    assert_eq!(changed, ["-once", "+twice"]);
+    assert!(diffs[1].refused, "a secret earlier name sends nothing");
 }

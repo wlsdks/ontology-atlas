@@ -78,7 +78,7 @@ impl From<SentChange> for PathChange {
             is_dir: sent.is_dir,
             last_changed_at: sent.last_changed_at,
             last_commit: sent.last_commit,
-            moved_to: None,
+            later_names: Vec::new(),
         }
     }
 }

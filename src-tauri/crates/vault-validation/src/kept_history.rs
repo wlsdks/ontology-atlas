@@ -49,7 +49,7 @@ struct MovesSlot {
     folder: PathBuf,
     from: CommitId,
     max_commits: usize,
-    gone: Vec<(RepoPath, CommitId)>,
+    gone: Vec<RepoPath>,
     moves: Moves,
 }
 
@@ -197,7 +197,7 @@ impl KeptHistory {
         &self,
         repository: &Repository,
         from: Option<&CommitId>,
-        gone: &[(RepoPath, CommitId)],
+        gone: &[RepoPath],
         max_commits: usize,
     ) -> Result<Moves, GitReadError> {
         if gone.is_empty() {

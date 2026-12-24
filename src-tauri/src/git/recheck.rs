@@ -227,6 +227,8 @@ fn remote_default_branch(repo_root: &Path) -> Result<Option<String>, String> {
 pub struct RecheckDiffRequest {
     commit: String,
     path: String,
+    /// The names the file had before commits moved it to `path`.
+    earlier_names: Vec<String>,
     /// The connected code folder the file is in; `null` for the repository around the vault.
     source: Option<String>,
 }
@@ -240,7 +242,7 @@ pub struct RecheckDiff {
     /// path out of the folder), or its diff would print a file that is secret by name or holds
     /// what one held; nothing of it is sent.
     refused: bool,
-    /// `git diff -w <commit> HEAD -- <path>`, cut to `max_lines`; `None` when refused or unreadable.
+    /// `git diff -w --find-renames <commit> HEAD -- <the file's names>`, cut to `max_lines`; `None` when refused or unreadable.
     diff: Option<String>,
     /// Lines of the whole diff, before any cut.
     lines: usize,
@@ -319,13 +321,13 @@ impl CodeSince {
 
     /// Whether the diff of the cited path would print a file that is secret by name or holds what
     /// one held, or that cannot be told.
-    fn may_hold_secret(&mut self, cited: &RecheckDiff) -> bool {
+    fn may_hold_secret(&mut self, commit: &str, name: &str) -> bool {
         let (root, head) = (&self.root, &self.head);
-        let change = self.changes.entry(cited.commit.clone()).or_insert_with(|| {
-            let range = format!("{}..{head}", cited.commit);
-            GuardedChange::between(root, &cited.commit, head, &range).ok()
+        let change = self.changes.entry(commit.to_string()).or_insert_with(|| {
+            let range = format!("{commit}..{head}");
+            GuardedChange::between(root, commit, head, &range).ok()
         });
-        let Ok(path) = normalize_relative_path(&cited.path) else {
+        let Ok(path) = normalize_relative_path(name) else {
             return true;
         };
         // Git reads `./keys/` as `keys`; its own names have forward slashes on Windows too.
@@ -358,7 +360,12 @@ fn cited_diff(
     request: RecheckDiffRequest,
     max_lines: usize,
 ) -> RecheckDiff {
-    let refused = path_refusal(&request.path).is_some();
+    let names: Vec<String> = request
+        .earlier_names
+        .into_iter()
+        .chain(std::iter::once(request.path.clone()))
+        .collect();
+    let refused = names.iter().any(|name| path_refusal(name).is_some());
     let mut answer = RecheckDiff {
         commit: request.commit,
         path: request.path,
@@ -367,7 +374,8 @@ fn cited_diff(
         lines: 0,
         cut: false,
     };
-    if refused || !is_commit_name(&answer.commit) || answer.path.starts_with('-') {
+    if refused || !is_commit_name(&answer.commit) || names.iter().any(|name| name.starts_with('-'))
+    {
         return answer;
     }
     let Some(repo_root) = code.root(request.source.as_deref()) else {
@@ -376,23 +384,28 @@ fn cited_diff(
     let since = read
         .entry(repo_root.clone())
         .or_insert_with(|| CodeSince::of(repo_root.clone()));
-    if since.may_hold_secret(&answer) {
+    if names
+        .iter()
+        .any(|name| since.may_hold_secret(&answer.commit, name))
+    {
         answer.refused = true;
         return answer;
     }
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "diff",
+        "-w",
+        "--no-color",
+        "--find-renames",
+        &answer.commit,
+        &since.head,
+        "--",
+    ];
+    args.extend(names.iter().map(String::as_str));
     let Ok(out) = run_git_read_lines_bounded(
         &repo_root,
-        &[
-            "-c",
-            "core.quotepath=false",
-            "diff",
-            "-w",
-            "--no-color",
-            &answer.commit,
-            &since.head,
-            "--",
-            &answer.path,
-        ],
+        &args,
         max_lines,
         DIFF_MAX_BYTES,
         DIFF_READ_CEILING,

@@ -5,7 +5,7 @@ fn request<'a>(path: &'a str, commit: &'a str) -> EvidenceRequest<'a> {
     EvidenceRequest {
         path,
         commit,
-        moved_to: None,
+        later_names: &[],
     }
 }
 

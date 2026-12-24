@@ -91,3 +91,67 @@ fn a_moved_file_changed_since_is_stale_for_the_concept_whose_path_it_is_alone() 
         (MapCheckRule::CodeChanged, "lib/store.ts")
     );
 }
+
+/// `src/store.ts` is moved on a branch on the 11th while `main` edits it on the 14th; the document
+/// of the store is saved on the 13th, on the side `document_side` names.
+fn moved_beside_an_edit(document_side: &str) -> Mapped {
+    let mapped = Mapped::new();
+    let lines = |last: &str| format!("one\ntwo\nthree\nfour\nfive\n{last}\n");
+    let document =
+        |says: &str| format!("---\nkind: element\ntitle: Store\npath: src/store.ts\n---\n{says}\n");
+    mapped.write("src/store.ts", &lines("six"));
+    mapped.write("map/elements/store.md", &document("Keeps."));
+    mapped.commit("2026-01-10");
+    mapped.git(&["branch", "-M", "main"], "2026-01-10");
+    mapped.git(&["switch", "-q", "-c", "move"], "2026-01-11");
+    mapped.write("lib/store.ts", &lines("six"));
+    mapped.remove("src/store.ts");
+    mapped.commit("2026-01-11");
+    if document_side == "main" {
+        mapped.git(&["switch", "-q", "main"], "2026-01-13");
+    }
+    mapped.write("map/elements/store.md", &document("Keeps things."));
+    mapped.commit("2026-01-13");
+    mapped.git(&["switch", "-q", "main"], "2026-01-14");
+    mapped.write("src/store.ts", &lines("seven"));
+    mapped.commit("2026-01-14");
+    mapped.git(
+        &["merge", "-q", "--no-ff", "-m", "merge", "move"],
+        "2026-01-15",
+    );
+    mapped
+}
+
+#[test]
+fn an_edit_of_the_earlier_name_merged_after_the_document_makes_it_stale() {
+    for document_side in ["move", "main"] {
+        let mapped = moved_beside_an_edit(document_side);
+        let drift = drift(&mapped, &KeptHistory::default());
+        let stale: Vec<_> = drift
+            .stale
+            .iter()
+            .map(|row| (&*row.slug, row.moved[0].moved_to.as_deref()))
+            .collect();
+        assert_eq!(
+            stale,
+            [("elements/store", Some("lib/store.ts"))],
+            "{document_side}"
+        );
+    }
+}
+
+#[test]
+fn a_moved_concept_goes_by_the_slug_its_document_gives() {
+    let mapped = Mapped::new();
+    mapped.write("src/pay.ts", "export const pay = 1;\n");
+    mapped.write(
+        "map/capabilities/pay.md",
+        "---\nslug: capabilities/charge\nkind: capability\ntitle: Pay\npath: src/pay.ts\n---\nPays.\n",
+    );
+    mapped.commit("2026-01-10");
+    mapped.write("lib/pay.ts", "export const pay = 1;\n");
+    mapped.remove("src/pay.ts");
+    mapped.commit("2026-01-11");
+    let drift = drift(&mapped, &KeptHistory::default());
+    assert_eq!(drift.relocated[0].slug, "capabilities/charge");
+}

@@ -229,7 +229,12 @@ fn date_everything(
         })
         .collect();
     let mut cited = changes.split_off(document_count).into_iter().collect();
-    follow_moved(history, Some(from), &mut cited)?;
+    if let Err(error) = follow_moved(history, Some(from), &mut cited) {
+        // Git that cannot say where a file went leaves it gone; one that was stopped says nothing.
+        if history.repository.is_stopped() {
+            return Err(error);
+        }
+    }
     Ok((changes.into_iter().collect(), cited))
 }
 

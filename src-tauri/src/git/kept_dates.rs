@@ -193,24 +193,35 @@ impl KeptDates {
         }))
     }
 
-    /// Where each of `gone` went, a path with the commit that ended it, read under `history` and kept
+    /// Where each of `gone` went, read under `history` and kept
     /// beside its dates. Dates that are no longer kept answer nothing.
     pub(super) fn moves(
         &self,
         history: u64,
         repository: &Repository,
-        gone: &[(RepoPath, CommitId)],
+        gone: &[RepoPath],
     ) -> Result<HashMap<RepoPath, Arc<MovedFile>>, GitReadError> {
-        let (head, unread) = {
+        let (head, known, unread) = {
             let repositories = self.locked();
             let Some(kept) = repositories.iter().find(|kept| kept.id == history) else {
                 return Ok(HashMap::new());
             };
-            let is_unread = |(path, _): &&(RepoPath, CommitId)| !kept.moves.contains_key(path);
-            let unread: Vec<_> = gone.iter().filter(is_unread).cloned().collect();
-            (kept.state.head().clone(), unread)
+            let (known, unread): (Vec<&RepoPath>, Vec<&RepoPath>) =
+                gone.iter().partition(|path| kept.moves.contains_key(*path));
+            let known: Vec<_> = known
+                .into_iter()
+                .filter_map(|path| {
+                    Some((path.clone(), Arc::clone(kept.moves.get(path)?.as_ref()?)))
+                })
+                .collect();
+            let unread: Vec<RepoPath> = unread.into_iter().cloned().collect();
+            (kept.state.head().clone(), known, unread)
         };
-        let mut found = follow_moves(repository, &head, &unread, DATING_WINDOW_COMMITS)?;
+        let found: HashMap<RepoPath, Arc<MovedFile>> =
+            follow_moves(repository, &head, &unread, DATING_WINDOW_COMMITS)?
+                .into_iter()
+                .map(|(path, moved)| (path, Arc::new(moved)))
+                .collect();
         let mut repositories = self.locked();
         let Some(kept) = repositories.iter_mut().find(|kept| kept.id == history) else {
             return Ok(HashMap::new());
@@ -218,14 +229,11 @@ impl KeptDates {
         if kept.moves.len() + unread.len() > MAX_KEPT_MOVES {
             kept.moves.clear();
         }
-        for (path, _) in unread {
-            let moved = found.remove(&path).map(Arc::new);
+        for path in unread {
+            let moved = found.get(&path).map(Arc::clone);
             kept.moves.insert(path, moved);
         }
-        let moved = |(path, _): &(RepoPath, CommitId)| {
-            Some((path.clone(), Arc::clone(kept.moves.get(path)?.as_ref()?)))
-        };
-        Ok(gone.iter().filter_map(moved).collect())
+        Ok(found.into_iter().chain(known).collect())
     }
 
     /// Whether the file of `pair` was found unchanged by reading it under `history`,

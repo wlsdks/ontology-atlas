@@ -53,7 +53,7 @@ pub struct SeenPart {
     pub(super) code_head: String,
     /// Every path the part is judged by, as its document and the elements it lists write them.
     pub(super) files: Vec<String>,
-    /// The names now of those that commits moved.
+    /// The names commits gave them since.
     pub(super) moved_to: Vec<String>,
 }
 
@@ -238,8 +238,8 @@ impl Standing {
 }
 
 fn moved_names(code: &CodeFacts, cited: &[String]) -> Vec<String> {
-    let moved = cited.iter().filter_map(|path| code.moved_to(path));
-    moved.map(ToString::to_string).collect()
+    let later = cited.iter().flat_map(|path| code.later_names(path));
+    later.cloned().collect()
 }
 
 /// The commits behind the listed parts.

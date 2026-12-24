@@ -109,12 +109,14 @@ impl<'a> CitedPaths<'a> {
     }
 }
 
+/// The slug a document gives itself, else the one its file name gives.
+fn slug_of(document: &LoadedDocument) -> String {
+    named(document.frontmatter().text("slug"))
+        .map_or_else(|| document.slug().to_string(), ToString::to_string)
+}
+
 /// Every concept with the code it is judged by ([`CitedPaths::judged_by`]).
 pub fn evidence_concepts(documents: &[LoadedDocument]) -> Vec<EvidenceConcept> {
-    let slug_of = |document: &'_ LoadedDocument| -> String {
-        named(document.frontmatter().text("slug"))
-            .map_or_else(|| document.slug().to_string(), ToString::to_string)
-    };
     let slugs: Vec<String> = documents.iter().map(slug_of).collect();
     let named_documents = || slugs.iter().map(String::as_str).zip(documents);
     let paths =
@@ -263,7 +265,7 @@ pub(crate) fn change_of(
         is_dir,
         last_changed_at: dated.map(|commit| commit.committed_at.clone()),
         last_commit: dated.map(|commit| commit.commit.as_str().to_string()),
-        moved_to: None,
+        later_names: Vec::new(),
     }
 }
 
@@ -271,14 +273,13 @@ pub(crate) fn change_of(
 fn gone_files(
     history: &EvidenceHistory<'_>,
     cited: &HashMap<String, PathChange>,
-) -> Vec<(String, RepoPath, CommitId)> {
+) -> Vec<(String, RepoPath)> {
     let mut gone: Vec<_> = cited
         .iter()
-        .filter(|(_, change)| !change.exists)
-        .filter_map(|(path, change)| {
+        .filter(|(_, change)| !change.exists && change.last_commit.is_some())
+        .filter_map(|(path, _)| {
             let resolved = history.repo_scope.join(&RepoPath::new(path)?);
-            let ended_by = CommitId::new(change.last_commit.as_deref()?)?;
-            Some((path.clone(), resolved, ended_by))
+            Some((path.clone(), resolved))
         })
         .collect();
     gone.sort_unstable_by(|left, right| left.0.cmp(&right.0));
@@ -293,24 +294,30 @@ pub(crate) fn follow_moved(
     cited: &mut HashMap<String, PathChange>,
 ) -> Result<(), GitReadError> {
     let gone = gone_files(history, cited);
-    let asked: Vec<(RepoPath, CommitId)> = gone
-        .iter()
-        .map(|(_, resolved, ended_by)| (resolved.clone(), ended_by.clone()))
-        .collect();
+    let asked: Vec<RepoPath> = gone.iter().map(|(_, resolved)| resolved.clone()).collect();
     let moves = history
         .kept
         .moves(history.repository, from, &asked, DATING_WINDOW_COMMITS)?;
-    for (path, resolved, _) in gone {
+    for (path, resolved) in gone {
         let Some(found) = moves.get(&resolved) else {
             continue;
         };
-        let Some(now) = history.repo_scope.below(&found.now) else {
+        let below: Option<Vec<String>> = found
+            .later_names
+            .iter()
+            .map(|name| history.repo_scope.below(name).map(ToString::to_string))
+            .collect();
+        let Some((now, later_names)) = below.and_then(|names| Some((names.last()?.clone(), names)))
+        else {
             continue;
         };
-        let change = change_of(history, now, false, Some(&found.dated));
+        let change = change_of(history, &now, false, Some(&found.dated));
         if change.exists {
-            let moved_to = Some(now.to_string());
-            cited.insert(path, PathChange { moved_to, ..change });
+            let moved = PathChange {
+                later_names,
+                ..change
+            };
+            cited.insert(path, moved);
         }
     }
     Ok(())
@@ -388,7 +395,13 @@ pub struct Changes<'a> {
 impl<'a> Changes<'a> {
     /// Where the file cited as `path` stands now, when commits moved it.
     pub fn moved_to(self, path: &str) -> Option<&'a str> {
-        self.cited.get(path)?.moved_to.as_deref()
+        self.cited.get(path)?.moved_to()
+    }
+
+    /// The names commits gave the file cited as `path`, the last one its name now.
+    pub fn later_names(self, path: &str) -> &'a [String] {
+        let change = self.cited.get(path);
+        change.map_or(&[], |change| change.later_names.as_slice())
     }
 
     /// The name of the file cited as `path` in the working tree.
@@ -494,7 +507,7 @@ pub(crate) fn cosmetic_pairs(
             .map(|((commit, path), _)| EvidenceRequest {
                 path,
                 commit,
-                moved_to: changes.moved_to(path),
+                later_names: changes.later_names(path),
             })
             .collect();
         let readings = read_evidence_pairs(
@@ -545,7 +558,7 @@ fn relocated_concepts(documents: &[LoadedDocument], changes: Changes<'_>) -> Vec
         let kind = named(frontmatter.text("kind")).filter(|kind| CONCEPT_KINDS.contains(kind))?;
         let path = named(frontmatter.text("path"))?;
         Some(RelocatedConcept {
-            slug: document.slug().to_string(),
+            slug: slug_of(document),
             kind: kind.to_string(),
             path: path.to_string(),
             moved_to: changes.moved_to(path)?.to_string(),

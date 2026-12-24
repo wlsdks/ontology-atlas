@@ -210,7 +210,7 @@ fn a_cited_file_is_told_of_where_it_stands_now_and_one_that_only_moved_is_unchan
 
     let moved = ask();
     let change = told(&moved);
-    assert_eq!(change.moved_to.as_deref(), Some("lib/pay.ts"));
+    assert_eq!(change.moved_to(), Some("lib/pay.ts"));
     assert_eq!(
         change.last_commit,
         Some(scratch.git(&["rev-parse", "HEAD"]))
@@ -220,11 +220,11 @@ fn a_cited_file_is_told_of_where_it_stands_now_and_one_that_only_moved_is_unchan
 
     scratch.commit("lib/pay.ts", "export const pay = 2;\n");
     let changed = ask();
-    assert_eq!(told(&changed).moved_to.as_deref(), Some("lib/pay.ts"));
+    assert_eq!(told(&changed).moved_to(), Some("lib/pay.ts"));
     assert!(!unchanged(&changed));
 
     scratch.git(&["rm", "-q", "lib/pay.ts"]);
     scratch.git(&["commit", "-q", "-m", "gone"]);
     let gone = told(&ask());
-    assert_eq!((gone.exists, gone.moved_to), (false, None));
+    assert_eq!((gone.exists, gone.moved_to()), (false, None));
 }

@@ -35,7 +35,7 @@ export interface SeenPart {
   head: string;
   codeHead: string;
   files: string[];
-  /** The names now of those that commits moved. */
+  /** The names commits gave them since. */
   movedTo: string[];
 }
 
@@ -57,6 +57,14 @@ export interface ChangeSince {
   subject: string;
   breaking: boolean;
   reverts: boolean;
+}
+
+export interface RecheckDiffRequest {
+  commit: string;
+  path: string;
+  /** The names the file had before commits moved it to `path`. */
+  earlierNames: readonly string[];
+  source: string | null;
 }
 
 export interface RecheckDiff {
@@ -112,7 +120,7 @@ export async function gitRecheckState(vaultPath: string, listed?: readonly Liste
 
 export async function gitRecheckDiffs(
   vaultPath: string,
-  requests: readonly { commit: string; path: string; source: string | null }[],
+  requests: readonly RecheckDiffRequest[],
   maxLines: number,
 ): Promise<RecheckDiff[] | null> {
   return (await invoke<RecheckDiff[]>('git_recheck_diffs', { vaultPath, requests: [...requests], maxLines })) ?? null;

@@ -96,7 +96,7 @@ no box round it. The rows fall into groups:
   an element it uses has its own row, so a change of a shared part does not list every concept that uses
   it. A concept without a `path:` is judged by its elements. A file a commit moved is followed to where it
   stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
-  that changed too is named by its path now, and the pane says the path the document still has. A folder
+  that changed under any of its names is named by its path now, and the pane says the path the document still has. A folder
   is not followed. A part that cites a missing file stands with the missing files,
   whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
   where a whole group is settled at once, only when every commit since its document was last checked,

@@ -156,13 +156,10 @@ fn follow_moved(
     places: &EvidencePlaces,
     cited: &mut HashMap<String, PathChange>,
 ) {
-    let gone: Vec<(String, (RepoPath, CommitId))> = cited
+    let gone: Vec<(String, RepoPath)> = cited
         .iter()
-        .filter(|(_, change)| !change.exists)
-        .filter_map(|(path, change)| {
-            let ended_by = CommitId::new(change.last_commit.as_deref()?)?;
-            Some((path.clone(), (RepoPath::new(path)?, ended_by)))
-        })
+        .filter(|(_, change)| !change.exists && change.last_commit.is_some())
+        .filter_map(|(path, _)| Some((path.clone(), RepoPath::new(path)?)))
         .collect();
     let Some(history) = history.filter(|_| !gone.is_empty()) else {
         return;
@@ -175,17 +172,23 @@ fn follow_moved(
             return;
         }
     };
-    for (path, (left, _)) in gone {
+    for (path, left) in gone {
         let Some(found) = moves.get(&left) else {
             continue;
         };
-        let Some(now) = EvidencePlaces::code(found.now.as_str()) else {
+        let now = found.later_names.last();
+        let Some(now) = now.and_then(|now| EvidencePlaces::code(now.as_str())) else {
             continue;
         };
         let change: PathChange = places.last_change(&now, Some(&found.dated)).into();
         if change.exists {
-            let moved_to = Some(now.key);
-            cited.insert(path, PathChange { moved_to, ..change });
+            let later_names = found.later_names.iter();
+            let later_names = later_names.map(|name| name.as_str().to_string()).collect();
+            let moved = PathChange {
+                later_names,
+                ..change
+            };
+            cited.insert(path, moved);
         }
     }
 }
@@ -232,7 +235,7 @@ impl EvidencePlaces {
                     last_commit: dated
                         .as_ref()
                         .map(|commit| commit.commit.as_str().to_string()),
-                    moved_to: None,
+                    later_names: Vec::new(),
                 };
                 facts.documents.insert(path.key.clone(), change);
             } else {
@@ -262,7 +265,7 @@ impl From<PathLastChange> for PathChange {
             is_dir: change.is_dir,
             last_changed_at: change.last_changed_at,
             last_commit: change.last_commit,
-            moved_to: None,
+            later_names: Vec::new(),
         }
     }
 }
@@ -367,7 +370,7 @@ impl CodeHistory {
                 .map(|(_, (commit, path), _)| EvidenceRequest {
                     path,
                     commit,
-                    moved_to: facts.moved_to(path),
+                    later_names: facts.later_names(path),
                 })
                 .collect();
             for ((pair, read_at, stamp), reading) in chunk

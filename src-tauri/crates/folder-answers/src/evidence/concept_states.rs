@@ -189,6 +189,7 @@ impl CitingNotes {
                 let moved = judged.moved.into_iter().map(|moved| MovedCode {
                     commit: commit_of(code, &moved.path),
                     path: code.name_now(&moved.path).to_string(),
+                    earlier_names: earlier_names(code, &moved.path),
                 });
                 Some(StaleNote {
                     slug: note.slug.clone(),
@@ -204,6 +205,12 @@ impl CitingNotes {
             notes: self.judged(git, unchanged).filter_map(stale).collect(),
         }
     }
+}
+
+fn earlier_names(code: &CodeFacts, cited: &str) -> Vec<String> {
+    let later = code.later_names(cited);
+    let every = std::iter::once(cited).chain(later.iter().map(String::as_str));
+    every.take(later.len()).map(ToString::to_string).collect()
 }
 
 fn changes<'a>(git: &'a GitFacts, code: &'a CodeFacts) -> Changes<'a> {

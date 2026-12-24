@@ -1,92 +1,167 @@
 //! Where a cited file that is gone from its path stands now, by the commits that moved it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use hardened_git::{CommitId, GitReadError, RepoPath, Repository};
+use confined_files::names_hidden_or_credential_file;
+use hardened_git::{BlobAt, CommitId, GitReadError, RepoPath, Repository};
 
-use crate::path_dating::{Dating, DatingCommit, MAX_DATED_PATHS, WantedPath, date_paths};
+use crate::path_dating::{DatingCommit, MAX_DATED_PATHS, one_utc_form};
 
 /// Times one file is followed from name to name.
 const MOVES_MAX: usize = 8;
 
-/// The last name history gives a file, and the newest commit that touched it there.
+/// The names commits gave a file after the one it was asked by, the last one the name it has now,
+/// and the newest commit that touched it under any of its names: an edit merged from a branch that
+/// still had the earlier name changed this file too.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MovedFile {
-    pub now: RepoPath,
+    pub later_names: Vec<RepoPath>,
     pub dated: DatingCommit,
 }
 
-/// For each of `gone`, a path with the newest commit that touched it, where the file went. A path no
-/// commit moved, deleted or never there, is not in the answer. It is read from history alone, so it
-/// holds as long as `from` does; the caller looks whether the file is on disk, as one moved and then
-/// deleted is not. A folder is not followed: `git` moves files.
+/// The names of one file in the order it had them, the first the one it was asked by.
+type Names = Vec<RepoPath>;
+
+/// Where each of `gone`, paths that are not in the working tree, went. A path is not in the answer
+/// when no commit moved it, when it was deleted after a move, when `from` still holds it (its removal
+/// is not committed) or when a move hid it or named it as a credential. It is read from history alone,
+/// so it holds as long as `from` does; the caller looks whether the file is on disk. A folder is not
+/// followed: `git` moves files.
 ///
-/// O(moves) steps, each one `git log` for the commits that moved something and one to date the names
-/// they gave.
+/// O(moves) steps, each a look at `from`, one `git log` for the commits that ended the names and one
+/// for what those commits moved; then one `git log` that dates the files.
 pub fn follow_moves(
     repository: &Repository,
     from: &CommitId,
-    gone: &[(RepoPath, CommitId)],
+    gone: &[RepoPath],
     max_commits: usize,
 ) -> Result<HashMap<RepoPath, MovedFile>, GitReadError> {
-    let mut found: HashMap<RepoPath, MovedFile> = HashMap::new();
-    // Each file by the name it was asked by, its name so far and the commit that ended that name.
-    let mut open: Vec<(RepoPath, RepoPath, CommitId)> = gone
-        .iter()
-        .map(|(path, ended_by)| (path.clone(), path.clone(), ended_by.clone()))
-        .collect();
-    for _ in 0..MOVES_MAX {
-        let mut commits: Vec<CommitId> = Vec::new();
-        for (_, _, ended_by) in &open {
-            if !commits.contains(ended_by) {
-                commits.push(ended_by.clone());
-            }
+    let mut arrived: Vec<Names> = Vec::new();
+    let mut open: Vec<Names> = gone.iter().map(|path| vec![path.clone()]).collect();
+    for _ in 0..=MOVES_MAX {
+        let (standing, left) = standing_at(repository, from, open)?;
+        arrived.extend(standing.into_iter().filter(|names| names.len() > 1));
+        if left.is_empty() {
+            break;
         }
-        let renames = repository.renames(&commits)?;
-        let moved: Vec<(RepoPath, RepoPath, CommitId)> = open
+        let ended_by = removals(repository, from, &left, max_commits)?;
+        let commits: HashSet<CommitId> = ended_by.values().cloned().collect();
+        let renames = repository.renames(&commits.into_iter().collect::<Vec<_>>())?;
+        open = left
             .into_iter()
-            .filter_map(|(asked, name, by)| {
-                let next = renames.get(&by)?.get(&name)?.clone();
-                Some((asked, next, by))
+            .filter_map(|mut names| {
+                let last = names.last()?;
+                let next = renames.get(ended_by.get(last)?)?.get(last)?.clone();
+                if names.contains(&next) || became_private(&names, &next) {
+                    return None;
+                }
+                names.push(next);
+                Some(names)
             })
             .collect();
-        if moved.is_empty() {
-            break;
-        }
-        let dates = newest_touches(repository, from, &moved, max_commits)?;
-        open = Vec::new();
-        for ((asked, now, moved_by), dated) in moved.into_iter().zip(dates) {
-            let Some(newest) = dated else { continue };
-            let touched_since = newest.commit != moved_by;
-            if touched_since {
-                open.push((asked.clone(), now.clone(), newest.commit.clone()));
+    }
+    dated(repository, from, arrived, max_commits)
+}
+
+fn became_private(names: &[RepoPath], next: &RepoPath) -> bool {
+    let was_private = names
+        .first()
+        .is_some_and(|asked| names_hidden_or_credential_file(asked.as_str()));
+    !was_private && names_hidden_or_credential_file(next.as_str())
+}
+
+/// The files whose last name is a file of the commit `from`, and the ones whose last name is not.
+fn standing_at(
+    repository: &Repository,
+    from: &CommitId,
+    files: Vec<Names>,
+) -> Result<(Vec<Names>, Vec<Names>), GitReadError> {
+    let last_names: Vec<BlobAt> = files
+        .iter()
+        .filter_map(|names| names.last())
+        .map(|name| BlobAt {
+            commit: from.clone(),
+            path: name.clone(),
+        })
+        .collect();
+    let sizes = repository.blob_sizes(&last_names)?;
+    let (standing, left): (Vec<_>, Vec<_>) = files
+        .into_iter()
+        .zip(sizes)
+        .partition(|(_, size)| size.is_some());
+    let names = |files: Vec<(Names, Option<u64>)>| files.into_iter().map(|(names, _)| names);
+    Ok((names(standing).collect(), names(left).collect()))
+}
+
+/// For the last name of each file, the newest commit that took it away. The newest commit that only
+/// touched it may be an edit on the other side of a merge.
+fn removals(
+    repository: &Repository,
+    from: &CommitId,
+    files: &[Names],
+    max_commits: usize,
+) -> Result<HashMap<RepoPath, CommitId>, GitReadError> {
+    let last_names: Vec<RepoPath> = files
+        .iter()
+        .filter_map(|names| names.last().cloned())
+        .collect();
+    let mut ended_by = HashMap::new();
+    for page in last_names.chunks(MAX_DATED_PATHS) {
+        for commit in repository.touch_history(Some(from), page, max_commits)? {
+            for touch in commit.touches.iter().filter(|touch| touch.is_removal()) {
+                if let Some(path) = RepoPath::new(&touch.path) {
+                    ended_by
+                        .entry(path)
+                        .or_insert_with(|| commit.commit.clone());
+                }
             }
-            found.insert(asked, MovedFile { now, dated: newest });
         }
-        if open.is_empty() {
-            break;
+    }
+    Ok(ended_by)
+}
+
+/// Dates each file by the newest commit that touched any of its names, all asked together so that
+/// Git leaves out no side of a merge that changed one of them. A file nothing in the window touched,
+/// or only the commit a shallow clone is cut at, has no date and is left out.
+fn dated(
+    repository: &Repository,
+    from: &CommitId,
+    files: Vec<Names>,
+    max_commits: usize,
+) -> Result<HashMap<RepoPath, MovedFile>, GitReadError> {
+    let mut found = HashMap::new();
+    if files.is_empty() {
+        return Ok(found);
+    }
+    let cut_at = repository.shallow_commits()?;
+    for page in files.chunks(MAX_DATED_PATHS / (MOVES_MAX + 1)) {
+        let asked: Vec<RepoPath> = page.iter().flatten().cloned().collect();
+        let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (place, names) in page.iter().enumerate() {
+            for name in names {
+                by_name.entry(name.as_str()).or_default().push(place);
+            }
+        }
+        let mut dates: Vec<Option<DatingCommit>> = vec![None; page.len()];
+        for commit in repository.touch_history(Some(from), &asked, max_commits)? {
+            for touch in &commit.touches {
+                for place in by_name.get(touch.path.as_str()).into_iter().flatten() {
+                    if let Some(date @ None) = dates.get_mut(*place) {
+                        *date = Some(DatingCommit {
+                            commit: commit.commit.clone(),
+                            committed_at: one_utc_form(&commit.committed_at),
+                        });
+                    }
+                }
+            }
+        }
+        for (names, date) in page.iter().zip(dates) {
+            let date = date.filter(|date| !cut_at.contains(&date.commit));
+            if let (Some((asked, later_names)), Some(dated)) = (names.split_first(), date) {
+                let later_names = later_names.to_vec();
+                found.insert(asked.clone(), MovedFile { later_names, dated });
+            }
         }
     }
     Ok(found)
-}
-
-fn newest_touches(
-    repository: &Repository,
-    from: &CommitId,
-    moved: &[(RepoPath, RepoPath, CommitId)],
-    max_commits: usize,
-) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
-    let wanted: Vec<WantedPath> = moved
-        .iter()
-        .map(|(_, now, _)| WantedPath {
-            key: now.as_str().to_string(),
-            resolved: now.clone(),
-            dating: Dating::NewestCommit,
-        })
-        .collect();
-    let mut dates = Vec::with_capacity(wanted.len());
-    for page in wanted.chunks(MAX_DATED_PATHS) {
-        dates.extend(date_paths(repository, Some(from), page, max_commits)?);
-    }
-    Ok(dates)
 }

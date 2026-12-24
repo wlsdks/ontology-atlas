@@ -115,7 +115,7 @@ fn pairs_stop_being_read_when_the_call_has_read_all_it_is_allowed_to() {
         .map(|name| EvidenceRequest {
             path: name,
             commit: &commit,
-            moved_to: None,
+            later_names: &[],
         })
         .collect();
     let readings = read_evidence_pairs(
@@ -165,7 +165,7 @@ fn a_package_below_the_top_reads_its_committed_file_by_the_full_name_and_its_wor
         &[EvidenceRequest {
             path: "a.ts",
             commit: &commit,
-            moved_to: None,
+            later_names: &[],
         }],
     );
 
@@ -199,7 +199,7 @@ fn one_read_of_a_working_file_serves_every_pair_that_names_it() {
     let asked = commits.each_ref().map(|commit| EvidenceRequest {
         path: "a.ts",
         commit,
-        moved_to: None,
+        later_names: &[],
     });
 
     let files = CountsReads(std::cell::Cell::new(0));

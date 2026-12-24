@@ -25,7 +25,7 @@ fn dated(at: Option<&str>) -> PathChange {
         is_dir: false,
         last_changed_at: at.map(ToString::to_string),
         last_commit: at.map(|_| COMMIT.to_string()),
-        moved_to: None,
+        later_names: Vec::new(),
     }
 }
 
@@ -1050,7 +1050,7 @@ fn a_change_of_a_shared_element_calls_on_the_element_and_not_on_each_concept_tha
 
 fn moved_to(now: &str, at: Option<&str>) -> PathChange {
     PathChange {
-        moved_to: Some(now.to_string()),
+        later_names: vec![now.to_string()],
         ..dated(at)
     }
 }
