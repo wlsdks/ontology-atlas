@@ -27,7 +27,6 @@ import {
   CODEX_CONFIG_PATH,
   MCP_CONFIG_EXAMPLE_PATH,
   MCP_CONFIG_PATH,
-  VAULT_SIDECARS,
   type VaultSidecar,
 } from './sidecar-paths';
 import { CodedFailure } from '@/shared/lib/failures/failure-code';
@@ -235,8 +234,14 @@ export async function readVaultSidecars(
   return Object.fromEntries(read) as Partial<VaultSidecarStatuses>;
 }
 
-export async function readVaultSidecarStatuses(handle: FileSystemDirectoryHandle): Promise<VaultSidecarStatuses> {
-  return (await readVaultSidecars(handle, VAULT_SIDECARS)) as VaultSidecarStatuses;
+/** Whether a screen that shows `shown` would show the same with the states `read` holds in place of its own. */
+export function sameSidecarStatuses(shown: { [Sidecar in VaultSidecar]: VaultSidecarStatuses[Sidecar] | null }, read: Partial<VaultSidecarStatuses>): boolean {
+  return (Object.keys(read) as VaultSidecar[]).every((sidecar) =>
+    structurallyEqualStatus(comparable(shown[sidecar]), comparable(read[sidecar])));
+}
+
+function comparable(status: VaultSidecarStatuses[VaultSidecar] | null | undefined) {
+  return status && 'kind' in status && status.kind === 'read' && 'readAtMs' in status ? comparableMapAnalysisRecord(status) : status;
 }
 
 /**

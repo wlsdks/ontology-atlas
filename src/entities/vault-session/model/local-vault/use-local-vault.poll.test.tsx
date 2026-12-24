@@ -80,6 +80,7 @@ const idleMinutes = async (minutes: number) => {
 };
 
 beforeEach(() => {
+  app.invoke.mockImplementation(app.answers());
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   heldOpens.read.mockResolvedValue(builtVault());
 });
@@ -127,6 +128,31 @@ describe('keeping an open vault current', () => {
     const hook = await openVault();
     expect(hook.result.current.agentActivityLog).toEqual(log);
     expect(app.invoke).toHaveBeenCalledWith('vault_activity_log', { vaultPath: '/Users/dana/vault' });
+  });
+
+  it('keeps the state of an agent that finished while a slower check of the folder was still reading', async () => {
+    const heartbeat = (state: string) => recordAnswer('vault_agent_heartbeat', JSON.stringify({ agent: 'claude', state, updatedAt: new Date().toISOString() }));
+    const [working, finished] = [await heartbeat('editing'), await heartbeat('complete')];
+    let told = working;
+    let endLog = () => undefined as void;
+    const hook = await openVault();
+    app.invoke.mockImplementation(async (command) => {
+      if (command === 'vault_activity_log') await new Promise<void>((resolve) => { endLog = resolve; });
+      return app.answers({ vault_agent_heartbeat: told })(command);
+    });
+    app.invoke.mockClear();
+    let check = Promise.resolve();
+    act(() => void (check = hook.result.current.refresh()));
+    await vi.waitFor(() => expect(app.invoke).toHaveBeenCalledWith('vault_agent_heartbeat', expect.anything()));
+    told = finished;
+    const changes = [{ path: '.ontology-atlas/agent-activity.json', kind: 'file' as const, lastModified: 2, size: 4 }];
+    await act(() => hook.result.current.applyVaultChangeBatch({ root: '/Users/dana/vault', rescan: false, changes }, hook.result.current.handle!));
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ heartbeat: { state: 'complete' } });
+    await act(async () => {
+      endLog();
+      await check;
+    });
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ heartbeat: { state: 'complete' } });
   });
 
   it('reports a check that keeps failing once, not at every poll', async () => {
