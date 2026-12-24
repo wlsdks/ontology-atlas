@@ -1236,7 +1236,7 @@ export async function installDesktopRailRuntime(
             const takes = input.removalTakes ?? {};
             const unionOf = (removed: string[], field: "maps" | "codeFolders") => [...new Set(removed.flatMap((path) => takes[path]?.[field] ?? []))].filter((path) => !removed.includes(path));
             return slow({
-              removals: (args.removals as string[][]).map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders") })),
+              removals: (args.removals as string[][]).map((removed) => ({ maps: unionOf(removed, "maps"), codeFolders: unionOf(removed, "codeFolders"), unchecked: false })),
               unlisted: input.unlistedGrants === undefined ? 0 : input.unlistedGrants,
               undoLeft: false,
             });

@@ -1124,7 +1124,8 @@ fn a_turn_begun_in_a_cleared_store_loses_what_was_cleared_and_keeps_its_own_undo
         store.end_turn("talk", &id, false).unwrap();
     };
     turn("two");
-    let _marks = UndoStore::mark_every(&fixture.stores).unwrap();
+    let (_marks, marked) = UndoStore::mark_every(&fixture.stores);
+    marked.unwrap();
     turn("three");
     UndoStore::settle_marked(&fixture.stores, |_, _| MarkedStore::Delete).unwrap();
     assert_eq!(store.changes("talk").unwrap().groups.len(), 1);
@@ -1144,7 +1145,7 @@ fn marks_taken_back_leave_the_one_that_was_there() {
         .unwrap();
         seen.get()
     };
-    let every = || UndoStore::mark_every(&fixture.stores).unwrap();
+    let every = || UndoStore::mark_every(&fixture.stores).0;
     let marks = every();
     assert_eq!(decided(), Some(MarkedBy::Everything));
     marks.take_back().unwrap();

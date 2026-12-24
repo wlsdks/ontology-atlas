@@ -268,6 +268,17 @@ impl Recorded {
             .map(PathBuf::as_path)
     }
 
+    /// The roots of these records that are not in `after` and that a removed folder lay in.
+    pub(crate) fn around_removed<'a>(
+        &'a self,
+        after: &'a Self,
+        off: &'a TakenOff,
+    ) -> impl Iterator<Item = &'a Path> {
+        let gone = self.vaults.difference(&after.vaults);
+        gone.filter(|root| off.holds_a_removed(root))
+            .map(PathBuf::as_path)
+    }
+
     /// Whether a launch with these records lets Atlas read `code`: by a root, or by the repository
     /// that a recorded vault lives in, which `repositories` remembers.
     pub(crate) fn lets_read(&self, code: &Path, repositories: &mut Repositories) -> bool {

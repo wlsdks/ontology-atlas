@@ -138,7 +138,12 @@ maps: Array<string>,
 /**
  * The code folders Atlas can no longer read after a restart.
  */
-codeFolders: Array<string>, };
+codeFolders: Array<string>,
+/**
+ * Whether a map that stays, whose connections cannot be read now, may lose code that lay in a
+ * folder taken off.
+ */
+unchecked: boolean, };
 
 export type VaultActivityLogInput = { vaultPath: AskedVault, };
 

@@ -22,10 +22,11 @@ export function useRemovalSentence(): (taken: Taken | 'untold') => string | null
     (taken) => {
       if (taken === 'untold') return t('recentForgetUnchecked');
       const names = (paths: readonly string[]) => format.list(paths.map(placeOf), { type: 'conjunction' });
-      const { maps, codeFolders } = taken;
+      const { maps, codeFolders, unchecked } = taken;
       const said = [
         maps.length > 0 ? t('recentForgetMapsStay', { count: maps.length, names: names(maps) }) : null,
         codeFolders.length > 0 ? t('recentForgetCodeToo', { names: names(codeFolders) }) : null,
+        unchecked ? t('recentForgetUnchecked') : null,
       ].filter(Boolean);
       return said.length > 0 ? said.join(' ') : null;
     },

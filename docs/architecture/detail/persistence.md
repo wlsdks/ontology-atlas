@@ -146,7 +146,8 @@ grant with them, in either record, and is named too; one that is itself listed s
 change or neither. Rows that leave together leave one after another, and are told so. A map whose
 connections cannot be read now (not there, not granted, a damaged file or a newer Atlas's) is
 `MapCode::Unknown`. While one stays, a picked code folder that holds no removed folder keeps its
-grant, and the question names none. The limits: of an unknown map only the project around it can be
+grant, and the question names none; when a root around a removed folder goes, the question says that
+Atlas could not check. The limits: of an unknown map only the project around it can be
 named, and code it kept is counted in Settings once no row reads it.
 
 **A pick is recorded when a folder is opened by it.** The page names the pick with the open
@@ -158,10 +159,11 @@ asks the person to choose the folder again.
 
 **Clear all in Settings empties both records and deletes every undo store**, a row for them or not.
 A store is known by its folder's name, so one that does not say whose it is goes too; one that is a
-link stays, and when the folder of all stores is a link the clearing is refused. Every store is marked
-before the records are emptied, and unmarked when they cannot be: beside a newer Atlas's record
-nothing changes. A store that could not be deleted is said as that, keeps Clear all in Settings, and
-is deleted by the next launch, or before the next turn in it. Settings counts the grants no row shows,
+link stays, and when the folder of all stores is a link none goes. Every store is marked
+before the records are emptied, and unmarked when they cannot be emptied: beside a newer Atlas's record
+nothing changes. The records are emptied also when a store takes no mark. A store that could not be deleted is said as that, keeps Clear all in Settings, and
+is deleted by the next launch that can read the list, or before the next turn in it; one without a
+mark waits for Clear all, which Settings keeps until it closes. Settings counts the grants no row shows,
 and says so when it cannot tell.
 
 **An undo store goes with its folder.** One removed during a turn goes when that turn ends. When the

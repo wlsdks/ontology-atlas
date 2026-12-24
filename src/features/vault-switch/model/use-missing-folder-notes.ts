@@ -6,8 +6,8 @@ import { useRemovalSentence, type TellRemovals } from './use-removal-notes';
 
 /** What `all` takes that none of `each` does. */
 function onlyTogether(each: readonly Taken[], all: Taken): Taken {
-  const isNew = (field: keyof Taken) => (path: string) => !each.some((taken) => taken[field].includes(path));
-  return { maps: all.maps.filter(isNew('maps')), codeFolders: all.codeFolders.filter(isNew('codeFolders')) };
+  const isNew = (field: 'maps' | 'codeFolders') => (path: string) => !each.some((taken) => taken[field].includes(path));
+  return { maps: all.maps.filter(isNew('maps')), codeFolders: all.codeFolders.filter(isNew('codeFolders')), unchecked: all.unchecked && !each.some((taken) => taken.unchecked) };
 }
 
 /** What forgetting each of `rows` takes with it, and what only forgetting them all does. `asking` until the app answered for these rows. */

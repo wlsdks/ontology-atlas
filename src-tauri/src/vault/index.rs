@@ -779,7 +779,7 @@ fn not_deleted(why: String) -> String {
 }
 
 pub(super) fn forget_every_grant() -> Result<(), String> {
-    let marks = super::undo_store::mark_every().map_err(not_deleted)?;
+    let marks = super::undo_store::mark_every();
     if let Err(why) = super::grants::removal::forget_everything() {
         super::undo_store::unmark_every(marks);
         return Err(why);

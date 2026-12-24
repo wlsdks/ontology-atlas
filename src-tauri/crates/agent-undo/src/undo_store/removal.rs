@@ -241,21 +241,25 @@ impl UndoStore {
     }
 
     /// Marks every store before everything the person chose is cleared, so a launch can delete what
-    /// [`Self::forget_every`] could not. Fails with no mark made.
-    pub fn mark_every(stores_root: &Path) -> Result<EveryMark, UndoError> {
+    /// [`Self::forget_every`] could not. One that takes no mark keeps none of the others from theirs.
+    pub fn mark_every(stores_root: &Path) -> (EveryMark, Result<(), UndoError>) {
         let mut marks = EveryMark(Vec::new());
-        for dir in every_store_under(stores_root)? {
-            let before = mark_of(&dir)?;
-            if before == Some(MarkedBy::Everything) {
-                continue;
-            }
-            marks.0.push((dir.clone(), before));
-            if let Err(why) = write_mark(&dir, MarkedBy::Everything) {
-                marks.take_back()?;
-                return Err(why);
-            }
+        let stores = match every_store_under(stores_root) {
+            Ok(stores) => stores,
+            Err(why) => return (marks, Err(why)),
+        };
+        let mut marked = Ok(());
+        for dir in stores {
+            let done = mark_of(&dir).map_err(UndoError::from).and_then(|before| {
+                if before != Some(MarkedBy::Everything) {
+                    write_mark(&dir, MarkedBy::Everything)?;
+                    marks.0.push((dir, before));
+                }
+                Ok(())
+            });
+            marked = marked.and(done);
         }
-        Ok(marks)
+        (marks, marked)
     }
 
     /// Whether a store the person cleared with everything is still there.
@@ -310,20 +314,15 @@ impl UndoStore {
     }
 
     /// Ends what a crash cut short: does with each marked store under `stores_root` what `decide`
-    /// says of its vault. A store without a mark stays. One that does not say plainly whose it is goes
-    /// only when the person cleared everything.
+    /// says of its vault, which is `None` for one that does not say plainly whose it is. A store
+    /// without a mark stays.
     pub fn settle_marked(
         stores_root: &Path,
-        decide: impl Fn(&Path, MarkedBy) -> MarkedStore,
+        decide: impl Fn(Option<&Path>, MarkedBy) -> MarkedStore,
     ) -> Result<(), UndoError> {
         let mut settled = Ok(());
         for (dir, by) in marked_under(stores_root)? {
-            let told = match (vault_of(&dir), by) {
-                (Some(root), by) => decide(&root, by),
-                (None, MarkedBy::Everything) => MarkedStore::Delete,
-                (None, MarkedBy::Folder) => MarkedStore::Leave,
-            };
-            let done = match told {
+            let done = match decide(vault_of(&dir).as_deref(), by) {
                 MarkedStore::Keep => remove_mark(&dir),
                 MarkedStore::Leave => Ok(()),
                 MarkedStore::Delete => {

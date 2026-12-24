@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
-  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], codeFolders: [] }], unlisted: 0, undoLeft: false });
+  vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
   vault.handle = { kind: 'directory', name: 'shop' };
 });
 
@@ -87,11 +87,12 @@ describe('a folder the switcher could not take off the list', () => {
     fireEvent.click(forget);
     expect(vault.forgetRecent).not.toHaveBeenCalled();
 
-    await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'] }], unlisted: 0, undoLeft: false }));
+    await act(async () => answer({ removals: [{ maps: ['/work/shop/docs/ontology'], codeFolders: ['/work/code'], unchecked: true }], unlisted: 0, undoLeft: false }));
     expect(vault.tellRemovals).toHaveBeenCalledExactlyOnceWith([[atlas]]);
     const question = screen.getByTestId('recent-vault-forget-question');
     expect(question).toHaveTextContent('shop/docs/ontology stays on the list, but after a restart Atlas can no longer read its code');
     expect(question).toHaveTextContent('After a restart Atlas can no longer read the code in work/code');
+    expect(question).toHaveTextContent(enMessages.settingsFolder.recentForgetUnchecked);
     fireEvent.click(forget);
     expect(vault.forgetRecent).toHaveBeenCalledOnce();
   });

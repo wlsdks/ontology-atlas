@@ -205,7 +205,7 @@ fn code_stays_while_a_listed_map_cannot_say_what_it_reads() {
                 let told = told(&[&one, &two], &[&one]);
                 assert_eq!(
                     told["removals"][0],
-                    json!({ "maps": [], "codeFolders": [] }),
+                    json!({ "maps": [], "codeFolders": [], "unchecked": true }),
                     "{label}"
                 );
                 take_off(&one, &[&two]);
@@ -268,6 +268,68 @@ fn a_store_clear_all_could_not_delete_goes_at_the_next_launch() {
 }
 
 #[test]
+fn clearing_everything_takes_permissions_back_beside_a_store_that_cannot_be_marked() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    let desk = Desk::new("clear-unmarked");
+    let hidden = desk.folder("hidden");
+    let store = crate::vault::undo_store::test_store_folder(&desk.base, &hidden);
+    let other = store.with_file_name("0123456789abcdef");
+    for dir in [&store, &other] {
+        std::fs::create_dir_all(dir.join("conversations")).unwrap();
+    }
+    desk.granted(&[&hidden], &[]);
+    {
+        let _launch = desk.launch();
+        let _no_mark = FaultRun::under(&store, 0, Fault::Fails);
+        let _no_deletion = FaultRun::under(&store.join("conversations"), 0, Fault::Fails);
+        let why = forget_every_grant().unwrap_err();
+        assert!(why.contains("folder-traces-not-deleted"), "{why}");
+        assert!(store.exists() && !other.exists());
+    }
+    let _next = desk.launch();
+    assert!(!is_vault_granted(&hidden));
+}
+
+#[test]
+fn a_launch_that_cannot_read_the_list_deletes_no_cleared_store() {
+    let desk = Desk::new("clear-unread");
+    let hidden = desk.folder("hidden");
+    let store = crate::vault::undo_store::test_store_folder(&desk.base, &hidden);
+    let ownerless = store.with_file_name("0123456789abcdef");
+    for dir in [&store, &ownerless] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(
+        store.join("vault-root"),
+        hidden.to_string_lossy().as_bytes(),
+    )
+    .unwrap();
+    let _marks = crate::vault::undo_store::mark_every();
+    for (list, is_kept) in [("{", true), ("[]", false)] {
+        std::fs::write(desk.record("granted-vault-roots.json"), list).unwrap();
+        let _launch = desk.launch();
+        crate::vault::undo_store::finish_removals(&[]);
+        assert_eq!([store.exists(), ownerless.exists()], [is_kept; 2], "{list}");
+    }
+}
+
+#[test]
+fn a_removal_says_when_a_map_that_cannot_be_read_may_lose_code_in_the_folder() {
+    let desk = Desk::new("may-lose");
+    let [shop, other] = ["shop", "other"].map(|name| desk.folder(name));
+    bind(&other, &shop);
+    desk.granted(&[&shop, &other], &[]);
+    let _launch = desk.launch();
+    assert_eq!(
+        told(&[&shop, &other], &[&shop])["removals"][0]["unchecked"],
+        false
+    );
+    write_state(&other, "{");
+    let told = told(&[&shop, &other], &[&shop]);
+    assert_eq!(told["removals"][0]["unchecked"], true, "{told}");
+}
+
+#[test]
 fn a_connected_code_folder_is_told_and_goes_with_its_last_map() {
     let desk = Desk::new("told-code");
     let [one, two, code] = ["one", "two", "code"].map(|name| desk.folder(name));
@@ -277,12 +339,12 @@ fn a_connected_code_folder_is_told_and_goes_with_its_last_map() {
     let kept = told_and_taken(&desk, &[&one, &two], &one, &[&code]);
     assert_eq!(
         kept["removals"][0],
-        json!({ "maps": [], "codeFolders": [] })
+        json!({ "maps": [], "codeFolders": [], "unchecked": false })
     );
     let gone = told_and_taken(&desk, &[&two], &two, &[&code]);
     assert_eq!(
         gone["removals"][0],
-        json!({ "maps": [], "codeFolders": [code] })
+        json!({ "maps": [], "codeFolders": [code], "unchecked": false })
     );
 }
 
@@ -305,7 +367,7 @@ fn a_code_folder_that_is_itself_listed_stays() {
     let told = told_and_taken(&desk, &[&map, &code], &map, &[&code]);
     assert_eq!(
         told["removals"][0],
-        json!({ "maps": [], "codeFolders": [] })
+        json!({ "maps": [], "codeFolders": [], "unchecked": false })
     );
 }
 
@@ -332,7 +394,7 @@ fn a_map_whose_nearer_code_folder_stays_is_not_named() {
     let told = told_and_taken(&desk, &[&other, &map], &other, &[&shop]);
     assert_eq!(
         told["removals"][0],
-        json!({ "maps": [], "codeFolders": [] })
+        json!({ "maps": [], "codeFolders": [], "unchecked": false })
     );
 }
 
@@ -382,7 +444,7 @@ fn rows_told_together_lose_what_they_lose_one_after_another() {
         let told = told(&rows, &rows[..3]);
         assert_eq!(
             told["removals"][0],
-            json!({ "maps": [stays], "codeFolders": [code] })
+            json!({ "maps": [stays], "codeFolders": [code], "unchecked": false })
         );
         take_off(&one, &rows[1..]);
         take_off(&two, &rows[2..]);

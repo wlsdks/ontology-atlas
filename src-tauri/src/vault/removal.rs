@@ -20,6 +20,9 @@ pub(crate) struct Taken {
     maps: Vec<String>,
     /// The code folders Atlas can no longer read after a restart.
     code_folders: Vec<String>,
+    /// Whether a map that stays, whose connections cannot be read now, may lose code that lay in a
+    /// folder taken off.
+    unchecked: bool,
 }
 
 /// What each press asked about would take.
@@ -152,12 +155,15 @@ pub(super) fn tell(
         let mut is_lost = |code: &Path| {
             !after.lets_read(code, &mut repositories) && before.lets_read(code, &mut repositories)
         };
-        let maps = staying
+        let (losing, others): (Vec<_>, Vec<_>) = staying
             .iter()
             .zip(&staying_folders)
-            .filter(|(_, folder)| folder.code.likely().iter().any(|code| is_lost(code)))
-            .map(|(row, _)| (*row).clone())
-            .collect();
+            .partition(|(_, folder)| folder.code.likely().iter().any(|code| is_lost(code)));
+        let maps = losing.into_iter().map(|(row, _)| (*row).clone()).collect();
+        let unchecked = others
+            .iter()
+            .any(|(_, folder)| matches!(folder.code, MapCode::Unknown { .. }))
+            && before.around_removed(&after, &off).any(&mut is_lost);
         let mut code_folders: Vec<String> = before
             .code_let_go(&after, &off)
             .filter(|code| is_lost(code))
@@ -165,7 +171,11 @@ pub(super) fn tell(
             .collect();
         code_folders.sort();
         code_folders.dedup();
-        told.push(Taken { maps, code_folders });
+        told.push(Taken {
+            maps,
+            code_folders,
+            unchecked,
+        });
     }
     let everything = folders_of(&listed.iter().collect::<Vec<_>>());
     let left = before.after(&TakenOff {

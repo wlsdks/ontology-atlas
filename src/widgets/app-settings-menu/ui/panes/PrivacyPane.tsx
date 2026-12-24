@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FileText } from 'lucide-react';
 import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
@@ -120,6 +120,8 @@ export function PrivacyPane({
   const { forgetRecent, tellRemovals } = useLocalVaultActions();
   const forgetEverything = useForgetEverything(forgetRecent);
   const unlisted = useUnlistedGrants(recentVaults, tellRemovals);
+  // A store that takes no mark leaves no trace to ask for, and the sentence says to press again.
+  const [isClearingLeft, setIsClearingLeft] = useState(false);
 
   const paths = OUTBOUND_PATHS;
   const folders = byFolder(approvals);
@@ -244,12 +246,14 @@ export function PrivacyPane({
             t('recent.captionDesktop'),
           ].filter(Boolean).join(' · ')}
           control={
-            recentVaults.length > 0 || unlisted.isAny ? (
+            recentVaults.length > 0 || unlisted.isAny || isClearingLeft ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
                 armedLabel={t('recent.forgetAllArmed')}
                 onConfirm={async () => {
-                  if ((await forgetEverything(recentVaults)) === 'forgotten') forgetRememberedChoices();
+                  const isCleared = (await forgetEverything(recentVaults)) === 'forgotten';
+                  if (isCleared) forgetRememberedChoices();
+                  setIsClearingLeft(!isCleared);
                   unlisted.askAgain();
                 }}
                 testId="app-settings-recent-forget-all"

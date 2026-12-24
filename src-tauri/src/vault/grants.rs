@@ -334,6 +334,17 @@ pub(crate) fn is_on_the_list(root: &Path) -> Option<bool> {
     (!is_known).then_some(false)
 }
 
+/// Whether the record tells what is on the list, an absent one that nothing is: not one that is newer,
+/// damaged or unreadable.
+pub(crate) fn is_list_readable() -> bool {
+    with_registry(|registry| registry.store.clone()).is_some_and(|store| {
+        matches!(
+            read_record(&store),
+            Ok(StoredRecord::Own(_) | StoredRecord::Absent)
+        )
+    })
+}
+
 /// A grant the record does not hold lasts until Atlas quits, unless a later save takes it.
 fn log_not_saved(folders: &str, saved: Result<(), StoredError>) {
     if let Err(why) = saved {

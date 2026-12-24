@@ -49,12 +49,13 @@ pub(crate) fn forget_every() -> Result<(), String> {
 }
 
 /// Marks every store before every folder leaves the list, so a launch can delete what
-/// [`forget_every`] could not.
-pub(crate) fn mark_every() -> Result<Option<EveryMark>, String> {
-    stores_root().map_or(Ok(None), |stores| {
-        let marks = UndoStore::mark_every(stores);
-        marks.map(Some).map_err(|error| error.to_string())
-    })
+/// [`forget_every`] could not. One that takes no mark is left to that deletion alone.
+pub(crate) fn mark_every() -> Option<EveryMark> {
+    let (marks, marked) = UndoStore::mark_every(stores_root().ok()?);
+    if let Err(error) = marked {
+        log::warn!("no launch deletes an undo store that could not be marked: {error}");
+    }
+    Some(marks)
 }
 
 /// The folders are still on the list.
@@ -90,17 +91,25 @@ pub(crate) fn unmark(root: &Path) {
 /// whose folder the list leaves out. A store without a mark stays, whatever the list holds, as a
 /// list can lose a folder nobody took off: one left by a crash of an earlier build, or by a turn
 /// begun after the removal, goes when the person takes its folder off the list again. `spared` are
-/// folders the launch grants that no list holds: only clearing everything says that theirs goes.
+/// folders the launch grants that no list holds: only clearing everything says that theirs goes. While
+/// the list cannot be read nothing goes.
 pub(crate) fn finish_removals(spared: &[PathBuf]) {
     let Ok(stores) = stores_root() else { return };
     let settled = UndoStore::settle_marked(stores, |root, by| {
-        let is_spared = spared
-            .iter()
-            .any(|kept| confined_files::is_within(kept, root));
-        match (super::grants::is_on_the_list(root), by) {
-            (Some(true), _) => MarkedStore::Keep,
-            (_, MarkedBy::Everything) => MarkedStore::Delete,
-            (Some(false), MarkedBy::Folder) if !is_spared => MarkedStore::Delete,
+        let is_spared = |root: &Path| {
+            spared
+                .iter()
+                .any(|kept| confined_files::is_within(kept, root))
+        };
+        match (
+            root.map(|root| (root, super::grants::is_on_the_list(root))),
+            by,
+        ) {
+            (Some((_, Some(true))), _) => MarkedStore::Keep,
+            (_, MarkedBy::Everything) if super::grants::is_list_readable() => MarkedStore::Delete,
+            (Some((root, Some(false))), MarkedBy::Folder) if !is_spared(root) => {
+                MarkedStore::Delete
+            }
             _ => MarkedStore::Leave,
         }
     });

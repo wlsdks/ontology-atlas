@@ -96,7 +96,7 @@ function makeVault(): MockVault {
     open: vi.fn(async () => NOT_OPENED),
     openRecent: vi.fn(async () => NOT_OPENED),
     forgetRecent: vi.fn(async () => undefined),
-    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [] })), unlisted: 0, undoLeft: false })),
+    tellRemovals: vi.fn(async (removals: readonly unknown[]) => ({ removals: removals.map(() => ({ maps: [], codeFolders: [], unchecked: false })), unlisted: 0, undoLeft: false })),
     scaffoldOntology: vi.fn(async () => ({ created: 8, skipped: 0 })),
     recentVaults: [],
     awaitingVaultChoice: false,

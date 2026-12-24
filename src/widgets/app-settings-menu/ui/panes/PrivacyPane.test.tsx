@@ -212,6 +212,18 @@ describe('Privacy · data says what can leave and what this computer remembers',
     expect(screen.getByTestId('app-settings-recent-forget-all')).toBeTruthy();
   });
 
+  it('keeps Clear all after one that could not delete everything, though the list is empty', async () => {
+    vault.tellRemovals.mockResolvedValueOnce({ removals: [], unlisted: 1, undoLeft: false });
+    forgetEveryGrant.mockRejectedValueOnce('folder-traces-not-deleted: read-only');
+    mount();
+    await screen.findByTestId('app-settings-recent-forget-all');
+    await clearAll();
+    await waitFor(() => expect(screen.getByTestId('app-settings-recent-folders')).not.toHaveTextContent('no list shows'));
+    await clearAll();
+    expect(forgetEveryGrant).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('app-settings-recent-forget-all')).toBeNull();
+  });
+
   it('draws in Korean', () => {
     mount('ko');
     expect(screen.getByTestId('app-settings-privacy-outbound-sends-content').textContent).toContain('폴더 내용 전송');
