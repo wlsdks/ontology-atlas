@@ -67,8 +67,8 @@ import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { useForYouCount } from "@/views/for-you";
 import { screenPathOf } from "@/shared/lib/navigation/app-address";
 
-const NewFolderDialog = lazy(() => import("@/widgets/new-folder").then((module) => ({ default: module.NewFolderDialog })));
-const PickedCodeProjectDialog = lazy(() => import("@/views/first-run").then((module) => ({ default: module.PickedCodeProjectDialog })));
+const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
+const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
 
 /** Stays true once `value` was: what it mounts keeps its leaving motion and its late outcome. */
 function useWasEverTrue(value: boolean): boolean {
