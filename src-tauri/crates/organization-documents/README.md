@@ -6,7 +6,7 @@ each quote is in its source, what a script says about the folder (standing answe
 differ, paper out of date, secondhand stances, not known yet, past due), whether an agent's write
 may land, what each line of a deliverable under `deliverables/` rests on
 (`docs/specs/2026-12-04-organization-deliverables.md`), the rules a shop settles from real customer
-inquiries (`docs/specs/2026-12-24-rules-from-real-cases.md`), and the writes a person makes, each
+inquiries (`docs/specs/2026-12-24-teach-the-ai-a-job.md`), and the writes a person makes, each
 with its Undo. It reads files
 through `confined-files` and writes none; the app's commands (`src-tauri/src/organization/`) write
 through the vault's own write path. The clock is never read here: `today` is passed in as a

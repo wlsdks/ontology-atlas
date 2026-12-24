@@ -1,4 +1,4 @@
-//! A shop's settled rules (`docs/specs/2026-12-24-rules-from-real-cases.md`, "Storage and run"):
+//! A shop's settled rules (`docs/specs/2026-12-24-teach-the-ai-a-job.md`, "Storage and run"):
 //! `organization/rules/<kind>.md`, one append-only file per kind of inquiry and the only copy.
 //!
 //! The reader is strict: a section holding any line it does not know is reported whole as not
