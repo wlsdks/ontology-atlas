@@ -5,10 +5,10 @@ use super::*;
 use crate::{Capability, Domain, FittedScales};
 
 /// The next of a fixed run of numbers under `most`.
-struct Lot(u64);
+pub(super) struct Lot(pub(super) u64);
 
 impl Lot {
-    fn under(&mut self, most: usize) -> usize {
+    pub(super) fn under(&mut self, most: usize) -> usize {
         self.0 = (self.0)
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(1_442_695_040_888_963_407);
@@ -19,8 +19,8 @@ impl Lot {
 const NAMES: [&str; 8] = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
 
 /// An open folder that is saved again and again, each new concept with an id of its own.
-struct Open {
-    folder: Folder,
+pub(super) struct Open {
+    pub(super) folder: Folder,
     made: usize,
 }
 
@@ -74,7 +74,7 @@ const EDITS: [Edit; 14] = [
 
 impl Open {
     /// The folder of `sizes`, its last domains in no project where `in_none`.
-    fn new(sizes: &[(&str, Vec<usize>)], loose: usize, in_none: bool) -> Self {
+    pub(super) fn new(sizes: &[(&str, Vec<usize>)], loose: usize, in_none: bool) -> Self {
         let mut folder = folder_of(sizes);
         if let Some(last) = folder.model.grounds.last_mut().filter(|_| in_none) {
             last.project_id = None;
@@ -83,7 +83,7 @@ impl Open {
         Self { folder, made: 0 }
     }
 
-    fn id(&mut self, of: &str) -> String {
+    pub(super) fn id(&mut self, of: &str) -> String {
         self.made += 1;
         format!("{of}/n{}", self.made)
     }
@@ -219,22 +219,22 @@ impl Open {
 
 /// What the page sends after `layout` was drawn and the folder changed: every place, the scale to be
 /// found again.
-fn sent(layout: &FlatLayout) -> Pins {
+pub(super) fn sent(layout: &FlatLayout) -> Pins {
     let mut pins = shown(layout);
     pins.fitted_at = None;
     pins
 }
 
 /// A disc a layout draws for a domain, an item or a loose concept.
-struct Drawn<'a> {
+pub(super) struct Drawn<'a> {
     ground: Option<usize>,
-    id: &'a str,
-    at: Point,
-    r: f64,
+    pub(super) id: &'a str,
+    pub(super) at: Point,
+    pub(super) r: f64,
     mark: bool,
 }
 
-fn discs<'a>(folder: &'a Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
+pub(super) fn discs<'a>(folder: &'a Folder, layout: &'a FlatLayout) -> Vec<Drawn<'a>> {
     let of: HashMap<&str, usize> = (folder.model.grounds.iter().enumerate())
         .flat_map(|(k, g)| g.domain_ids.iter().map(move |id| (id.as_str(), k)))
         .collect();
@@ -522,6 +522,31 @@ fn a_project_written_over_domains_stands_among_them() {
     }
 }
 
+/// The first project of a folder, its file written after its domains, stands clear among them: they
+/// were laid out round no mark, the first of them where a mark would go.
+#[test]
+fn the_first_project_written_over_domains_stands_on_none() {
+    let of = |count: usize| as_one_ground(&folder_of(&[("a", vec![3; count])]));
+    let unlisted = |count: usize| {
+        let mut folder = of(count);
+        folder.model.project_id = None;
+        folder
+    };
+    let mut layout = drawn(&unlisted(1), None);
+    for count in 2..=8 {
+        layout = drawn(&unlisted(count), Some(&sent(&layout)));
+    }
+    let written = drawn(&of(8), Some(&sent(&layout)));
+    let stands = places(&written);
+    let mark = stands["a"];
+    for (id, at) in places(&layout) {
+        let moved = (stands[id].x - at.x).hypot(stands[id].y - at.y);
+        assert!(moved < 1e-6, "{id} moved {moved:.1}");
+        let gap = (mark.x - at.x).hypot(mark.y - at.y);
+        assert!(gap > TOKENS.domain_clearance / 2.0, "{gap:.0} from {id}");
+    }
+}
+
 /// A folder in another window size is fitted again, from the places it has.
 #[test]
 fn another_window_size_moves_no_concept() {
@@ -564,10 +589,11 @@ fn a_place_too_far_out_to_step_from_still_ends_the_layout() {
     }
 }
 
-/// A save that gives every project a domain files what the map draws once a pass, not once for each
-/// project, and what it reads of that stays near what it read when this was written.
+/// A save that gives every project a domain files what the map draws once, not once for each project
+/// or again at another scale, and what it reads of that stays near what it read when this was
+/// written.
 #[test]
-fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
+fn a_save_that_touches_every_project_files_what_is_drawn_once() {
     let names: Vec<String> = (0..60).map(|k| format!("p{k:02}")).collect();
     let of = |capabilities: Vec<usize>| -> Folder {
         let sizes: Vec<(&str, Vec<usize>)> = (names.iter())
@@ -580,15 +606,107 @@ fn a_save_that_touches_every_project_files_what_is_drawn_once_a_pass() {
     READ.with(|count| count.set(0));
     let layout = drawn(&of(vec![3, 3, 3, 2]), Some(&sent(&was)));
     assert_eq!(layout.clusters.len(), 240);
-    let passes = PASSES_MOST + MEMBER_PASSES;
     // A box and a mark for each project and each of its domains.
-    let filed = 2 * 60 * (1 + 4) * passes;
+    let filed = 2 * 60 * (1 + 4);
     assert!(
         FILED.with(Cell::get) <= filed,
         "{} filed",
         FILED.with(Cell::get)
     );
-    // About twice the 3.1 million it read when this was written.
+    // About twice the 28 thousand it read when this was written.
     let read = READ.with(Cell::get);
-    assert!(read <= 60 * passes * 16_000, "{read} read");
+    assert!(read <= 60_000, "{read} read");
+}
+
+/// `sent`, with the domain `id` to settle: pinned, a seed too, and none of its members in the pins.
+pub(super) fn settling(layout: &FlatLayout, folder: &Folder, id: &str) -> Pins {
+    let mut pins = sent(layout);
+    let domain = (folder.model.domains.iter()).find(|d| d.id == id).unwrap();
+    let own = |of: &String| *of == domain.id || !of.starts_with(&format!("{id}/"));
+    pins.positions.retain(|of, _| own(of));
+    pins.seeds.insert(id.to_string(), pins.positions[id]);
+    pins
+}
+
+/// A star with no room left for what a save put in it says so, moves nothing by itself, and once
+/// laid out again has the room, no concept of another domain moved for it. One project or two.
+#[test]
+fn a_crowded_domain_is_named_and_settles_alone() {
+    let folders: [&[(&str, Vec<usize>)]; 2] = [
+        &[("main", vec![6, 6])],
+        &[("main", vec![6, 6]), ("other", vec![5, 4, 4])],
+    ];
+    for sizes in folders {
+        let mut open = Open::new(sizes, 0, false);
+        let mut layout = drawn(&open.folder, None);
+        let id = open.folder.model.domains[0].id.clone();
+        let mut saves = 0;
+        while layout.crowded.is_empty() {
+            assert!(saves < 60, "{sizes:?}: 60 elements more still have room");
+            saves += 1;
+            let element = open.id(&format!("{id}/c0"));
+            (open.folder.model.capabilities[0].element_ids).push(element);
+            let before = places(&layout)
+                .into_iter()
+                .map(|(id, at)| (id.to_string(), at));
+            let before: HashMap<String, Point> = before.collect();
+            layout = drawn(&open.folder, Some(&sent(&layout)));
+            let now = places(&layout);
+            assert!(before.iter().all(|(id, at)| now[id.as_str()] == *at));
+        }
+        assert_eq!(layout.crowded, [id.as_str()], "{sizes:?}");
+        let settled = drawn(&open.folder, Some(&settling(&layout, &open.folder, &id)));
+        assert_eq!(settled.crowded, [""; 0], "{sizes:?}");
+        let was = places(&layout);
+        for (other, at) in places(&settled) {
+            assert!(other.starts_with(&id) || was[other] == at, "{other}");
+        }
+        if open.folder.model.grounds.is_empty() {
+            open.folder.model.grounds.push(Ground {
+                project_id: open.folder.model.project_id.clone(),
+                domain_ids: open.folder.order.clone(),
+            });
+        }
+        let own = discs(&open.folder, &settled);
+        for (n, a) in own.iter().enumerate() {
+            for b in own.iter().skip(n + 1) {
+                let clear = (a.at.x - b.at.x).hypot(a.at.y - b.at.y) >= a.r + b.r - 1.5;
+                assert!(clear, "{sizes:?}: {} lies over {}", a.id, b.id);
+            }
+        }
+    }
+}
+
+/// A new member stays off the names on the map while its domain's ground has other room, and takes
+/// the place it would have had when it has none.
+#[test]
+fn a_new_member_stands_off_the_names_already_drawn() {
+    let mut open = Open::new(&[("main", vec![6, 6])], 0, false);
+    let was = drawn(&open.folder, None);
+    open.add_capabilities(0, 1);
+    let id = open.folder.model.capabilities.last().unwrap().id.clone();
+    let round = |at: Point, by: f64| Bounds {
+        min_x: at.x - by,
+        max_x: at.x + by,
+        min_y: at.y - 10.0,
+        max_y: at.y + 10.0,
+    };
+    let beside = |names: Vec<Bounds>| {
+        let pins = Pins {
+            names,
+            ..sent(&was)
+        };
+        places(&drawn(&open.folder, Some(&pins)))[id.as_str()]
+    };
+    let free = beside(Vec::new());
+    let name = round(free, 60.0);
+    let off = beside(vec![name]);
+    let over = (off.x - free.x).abs() < 60.0 && (off.y - free.y).abs() < 10.0;
+    assert!(!over, "{off:?} lies over the name round {free:?}");
+    let everywhere = Bounds {
+        min_y: -9e4,
+        max_y: 9e4,
+        ..round(free, 9e4)
+    };
+    assert_eq!(beside(vec![everywhere]), free);
 }

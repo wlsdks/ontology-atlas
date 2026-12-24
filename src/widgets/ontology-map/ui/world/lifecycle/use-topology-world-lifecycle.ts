@@ -18,7 +18,7 @@ import {
 import { ARRIVAL_GLIDE_CONCEPT_CEILING } from "../../../morph/layout-morph";
 import { armTierAssembly, carryTierAssembly, claimTierAssembly, FLAT_TIER_TIMING, isTierAssembling, settleTierAssembly, TIER_ASSEMBLE_TOTAL_MS } from "../../../morph/tier-assembly";
 import { createForceSimulation, type ForceSimulation } from "../../../interaction/drag-relaxation/force-simulation";
-import { createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
+import { createHomeGlide, createHomeSpring, type HomeSpringState } from "../../../model/layout/relayout-home";
 import type { OntologyMapTokens } from "../../../tokens/read-map-tokens";
 import { sameCameraTarget, type SelectionCamera } from "../../../model/camera/flat-selection-camera";
 import { hasAnyNodeOnScreen } from "../../camera/topology-camera-math";
@@ -39,7 +39,8 @@ import { withOpenBranch } from "../realm/branch-model";
 import { buildTopologyWorldSteps, type TopologyWorld } from "../topology-world";
 import { dialOverviewFit } from "../framing/dial-world-framing";
 import { recomputeWorldGeometry } from "../geometry/world-geometry";
-import { endProjectExit, startProjectExit } from "./project-exit";
+import { CrowdedSettle } from "./crowded-settle";
+import { endProjectExit, isLeaving, startProjectExit } from "./project-exit";
 import { runStepsSliced } from "./run-steps-sliced";
 import { announceWorldSwap, isWorldBuilding, markWorldBuilding } from "./world-swap";
 import type { FlatPlacedStore } from "../../loop/topology-loop-contract";
@@ -48,6 +49,11 @@ import { readDialTokens } from "../../../dial/tokens";
 import type { MapModelSource } from "../../../model/map-model";
 import type { RadialLayoutSource } from "../../../model/layout/layout";
 import { createRunningLayouts } from "../../../flat-graph/running-layout";
+import type { ArrivalMotion } from "../../../flat-graph/arrival/arrival-motion";
+import { lastDrawnMarks, lastDrawnNameBoxes } from "../../../flat-graph/arrival/arrival-plan";
+import { mapChangeOf } from "../../../flat-graph/arrival/map-change";
+import { readAgentMarks } from "../../../model/ambient/agent-marks/agent-marks-store";
+import { carryDrawnMarks } from "../../../flat-graph/frame/plan";
 import { FLAT_MOTION } from "../../../flat-graph/motion";
 import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
 import { heldMapGraph, holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
@@ -124,6 +130,9 @@ interface Dependencies {
   cameraGestureRevisionRef: RefObject<number>;
   focusLeashPxRef: RefObject<{ x: number; y: number } | null>;
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  arrivalMotion: ArrivalMotion;
+  agentMarksFolder: string | null;
+  lastInputMsRef: RefObject<number>;
 }
 
 /** The settle after the tier assembly before the drag simulation is built. */
@@ -264,6 +273,9 @@ export function useTopologyWorldLifecycle({
   cameraGestureRevisionRef,
   focusLeashPxRef,
   canvasRef,
+  arrivalMotion,
+  agentMarksFolder,
+  lastInputMsRef,
 }: Dependencies) {
   const arriving = arrivingDocuments > 0;
   const arrivingRef = useRef(arriving);
@@ -428,12 +440,15 @@ export function useTopologyWorldLifecycle({
    * travelling at its own speed; the others, and a concept the map did not have, stand at their places.
    * Past the arrival's ceiling nothing travels. The frame places them at once under reduced motion. O(nodes + edges).
    */
-  const travelToPlaces = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>) => {
+  const travelToPlaces = (previousWorld: TopologyWorld, world: TopologyWorld, tokens: OntologyMapTokens, inFlight: ReadonlyMap<string, HomeSpringState>, settles = false) => {
+    const now = performance.now();
     const springs = new Map<string, HomeSpringState>();
     for (const node of world.nodes) {
       const before = previousWorld.nodeById.get(node.id);
       if (!before || Math.hypot(before.x - node.x, before.y - node.y) <= RESTS_HOME_WITHIN) continue;
-      springs.set(node.id, inFlight.get(node.id) ?? createHomeSpring(before.x, before.y));
+      const flying = inFlight.get(node.id);
+      // A glide's time is fixed to the place it was bound for, so a new place starts from where it stands.
+      springs.set(node.id, settles ? createHomeGlide(before.x, before.y, now) : flying && !flying.glide ? flying : createHomeSpring(before.x, before.y));
     }
     if (springs.size === 0 || springs.size > ARRIVAL_GLIDE_CONCEPT_CEILING) return;
     for (const node of world.nodes) {
@@ -481,6 +496,9 @@ export function useTopologyWorldLifecycle({
   const [, setBuildFailure] = useState<null>(null);
   const [arrangeAttempt, setArrangeAttempt] = useState(0);
   const runningBuildRef = useRef<RunningBuild | null>(null);
+  const agentFolderRef = useLatestRef(agentMarksFolder);
+  const [crowdedSettle] = useState(() => new CrowdedSettle());
+  useEffect(() => () => crowdedSettle.stop(), [crowdedSettle, dataSourceKey]);
   /** Builds the folder moved past while they went on with newer lists; each is started again. */
   const [movedPast, setMovedPast] = useState(0);
   // Before the building effect, so a remounted map starts its own build.
@@ -582,6 +600,7 @@ export function useTopologyWorldLifecycle({
       namesAwaitFaceRef.current = true;
       lastActiveMsRef.current = performance.now();
     };
+    const settling = crowdedSettle.due;
     const swapIn = (world: TopologyWorld) => {
       markWorldBuilding(worldRef, false);
       build.running = false;
@@ -595,12 +614,13 @@ export function useTopologyWorldLifecycle({
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
       drawnRef.current = { world, ...drawnLists, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
-      runningLayouts.drawn();
+      const crowdedOnTheWay = runningLayouts.drawn().filter((id) => world.nodeById.has(id));
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one once a grown map would spill past the free map.
       const overviewHeld = previousWorld !== null && hasInitializedRef.current && restsOnOverviewOf(previousWorld, tokens);
       worldRef.current = world;
+      const drawnMarks = lastDrawnMarks();
       let armAssembly = previousNodeIdsRef.current.size === 0 && dataSourceKey === null;
       let conceptsReplaced = false;
       {
@@ -672,8 +692,19 @@ export function useTopologyWorldLifecycle({
         if (!arrivalStill && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
       } else {
         if (overviewHeld && !armAssembly) followOverview(world, tokens);
-        if (!grew && !armAssembly && previousWorld && realmDataRef.current === null && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
+        if (!grew && !armAssembly && previousWorld && realmDataRef.current === null && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight, settling.size > 0);
       }
+      if (!grew && !armAssembly && previousWorld?.dial?.scene.graph && world.dial?.scene.graph && !view3dRef.current && realmDataRef.current === null) {
+        carryDrawnMarks(previousWorld, world);
+        // A project's concepts have already faded where they stood (`project-exit.ts`).
+        arrivalMotion.arrive(mapChangeOf(previousWorld, world, world.dial.model, (id) => (isLeaving(previousWorld, id) ? null : drawnMarks.get(id) ?? null)), performance.now());
+      }
+      crowdedSettle.drew([...(world.dial?.scene.graph?.crowded ?? []), ...crowdedOnTheWay], settling, () => ({
+        now: performance.now(),
+        turnRuns: agentFolderRef.current !== null && readAgentMarks(agentFolderRef.current).runs.some(({ phase }) => phase === "running"),
+        held: inHand() || pointerMachineRef.current.phase !== "idle",
+        lastTouchedAt: lastInputMsRef.current,
+      }), () => setArrangeAttempt((attempt) => attempt + 1));
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;
@@ -753,6 +784,7 @@ export function useTopologyWorldLifecycle({
     // A layout that gave no picture keeps the last drawn map; only a fault of the build itself reaches the error boundary.
     const fail = (error: unknown) => {
       markWorldBuilding(worldRef, false);
+      crowdedSettle.gaveUp(settling);
       build.running = false;
       const code = failureCodeOf(error);
       if (code === OUTDATED_CODE) {
@@ -772,6 +804,9 @@ export function useTopologyWorldLifecycle({
     const dialInput = dialWorldInput(dataSourceKey, dialLabels, graphArea);
     // A part of a folder still being read never pins the next one, so its layout gives way at once.
     if (dialInput && !arriving) {
+      dialInput.settling = settling;
+      const shown = worldRef.current;
+      if (shown?.dial?.scene.graph && !view3dRef.current && realmDataRef.current === null && !isTierAssembling(shown)) dialInput.shownNames = lastDrawnNameBoxes();
       dialInput.runningLayout = runningLayouts.of({ folder: dataSourceKey, area: dialInput.graphAreaPx ?? null, labels: dialLabels, structure: expand.structure, attempt: arrangeAttempt });
     }
     const steps = buildTopologyWorldSteps(live.nodes, live.edges, tokens, expand.structure, dialInput, placeDial, recordingSource, live.mapModelSource, live.radialLayoutSource);

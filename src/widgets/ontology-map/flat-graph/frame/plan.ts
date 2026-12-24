@@ -18,6 +18,7 @@ import { openedElements } from "../open";
 import { openRadiusPx } from "../open-star";
 import type { FlatGraphLayout, FlatGraphPaintTokens, FlatGraphTokens } from "../flat-graph-shapes";
 import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgentNames } from "../agent/agent-plan";
+import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
 import { handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks } from "./name-plan";
@@ -189,6 +190,12 @@ function flowKeyOf(model: DialModel, a: string, b: string): string | undefined {
 
 const drawnRadii = new WeakMap<object, DrawnMarks>();
 
+/** The world that replaces `before` draws on from its last frame: a name that loses its room fades, one that finds room comes in. O(1). */
+export function carryDrawnMarks(before: object, after: object): void {
+  const drawn = drawnRadii.get(before);
+  if (drawn) drawnRadii.set(after, drawn);
+}
+
 function pickOf(d: Disc): DialPick {
   const p = pickPool.take();
   p.id = d.id;
@@ -277,6 +284,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   restartExitTags();
   plan.selection = null;
   clearAgentPlan();
+  clearArrivalPlan();
+  F.arrival = contextMode ? null : input.arrival?.showing() ?? null;
   const agent = contextMode ? null : input.agent;
   const alphas = cacheFor(alphaCache, layout);
   if (alphas.size === 0) for (const id of model.domainOf.keys()) alphas.set(id, 0);
@@ -361,7 +370,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const rest = restArcs(model, P.restBudget);
     for (let arcIndex = 0; arcIndex < rest.length; arcIndex += 1) {
       const arc = rest[arcIndex]!;
-      const mark = restLine(arc, restAlpha * Math.min(inkOf(arc.from), inkOf(arc.to)));
+      const mark = restLine(arc, restAlpha * restingFlowShare(arc) * Math.min(inkOf(arc.from), inkOf(arc.to)));
       if (!mark) continue;
       L.arcs.add(mark);
       F.lineKinds |= FLAT_LINE_BITS.rest;
@@ -430,6 +439,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   L.glows.seal();
   // After the glows, which keep the concepts' own hues.
   if (agent) planAgentMarks(agent, input.now, input.mapTokens, inks.warning);
+  if (F.arrival) planArrivals(F.arrival, input.mapTokens);
 
   // A dimmed name gives way to an edge tag as to the toolbar; a name the selection lights keeps its place
   // while its concept stands on the free map.
@@ -526,6 +536,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   L.names.seal();
   if (input.agent && !agent) hideAgentRings(input.agent, input.now);
   if (agent) tintAgentNames(plan.names, input.mapTokens);
+  if (F.arrival) tintArrivedNames(F.arrival, plan.names, input.mapTokens);
 
   if (plan.dots.length > 0) for (let elementIndex = 0; elementIndex < shownElements.size; elementIndex += 1) {
     const elementId = shownElements.items[elementIndex]!;

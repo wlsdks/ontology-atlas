@@ -4,6 +4,8 @@ use super::arrange::apart;
 use super::*;
 use crate::layout_flat_graph;
 
+mod growth;
+mod late;
 #[path = "../../tests/projects_input/made_folder.rs"]
 mod projects_input;
 mod saves;
@@ -45,9 +47,9 @@ fn shown(layout: &FlatLayout) -> Pins {
     let positions = layout.positions.iter().chain(&layout.item_at);
     Pins {
         positions: positions.cloned().collect(),
-        seeds: HashMap::new(),
         compact_titles: layout.compact_titles,
         fitted_at: layout.fitted_at,
+        ..Pins::default()
     }
 }
 

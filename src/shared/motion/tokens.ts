@@ -18,6 +18,9 @@ export const MOTION_EASE = [0.25, 0.1, 0.25, 1] as const;
  */
 export const MOTION_EASE_EXIT = [0.4, 0, 1, 1] as const;
 
+/** Value copy of `--motion-ease-place` (cubic-bezier(0.34, 1.28, 0.64, 1)): a mark set down a little past its size. */
+export const MOTION_EASE_PLACE = [0.34, 1.28, 0.64, 1] as const;
+
 export const MOTION = {
   fast: { duration: 0.12, ease: MOTION_EASE },
   base: { duration: 0.18, ease: MOTION_EASE },

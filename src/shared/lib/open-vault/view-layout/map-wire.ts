@@ -6,7 +6,7 @@
  */
 import type { HeldMapGraph, MapConceptKind, MapGraph } from './map-graph';
 
-export const FLAT_VIEW = 9;
+export const FLAT_VIEW = 12;
 export const HEX_VIEW = 5;
 export const MODEL_VIEW = 10;
 export const NEURAL_VIEW = 7;

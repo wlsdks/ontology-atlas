@@ -53,7 +53,7 @@ export function toFlatLayoutRequest(
     only: model.only,
     tokens: wireTokens(tokens),
     frame: frame && { areaPx: frame.areaPx, titles: frame.titles, compactTitles: frame.compactTitles, capDiscPx: frame.capDiscPx, hubPx: frame.hubPx },
-    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null },
+    pins: pins && { positions: pins.positions, seeds: pins.seeds, compactTitles: pins.compactTitles, fittedAt: pins.fittedAt ?? null, names: pins.names ?? [] },
   };
 }
 
@@ -95,6 +95,7 @@ export function fromFlatLayoutReply(reply: FlatLayoutReply, model: DialModel): F
     extent: { ...reply.extent },
     compactTitles: reply.compactTitles,
   };
+  if (reply.crowded.length > 0) layout.crowded = [...reply.crowded];
   if (reply.fittedAt) layout.fittedAt = { ...reply.fittedAt };
   return layout;
 }

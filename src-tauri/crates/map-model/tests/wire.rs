@@ -20,7 +20,7 @@ use map_layout::wire::bytes::{Reader, Writer};
 use map_layout::wire::{
     FlatSettings, MAX_DOMAINS, NONE, Outcome, Reply, View, WireError, decode_reply, write_settings,
 };
-use map_layout::{AreaPx, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
+use map_layout::{AreaPx, Bounds, FittedScales, Frame, LayoutTokens, Pins, Point, Title};
 use map_model::wire::{
     GraphSource, HeldGraph, answer, graph_source, seeded_answer, write_carried, write_held,
 };
@@ -189,6 +189,14 @@ fn flat_settings(v: &Value) -> FlatSettings {
                 area_width_px: fitted["areaWidthPx"].as_f64(),
                 area_height_px: fitted["areaHeightPx"].as_f64(),
             }),
+            names: (rows(&pins["names"]).iter())
+                .map(|row| Bounds {
+                    min_x: number(&row["minX"]),
+                    min_y: number(&row["minY"]),
+                    max_x: number(&row["maxX"]),
+                    max_y: number(&row["maxY"]),
+                })
+                .collect(),
         }),
     }
 }
@@ -392,6 +400,7 @@ fn flat_reply_json(reply: &Reply) -> Value {
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "orphanIds": reply.orphan_ids,
+        "crowded": reply.crowded,
     })
 }
 

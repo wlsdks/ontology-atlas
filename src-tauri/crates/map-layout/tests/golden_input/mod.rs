@@ -345,6 +345,7 @@ pub fn asked_of(input: GoldenAsked) -> Asked {
         seeds: points_of(p.seeds),
         compact_titles: p.compact_titles,
         fitted_at: p.fitted_at.map(FittedScales::from),
+        ..Pins::default()
     });
     Asked {
         model,

@@ -1,4 +1,5 @@
 import type { DialChordLight, Point } from "../../dial/dial-shapes";
+import { restingLineShare } from "../arrival/arrival-plan";
 import { FLAT_LINE_BITS } from "../attention";
 import { directItemId, type FlatGraphCluster, type FlatGraphItem } from "../flat-graph-shapes";
 import { arcPathInto, graphDiscRadiusPx, litLineTrimsInto, smoothstep, sunk, type RestArc } from "../marks";
@@ -134,7 +135,7 @@ export function planMembership(projectId: string, domainId: string, held: boolea
   if ( !segmentOnScreen(projectAt, at)) return;
   const s = segmentBetween(projectAt, at, F.tokens.inks.name, false);
   s.joins = held ? 1 : 2;
-  s.alpha = (held ? F.P.linkDomainAlpha : F.P.linkListedAlpha) * share * Math.min(inkOf(projectId), inkOf(domainId));
+  s.alpha = (held ? F.P.linkDomainAlpha : F.P.linkListedAlpha) * share * Math.min(inkOf(projectId), inkOf(domainId)) * restingLineShare(domainId);
   L.segments.add(s);
   F.lineKinds |= FLAT_LINE_BITS.projects;
 }
@@ -151,7 +152,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
   const ink = scratch[0]!;
   if (projectAt && !contextMode && F.projectShare > DRAWN_INK && segmentOnScreen(projectAt, at)) {
     const s = segmentBetween(projectAt, at, F.tokens.inks.project, false);
-    const alpha = P.linkDomainAlpha * F.projectShare * Math.min(ink, projectInk);
+    const alpha = P.linkDomainAlpha * F.projectShare * Math.min(ink, projectInk) * restingLineShare(c.domainId);
     if (s.alpha !== alpha) s.alpha = alpha;
     L.segments.add(s);
   }
@@ -188,7 +189,7 @@ export function planCluster(c: FlatGraphCluster, projectAt: Point | null, projec
         s.x0 = at.x + ((itemAt.x - at.x) / apart) * rimPx;
         s.y0 = at.y + ((itemAt.y - at.y) / apart) * rimPx;
       }
-      const alpha = P.linkCapAlpha * Math.min(ink, itemInk);
+      const alpha = P.linkCapAlpha * Math.min(ink, itemInk) * restingLineShare(it.id);
       if (s.alpha !== alpha) s.alpha = alpha;
       L.segments.add(s);
     }
@@ -269,7 +270,7 @@ function planElements(it: FlatGraphItem, itemAt: Point, hue: string): void {
         s.y1 = itemAt.y + (elementAt.y - itemAt.y) * end;
       }
       const restAlpha = it.direct ? P.linkCapAlpha : P.linkElementAlpha;
-      const alpha = (restAlpha + (P.fanSpokeAlpha - restAlpha) * fanned) * Math.min(itemInk, elementInk) * shown;
+      const alpha = (restAlpha + (P.fanSpokeAlpha - restAlpha) * fanned) * Math.min(itemInk, elementInk) * shown * restingLineShare(elementId);
       if (s.alpha !== alpha) s.alpha = alpha;
       L.segments.add(s);
     }

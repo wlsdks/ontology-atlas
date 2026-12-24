@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+
+import { openAppDisk } from "../../../../../tests/helpers/app-disk";
+
 import {
   acpHeartbeatAgentName,
   buildAcpTurnHeartbeat,
   createVaultAcpHeartbeatStore,
 } from "./acp-agent-heartbeat";
+
+vi.mock("@/shared/lib/failures/report-webview-error", () => ({ reportWebviewError: vi.fn() }));
 
 /**
  * `created_by` accepts only a deliberately registered name; choosing the runtime is that
@@ -111,5 +117,15 @@ describe("heartbeat file write order", () => {
     releaseWrite();
     await Promise.all([writing, clearing]);
     expect(calls).toEqual(["write", "close", "clear"]);
+  });
+
+  it.each([
+    ["the folder has no sidecar yet", { "note.md": "# Note" }],
+    ["the sidecar holds no heartbeat", { ".ontology-atlas/connectors.json": "{}" }],
+  ])("clears without an error when %s", async (_, files) => {
+    const disk = openAppDisk(files);
+    await createVaultAcpHeartbeatStore(disk.folder).clear();
+    expect(reportWebviewError).not.toHaveBeenCalled();
+    expect(disk.paths()).toEqual(Object.keys(files));
   });
 });

@@ -4,15 +4,17 @@
 //! A first project that holds most of the folder keeps the picture it has alone and the others go
 //! beside it; otherwise each ground takes the shape that shows the whole largest. A project of one
 //! or two domains holds them close, and those projects stand together in one block. What a session
-//! already showed keeps its place (`held.rs`).
+//! already showed keeps its place (`held.rs`), and what is new has room at one scale (`reserve.rs`).
 //!
-//! The scale is found as one project's is (`fit.rs`): the grounds are laid out at a scale, arranged
-//! as boxes, and laid out again at the scale that arrangement shows. Cost: at most
-//! `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside the
-//! arranging (`arrange.rs`).
+//! A folder just opened has its scale found as one project's is (`fit.rs`): the grounds are laid out
+//! at a scale, arranged as boxes, and laid out again at the scale that arrangement shows. Cost: at
+//! most `SHAPES + PASSES_MOST + MEMBER_PASSES` layouts of each ground for each set of titles beside
+//! the arranging (`arrange.rs`); a save takes one of each ground already shown, and at most
+//! `MARK_PASSES` more where it writes a project over domains on the map (`stood.rs`).
 
 mod arrange;
 mod held;
+mod reserve;
 mod stood;
 #[cfg(test)]
 mod tests;
@@ -25,7 +27,7 @@ use crate::fit::{
     FitFrame, GraphBasis, LayoutInput, Placing, aspect_of, fallback_title, graph_basis, lay_out,
     map_in_order, orphan_corner, orphan_slot, place_graphs,
 };
-use crate::seed::by_id;
+use crate::seed::{by_id, hypot};
 use crate::seeded::seeded_flat_layout;
 use crate::stop::Stop;
 use crate::{
@@ -35,7 +37,7 @@ use crate::{
 use arrange::{
     Arranged, Room, SEATED_MOST, Small, arrange, arrange_small, joined, moved, shown_in,
 };
-use held::{as_shown, beside_the_loose, domain_ids, places_of};
+use held::{as_shown, beside_the_loose, domain_ids, places_of, point_box};
 
 const ORIGIN: Point = Point { x: 0.0, y: 0.0 };
 /// The most domains a project holds close to its mark.
@@ -289,6 +291,28 @@ impl<'a> Grounds<'a> {
         title.unwrap_or_else(|| fallback_title(self.input.tokens))
     }
 
+    /// World units per px a map of what `pins` hold shows, its domains named as in `frame`: 1
+    /// without a window. O(pins).
+    fn shown_by(&self, pins: &Pins, frame: FitFrame<'_>) -> f64 {
+        let area = self.input.frame.and_then(|f| f.area_px);
+        let Some((area, places)) = area.zip(round_pins(pins)) else {
+            return 1.0;
+        };
+        let mut shown = 1.0;
+        for _ in 0..PASSES_MOST {
+            let named = self.input.model.domains.iter().filter_map(|domain| {
+                let at = *pins.positions.get(&domain.id)?;
+                Some(moved(self.title_box(frame, &domain.id, shown), at))
+            });
+            let next = shown_in(area, named.fold(places, joined));
+            if next <= shown {
+                break;
+            }
+            shown = next;
+        }
+        shown
+    }
+
     /// A domain's title about its centre, in world units.
     fn title_box(&self, frame: FitFrame<'_>, domain: &str, world_per_px: f64) -> Bounds {
         let title = self.title(frame, domain);
@@ -499,6 +523,7 @@ struct Pass {
     /// Each ground's picture and its mark's place.
     pieces: Vec<(Piece, Point)>,
     loose: Vec<(String, Point)>,
+    crowded: Vec<String>,
     extent: Bounds,
 }
 
@@ -521,6 +546,7 @@ impl Pass {
             item_at: Vec::new(),
             clusters: Vec::new(),
             orphan_ids: Vec::with_capacity(self.loose.len()),
+            crowded: self.crowded,
             extent: self.extent,
             compact_titles,
             fitted_at: Some(FittedScales {
@@ -666,7 +692,12 @@ impl Grounds<'_> {
         let mut placed = Vec::with_capacity(ids.len());
         if !ids.is_empty() {
             let pitch = tokens.orphan_pitch;
-            let members: Vec<(Point, f64)> = (pieces.iter())
+            let marks = (pieces.iter().zip(self.parts)).filter_map(|((_, at), part)| {
+                let mark = Self::mark(part, frame)?;
+                let disc = (mark.bottom_px * scale.names).max(tokens.domain_clearance / 2.0);
+                Some((*at, disc))
+            });
+            let taken: Vec<(Point, f64)> = (pieces.iter())
                 .flat_map(|(piece, by)| {
                     let reach: HashMap<&str, f64> = (piece.layout.clusters.iter())
                         .flat_map(|c| &c.items)
@@ -680,8 +711,9 @@ impl Grounds<'_> {
                         .map(|c| (shifted(c.centre, *by), tokens.domain_clearance / 2.0));
                     items.chain(domains).collect::<Vec<_>>()
                 })
+                .chain(marks)
                 .collect();
-            if let Some(places) = beside_the_loose(&ids, loose, &members, pitch, self.stop) {
+            if let Some(places) = beside_the_loose(&ids, loose, &taken, pitch, self.stop) {
                 for &at in &places {
                     grow(&mut extent, at, pitch);
                 }
@@ -714,6 +746,7 @@ impl Grounds<'_> {
             shown: area.map_or(1.0, |area| shown_in(area, extent).max(1.0)),
             pieces,
             loose: placed,
+            crowded: Vec::new(),
             extent,
         }
     }
@@ -975,15 +1008,34 @@ fn side_by_side(grounds: &Grounds<'_>, frame: FitFrame<'_>) -> Option<Pass> {
     })
 }
 
-/// Whether the folder's projects are laid out here: it holds several, or a session showed its one
-/// project beside another that has gone since, away from the middle of the map.
+/// The box round every place `pins` hold. O(pins).
+fn round_pins(pins: &Pins) -> Option<Bounds> {
+    let places = pins.positions.values();
+    places.map(|&at| point_box(at)).reduce(joined)
+}
+
+/// Whether the middle, where the only project of a folder stands, lies among what `pins` hold with
+/// room for its mark and lines at the size a map of them shows. O(pins).
+fn middle_is_free(input: &LayoutInput<'_>, pins: &Pins) -> bool {
+    let Some(b) = round_pins(pins) else {
+        return true;
+    };
+    let frame = FitFrame::of(input.frame);
+    let shown = frame.area.map_or(1.0, |area| shown_in(area, b).max(1.0));
+    let clear = input.tokens.hub_clearance.max(frame.hub_px * shown);
+    let among = b.min_x <= 0.0 && b.max_x >= 0.0 && b.min_y <= 0.0 && b.max_y >= 0.0;
+    among && (pins.positions.values()).all(|at| hypot(at.x, at.y) >= clear)
+}
+
+/// Whether the folder is laid out here: it holds several projects, or a session showed its one
+/// project, or a domain of a folder without any. A first project written after its domains is too
+/// unless they left the middle its mark takes free.
 pub(crate) fn stands_beside(input: &LayoutInput<'_>) -> bool {
-    let project = input.model.project_id.as_ref();
-    !input.model.grounds.is_empty()
-        || project
-            .zip(input.pins)
-            .and_then(|(id, pins)| pins.positions.get(id))
-            .is_some_and(|at| *at != ORIGIN)
+    let shown = |pins: &Pins| match &input.model.project_id {
+        Some(project) => pins.positions.contains_key(project) || !middle_is_free(input, pins),
+        None => (input.model.domains.iter()).any(|d| pins.positions.contains_key(&d.id)),
+    };
+    !input.model.grounds.is_empty() || input.pins.is_some_and(shown)
 }
 
 /// Lays out a folder [`stands_beside`] names; `None` once `stop` answered yes.
@@ -1019,9 +1071,11 @@ pub(crate) fn lay_out_projects(input: &LayoutInput<'_>, stop: &Stop<'_>) -> Opti
         ..full
     });
     if let Some(pins) = input.pins {
-        let frame = rows.filter(|_| pins.compact_titles).unwrap_or(full);
+        let compact =
+            pins.compact_titles || (rows.is_some() && grounds.captions_outgrow(full, pins));
+        let frame = rows.filter(|_| compact).unwrap_or(full);
         if let Some(pass) = as_shown(grounds, pins, frame) {
-            return Some(pass.into_layout(area, pins.compact_titles));
+            return Some(pass.into_layout(area, compact));
         }
     }
     if model.first_leads {

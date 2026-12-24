@@ -170,6 +170,8 @@ export interface FlatGraphLayout {
   clusterByDomain: ReadonlyMap<string, FlatGraphCluster>;
   orphanIds: readonly string[];
   extent: Box;
+  /** The domains without room for what is new in them, to settle once (`flatGraphPins`). */
+  crowded?: readonly string[];
   /** The captions rest: the full title blocks outgrew the area, or their name rows alone showed a clearly larger picture. */
   compactTitles: boolean;
 }
@@ -205,8 +207,8 @@ export interface FlatGraphMemory {
   signatureByDomain: ReadonlyMap<string, string>;
   /** The project each domain was in, none left out. */
   projectByDomain: ReadonlyMap<string, string>;
-  /** The domains the last save brought in no project: the save of the project's own list may still follow. */
-  awaitingProject: ReadonlySet<string>;
+  /** The domains that came in no project and are in none yet, each with the projects that had domains on the map when it came: the save of such a project's list may still follow. */
+  awaitingProject: ReadonlyMap<string, ReadonlySet<string>>;
   /** The folder's projects, the one the map took as its main one, and whether that one led the others. */
   projects: ReadonlySet<string>;
   mainProjectId: string | null;
@@ -236,6 +238,8 @@ export interface FittedLayout extends FlatGraphLayout {
 
 /** Pins whose `fittedAt` is set cover every domain, so the rebuild places once at those scales. */
 export interface RememberedPins extends FlatGraphPins {
+  /** Where the names of its concepts stand on the map, in world units. */
+  names?: readonly Box[];
   fittedAt?: FittedScales | null;
 }
 

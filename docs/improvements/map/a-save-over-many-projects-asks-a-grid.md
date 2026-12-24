@@ -23,8 +23,8 @@ the middle of each project there, although projects in rows share most of those 
 
 What the projects draw is filed once a pass into a grid. A new domain reads only the boxes near its
 own project. Its shape is the same at every place it tries, so each box rules out a rectangle of the
-1,600 places, and one count over the grid says which are left. Those are tried from the nearest, and
-the first free one is taken. Two equal lines are tried once. The code is in
+1,600 places, and one count over the grid says which are left. Those are tried from the nearest to
+the project's mark, and the first free one is taken. Two equal lines are tried once. The code is in
 `src-tauri/crates/map-layout/src/projects/` (`held.rs`, `walls.rs`, `arrange.rs`).
 
 ## What it saved
