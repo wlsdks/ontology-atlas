@@ -83,7 +83,7 @@ describe('the last work on Review', () => {
     await openChanges({
       operations: reading({ kind: 'found', work: WORK }),
       wrap: (invoke) => async (command, args) => {
-        if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-citing') looks.push(args.look as number);
+        if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-of') looks.push(args.look as number);
         return invoke(command, args);
       },
     });
@@ -138,7 +138,7 @@ describe('the tab Review opens on', () => {
       operations: { last_work: () => read },
       wrap: (invoke) => async (command, args) => {
         const answer = await invoke(command, args);
-        if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-citing') citationsAsked += 1;
+        if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-of') citationsAsked += 1;
         return answer;
       },
     });

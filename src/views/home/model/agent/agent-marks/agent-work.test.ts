@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
-import type { FileConcept } from '@/shared/lib/open-vault/evidence-protocol';
+import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import type { UndoChangedGroup, UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { agentMarksOf, type AgentMarks } from '@/widgets/ontology-map';
 
@@ -12,6 +12,7 @@ const FOLDER = '/work/shop/ontology';
 const AT = { openId: 1, revision: 1 } as never;
 const ids = (...slugs: string[]) => new Map(slugs.map((slug) => [slug, `id:${slug}`]));
 
+const touching = (concept: string, kind: 'path' | 'text'): FileAnswer => ({ kind: 'touches', marks: [{ concept, note: concept, reason: { kind } }] });
 const user = (id: string): AcpEvent => ({ kind: 'user', id, text: 'go' });
 type Tool = Extract<AcpEvent, { kind: 'tool' }>;
 const atlas = (id: string, tool: string, rawInput: unknown, status = 'in_progress'): Tool => ({ kind: 'tool', id, title: `mcp__atlas-vault__${tool}`, toolKind: 'other', status, rawInput });
@@ -20,9 +21,9 @@ const done = (tool: Tool): Tool => ({ ...tool, status: 'completed' });
 
 function setUp() {
   const published = new Map<string, AgentMarks>();
-  const files = new Map<string, FileConcept>();
+  const files = new Map<string, FileAnswer>();
   const undo: { list: UndoConversationChanges | null; closed: boolean; listeners: ((id: string) => void)[] } = { list: null, closed: false, listeners: [] };
-  const conceptsOf = vi.fn((_at: unknown, _look: number, paths: readonly string[]) => Promise.resolve(paths.map((path) => files.get(path) ?? null)));
+  const conceptsOf = vi.fn((_at: unknown, _look: number, paths: readonly string[]) => Promise.resolve(paths.map((path) => files.get(path) ?? { kind: 'no-concept' as const })));
   const work = new AgentWork({
     conceptsOf, filesPerQuestion: 200,
     isTracked: (_folder, path) => Promise.resolve(path.endsWith('.md')),
@@ -196,7 +197,7 @@ describe('a turn on the map', () => {
 describe('a file and its concept', () => {
   it('asks once for all files, holds the ring meanwhile, and never marks a file no concept holds', async () => {
     const { work, report, marks, files, conceptsOf, arrive } = setUp();
-    files.set('src/cart.ts', { concept: 'a', fit: 'exact' });
+    files.set('src/cart.ts', touching('a', 'path'));
     work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 3 });
     const before = done(atlas('r', 'get_concept', { slug: 'b' }));
     report([user('1'), before, file('f', 'src/cart.ts')]);
@@ -211,7 +212,7 @@ describe('a file and its concept', () => {
 
   it('a likeness changes something inside the concept, its own file the concept itself', async () => {
     const { work, report, marks, files, arrive } = setUp();
-    files.set('/r/a.ts', { concept: 'a', fit: 'exact' }).set('/r/b.ts', { concept: 'b', fit: 'near' });
+    files.set('/r/a.ts', touching('a', 'path')).set('/r/b.ts', touching('b', 'text'));
     work.setGraph(FOLDER, { ids: ids('a', 'b'), at: AT, look: 0 });
     report([user('1'), done(file('f', '/r/a.ts', 'edit')), done(file('g', '/r/b.ts', 'edit'))]);
     await arrive();
@@ -229,7 +230,7 @@ describe('a file and its concept', () => {
 
   it('drops an answer about a folder opened anew meanwhile, and asks that one', async () => {
     const { work, report, marks, files, conceptsOf, arrive } = setUp();
-    files.set('a.ts', { concept: 'a', fit: 'exact' });
+    files.set('a.ts', touching('a', 'path'));
     work.setGraph(FOLDER, { ids: ids('a'), at: AT, look: 0 });
     report([user('1'), file('f', 'a.ts')]);
     work.setGraph(FOLDER, { ids: ids('a'), at: { openId: 2, revision: 1 } as never, look: 0 });
@@ -245,7 +246,7 @@ describe('a file and its concept', () => {
     report([user('1'), done(file('f', `${FOLDER}/new.md`, 'edit'))]);
     await arrive();
     expect(marks().changed.size).toBe(0);
-    files.set(`${FOLDER}/new.md`, { concept: 'new', fit: 'exact' });
+    files.set(`${FOLDER}/new.md`, touching('new', 'path'));
     work.setGraph(FOLDER, { ids: ids('a', 'new'), at: { openId: 1, revision: 2 } as never, look: 0 });
     await arrive();
     expect([...marks().changed.keys()]).toEqual(['id:new']);
@@ -257,8 +258,8 @@ describe('the undo list has the last word', () => {
     const at = setUp();
     at.undo.closed = true;
     at.undo.list = list(group('old', 1, ['z.md']));
-    for (const slug of ['a', 'b', 'c', 'z']) at.files.set(`${FOLDER}/${slug}.md`, { concept: slug, fit: 'exact' });
-    at.files.set('/r/code.ts', { concept: 'c', fit: 'exact' });
+    for (const slug of ['a', 'b', 'c', 'z']) at.files.set(`${FOLDER}/${slug}.md`, touching(slug, 'path'));
+    at.files.set('/r/code.ts', touching('c', 'path'));
     at.work.setGraph(FOLDER, { ids: ids('a', 'b', 'c', 'z'), at: AT, look: 0 });
     const events = [user('1'), done(atlas('1', 'patch_concept', { slug: 'a' })), done(file('2', '/r/code.ts', 'edit'))];
     at.report(events);

@@ -16,7 +16,7 @@ use std::sync::{Arc, LazyLock};
 
 use folder_answers::evidence::{
     CitingNotes, DocDatesQuestion, DocDatesReply, EvidenceQuestion, EvidenceReply, EvidenceRows,
-    FileConcepts, GitFacts, SourceChoice, cited_by, doc_dates,
+    FileAnswer, FileConcepts, GitFacts, SourceChoice, doc_dates,
 };
 use name_match::narrowing::{ChangedWindow, GitMarks, GitUnknown};
 use tauri::Manager as _;
@@ -51,7 +51,7 @@ enum GitEvidence {
     StaleNotes,
 }
 
-/// One folder at one revision: which concept holds a file, and the code folders files lie in.
+/// One folder at one revision: which concepts a file touches, and the code folders files lie in.
 struct HeldFileConcepts {
     concepts: FileConcepts,
     folders: Arc<HeldCodeFolders>,
@@ -76,17 +76,14 @@ pub(crate) async fn open_vault_evidence_states(
     question: EvidenceQuestion,
 ) -> Result<EvidenceReply, String> {
     let question = match question {
-        EvidenceQuestion::CitedBy { paths, project } => {
-            let (_, rows) = taken(&folders, webview.label(), at).await?;
-            return run_blocking(move || Ok(cited_by(&rows, &paths, project.as_deref()))).await;
-        }
-        EvidenceQuestion::ConceptsOf { paths, from } => {
+        EvidenceQuestion::ConceptsOf {
+            paths,
+            from,
+            project,
+        } => {
             let held = file_concepts(&folders, webview.label(), at, look).await?;
-            return run_blocking(move || Ok(held.answer(&paths, from.as_deref()))).await;
-        }
-        EvidenceQuestion::ConceptsCiting { paths } => {
-            let held = file_concepts(&folders, webview.label(), at, look).await?;
-            return run_blocking(move || Ok(held.citing(&paths))).await;
+            let answer = move || Ok(held.answer(&paths, from.as_deref(), project.as_deref()));
+            return run_blocking(answer).await;
         }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
@@ -205,27 +202,22 @@ async fn taken(
 
 /// Whether a file named by its whole path has no concept, as one in a worktree not read yet has none.
 fn leaves_a_file_open(answer: &EvidenceReply, paths: &[String], from: Option<&str>) -> bool {
-    let EvidenceReply::ConceptsOf { concepts } = answer else {
+    let EvidenceReply::ConceptsOf { files } = answer else {
         return false;
     };
-    let mut files = concepts.iter().zip(paths);
-    files.any(|(concept, path)| {
-        concept.is_none() && (from.is_some() || Path::new(path).is_absolute())
+    let mut files = files.iter().zip(paths);
+    files.any(|(answer, path)| {
+        let is_open = !matches!(answer, FileAnswer::Touches { .. });
+        is_open && (from.is_some() || Path::new(path).is_absolute())
     })
 }
 
 impl HeldFileConcepts {
-    fn answer(&self, paths: &[String], from: Option<&str>) -> EvidenceReply {
+    fn answer(&self, paths: &[String], from: Option<&str>, project: Option<&str>) -> EvidenceReply {
         self.folders.with_current(
-            |folders| self.concepts.answer(folders, paths, from),
+            |folders| self.concepts.answer(folders, paths, from, project),
             |answer| !leaves_a_file_open(answer, paths, from),
         )
-    }
-
-    /// The files are of a code folder itself, never of a worktree not read yet.
-    fn citing(&self, paths: &[String]) -> EvidenceReply {
-        self.folders
-            .with_current(|folders| self.concepts.citing(folders, paths), |_| true)
     }
 }
 

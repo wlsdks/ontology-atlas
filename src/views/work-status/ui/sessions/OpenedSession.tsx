@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { useTranslations } from 'use-intl';
 
 import { useOpenFolderManifest } from '@/entities/vault-session';
-import { useCitingCapabilities } from '@/features/vault-ontology';
+import { useFileConcepts } from '@/features/vault-ontology';
 import { cn } from '@/shared/lib/cn';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
@@ -239,13 +239,17 @@ function ConceptsOf({ files }: { files: readonly OpenedFile[] }) {
   const { docs } = useOpenFolderManifest();
   const key = files.map(file => file.path).join('\0');
   const paths = useMemo(() => (key ? key.split('\0') : []), [key]);
-  const citing = useCitingCapabilities(paths, null);
+  const answers = useFileConcepts(paths, null, null);
   const concepts = useMemo(() => {
     const titles = new Map(docs.map(doc => [doc.slug, doc.title || doc.slug]));
     const count = new Map<string, number>();
-    for (const slugs of citing?.values() ?? []) for (const slug of slugs) count.set(slug, (count.get(slug) ?? 0) + 1);
+    for (const answer of answers?.values() ?? []) {
+      if (answer.kind !== 'touches') continue;
+      // The line gives no reason, so a likeness has no place in it.
+      for (const { note, reason } of answer.marks) if (reason.kind !== 'near') count.set(note, (count.get(note) ?? 0) + 1);
+    }
     return [...count].map(([slug, cited]) => ({ slug, title: titles.get(slug) ?? slug, cited })).sort((a, b) => b.cited - a.cited);
-  }, [citing, docs]);
+  }, [answers, docs]);
   if (concepts.length === 0) return null;
   return (
     <ul data-testid="monitor-opened-concepts" className="mt-1.5">

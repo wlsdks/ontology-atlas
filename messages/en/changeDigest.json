@@ -2,13 +2,14 @@
   "purpose": "What was merged into the code, in plain words, and which concepts on the map it touched.",
   "headline": "{count, plural, one {change merged} other {changes merged}} · {files, plural, one {# file} other {# files}}",
   "story": {
-    "onMap": "{count, plural, one {# change} other {# changes}} touched code behind {names} on the map.",
-    "offMap": "{count, plural, one {# change} other {# changes}} touched only code no concept records.",
+    "onMap": "{count, plural, one {# change} other {# changes}} touched code of {names} on the map, or code near it.",
+    "offMap": "{count, plural, one {# change} other {# changes}} touched only code no concept cites.",
     "documents": "{count, plural, one {# change} other {# changes}} edited concept documents on the map.",
-    "mapUnchanged": "No change touched code a concept on the map records, so the map is unchanged.",
+    "mapUnchanged": "No change touched code a concept on the map cites, so the map is unchanged.",
     "check": "{count, plural, one {Check that the concept's document still describes what the code does.} other {Check that those concepts' documents still describe what the code does.}}",
     "notable": "{count, plural, one {# change is} other {# changes are}} worth a look.",
-    "mapless": "This repository is read without an ontology folder, so no concept is matched."
+    "mapless": "This repository is read without an ontology folder, so no concept is matched.",
+    "notLookedAt": "{count, plural, one {# change has} other {# changes have}} files Atlas could not look for on the map."
   },
   "notable": "Worth a look",
   "reasonRevert": "Undoes an earlier change",
@@ -59,7 +60,7 @@
   "close": "Close",
   "reach": {
     "title": "On the map",
-    "caption": "The code these concepts describe changed. Open a concept to check its document.",
+    "caption": "Code these concepts cite, or code near it, changed. Open a concept to check its document.",
     "count": "{count, plural, one {# change} other {# changes}}",
     "named": "{first}, {second}, {third} and {count, plural, offset:3 one {# more concept} other {# more concepts}}",
     "showMore": "Show {count, plural, one {# more concept} other {# more concepts}}",
@@ -69,7 +70,7 @@
     "openDocument": "Open document",
     "openDocumentLabel": "Open the document of {concept}",
     "offMap": "Outside the map",
-    "offMapBody": "No concept records this code, so the map does not show these changes.",
+    "offMapBody": "No concept cites this code, so the map does not show these changes.",
     "seeAll": "See every change",
     "change": "Open this change: {title}"
   }

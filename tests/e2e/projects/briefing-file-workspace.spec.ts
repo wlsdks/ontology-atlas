@@ -62,7 +62,7 @@ test('restores the file list after visiting the map and returning', async ({ pag
 
 test('shows a single pane at narrow width and returns to the same filtered row', async ({ page }) => {
   await openFiles(page, 390);
-  await page.getByTestId('briefing-group-capabilities/checkout').click();
+  await page.getByTestId('briefing-group-elements/checkout-service').click();
   const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
   await search.fill('service');
   const row = page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true });
@@ -77,7 +77,7 @@ test('shows a single pane at narrow width and returns to the same filtered row',
 
 test('keeps keyboard focus visible when the file workspace changes width', async ({ page }) => {
   await openFiles(page, 1440);
-  await page.getByTestId('briefing-group-capabilities/checkout').click();
+  await page.getByTestId('briefing-group-elements/checkout-service').click();
   const row = page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true });
   await row.click();
   // An opened diff takes focus on the next frame, so a focus placed before then would be taken back.
@@ -96,7 +96,7 @@ test('keeps keyboard focus visible when the file workspace changes width', async
 
 test('returns focus to search when no filtered file row remains', async ({ page }) => {
   await openFiles(page, 1440);
-  await page.getByTestId('briefing-group-capabilities/checkout').click();
+  await page.getByTestId('briefing-group-elements/checkout-service').click();
   await page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
   await search.fill('no-such-file');
@@ -123,7 +123,7 @@ test('moves focus out of the comparison when the file list becomes the only pane
 
 test('shows the active search while reading one pane at 200% text size', async ({ page }) => {
   await openFiles(page, 1440);
-  await page.getByTestId('briefing-group-capabilities/checkout').click();
+  await page.getByTestId('briefing-group-elements/checkout-service').click();
   const search = page.getByRole('searchbox', { name: 'Find a changed file', exact: true });
   await search.fill('service');
   await page.getByRole('button', { name: 'Show diff: src/features/checkout/service.ts', exact: true }).click();

@@ -17,7 +17,7 @@ const row = { reason: 'stale', nodeId: 'capability:refund', docSlug: 'capabiliti
 const settled = { scope: 'row:capability:refund', names: ['Refund'], rows: [{}], listed: [row], rewritten: [], diskDiffers: [], alsoCommitted: [], place: { groupKey: 'g', tier: 'first', title: 'A change', meta: '' } } as unknown as ScopedPress;
 
 const pane = (board: RecheckBoard) => render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
-  <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: ['capability:refund'] }} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
+  <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: [{ id: 'capability:refund', reason: { kind: 'path' } }] }} notLookedAt={false} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
 </LocalVaultProvider></IntlProvider>);
 
 it('says that a press beside one work confirms every change since the last check, and tells no change as its cause', () => {

@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 
-import { FILES_PER_QUESTION_MAX, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileConcept } from './evidence-protocol';
+import { FILES_PER_QUESTION_MAX, type DocDatesQuestion, type DocDatesReply, type EvidenceQuestion, type EvidenceReply, type FileAnswer } from './evidence-protocol';
 import type { OpenVaultIdentity } from './open-vault-protocol';
 
 /** An answer, or why Git gave none: `history-moving` as in a rebase, `unreadable` outside a repository. */
@@ -33,40 +33,24 @@ export function staleNotesOfOpenVault(at: OpenVaultIdentity, look: number): Prom
   return askEvidence(at, look, { ask: 'stale-notes' });
 }
 
-/** For each path, the positions of the capability notes that cite it or a folder it lies in. Asks no Git. */
-export async function capabilitiesCitingInOpenVault(
-  at: OpenVaultIdentity,
-  paths: readonly string[],
-  project: string | null,
-): Promise<readonly (readonly number[])[]> {
-  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'cited-by' }>>(at, 0, { ask: 'cited-by', paths: [...paths], project });
-  return reply.capabilities;
-}
-
 /**
- * For each file a tool call named, the concept that holds it: `exact` is a fact (its own note, or its
- * `path:`), `near` a likeness, which may be a domain, and `null` says none does or several do equally.
- * Names decide; no file is opened. `paths` are as
- * the agent wrote them, at most `FILES_PER_QUESTION_MAX`; relative ones are read from
- * `workingFolder`, the folder the agent runs in, and for `null` from the code folder.
+ * What the map says of each file: the concepts it touches, each with its reason, that none does, or
+ * why it was not looked at. Names decide; no file is opened. `paths` are as an agent or Git wrote
+ * them; relative ones are read from `workingFolder`, and for `null` from the code folder. `project`
+ * leaves out the concepts only other projects contain.
  */
 export async function conceptsOfFilesInOpenVault(
   at: OpenVaultIdentity,
   look: number,
   paths: readonly string[],
   workingFolder: string | null,
-): Promise<readonly (FileConcept | null)[]> {
-  const reply = await askEvidence<Extract<EvidenceReply, { answer: 'concepts-of' }>>(at, look, { ask: 'concepts-of', paths: [...paths], from: workingFolder });
-  return reply.concepts;
-}
-
-/** For each absolute path, the ids of every concept that cites it, or the nearest folder over it. Asks no Git. */
-export async function conceptsCitingInOpenVault(at: OpenVaultIdentity, look: number, paths: readonly string[]): Promise<readonly (readonly string[])[]> {
-  const questions: Promise<Extract<EvidenceReply, { answer: 'concepts-citing' }>>[] = [];
+  project: string | null = null,
+): Promise<readonly FileAnswer[]> {
+  const questions: Promise<Extract<EvidenceReply, { answer: 'concepts-of' }>>[] = [];
   for (let from = 0; from < paths.length; from += FILES_PER_QUESTION_MAX) {
-    questions.push(askEvidence(at, look, { ask: 'concepts-citing', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX) }));
+    questions.push(askEvidence(at, look, { ask: 'concepts-of', paths: paths.slice(from, from + FILES_PER_QUESTION_MAX), from: workingFolder, project }));
   }
-  return (await Promise.all(questions)).flatMap((reply) => reply.concepts);
+  return (await Promise.all(questions)).flatMap((reply) => reply.files);
 }
 
 /** The notes each commit changed last; a note in no list is dated by its file. */

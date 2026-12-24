@@ -26,12 +26,12 @@ describe('Changes page by release', () => {
     await openByRelease(SMALL_HISTORY);
     press(await findRow('v1.1.1'));
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.1'));
-    await waitFor(() => expect(screen.getByTestId('release-concepts')).toHaveTextContent('No recorded concept names a file that changed in this release.'));
+    await waitFor(() => expect(screen.getByTestId('release-concepts')).toHaveTextContent('No file that changed in this release is cited by a concept or near one.'));
     expect(within(screen.getByTestId('release-concepts')).queryAllByRole('link')).toHaveLength(0);
     press(row('v1.1.0'));
     expect(row('v1.1.0')).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.0'));
-    const concept = await within(await screen.findByTestId('release-concepts')).findByRole('link', { name: 'Checkout: 3 changes' });
+    const concept = await within(await screen.findByTestId('release-concepts')).findByRole('link', { name: 'Checkout service: 3 changes' });
     expect(concept.getAttribute('href')).toMatch(/\/topology\/\?p=/);
   });
 

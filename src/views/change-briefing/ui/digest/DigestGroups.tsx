@@ -11,6 +11,8 @@ import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { changeBody, changeTitle, directoryCounts, kindCounts, titleWithoutHead, type ChangeDigest, type DigestChange, type DigestGroup, type WorkKinds } from '../../model/change-digest';
+import type { ConceptMark } from '../../model/concept-mark';
+import { useMarkReason } from '../mark-reason';
 
 export const PAGE_SIZE = 40;
 const CONCEPTS_SHOWN = 3;
@@ -175,7 +177,7 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
     </header>
     {group.concepts.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
       <span className="text-label text-[color:var(--color-text-tertiary)]">{t('concepts')}</span>
-      <ConceptLinks ids={group.concepts} conceptTitle={conceptTitle} />
+      <ConceptLinks marks={group.concepts} conceptTitle={conceptTitle} />
     </div>}
     <div data-change-split={opened ? 'open' : 'closed'} className={cn('mt-4 border-t border-[color:var(--color-border-soft)]', opened && SPLIT_WIDE)}>
       <div className="min-w-0">
@@ -191,8 +193,9 @@ function GroupPanel({ group, kinds, selection, onSelection, conceptTitle, format
   </section>;
 }
 
-export function ConceptLinks({ ids, conceptTitle }: { ids: readonly string[]; conceptTitle: (id: string) => string }) {
-  return <>{ids.slice(0, CONCEPTS_SHOWN).map(id => <Link key={id} {...topologyReturnAddress(id)} className={controlClass({ shape: 'chip', size: 'xs', hoverSurface: 'lift', hoverInk: 'strong', className: 'border-[color:var(--color-border-soft)] text-label' })}>{conceptTitle(id)}</Link>)}</>;
+export function ConceptLinks({ marks, conceptTitle }: { marks: readonly ConceptMark[]; conceptTitle: (id: string) => string }) {
+  const why = useMarkReason();
+  return <>{marks.slice(0, CONCEPTS_SHOWN).map(({ id, reason }) => <Link key={id} {...topologyReturnAddress(id)} className={controlClass({ shape: 'chip', size: 'xs', hoverSurface: 'lift', hoverInk: 'strong', className: 'gap-1.5 border-[color:var(--color-border-soft)] text-label' })}>{conceptTitle(id)}{why.short(reason) ? <span className="text-[color:var(--color-text-tertiary)]">{why.short(reason)}</span> : null}</Link>)}</>;
 }
 
 function ChangeRow({ change, time, headless, selected, onPress }: { change: DigestChange; time: string; headless: boolean; selected: boolean; onPress: () => void }) {
@@ -227,7 +230,7 @@ function ChangeDetail({ change, time, conceptTitle, url, onOpen, onClose }: { ch
     {body.length > 0 && <p className="whitespace-pre-line text-body text-[color:var(--color-text-secondary)]">{body.join('\n')}</p>}
     {change.concepts.length > 0 && <div className="flex flex-wrap items-center gap-2">
       <span className="text-label text-[color:var(--color-text-tertiary)]">{t('concepts')}</span>
-      <ConceptLinks ids={change.concepts} conceptTitle={conceptTitle} />
+      <ConceptLinks marks={change.concepts} conceptTitle={conceptTitle} />
     </div>}
     {paths.length > 0 && <div className="space-y-1.5">
       <p className="text-label text-[color:var(--color-text-tertiary)]">

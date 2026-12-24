@@ -56,11 +56,20 @@ it is every commit the branch adds; on the integration branch, the newest first-
 that changed a code file. Works of documents, tests, generated files or data alone are passed over and
 counted in the sentence under the title. With several connected code folders the newest work is shown.
 
-- The files a concept on the map cites come first, by the concept's name, then the files none cites,
-  five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
-  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). The sentence counts both;
-  when a work changed more files than are listed, it counts only those listed and says so. CSS, shell and SQL files
-  are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
+- One rule says which concepts a changed file touches, here, on Merged and in the map's agent marks
+  (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). It answers in this order: a
+  concept of any kind cites the file by path (its `path:`, or an `elements:` entry that is a path; the
+  file itself, else the nearest cited folder over it); a domain, capability or element names the file in
+  its text; no concept cites it and one has its code nearest, with the folder that rests on; no concept
+  cites it; or it was not looked for, because Atlas does not know which code folder of the map it is in.
+  A project's text names what the map does not cover yet, so it is not read for this.
+- The files a concept cites come first, by the concept's name, then the files only near a concept, then
+  those none cites, five before Show more, then any not looked for. A row whose mark rests on the text
+  or on nearness says so, and the pane gives the reason in a sentence. Nearness is a likeness: the
+  sentence counts such a file as not cited. Neither it nor a text citation says that a document is
+  behind. When a work changed more files than are listed, the sentence counts only those listed and says
+  so. CSS, shell and SQL files are not counted as code (`names_written_code` in
+  `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
   the press moves. The first cited file starts open. What is open, and the scroll, stand on return; a
   newer work starts afresh.
@@ -199,11 +208,12 @@ reads from the plain story down to the raw commits.
 - **Story.** One number, the changes merged in the period, with the count of
   distinct files they touched. Beside it a line saying what the page is for, then
   the period in sentences built only from the read: how many changes touched
-  code behind which concepts on the map (up to three named, the rest counted),
-  how many edited concept documents of the open folder, how many touched only
-  code no concept records, that the documents of those concepts deserve a
-  check, and how many changes are worth a look. When no change touched a
-  recorded concept or edited a document the story says the map is unchanged; a
+  code of which concepts on the map, or code near it (up to three named, the
+  rest counted), how many edited concept documents of the open folder, how many
+  touched only code no concept cites, that the documents of those concepts
+  deserve a check, how many hold files that could not be looked for, and how
+  many changes are worth a look. When no change touched a concept or edited a
+  document the story says the map is unchanged; a
   repository read without an ontology folder says no concept is matched. Under
   the number, the kinds of work in plain words with their counts (New features,
   Fixes, Documentation, Upkeep and so on), each title's conventional-commit type
@@ -211,13 +221,15 @@ reads from the plain story down to the raw commits.
   are named and the rest, including titles without a type, summed as Other. A
   type with no plain word shows as written. The line is not drawn when under
   half the titles carry a type.
-- **On the map.** One card per recorded concept whose implementation paths the
-  period's changes touched, the busiest first, five before Show more. A card
+- **On the map.** One card per concept the period's changes touched, by the rule
+  Last work uses, first the one most changes cite, those only near its code
+  last, five before Show more. A card whose mark no path backs says what it
+  rests on, and so does a change listed for a weaker reason than its card. A card
   names the concept, the domain its document names, its change count and its
   three newest changes in plain titles (the type and label removed), then two
   next steps: Show on the map and Open document. Pressing a listed change
   selects it in Every change with its detail open. A last card holds the
-  changes that touched only code no concept records, with See every change,
+  changes that touched only code no concept cites, with See every change,
   which moves focus to the selected group. Without an ontology folder, or when
   every change only edited concept documents, the section is not drawn.
 - **Worth a look.** Cards of equal height, each leading with its reason, then
@@ -227,7 +239,7 @@ reads from the plain story down to the raw commits.
   order: reverts (title starting with "revert" after any `Merge #N:` prefix, or
   "This reverts commit" in the message); changes marked breaking by their author
   (`!` before the title's colon, or "BREAKING CHANGE" in the message); changes
-  touching two or more recorded concepts, most first; changes touching at least
+  citing two or more concepts by path or text, most first; changes touching at least
   30 files and three times the period's median, most first. Ties go to the newest.
   With none qualifying the strip is not drawn. Size is a file count, never an
   importance claim.
@@ -252,8 +264,8 @@ reads from the plain story down to the raw commits.
 - One group is always selected, the first on arrival; arrow keys, Home and End
   move the selection. Beside the list the selected group shows its kinds of
   work, names up to three
-  recorded concepts whose implementation paths its files touch, each linking to
-  the map, and lists its changes (time, title, kind of work, `#number`) newest
+  concepts its files touch, each linking to the map with what a mark rests on
+  when no path backs it, and lists its changes (time, title, kind of work, `#number`) newest
   first, 40 at a time. On narrow screens the list sits above the selected group.
 - Pressing a change shows its detail (description, changed files, read commit)
   beside the whole list where the selected group's pane is at least 820px wide,
@@ -308,7 +320,7 @@ this computer. Atlas never fetches, creates, moves or deletes a tag.
   works throughout. Unreleased is selected on arrival when it holds a change, otherwise the newest
   release. A tag off the branch, or one past the counted depth, is counted when selected.
 - **The pane** shows the tag names and date, Since (every earlier release on the same line and the
-  first commit), then the digest above for the span, with the recorded concepts whose files changed
+  first commit), then the digest above for the span, with the concepts whose code changed
   under the headline in place of the On the map cards (name and change count, most first, twelve then Show more, each opening the
   map), or a plain statement that none did. A repository picked alone draws no concept strip.
   Read commit opens the span in Originals, whose patches compare the span's own ends.

@@ -4,11 +4,7 @@
 /**
  * What a screen asks about evidence.
  */
-export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "cited-by", paths: Array<string>,
-/**
- * Only capabilities this project's note names, by its slug.
- */
-project: string | null, } | { "ask": "concepts-of",
+export type EvidenceQuestion = { "ask": "states" } | { "ask": "stale-notes" } | { "ask": "concepts-of",
 /**
  * As an agent named them: absolute, in any worktree of a code folder, or relative.
  */
@@ -17,31 +13,46 @@ paths: Array<string>,
  * The folder the agent works in, which relative paths are read from; `null` reads them from
  * the code folder.
  */
-from: string | null, } | { "ask": "concepts-citing",
+from: string | null,
 /**
- * Absolute, in a code folder.
+ * The slug of a project's note: a concept only other projects contain is left out.
  */
-paths: Array<string>, };
+project: string | null, };
 
 export type EvidenceReply = { "answer": "measured", current: Array<number>, changed: Array<ChangedConcept>,
 /**
  * Where the cited code was looked for. The first is the repository around the folder.
  */
-sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "cited-by", capabilities: Array<Array<number>>, } | { "answer": "concepts-of", concepts: Array<FileConcept | null>, } | { "answer": "concepts-citing", concepts: Array<Array<string>>, };
+sources: Array<CodeSource>, } | { "answer": "no-paths" } | { "answer": "unreadable" } | { "answer": "history-moving" } | { "answer": "stale-notes", notes: Array<StaleNote>, } | { "answer": "concepts-of", files: Array<FileAnswer>, };
 
 /**
- * The concept that holds a file.
+ * What the map says of one file.
  */
-export type FileConcept = {
+export type FileAnswer = { "kind": "touches", marks: Array<FileMark>, } | { "kind": "no-concept" } | { "kind": "not-looked-at", why: NotLookedAt, };
+
+/**
+ * A concept a file touches.
+ */
+export type FileMark = {
 /**
  * Its id in the graph.
  */
-concept: string, fit: FileFit, };
+concept: string,
+/**
+ * The slug of its note.
+ */
+note: string, reason: FileReason, };
 
-export type FileFit = "exact" | "near";
+export type FileReason = { "kind": "document" } | { "kind": "path" } | { "kind": "text" } | { "kind": "near",
+/**
+ * The folder it rests on, from the top of the code folder; empty for that top.
+ */
+folder: string, };
+
+export type NotLookedAt = "no-path" | "outside-code" | "several-folders" | "past-limit";
 
 /** The most files one `concepts-of` question may name. */
-export const FILES_PER_QUESTION_MAX = 200;
+export const FILES_PER_QUESTION_MAX = 2000;
 
 /** The most bytes of UTF-8 a path in one may have. */
 export const FILE_PATH_BYTES_MAX = 1024;

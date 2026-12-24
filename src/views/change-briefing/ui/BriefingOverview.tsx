@@ -2,9 +2,10 @@ import { ArrowRight, Circle, FolderCode } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import type { RefObject } from 'react';
 import { RowButton } from '@/shared/ui';
-import { groupSourceAreas, type CapabilityGroup } from '../model/briefing-model';
+import { groupSourceAreas, type ConceptGroup } from '../model/briefing-model';
+import { useMarkReason } from './mark-reason';
 
-type Groups = { groups: CapabilityGroup[]; files: number; mapped: number; unmapped: number };
+type Groups = { groups: ConceptGroup[]; files: number; mapped: number; unmapped: number };
 
 export function BriefingOverview({ sourceOnly = false, grouped, commits, selected, area, groupRefs, onChoose }: {
   sourceOnly?: boolean;
@@ -17,6 +18,7 @@ export function BriefingOverview({ sourceOnly = false, grouped, commits, selecte
 }) {
   const t = useTranslations('changeBriefing');
   const git = useTranslations('gitBriefing');
+  const why = useMarkReason();
   const unmapped = grouped.groups.find(group => group.id === 'unmapped');
   const areas = unmapped ? groupSourceAreas(unmapped) : [];
   const shown = areas.slice(0, 6);
@@ -57,7 +59,7 @@ export function BriefingOverview({ sourceOnly = false, grouped, commits, selecte
           {grouped.groups.map(group => <RowButton key={group.id} data-testid={`briefing-group-${group.id}`} ref={button => { if (button) groupRefs.current.set(group.id, button); else groupRefs.current.delete(group.id); }} active={selected === group.id} aria-pressed={selected === group.id} onClick={() => onChoose(group.id)} className="w-full">
             <span className="flex w-full min-w-0 items-center gap-3 py-3">
               {group.id !== 'unmapped' && <Circle size={16} aria-hidden className="shrink-0 text-[color:var(--color-text-secondary)]" />}
-              <span className="min-w-0 flex-1 space-y-1"><span className="block whitespace-normal text-body-lg font-[var(--font-weight-strong)]">{group.id === 'unmapped' ? (sourceOnly ? git('readSources') : t('unmapped')) : group.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{t('groupCounts', { commits: group.commits.length, files: group.paths.length })}</span></span><ArrowRight size={16} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1 space-y-1"><span className="block whitespace-normal text-body-lg font-[var(--font-weight-strong)]">{group.id === 'unmapped' ? (sourceOnly ? git('readSources') : t('unmapped')) : group.title}</span><span className="block text-label text-[color:var(--color-text-secondary)]">{[t('groupCounts', { commits: group.commits.length, files: group.paths.length }), group.reason && why.short(group.reason)].filter(Boolean).join(' · ')}</span></span><ArrowRight size={16} aria-hidden className="shrink-0" />
             </span>
           </RowButton>)}
         </div>

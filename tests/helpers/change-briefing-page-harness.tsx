@@ -40,7 +40,8 @@ const NO_UNVERIFIED: UnverifiedTab = { count: null, render: () => null };
 // jsdom lays nothing out; the page's reveals scroll, which here only needs to exist.
 Element.prototype.scrollIntoView = function scrollIntoView() {};
 
-export const VAULT_ROOT = '/Users/probe/atlas-vault';
+/** Where `site-data serve` holds the repository around the folder. */
+export const VAULT_ROOT = '/repository';
 
 const NOTES = {
   'storefront.md': '---\nkind: project\nuid: 11111111-1111-4111-8111-111111111111\ntitle: Storefront\ncontains: [domains/orders]\n---\n',

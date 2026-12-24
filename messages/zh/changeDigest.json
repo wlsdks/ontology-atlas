@@ -2,13 +2,14 @@
   "purpose": "用通俗的话说明合并进代码的变更，以及它们触及了地图上的哪些概念。",
   "headline": "已合并的变更 · {files} 个文件",
   "story": {
-    "onMap": "{count} 项变更改动了地图上 {names} 背后的代码。",
-    "offMap": "{count} 项变更只改动了没有任何概念记录的代码。",
+    "onMap": "{count} 项变更改动了地图上 {names} 的代码，或其邻近的代码。",
+    "offMap": "{count} 项变更只改动了没有任何概念写到的代码。",
     "documents": "{count} 项变更编辑了地图上的概念文档。",
-    "mapUnchanged": "没有变更改动地图上概念的代码，地图保持不变。",
+    "mapUnchanged": "没有变更改动地图上概念写到的代码，地图保持不变。",
     "check": "请确认相关概念的文档仍然符合代码的实际行为。",
     "notable": "有 {count} 项变更值得一看。",
-    "mapless": "只读取了仓库而没有本体文件夹，因此没有与概念对照。"
+    "mapless": "只读取了仓库而没有本体文件夹，因此没有与概念对照。",
+    "notLookedAt": "{count} 项变更包含未能在地图上查找的文件。"
   },
   "notable": "值得一看",
   "reasonRevert": "撤销了先前的变更",
@@ -59,7 +60,7 @@
   "close": "关闭",
   "reach": {
     "title": "地图上变化的地方",
-    "caption": "这些概念所描述的代码发生了变化。打开概念，确认它的文档。",
+    "caption": "这些概念写到的代码，或其邻近的代码，发生了变化。打开概念，确认它的文档。",
     "count": "{count, number} 项",
     "named": "{first}、{second}、{third} 等 {count, number} 个概念",
     "showMore": "再显示 {count, number} 个概念",
@@ -69,7 +70,7 @@
     "openDocument": "打开文档",
     "openDocumentLabel": "打开 {concept} 的文档",
     "offMap": "地图之外",
-    "offMapBody": "没有概念记录这段代码，所以地图上不会显示这些变更。",
+    "offMapBody": "没有概念写到这段代码，所以地图上不会显示这些变更。",
     "seeAll": "查看全部变更",
     "change": "打开这项变更：{title}"
   }

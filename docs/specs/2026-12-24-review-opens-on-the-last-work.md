@@ -79,3 +79,8 @@ One section, one command and one bridge. Removing them returns the page to today
   with nothing to recheck (narrows decision 11505f44). The pane beside a work no longer repeats the
   changed code, and its note says the press covers every change since the last check. A preview starts
   past the imports. A cut history, a withheld file and a new empty file each say so.
+- 2026-12-24: one rule for every screen. Last work and Merged named different concepts on 49 of 273
+  merges of this repository, since Merged asked only for capabilities. `concepts-of` now gives every
+  concept a file touches with its reason (its document, by path, in its text, or near and in which
+  folder), that none does, or why it was not looked at. `concepts-citing` and `cited-by` are gone. A file only near a
+  concept stands in its own group and counts as not cited.

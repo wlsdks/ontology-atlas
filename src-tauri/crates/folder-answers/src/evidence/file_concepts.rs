@@ -1,21 +1,26 @@
-//! Which concept holds each file an agent's tool call names. The answer is about names alone: no
-//! file is opened, and a path outside every known code folder is not looked at.
+//! Which concepts a changed file touches, and why: the one rule behind Review, the map's agent marks
+//! and Monitor. The answer is about names alone: no file is opened, and a path outside every known
+//! code folder is not looked at, which the answer says.
 //!
-//! A fact first, then a likeness, and nothing where two concepts are equally good:
+//! Facts first, then a likeness:
 //!
-//! 1. The concept whose own note the file is, or whose own `path:` is the file or the deepest folder
-//!    over it.
-//! 2. The concept whose file has this one's name in the same folder, as a test has.
-//! 3. The one concept of the deepest folder over the file that holds any, when a folder there is its
-//!    module ([`Held::speaks_for`]). An element speaks only from the folder of its own file: it is
-//!    one piece of a module, and says nothing of the module's other folders.
-//! 4. The domain, when several concepts have their files beside this one and all lie in it.
+//! 1. The concept whose own note the file is ([`FileReason::Document`]).
+//! 2. Every concept that cites the file by path: its `path:`, or an element entry that is a path, is
+//!    the file or the deepest folder over it that any names ([`FileReason::Path`]).
+//! 3. Every other concept whose text names the file ([`FileReason::Text`]).
+//! 4. Without any of these, the one concept or domain the file lies near ([`FileReason::Near`]).
 //!
-//! Being alone near a file is chance on a map that has only begun, so steps 3 and 4 ask more: the
-//! module carries the concept's name, and concepts in a folder beside it show that this is where
-//! modules lie. Without the name, `packages/api` with a login under it and `views/library` with a
-//! page under it are one shape. What each step was measured to say, and how often it was right, is
-//! in the commits that shaped it.
+//! A project's text is not read for step 3: it lists the areas the map does not cover yet.
+//!
+//! Near is, in this order: the concept whose file has this one's name in the same folder, as a test
+//! has; the one concept of the deepest folder over the file that holds any, when a folder there is
+//! its module ([`Held::speaks_for`]), where an element speaks only from the folder of its own file;
+//! the domain, when several concepts have their files beside this one and all lie in it. Being alone
+//! near a file is chance on a map that has only begun, so the last two ask more: the module carries
+//! the concept's name, and concepts in a folder beside it show that this is where modules lie.
+//! Without the name, `packages/api` with a login under it and `views/library` with a page under it
+//! are one shape. What each step was measured to say, and how often it was right, is in the commits
+//! that shaped it.
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -28,74 +33,140 @@ use serde::Serialize;
 use ts_rs::TS;
 use vault_document::nfc;
 use vault_document::schema::MAP_KINDS;
+use vault_validation::CONCEPT_KINDS;
 
-use super::cited_by::folders_over;
 use super::{EvidenceReply, EvidenceRows, SourceChoice};
 
-/// The most files one question may name; a tool call that names more is answered for the first ones.
-pub const FILES_PER_QUESTION_MAX: usize = 200;
+/// The most files one question may name; the caller asks about more in several.
+pub const FILES_PER_QUESTION_MAX: usize = 2000;
 /// A longer or deeper path names nothing: looking one up costs its length for every folder over it.
 pub const FILE_PATH_BYTES_MAX: usize = 1024;
 const FOLDERS_MAX: usize = 64;
 /// Folders between a concept's file and the module it is in, as `ui/page` in `library/ui/page/a.ts`.
 const FOLDERS_IN_MODULE: usize = 2;
 
-/// The concept that holds a file.
+/// What the map says of one file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum FileAnswer {
+    /// The concepts it touches, a surer reason first; never empty.
+    Touches {
+        marks: Vec<FileMark>,
+    },
+    /// No concept cites it, and it lies near none.
+    NoConcept,
+    NotLookedAt {
+        why: NotLookedAt,
+    },
+}
+
+/// A concept a file touches.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "camelCase")]
-pub struct FileConcept {
+pub struct FileMark {
     /// Its id in the graph.
     pub concept: String,
-    pub fit: FileFit,
+    /// The slug of its note.
+    pub note: String,
+    pub reason: FileReason,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "typescript", derive(TS))]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum FileReason {
+    /// The file is the concept's own note.
+    Document,
+    /// The concept cites the file, or a folder that holds it, by path.
+    Path,
+    /// The concept's text names the file.
+    Text,
+    /// Nothing cites it, and it lies in the concept's module by its folders: a likeness, never a fact.
+    Near {
+        /// The folder it rests on, from the top of the code folder; empty for that top.
+        folder: String,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "typescript", derive(TS))]
 #[serde(rename_all = "kebab-case")]
-pub enum FileFit {
-    /// The file is the concept's own note, or its `path:` is the file or a folder that holds it.
-    Exact,
-    /// The file lies in the concept's module by its folders: a likeness, never a fact.
-    Near,
+pub enum NotLookedAt {
+    /// The path names no file.
+    NoPath,
+    /// It lies in none of the code folders this map is about.
+    OutsideCode,
+    /// A relative path that concepts of two code folders answer to: nothing says which is meant.
+    SeveralFolders,
+    /// It came after the most files one question may name.
+    PastLimit,
 }
 
-/// Values by path, found by the same spelling first and then by one in other letter case, as a disk
-/// that folds case finds a file. Unicode forms are one spelling.
-#[derive(Debug, Clone)]
-struct ByPath<T> {
-    spelled: HashMap<String, Vec<T>>,
-    folded: HashMap<String, Vec<T>>,
+/// The place of a concept in [`FileConcepts::concepts`].
+type At = u32;
+
+/// A path, and itself in lower case: worked out once, however many folders over it are looked up.
+#[derive(Debug, Clone, Copy)]
+struct Spelled<'p> {
+    path: &'p str,
+    folded: &'p str,
 }
 
-impl<T> Default for ByPath<T> {
-    fn default() -> Self {
+impl Spelled<'_> {
+    /// The folder it lies in; empty at the top.
+    fn folder(self) -> Self {
         Self {
-            spelled: HashMap::new(),
-            folded: HashMap::new(),
+            path: parent_of(self.path),
+            folded: parent_of(self.folded),
         }
+    }
+
+    /// Itself, then every folder over it, the deepest first; the top is none of them.
+    fn with_folders_over(self) -> impl Iterator<Item = Self> {
+        let over = |place: &Self| Some(place.folder()).filter(|over| !over.path.is_empty());
+        std::iter::successors(Some(self), over)
     }
 }
 
-impl<T: Clone + PartialEq> ByPath<T> {
-    fn add(&mut self, path: &str, value: &T) {
+/// A concept, and how it spells the path; `None` for all in lower case.
+type Naming = (At, Option<Box<str>>);
+
+/// Concepts by path, found by the same spelling first and then by the only one that differs in letter
+/// case alone, as a disk that folds case finds a file. Unicode forms are one spelling.
+#[derive(Debug, Clone, Default)]
+struct ByPath {
+    /// By the path in lower case.
+    folded: HashMap<Box<str>, Vec<Naming>>,
+}
+
+impl ByPath {
+    fn add(&mut self, path: &str, at: At) {
         let folded = path.to_lowercase();
-        for (held, key) in [
-            (&mut self.spelled, path.to_string()),
-            (&mut self.folded, folded),
-        ] {
-            let values = held.entry(key).or_default();
-            if !values.contains(value) {
-                values.push(value.clone());
-            }
+        let spelling = (folded != path).then(|| path.into());
+        let concepts = self.folded.entry(folded.into()).or_default();
+        let named = (at, spelling);
+        // Concepts are added one after another, so one that comes again under a path is the last.
+        if concepts.last() != Some(&named) {
+            concepts.push(named);
         }
     }
 
-    fn at(&self, path: &str) -> Option<&[T]> {
-        self.spelled
-            .get(path)
-            .or_else(|| self.folded.get(&path.to_lowercase()))
-            .map(Vec::as_slice)
+    /// `None` where no concept names the path; empty where several spellings are as near.
+    fn at(&self, place: Spelled) -> Option<Vec<At>> {
+        let concepts = self.folded.get(place.folded)?;
+        let spelled = |(at, spelling): &Naming| {
+            let is_it = spelling.as_deref().unwrap_or(place.folded) == place.path;
+            is_it.then_some(*at)
+        };
+        let same: Vec<At> = concepts.iter().filter_map(spelled).collect();
+        if !same.is_empty() {
+            return Some(same);
+        }
+        let first = &concepts.first()?.1;
+        let is_one = concepts.iter().all(|(_, spelling)| spelling == first);
+        is_one.then(|| concepts.iter().map(|(at, _)| *at).collect())
     }
 }
 
@@ -105,7 +176,8 @@ impl<T: Clone + PartialEq> ByPath<T> {
 pub struct CodeFolders {
     /// By the folder in lower case, as a disk that folds case finds it.
     sources: HashMap<String, usize>,
-    /// The source the ontology folder lies in, and its path from there: empty for the source itself.
+    /// The source the ontology folder lies in, and its path from there in lower case: empty for the
+    /// source itself.
     ontology: Option<(usize, String)>,
 }
 
@@ -136,29 +208,41 @@ impl CodeFolders {
             Some(source) => Some((*source, String::new())),
             None => self
                 .place(&folder)
-                .map(|(source, path)| (source, path.to_string())),
+                .map(|(source, path)| (source, path.to_lowercase())),
         };
     }
 
     /// The path under the ontology folder of a file at `path` in `source`.
-    fn note_path<'a>(&self, source: usize, path: &'a str) -> Option<&'a str> {
+    fn note_path<'a>(&self, source: usize, place: Spelled<'a>) -> Option<Spelled<'a>> {
         let (held, folder) = self.ontology.as_ref()?;
         if *held != source {
             return None;
         }
         if folder.is_empty() {
-            return Some(path);
+            return Some(place);
         }
-        let (named, rest) = path.split_at_checked(folder.len())?;
-        rest.strip_prefix('/')
-            .filter(|_| named.to_lowercase() == folder.to_lowercase())
+        let below = place
+            .folded
+            .strip_prefix(&**folder)
+            .and_then(|rest| rest.strip_prefix('/'))?;
+        let folders = folder.split('/').count();
+        let path = place.path.splitn(folders + 1, '/').last()?;
+        Some(Spelled {
+            path,
+            folded: below,
+        })
     }
 
     /// The source `path` lies in, by the deepest folder that holds it, and its path from there.
     fn place<'a>(&self, path: &'a str) -> Option<(usize, &'a str)> {
-        folders_over(path).find_map(|folder| {
-            let source = self.sources.get(&folder.to_lowercase())?;
-            Some((*source, path.get(folder.len() + 1..)?))
+        let folded = path.to_lowercase();
+        let place = Spelled {
+            path,
+            folded: &folded,
+        };
+        place.with_folders_over().skip(1).find_map(|folder| {
+            let source = self.sources.get(folder.folded)?;
+            Some((*source, path.get(folder.path.len() + 1..)?))
         })
     }
 }
@@ -166,29 +250,48 @@ impl CodeFolders {
 /// The concepts of one source by the paths they name.
 #[derive(Debug, Clone, Default)]
 struct SourceConcepts {
-    named: ByPath<Held>,
+    named: ByPath,
+    /// By each file a concept's text names.
+    in_text: ByPath,
     /// By the folder a concept's file lies in.
-    beside: ByPath<Held>,
-    /// By every folder over a concept's path.
-    under: ByPath<Held>,
+    beside: ByPath,
+    /// By every folder over a concept's path, in lower case, the one concept there; `None` for more.
+    under: HashMap<Box<str>, Option<At>>,
     /// Each folder's folders that hold a concept's path, in lower case.
-    inside: HashMap<String, HashSet<String>>,
+    inside: HashMap<Box<str>, HashSet<Box<str>>>,
 }
 
 /// A concept as the paths hold it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 struct Held {
-    id: Arc<str>,
+    concept: Arc<Concept>,
     is_element: bool,
-    /// The id of the domain its note names; a domain's own.
-    domain: Option<Arc<str>>,
-    /// The words of its slug's last part.
-    name: Arc<[String]>,
-    code: Option<Arc<CodePlace>>,
+    /// The domain its note names; a domain's own.
+    domain: Option<Arc<Concept>>,
+    code: Option<CodePlace>,
+}
+
+#[derive(Debug)]
+struct Concept {
+    id: Arc<str>,
+    /// The slug of its note.
+    note: Arc<str>,
+    /// The projects that contain it, by the name after `project:` in their ids.
+    projects: Vec<Arc<str>>,
+}
+
+impl Concept {
+    fn mark(&self, reason: FileReason) -> FileMark {
+        FileMark {
+            concept: self.id.to_string(),
+            note: self.note.to_string(),
+            reason,
+        }
+    }
 }
 
 /// Where a concept's `path:` lies.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 struct CodePlace {
     /// The name of its file up to the first dot, in lower case; `None` for a folder.
     file: Option<String>,
@@ -196,7 +299,7 @@ struct CodePlace {
 }
 
 /// A folder over a concept's file that carries its name.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 struct Module {
     /// In lower case.
     folder: String,
@@ -210,221 +313,306 @@ struct Module {
 /// Every concept with a note, ready to be asked about files.
 #[derive(Debug, Clone, Default)]
 pub struct FileConcepts {
+    concepts: Vec<Held>,
     by_source: HashMap<usize, SourceConcepts>,
     /// By the note's path under the ontology folder.
-    notes: ByPath<Held>,
+    notes: ByPath,
+    /// The name of each project, by its note's slug.
+    projects: HashMap<Arc<str>, Arc<str>>,
 }
 
 impl FileConcepts {
-    /// O(notes + concepts).
+    /// O(notes + concepts + the paths they name × their depth).
     pub fn of(rows: &EvidenceRows, choice: &SourceChoice) -> Self {
         let sources = rows.note_sources(choice);
+        let cited = rows.cited_paths();
         let notes: HashMap<&str, &DocumentRow> = rows
             .notes
             .iter()
             .map(|note| (&*note.slug, &**note))
             .collect();
-        let domains: HashMap<&str, &Arc<str>> = rows
+        let known: Vec<(&DocumentRow, Arc<Concept>, &str)> = rows
             .concepts
             .iter()
-            .filter(|concept| concept.has_own_document && &*concept.kind == "domain")
-            .map(|concept| (&*concept.source, &concept.id))
+            .filter(|row| row.has_own_document && MAP_KINDS.contains(&&*row.kind))
+            .filter_map(|row| {
+                let concept = Concept {
+                    id: row.id.clone(),
+                    note: row.source.clone(),
+                    projects: row.project_ids.clone(),
+                };
+                Some((*notes.get(&*row.source)?, Arc::new(concept), &*row.kind))
+            })
             .collect();
-        let mut made = Self::default();
-        for concept in &rows.concepts {
-            let Some(note) = notes.get(&*concept.source) else {
-                continue;
-            };
-            if !concept.has_own_document || !MAP_KINDS.contains(&&*concept.kind) {
-                continue;
-            }
-            let domain = match &*concept.kind {
-                "domain" => Some(&concept.id),
+        let of_kind = |kind: &'static str| {
+            let of_it = known.iter().filter(move |(.., its)| *its == kind);
+            of_it.map(|(_, concept, _)| concept)
+        };
+        let domains: HashMap<&str, &Arc<Concept>> = of_kind("domain")
+            .map(|domain| (&*domain.note, domain))
+            .collect();
+        let projects = of_kind("project")
+            .filter_map(|project| {
+                let name = project.id.strip_prefix("project:")?;
+                Some((project.note.clone(), name.into()))
+            })
+            .collect();
+        let mut made = Self {
+            projects,
+            ..Self::default()
+        };
+        for (at, (note, concept, kind)) in (0..).zip(&known) {
+            let domain = match *kind {
+                "domain" => Some(concept),
                 _ => note
                     .frontmatter
                     .text("domain")
                     .and_then(|domain| domains.get(trim(domain)).copied()),
             };
-            let slug = concept.source.rsplit('/').next().unwrap_or_default();
-            let held = Held {
-                id: concept.id.clone(),
-                is_element: &*concept.kind == "element",
-                domain: domain.cloned(),
-                name: words_of(slug).into(),
-                code: None,
-            };
-            made.notes.add(&nfc(&note.path), &held);
-            if let Some(path) = note.frontmatter.text("path").map(trim) {
-                made.by_source
-                    .entry(sources.of(&concept.source))
-                    .or_default()
-                    .add(path, &held);
+            made.notes.add(&nfc(&note.path), at);
+            let source = made.by_source.entry(sources.of(&concept.note)).or_default();
+            let slug = concept.note.rsplit('/').next().unwrap_or_default();
+            let own = note.frontmatter.text("path").map(trim);
+            let code = own.and_then(|path| source.add_own(path, at, &words_of(slug)));
+            for path in cited.path_entries(&note.frontmatter) {
+                source.add_named(path, at);
             }
+            if CONCEPT_KINDS.contains(kind) {
+                for path in &note.files_named {
+                    source.in_text.add(path, at);
+                }
+            }
+            made.concepts.push(Held {
+                concept: Arc::clone(concept),
+                is_element: *kind == "element",
+                domain: domain.cloned(),
+                code,
+            });
         }
         made
     }
 
-    /// For each of `paths` in order, the concept that holds it. A relative path is read from `from`,
-    /// the folder its agent works in, and without one from every code folder. O(paths × their
-    /// depth), whatever the size of the map.
+    /// For each of `paths` in order, what the map says of it. A relative path is read from `from`, the
+    /// folder its agent works in, and without one from every code folder. With `project`, the slug of
+    /// a project's note, a concept other projects alone contain is left out. O(paths × their depth),
+    /// whatever the size of the map.
     pub fn answer(
         &self,
         folders: &CodeFolders,
         paths: &[String],
         from: Option<&str>,
+        project: Option<&str>,
     ) -> EvidenceReply {
+        let project = project.and_then(|slug| self.projects.get(slug));
         let asked = |(at, path): (usize, &String)| {
-            (at < FILES_PER_QUESTION_MAX)
-                .then(|| self.concept_of(folders, path, from))
-                .flatten()
+            if at >= FILES_PER_QUESTION_MAX {
+                return FileAnswer::NotLookedAt {
+                    why: NotLookedAt::PastLimit,
+                };
+            }
+            self.answer_of(folders, path, from, project)
         };
         EvidenceReply::ConceptsOf {
-            concepts: paths.iter().enumerate().map(asked).collect(),
+            files: paths.iter().enumerate().map(asked).collect(),
         }
     }
 
-    /// For each of `paths`, whole paths in `folders`, every concept that cites it: where
-    /// [`Self::answer`] gives none because two cite one file, this gives both.
-    pub fn citing(&self, folders: &CodeFolders, paths: &[String]) -> EvidenceReply {
-        let citing = |path: &String| {
-            let Some(Named::Absolute(path)) = Named::of(path) else {
-                return Vec::new();
-            };
-            let concepts = folders
-                .place(&path)
-                .and_then(|(source, path)| Some(self.by_source.get(&source)?.citing(path)));
-            let concepts = concepts.unwrap_or_default().iter();
-            concepts.map(|held| held.id.to_string()).collect()
-        };
-        let answered = paths.iter().take(FILES_PER_QUESTION_MAX).map(citing);
-        let mut concepts: Vec<Vec<String>> = answered.collect();
-        concepts.resize(paths.len(), Vec::new());
-        EvidenceReply::ConceptsCiting { concepts }
-    }
-
-    fn concept_of(
+    fn answer_of(
         &self,
         folders: &CodeFolders,
         path: &str,
         from: Option<&str>,
-    ) -> Option<FileConcept> {
-        let path = match from.filter(|_| !is_absolute(path)) {
-            Some(from) if !path.is_empty() => Named::of(&format!("{from}/{path}"))?,
-            _ => Named::of(path)?,
+        project: Option<&Arc<str>>,
+    ) -> FileAnswer {
+        let not_looked_at = |why| FileAnswer::NotLookedAt { why };
+        let named = match from.filter(|_| !is_absolute(path)) {
+            Some(from) if !path.is_empty() => Named::of(&format!("{from}/{path}")),
+            _ => Named::of(path),
         };
-        match path {
-            Named::Absolute(path) => {
-                let (source, path) = folders.place(&path)?;
-                self.concept_in(folders, source, path)
+        let marks = match named {
+            None => return not_looked_at(NotLookedAt::NoPath),
+            Some(Named::Absolute(path)) => {
+                let Some((source, path)) = folders.place(&path) else {
+                    return not_looked_at(NotLookedAt::OutsideCode);
+                };
+                self.marks_in(folders, source, path, project)
             }
-            Named::Relative(path) => {
+            Some(Named::Relative(path)) => {
                 let ontology = folders.ontology.as_ref().map(|(source, _)| *source);
                 let sources: BTreeSet<usize> =
                     self.by_source.keys().copied().chain(ontology).collect();
                 let mut found = sources
                     .into_iter()
-                    .filter_map(|source| self.concept_in(folders, source, &path));
-                // Two code folders that both have such a file: nothing says which is meant.
-                found.next().filter(|_| found.next().is_none())
+                    .map(|source| self.marks_in(folders, source, &path, project))
+                    .filter(|marks| !marks.is_empty());
+                let marks = found.next().unwrap_or_default();
+                if found.next().is_some() {
+                    return not_looked_at(NotLookedAt::SeveralFolders);
+                }
+                marks
             }
+        };
+        if marks.is_empty() {
+            FileAnswer::NoConcept
+        } else {
+            FileAnswer::Touches { marks }
         }
     }
-}
 
-impl FileConcepts {
-    fn concept_in(&self, folders: &CodeFolders, source: usize, path: &str) -> Option<FileConcept> {
+    fn marks_in(
+        &self,
+        folders: &CodeFolders,
+        source: usize,
+        path: &str,
+        project: Option<&Arc<str>>,
+    ) -> Vec<FileMark> {
+        let is_asked = |concept: &Concept| {
+            project.is_none_or(|project| {
+                concept.projects.is_empty() || concept.projects.contains(project)
+            })
+        };
+        let of = |at: &At| self.concepts.get(*at as usize);
+        let folded = path.to_lowercase();
+        let place = Spelled {
+            path,
+            folded: &folded,
+        };
         let note = folders
-            .note_path(source, path)
+            .note_path(source, place)
             .and_then(|note| self.notes.at(note));
-        match note {
-            Some(own) => only(own).map(|held| answer(&held.id, FileFit::Exact)),
-            None => self.by_source.get(&source)?.concept_of(path),
+        if let Some(own) = note {
+            let own = only(&own).and_then(of).map(|held| &held.concept);
+            let mark = own.map(|concept| concept.mark(FileReason::Document));
+            return mark.into_iter().collect();
         }
+        let Some(source) = self.by_source.get(&source) else {
+            return Vec::new();
+        };
+        let by_path = source.citing(place);
+        let in_text = source.in_text.at(place).unwrap_or_default();
+        let in_text = in_text.iter().filter(|at| !by_path.contains(at));
+        let cited = by_path
+            .iter()
+            .map(|at| (at, FileReason::Path))
+            .chain(in_text.map(|at| (at, FileReason::Text)));
+        let marks: Vec<FileMark> = cited
+            .filter_map(|(at, reason)| Some((&of(at)?.concept, reason)))
+            .filter(|(concept, _)| is_asked(concept))
+            .map(|(concept, reason)| concept.mark(reason))
+            .collect();
+        if !marks.is_empty() {
+            return marks;
+        }
+        let near = source.near(&self.concepts, place);
+        near.filter(|(concept, _)| is_asked(concept))
+            .map(|(concept, folder)| {
+                concept.mark(FileReason::Near {
+                    folder: folder.to_string(),
+                })
+            })
+            .into_iter()
+            .collect()
     }
 }
 
 impl SourceConcepts {
-    fn add(&mut self, stated: &str, held: &Held) {
-        let Some(Named::Relative(path)) = Named::of(stated) else {
-            return;
-        };
+    /// A concept's own `path:`, and where that lies.
+    fn add_own(&mut self, stated: &str, at: At, concept: &[String]) -> Option<CodePlace> {
+        let path = self.add_named(stated, at)?;
         let is_file = !stated.ends_with(['/', '\\']) && names_a_file(&path);
         let (folder, name) = match path.rsplit_once('/') {
             _ if !is_file => (&*path, None),
             Some((folder, name)) => (folder, Some(name)),
             None => ("", Some(&*path)),
         };
-        let held = Held {
-            code: Some(Arc::new(CodePlace::of(folder, name, &held.name))),
-            ..held.clone()
-        };
-        self.named.add(&path, &held);
         if is_file {
-            self.beside.add(folder, &held);
+            self.beside.add(folder, at);
         }
-        for over in with_folders_over(folder).filter(|over| !over.is_empty()) {
-            self.under.add(over, &held);
-            let folder = over.to_lowercase();
-            let parent = parent_of(&folder).to_string();
-            self.inside.entry(parent).or_default().insert(folder);
+        let folder_below = folder.to_lowercase();
+        for over in with_folders_over(&folder_below).filter(|over| !over.is_empty()) {
+            let one = self.under.entry(over.into()).or_insert(Some(at));
+            if *one != Some(at) {
+                *one = None;
+            }
+            let parent = self.inside.entry(parent_of(over).into()).or_default();
+            parent.insert(over.into());
         }
+        Some(CodePlace::of(folder, name, concept))
     }
 
-    fn concept_of(&self, path: &str) -> Option<FileConcept> {
-        match self.citing(path) {
-            [] => self.near(path).map(|id| answer(id, FileFit::Near)),
-            named => only(named).map(|held| answer(&held.id, FileFit::Exact)),
-        }
+    /// The path as it is held; `None` for one that names nothing under the code folder.
+    fn add_named(&mut self, stated: &str, at: At) -> Option<String> {
+        let Named::Relative(path) = Named::of(stated)? else {
+            return None;
+        };
+        self.named.add(&path, at);
+        Some(path)
     }
 
-    /// The concepts whose own `path:` is `path` or the deepest folder over it.
-    fn citing(&self, path: &str) -> &[Held] {
-        with_folders_over(path)
+    /// The concepts that cite `path` or the deepest folder over it that any cites.
+    fn citing(&self, place: Spelled) -> Vec<At> {
+        place
+            .with_folders_over()
             .find_map(|named| self.named.at(named))
             .unwrap_or_default()
     }
 
-    fn near(&self, path: &str) -> Option<&Arc<str>> {
-        let folder = parent_of(path);
-        let beside = self.beside.at(folder).unwrap_or_default();
-        let name = stem_of(path).to_lowercase();
-        let mut of_one_name = beside.iter().filter(|held| held.file() == Some(&name));
+    /// The concept `path` lies near, and the folder that says so.
+    fn near<'a, 'p>(
+        &self,
+        concepts: &'a [Held],
+        place: Spelled<'p>,
+    ) -> Option<(&'a Arc<Concept>, &'p str)> {
+        let folder = place.folder();
+        let of = |at: At| concepts.get(at as usize);
+        let beside: Vec<&Held> = self
+            .beside
+            .at(folder)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|at| of(*at))
+            .collect();
+        let name = stem_of(place.folded);
+        let mut of_one_name = beside.iter().filter(|held| held.file() == Some(name));
         if let Some(held) = of_one_name.next().filter(|_| of_one_name.next().is_none()) {
-            return Some(&held.id);
+            return Some((&held.concept, folder.path));
         }
         let speaks = |(from, held): (&str, &'_ Held)| {
-            held.speaks_for(from, from == folder, |module| self.is_among_modules(module))
+            held.speaks_for(from, from == folder.path, |module| {
+                self.is_among_modules(module)
+            })
         };
-        let nearest = Self::nearest(&self.beside, folder).filter(|found| speaks(*found));
+        let nearest = || {
+            let (from, held) = folder
+                .with_folders_over()
+                .find_map(|over| Some((over.path, self.beside.at(over)?)))?;
+            Some((from, of(*only(&held)?)?)).filter(|found| speaks(*found))
+        };
         let module = || {
-            Self::nearest(&self.under, folder)
+            let (from, one) = folder
+                .with_folders_over()
+                .find_map(|over| Some((over.path, self.under.get(over.folded)?)))?;
+            Some((from, of((*one)?)?))
                 .filter(|(from, held)| !held.is_element && speaks((from, held)))
         };
-        if let Some((_, held)) = nearest.or_else(module) {
-            return Some(&held.id);
+        if let Some((from, held)) = nearest().or_else(module) {
+            return Some((&held.concept, from));
         }
-        let is_one_part = !parent_of(folder).is_empty() && self.is_among_modules(folder);
-        one_domain(beside).filter(|_| beside.len() > 1 && is_one_part)
+        let is_one_part = folder.path.contains('/') && self.is_among_modules(folder.folded);
+        let domain = one_domain(&beside).filter(|_| beside.len() > 1 && is_one_part)?;
+        Some((domain, folder.path))
     }
 
-    /// The deepest of `folder` and those over it that `held` has any concept for, and that concept
-    /// when it is the only one.
-    fn nearest<'a, 'p>(held: &'a ByPath<Held>, folder: &'p str) -> Option<(&'p str, &'a Held)> {
-        let (from, held) =
-            with_folders_over(folder).find_map(|over| Some((over, held.at(over)?)))?;
-        Some((from, only(held)?))
-    }
-
-    /// Whether the folder that holds `folder` has another with a concept's code.
+    /// Whether the folder that holds `folder`, in lower case, has another with a concept's code.
     fn is_among_modules(&self, folder: &str) -> bool {
-        let beside = self.inside.get(&parent_of(folder).to_lowercase());
+        let beside = self.inside.get(parent_of(folder));
         beside.is_some_and(|folders| folders.len() > 1)
     }
 }
 
 impl Held {
-    fn file(&self) -> Option<&String> {
-        self.code.as_ref()?.file.as_ref()
+    fn file(&self) -> Option<&str> {
+        self.code.as_ref()?.file.as_deref()
     }
 
     /// Whether the concept, the only one of the folder `from`, stands for a file there or in a folder
@@ -473,6 +661,12 @@ impl CodePlace {
     }
 }
 
+/// The folders that hold `path`, the deepest first; the top of its repository is none of them.
+fn folders_over(path: &str) -> impl Iterator<Item = &str> {
+    let named = |(slash, _): (usize, _)| path.get(..slash).filter(|folder| !folder.is_empty());
+    path.rmatch_indices('/').filter_map(named)
+}
+
 /// `path` itself, then every folder over it, the deepest first.
 fn with_folders_over(path: &str) -> impl Iterator<Item = &str> {
     std::iter::once(path).chain(folders_over(path))
@@ -515,7 +709,7 @@ fn words_of(name: &str) -> Vec<String> {
     words
 }
 
-fn only(held: &[Held]) -> Option<&Held> {
+fn only(held: &[At]) -> Option<&At> {
     match held {
         [held] => Some(held),
         _ => None,
@@ -523,18 +717,13 @@ fn only(held: &[Held]) -> Option<&Held> {
 }
 
 /// The domain all of `held` lie in.
-fn one_domain(held: &[Held]) -> Option<&Arc<str>> {
+fn one_domain<'a>(held: &[&'a Held]) -> Option<&'a Arc<Concept>> {
     let domain = held.first()?.domain.as_ref()?;
-    held.iter()
-        .all(|held| held.domain.as_ref() == Some(domain))
-        .then_some(domain)
-}
-
-fn answer(concept: &str, fit: FileFit) -> FileConcept {
-    FileConcept {
-        concept: concept.to_string(),
-        fit,
-    }
+    let is_it = |held: &&Held| {
+        let its = held.domain.as_ref();
+        its.is_some_and(|its| Arc::ptr_eq(its, domain))
+    };
+    held.iter().all(is_it).then_some(domain)
 }
 
 /// Whether the last part of a path reads as a file's name. Only names are known here, and a folder
