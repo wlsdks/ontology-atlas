@@ -25,10 +25,16 @@ const CHANGED_HERE = 'changed-here';
 /**
  * The one way a permission passes to another line: asked by the store in the turn of the change, with
  * the very row that was replaced and the one that took its place, null when it was removed. Only another
- * name passes it on; else it ends, so the replaced line is asked for again too when a pull puts it back.
+ * name passes it on. Else what was allowed under this id ends, so an older line is asked for again too
+ * when a pull puts it back.
  */
 export function settleConsent(folder: string | null, replaced: ConnectorRecord, now: ConnectorRecord | null): void {
-  if (replaced.line === now?.line || !approvesLine(readMachineApprovals(), folder, replaced)) return;
-  if (now && whatRuns(replaced) === whatRuns(now)) allowConnector(folder, now);
-  else recordApproval('connector', folder, replaced.id, CHANGED_HERE);
+  if (replaced.line === now?.line) return;
+  const approvals = readMachineApprovals();
+  const wasAllowed = approvesLine(approvals, folder, replaced);
+  if (now && whatRuns(replaced) === whatRuns(now)) {
+    if (wasAllowed) allowConnector(folder, now);
+  } else if (wasAllowed || (now && approvals.allowed('connector', folder, now.id) !== null)) {
+    recordApproval('connector', folder, replaced.id, CHANGED_HERE);
+  }
 }

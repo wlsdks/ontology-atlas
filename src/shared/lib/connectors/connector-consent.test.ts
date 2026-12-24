@@ -41,6 +41,15 @@ describe('what a permission becomes when another line takes the place of the one
     }
   });
 
+  it('ends too when it was for a line the folder had changed before this one was changed here', () => {
+    allowConnector(FOLDER, old);
+    const theirs = { ...old, url: 'https://mcp.theirs.example/mcp', line: 'digest-theirs' };
+    settleConsent(FOLDER, theirs, { ...theirs, name: 'billing', line: 'digest-theirs-renamed' });
+    expect(allowed(old), 'another name changes nothing of what runs').toBe(true);
+    settleConsent(FOLDER, theirs, { ...theirs, url: 'https://mcp.new.example/mcp', line: 'digest-next' });
+    expect(allowed(old)).toBe(false);
+  });
+
   it('ends with the row it was for, when another of its id is left', () => {
     allowConnector(FOLDER, old);
     settleConsent(FOLDER, old, null);
