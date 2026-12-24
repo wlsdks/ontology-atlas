@@ -427,6 +427,13 @@ function Delete({ fixId, branch, label, actions }: { fixId: string; branch: stri
       </Confirm>
     );
   }
+  if (deletion?.step === 'deleting') {
+    return (
+      <p role="status" data-testid="workarounds-deleting" className="basis-full text-label leading-label text-[color:var(--map-panel-text-secondary)]">
+        {t('result.deleting')}
+      </p>
+    );
+  }
   const isLooking = deletion?.step === 'looking';
   const said =
     deletion?.step === 'refused' ? (sentenceOf(deletion.code) ?? t('result.notDeleted')) : deletion?.step === 'unknown' ? t('result.deletionUnknown', { branch }) : null;

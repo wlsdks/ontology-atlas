@@ -462,6 +462,12 @@ describe('WorkaroundsLens states', () => {
     expect(screen.queryByTestId('workarounds-loss')).toBeNull();
   });
 
+  it('says that a deletion is under way, and offers no second one', () => {
+    deleting({ step: 'deleting' });
+    shown('result.deleting');
+    expect(screen.queryByTestId('workarounds-discard')).toBeNull();
+  });
+
   it('says why a worktree was kept, and offers to look again', () => {
     deleting({ step: 'refused', code: 'fix-operation-open' });
     shown('fix-operation-open');
