@@ -224,7 +224,6 @@
     "contract-node:tests/contract/security/untrusted-text-notice.contract.test.ts": 1.265,
     "contract-node:tests/contract/security/updater-feed.contract.test.ts": 0.04,
     "contract-node:tests/contract/security/url-scheme-one-door.contract.test.ts": 0.092,
-    "contract-node:tests/contract/security/vault-freshness-workflow-security.contract.test.ts": 0.008,
     "contract-node:tests/contract/security/web-csp-parity.contract.test.ts": 0.013,
     "contract-node:tests/contract/security/wikilink-url-scheme.contract.test.ts": 0.134,
     "contract-node:tests/contract/security/workflow-security.contract.test.ts": 0.518,

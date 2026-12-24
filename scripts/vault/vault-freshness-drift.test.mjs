@@ -62,7 +62,6 @@ describe("vault-freshness-drift script arguments", () => {
       assert.equal(result.status, 0, result.stderr);
       const payload = JSON.parse(result.stdout);
       assert.equal(payload.hasDrift, false);
-      assert.equal(payload.commentMarkdown, null);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -137,8 +136,10 @@ describe("vault-freshness-drift end-to-end (real git repo + vault fixture)", () 
       assert.equal(driftedPayload.hasDrift, true);
       assert.equal(driftedPayload.staleNodes.length, 1);
       assert.equal(driftedPayload.staleNodes[0].slug, "capabilities/auth");
-      // The comment names the file to edit, as it stands in the repository.
-      assert.match(driftedPayload.commentMarkdown, /^- `docs\/ontology\/capabilities\/auth\.md`$/m);
+      // CI's run leaves one notice, which names the file to edit as it stands in the repository.
+      const onGitHub = run(["--base", base, "--head", headDriftOnly], { cwd: directory, env: { ...process.env, GITHUB_ACTIONS: "true" } });
+      assert.equal(onGitHub.status, 0, onGitHub.stderr);
+      assert.match(onGitHub.stdout, /^::notice title=1 vault node\(s\) may go stale::docs\/ontology\/capabilities\/auth\.md \(src\/features\/auth\/token\.ts\)$/m);
 
       writeFileSync(
         join(directory, "docs/ontology/capabilities/auth.md"),
@@ -152,7 +153,6 @@ describe("vault-freshness-drift end-to-end (real git repo + vault fixture)", () 
       assert.equal(fresh.status, 0, fresh.stderr);
       const freshPayload = JSON.parse(fresh.stdout);
       assert.equal(freshPayload.hasDrift, false);
-      assert.equal(freshPayload.commentMarkdown, null);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

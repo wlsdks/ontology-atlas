@@ -14,6 +14,7 @@ import { endsTheRun, runSlowStep, splitSlowSteps } from '../lib/ci/kept-passes/s
 import { describeSilence, newStepLog, SILENT_EXIT, silentLimitMs, watchedCommandLine } from '../lib/ci/watched-step.mjs';
 import { commandName, heavyCommandLine, leasePlan, shareOfMachine } from '../lib/heavy-slots.mjs';
 import { readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
+import { computeVaultFreshnessDrift, readVaultDocs, staleNodeLines } from '../lib/vault/vault-freshness-drift.mjs';
 import { formatWorktreeOverlaps, worktreeOverlaps } from '../lib/landing/worktree-overlap.mjs';
 import { SITE_DATA_BUILD_COMMAND, siteDataRefusal as readSiteDataRefusal } from '../packaging/build-site-data.mjs';
 import { contentTree, proofFile, proofToRecord, recordProof, treeOf } from '../lib/ci/focused-checks-proof.mjs';
@@ -32,6 +33,7 @@ const SHARED_AGENT_CONFIG_PATTERNS = [
   /^\.codex\/(?:config\.toml|hooks\.json)$/,
   /^\.codex\/hooks\/(?:block-npm-publish|inject-ontology-summary)\.sh$/,
 ];
+const VAULT = 'docs/ontology';
 const LOCAL_AGENT_STATE_PREFIXES = ['.agents/', '.codex/'];
 
 /**
@@ -767,6 +769,7 @@ export function runSuggestFocusedChecks({
     // can only fail.
     const listed = slice ? suggestions : { ...suggestions, commands: collapsePlaywrightCommands(suggestions.commands) };
     stdout.write(`${formatFocusedCheckSuggestions(listed)}\n`);
+    if (!explicit) stdout.write(staleVaultNodes(cwd, paths));
     if (!run) {
       // `--run` builds it itself, right before the first check that runs it.
       const runsSiteData = siteDataRunner(cwd, testReach);
@@ -785,6 +788,13 @@ export function runSuggestFocusedChecks({
     stderr.write(`[focused-checks] ${message}\n`);
     return 2;
   }
+}
+
+/** The nodes of this repository's vault whose source the change edits and whose note it leaves alone; CI's run names the same ones. */
+function staleVaultNodes(cwd, changedFiles) {
+  const { staleNodes } = computeVaultFreshnessDrift({ docs: readVaultDocs(resolve(cwd, VAULT), cwd), changedFiles, vaultDir: VAULT });
+  if (staleNodes.length === 0) return '';
+  return `[focused-checks] ${staleNodes.length} vault note(s) describe code this change edits; update one whose text is no longer true:\n${staleNodeLines(staleNodes).map((line) => `  ${line}\n`).join('')}`;
 }
 
 export function stripLeadingSeparator(argv = []) {
