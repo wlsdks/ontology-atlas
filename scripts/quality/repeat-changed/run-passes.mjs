@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { constants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,7 +31,11 @@ function readRows(file, root) {
   });
 }
 
-function onePass({ runner, files, seed, index, workers, root, env, deadline, directory }) {
+function endGroup(child) {
+  try { process.kill(-child.pid, 'SIGKILL'); } catch { /* It just ended. */ }
+}
+
+function onePass({ runner, files, seed, index, workers, root, env, deadline, directory, running }) {
   const results = path.join(directory, `${index}.ndjson`);
   writeFileSync(results, '');
   return new Promise((resolve) => {
@@ -39,6 +43,7 @@ function onePass({ runner, files, seed, index, workers, root, env, deadline, dir
     const child = spawn(process.execPath, passCommand({ runner, files, seed, workers, results }), {
       cwd: root, env: { ...env, FAIL_FIRST_RESULTS: results }, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
     });
+    running.add(child);
     let output = '';
     let timedOut = false;
     const keep = (chunk) => { output = `${output}${chunk}`.slice(-20_000); };
@@ -46,10 +51,11 @@ function onePass({ runner, files, seed, index, workers, root, env, deadline, dir
     child.stderr.on('data', keep);
     const timer = setTimeout(() => {
       timedOut = true;
-      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* It just ended. */ }
+      endGroup(child);
     }, Math.max(0, deadline - Date.now()));
     const done = (status) => {
       clearTimeout(timer);
+      running.delete(child);
       resolve({ runner, seed, status, timedOut, output, rows: readRows(results, root) });
     };
     child.on('error', (error) => { keep(error.message); done(1); });
@@ -65,11 +71,21 @@ function onePass({ runner, files, seed, index, workers, root, env, deadline, dir
  */
 export async function runPasses({ runner, files, seeds, workers = null, root, env = process.env, deadline = Infinity }) {
   const directory = mkdtempSync(path.join(tmpdir(), 'atlas-repeat-'));
+  const running = new Set();
+  // A pass is outside this process's group, so Ctrl+C or a stopped session would leave it running.
+  const stop = (signal) => {
+    for (const child of running) endGroup(child);
+    rmSync(directory, { recursive: true, force: true });
+    process.exit(128 + constants.signals[signal]);
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const signal of signals) process.on(signal, stop);
   try {
     const clean = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(?:VITEST|NODE_TEST_|NODE_V8_COVERAGE)/.test(key)));
     const limit = Number.isFinite(deadline) ? deadline : Date.now() + 2 ** 31 - 1;
-    return await Promise.all(seeds.map((seed, index) => onePass({ runner, files, seed, index, workers, root, env: clean, deadline: limit, directory })));
+    return await Promise.all(seeds.map((seed, index) => onePass({ runner, files, seed, index, workers, root, env: clean, deadline: limit, directory, running })));
   } finally {
+    for (const signal of signals) process.off(signal, stop);
     rmSync(directory, { recursive: true, force: true });
   }
 }

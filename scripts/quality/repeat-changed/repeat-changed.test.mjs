@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { giveOwnGitHome } from '../../lib/test-git/own-git-config.mjs';
@@ -124,6 +126,24 @@ test('says when time was up instead of calling a cut pass green or red, and refu
   assert.equal(cut.code, 0);
   assert.match(cut.text, /not repeated: scripts\/slow\.test\.mjs \(the 1 s were up; 0 of 3 passes finished\)/);
   assert.equal((await change(slow, { files: ['scripts/slow.test.mjs'] }, { limitSeconds: 1 })).code, 1);
+});
+
+test('ends its passes when it is stopped, so none runs on without it', async () => {
+  const pids = join(root, '.git', 'pids');
+  write({ 'scripts/endless.test.mjs': `import { appendFileSync } from 'node:fs';\n${nodeTest(`test('waits', () => { appendFileSync(${JSON.stringify(pids)}, process.pid + '\\n'); return new Promise((done) => setTimeout(done, 60_000)); });`)}` });
+  const started = () => (existsSync(pids) ? readFileSync(pids, 'utf8').split('\n').filter(Boolean).map(Number) : []);
+  const alive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
+  const run = spawn(process.execPath, ['--input-type=module', '-e', `
+    import { runPasses } from ${JSON.stringify(new URL('./run-passes.mjs', import.meta.url).href)};
+    await runPasses({ runner: 'node', files: ['scripts/endless.test.mjs'], seeds: [null, null], root: ${JSON.stringify(root)} });`]);
+  while (started().length < 2) await setTimeout(20);
+  run.kill('SIGTERM');
+  const [code] = await once(run, 'exit');
+  const left = async () => { for (let look = 0; look < 100 && started().some(alive); look += 1) await setTimeout(20); return started().filter(alive); };
+  const survivors = await left();
+  for (const pid of survivors) process.kill(pid, 'SIGKILL');
+  rmSync(join(root, 'scripts/endless.test.mjs'));
+  assert.deepEqual([code, survivors], [143, []]);
 });
 
 test('fails a changed file in which nothing ran', async () => {
