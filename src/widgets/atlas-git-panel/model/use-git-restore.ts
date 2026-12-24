@@ -25,8 +25,8 @@ export function useGitRestore({
 }) {
   /**
    * Put one document back: `HEAD` discards its uncommitted changes, a hash restores that
-   * commit's version as an uncommitted change. Only from a confirm button; Rust touches only
-   * the named path and refuses what the vault's identity rules would not survive.
+   * commit's version, uncommitted unless it is the last committed text. Only from a confirm
+   * button; Rust touches only the named path and refuses what the vault's identity rules would not survive.
    */
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
