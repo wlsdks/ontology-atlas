@@ -12,14 +12,25 @@ const reviewRows: ReviewQueueRow[] = [
   { slug: "capabilities/account-closure", title: "Account closure", reason: "raised" },
 ];
 
+const NONE = new Map<string, never>();
+
 describe("what is to review", () => {
   it("counts distinct concepts: one both raised and stale counts once in the total", () => {
-    const stale = new Map([["capability:closure", {}], ["capability:checkout", {}]]);
-    expect(toReviewCounts(nodes, reviewRows, stale)).toEqual({
+    const stalePaths = new Map([["capability:closure", {}], ["capability:checkout", {}]]);
+    expect(toReviewCounts(nodes, reviewRows, { stalePaths, untold: NONE })).toEqual({
+      kind: "due",
       total: 3,
       changed: 1,
       raised: 1,
       due: new Set(["capability:closure", "capability:checkout", "capability:refund"]),
+      untold: 0,
     });
+  });
+
+  it("claims that nothing is due only where every concept could be told", () => {
+    const untold = new Map([["capability:checkout", {}], ["capability:refund", {}]]);
+    expect(toReviewCounts(nodes, [], { stalePaths: NONE, untold: NONE })).toEqual({ kind: "none" });
+    expect(toReviewCounts(nodes, [], { stalePaths: NONE, untold })).toEqual({ kind: "untold", untold: 2 });
+    expect(toReviewCounts(nodes, reviewRows, { stalePaths: NONE, untold })).toMatchObject({ kind: "due", total: 2, untold: 2 });
   });
 });

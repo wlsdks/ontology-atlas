@@ -119,7 +119,6 @@ fn source(root: &Path, connected: bool, reached: bool) -> CodeSource {
         connected,
         reached,
         cited: false,
-        undated: 0,
     }
 }
 

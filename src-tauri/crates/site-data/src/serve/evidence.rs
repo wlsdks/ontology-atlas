@@ -101,7 +101,6 @@ impl GitNow {
                     connected: false,
                     reached: true,
                     cited: false,
-                    undated: 0,
                 },
                 cited: cited
                     .into_iter()

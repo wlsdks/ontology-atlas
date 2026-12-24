@@ -117,6 +117,7 @@ const hoistedMocks = vi.hoisted(() => ({
     states: new Map<string, "current" | "stale" | "unknown">(),
     movedPaths: new Map<string, string>(),
     stalePaths: new Map<string, { path: string; gone: boolean; changedAt: string | null; documentChangedAt: string | null }>(),
+    untold: new Map<string, unknown>(),
   },
   recent: { reading: false, windowDays: 7, rows: [] as { id: string; agoDays: number }[], recentNodeIds: new Set<string>() },
   docDates: { reading: false, index: new Map<string, string>() },
@@ -148,9 +149,11 @@ const hoistedMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/vault-ontology", async () => {
+  const { useUntoldPhrase } = await import("@/features/vault-ontology/model/use-untold-phrase");
   const { projectHoldings } = await import("@/views/project-detail/model/domain-composition");
   const { projectFactsDouble } = await import("@/tests/helpers/project-facts-double");
   return {
+  useUntoldPhrase,
   // The page waits for Rust's answer; here it is in hand at once, or never while pending.
   useFolderAnswer: (input: string | null) => {
     const { insightPending, insightNodes, insightEdges } = hoistedMocks;
@@ -270,7 +273,7 @@ export function resetProjectDetailMocks() {
   nav.search = "";
   hoistedMocks.evidenceReads = 0;
   hoistedMocks.insightPending = false;
-  hoistedMocks.evidence = { availability: "app-only", states: new Map(), movedPaths: new Map(), stalePaths: new Map() };
+  hoistedMocks.evidence = { availability: "app-only", states: new Map(), movedPaths: new Map(), stalePaths: new Map(), untold: new Map() };
   hoistedMocks.recent = { reading: false, windowDays: 7, rows: [], recentNodeIds: new Set() };
   hoistedMocks.conceptGaps = { documents: new Set(), definition: new Set(), domain: new Set() };
   hoistedMocks.docDates = { reading: false, index: new Map() };

@@ -7,7 +7,8 @@ export interface HexBoardLabels {
   widened: string;
   tooltip: (facts: { name: string; stale: boolean; needs: number; users: number; elements: number; dependents: number | null }) => string;
   domainMeta: (facts: { capabilities: number; elements: number }) => string;
-  domainStale: (count: number | null) => string | null;
+  /** A domain's capabilities to review, or with none how many were not compared; null while no code is. */
+  domainStale: (counts: { stale: number; unchecked: number } | null) => string | null;
   /** What a project holds, beside its name; null while it is not counted. */
   projectMeta: (projectId: string) => string | null;
   relief: string;

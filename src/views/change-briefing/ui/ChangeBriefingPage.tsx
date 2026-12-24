@@ -5,7 +5,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
-import { useReviewMark } from '@/features/vault-ontology';
+import { cutHistories, useReviewMark } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
@@ -189,7 +189,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const hasTabs = vault.handle !== null || vault.example;
   const lastWork = useLastWork();
   const opening = useOpeningTab(identity, hasTabs ? {
-    asksSomething: recheck.recheck.total > 0 || board.settled > 0 || recheck.cutShort.length > 0,
+    asksSomething: recheck.recheck.total > 0 || board.settled > 0 || cutHistories(recheck.untold).length > 0,
     isListRead: listRead,
   } : null);
   const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');

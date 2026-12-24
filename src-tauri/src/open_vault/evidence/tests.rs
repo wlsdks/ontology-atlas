@@ -231,6 +231,7 @@ fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
             current,
             changed,
             sources,
+            ..
         } = evidence(&kept, &read, &GitEvidence::States)
         else {
             panic!("a measured answer");
@@ -301,12 +302,15 @@ fn a_connected_folder_out_of_reach_leaves_its_concepts_unknown() {
         let EvidenceReply::Measured {
             current,
             changed,
+            untold,
             sources,
         } = answer
         else {
             panic!("a measured answer");
         };
         assert!(current.is_empty() && changed.is_empty());
+        let named = untold.iter().map(|untold| &sources[untold.source as usize]);
+        assert!(named.eq(sources.iter().filter(|source| source.cited)));
         let cited = sources.into_iter().filter(|source| source.cited);
         cited
             .map(|source| (source.root, source.reached))

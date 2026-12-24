@@ -35,7 +35,7 @@ import { mapLabelText, useBodyLabelFont } from "../../model/map-canvas/use-body-
 import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
 import { readHexRelief } from "@/shared/lib/preferences/map-view-preferences";
 import { readHexPlacement } from "../../model/map-canvas/hex-board-placement-store";
-import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
+import { dueOf, useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useMapLayoutMorph } from "../../model/map-canvas/use-map-layout-morph";
 import { TopologyNeuralLegend, useNeuralLabels } from "../map-readouts/TopologyNeuralLegend";
 import { useSelectionImpact } from "../../model/map-canvas/use-selection-impact";
@@ -176,7 +176,7 @@ export function TopologyMapRenderer({
   const { expandedParentSet, handleToggleCluster, handleEnterRealm } = topologyRouteControls;
   const { nodePanelMounted } = topologyInspectorState;
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: !hexBoard });
-  const toReview = useToReviewCounts(ontologyInsight?.nodes, mapEvidence)?.due;
+  const toReview = dueOf(useToReviewCounts(ontologyInsight?.nodes, mapEvidence));
   const markedStates = useMemo(() => markedEvidence(mapEvidence, toReview, ontologyMapGraph.nodes.map((node) => node.id)), [mapEvidence, toReview, ontologyMapGraph.nodes]);
   const dialEvidence = mapEvidence.availability === "reading" ? null : markedStates;
   const evidenceStates = mapEvidence.availability === "measured" || markedStates !== mapEvidence.states ? dialEvidence : null;

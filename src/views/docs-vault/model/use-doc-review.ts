@@ -17,7 +17,7 @@ export function useDocReview({
   const locale = useLocale();
   const reviewQueue = useReviewQueue(scopedDocs);
   const nodes = useOntologyInsight().insight?.nodes;
-  const reviewCount = useToReviewCounts(nodes, useMapEvidenceStates({ nodes, enabled: true }))?.total ?? 0;
+  const toReview = useToReviewCounts(nodes, useMapEvidenceStates({ nodes, enabled: true }));
   const selectedReviewRow = useMemo(
     () => reviewQueue.find((row) => row.slug === selectedSlug),
     [reviewQueue, selectedSlug],
@@ -33,5 +33,5 @@ export function useDocReview({
     },
     [confirm, locale, release, selectedDoc, waited],
   );
-  return { reviewCount, selectedReviewRow, reviewBusy, handleReviewWrite };
+  return { toReview, selectedReviewRow, reviewBusy, handleReviewWrite };
 }

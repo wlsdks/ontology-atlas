@@ -12,9 +12,9 @@ vi.mock('@/entities/vault-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/vault-session')>()),
   useLocalVaultState: () => ({ handle: null }),
 }));
-const evidence = vi.hoisted(() => ({ availability: 'no-paths', states: new Map<string, string>(), stalePaths: new Map(), cutShort: [] as unknown[] }));
+const evidence = vi.hoisted(() => ({ availability: 'no-paths', states: new Map<string, string>(), stalePaths: new Map(), untold: new Map<string, unknown>() }));
 vi.mock('@/features/vault-ontology', async (importOriginal) => ({
-  HistoryCutNote: (await importOriginal<typeof import('@/features/vault-ontology')>()).HistoryCutNote,
+  ...(await importOriginal<typeof import('@/features/vault-ontology')>()),
   useOntologyInsight: () => ({ insight: { nodes: [{}] } }),
   useMapEvidenceStates: () => evidence,
 }));
@@ -24,13 +24,13 @@ const row = (outcome: object) =>
   ({ schedule: {}, now: 'scheduled', startedAt: null, last: { runId: 'r', endedAt: '2026-12-22T00:00:00.000Z', outcome }, unrecordedFiles: [] }) as unknown as MapCheckRow;
 const show = (outcome: object) => render(<IntlProvider locale="en" messages={en}><MapCheckStatus row={row(outcome)} /></IntlProvider>);
 const draw = (kind: 'nothingCompared' | 'noGit') => show({ kind });
-const CUT = { root: '/work/shop', connected: false, reached: true, cited: true, undated: 65 };
+const CUT = new Map(Array.from({ length: 65 }, (_, at) => [`capability:${at}`, { root: '/work/shop', connected: false, reached: true, cited: true }]));
 
 describe('a map check that compared nothing', () => {
   beforeEach(() => {
     sessionStorage.clear();
     evidence.states = new Map();
-    evidence.cutShort = [];
+    evidence.untold = new Map();
   });
 
   it('leads to linking a code file, with the request waiting as a draft on the map', () => {
@@ -51,7 +51,7 @@ describe('a map check that compared nothing', () => {
 
   it('names the missing history of a shallow clone, and never asks for a commit then', () => {
     evidence.availability = 'measured';
-    evidence.cutShort = [CUT];
+    evidence.untold = CUT;
     draw('nothingCompared');
     expect(screen.getByTestId('history-cut')).toHaveTextContent('This computer holds only part of the Git history of shop. For 65 concepts');
     expect(screen.getByTestId('history-cut')).toHaveTextContent('git fetch --unshallow');
@@ -67,7 +67,7 @@ describe('a map check that compared nothing', () => {
 
   it('says beside a check that left concepts out that their history is missing', () => {
     evidence.availability = 'measured';
-    evidence.cutShort = [CUT];
+    evidence.untold = CUT;
     const notes = { notDated: 65, partlyListed: false, noCode: false, tooMany: false, otherBranch: null };
     const found = { kind: 'nothingFound', compared: 20, totalFindings: 0, newConcepts: 0, foundConcepts: 0, newKnown: true, notInReviewCount: 0, notes };
     const { unmount } = show(found);

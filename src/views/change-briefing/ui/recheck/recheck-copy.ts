@@ -35,7 +35,7 @@ export function checkedDay(locale: string, day: string): string {
 }
 
 /** The tab's name with how many rows it lists, or the name alone until they are known, and where concepts were left unjudged: never a 0 nobody counted. */
-export function useRecheckTabLabel(reading: Pick<RecheckReading, 'unread' | 'availability' | 'unreached' | 'cutShort'>, total: number): string {
+export function useRecheckTabLabel(reading: Pick<RecheckReading, 'unread' | 'availability' | 'untold'>, total: number): string {
   const t = useTranslations('changeBriefing.tabs');
   return reading.unread || (total === 0 && !isWholeReading(reading)) ? t('recheckUncounted') : t('recheck', { count: total });
 }

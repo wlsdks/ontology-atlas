@@ -248,6 +248,7 @@
   "calmBody": "When an agent leaves something for you to decide, it appears here.",
   "toReview": {
     "title": "{count, plural, one {# thing is} other {# things are}} waiting in Review",
+    "untold": "{count, plural, one {# concept} other {# concepts}} could not be compared with the code",
     "body": "No agent's question waits here. Review lists the concepts whose description may no longer fit the code.",
     "open": "Open Review"
   },
