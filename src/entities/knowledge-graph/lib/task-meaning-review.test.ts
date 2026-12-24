@@ -61,6 +61,7 @@ describe('task meaning review model', () => {
       [null, expectedBefore, 'missing-before'],
       [snapshot({ trust: 'model_claim' }), expectedBefore, 'unknown'],
       [snapshot({ vaultId: 'vault:b' }), expectedBefore, 'unknown'],
+      [snapshot({ target: 'capabilities/other' }), expectedBefore, 'unknown'],
       [snapshot(), { ...expectedBefore, mtime: 99 }, 'stale-before'],
     ] as const;
     for (const [before, basis, availability] of cases) {
@@ -73,15 +74,15 @@ describe('task meaning review model', () => {
 
   it('requires a known complete content-bound before basis without confusing expected source change', () => {
     const claims: MeaningClaimInput[] = [{ claimId: 'condition', facet: 'condition', field: 'condition', after: { present: true, value: 'Refund after capture.' } }];
-    const unknown = buildMeaningDiff({
-      identity,
-      target: 'capabilities/refund',
-      expectedBefore: { ...expectedBefore, contentDigest: '', sourceRevision: '', meaningRevision: '' },
-      snapshot: snapshot({ contentDigest: '', sourceRevision: null, meaningRevision: null }),
-      claims,
-    });
-    expect(unknown.availability).toBe('unknown');
-    expect(unknown.coverage.complete).toBe(false);
+    const compare = (basis: Partial<typeof expectedBefore>, read: Partial<TrustedBeforeSnapshot>) => buildMeaningDiff({
+      identity, target: 'capabilities/refund', expectedBefore: { ...expectedBefore, ...basis }, snapshot: snapshot(read), claims,
+    }).availability;
+    // One blank at a time on one side: a side that is only different answers `stale-before`.
+    for (const blank of [{ mtime: Number.NaN }, { contentDigest: '' }, { sourceRevision: ' ' }, { meaningRevision: ' ' }]) {
+      expect(compare(blank, {}), `expected ${Object.keys(blank)}`).toBe('unknown');
+      expect(compare({}, blank), `read ${Object.keys(blank)}`).toBe('unknown');
+      expect(compare(blank, blank), `both ${Object.keys(blank)}`).toBe('unknown');
+    }
 
     const partial = buildMeaningDiff({ identity, target: 'capabilities/refund', expectedBefore, snapshot: snapshot({ completeRead: false }), claims });
     expect(partial.availability).toBe('unknown');

@@ -70,15 +70,15 @@ describe("deriveCodeLocations", () => {
     expect(deriveCodeLocations("capability:mcp-server", nodes, [])).toEqual([]);
   });
 
-  it("dedupes when the same path is reachable via more than one contains edge", () => {
+  it("lists a path once when two of its concepts carry it", () => {
     const nodes = [
       node({ id: "capability:a", title: "Cap A" }),
-      node({ id: "capability:b", title: "Cap B" }),
-      node({ id: "element:shared", title: "src/shared/lib/foo.ts", kind: "element" }),
+      node({ id: "element:one", title: "src/shared/lib/foo.ts", kind: "element" }),
+      node({ id: "element:two", title: "src/shared/lib/foo.ts", kind: "element" }),
     ];
     const edges = [
-      edge({ from: "capability:a", to: "element:shared", type: "contains" }),
-      edge({ from: "capability:b", to: "element:shared", type: "contains" }),
+      edge({ from: "capability:a", to: "element:one", type: "contains" }),
+      edge({ from: "capability:a", to: "element:two", type: "contains" }),
     ];
     expect(deriveCodeLocations("capability:a", nodes, edges)).toEqual(["src/shared/lib/foo.ts"]);
   });
