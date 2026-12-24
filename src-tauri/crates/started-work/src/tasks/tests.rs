@@ -1377,6 +1377,63 @@ fn a_conversation_out_of_reach_gets_a_spare_beside_it_and_is_found_again() {
     assert_eq!(desk.row(task.id).unsent, None);
 }
 
+/// `SECONDS` is the shell's own count, so 20 of them pass at once.
+#[test]
+fn a_person_who_takes_their_time_over_a_broken_settings_file_gets_the_old_conversation_back() {
+    let desk = Desk::new();
+    let slow = "PATH=$HOME/bin:/usr/bin:/bin\nclaude() { command claude \"$@\"; local left=$?; SECONDS=$((SECONDS + 20)); return $left; }\n";
+    fs::write(desk.at("home/.zshrc"), slow).unwrap();
+    let task = desk.started("the message");
+    desk.wait_for_begin(task.id);
+    let broken = desk.at(&format!("home/said/refused-{}", task.session));
+    fs::write(&broken, "").unwrap();
+    desk.work.end(task.id).unwrap();
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    until(
+        || desk.row(task.id).session != task.session,
+        || "the spare opens".into(),
+    );
+    desk.wait_for_begin(task.id);
+    desk.work.end(task.id).unwrap();
+
+    fs::remove_file(&broken).unwrap();
+    fs::remove_file(desk.at("home/said/calls")).unwrap();
+    desk.work.continue_task(task.id, SIZE).unwrap();
+    until(|| !desk.calls().is_empty(), || "it goes on".into());
+    let row = desk.row(task.id);
+    assert_eq!(row.session, task.session);
+    assert!(!row.conversation_not_found);
+    assert_eq!(
+        desk.said("calls").unwrap(),
+        format!("resume {}\n", task.session)
+    );
+}
+
+#[test]
+fn a_no_at_every_trust_question_changes_neither_the_first_id_nor_the_offered_words() {
+    let desk = Desk::new();
+    fs::write(desk.at("home/said/refuse"), "").unwrap();
+    let task = desk.started("the message");
+    desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+    let mut spares = BTreeSet::new();
+    for round in 0..4 {
+        fs::remove_file(desk.at("home/said/calls")).unwrap();
+        desk.work.continue_task(task.id, SIZE).unwrap();
+        desk.wait_for_agent(task.id, Agent::Ended { status: 1 });
+        let calls = desk.said("calls").unwrap();
+        let first = calls.lines().next().unwrap();
+        assert_eq!(first, format!("resume {}", task.session), "{round}");
+        let row = desk.row(task.id);
+        assert_eq!(row.unsent.as_deref(), Some("the message"), "{round}");
+        assert!(row.can_continue && !row.holds_message, "{round}");
+        spares.insert(row.session);
+    }
+    spares.remove(&task.session);
+    assert_eq!(spares.len(), 1, "one spare is kept");
+}
+
 #[test]
 fn a_conversation_known_to_have_begun_gets_no_spare() {
     let mut desk = Desk::new();
