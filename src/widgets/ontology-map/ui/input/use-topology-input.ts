@@ -49,7 +49,6 @@ import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { type TopologyWorld } from "../world/topology-world";
 
 interface Dependencies {
-  wheelIntent: "page-scroll" | "zoom";
   navigationSpeed: MapNavigationSpeed;
   worldRef: RefObject<TopologyWorld | null>;
   cameraRef: RefObject<CameraAxes>;
@@ -123,7 +122,6 @@ interface Dependencies {
 
 /** Bind pointer, wheel, keyboard walk, and realm-entry input; clean up native listeners. */
 export function useTopologyInput({
-  wheelIntent,
   navigationSpeed,
   worldRef,
   cameraRef,
@@ -201,7 +199,6 @@ export function useTopologyInput({
   const pinchWheelRef = useRef(createPinchWheelStream());
 
   const handlers = createTopologyPointerHandlers({
-    wheelIntent,
     navigationSpeedRef,
     pinchWheelRef,
     worldRef,

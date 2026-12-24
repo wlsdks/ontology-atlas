@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { isAbsolute, join, relative } from "node:path";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   DEFAULT_DIR,
   ENVIRONMENT_SECRETS,
@@ -56,21 +60,51 @@ test("setup commands keep API credentials in release-signing and retained identi
   }
 });
 
-test("helper does not mutate GitHub while generating setup instructions", () => {
-  const source = readFileSync("scripts/desktop-release/apple-signing-setup.mjs", "utf8");
-  assert.doesNotMatch(source, /spawnSync\(\s*["']gh["'][\s\S]*?secret["']\s*,\s*["']set/);
-  assert.doesNotMatch(source, /execFileSync\(\s*["']gh["'][\s\S]*?secret["']\s*,\s*["']set/);
-  for (const localOnly of LOCAL_ONLY_VALUES) {
-    assert.ok(!REQUIRED_SECRETS.includes(localOnly), `${localOnly} must remain local`);
+test("every command prints the GitHub setup without changing anything there", () => {
+  const root = mkdtempSync(join(tmpdir(), "apple-signing-setup-"));
+  const log = join(root, "gh-calls.jsonl");
+  const fake = (name, body) => writeFileSync(join(root, name), `#!${process.execPath}
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+${body}
+`, { mode: 0o755 });
+  fake("gh", `fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");`);
+  // openssl asks a person for a passphrase; here it only leaves the files it was asked for.
+  fake("openssl", `for (const flag of ["-out", "-keyout"]) if (args.includes(flag)) fs.writeFileSync(args[args.indexOf(flag) + 1], "made");`);
+  writeFileSync(join(root, "developer-id.cer"), "certificate");
+  const helper = fileURLToPath(new URL("./apple-signing-setup.mjs", import.meta.url));
+  // The helper starts on macOS only, and CI runs this on Linux.
+  const onMac = "data:text/javascript,Object.defineProperty(process,'platform',{value:'darwin'})";
+  const run = (...args) => spawnSync(process.execPath, ["--import", onMac, helper, ...args, `--dir=${join(root, "keys")}`, "--repo=me/fork"], {
+    encoding: "utf8",
+    env: { ...process.env, PATH: root },
+  });
+  try {
+    const csr = run("csr", "--name=Hong Gildong", "--email=me@example.com");
+    assert.equal(csr.status, 0, csr.stderr);
+    const bundle = run("bundle", `--cer=${join(root, "developer-id.cer")}`);
+    assert.equal(bundle.status, 0, bundle.stderr);
+    const verify = run("verify");
+    assert.equal(verify.status, 1, "a repository with no secret is not ready");
+    for (const name of REQUIRED_SECRETS) {
+      assert.match(bundle.stdout, new RegExp(`gh secret set ${name} `));
+      assert.match(verify.stderr, new RegExp(`gh secret set ${name} `));
+    }
+    const calls = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse);
+    assert.deepEqual(calls.map((args) => args.slice(0, 2)), [["secret", "list"], ["secret", "list"]]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("private key default location is outside the working tree", () => {
-  // A private key inside the working tree can be committed. It has no reason to
-  // leave the home directory, and far less reason to enter the repository.
-  assert.ok(DEFAULT_DIR.startsWith("/"), "must be absolute");
-  assert.ok(!DEFAULT_DIR.includes("oh-my-ontology"), "must not sit in the repo");
-  assert.match(DEFAULT_DIR, /\.ontology-atlas-signing$/);
+test("private key default location is in the home directory and outside this checkout", () => {
+  // A private key inside a working tree can be committed.
+  const inside = (parent) => {
+    const path = relative(parent, DEFAULT_DIR);
+    return !isAbsolute(path) && !path.startsWith("..");
+  };
+  assert.ok(inside(homedir()), DEFAULT_DIR);
+  assert.ok(!inside(fileURLToPath(new URL("../..", import.meta.url))), DEFAULT_DIR);
 });
 
 test("args parse command, paths, and repo override", () => {

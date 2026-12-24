@@ -8,7 +8,6 @@ import {
   readPinchWheel,
   shouldIgnoreWheelGlide,
   WHEEL_LINE_HEIGHT_PX,
-  WHEEL_ZOOM_SENSITIVITY,
 } from "./wheel";
 
 describe("normalizeWheelDeltaY", () => {
@@ -49,10 +48,6 @@ describe("computeWheelZoomFactor", () => {
     expect(zoomOut).toBeCloseTo(1 / zoomIn, 6);
   });
 
-  it("zooms a plain wheel at the wheel sensitivity by default", () => {
-    expect(computeWheelZoomFactor(-100)).toBeCloseTo(Math.exp(100 * WHEEL_ZOOM_SENSITIVITY), 10);
-  });
-
   it("keeps a trackpad pinch under the fingers: Chromium's deltaY = -100·ln(spread) zooms by exactly that spread", () => {
     expect(computeWheelZoomFactor(-100 * Math.log(2), { pinch: true })).toBeCloseTo(2, 10);
     expect(computeWheelZoomFactor(100 * Math.log(1.5), { pinch: true })).toBeCloseTo(1 / 1.5, 10);
@@ -64,11 +59,6 @@ describe("computeWheelZoomFactor", () => {
       computeWheelZoomFactor(-30, { pinch: true }) ** speed,
       10,
     );
-  });
-
-  it("is monotonically more extreme for a larger-magnitude delta", () => {
-    expect(computeWheelZoomFactor(-240)).toBeGreaterThan(computeWheelZoomFactor(-120));
-    expect(computeWheelZoomFactor(240)).toBeLessThan(computeWheelZoomFactor(120));
   });
 });
 

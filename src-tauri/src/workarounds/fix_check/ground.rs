@@ -79,14 +79,17 @@ fn not_committed(why: &str, path: &str) -> String {
 /// uncommitted. Atlas stages each changed path itself (`staging::read_entry`), never `git add`
 /// over a tree a job of the agent may still change: an ordinary file's bytes from the descriptor
 /// its type and size came from, a link as its target's name. Anything else, a file over
-/// `LARGEST_FILE`, a change over `LARGEST_CHANGE` or a file Git would pass through a filter refuses
-/// the commit, and nothing is staged.
+/// `LARGEST_FILE`, a change over `LARGEST_CHANGE`, a file Git would pass through a filter or no name
+/// and email to commit under refuses the commit, and nothing is staged.
 /// A change to an agent's or a tool's settings (`staging::is_settings_path`) stays out and is
 /// answered beside the commit. The app's hardened Git runs no hook or monitor the worktree could
 /// name.
 pub(super) fn commit(fix: &FixGround) -> Result<(String, Vec<String>), String> {
     let pinned = Pinned::at(&fix.repo_root, &fix.worktree)?;
     let (paths, left_out) = staging::changed_paths(&pinned.git(LocalRun::Read, &STATUS)?);
+    if !paths.is_empty() && !pinned.has_identity()? {
+        return Err(not_committed("no-identity", ""));
+    }
     // Atlas stores the bytes as they are, so a file that has a filter, the person's own too, would
     // be stored in the form the filter exists to keep out of Git.
     if let Some(path) = pinned.filtered(&paths)?.first() {
@@ -192,6 +195,10 @@ impl<'a> Pinned<'a> {
         let output =
             crate::git::run_local_with_input(self.repo_root, LocalRun::Write, &args, input);
         printed(output.map_err(|reason| failed(&reason))?)
+    }
+
+    fn has_identity(&self) -> Result<bool, String> {
+        crate::git::has_identity(self.repo_root, &self.options).map_err(|reason| failed(&reason))
     }
 
     /// Which of `paths` Git would store through a program.

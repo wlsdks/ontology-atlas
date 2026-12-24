@@ -8,26 +8,29 @@ area: harness
 # Motion verification from a recording
 
 Screenshots prove only that an animation reaches sampled states. Jank and frozen
-frames hide between them. Record the real macOS display, extract uniform frames,
-inspect a phase strip, then measure adjacent-frame change.
+frames hide between them. Record the page in a headless browser, inspect a phase
+strip, then measure adjacent-frame change.
+
+**Never capture or record the person's screen or display.** It shows whatever they
+have open. Record only a headless browser started for this. A native window is
+captured only when you started it, by its window id, as a still
+(`captureWindow` in `scripts/lib/verify-macos/visual-evidence.mjs`). If the window
+is not found, stop and say so; nothing wider takes its place.
 
 Run for every timing, easing, animation, or camera-travel change (`/ui-proof`). This is the completion
 proof for temporal output, not an optional craft review.
 
 ## Preconditions
 
-- The surface is visible on a real monitor. Headless sequential screenshots may
-  diagnose a defect but cannot approve motion; if recording is unavailable,
-  report the proof as deferred.
-- Resolve available `ffmpeg` and `ffprobe` executables; the Homebrew path is
-  an example, not a requirement. Report missing instrumentation before recording.
-- Inspect native motion at **60 fps minimum**. Verify the source recording's
-  frame rate and timestamps before extraction. A 30 fps recording resampled to
-  60 fps duplicates frames and cannot establish 60 fps smoothness; re-record it.
-  A 120 fps source may also be inspected at its native rate for a 120 Hz claim.
+- Screenshots taken one after another may diagnose a defect but cannot approve
+  motion; if recording is unavailable, report the proof as deferred.
+- Inspect motion at **60 fps minimum**, from the browser's own frames and their
+  timestamps. A constant-rate video, such as Playwright's `recordVideo`, repeats
+  the last frame over a stall and hides it.
+- The recording proves the page, not the installed app's WebView and not a 120 Hz
+  display. The macOS tool offers no video of one window, so report motion that
+  only the installed app has as deferred.
 - Put recordings and frames in an external session scratch directory.
-- Capture the same app/window/state through the computer-use capability so the accessibility
-  owner and screenshot bind the recording to the reviewed surface.
 
 ## Frame-interval bar
 
@@ -46,27 +49,48 @@ Add `?guides=off`. A first-run overlay contaminates the opening frames; closing 
 by hand adds its own animation and focus change. Use `?guides=reset` only when the
 guide itself is under test.
 
-## 2. Record and extract
+## 2. Record
+
+Run from the repository root, with the page's address and the scratch directory:
 
 ```bash
-cd <scratch-directory>
-screencapture -v -V 4 motion.mov
-mkdir -p vidframes
-ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,avg_frame_rate,nb_frames,duration -of json motion.mov
-ffprobe -v error -select_streams v:0 -show_entries frame=best_effort_timestamp_time -of csv=p=0 motion.mov > frame-times.csv
-ffmpeg -y -loglevel error -i motion.mov -vf fps=60 vidframes/f%04d.png
+node --input-type=module - <url> <scratch-directory> <<'EOF'
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+
+const [url, out] = process.argv.slice(2);
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+await page.goto(url);
+// Bring the page to the state under test here.
+const cdp = await page.context().newCDPSession(page);
+const frames = [];
+cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+  frames.push({ data, at: metadata.timestamp });
+  void cdp.send('Page.screencastFrameAck', { sessionId });
+});
+await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, everyNthFrame: 1 });
+// Give the input that starts the motion here.
+await page.waitForTimeout(4000);
+await cdp.send('Page.stopScreencast');
+await browser.close();
+
+mkdirSync(`${out}/vidframes`, { recursive: true });
+frames.forEach(({ data }, i) => writeFileSync(`${out}/vidframes/f${String(i + 1).padStart(4, '0')}.jpg`, Buffer.from(data, 'base64')));
+writeFileSync(`${out}/frame-times.csv`, frames.map(({ at }) => at).join('\n'));
+const gaps = frames.slice(1).map(({ at }, i) => Math.round((at - frames[i].at) * 1000));
+console.log(`${frames.length} frames; gaps over 25 ms, as frame:ms:`, gaps.flatMap((ms, i) => (ms > 25 ? [`${i + 2}:${ms}`] : [])).join(' ') || 'none');
+EOF
 ```
 
-Keep the original timestamps alongside the extracted frames. Check source-frame
-gaps against the 16.67 ms cadence as well as pixel changes: constant-rate
-extraction can hide a delayed source frame by repeating it. Report duplicates,
-consecutive frozen-frame runs, and their duration in milliseconds within the
-active motion interval. Exclude only observed intentional holds or rest states.
+A page that paints nothing new sends no frame, so a stall is a gap in
+`frame-times.csv`, not a repeated picture. Check the gaps against the 16.67 ms
+cadence as well as the pixel changes, and report each gap within the active motion
+interval in milliseconds. Exclude only observed intentional holds or rest states.
 
 ## 3. Find the crop carefully
 
-Page coordinates differ from recording coordinates because of Retina scaling and
-window position. Colour can locate candidates but cannot identify motion. A prior
+Colour can locate candidates but cannot identify motion. A prior
 amber-ring search cropped a static project hexagon and almost concluded that the
 ring was frozen. Build and inspect a strip for candidate crops before computing
 statistics.
@@ -80,7 +104,7 @@ from PIL import Image
 box = (x0, y0, x1, y1)
 strip = Image.new("RGB", (320 * 6, 320))
 for k, i in enumerate([1, 11, 21, 31, 41, 51]):
-    frame = Image.open(f"vidframes/f{i:04d}.png").convert("RGB")
+    frame = Image.open(f"vidframes/f{i:04d}.jpg").convert("RGB")
     strip.paste(frame.crop(box).resize((320, 320)), (k * 320, 0))
 strip.save("phase-strip.png")
 ```
@@ -98,7 +122,7 @@ import statistics
 from pathlib import Path
 
 # Set start_frame/end_frame from the phase strip (zero-based, end exclusive).
-frames = sorted(Path("vidframes").glob("f*.png"))[start_frame:end_frame]
+frames = sorted(Path("vidframes").glob("f*.jpg"))[start_frame:end_frame]
 if len(frames) < 2:
     raise ValueError("Active interval needs at least two recorded frames")
 prev, diffs = None, []
@@ -134,8 +158,8 @@ print(f"mean={mean:.3f} cv={sd/mean:.2f} min={min(diffs):.3f} stalls={len(stalls
 ## Report
 
 Open with the verdict in one line (approved, or the stall or defect), then state
-app/window/route, Computer Use screenshot path and accessibility owner,
-recording duration and fps, crop target, stalls and cv, the visual phase-strip
-finding, reduced-motion result, and before/after values when tuned. Keep raw
+route and viewport, recording duration and fps, gaps over 25 ms, crop target,
+stalls and cv, the visual phase-strip finding, reduced-motion result, and
+before/after values when tuned. Keep raw
 recordings and frames in scratch, not the repository. No recording means no
 motion approval.

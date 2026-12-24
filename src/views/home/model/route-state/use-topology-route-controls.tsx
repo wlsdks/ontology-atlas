@@ -1,7 +1,7 @@
 import type { useTopologyPreferences } from "../use-topology-preferences";
 
 import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-storage/use-local-storage-boolean";
-import { resolveIndexPanelState, resolveLeftSlotOwner, resolveRenderedIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
+import { resolveIndexPanelState, type IndexPanelState } from "@/widgets/topology-index-panel";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { type OutsideRealm, enterRealmRouteState, exitRealmRouteState, limitExpandedParents, toggleExpandedParent } from "./url-state";
 import { writeStoredText } from "@/shared/lib/preferences/preference-storage/browser-storage";
@@ -13,14 +13,13 @@ interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   setFitViewToken: React.Dispatch<React.SetStateAction<number>>;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
-  analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   renderProjects: import("@/entities/docs-vault").FolderProject[];
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "expand">;
 }
 export function useTopologyRouteControls({
   expandedParentSlugs, expandAllActive, setExpandAllActive, setRouteState, setFitViewToken, indexState,
-  analysisMode, selectedSlug, renderProjects, topologyPreferences
+  selectedSlug, renderProjects, topologyPreferences
 }: Options) {
   const { expand } = topologyPreferences;
 
@@ -73,7 +72,7 @@ export function useTopologyRouteControls({
     setRouteState((current) => exitRealmRouteState(current, cameFrom.current?.realmSlug === current.realmSlug ? cameFrom.current.outside : null));
   }, [setRouteState]);
   // INDEX is the default left occupant: localStorage holds the preference and `?index=` wins
-  // (`resolveIndexPanelState`). `resolveLeftSlotOwner` decides between it and the analysis rail.
+  // (`resolveIndexPanelState`).
   const indexPanelCollapsedStored = useLocalStorageBoolean(
     INDEX_PANEL_COLLAPSED_KEY,
     false,
@@ -81,11 +80,6 @@ export function useTopologyRouteControls({
   const indexPreference: IndexPanelState = resolveIndexPanelState(
     indexState,
     indexPanelCollapsedStored ? "collapsed" : "expanded",
-  );
-  const leftSlotOwner = resolveLeftSlotOwner({ analysisMode });
-  const baseRenderedIndexState = resolveRenderedIndexPanelState(
-    leftSlotOwner,
-    indexPreference,
   );
   // Session-only demotions that never touch the stored preference: the left stack collapses while
   // a datasheet shows (a manual expand wins until the selection ends), and on a map with zero
@@ -120,7 +114,7 @@ export function useTopologyRouteControls({
   );
   return {
     selectedProject, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed, expandedParentSet,
-    setIndexPreference, setIndexManualExpandWhileEmpty, baseRenderedIndexState, indexManualExpandWhileEmpty,
+    setIndexPreference, setIndexManualExpandWhileEmpty, indexPreference, indexManualExpandWhileEmpty,
     handleExitRealm, handleEnterRealm, handleIndexCollapse, handleToggleCluster
   };
 }

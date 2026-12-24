@@ -53,20 +53,31 @@ const READ_HARDENING: [&str; 6] = [
 const HOOKS_HARDENING: [&str; 2] = ["-c", NO_HOOK_FILES];
 const NO_HOOK_FILES: &str = "core.hooksPath=/dev/null";
 
-/// `args` as a run Atlas makes by itself: a commit nobody pressed for starts no hook and no signing
-/// program the repository names, and reaches no remote. Every other verb runs so anyway. A commit
-/// that does not come through here is a person's (`is_persons_commit`).
+/// What marks a commit Atlas makes by itself, before the verb. Without the second `git` makes a
+/// missing name and email up from the account and the computer.
+pub(crate) const OWN_COMMIT: [&str; 4] = ["-c", NO_HOOK_FILES, "-c", "user.useConfigOnly=true"];
+
+/// `args` as a run Atlas makes by itself. Its commit starts no hook, whoever's config names it, and
+/// no signing program the repository names, reaches no remote, and is refused by `git` where nobody
+/// set a name and an email. Every other verb runs without the repository's hooks anyway.
 pub fn as_own_run<'a>(args: &[&'a str]) -> Vec<&'a str> {
     let is_commit = subcommand_of(args) == Some("commit");
-    let hooks_off = HOOKS_HARDENING.iter().filter(|_| is_commit);
-    hooks_off.chain(args).copied().collect()
+    let mark = OWN_COMMIT.iter().filter(|_| is_commit);
+    mark.chain(args).copied().collect()
 }
 
-/// Whether `args` is a commit a person pressed for, the one run that starts their hooks and their
-/// signing program. Only what stands before the verb can say otherwise: a message is any text.
-pub(crate) fn is_persons_commit<S: AsRef<str>>(args: &[S]) -> bool {
+/// Whether `args` is a commit [`as_own_run`] marked. Only what stands before the verb says so: a
+/// message is any text.
+pub(crate) fn is_own_commit<S: AsRef<str>>(args: &[S]) -> bool {
     let mut before = args.iter().take(subcommand_at(args).unwrap_or_default());
-    subcommand_of(args) == Some("commit") && before.all(|word| word.as_ref() != NO_HOOK_FILES)
+    subcommand_of(args) == Some("commit") && before.any(|word| word.as_ref() == NO_HOOK_FILES)
+}
+
+/// Whether `args` is a commit without that mark: the one run that starts hooks, the repository's and
+/// the person's, and a signing program whoever names it. A press alone does not make one: Atlas
+/// marks a commit whose words and content are its own, though a person asked for it.
+pub(crate) fn is_persons_commit<S: AsRef<str>>(args: &[S]) -> bool {
+    subcommand_of(args) == Some("commit") && !is_own_commit(args)
 }
 
 /// `ext::` transports run an arbitrary command; a hostile remote URL must not reach one. A pull

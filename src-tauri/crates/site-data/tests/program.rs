@@ -257,6 +257,23 @@ fn serve_answers_the_map_analysis_record_with_the_state_the_app_reads() {
 }
 
 #[test]
+fn serve_answers_the_activity_log_as_the_app_tells_it() {
+    let log = b"{\"v\":1,\"at\":\"2026-12-24T07:00:00Z\",\"summary\":\"add shop\"}\n{\"v\":2}\n";
+    let asked = json!({ "command": "vault_activity_log", "relativePath": ".ontology-atlas/activity.jsonl", "mtimeMs": 1, "bytes": STANDARD.encode(log) });
+    let output = run(&["serve"], format!("{asked}\n").as_bytes());
+    let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        answer,
+        json!({ "ok": {
+            "kind": "read",
+            "entries": [{ "at": "2026-12-24T07:00:00.000Z", "tool": "", "target": "", "summary": "add shop", "agent": null, "why": null }],
+            "newer": 1,
+            "damaged": 0,
+        } })
+    );
+}
+
+#[test]
 fn serve_answers_the_harness_scan_with_the_reply_the_app_sends() {
     let settings = json!({ "env": { "TOKEN": "sk-secret" }, "hooks": { "Stop": [{ "hooks": [{ "command": "bash .claude/hooks/a.sh" }] }] } });
     let ask = json!({

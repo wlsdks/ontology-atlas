@@ -49,7 +49,7 @@ describe("this Mac's allowances", () => {
   });
 
   it('reads a corrupt or foreign value as nothing allowed', () => {
-    for (const raw of ['{not json', '{"v":2,"allowed":[]}', '[]', '{"v":1,"allowed":[["connector","/x","c1"]]}']) {
+    for (const raw of ['{not json', '{"v":2,"allowed":[["connector","/x","c1","v1"]]}', '[]', '{"v":1,"allowed":[["connector","/x","c1"]]}']) {
       window.localStorage.setItem(KEY, raw);
       expect(readMachineApprovals().approves('connector', '/x', 'c1', 'v1')).toBe(false);
     }

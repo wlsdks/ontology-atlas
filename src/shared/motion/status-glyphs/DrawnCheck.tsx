@@ -2,11 +2,14 @@ export function DrawnCheck({
   size,
   drawn = true,
   settle = false,
+  strokeWidth = 2,
   className = "",
 }: {
   size: number;
   drawn?: boolean;
   settle?: boolean;
+  /** In the 24 box: a small mark needs more to keep its weight. */
+  strokeWidth?: number;
   className?: string;
 }) {
   return (
@@ -16,7 +19,7 @@ export function DrawnCheck({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

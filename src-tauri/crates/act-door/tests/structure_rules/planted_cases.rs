@@ -43,7 +43,7 @@ fn found(list: &str, file: &str, more: &[(&str, &str)]) -> Vec<String> {
     offences
 }
 
-fn only(offences: &[String], wanted: &str) {
+pub fn only(offences: &[String], wanted: &str) {
     assert!(
         matches!(offences, [one] if one.starts_with(wanted)),
         "wanted only {wanted}, found {offences:#?}"
@@ -607,6 +607,10 @@ fn a_new_read_of_a_fact_another_module_reads_is_named_and_a_gone_one_lowers_the_
         ),
         (
             "fn f(user: &Path) { user.join(\".codex\").join(\"sessions\") }",
+            "session files",
+        ),
+        (
+            "fn f(user: &Path) { user.join(\".config/claude\").join(\"projects\") }",
             "session files",
         ),
     ] {

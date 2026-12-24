@@ -80,6 +80,8 @@ describe('settings catalog', () => {
       }
     }
     expect(missing).toEqual([]);
+    const named = Object.keys(at(messages, 'nav.settingsMenu.section') as Catalog);
+    expect(named.sort(), 'a name left behind by a removed section').toEqual([...SETTINGS_SECTIONS].sort());
   });
 
   it('sends every door to a known destination', () => {

@@ -9,6 +9,7 @@ import { folderMappingRun, isMappingActive, mappingAnalysisId, workRuns } from "
 import { useVaultConnectors } from "@/features/mcp-connectors";
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useCallback, useMemo, useRef } from "react";
 import { useAgentWorkOnScreen } from "./agent-marks/use-agent-work";
 import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
@@ -93,6 +94,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   // A ref, since the frame changes per tool call and the close handler reads it without re-render.
   // Null between turns.
   const acpTurnStartedAtRef = useRef<number | null>(null);
+  const heldHeartbeatRef = useLatestRef(vault.agentActivityStatus.heartbeat);
   const acpLiveWork = useMemo<AgentLiveWorkInput | null>(() => {
     const frame = acpTurnActivityFrame;
     if (!frame) return null;
@@ -108,6 +110,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
   }, [acpRuntimeId, acpTurnActivityFrame]);
   const handleAcpTurnActivityChange = useCallback(
     (activity: AcpTurnActivity | null) => {
+      const wasRunning = acpTurnStartedAtRef.current !== null || heldHeartbeatRef.current !== null;
       if (activity) acpTurnStartedAtRef.current ??= Date.now();
       else acpTurnStartedAtRef.current = null;
       // React state first; the sidecar follows for external consumers and restarts.
@@ -116,7 +119,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       if (!store) return;
       const agent = acpHeartbeatAgentName(acpRuntimeId);
       if (!activity || !agent) {
-        void store.clear();
+        // What was read of it outlives the turn on screen until the folder is read again.
+        void store.clear().then(() => (wasRunning ? refreshVault() : undefined));
         return;
       }
       // Read at the turn, not held in the server list: a list that changed when a press began
@@ -126,7 +130,7 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
       // The heartbeat is for other readers of the folder; a refused write reaches the app log.
       void store.write(buildAcpTurnHeartbeat({ agent, at: new Date(), activity, mapAnalysisId }));
     },
-    [acpHeartbeatStore, acpRuntimeId, gitVaultPath, setAcpTurnActivityFrame],
+    [acpHeartbeatStore, acpRuntimeId, gitVaultPath, heldHeartbeatRef, refreshVault, setAcpTurnActivityFrame],
   );
   return { acpLiveWork, acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt };
 }

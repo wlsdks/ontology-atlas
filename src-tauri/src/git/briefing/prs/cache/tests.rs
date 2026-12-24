@@ -372,21 +372,6 @@ fn interrupted_replacement_preserves_last_complete_copy_and_reclaims_owned_tempo
     use std::os::unix::fs::{PermissionsExt, symlink};
     let f = Fixture::new();
     store(&f, &[original(1, "last complete")]);
-    let directory =
-        crate::confined_files::open_absolute_directory_no_follow(&f.root.join("public-pr-copies"))
-            .unwrap();
-    let failed = crate::confined_files::write_entry_atomically_with_guard(
-        &directory,
-        c"copies.json",
-        0o600,
-        |file| {
-            use std::io::Write;
-            file.write_all(b"incomplete")?;
-            Err::<(), _>(std::io::Error::other("planted disk failure"))
-        },
-        || Ok(()),
-    );
-    assert!(failed.is_err());
     let orphan = f
         .root
         .join("public-pr-copies/.copies.json.oatlas-tmp-interrupted");
@@ -541,10 +526,11 @@ fn cancellation_during_lock_wait_and_at_atomic_publication_keeps_prior_originals
     let worker_cancelled = cancelled.clone();
     let root = f.root.clone();
     let (send, receive) = std::sync::mpsc::channel();
+    let worker_token = token.clone();
     let worker = std::thread::spawn(move || {
         confined::WAIT_NOTICE.with(|notice| *notice.borrow_mut() = Some(send));
         Store::open(&root).unwrap().save_cancellable(
-            &token,
+            &worker_token,
             &"a".repeat(64),
             "owner/repo",
             &[],
@@ -562,30 +548,33 @@ fn cancellation_during_lock_wait_and_at_atomic_publication_keeps_prior_originals
             .body,
         "prior"
     );
-    let directory =
-        crate::confined_files::open_absolute_directory_no_follow(&f.root.join("public-pr-copies"))
-            .unwrap();
-    let failed = crate::confined_files::write_entry_atomically_with_guard(
-        &directory,
-        c"copies.json",
-        0o600,
-        |file| {
-            use std::io::Write;
-            file.write_all(b"new but cancelled")
-        },
-        || {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::Interrupted,
-                "cancelled before publication",
-            ))
-        },
-    );
-    assert!(failed.is_err());
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let cancels = cancelled.clone();
+    confined::WRITTEN.set(Some(Box::new(move || {
+        cancels.store(true, Ordering::Release);
+    })));
+    let save = |cancelled: &AtomicBool| {
+        let checked = ["b".repeat(40)];
+        let store = Store::open(&f.root).unwrap();
+        let scope = "a".repeat(64);
+        store.save_cancellable(&token, &scope, "owner/repo", &[], &checked, cancelled)
+    };
+    assert!(save(&cancelled).is_err());
     assert_eq!(
         Store::open(&f.root).unwrap().read().unwrap().entries[0]
             .description
             .body,
         "prior"
+    );
+    // The same save takes the prior original away where nobody cancels it.
+    save(&AtomicBool::new(false)).unwrap();
+    assert!(
+        Store::open(&f.root)
+            .unwrap()
+            .read()
+            .unwrap()
+            .entries
+            .is_empty()
     );
 }
 #[test]

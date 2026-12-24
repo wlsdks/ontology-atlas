@@ -11,14 +11,16 @@ import { useSaveTextFile } from './use-save-text-file';
 
 const report = { fileName: 'report.md', text: '# Report\n' };
 
-async function save() {
+async function open() {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <IntlProvider locale="en" messages={messages}>{children}</IntlProvider>
   );
   render(<ToastProvider>{null}</ToastProvider>, { wrapper });
   const { result } = renderHook(() => useSaveTextFile(), { wrapper });
-  await act(() => result.current(report));
+  return () => act(() => result.current(report));
 }
+
+const save = async () => (await open())();
 
 beforeEach(() => {
   native.available = true;
@@ -35,8 +37,13 @@ describe('saving a file', () => {
 
   it('says nothing when the person closed the panel', async () => {
     native.invoke.mockResolvedValue(null);
-    await save();
-    expect(document.querySelector('[data-sonner-toast]')).toBeNull();
+    const saveReport = await open();
+    await saveReport();
+    // The toaster draws from a timer, so the next notice is the proof that none came before it.
+    native.invoke.mockResolvedValue('my report.md');
+    await saveReport();
+    expect(await screen.findByText('Saved: my report.md')).toBeVisible();
+    expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(1);
   });
 
   it.each([['the app could not write it', true], ['there is no app to ask', false]])('says it was not saved when %s', async (_why, available) => {

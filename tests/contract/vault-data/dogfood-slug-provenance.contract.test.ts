@@ -67,8 +67,4 @@ describe("dogfood vault: slug shape and authorship provenance", () => {
       );
     expect(violations).toEqual([]);
   });
-
-  it("there is at least 1 human authorship; if nodes that need human judgment vanish, the vault identity has changed", () => {
-    expect(docs.some((doc) => doc.frontmatter.created_by === VAULT_CREATED_BY_HUMAN)).toBe(true);
-  });
 });

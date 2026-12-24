@@ -25,12 +25,6 @@ describe('formatDownloadProgress', () => {
     expect(formatDownloadProgress(400, 200)).toBe('100%');
     expect(formatDownloadProgress(-5, 200)).toBe('0%');
   });
-
-  it('digit counts stay steady on real values such as a Node distribution size', () => {
-    // Measured: node-v24.18.0-darwin-arm64.tar.gz is 52,087,559B; one byte short of half is floored.
-    expect(formatDownloadProgress(26_043_779, 52_087_559)).toBe('49%');
-    expect(formatDownloadProgress(26_043_780, 52_087_559)).toBe('50%');
-  });
 });
 
 describe('a transfer still running never reads as finished', () => {

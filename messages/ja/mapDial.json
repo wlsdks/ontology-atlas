@@ -14,8 +14,6 @@
   "linksShown": "リンク{total, number}件中{shown, number}件を表示",
   "reading": "{total, number}件中{read, number}件のファイルを読み込み中",
   "settling": "ファイルを読みながら概念を配置しています",
-  "legendNeeds": "依存先",
-  "legendUsers": "依存元",
   "moreMembers": "残り{count, number}件を見る",
   "lessMembers": "展開したケイパビリティ{count, number}件を折りたたむ",
   "connectionCount": "関係{count, number}件",

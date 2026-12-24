@@ -59,5 +59,5 @@
 
 ## Do not
 
-- Do not bypass hooks with `--no-verify`. If a lane is wrong, repair it
+- Do not bypass hooks with `--no-verify` or `core.hooksPath`. If a lane is wrong, repair it
   (`docs/DECISIONS.md` (96)).

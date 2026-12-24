@@ -7,16 +7,13 @@ import { controlClass } from "@/shared/ui";
 import { StateMark, type StateShape } from "@/shared/ui/marks/state-mark";
 import { cn } from "@/shared/lib/cn";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
-import { stepRowMotionClass, stepRowUsesStagger } from "../lib/step-row-motion";
 import { humanizeStepSubject, stepFileNames, stripConventionalPrefix } from "../lib/step-title";
 import type { Translator } from "../lib/translator";
 import type { TimelineItem, TimelineSection } from "../model/timeline-model";
-import type { StationId } from "../model/track-model";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
 import { ConceptGlyph } from "./ConceptGlyph";
 import { LineDelta } from "./LineDelta";
 import { documentStatusKey } from "./PendingDocumentPane";
-import { timelineSectionId } from "./sync-track/SyncTrack";
 
 const MAX_STAGGER_INDEX = 8;
 
@@ -200,16 +197,9 @@ const SECTION_SHAPE: Readonly<Record<TimelineSection, StateShape>> = {
   commits: "dot",
 };
 
-const STATION_OF: Partial<Record<TimelineSection, StationId>> = {
-  remote: "remote",
-  pending: "pending",
-  unpushed: "unpushed",
-};
-
 /**
  * The timeline: one list in a fixed order, so where a row sits says where its work lives. Only
- * on the remote, not committed (one row per changed document, the commit confirm right after
- * them), committed but only here, then shared, grouped by day. No tabs: history never hides
+ * on the remote, not committed (one row per changed document), committed but only here, then shared, grouped by day. No tabs: history never hides
  * behind one. One tab stop, arrows between rows; a press selects, never writes.
  */
 export function StepList({
@@ -221,7 +211,6 @@ export function StepList({
   onMore,
   concepts,
   staleIds,
-  settledHash,
   pendingRows,
   shownPendingPath,
   onSelectPending,
@@ -229,7 +218,6 @@ export function StepList({
   setSelection,
   upstream,
   pullBusy,
-  composer,
 }: {
   t: Translator;
   items: readonly TimelineItem[];
@@ -239,7 +227,6 @@ export function StepList({
   onMore: () => void;
   concepts: ReadonlyMap<string, readonly { id: string; label: string; kind: string }[]>;
   staleIds: ReadonlySet<string>;
-  settledHash?: string | null;
   pendingRows: readonly PendingRow[];
   shownPendingPath: string | null;
   onSelectPending: (path: string) => void;
@@ -247,7 +234,6 @@ export function StepList({
   setSelection: (v: WorkbenchSelection) => void;
   upstream: string | null;
   pullBusy: boolean;
-  composer: React.ReactNode;
 }) {
   const format = useFormatter();
   /*
@@ -293,11 +279,9 @@ export function StepList({
             : section === "commits"
               ? t("track.section.commits")
               : t("track.section.shared", { upstream: upstream ?? "" });
-    const station = STATION_OF[section];
     return (
       <li
         key={`section-${section}`}
-        id={station ? timelineSectionId(station) : undefined}
         data-testid="atlas-git-section"
         data-section={section}
         className="grid h-[30px] grid-cols-[22px_minmax(0,1fr)] items-center pt-1.5 pr-3.5 pl-2"
@@ -312,32 +296,16 @@ export function StepList({
     );
   };
 
-  /*
-   * One pass before drawing: whether a commit row sits under a day label (then it shows its
-   * clock time), and which row is the first of a station's section (the track focuses it). O(n).
-   */
+  /* Which commit rows sit under a day label; those show their clock time. O(n). */
   const underDay = new Set<number>();
-  const firstOf = new Map<number, StationId>();
   {
     let byDay = false;
-    let pendingStation: StationId | null = null;
     items.forEach((item, index) => {
-      if (item.type === "section") {
-        byDay = false;
-        pendingStation = STATION_OF[item.section] ?? null;
-      } else if (item.type === "day") {
-        byDay = true;
-      } else if (item.type !== "composer" && item.type !== "outside-row") {
-        if (byDay) underDay.add(index);
-        if (pendingStation) firstOf.set(index, pendingStation);
-        pendingStation = null;
-      }
+      if (item.type === "section") byDay = false;
+      else if (item.type === "day") byDay = true;
+      else if (byDay) underDay.add(index);
     });
   }
-  const firstMark = (index: number) => {
-    const mark = firstOf.get(index);
-    return mark ? { "data-section-first": mark } : {};
-  };
   const hasCommits = items.some((item) => item.type === "commit-row");
 
   return (
@@ -361,13 +329,6 @@ export function StepList({
             </li>
           );
         }
-        if (item.type === "composer") {
-          return (
-            <li key="composer" className="list-none">
-              {composer}
-            </li>
-          );
-        }
         if (item.type === "remote-row") {
           const selected = selection.kind === "remote";
           return (
@@ -376,7 +337,6 @@ export function StepList({
                 type="button"
                 data-testid="atlas-git-behind-row"
                 {...rowProps()}
-                {...firstMark(itemIndex)}
                 aria-label={t("track.pull.title", { count: item.behind })}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => setSelection({ kind: "remote" })}
@@ -414,7 +374,6 @@ export function StepList({
                 type="button"
                 data-testid="atlas-git-change-row"
                 {...rowProps()}
-                {...firstMark(itemIndex)}
                 title={row.path}
                 aria-current={selected ? "true" : undefined}
                 onClick={() => onSelectPending(row.path)}
@@ -451,15 +410,14 @@ export function StepList({
         return (
           <li
             key={`row-${commit.hash}`}
-            className={stepRowMotionClass(commit.hash, settledHash)}
-            style={stepRowUsesStagger(commit.hash, settledHash) ? staggerStyle(item.index) : undefined}
+            className="git-fade-in"
+            style={staggerStyle(item.index)}
           >
             <button
               type="button"
               data-testid="atlas-git-history-item"
               data-stretch={item.stretch}
               {...rowProps()}
-              {...firstMark(itemIndex)}
               ref={expanded ? revealSelectedRow : undefined}
               aria-expanded={expanded}
               title={t("stepSelectHint")}

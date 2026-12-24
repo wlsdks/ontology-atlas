@@ -9,7 +9,6 @@ export function createPointerZoomHandlers(
   ctx: PointerContext,
 ): Pick<TopologyPointerHandlers, "handleWheel" | "handleGesturePinch"> {
   const {
-    wheelIntent = "zoom",
     pinchWheelRef = { current: createPinchWheelStream() },
     navigationSpeedRef, zoomEaseRef, cameraRef, cameraTargetRef,
     dampingRef, cameraAngularFreqRef, viewportRef, canvasRef, activeTouchesRef,
@@ -48,8 +47,6 @@ export function createPointerZoomHandlers(
   };
 
   const handleWheel = (e: WheelEvent) => {
-    if (wheelIntent === "page-scroll" && !e.ctrlKey)
-      return;
     e.preventDefault();
     const tokens = readOntologyMapTokensOrNull();
     if (!tokens)

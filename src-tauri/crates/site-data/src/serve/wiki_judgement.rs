@@ -36,6 +36,7 @@ pub(super) struct SentHeldView {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct JudgePageWriteAsked {
     request: SentPageWrite,
     /// Each Markdown file's text by its path in the folder.
@@ -44,15 +45,24 @@ pub(super) struct JudgePageWriteAsked {
     /// Every raw source path in the folder.
     #[serde(default)]
     sources: Vec<String>,
+    /// Whether the folder's disk opens `Wiki/` as `wiki/`; absent, it cannot be told.
+    #[serde(default)]
+    folds_case: Option<bool>,
 }
 
 struct SentFolder<'a> {
     files: &'a BTreeMap<String, String>,
     sources: &'a [String],
+    folds_case: Option<bool>,
 }
 
 impl PageFolder for SentFolder<'_> {
     type Error = String;
+
+    fn is_one_folder(&mut self, name: &str, other: &str) -> Option<bool> {
+        self.folds_case
+            .map(|folds| folds && name.to_lowercase() == other.to_lowercase())
+    }
 
     fn page_text(&mut self, path: &str) -> Result<Option<String>, String> {
         Ok(self.files.get(path).cloned())
@@ -112,8 +122,13 @@ pub(super) fn judge_page_write(
     let mut folder = SentFolder {
         files: &asked.files,
         sources,
+        folds_case: asked.folds_case,
     };
-    judge_write(path, &write, now, &mut folder)
+    match path.is_in_wiki(&mut folder) {
+        Some(true) => judge_write(&path.page, &write, now, &mut folder),
+        Some(false) => Err("not-the-wiki-folder".to_string()),
+        None => Ok(None),
+    }
 }
 
 #[cfg(test)]
@@ -146,5 +161,18 @@ mod tests {
         })))
         .unwrap();
         assert!(outside.is_none());
+    }
+
+    #[test]
+    fn a_folder_in_another_letter_case_is_judged_as_the_sent_disk_opens_it() {
+        let at = |folds: serde_json::Value| {
+            judge_page_write(&asked(serde_json::json!({
+                "request": { "rootPath": "/v", "filePath": "/v/Wiki/a.md", "toolKind": "edit", "rawInput": { "content": "x" } },
+                "foldsCase": folds,
+            })))
+        };
+        assert_eq!(at(true.into()).unwrap().unwrap().path, "wiki/a.md");
+        assert_eq!(at(false.into()).unwrap_err(), "not-the-wiki-folder");
+        assert!(at(serde_json::Value::Null).unwrap().is_none());
     }
 }

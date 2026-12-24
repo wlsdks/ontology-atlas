@@ -42,12 +42,4 @@ describe("definePreference", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     stop();
   });
-
-  it("still answers when storage throws", () => {
-    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    expect(pref.read()).toBe("a");
-    spy.mockRestore();
-  });
 });

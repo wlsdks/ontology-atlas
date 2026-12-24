@@ -13,7 +13,6 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { comparableBranch, usablePushBefore } from './plan-base.mjs';
-import { verifyReviewedMainPush } from './reviewed-main-push.mjs';
 import { importClosure, readTestReach, SITE_DATA_MODULE } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
@@ -193,7 +192,7 @@ const PLAYWRIGHT_SPEC_PATH = /^tests\/e2e\/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A
 
 /**
  * Browser inputs whose reach no mapping can name. Before merge they run the merge smoke set with
- * both separately protected surfaces, not the full suite; the push to `main` runs everything.
+ * both separately protected surfaces, not the full suite; the nightly browser run covers the rest.
  */
 const E2E_BROAD_INPUTS = [
   /^playwright\.config\.ts$/,
@@ -535,7 +534,7 @@ export function buildImpactPlan({ files = [], deletedFiles = [], forceFull = fal
     full: full || paths.some((path) => matchesAny(path, MCP_FULL_INPUTS)),
   });
   // The browser suite runs in full before merge only when the planner or the executor that splits
-  // it changed: otherwise the change's own specs and the merge smoke set, and `main` runs the rest.
+  // it changed: otherwise the change's own specs and the merge smoke set, and the nightly run the rest.
   // A dependency (a Vite or three.js bump, a patch) can move any screen, so it runs everything too.
   const e2eFull = forceFull || plannerChanged || rootAllChanged ||
     paths.some((path) => !isSourceTest(path) && matchesAny(path, BROWSER_EXECUTION_SURFACE_PATTERNS));
@@ -617,36 +616,6 @@ export function reuseTreeVerdict(plan, { eventName, run, head, tree } = {}) {
   };
 }
 
-export function reuseReviewedMainPlan(plan, proof, { eventName, base, head } = {}) {
-  if (eventName !== 'push' || !base || !head || proof?.skip !== true || proof.commit !== head ||
-      !/^[a-f0-9]{40}$/.test(proof.tree ?? '') || !/^[a-f0-9]{40}$/.test(proof.reviewedHead ?? '') ||
-      !Number.isSafeInteger(proof.pullRequest) || proof.pullRequest < 1 || plan.unknownPaths.length > 0) return plan;
-  return {
-    ...plan,
-    full: false,
-    reason: `exact Git tree already passed required CI in PR #${proof.pullRequest}`,
-    lanes: idleLanes(),
-    reusedFrom: { pullRequest: proof.pullRequest, commit: head, tree: proof.tree, reviewedHead: proof.reviewedHead },
-  };
-}
-
-/**
- * After merge the browser lane is exhaustive: every push to `main` runs the full suite, the
- * post-merge measurements and both separately protected surfaces, even when the other lanes reuse
- * the train's reviewed tree. A red result is announced by `pnpm pr:land`, not by a gate.
- */
-export function fullBrowserAfterMerge(plan, { eventName } = {}) {
-  if (eventName !== 'push') return plan;
-  return {
-    ...plan,
-    reason: `${plan.reason}; browser suite in full after merge`,
-    lanes: {
-      ...plan.lanes,
-      e2e: { mode: 'full', specs: [], unmappedPaths: [], staticExport: true, webSurface: true },
-    },
-  };
-}
-
 /** A `vitest related` row is a file sweep like the affected run, so every shard takes a share. */
 export function isRelatedSweep(command) {
   return /^pnpm exec vitest related /.test(command);
@@ -708,12 +677,9 @@ export function validatePlan(plan) {
 
   const { gates, unit, perf, mcp, e2e } = plan.lanes;
   const reused = plan.reusedFrom;
-  const provenance = (number, keys) => Number.isSafeInteger(number) && number >= 1 &&
-    keys.every((key) => /^[a-f0-9]{40}$/.test(reused[key] ?? ''));
-  if (reused && !(reused.run === undefined
-    ? provenance(reused.pullRequest, ['commit', 'tree', 'reviewedHead'])
-    : provenance(reused.run, ['commit', 'tree']))) {
-    reject('reviewed tree provenance');
+  if (reused && !(Number.isSafeInteger(reused.run) && reused.run >= 1 &&
+      ['commit', 'tree'].every((key) => /^[a-f0-9]{40}$/.test(reused[key] ?? '')))) {
+    reject('reused tree provenance');
   }
   if (!gates || (gates.run !== true && !(reused && gates.run === false)) || typeof gates.needsMcp !== 'boolean') {
     reject('gates verdict');
@@ -763,12 +729,9 @@ export function validatePlan(plan) {
     reject('Playwright skip contains suite work');
   }
 
-  // A reused tree verifies nothing again, except the browser suite after merge, which is exhaustive.
-  const browserAfterMerge = e2e.mode === 'full' && e2e.staticExport && e2e.webSurface;
-  const browserIdle = e2e.mode === 'skip' && !e2e.staticExport && !e2e.webSurface;
   if (reused && (plan.full || gates.run || gates.commands.length || unit.mode !== 'skip' ||
-      perf.mode !== 'skip' || mcp.mode !== 'skip' || !(browserIdle || browserAfterMerge))) {
-    reject('reviewed tree reuse contains unverified lane work');
+      perf.mode !== 'skip' || mcp.mode !== 'skip' || e2e.mode !== 'skip' || e2e.staticExport || e2e.webSurface)) {
+    reject('reused tree contains unverified lane work');
   }
 
   if (
@@ -960,25 +923,8 @@ if (import.meta.main) {
   const plan = decide({ base, head, files, deletedFiles, eventName, packageScripts });
   const tree = head ? git(['rev-parse', 'HEAD^{tree}']) : null;
   const treeVerdict = reuseTreeVerdict(plan, { eventName, run: reusedRun, head, tree });
-  let proof;
   if (treeVerdict !== plan) {
     console.log(`[ci-impact] main-push reuse: run ${reusedRun} passed every job on tree ${tree}`);
-  } else if (eventName === 'push' && base && head) {
-    proof = await verifyReviewedMainPush({
-      eventName, ref: process.env.GITHUB_REF, sha: head,
-      currentTreeSha: git(['rev-parse', 'HEAD^{tree}']),
-    });
-    console.log(`[ci-impact] main-push reuse: ${proof.reason}`);
-  } else if (eventName === 'pull_request' && base && process.env.GITHUB_ACTIONS === 'true' &&
-      files.some((path) => /^scripts\/(?:lib\/)?ci\/reviewed-main-push(?:\.test)?\.mjs$/.test(path))) {
-    // Exercise the real read-only Actions credential when this reader changes.
-    // This diagnostic never replaces the PR's own verification plan.
-    const credentialProbe = await verifyReviewedMainPush({
-      eventName: 'push', ref: 'refs/heads/main', sha: base,
-      currentTreeSha: git(['rev-parse', `${base}^{tree}`]),
-    });
-    console.log(`[ci-impact] read-only credential probe: ${JSON.stringify(credentialProbe)}`);
   }
-  const reviewed = treeVerdict !== plan ? treeVerdict : reuseReviewedMainPlan(plan, proof, { eventName, base, head });
-  emit(process.argv.includes('--full-browser-after-merge') ? fullBrowserAfterMerge(reviewed, { eventName }) : reviewed, base);
+  emit(treeVerdict, base);
 }

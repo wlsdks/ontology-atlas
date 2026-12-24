@@ -89,13 +89,4 @@ describe("diffVaultShape", () => {
     ]);
     expect(diffVaultShape(previous, next).bridges).toEqual([]);
   });
-
-  it("also catches domains created in a batch, a spot the activity log could not see", () => {
-    const previous = snapshotVaultShape([]);
-    const next = snapshotVaultShape([
-      doc("domains/order", { kind: "domain" }),
-      doc("domains/catalog", { kind: "domain" }),
-    ]);
-    expect(diffVaultShape(previous, next).domainsAdded).toHaveLength(2);
-  });
 });

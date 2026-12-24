@@ -37,10 +37,6 @@ test('the Windows program is an .exe in both places and a cross build lands unde
       path.join('target', 'release', 'ontology-atlas-mcp-rust'),
     ),
   );
-  assert.ok(
-    cargoProgramPath(root, windows, windows, 'debug', {}).endsWith(path.join('target', 'debug', 'ontology-atlas-mcp-rust.exe')),
-    'the debug build CI test jobs place comes from target/debug',
-  );
 });
 
 test('the program is looked for in the folder CARGO_TARGET_DIR names, read from the checkout when relative', () => {

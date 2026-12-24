@@ -98,10 +98,8 @@ export function commandsForLane({
   if (!plan?.lanes?.[lane] && !['static', 'web', 'e2e', 'program-size'].includes(lane)) {
     throw new Error(`unknown CI lane: ${lane}`);
   }
-  // A reused main push verifies nothing again, except the browser suite after merge: every push
-  // to main runs it in full (`fullBrowserAfterMerge`), so the browser lanes keep their commands.
-  const browserAfterMerge = ['static', 'web', 'e2e'].includes(lane) && plan.lanes?.e2e?.mode === 'full';
-  if (plan.reusedFrom && !browserAfterMerge) return [];
+  // A push that reuses its tree's passing run verifies nothing again.
+  if (plan.reusedFrom) return [];
 
   // The size check the gates lane plans runs in its own job, whose fat-LTO build would hold up the lane.
   if (lane === 'program-size') return programSizePlanned(plan) ? [PROGRAM_SIZE_COMMAND] : [];

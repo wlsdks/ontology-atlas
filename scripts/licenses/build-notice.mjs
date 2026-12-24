@@ -157,7 +157,8 @@ const JETBRAINS_MONO_LICENSE = fs
   .trim();
 
 /** The hand-written part. Everything below the inventory heading is generated. */
-const PREAMBLE = `# Third-party notices
+/** The prose, with the MPL-2.0 crates taken from the inventory: each one's source has to be named. */
+const preamble = (mplCrates) => `# Third-party notices
 
 Ontology Atlas is licensed under the MIT License; see [\`LICENSE\`](./LICENSE).
 
@@ -257,7 +258,7 @@ ${JETBRAINS_MONO_LICENSE}
 ## Mozilla Public License 2.0 components
 
 The application binary links these Rust crates, which are licensed under MPL-2.0:
-\`cssparser\`, \`cssparser-macros\`, \`dtoa-short\`, \`option-ext\` and \`selectors\`.
+${mplCrates.map((name) => `\`${name}\``).join(", ")}.
 
 None of them were modified. MPL-2.0 is a file-level license: it requires that the
 source of the covered files stays available, which it does at the crates' published
@@ -297,14 +298,15 @@ function adaptedSection(adapted) {
 }
 
 export function buildNotice({ rustCrates, npmPackages, adapted }) {
+  const crateGroups = groupByLicense(rustCrates);
   const sections = [
-    PREAMBLE.trimEnd(),
+    preamble(crateGroups.find(({ license }) => license === "MPL-2.0")?.names ?? []).trimEnd(),
     "",
     `## Rust crates (${distinctNames(rustCrates).length})`,
     "",
     "In the Cargo dependency graph of the `ontology-atlas` application binary and the\n`ontology-atlas-mcp` sidecar, including build and proc-macro crates that are not\nlinked into a shipped binary.",
     "",
-    renderGroups(groupByLicense(rustCrates)).trimEnd(),
+    renderGroups(crateGroups).trimEnd(),
     "",
     `## npm packages (${distinctNames(npmPackages).length})`,
     "",

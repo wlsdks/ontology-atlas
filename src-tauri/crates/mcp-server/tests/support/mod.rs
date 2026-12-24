@@ -89,6 +89,21 @@ pub fn run_to_end(environment: &[(&str, &str)], input: &[u8]) -> Run {
     run_command(command(environment), input)
 }
 
+/// [`run_to_end`] with the server started in `folder` and `home` as the person's home folder.
+pub fn run_to_end_in(
+    folder: &Path,
+    home: &Path,
+    environment: &[(&str, &str)],
+    input: &[u8],
+) -> Run {
+    let mut command = command(environment);
+    command
+        .current_dir(folder)
+        .env("HOME", home)
+        .env("USERPROFILE", home);
+    run_command(command, input)
+}
+
 /// [`run_to_end`] for the Rust server, with the census in `census` open on descriptor 198 (none
 /// when `census` is `None`, though the environment may still name the descriptor).
 pub fn run_rust_with_census(

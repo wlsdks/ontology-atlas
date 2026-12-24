@@ -40,7 +40,7 @@ import {
   vaultMcpServers,
   vaultSelfReadSlot,
 } from "@/features/acp-session";
-import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, keepCopy, replaceWikiFile, wikiPagePathOf, type PageWriteVerdict } from "@/features/library";
+import { appendWikiLog, buildCompileBrief, completedAcpReadEvent, deleteWikiFile, judgePageWrite, keepCopy, replaceWikiFile, type PageWriteVerdict } from "@/features/library";
 import {
   TICK_MS,
   afterPass,
@@ -87,6 +87,8 @@ import {
   gitUncommittedPaths,
 } from "@/shared/lib/git/tauri-recheck";
 
+import { checkInTime } from "../turns/check-in-time";
+import { wikiWriteOf } from "../turns/wiki-write";
 import { summarizeAgentTurn } from "./agent-turn-summary";
 import { askRoundLibrary } from "./ask-round-library";
 import { runHeadlessTurn } from "./headless-turn";
@@ -140,7 +142,7 @@ const emptyPassData = (): PassData => ({
 });
 
 type ActivePass = { round: RoundRecord; claim: PassClaim; data: PassData; landings: ReturnType<typeof createLandings> };
-type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string | null };
+type PassRequest = ScopeRequest & { title?: string | null; toolCallId?: string | null; statedPaths?: readonly string[] };
 type PassDecision = string | { reject: string };
 
 /** The scope's decision on one request, with `page` the app's verdict on its page write. */
@@ -370,11 +372,15 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const autoDecide = useCallback((request: PassRequest): PassDecision | Promise<PassDecision> => {
     const active = activeRef.current;
     if (!active || active.claim.stopped || !rootPath) return { reject: "no-round" };
-    const path = request.toolKind === "read" ? null : wikiPagePathOf(request.filePath, rootPath);
-    if (!path) return decideInPass(active, request, rootPath, null);
+    const write = wikiWriteOf(request, rootPath);
+    // A run asks nobody, so an edit that reaches a page no check can answer for is refused, whichever file it leads with.
+    if (write.state === "unjudged" && request.toolKind === "edit") return { reject: write.path };
+    if (write.state !== "page") return decideInPass(active, request, rootPath, null);
+    const { path } = write;
     const judge = async (): Promise<PassDecision> => {
       const held = { page: active.data.pages.current(path), sources: [...active.data.knownSources] };
-      const page = await judgePageWrite(rootPath, request, held);
+      const judged = await checkInTime(judgePageWrite, rootPath, request, held);
+      const page = judged === "elsewhere" ? null : judged;
       // A refused read cannot show the page is a draft, so it is judged as one that is not.
       const isDraft = page !== null && (await readRoundTexts([page]).catch((error: unknown) => {
         reportWebviewError("unhandledrejection", error);
@@ -1050,7 +1056,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       runCommit,
       paths: undone,
       message: recheckUndoMessage(chosen.map((concept) => concept.slug)),
-    }), (answer) => answer?.undone).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error) }));
+    }), (answer) => answer?.undone).catch((error: unknown) => ({ outcome: "refused" as const, commit: null, undone: [], skipped: [], detail: error instanceof Error ? error.message : String(error), hold: null }));
     if (!result) return null;
     let unrecorded = false;
     if (result.outcome === "undone" && result.undone.length > 0) {
@@ -1058,7 +1064,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         .then(() => false, () => true);
       await refresh();
     }
-    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, ...(unrecorded ? { unrecorded } : {}) };
+    return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, hold: result.hold, ...(unrecorded ? { unrecorded } : {}) };
   }, [entriesRef, ledger, markSelfWrite, refresh, rootPath, unmarkSelfWrite]);
 
   const runNow = useCallback((id: string) => {

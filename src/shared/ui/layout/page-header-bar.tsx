@@ -13,8 +13,8 @@ export const HARNESS_GUTTER_X =
 /**
  * `page` pays `PAGE_FRAME`'s column cap as a gutter, so the title starts at one x on every destination
  * and the divider meets both edges; a narrower body centres beneath it. The bar is chrome: a body
- * that composes wider (Git's track) keeps its own gutter beneath and never hands
- * it to the bar, or the title leaves its x once the pane outgrows the cap.
+ * that composes wider keeps its own gutter beneath and never hands it to the bar, or the title
+ * leaves its x once the pane outgrows the cap.
  */
 export const PAGE_HEADER_FRAMES = {
   harness: HARNESS_GUTTER_X,

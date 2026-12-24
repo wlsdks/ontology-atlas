@@ -1,0 +1,55 @@
+[
+  {
+    "answer": {
+      "paths": [
+        "a.txt"
+      ],
+      "state": "notReady"
+    },
+    "args": {
+      "files": [
+        {
+          "path": "a.txt",
+          "stamp": "stamp of a.txt"
+        }
+      ]
+    },
+    "state": "a conflict is open"
+  },
+  {
+    "answer": {
+      "paths": [
+        "a.txt"
+      ],
+      "state": "changed"
+    },
+    "args": {
+      "files": [
+        {
+          "path": "a.txt",
+          "stamp": "stamp of a.txt"
+        }
+      ]
+    },
+    "state": "a file changed since"
+  },
+  {
+    "answer": {
+      "alsoHeld": [],
+      "files": 3,
+      "hash": "0123456789012345678901234567890123456789",
+      "state": "committed",
+      "stillStaged": [],
+      "stopped": false
+    },
+    "args": {
+      "files": [
+        {
+          "path": "a.txt",
+          "stamp": "stamp of a.txt"
+        }
+      ]
+    },
+    "state": "all settled"
+  }
+]

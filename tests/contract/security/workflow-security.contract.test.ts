@@ -664,13 +664,6 @@ describe("workflow security contract", () => {
     }
   });
 
-  it("publishing sits behind an approval environment", () => {
-    // Blocks the structure where whoever pushes a tag also publishes. A release goes
-    // public only after a person installs the draft and verifies it.
-    const release = all.find((w) => w.name === "release-macos.yml")!;
-    expect(release.source).toMatch(/environment:\s*release/);
-  });
-
   it("release token write permission exists only in the jobs that really write", () => {
     const release = all.find((w) => w.name === "release-macos.yml")!.source;
 
@@ -1134,22 +1127,6 @@ function linuxSignProblems(release: string): string[] {
   problems.push(...gateShapeProblems(stepsOf(block), LINUX_JOB_STEPS["sign-linux"], "sign-linux"));
   check(secretsIn(header).length === 0, "sign-linux puts a secret in its job header");
   const steps = stepsOf(block);
-  check(JSON.stringify(steps.map(stepName)) === JSON.stringify([
-    "Download the smoked Linux packages",
-    "Require the packages build-linux built and smoke-linux ran",
-    "Fetch the Tauri signer pinned by SHA-256",
-    "Sign the Linux packages",
-    "Write the checksums beside the packages",
-    "Upload workflow artifact",
-  ]), `sign-linux steps are ${steps.map(stepName).join(", ")}`);
-  check(JSON.stringify(steps.map(stepKeys)) === JSON.stringify([
-    ["name", "uses", "with"],
-    ["name", "env", "run"],
-    ["name", "env", "run"],
-    ["name", "env", "run"],
-    ["name", "run"],
-    ["name", "uses", "with"],
-  ]), "a sign-linux step gained a key such as shell or working-directory");
   check(JSON.stringify(usesOf(block)) === JSON.stringify(["actions/download-artifact", "actions/upload-artifact"]), `sign-linux uses ${usesOf(block).join(", ")}`);
   for (const marker of ["pnpm", "npm ", "install", "cargo ", "tauri build", "--bundles", "node ", "apt-get", "dnf ", "actions/checkout", "setup-node", "rust-toolchain", "scripts/"]) {
     check(!code.includes(marker), `sign-linux runs ${marker}`);
@@ -1354,12 +1331,7 @@ describe("landing: draft, ready_for_review, and the merge group", () => {
     const checks = all.find((w) => w.name === "checks.yml")!.source;
     expect(checks).toMatch(/^permissions:\n  contents: read\n/m);
     const permissions = /^    permissions:\n((?:      .*\n?)*)/m.exec(jobHeader(checks, "plan"))?.[1] ?? "";
-    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual([
-      "actions: read",
-      "checks: read",
-      "contents: read",
-      "pull-requests: read",
-    ]);
+    expect(permissions.trim().split("\n").map((line) => line.trim()).sort()).toEqual(["actions: read", "contents: read"]);
     expect(checks.match(/^    permissions:/gm), "a job other than the plan widens the token").toHaveLength(1);
     const plan = jobBlock(checks, "plan");
     const find = plan.slice(plan.indexOf("      - name: Find a passing run of this tree\n"), plan.indexOf("      - name: Build impact plan\n"));

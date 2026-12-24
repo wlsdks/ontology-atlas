@@ -199,7 +199,7 @@
     "heavy:who": "node scripts/lib/heavy-slots.mjs who",
     "test:checks:proof": "node --test scripts/lib/ci/focused-checks-proof.test.mjs",
     "test:checks:changed": "node --test scripts/lib/ci/focused-check-suggestions.test.mjs scripts/ci/suggest-focused-checks.test.mjs scripts/lib/import-graph/test-reach.test.mjs scripts/lib/heavy-slots.test.mjs scripts/lib/spawn-with-input.test.mjs scripts/lib/ci/watched-step.test.mjs",
-    "test:ci:impact": "node --test scripts/ci/classify-change.test.mjs scripts/ci/plan-base.test.mjs scripts/ci/run-ci-lane.test.mjs scripts/lib/ci/reviewed-main-push.test.mjs scripts/ci/reviewed-main-push.test.mjs",
+    "test:ci:impact": "node --test scripts/ci/classify-change.test.mjs scripts/ci/plan-base.test.mjs scripts/ci/run-ci-lane.test.mjs",
     "ci:programs": "node scripts/ci/check-programs.mjs",
     "ci:programs:check": "node scripts/ci/check-programs.mjs --check",
     "rust:lint:windows": "node scripts/ci/lint-rust-windows.mjs",

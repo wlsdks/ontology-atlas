@@ -61,10 +61,6 @@ env:
 jobs:
   changes:
     name: E2E impact plan
-    permissions:
-      contents: read
-      checks: read
-      pull-requests: read
     runs-on: ubuntu-latest
     # budget: 35s
     timeout-minutes: 2
@@ -83,7 +79,6 @@ jobs:
       - name: Build impact plan
         id: impact
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           PLAN_FROM: ${{ inputs.plan_from }}
         run: |

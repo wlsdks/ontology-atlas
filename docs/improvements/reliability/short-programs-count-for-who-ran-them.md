@@ -22,7 +22,7 @@ When a program ends and its parent has waited for it, macOS adds its processor t
 parent keeps. The app now reads that count too, from the same answer it already asked for, so there
 is no new read. What earlier looks had already given the ended program is taken off first, so no time
 counts twice; a program that ended with its parent is taken off the next one up that still runs. The
-code is in `src-tauri/src/work_status/load/spent.rs`.
+code is in `src-tauri/crates/machine-facts/src/load/spent.rs`.
 
 ## What it saved
 

@@ -92,7 +92,7 @@ fn a_vault_outside_any_repository_is_not_measured_against_the_one_the_server_sta
 
     assert_eq!(answer["pathDrift"]["checked"], false);
     assert!(answer["pathDrift"]["hint"].as_str().is_some_and(|hint| {
-        hint.starts_with("Source paths were NOT checked. This vault is not inside a git repository")
+        hint.starts_with("Source paths were NOT checked. No code repository was found")
     }));
     assert_eq!(answer["evidenceDrift"]["checked"], false);
     assert!(answer.get("coverage").is_none());

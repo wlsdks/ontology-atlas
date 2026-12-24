@@ -1,0 +1,57 @@
+[
+  {
+    "answer": {
+      "kept": [
+        "src/clean.ts"
+      ],
+      "putBack": 1,
+      "state": "aborted"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "an edit on top of the merge"
+  },
+  {
+    "answer": {
+      "state": "changed"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "a file changed since"
+  },
+  {
+    "answer": {
+      "reason": "error: could not do it",
+      "state": "refused"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "Git refuses"
+  },
+  {
+    "answer": {
+      "paths": [
+        "mine.txt"
+      ],
+      "reason": "fatal: Unable to create '/work/shop/.git/index.lock': File exists.",
+      "state": "notBack"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "the index cannot be put back"
+  },
+  {
+    "answer": {
+      "file": "/work/shop/.git/index.lock",
+      "state": "locked"
+    },
+    "args": {
+      "question": "question"
+    },
+    "state": "another Git holds the lock"
+  }
+]

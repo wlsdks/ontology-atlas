@@ -6,20 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  PLATFORM_BY_ARCH,
   resolveArchDir,
   TAURI_CONFIG_PATH,
   buildManifest,
   findUpdaterArtifacts,
   readMinimumSystemVersion,
 } from "./build-updater-manifest.mjs";
-
-test("platform keys are Tauri's Rust target names, not our arch labels", () => {
-  // A typo fails silently — the app just says "no update".
-  assert.deepEqual(PLATFORM_BY_ARCH, {
-    aarch64: "darwin-aarch64",
-  });
-});
 
 test("download URLs pin the tag, never `latest`", () => {
   const manifest = buildManifest({
@@ -100,35 +92,27 @@ test("an archive without its .sig is refused — that build had no signing key",
   assert.match(message, /sig/);
 });
 
-test("finds the archive and signature pair", () => {
-  const directory = mkdtempSync(join(tmpdir(), "oa-updater-ok-"));
-  const archDir = join(directory, "aarch64");
-  mkdirSync(archDir, { recursive: true });
-  writeFileSync(join(archDir, "App.app.tar.gz"), "archive");
-  writeFileSync(join(archDir, "App.app.tar.gz.sig"), "signature-line\n");
-  try {
-    const found = findUpdaterArtifacts(archDir);
-    assert.equal(found.archiveName, "App.app.tar.gz");
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
 /**
  * CI names the arch folder after the artifact and may nest the archive below it, so
  * the fixture places files where the release job really puts them.
  */
-test("resolves the arch folder CI actually produces, not the bare arch name", () => {
-  const root = mkdtempSync(join(tmpdir(), "oa-archdir-"));
-  try {
-    mkdirSync(join(root, "ontology-atlas-macos-aarch64"), { recursive: true });
-    mkdirSync(join(root, "ontology-atlas-macos-x64"), { recursive: true });
-
-    assert.equal(resolveArchDir(root, "aarch64"), join(root, "ontology-atlas-macos-aarch64"));
-    assert.equal(resolveArchDir(root, "x64"), join(root, "ontology-atlas-macos-x64"));
-  } finally {
-    rmSync(root, { recursive: true, force: true });
+test("resolves the folder of the asked architecture alone, by the name CI gives it or the bare one", () => {
+  // Choosing wrong ships an app for another architecture; a naive `endsWith` lets "…-x64" match "…-aarch64".
+  for (const [folders, arch, found] of [
+    [["ontology-atlas-macos-aarch64", "ontology-atlas-macos-x64"], "aarch64", "ontology-atlas-macos-aarch64"],
+    [["ontology-atlas-macos-aarch64", "ontology-atlas-macos-x64"], "x64", "ontology-atlas-macos-x64"],
+    [["aarch64"], "aarch64", "aarch64"],
+    [["ontology-atlas-macos-aarch64"], "x64", null],
+  ]) {
+    const root = mkdtempSync(join(tmpdir(), "oa-archdir-"));
+    try {
+      for (const folder of folders) mkdirSync(join(root, folder));
+      assert.equal(resolveArchDir(root, arch), found && join(root, found), `${arch} in ${folders}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
+  assert.equal(resolveArchDir("/definitely/not/here", "aarch64"), null);
 });
 
 test("reaches the archive even when it sits a folder deeper than expected", () => {
@@ -178,33 +162,6 @@ test("two archives under one arch folder are refused, not guessed", () => {
   }
   assert.match(message, /2 \.app\.tar\.gz files/);
 });
-
-test("still resolves a bare arch folder", () => {
-  const root = mkdtempSync(join(tmpdir(), "oa-archdir-bare-"));
-  try {
-    mkdirSync(join(root, "aarch64"), { recursive: true });
-    assert.equal(resolveArchDir(root, "aarch64"), join(root, "aarch64"));
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("x64 does not match the aarch64 folder", () => {
-  // A naive `endsWith` lets a "…-x64" check match "…-aarch64". Choosing wrong ships
-  // users an app for a different architecture — a silent failure.
-  const root = mkdtempSync(join(tmpdir(), "oa-archdir-x-"));
-  try {
-    mkdirSync(join(root, "ontology-atlas-macos-aarch64"), { recursive: true });
-    assert.equal(resolveArchDir(root, "x64"), null);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("returns null when the root does not exist", () => {
-  assert.equal(resolveArchDir("/definitely/not/here", "aarch64"), null);
-});
-
 
 test("resolves a sole macOS artifact flattened by the downloader", () => {
   const root = mkdtempSync(join(tmpdir(), "oa-archdir-flat-"));
