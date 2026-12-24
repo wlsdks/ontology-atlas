@@ -955,7 +955,7 @@ pass the door (S10).
     that answer for the folder a window holds moved from `vault` up to `open_vault`.
   - The root passes in what runs rather than what is: Git's lookup for the grants, the listener of the
     folder watcher, the Improve history to forget, the end of a fix's chat, the smoke test's grant and
-    what a panic may not quote. `llm::folder_side::FolderSide` is the one trait: a turn takes the
+    what a panic may not quote. `llm::FolderSide` is the one trait: a turn takes the
     folder and seven answers of its tools, and tests give it a stand-in child.
   - One log line changed its target: "a rename that stopped left its new file" is now from
     `open_vault::edit`, and was from `vault::edit`. Its words are the same.
@@ -971,7 +971,7 @@ pass the door (S10).
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
-  another module no longer compiles. `vault` and `llm` are still open.
+  another module no longer compiles.
   - Before, others used 26 names, 10 of them past the top through seven inner modules. The top has 27
     now, so it is no shorter; what changed is that none is a part. Four answers replace what callers
     put together: the repository of a folder with a search that can be stopped, a vault's code folders
@@ -981,11 +981,31 @@ pass the door (S10).
     `BoundSource`'s files, and a repository's top is a type that only the trust check makes.
   - `git::commands` is the one inner name left, for `lib.rs` alone. A command is a function and two
     macros of Tauri's, so it takes whole files, and the shapes of the answers come with them. The
-    compiler lets every module name one, so T24 refuses it; `vault` and `llm` join its list.
+    compiler lets every module name one, so T24 refuses it. The other two modules join its list.
   - The stand-in for Git is `src/test_git.rs`, beside `test_program.rs`, and no part of `git`.
   - `git` cannot leave the app crate yet. It asks `vault` for grants, bindings and guarded writes,
     `llm` for the chat of a source briefing and the reads of a public pull request, and
     `code_reader` for which files and lines stay hidden. The other nine modules are S32's.
+- 2026-12-24: S33 part 2, `llm`, as built. Its top file has four groups, and `llm::commands` is for
+  `lib.rs` alone, by T24. `vault` is still open.
+  - Before, others used 64 names, 63 of them past the top through seven inner modules. The top has 43
+    names now, three of them for tests, and eight commands stand behind it. It is still a long top: 18
+    names are the numbers of search by meaning.
+  - A fault came out: any module could send any body to any address with no line in the transfer log.
+    A test in `jev` did, before the transport became private. Another module now sends a body only
+    with `send_with_line`, which takes the reserved line and refuses another host or other bytes than
+    the line names. Without a line it has a GET over https, which has no body.
+  - The question of a source briefing is one answer. Its caller had put together the page's request,
+    the folder of the log and the folder side, and so could have named another folder for the line.
+  - Three things are still the caller's. The folder a line or a build of numbers is written in is a
+    plain path until `vault` has its door (part 3), as `llm` stands below the grants. The address and
+    headers of a GET are its own words. The checks of a runner on this computer that name only a model
+    write no line.
+  - A new feature that asks a model has no general question to call. It writes the draft of its line,
+    reserves it and hands it over; it no longer times the send or records the end.
+  - `llm` cannot leave the app crate yet. It needs seven app modules: `blocking`, `child_process`,
+    `coded_error`, `lower_hex` and `system_calls`, which S32 moves, and `secrets` and `llm_audit`.
+    Its commands and `http` also stand on Tauri: the window, its state and the one runtime.
 - 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
   now on, not from S10: a trial that day found that a new code passed every check without a sentence.
   Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
