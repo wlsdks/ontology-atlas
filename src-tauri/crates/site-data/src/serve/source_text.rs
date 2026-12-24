@@ -1,5 +1,5 @@
 //! The commands that read one sent file: its units, a passage, its outline, a search in it, and the
-//! map analysis record, the activity log and the sent log.
+//! map analysis record, the files a vault keeps for the app and the sent log.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -9,10 +9,7 @@ use raw_source_text::{
     SearchableUnits, SourceFile, SourceReply, Unit, UnitNeedle, UnitsError, reply_for,
 };
 use serde::{Deserialize, Serialize};
-use vault_records::activity::{ActivityLog, ENTRIES_SHOWN};
-use vault_records::finished_check::FinishedCheckRead;
-use vault_records::heartbeat::HeartbeatRead;
-use vault_records::ledger::{LINES_TOLD, RoundsLedger};
+use vault_records::VaultRecord;
 use vault_records::log::Pass;
 use vault_records::sent::{ROWS_SHOWN, SentLog};
 
@@ -84,9 +81,9 @@ pub(super) fn answer_map_analysis_record(bytes: &str) -> serde_json::Result<Vec<
     ))
 }
 
-/// The log as the app's `vault_activity_log` tells it for a file of these bytes.
-pub(super) fn answer_activity_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
-    answer_log(bytes, |log| ActivityLog::read(log, ENTRIES_SHOWN, || false))
+/// A record as the app's fetch of it tells it for a file of these bytes.
+pub(super) fn answer_record<Told: VaultRecord>(bytes: &str) -> serde_json::Result<Vec<u8>> {
+    answer_log(bytes, |file| Told::read(file, || false))
 }
 
 /// The log as the app's `vault_sent_log` tells it for a file of these bytes.
@@ -97,25 +94,6 @@ pub(super) fn answer_sent_log(bytes: &str) -> serde_json::Result<Vec<u8>> {
             Pass::OutOfTime => Pass::OutOfTime,
         })
     })
-}
-
-/// The run history as the app's `vault_rounds_ledger` tells it for a file of these bytes.
-pub(super) fn answer_rounds_ledger(bytes: &str) -> serde_json::Result<Vec<u8>> {
-    answer_log(bytes, |ledger| {
-        RoundsLedger::read(ledger, LINES_TOLD, || false)
-    })
-}
-
-/// The check as the app's `vault_finished_check` tells it for a file of these bytes.
-pub(super) fn answer_finished_check(bytes: &str) -> serde_json::Result<Vec<u8>> {
-    answer_log(bytes, |file| {
-        FinishedCheckRead::read(file).map(Pass::ToTheEnd)
-    })
-}
-
-/// The heartbeat as the app's `vault_agent_heartbeat` tells it for a file of these bytes.
-pub(super) fn answer_heartbeat(bytes: &str) -> serde_json::Result<Vec<u8>> {
-    answer_log(bytes, |file| HeartbeatRead::read(file).map(Pass::ToTheEnd))
 }
 
 fn answer_log<Log: Serialize>(

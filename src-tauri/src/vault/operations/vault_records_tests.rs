@@ -11,16 +11,16 @@ const HEARTBEAT: &str = "vault_agent_heartbeat";
 
 const PASS: &str = r#"{"v":1,"id":"p1","startedAt":"2026-12-24T07:00:00Z","endedAt":"2026-12-24T07:00:01Z","outcome":"held"}"#;
 
-/// Each fetch with its file and what it is refused with when that file cannot be read.
-const FETCHES: [(&str, &str, &str); 3] = [
-    (LEDGER, "rounds-ledger.jsonl", "rounds-ledger-unreadable"),
-    (CHECK, "map-check-result.json", "finished-check-unreadable"),
-    (HEARTBEAT, "agent-activity.json", "heartbeat-unreadable"),
+/// Each fetch with its file.
+const FETCHES: [(&str, &str); 3] = [
+    (LEDGER, "rounds-ledger.jsonl"),
+    (CHECK, "map-check-result.json"),
+    (HEARTBEAT, "agent-activity.json"),
 ];
 
 #[test]
 fn a_vault_without_the_file_has_none_and_one_that_cannot_be_read_says_so() {
-    for (fetch, file, unreadable) in FETCHES {
+    for (fetch, file) in FETCHES {
         let vault = TestFolder::canonical("vault-records");
         let page = Page::granting(&vault);
         assert_eq!(
@@ -32,7 +32,7 @@ fn a_vault_without_the_file_has_none_and_one_that_cannot_be_read_says_so() {
         std::fs::create_dir_all(vault.join(".ontology-atlas").join(file)).unwrap();
         assert_eq!(
             page.failure_of(fetch, &vault),
-            json!({ "code": unreadable, "class": "outside", "retry": { "kind": "ask" } })
+            json!({ "code": "vault-record-unreadable", "class": "outside", "retry": { "kind": "ask" } })
         );
         std::fs::remove_dir_all(vault.join(".ontology-atlas")).unwrap();
         let elsewhere = TestFolder::canonical("vault-records-elsewhere");

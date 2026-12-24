@@ -74,6 +74,10 @@ use folder_answers::validation::{self, FolderAsked};
 use map_analysis_record::{MapAnalysisShare, widest_share};
 use raw_source_text::{read_source_passage, read_whole_source};
 use serde::{Deserialize, Serialize};
+use vault_records::activity::ActivityLog;
+use vault_records::finished_check::FinishedCheckRead;
+use vault_records::heartbeat::HeartbeatRead;
+use vault_records::ledger::RoundsLedger;
 
 use self::after_turn::{Pool, Pools, Reply, Written};
 use self::agent_files::{
@@ -87,8 +91,8 @@ use self::project_source::{
 };
 use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
 use self::source_text::{
-    SentFile, answer_activity_log, answer_finished_check, answer_heartbeat,
-    answer_map_analysis_record, answer_read, answer_rounds_ledger, answer_search, answer_sent_log,
+    SentFile, answer_map_analysis_record, answer_read, answer_record, answer_search,
+    answer_sent_log,
 };
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
@@ -432,10 +436,12 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         }
         Ok(Request::SourceSearch { file, needle }) => Reply::Now(answer_search(&file, &needle)),
         Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
-        Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_activity_log(&bytes)),
-        Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_heartbeat(&bytes)),
-        Ok(Request::FinishedCheck { bytes }) => Reply::Now(answer_finished_check(&bytes)),
-        Ok(Request::RoundsLedger { bytes }) => Reply::Now(answer_rounds_ledger(&bytes)),
+        Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_record::<ActivityLog>(&bytes)),
+        Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_record::<HeartbeatRead>(&bytes)),
+        Ok(Request::FinishedCheck { bytes }) => {
+            Reply::Now(answer_record::<FinishedCheckRead>(&bytes))
+        }
+        Ok(Request::RoundsLedger { bytes }) => Reply::Now(answer_record::<RoundsLedger>(&bytes)),
         Ok(Request::SentLog { bytes }) => Reply::Now(answer_sent_log(&bytes)),
         Ok(Request::WidestMappedShare { lines }) => answered::<_, &str>(Ok(widest_share(&lines))),
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {

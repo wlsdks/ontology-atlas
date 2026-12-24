@@ -97,9 +97,9 @@ describe('the rounds ledger of a folder', () => {
   it('says a ledger that cannot be read was not read, never that nothing ran', async () => {
     const disk = openAppDisk();
     disk.before(({ command }) => {
-      if (command === 'vault_rounds_ledger') throw { code: 'rounds-ledger-unreadable', class: 'outside', retry: { kind: 'ask' } };
+      if (command === 'vault_rounds_ledger') throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
     });
-    await expect(createVaultRoundLedger(disk.folder).read()).rejects.toMatchObject({ code: 'rounds-ledger-unreadable' });
+    await expect(createVaultRoundLedger(disk.folder).read()).rejects.toMatchObject({ code: 'vault-record-unreadable' });
   });
 });
 

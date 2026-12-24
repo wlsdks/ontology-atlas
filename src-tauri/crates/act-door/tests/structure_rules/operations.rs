@@ -11,6 +11,8 @@ use crate::words;
 
 /// Each kind of operation with the word its line starts with.
 const KINDS: [(&str, &str); 2] = [("Query", "query"), ("Fetch", "fetch")];
+/// A generic type that is an operation of its kind for each file it names: `type X = RecordOf<…>;`.
+const KINDS_OF_MANY: [(&str, &str); 1] = [("RecordOf", "fetch")];
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
 /// A read is named for what it returns.
@@ -126,13 +128,24 @@ fn operations_of(module: &Module) -> Vec<Operation> {
             kinds: impls
                 .iter()
                 .filter(|(_, _, other)| other == type_name)
-                .filter_map(|(_, implemented, _)| {
-                    let (_, word) = KINDS.iter().find(|(kind, _)| kind == implemented)?;
-                    Some(*word)
-                })
+                .filter_map(|(_, implemented, _)| word_of(&KINDS, implemented))
+                .chain(aliased(module, type_name).and_then(|of| word_of(&KINDS_OF_MANY, &of)))
                 .collect(),
         })
         .collect()
+}
+
+fn word_of(kinds: &[(&str, &'static str)], named: &str) -> Option<&'static str> {
+    let (_, word) = kinds.iter().find(|(kind, _)| *kind == named)?;
+    Some(*word)
+}
+
+/// The type `name` stands for, when `module` names it with `type`.
+fn aliased(module: &Module, name: &str) -> Option<String> {
+    module.items.iter().find_map(|item| match item {
+        Item::Type(alias) if alias.ident == name => type_name(&alias.ty),
+        _ => None,
+    })
 }
 
 fn type_name(written: &Type) -> Option<String> {

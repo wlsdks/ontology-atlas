@@ -7,12 +7,12 @@ import { readMcpJson, withoutAtlasEntry, type McpEntryOnDisk } from '../../lib/m
 import { createFile, createFileUnlessThere, openToChange, removeFile, replaceFile } from '@/shared/lib/vault-folder/checked-save';
 import { listTauriVaultLinks } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { toldRecord } from '@/shared/lib/vault-folder/told-record';
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
   nativeMapAnalysisRecord,
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
-import { call } from '@/shared/lib/atlas-client/call';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
   NO_ACP_WORK,
@@ -181,11 +181,8 @@ async function readAgentConfigStatus(
 
 /** Not read, it is not known whether an agent is at work: that is no idle vault. */
 async function readAgentActivityStatus(handle: FileSystemDirectoryHandle): Promise<AgentActivityStatus> {
-  const vaultPath = getTauriVaultRootPath(handle);
-  if (!vaultPath) return NO_AGENT_ACTIVITY;
-  const reply = await call('vault_agent_heartbeat', { vaultPath });
-  if (reply.kind === 'ok') return agentActivityStatusOf(reply.value);
-  return reply.failure.code === 'vault-missing' ? NO_AGENT_ACTIVITY : { kind: 'unreadable' };
+  const told = await toldRecord('vault_agent_heartbeat', handle);
+  return told.kind === 'gone' ? NO_AGENT_ACTIVITY : agentActivityStatusOf(told);
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */
@@ -250,11 +247,8 @@ function comparable(status: VaultSidecarStatuses[VaultSidecar] | null | undefine
  * record". The folder still opens either way.
  */
 export async function readAgentActivityLog(handle: FileSystemDirectoryHandle): Promise<AgentActivityLogRead> {
-  const vaultPath = getTauriVaultRootPath(handle);
-  if (!vaultPath) return ABSENT_AGENT_ACTIVITY_LOG;
-  const reply = await call('vault_activity_log', { vaultPath });
-  if (reply.kind === 'ok') return reply.value;
-  return reply.failure.code === 'vault-missing' ? ABSENT_AGENT_ACTIVITY_LOG : { kind: 'unreadable' };
+  const told = await toldRecord('vault_activity_log', handle);
+  return told.kind === 'gone' ? ABSENT_AGENT_ACTIVITY_LOG : told;
 }
 
 /**

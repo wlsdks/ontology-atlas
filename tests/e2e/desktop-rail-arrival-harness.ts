@@ -1227,11 +1227,7 @@ export async function installDesktopRailRuntime(
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
           }
-          case "vault_activity_log":
-          case "vault_agent_heartbeat":
-          case "vault_finished_check":
-          case "vault_rounds_ledger":
-          case "vault_sent_log": {
+          case command in input.recordFiles ? command : "vault_sent_log": {
             const vaultPath = String(args.vaultPath);
             if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
             const vault = servedAt(vaultPath);

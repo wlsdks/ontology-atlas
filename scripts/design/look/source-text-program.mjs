@@ -115,6 +115,12 @@ export const RECORD_FILES = {
   vault_rounds_ledger: ".ontology-atlas/rounds-ledger.jsonl",
 };
 
+/**
+ * @param {string} command
+ * @returns {command is keyof typeof RECORD_FILES}
+ */
+export const isRecordFetch = (command) => Object.hasOwn(RECORD_FILES, command);
+
 let program = null;
 
 /**

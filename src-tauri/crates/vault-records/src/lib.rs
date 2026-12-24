@@ -7,4 +7,7 @@ pub mod finished_check;
 pub mod heartbeat;
 pub mod ledger;
 pub mod log;
+mod record;
 pub mod sent;
+
+pub use record::VaultRecord;

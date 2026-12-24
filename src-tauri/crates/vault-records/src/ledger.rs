@@ -9,12 +9,12 @@ use atlas_contract::{ByteSize, Count, Millis, Moment, wire};
 use confined_files::{FormatStanding, number_standing};
 use serde_json::Value;
 
+use crate::VaultRecord;
 use crate::fields::{Fields, Word, unless_empty};
 use crate::log::{LastLines, LogLine, Pass, each_line};
 
-pub const ROUNDS_LEDGER: &str = "rounds-ledger.jsonl";
 /// As many lines as the writer keeps; a ledger merged by hand can hold more.
-pub const LINES_TOLD: usize = 500;
+const LINES_TOLD: usize = 500;
 /// The most the lines told may weigh together: 32 KB for each of them.
 const LINES_MAX_BYTES: usize = 16 * 1024 * 1024;
 /// The `v` this build writes.
@@ -448,10 +448,19 @@ enum Parsed {
     Damaged,
 }
 
+impl VaultRecord for RoundsLedger {
+    const FILE: &'static str = "rounds-ledger.jsonl";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, is_out_of_time: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        Self::last(from, LINES_TOLD, is_out_of_time)
+    }
+}
+
 impl RoundsLedger {
     /// Reads a whole ledger and tells its last `most` lines, or fails when they weigh over
     /// [`LINES_MAX_BYTES`]. O(bytes) time, O([`LINES_MAX_BYTES`] + longest line) memory.
-    pub fn read(
+    fn last(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,

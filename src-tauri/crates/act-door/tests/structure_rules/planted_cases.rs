@@ -88,6 +88,26 @@ fn a_line_a_merge_brought_back_or_kept_twice_is_named() {
 }
 
 #[test]
+fn a_file_may_name_a_generic_operation_and_is_still_one_of_one_kind() {
+    let record = GOOD
+        .replace("struct ShelfBook;", "type ShelfBook = RecordOf<Book>;")
+        .replace("impl Fetch for ShelfBook {}", "");
+    assert_eq!(found(LISTED, &record, &[]), Vec::<String>::new());
+    only(
+        &found(LISTED, &record.replace("RecordOf", "Vec"), &[]),
+        "[T3]",
+    );
+    only(
+        &found(
+            LISTED,
+            &format!("{record}impl Query for ShelfBook {{}}"),
+            &[],
+        ),
+        "[T3]",
+    );
+}
+
+#[test]
 fn a_file_holds_one_operation_of_one_kind() {
     only(&found(LISTED, "struct Helper;", &[]), "[T3]");
     let second = GOOD

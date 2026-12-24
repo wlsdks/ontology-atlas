@@ -8,11 +8,11 @@ use confined_files::{FormatStanding, number_standing};
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::VaultRecord;
 use crate::log::{LastLines, LogLine, Pass, each_line, fields_of};
 
-pub const ACTIVITY_LOG: &str = "activity.jsonl";
 /// As many entries as the bell's inbox and *Needs you* look back over.
-pub const ENTRIES_SHOWN: usize = 50;
+const ENTRIES_SHOWN: usize = 50;
 /// The most the lines of the entries told may weigh together. The longest line the server writes, for a
 /// batch of 50 relations with a reason of 300 characters each, is about 60 KB, so fifty of them fit.
 const ENTRIES_MAX_BYTES: usize = 4 * 1024 * 1024;
@@ -48,11 +48,20 @@ pub enum ActivityLog {
     },
 }
 
+impl VaultRecord for ActivityLog {
+    const FILE: &'static str = "activity.jsonl";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, is_out_of_time: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        Self::last(from, ENTRIES_SHOWN, is_out_of_time)
+    }
+}
+
 impl ActivityLog {
     /// Reads a whole log and keeps the last `most` entries, or fails when they weigh over
     /// [`ENTRIES_MAX_BYTES`]: a shorter list would not say what it lacks. O(bytes) time,
     /// O([`ENTRIES_MAX_BYTES`] + longest line) memory.
-    pub fn read(
+    fn last(
         from: impl Read,
         most: usize,
         is_out_of_time: impl FnMut() -> bool,
@@ -143,7 +152,7 @@ mod tests {
     use serde_json::json;
 
     fn read(log: &str, most: usize) -> Value {
-        match ActivityLog::read(log.as_bytes(), most, || false).expect("reads") {
+        match ActivityLog::last(log.as_bytes(), most, || false).expect("reads") {
             Pass::ToTheEnd(log) => serde_json::to_value(log).expect("writes"),
             Pass::OutOfTime => panic!("the time was never up"),
         }
@@ -243,7 +252,7 @@ mod tests {
         );
 
         let heavy = line(&"a".repeat(900_000)).repeat(10);
-        let refused = ActivityLog::read(heavy.as_bytes(), ENTRIES_SHOWN, || false);
+        let refused = ActivityLog::last(heavy.as_bytes(), ENTRIES_SHOWN, || false);
         assert!(refused.is_err(), "an answer of 9 MB crossed");
 
         let since = heavy + &own;
@@ -261,7 +270,7 @@ mod tests {
         for cut in 0..line.len() {
             let mut log = format!("{line}\n").into_bytes();
             log.extend_from_slice(&line.as_bytes()[..cut]);
-            let told = ActivityLog::read(log.as_slice(), 50, || false).expect("reads");
+            let told = ActivityLog::last(log.as_slice(), 50, || false).expect("reads");
             let Pass::ToTheEnd(ActivityLog::Read {
                 entries,
                 newer,
@@ -282,7 +291,7 @@ mod tests {
 
     #[test]
     fn a_log_not_read_to_its_end_in_time_gives_no_count() {
-        let pass = ActivityLog::read(&b"broken\n"[..], 50, || true).expect("reads");
+        let pass = ActivityLog::last(&b"broken\n"[..], 50, || true).expect("reads");
         assert_eq!(pass, Pass::OutOfTime);
     }
 }

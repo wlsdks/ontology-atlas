@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe('an activity log that was not read', () => {
   it.each([
-    refused('activity-log-unreadable', 'outside'),
+    refused('vault-record-unreadable', 'outside'),
     refused('vault-root-not-granted', 'not-allowed'),
     refused('deadline-passed', 'not-now'),
   ])('is unreadable and never "nothing on record": $code', async (failure) => {

@@ -3,13 +3,13 @@
 
 export interface VaultOperations {
   /** What agents wrote in a vault, from its activity log. */
-  vault_activity_log: { kind: 'fetch'; input: VaultActivityLogInput; output: ActivityLog; code: 'activity-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_activity_log: { kind: 'fetch'; input: VaultRecordAsked; output: ActivityLog; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** Whether an agent says it is at work in a vault. */
-  vault_agent_heartbeat: { kind: 'fetch'; input: VaultAgentHeartbeatInput; output: HeartbeatRead; code: 'heartbeat-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The last finished map check of a vault. */
-  vault_finished_check: { kind: 'fetch'; input: VaultFinishedCheckInput; output: FinishedCheckRead; code: 'finished-check-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What ran in a vault, from its rounds ledger. */
-  vault_rounds_ledger: { kind: 'fetch'; input: VaultRoundsLedgerInput; output: RoundsLedger; code: 'rounds-ledger-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What left the computer for a model, from a vault's sent log. */
   vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
 }
@@ -410,12 +410,6 @@ export type UndoAction = "restored" | "removed" | "failed" | "left";
 
 export type UndoReason = "not-draft" | "duplicate-key" | "forbidden-key" | "no-frontmatter" | "unreadable";
 
-export type VaultActivityLogInput = { vaultPath: AskedVault, };
-
-export type VaultAgentHeartbeatInput = { vaultPath: AskedVault, };
-
-export type VaultFinishedCheckInput = { vaultPath: AskedVault, };
-
-export type VaultRoundsLedgerInput = { vaultPath: AskedVault, };
+export type VaultRecordAsked = { vaultPath: AskedVault, };
 
 export type VaultSentLogInput = { vaultPath: AskedVault, };

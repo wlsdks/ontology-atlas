@@ -38,7 +38,7 @@ describe('the last finished map check', () => {
   it('says so when the system refuses the read', async () => {
     const disk = openAppDisk();
     disk.before(() => {
-      throw { code: 'finished-check-unreadable', class: 'outside', retry: { kind: 'ask' } };
+      throw { code: 'vault-record-unreadable', class: 'outside', retry: { kind: 'ask' } };
     });
     expect(await openFinishedMapCheckFile(disk.folder).read()).toEqual({ status: 'unreadable' });
   });

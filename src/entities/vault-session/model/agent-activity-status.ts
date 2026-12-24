@@ -11,7 +11,7 @@ export type AgentActivityStatus =
 
 export const NO_AGENT_ACTIVITY: AgentActivityStatus = Object.freeze({ kind: 'absent' });
 
-export function agentActivityStatusOf(told: HeartbeatRead, nowMs = Date.now()): AgentActivityStatus {
+export function agentActivityStatusOf(told: HeartbeatRead | { kind: 'unreadable' }, nowMs = Date.now()): AgentActivityStatus {
   return told.kind === 'written' ? { ...told, stale: nowMs > Date.parse(told.heartbeat.staleAt) } : told;
 }
 

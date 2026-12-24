@@ -6,13 +6,15 @@
 use std::io::{self, Read};
 
 use atlas_contract::{Count, Moment, wire};
-use confined_files::{FormatStanding, number_standing, reads_as_newer};
+use confined_files::{FormatStanding, number_standing};
 use serde_json::Value;
 
+use crate::VaultRecord;
 use crate::fields::{Fields, Word};
 use crate::ledger::RunId;
+use crate::log::Pass;
+use crate::record::OneObject;
 
-pub const FINISHED_CHECK: &str = "map-check-result.json";
 /// Twice what Atlas writes; a longer file is not one of its own.
 const FILE_MAX_BYTES: usize = 4_000_000;
 const FINDINGS_MAX: usize = 5_000;
@@ -105,33 +107,22 @@ impl Word for FindingRule {
     ];
 }
 
-impl FinishedCheckRead {
-    /// Reads a whole file, holding at most [`FILE_MAX_BYTES`] of it.
-    pub fn read(mut from: impl Read) -> io::Result<Self> {
-        let mut text = Vec::new();
-        from.by_ref()
-            .take(FILE_MAX_BYTES as u64 + 1)
-            .read_to_end(&mut text)?;
-        if text.len() <= FILE_MAX_BYTES {
-            if text.trim_ascii().is_empty() {
-                return Ok(Self::Absent);
-            }
-            if let Some(check) = parse(&text) {
-                return Ok(Self::Finished { check });
-            }
-        }
-        Ok(
-            if reads_as_newer(text.as_slice().chain(from), "v", FORMAT)? {
-                Self::Newer
-            } else {
-                Self::Damaged
-            },
-        )
+impl VaultRecord for FinishedCheckRead {
+    const FILE: &'static str = "map-check-result.json";
+    const ABSENT: Self = Self::Absent;
+
+    fn read(from: impl Read, _: impl FnMut() -> bool) -> io::Result<Pass<Self>> {
+        let read = OneObject::read(from, FILE_MAX_BYTES, FORMAT, parse)?;
+        Ok(Pass::ToTheEnd(match read {
+            OneObject::Blank => Self::Absent,
+            OneObject::Read(check) => Self::Finished { check },
+            OneObject::Newer => Self::Newer,
+            OneObject::Damaged => Self::Damaged,
+        }))
     }
 }
 
-fn parse(text: &[u8]) -> Option<FinishedCheck> {
-    let mut file = Fields::read(text)?;
+fn parse(mut file: Fields) -> Option<FinishedCheck> {
     if number_standing(file.get("v"), FORMAT) != FormatStanding::Own {
         return None;
     }
