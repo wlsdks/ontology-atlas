@@ -23,6 +23,10 @@ const IGNORED_CHECK_CAP: usize = 400;
 /// Claude Code's own settings for one person; never in Git, so never restorable.
 const LOCAL_SETTINGS: &str = ".claude/settings.local.json";
 
+/// What Git's log of a branch says of its creation when Put back made it. Git writes no such word
+/// for a detached worktree, which reads as one without a commit of its own.
+pub(super) const PUT_BACK: &str = "atlas: put back";
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FetchOutcome {
     pub(super) state: FetchState,
@@ -431,7 +435,7 @@ impl Census {
             && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
         {
             return item.worktree.as_ref().map_or(Verdict::Unlisted, |target| {
-                Verdict::Keep(self.without_work(&target.path))
+                Verdict::Keep(self.without_work(item, &target.path))
             });
         }
         let mut ignored = Vec::new();
@@ -513,7 +517,7 @@ impl Census {
 
     /// Why a worktree without a commit of its own stays: who works there or what is not committed
     /// goes before saying that nothing was done.
-    fn without_work(&self, worktree: &Path) -> KeptReason {
+    fn without_work(&self, item: &Item, worktree: &Path) -> KeptReason {
         if !worktree.exists() {
             return KeptReason::FolderGone;
         }
@@ -524,7 +528,13 @@ impl Census {
                     .err()
                     .filter(|reason| *reason == KeptReason::Uncommitted)
             })
-            .unwrap_or(KeptReason::NoWork)
+            .unwrap_or_else(|| {
+                let line = self.creation_of(item).unwrap_or_default();
+                match line.split_once('\t') {
+                    Some((_, PUT_BACK)) => KeptReason::PutBack,
+                    _ => KeptReason::NoWork,
+                }
+            })
     }
 
     /// The branch whose history holds this one, when another local branch does.
@@ -553,6 +563,12 @@ impl Census {
     /// The first reflog entry's new id is where the branch was created; a head still there never
     /// moved. A detached worktree reads its own `HEAD` log.
     fn moved_since_created(&self, item: &Item) -> bool {
+        self.creation_of(item)
+            .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
+            .is_some_and(|created| created != item.sha)
+    }
+
+    fn creation_of(&self, item: &Item) -> Option<String> {
         let log = match (&item.branch, &item.worktree) {
             (Some(branch), _) if is_plain_ref_name(branch) => self
                 .common_dir
@@ -561,11 +577,9 @@ impl Census {
                 .join("heads")
                 .join(branch),
             (None, Some(target)) => target.git_dir.join("logs").join("HEAD"),
-            _ => return false,
+            _ => return None,
         };
         read_first_line(&log)
-            .and_then(|line| line.split_whitespace().nth(1).map(str::to_string))
-            .is_some_and(|created| created != item.sha)
     }
 
     fn held(&self, worktree: &Path) -> Option<KeptReason> {

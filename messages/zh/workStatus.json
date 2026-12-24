@@ -258,6 +258,7 @@
       "main": "这是主检出，不会清理",
       "base": "它就在 {base} 分支上",
       "noWork": "没有自己的提交：还没有提交过，或 {base} 已直接推进到它。",
+      "putBack": "这是 Atlas 放回的，因此保持不动。如不需要，请手动删除。",
       "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
       "unmatched": "无法与 Git 自己的记录对应",
       "holdsWorktree": "其中还有另一个工作树：{paths}。请先移动或删除它。",

@@ -352,6 +352,36 @@ fn what_is_pressed_while_a_removal_runs_waits_and_then_looks_again() {
 }
 
 #[test]
+fn what_was_put_back_is_left_alone_until_its_branch_moves() {
+    let repo = Repo::new("door-put-back-stays");
+    let path = repo.merged_worktree("feat/one");
+    let atlas = Atlas::over(&data_of(&repo));
+    let kept = |offer: &Value| {
+        let kept = offer["shown"]["kept"].as_array().unwrap().iter();
+        let of_one = kept.filter(|row| row["item"]["branch"] == "feat/one");
+        of_one.map(|row| row["reason"].clone()).collect::<Vec<_>>()
+    };
+
+    let removal = atlas.removal_of(&repo);
+    atlas.pressed(&removal).unwrap();
+    let put_back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&put_back), ["whole"]);
+    assert_eq!(
+        kept(&atlas.removal_of(&repo)),
+        [json!({ "kind": "put-back" })]
+    );
+
+    fs::write(path.join("draft.md"), "unsaved").unwrap();
+    assert_eq!(
+        kept(&atlas.removal_of(&repo)),
+        [json!({ "kind": "uncommitted" })]
+    );
+    repo.commit_in(&path, "draft.md");
+    repo.merge("feat/one");
+    assert_eq!(atlas.ends(&atlas.removal_of(&repo)), ["nothing"]);
+}
+
+#[test]
 fn put_back_leaves_a_name_and_a_folder_that_are_taken() {
     let repo = Repo::new("door-taken");
     let folder = repo.merged_worktree("feat/a-folder");

@@ -521,7 +521,9 @@ worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect 
 A failed fetch judges from the last fetched `origin/<base>` and says when that
 was; a repository without `origin` judges from the local base. Every worktree has
 an answer: what is not removed is named with why, the main checkout and one whose
-folder is gone included; a branch without a worktree that never moved is left out.
+folder is gone included; a branch without a worktree that never moved is left out. A worktree whose branch
+Put back made is left alone until the branch moves, and its row says so; Git keeps no
+such mark for a detached one, which reads as having no commit of its own.
 
 The cleanup dialog opens in the centre. Only the first press on this Mac shows
 the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts

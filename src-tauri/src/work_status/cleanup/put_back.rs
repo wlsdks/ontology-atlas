@@ -5,7 +5,7 @@ use atlas_contract::{Budget, Halt};
 
 use super::grant::{RepositoryRefused, still_granted};
 use super::now::{BranchNow, WorktreeNow};
-use super::plan::{WorktreeTarget, settings_of};
+use super::plan::{PUT_BACK, WorktreeTarget, settings_of};
 use super::removal::named;
 use super::removed::Removed;
 use crate::git::{Changed, changed};
@@ -177,7 +177,7 @@ impl Performs<WorkStatusCleanupPutBack> for Running {
 fn make_branch(name: &str, removed: &Removed, places: &Places) -> Became<(), ()> {
     let root = &places.root;
     let reference = format!("refs/heads/{name}");
-    let made = ["update-ref", &reference, &removed.sha, ""];
+    let made = ["update-ref", "-m", PUT_BACK, &reference, &removed.sha, ""];
     match changed(root, &made, || BranchNow::read(root, name)) {
         Changed::Done => {}
         Changed::CannotTell(BranchNow::At(sha)) if sha == removed.sha => {}
