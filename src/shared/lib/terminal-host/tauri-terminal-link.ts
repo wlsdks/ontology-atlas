@@ -55,21 +55,35 @@ export function terminalLink(id: string): TerminalLink {
     drawn(bytes) {
       if (listener) call('terminal_drawn', { id, bytes }).catch(tell);
     },
-    listen(onBytes, onProblem) {
+    listen(onSize, onBytes, onProblem) {
       const own = { onProblem };
       listener = own;
-      const output = new Channel<ArrayBuffer>((bytes) => {
-        if (listener === own) onBytes(new Uint8Array(bytes));
+      // The output may overtake the answer that says for which size it was drawn.
+      let early: Uint8Array[] | null = [];
+      const output = new Channel<ArrayBuffer>((message) => {
+        if (listener !== own) return;
+        const bytes = new Uint8Array(message);
+        if (early) early.push(bytes);
+        else onBytes(bytes);
       });
-      const attached = call<number>('terminal_attach', { id, output });
-      attached.catch((problem: unknown) => {
-        if (listener === own) onProblem(problem);
-      });
+      const attached = call<{ attach: number; cols: number; rows: number }>('terminal_attach', { id, output });
+      attached.then(
+        ({ cols, rows }) => {
+          if (listener !== own) return;
+          onSize(cols, rows);
+          const waited = early ?? [];
+          early = null;
+          waited.forEach(onBytes);
+        },
+        (problem: unknown) => {
+          if (listener === own) onProblem(problem);
+        },
+      );
       return () => {
         if (listener === own) listener = null;
         // By its own number, so a listener that came since is not cut. Without an attach there is
         // nothing to leave, and `onProblem` was told why.
-        attached.then((attach) => call('terminal_detach', { id, attach })).catch(tell);
+        attached.then(({ attach }) => call('terminal_detach', { id, attach })).catch(tell);
       };
     },
   };

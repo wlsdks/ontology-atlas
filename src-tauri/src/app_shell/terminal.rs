@@ -15,16 +15,26 @@ use terminal_host::{Kind, Refusal, Size, State as Life, Terminals};
 use crate::blocking::run_blocking;
 use crate::coded_error::coded;
 
+/// `attach` is the number that `terminal_detach` takes. What is held was drawn for `cols` and `rows`.
+#[derive(Serialize)]
+pub(crate) struct Attached {
+    attach: u32,
+    cols: u16,
+    rows: u16,
+}
+
 /// Sends `output` what is held of the terminal, then what it draws, as raw bytes; an empty message
-/// is the program's end. Returns the number that `terminal_detach` takes.
+/// is the program's end.
 #[tauri::command]
 pub(crate) fn terminal_attach(
     terminals: State<'_, Terminals>,
     id: String,
     output: Channel<InvokeResponseBody>,
-) -> Result<u32, String> {
+) -> Result<Attached, String> {
     let page = move |bytes| output.send(InvokeResponseBody::Raw(bytes)).is_ok();
-    terminals.attach(&id, Arc::new(page)).map_err(told)
+    let Size { cols, rows } = terminals.size(&id).map_err(told)?;
+    let attach = terminals.attach(&id, Arc::new(page)).map_err(told)?;
+    Ok(Attached { attach, cols, rows })
 }
 
 #[tauri::command]

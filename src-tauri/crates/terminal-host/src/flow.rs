@@ -152,11 +152,8 @@ impl Flow {
         Ok(())
     }
 
-    /// A pane that is folded away has no size, and its program keeps the last one.
     pub(crate) fn resize(&mut self, size: Size) {
-        if size.cols > 0 && size.rows > 0 {
-            self.size = Some(size);
-        }
+        self.size = Some(size);
     }
 
     pub(crate) fn life(&self) -> Life {

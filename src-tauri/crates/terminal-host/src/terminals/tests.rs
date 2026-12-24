@@ -225,8 +225,24 @@ fn a_new_size_reaches_the_program_and_a_folded_pane_changes_none() {
     let desk = Desk::with("/bin/zsh");
     let (id, screen) = desk.shell();
     let resize = |cols, rows| desk.terminals.resize(&id, Size { cols, rows }).unwrap();
+    let size = || desk.terminals.size(&id).unwrap();
+    assert_ne!(
+        size(),
+        Size {
+            cols: 101,
+            rows: 31
+        }
+    );
     resize(101, 31);
     resize(0, 0);
+    assert_eq!(
+        size(),
+        Size {
+            cols: 101,
+            rows: 31
+        },
+        "a page that comes draws at it"
+    );
     desk.run(&id, "stty size");
     screen.wait_for("31 101");
 }
@@ -469,7 +485,10 @@ fn what_cannot_be_told_from_a_waiting_shell_is_not_called_a_no() {
     }
     desk.program("claude", "#!/bin/bash\nexit 0\n");
     let id = desk.open(Program::Claude(first_of("M")));
-    assert_eq!(desk.terminals.runs_a_program(&id).unwrap(), None);
+    let runs = || desk.terminals.runs_a_program(&id).unwrap();
+    until("the end of claude", || runs() == Some(false), String::new);
+    desk.terminals.write(&id, "sleep 61\r").unwrap();
+    assert_eq!(runs(), None, "a line was typed since Claude Code left");
     let unknown = desk.terminals.runs_a_program("none");
     assert!(matches!(unknown, Err(Refusal::Unknown)));
 }
@@ -1124,7 +1143,7 @@ fn a_paused_claude_code_comes_back_when_the_shell_beside_it_is_left() {
             let screen = desk.watch(&id);
             let agent = || desk.listed(&id).agent.unwrap();
             screen.wait_for("at work");
-            screen.wait_for("Type exit to go back to it.");
+            screen.wait_for("Type exit to go back to it: fg does not reach it from here.");
             screen.wait_for("ready> ");
             assert_eq!(agent(), Agent::Paused, "{shell}");
             assert!(!screen.text().contains("back again"));
