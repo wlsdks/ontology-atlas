@@ -47,6 +47,14 @@ export function periodLabel(period: BriefingPeriod, range: BriefingRange, locale
 }
 
 export interface BriefingCommit { hash: string; subject: string; message?: string; messageComplete?: boolean; paths: string[] }
+/** The files no concept cites, and those the map could not be asked about, beside the groups of concepts. */
+export const UNMAPPED = 'unmapped';
+export const NOT_LOOKED_AT = 'not-looked-at';
+export const isOfConcept = ({ id }: Pick<ConceptGroup, 'id'>) => id !== UNMAPPED && id !== NOT_LOOKED_AT;
+
+/** Whether the map was asked about the file: a question that failed gives no answer. */
+export const isLookedAt = (answer: FileAnswer | undefined) => answer !== undefined && answer.kind !== 'not-looked-at';
+
 export interface ConceptGroup { id: string; title: string; paths: string[]; commits: BriefingCommit[] }
 
 /** Each group's commits, in commit order: the commits touching any of its paths. O(commits × paths). */
@@ -73,7 +81,8 @@ export function changedPaths(commits: readonly BriefingCommit[]): string[] {
 
 /**
  * The commits by the concepts that cite what they changed, as `answers` says of each changed path
- * (`useFileConcepts`); several may cite one path, and one that none cites is unmapped.
+ * (`useFileConcepts`); several may cite one path, one that none cites is unmapped, and
+ * one not looked for is apart from both. With no concept open, nothing was asked and all is unmapped.
  * O(docs + commits × paths).
  */
 export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly VaultDoc[], locale: string, answers: ReadonlyMap<string, FileAnswer>) {
@@ -81,11 +90,12 @@ export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly
   const groups = new Map<string, ConceptGroup>();
   const allPaths = changedPaths(commits);
   const conceptsByPath = new Map<string, string[]>();
-  let unmapped = 0;
+  const without = { [UNMAPPED]: 0, [NOT_LOOKED_AT]: 0 };
   for (const path of allPaths) {
     const concepts = citedBy(answers.get(path), 'note').filter(slug => bySlug.has(slug));
-    if (concepts.length) conceptsByPath.set(path, concepts); else unmapped++;
-    for (const id of concepts.length ? concepts : ['unmapped']) {
+    const none = docs.length > 0 && !isLookedAt(answers.get(path)) ? NOT_LOOKED_AT : UNMAPPED;
+    if (concepts.length) conceptsByPath.set(path, concepts); else without[none]++;
+    for (const id of concepts.length ? concepts : [none]) {
       const doc = bySlug.get(id);
       const display = doc?.frontmatter[`display_${locale}`];
       let group = groups.get(id);
@@ -96,12 +106,14 @@ export function groupBriefing(commits: readonly BriefingCommit[], docs: readonly
   attachCommits(groups.values(), commits);
   const emptyCommits = commits.filter(commit => !commit.paths.length);
   if (emptyCommits.length) {
-    const unmappedGroup = groups.get('unmapped') ?? { id: 'unmapped', title: '', paths: [], commits: [] };
+    const unmappedGroup = groups.get(UNMAPPED) ?? { id: UNMAPPED, title: '', paths: [], commits: [] };
     unmappedGroup.commits.push(...emptyCommits);
-    groups.set('unmapped', unmappedGroup);
+    groups.set(UNMAPPED, unmappedGroup);
   }
-  const rows = [...groups.values()].sort((a, b) => a.id === 'unmapped' ? 1 : b.id === 'unmapped' ? -1 : b.paths.length - a.paths.length || compareText(a.id, b.id));
-  return { groups: rows, files: allPaths.length, mapped: allPaths.length - unmapped, unmapped, conceptsByPath };
+  const last = ({ id }: ConceptGroup) => [NOT_LOOKED_AT, UNMAPPED].indexOf(id);
+  const rows = [...groups.values()].sort((a, b) => last(a) - last(b) || b.paths.length - a.paths.length || compareText(a.id, b.id));
+  const { [UNMAPPED]: unmapped, [NOT_LOOKED_AT]: notLookedAt } = without;
+  return { groups: rows, files: allPaths.length, mapped: conceptsByPath.size, unmapped, notLookedAt, conceptsByPath };
 }
 
 /** Literal location buckets partition unmapped paths; they make no capability claim. */

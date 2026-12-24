@@ -27,7 +27,7 @@ import { WaitStage } from '@/shared/ui/status/wait-stage';
 import { cn } from '@/shared/lib/cn';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type BriefingCommit } from '@/shared/lib/git/tauri-change-briefing';
-import { briefingRange, groupSourceAreas, localDate, movePeriod, periodLabel, type BriefingPeriod } from '../model/briefing-model';
+import { briefingRange, groupSourceAreas, isOfConcept, localDate, movePeriod, NOT_LOOKED_AT, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
 import { useBriefing } from '../model/use-briefing';
@@ -688,7 +688,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
           {selected && readingGroup && <section ref={evidenceRef} tabIndex={-1} aria-label={t('evidence')} className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 space-y-1">
-                <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
+                <h2 className="break-all text-title font-[var(--font-weight-strong)]">{current?.area ? (readingGroup.id === '.' ? t('rootFiles') : readingGroup.title) : selected.id === NOT_LOOKED_AT ? t('lastWork.notLookedAtHeader') : selected.id === 'unmapped' ? (sourceChoice ? git('sourceHeading') : t('unmapped')) : selected.title}</h2>
                 <p className="text-label text-[color:var(--color-text-secondary)]">{t('groupCounts', { commits: readingGroup.commits.length, files: readingGroup.paths.length })}</p>
               </div>
               <Button variant="ghost" size="sm" onClick={back}>{t('back')}</Button>
@@ -700,7 +700,7 @@ export function ChangeBriefingPage({ runner, addressedTab, unverified }: { runne
                 {areas.map(area => <Button key={area.id} variant={current?.area === area.id ? 'outline' : 'ghost'} size="sm" aria-pressed={current?.area === area.id} onClick={() => chooseArea(area.id)}>{area.id === '.' ? t('rootFiles') : area.title} · {area.paths.length}</Button>)}
               </div>
             </Disclosure>}
-            {selected.id !== 'unmapped' && <Link {...topologyReturnAddress(selected.id)} className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openConcept')}</Link>}
+            {isOfConcept(selected) && <Link {...topologyReturnAddress(selected.id)} className={controlClass({ shape: 'chip', hoverSurface: 'lift', hoverInk: 'strong' })}>{t('openConcept')}</Link>}
               <div className="@container/briefing-files min-w-0">
               <span ref={layoutMarkerRef} aria-hidden className="block h-px w-px @[56rem]/briefing-files:w-0" />
               <div className="grid min-w-0 gap-5 @[56rem]/briefing-files:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">

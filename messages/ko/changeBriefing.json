@@ -209,6 +209,7 @@
   "head": "기준 커밋 {hash}",
   "scope": "작업이 머지되는 브랜치의 커밋만 세요(first-parent). 머지된 브랜치 안의 커밋은 따로 세지 않고, 커밋하지 않은 변경은 포함하지 않아요.",
   "coverage": "개념과 맞춰진 파일 {mapped}개 · 맞춰지지 않은 파일 {unmapped}개",
+  "filesNotLookedAt": "지도에서 찾아보지 못한 파일 {count}개",
   "partial": "이 기간의 일부만 읽었어요. 날짜 범위를 좁히면 전부 볼 수 있어요.",
   "limit": "읽기 한도: 커밋 {limit}개 · 출력 8 MiB · 파일 경로 20,000개. 합계는 읽은 범위만 세요.",
   "groupCounts": "커밋 {commits}개 · 변경된 파일 {files}개",

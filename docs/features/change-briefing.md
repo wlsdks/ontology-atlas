@@ -62,6 +62,7 @@ counted in the sentence under the title. With several connected code folders the
   file itself, else the nearest cited folder over it); a domain, capability or element names the file in
   its text; no concept cites it and one has its code nearest, with the folder that rests on; no concept
   cites it; or it was not looked for, because Atlas does not know which code folder of the map it is in.
+  Merged counts and lists the last kind apart, by release and in the changed files.
   A project's text names what the map does not cover yet, so it is not read for this. A file commits
   moved is still cited by the concept that has an earlier name of it.
 - Only a citation by path marks a concept: in the lists and counts of Last work, Merged and Releases,

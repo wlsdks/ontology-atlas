@@ -209,6 +209,7 @@
   "head": "Read at {hash}",
   "scope": "Commits on the branch your work merges into (first-parent). Commits inside merged branches are not counted separately. Uncommitted changes are excluded.",
   "coverage": "{mapped, plural, one {# file} other {# files}} matched to a concept · {unmapped} not matched",
+  "filesNotLookedAt": "{count, plural, one {# file} other {# files}} not looked for on the map",
   "partial": "Only part of this period was read. Narrow the dates to see all of it.",
   "limit": "Read limits: {limit, plural, one {# commit} other {# commits}} · 8 MiB of output · 20,000 file paths. Totals count only what was read.",
   "groupCounts": "{commits, plural, one {# commit} other {# commits}} · {files, plural, one {# file} other {# files}} changed",

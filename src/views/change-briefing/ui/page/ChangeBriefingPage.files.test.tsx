@@ -19,7 +19,31 @@ async function openFiles(mode?: string) {
   return page;
 }
 
+type Invoke = (command: string, args: Record<string, unknown>) => Promise<unknown>;
+/** Rust's answer to which concepts the files touch, replaced. */
+const saying = (files: (asked: number) => Promise<unknown>) => (invoke: Invoke): Invoke => async (command, args) => {
+  const question = args.question as { ask?: string; paths?: string[] } | undefined;
+  return question?.ask === 'concepts-of' ? files(question.paths!.length) : invoke(command, args);
+};
+
 describe('Changes page files', () => {
+  it.each<[string, (asked: number) => Promise<unknown>]>([
+    ['two code folders answer to the paths', async asked => ({ answer: 'concepts-of', files: Array.from({ length: asked }, () => ({ kind: 'not-looked-at', why: 'several-folders' })) })],
+    ['the question fails', () => Promise.reject(new Error('gone'))],
+  ])('says the files were not looked for, never that no concept cites them, when %s', async (_, files) => {
+    await openChanges({ wrap: saying(files) });
+    await openOriginals();
+    fireEvent.click(screen.getByTestId('briefing-source-browser'));
+    const overview = await screen.findByTestId('briefing-overview');
+    const group = within(overview).getByTestId('briefing-group-not-looked-at');
+    expect(group).toHaveTextContent('Not looked for');
+    expect(overview).toHaveTextContent('0 files matched to a concept · 0 not matched · 2 files not looked for on the map');
+    expect(within(overview).queryByTestId('briefing-group-unmapped')).toBeNull();
+    fireEvent.click(group);
+    expect(within(evidence()).getByRole('heading', { name: 'Not looked for' })).toBeInTheDocument();
+    expect(within(evidence()).queryByRole('link', { name: 'Show concept on map' })).toBeNull();
+  });
+
   it('reads grouped source evidence and actual changed lines, then the net comparison', async () => {
     await openFiles();
     const group = screen.getByTestId('briefing-group-elements/checkout-service');

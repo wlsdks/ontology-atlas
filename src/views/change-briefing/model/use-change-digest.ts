@@ -3,7 +3,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import type { ChangeBriefing } from '@/shared/lib/git/tauri-change-briefing';
 import { useFileConcepts } from '@/features/vault-ontology';
 import { MAP_CONCEPT_KINDS } from '@/shared/lib/open-vault/validation-protocol';
-import { changedPaths, groupBriefing } from './briefing-model';
+import { changedPaths, groupBriefing, isLookedAt, isOfConcept } from './briefing-model';
 import { buildChangeDigest } from './change-digest';
 
 const NO_PATHS: readonly string[] = [];
@@ -13,13 +13,13 @@ export function useChangeDigest(data: ChangeBriefing | null, docs: readonly Vaul
   const paths = useMemo(() => data && needsGroups ? changedPaths(data.commits) : NO_PATHS, [data, needsGroups]);
   // A repository picked beside the vault has no map here, so nothing is asked of the open folder.
   const answers = useFileConcepts(docs.length ? paths : NO_PATHS, data?.sourceRoot || null, project || null);
-  // Nothing is grouped until Rust has said what each path belongs to: every path would flash unmapped.
+  // Nothing is grouped until Rust has said what each path belongs to: every path would flash as not looked for.
   const conceptGroups = useMemo(() => data && needsGroups && answers ? groupBriefing(data.commits, docs, locale, answers) : null, [data, needsGroups, docs, locale, answers]);
-  const conceptTitles = useMemo(() => new Map((conceptGroups?.groups ?? []).filter(group => group.id !== 'unmapped').map(group => [group.id, group.title || group.id])), [conceptGroups]);
+  const conceptTitles = useMemo(() => new Map((conceptGroups?.groups ?? []).filter(isOfConcept).map(group => [group.id, group.title || group.id])), [conceptGroups]);
   const conceptDomains = useMemo(() => domainTitles(conceptTitles, docs, locale), [conceptTitles, docs, locale]);
   const documents = useMemo(() => conceptDocumentPaths(docs, vaultRoot, data?.sourceRoot ?? ''), [docs, vaultRoot, data?.sourceRoot]);
   const readable = data && (data.status === 'measured' || data.status === 'partial');
-  const digest = useMemo(() => show.digest && readable && data.commits.length && conceptGroups && answers ? buildChangeDigest(data.commits, conceptGroups.conceptsByPath, documents, path => answers.get(path)?.kind !== 'not-looked-at' && answers.has(path)) : null, [show.digest, readable, data, conceptGroups, answers, documents]);
+  const digest = useMemo(() => show.digest && readable && data.commits.length && conceptGroups && answers ? buildChangeDigest(data.commits, conceptGroups.conceptsByPath, documents, path => isLookedAt(answers.get(path))) : null, [show.digest, readable, data, conceptGroups, answers, documents]);
   return { conceptGroups, conceptTitles, conceptDomains, digest };
 }
 

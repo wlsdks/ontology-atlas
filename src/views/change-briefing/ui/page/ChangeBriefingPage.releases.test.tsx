@@ -35,6 +35,20 @@ describe('Changes page by release', () => {
     expect(concept.getAttribute('href')).toMatch(/\/topology\/\?p=/);
   });
 
+  it('says how many files of a release were not looked for, never that no concept cites one', async () => {
+    const releases = releasesBridge(SMALL_HISTORY);
+    await openChanges({ wrap: invoke => async (command, args) => {
+      const question = args.question as { ask?: string; paths?: string[] } | undefined;
+      if (question?.ask !== 'concepts-of') return releases.wrap(invoke)(command, args);
+      return { answer: 'concepts-of', files: question.paths!.map(() => ({ kind: 'not-looked-at', why: 'several-folders' })) };
+    } });
+    press(await screen.findByRole('radio', { name: 'By release' }));
+    press(await findRow('v1.1.1'));
+    await waitFor(() => expect(screen.getByTestId('release-heading')).toHaveTextContent('v1.1.1'));
+    await waitFor(() => expect(screen.getByTestId('release-concepts')).toHaveTextContent('8 files not looked for on the map'));
+    expect(screen.getByTestId('release-concepts')).not.toHaveTextContent('No concept cites');
+  });
+
   it('a repository picked alone draws no concept strip and reads only its own tags', async () => {
     const { releases } = await openByRelease(SMALL_HISTORY);
     press(await screen.findByRole('button', { name: /Change repository$/ }));
