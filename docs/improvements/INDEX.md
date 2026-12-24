@@ -92,7 +92,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A note saved whole shows at once, without waiting for the folder watcher](app-speed/a-saved-note-is-told-to-the-open-folder.md): the last step of a save: a wait of 0.5 to 1.5 s became 4 to 22 ms (2026-12-24)
 - [A command that waits no longer holds up the others](app-speed/a-waiting-command-hands-its-worker-on.md): in a stand-alone model with 4 threads and 4 waiting commands: other work stood still for 403 ms, now 7 ms (2026-12-21)
 - [An agent program starts directly and not through its installer](app-speed/an-agent-starts-without-its-wrapper.md): start from 2.4 to 3.9 s to 0.5 to 0.8 s, with 60 MB less memory (2026-09-28)
-- [An agent's answer is drawn a few times a second, not once for each piece](app-speed/an-answer-is-drawn-a-few-times-a-second.md): 400 pieces of an answer: from 4.3 s of processor time to 0.9, and to 0.4 in a hidden panel (2026-12-24)
+- [An agent's answer is drawn a few times a second, not once for each piece](app-speed/an-answer-is-drawn-a-few-times-a-second.md): an 18 s answer: from 12.5 s of processor time to 5.7, and from 6.3 to 1.3 in a closed panel (2026-12-24)
 - [Git is asked about worktrees only when its records moved](app-speed/ask-git-only-about-heads-that-moved.md): 46 worktrees under busy agents: from about 23 Git processes a second to between 0.2 and 2.4 (2026-12-22)
 - [Asking when a file changed no longer fetches its text](app-speed/asking-for-a-date-does-not-fetch-the-text.md): one changed file among 71: from 71 file reads to 1 (2026-08-09)
 - [A year of changes is sorted into groups through a list of paths](app-speed/changes-are-sorted-through-an-index.md): from 3.7 s to 17 ms (2026-11-29)

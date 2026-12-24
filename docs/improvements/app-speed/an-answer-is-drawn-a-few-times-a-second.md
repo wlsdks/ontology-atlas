@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: agents
 date: 2026-12-24
-result: "400 pieces of an answer: from 4.3 s of processor time to 0.9, and to 0.4 in a hidden panel"
+result: "an 18 s answer: from 12.5 s of processor time to 5.7, and from 6.3 to 1.3 in a closed panel"
 ---
 
 # An agent's answer is drawn a few times a second, not once for each piece
@@ -27,17 +27,17 @@ wrote is read once. The code is in `src/features/acp-session/model/use-acp-sessi
 
 ## What it saved
 
-One turn with 100 finished map writes, then 400 pieces of text 10 ms apart, one run each on an
-18-core Mac in use, in the test browser imitation (2026-12-24):
+Processor time of the app's three processes in the real app, while a stand-in agent sent 100 map
+writes and then an answer in about 700 pieces over 18 s. One run each on an 18-core Mac in use
+(2026-12-24):
 
-| Panel | Processor time | Stored results read |
+| Panel | Before | After |
 |---|---|---|
-| Shown, before | 4,285 ms | 41,300 |
-| Shown, after | 890 ms | 400 |
-| Put away, before | 4,464 ms | 41,900 |
-| Put away, after | 390 ms | 400 |
+| Open | 12.5 s | 5.7 s |
+| Closed | 6.3 s | 1.3 s |
 
-Painting in the real app was not measured.
+At rest the app used almost nothing, before and after. In the unit test's imitation of a browser,
+the stored results read during 400 pieces fell from 41,300 to 400.
 
 ## What we compared it with
 
