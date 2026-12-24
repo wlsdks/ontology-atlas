@@ -50,6 +50,8 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
     snapshot: number;
     newest: Map<string, number>;
     messages: MessageChannelEnd;
+    /** The page that opened the folder; its test may end, and the page with it, before an answer comes. */
+    page: typeof globalThis.window | undefined;
     /** What Rust was told the folder holds. */
     files: Map<string, CarriedFile>;
   } | null = null;
@@ -63,7 +65,7 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
 
   /** Hands the open's channel what Rust told, and keeps the number its names are held under. */
   const tell = (told: FolderTold) => {
-    if (!open || told.openId !== open.openId) return;
+    if (!open || told.openId !== open.openId || globalThis.window !== open.page) return;
     for (const message of told.messages) open.messages.onmessage(message as FolderMessage);
     const last = told.messages.at(-1);
     if (!last) return;
@@ -87,14 +89,16 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
   /** The files the app's walk would read, as `open-folder-program.mjs` sends them; hidden ones are left out. */
   const walked = () => new Map([...folderFiles()].filter(([path]) => !path.split('/').some((part) => part.startsWith('.'))));
 
-  const start = (args: unknown) =>
-    inTurn(async () => {
+  const start = (args: unknown) => {
+    const page = globalThis.window;
+    return inTurn(async () => {
       const files = walked();
       const told = okOf(await startOpenFolder([...files].map(([relativePath, file]) => ({ relativePath, mtimeMs: file.mtimeMs, content: file.bytes }))));
-      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, files };
+      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, page, files };
       tell(told);
       return { openId: told.openId, revision: 1 };
     });
+  };
 
   /** Tells the open every file that differs from what it holds, as the watcher and a safety check do. */
   const tellChanges = () =>
