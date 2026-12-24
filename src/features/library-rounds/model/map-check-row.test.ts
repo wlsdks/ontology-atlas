@@ -6,7 +6,7 @@ import { selectMapCheckOutcome, selectMapCheckRow } from './map-check-row';
 import type { MapCheckRunnerValue } from './rounds-runner-value';
 
 const counts: MapCheckCounts = {
-  concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true,
+  concepts: 87, compared: 84, notDated: 3, partlyListed: true, hasCode: true, totalFindings: 63, newFindings: 3, foundConcepts: 55, changedConcepts: 51, newConcepts: 2, tooMany: false, isFirst: false, newKnown: true,
 };
 const run = (overrides: Partial<MapCheckRun> = {}): MapCheckRun => ({
   id: 'm1', roundId: 'nightly', roundName: 'Check the map', trigger: 'clock',
@@ -18,7 +18,7 @@ const withCounts = (change: Partial<MapCheckCounts>) => selectMapCheckOutcome(ru
 describe('what a map check run says', () => {
   it('leads with what is new and carries what was not compared', () => {
     expect(selectMapCheckOutcome(run())).toEqual({
-      kind: 'somethingNew', compared: 84, newConcepts: 2, newFindings: 3, foundConcepts: 55, totalFindings: 63, newKnown: true,
+      kind: 'somethingNew', compared: 84, newConcepts: 2, newFindings: 3, foundConcepts: 55, totalFindings: 63, newKnown: true, notInReviewCount: 4,
       notes: { notDated: 3, partlyListed: true, noCode: false, tooMany: false, otherBranch: 'main' },
     });
   });
@@ -30,6 +30,8 @@ describe('what a map check run says', () => {
   });
 
   it('says what a first check found without calling it new', () => {
+    expect(withCounts({})).toMatchObject({ foundConcepts: 55, notInReviewCount: 4 });
+    expect(withCounts({ changedConcepts: null })).toMatchObject({ notInReviewCount: 0 });
     expect(withCounts({ isFirst: true, newKnown: false, newFindings: 0, newConcepts: 0 })).toMatchObject({ kind: 'firstFound', foundConcepts: 55 });
     expect(withCounts({ isFirst: true, totalFindings: 0, newFindings: 0 })).toMatchObject({ kind: 'nothingFound' });
   });

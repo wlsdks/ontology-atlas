@@ -7,7 +7,7 @@ import { noteOpenedProject } from '@/shared/lib/vault-folder/project-vault-dir';
 
 import en from '../../../../messages/en.json';
 
-const opened = vi.hoisted(() => ({ path: '/people/dana/shop/atlas' }));
+const opened = vi.hoisted(() => ({ path: '/people/dana/shop/atlas', config: null as object | null }));
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (original) => ({
   ...(await original<object>()),
@@ -15,7 +15,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
 }));
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<object>()),
-  useLocalVault: () => ({ status: 'loaded', handle: { name: 'shop' }, agentConfigStatus: null, lastLoadedAt: null }),
+  useLocalVault: () => ({ status: 'loaded', handle: { name: 'shop' }, agentConfigStatus: opened.config, lastLoadedAt: null }),
   useAgentServer: () => ({ pending: false, launch: { kind: 'app-bundled', command: '/app/mcp', args: [] }, reason: null }),
 }));
 
@@ -37,6 +37,7 @@ function environmentCopiedFor(client: AgentClientId): Record<string, string> {
 }
 
 beforeEach(() => {
+  opened.config = null;
   noteOpenedProject('/people/dana/shop/atlas', null);
   noteOpenedProject('/people/dana/atlas', null);
 });
@@ -81,4 +82,14 @@ it('hands over a command that says which folder to fill in when Atlas does not k
   expect(folder.configTextOf('claude-code')).toMatch(/^cd '<absolute path to the folder you start Claude Code in>' && /);
   // Codex keeps one connection for every folder, so nothing is left to fill in.
   expect(folder.configTextOf('codex')).toMatch(/^codex mcp add ontology-atlas --env OATLAS_VAULT='\/people\/dana\/shop\/atlas' -- /);
+});
+
+it('tells a readable Codex config that starts another server from one it cannot read', () => {
+  const codex = AGENT_CLIENTS.find(({ id }) => id === 'codex')!;
+  const fileWith = (codexRegisteredCommand: string | null) => {
+    opened.config = { codexConfig: true, codexConfigValid: false, codexConfigLacksEntry: false, codexRegisteredCommand };
+    return folderMcp().mcpFactsOf(codex).file;
+  };
+  expect(fileWith('node')).toBe('different');
+  expect(fileWith(null)).toBe('invalid');
 });

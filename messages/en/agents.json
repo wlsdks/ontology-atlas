@@ -34,6 +34,7 @@
     "mcp": {
       "connected": "connected",
       "missing": "missing",
+      "different": "differs from Atlas's config",
       "invalid": "unreadable",
       "noFolder": "Open a folder to connect",
       "noServer": "MCP server not found",

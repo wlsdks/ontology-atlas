@@ -48,9 +48,9 @@ on this repository the model picked 44 to 49% rightly.
 |---|---|---|---|
 | B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | done (#5102) |
 | B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | done (#5103) |
-| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | done (#5062) |
-| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086) |
-| B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and both counts agree | done (#5059) |
+| B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | done (#5062 for a file without our entry; the walk found the same words for one whose entry differs) |
+| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086 took "Claude" away; the walk found that no agent was named, and that is added) |
+| B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and a count that differs from Review's says why | done (#5059 for the first half; the walk counted 65 against 61, and the check now says which 4 Review leaves out) |
 | B6 | Wiki offers test fixtures as sources in a code folder | Test fixtures are not offered | done (#5061) |
 
 ## C. Review keeps the core promise
@@ -81,7 +81,7 @@ on this repository the model picked 44 to 49% rightly.
 
 | Id | Item | State |
 |---|---|---|
-| E1 | Refresh after a save, a second save, and the agent's state after its turn, walked from a shell that receives file events | todo |
+| E1 | Refresh after a save, a second save, and the agent's state after its turn, walked from a shell that receives file events | partly: a save from outside, the Git mark and a stopped turn were right in the app; a second save by the person is not walked |
 | E2 | A conversation with a really signed-in agent | owner |
 | E3 | Experiment posts for the three measurements above | done: the three posts of 2026-12-24 in `docs/experiments/` |
 | E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | done (#5080): a save pressed the instant the words showed was dropped |
@@ -141,3 +141,11 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   neither use nor uselessness, and a screen that sends content to a model is not built on that. The question
   "what no longer matches the map since the last check" joins the scheduled recheck instead. Reopen this when
   people who use the recheck act on what that question finds.
+- 2026-12-24: the app built from the merge of #5122 was walked by hand, hidden, with a stand-in agent. What
+  the list promised held for A2, A6, B1, B2, B6, C1, D1, D2, D5 to D8, F1 and F2. It fell short for B3, B4 and
+  B5, corrected above, and three faults were new and are fixed with them: a worktree's last commit told in
+  hours for months ("3963 h"), a container app listed among the development servers left on, and Undo
+  listing a file the agent had made and removed itself. Left for later, all small: the search field says
+  "concepts and projects" though it finds screens too, Wiki offers a program's own `instructions.txt` as a
+  source, and the ring of the agent button's mark touches its words. Not walked: a second scheduled check, and
+  the code-feature count of B2 on another project.

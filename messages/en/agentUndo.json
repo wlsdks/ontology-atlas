@@ -34,7 +34,8 @@
   "change": {
     "created": "Added",
     "modified": "Changed",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "madeAndRemoved": "Made, then removed"
   },
   "refused": "Not undone: {paths}. Edited after the agent's write, so Undo keeps that edit.",
   "refusedUnsaved": "Not undone: {paths}. The editor holds text you have not saved there, and Undo would lose it. Discard that text in the editor first to undo.",

@@ -77,6 +77,14 @@ pub(super) enum Registered {
     Orphaned,
 }
 
+/// An agent program Atlas runs for one conversation, and the folder it works in.
+#[derive(Debug, Clone)]
+pub(crate) struct HostedAgent {
+    pub(crate) key: ProcessKey,
+    pub(crate) runtime_id: String,
+    pub(crate) folder: PathBuf,
+}
+
 /// Every remaining session ends at app shutdown.
 #[derive(Default)]
 pub(crate) struct AcpSessions {
@@ -315,12 +323,16 @@ impl AcpSessions {
     }
 
     /// Each running session's process and the folder it works in, for Work status.
-    pub(crate) fn session_roots(&self) -> Vec<(ProcessKey, PathBuf)> {
+    pub(crate) fn hosted_agents(&self) -> Vec<HostedAgent> {
         self.registry.lock().map_or_default(|registry| {
             registry
                 .sessions
                 .values()
-                .map(|handle| (handle.key, handle.vault_root.clone()))
+                .map(|handle| HostedAgent {
+                    key: handle.key,
+                    runtime_id: handle.runtime_id.clone(),
+                    folder: handle.vault_root.clone(),
+                })
                 .collect()
         })
     }

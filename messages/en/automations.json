@@ -338,6 +338,7 @@
       "record": "The result could not be saved to {file}, so this check does not count. Check that the folder can be written, then press Run now.",
       "recordNewer": "This check does not count: a newer Atlas wrote {file}, so this Atlas keeps it as it is. Update Atlas to save new checks."
     },
+    "notInReviewCount": "{count, plural, one {# of them is not in Review’s count, because its code did not change: it names a missing file or its description is behind. It is under this check’s findings in Review.} other {# of them are not in Review’s count, because their code did not change: they name a missing file or their description is behind. They are under this check’s findings in Review.}}",
     "firstFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this first check found {listed, number} to review. From the next check on, Atlas says which are new.",
     "newUnknown": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} to review. The last check could not be read or left something out, so Atlas cannot say which are new.",
     "manyFound": "{checked, plural, one {# concept compared} other {# concepts compared}}; this check found {listed, number} things to review.",

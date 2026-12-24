@@ -157,11 +157,26 @@ fn a_map_check_that_counts_has_its_counts_and_one_without_them_is_damaged() {
         (
             &counts["concepts"],
             &counts["foundConcepts"],
+            &counts["changedConcepts"],
             &counts["newConcepts"],
             &counts["isFirst"]
         ),
-        (&json!(87), &json!(null), &json!(0), &json!(true))
+        (
+            &json!(87),
+            &json!(null),
+            &json!(null),
+            &json!(0),
+            &json!(true)
+        )
     );
+    for (written, read) in [
+        (json!(71), json!(71)),
+        (json!("71"), json!(null)),
+        (json!(-1), json!(null)),
+    ] {
+        let line = check(json!({ "counts": { "changedConcepts": written } }));
+        assert_eq!(line["mapChecks"][0]["counts"]["changedConcepts"], read);
+    }
     let failed = check(json!({ "end": "failedGit", "detail": "fatal: bad object" }));
     assert_eq!(failed["mapChecks"][0]["end"], "failed-git");
     assert_eq!(failed["mapChecks"][0]["counts"], json!(null));

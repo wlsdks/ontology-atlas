@@ -22,7 +22,7 @@ vi.mock('@/shared/lib/preferences/work-status-preferences', async original => ({
 }));
 
 const NOW = 1_795_300_000_000;
-const tree = { id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpPids: [77], agentProcesses: [] };
+const tree = { id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [{ pid: 77, tool: 'claudeCode' }], agentProcesses: [] };
 const snapshot = { root: '/repo', repository: 'repo', baseBranch: 'main', worktrees: [tree], agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' } } as unknown as WorkStatusSnapshot;
 
 afterEach(() => chatWaits.reset());
