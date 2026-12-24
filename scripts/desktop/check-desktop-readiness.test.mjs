@@ -149,7 +149,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   // below cover the deployment contract.
   assert.match(
     result.stdout,
-    /✓ GitHub Pages workflow builds the custom-domain root export, deploys the sole hosted download site on push\/release, and verifies the hosted download route/,
+    /✓ GitHub Pages workflow builds the custom-domain root export, deploys the sole hosted download site with main's checks and on release, and verifies the hosted download route/,
   );
   assert.match(
     result.stdout,

@@ -197,8 +197,8 @@ Windows, macOS and the app on Linux are checked on `main` up to four hours after
 the merge. An author whose change needs one of them starts a whole run on the
 branch: `gh workflow run windows-beta-check.yml --ref <branch>`.
 
-Rust runs in `windows-beta-check.yml` (`Rust Checks`). A pull request or a push to
-`main` that touches Rust gets the dependency audit, the formatting check, the plan
+Rust runs in `windows-beta-check.yml` (`Rust Checks`). A pull request that
+touches Rust, and `main`'s hourly checks (below), get the dependency audit, the formatting check, the plan
 and the tests of the portable crates it reaches, all on Linux.
 `node scripts/ci/rust-test-crates.mjs` splits the workspace: a crate with no OS
 branch (`cfg(windows)`, `cfg(unix)`, `cfg(target_os)`, `cfg(target_family)`,
@@ -247,9 +247,10 @@ backtrace shows and not the types a debugger reads (`[profile.dev]`);
 and a job-level selection kept pull requests from reading main's cache. The
 Windows tests run on one machine, since nobody waits for them, with temporary
 files on the D: drive the checkout is on. Test and lint jobs place an empty
-stand-in for Tauri's `externalBin`, so none compiles the release profile. A push
-reuses a run that passed the portable tests on the same tree (the pull request's,
-`scripts/desktop/find-passing-run-of-tree.mjs`), and a whole run reuses only a
+stand-in for Tauri's `externalBin`, so none compiles the release profile. The
+hourly run plans from the last commit of `main` whose own run was green; right above
+that commit it reuses a run that passed the portable tests on the same tree (the pull
+request's, `scripts/desktop/find-passing-run-of-tree.mjs`), and a whole run reuses only a
 whole run. Only main saves a Rust cache, and each whole run of it saves every
 job's (`rust-cache-refresh.contract.test.ts`). The installer is built, scanned,
 installed and opened in `build-release-files.yml` alone.
@@ -262,10 +263,10 @@ differs (the keyring readers, the AppImage MCP copy, the NVIDIA guard), since a
 compile cannot see a runtime panic.
 
 A release does not rerun the code's tests. Its `require-green-ci` job
-(`scripts/desktop/check-release-ci-runs.mjs`) requires the newest finished
-`Checks` run and a full-set run (a dispatch with no `compare_to`,
+requires a full-set `Checks` run (a dispatch with no `compare_to`,
 `scripts/desktop-release/check-release-full-checks.mjs`) and a whole
-`Rust Checks` run, scheduled or manual, on the tag's commit to be green, waits up to 90 minutes for one still
+`Rust Checks` run, scheduled or manual (`scripts/desktop/check-release-ci-runs.mjs`),
+on the tag's commit to be green, waits up to 90 minutes for one still
 going, and prints the next step: a rerun of a red run's failed jobs, or a
 whole Rust run where none exists. The release still builds, signs,
 notarizes, scans, installs and verifies what it ships, and checks the shipped
@@ -288,9 +289,27 @@ one the MCP checks, the last the measurements, alone. A change of the planner or
 runs every gate and MCP check, and the unit tests that reach it. No list may name a file the Vitest
 configuration is loaded from: `vitest related` answers it with every test.
 
-Pushes to main share one group: a run that began finishes, and of those waiting only the newest stays.
-So a push plans, and its ratchets compare, from the newest commit of main whose own push run was green,
-and without one it runs every lane. A push whose Git tree an earlier Checks run passed in every job (the
+**`main` is checked at most once an hour, not after each merge.** One event, `check-main`, starts
+`Checks`, the Linux part of `Rust Checks`, the website, the dependency audit and the ACP registry on
+`main`'s head, each as a run of its own. `main-checks.yml` sends it, and only for a head that has no
+run yet:
+
+- after a merge, `pnpm pr:land` asks for it when none started for an hour (`startMainChecks`). Two
+  landings at once wait for each other there, and the second finds the first one's run;
+- a landing with `--repairs-main` asks for it at once, since every other landing waits for the verdict;
+- a landing that `main`'s verdict holds asks for it at once when no run has checked `main`'s head, and
+  says so (`startChecksOfHead`). Many held landings start one run: a later one finds the first one's;
+- a schedule asks every hour, for the merges no landing came after. GitHub starts one hours late
+  (up to 13 hours between two starts of a six-hourly one, 19 to 24 December 2026), and once started none
+  for five weeks. The last merge of an evening waits for it, or for the next
+  landing; `pnpm main:health` and every new agent session name a head without a `Checks` or Rust run once
+  the newest start is two hours old;
+- by hand, for a release or a doubt: `gh workflow run main-checks.yml -f now=true`, which
+  starts nothing beside a run of the head still going.
+
+The runs of `Checks` on main share one group: a run that began finishes, and of those waiting only the
+newest stays. Such a run plans, and its ratchets compare, from the newest commit of main whose own run
+was green, and without one it runs every lane. One whose Git tree an earlier Checks run passed in every job (the
 pull request's run, found by `scripts/desktop/find-passing-run-of-tree.mjs`) takes no machine and
 says which run it reused, when the commit before it was green. The full set, including `pnpm knip` and every unit test, runs on a
 manual run without `compare_to`, which every release requires on its commit, so
@@ -323,11 +342,12 @@ layout) ready, building it on a cache miss, and hands both to the machines as on
 start after it (`needs`), so none holds a runner while a build waits for one. A program is cached
 under a digest of what reaches it (`scripts/ci/program-inputs.mjs`): its crates' sources,
 the locked packages it links, the workspace's build settings, the Rust flags the job sets and the compiler, not the
-app's version or the app's own dependencies. A push to `main` saves the program and the Rust build
-cache every pull request reads. A pull request that changes a program keeps its own build for its
+app's version or the app's own dependencies. `main`'s hourly run saves the program and the Rust build
+cache every pull request reads; until it does, a pull request on top of a merge that changed a program
+builds that program itself, about 2.5 minutes. A pull request that changes a program keeps its own build for its
 later runs, under a key `main` never asks for and GitHub shows to no other pull request; the job
 refuses a program recorded for other sources before it hands it on. The release program's
-size check runs in the full set alone, which every release requires; no pull request or push runs it. A `package.json` change confined to `scripts` entries runs the checks
+size check runs in the full set alone, which every release requires; no pull request and no hourly run of `main` runs it. A `package.json` change confined to `scripts` entries runs the checks
 for the files those scripts name plus the command-table, script-reference and
 `checks:changed` tests; any other `package.json` field still runs every lane.
 An edit under `scripts/lib/check-rules/` runs the advisor's own tests rather
@@ -367,7 +387,7 @@ macOS, the system the suite runs on. To run the mapped specs plus the merge smok
 
 A flaky test goes into `tests/quarantine.json` (whole files, at most 10, each for
 at most 14 days, with the run where it failed and then passed on a rerun of the
-same commit). Every CI lane leaves a listed file out; each push to `main` (Vitest)
+same commit). Every CI lane leaves a listed file out; each hourly run of `main` (Vitest)
 and each whole browser run (Playwright) runs it and prints its verdict, and an
 entry past `expires` turns the whole browser run red, which stops stable
 releases. The pull request that fixes the test deletes the entry
@@ -396,14 +416,14 @@ landings may do all this at the same time.
 
 A shared test that fails runs once more. When it fails again and `main` alone
 fails it with the same words on this computer, the pull request merges only
-while `main`'s own runs on GitHub are all green, and the log says so.
+when `main`'s own runs on GitHub passed that very commit of `main`, and the log
+says so. A green run of an older commit does not count.
 
-While a `Checks` or `Rust Checks` run of a push to `main` is red, it merges nothing
+While an hourly `Checks` or `Rust Checks` run of `main` is red, it merges nothing
 and names the run and the failed job; it asks once more right before the merge.
-`--repairs-main` merges the repair. The red is lifted by its own green rerun, or
-by a green run of a push made after its first attempt ended: one made earlier
-may have checked only its own difference. A later push of `Checks` that waited lifts it too, when
-its plan started after the red ended. A run cut off by a time limit is red,
+`--repairs-main` merges the repair and starts `main`'s checks at once. The red is lifted by its own
+green rerun, or by a later green run of `main` whose commit contains the red one's: each run
+plans from the last green commit, so it covered what the red one did. A run cut off by a time limit is red,
 and so is one being rerun. One that only lacked a machine, or that a person
 cancelled before a job failed, does not count, and one that cannot be read is a
 warning. A red whole run (Windows, macOS, the app on Linux) holds nothing: the
@@ -485,14 +505,15 @@ shows each lane's last time and the range of its recent passes from it.
 | Whole run · test Rust on Windows | 1560 s | estimated, one machine: setup 150 s, a build of 3.4 to 5.3 min and three parts of 206 to 338 s of tests (2026-12-24) | the app and the platform crates on Windows |
 | Whole run · check, lint and test the app on Linux | 1500 s | estimated; a cold check of the app crate took 77 s on a 17-core arm64 machine (2026-12-11) | `target_os = "linux"` code and Tauri's GTK/WebKitGTK half compile and lint clean in `ubuntu:22.04` (glibc 2.35), and its Linux-only tests pass |
 | Whole run · key store on a real Secret Service and Credential Manager (`ATLAS_REAL_KEY_STORE=1`) | 90 s | estimated: the package install about 30 s, the tests seconds; never run before this change | a key saved through `StoredKey` reads back and deletes; an item keyring 3.6.3 wrote is read, updated in place as one item, and deleted |
-| Native · reuse a passing run of the same tree (push, whole run) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
-| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed Checks and a whole Rust run |
+| Native · reuse a passing run of the same tree (hourly and whole run of `main`) | 60 s | estimated; a sparse checkout and a few API reads | the test and lint jobs above skip on a tree an earlier run passed |
+| Release · require green CI on the release commit | 1800 s | not yet measured; seconds once the runs on the commit are finished | the release commit passed a full-set Checks and a whole Rust run |
 | Windows beta · Rust audit (also in the release) | 40 s | not yet measured alone; its steps took 10 s inside the Windows job | Rust advisories and unsoundness, from a lockfile-only checkout |
 | Release files · macOS app, Windows installer, Linux packages (`build-release-files.yml`) | 1800, 2100 and 1200 s | 1742, 2080 and 1140 s (run 50382102373) | the unsigned files a release takes build, install and open the map, and each is attested |
 | Release files · macOS smoke | 120 s | estimated from the release's `sign-macos` job; the wait for a runner comes on top | the map renders in the unsigned macOS app |
 | Release files · bind each digest to its job | 20 s | estimated; a sparse checkout and one script | no build job reports another job's file |
 | Release · take the verified release files | 150 s | estimated from 350 MB down and up | every built file came from this release's exact Git tree |
-| Dependency audit (every push to main; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
+| Check main · start main's checks | 20 s | not yet measured; three API calls and up to a minute's wait for GitHub to list the run | nothing by itself: it starts main's checks at most once an hour |
+| Dependency audit (main's hourly checks; a pull request changing a manifest or lockfile) | 40 s | not yet measured; reads lockfiles, installs nothing | a high production advisory in the app or the bundled MCP server |
 | Checks · Windows install canary | 100 s | derived from the release job's 57 s of shared steps | that **any** change can break `pnpm install` on Windows, which is why it carries no path filter |
 | Pages · build · deploy · verify | 120 s · 30 s · 40 s | 97 s · 9 s · 18 s | the static export builds and the hosted surface answers |
 
@@ -591,7 +612,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks or Rust run, a red whole Rust run with what merged since the last green one, none for six hours, a red daily CodeQL scan or none for two days, or a job of one that no runner took, with its rerun command; exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
+| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks or Rust run, a red whole Rust run with what merged since the last green one, none for six hours, a red daily CodeQL scan or none for two days, a red dependency audit or website deploy, a head of main without a Checks or Rust run while the newest start is over two hours old, or a job of one that no runner took, with its rerun command; exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm mcp:build-local` · `pnpm mcp:build-binary` | The MCP program. The local one is what an agent or a test starts from a checkout: `[profile.local]` in `src-tauri/Cargo.toml`, without the shipping link, at `src-tauri/binaries/local/`; the Git hooks build it. The other has the shipping profile, at `src-tauri/binaries/`, where Tauri packages the app from; the commands that package the app run it first. `mcp/src/index.js` starts the newer of the two |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |
 | `pnpm mcp:differential:build` | The release program with the `differential-inputs` feature, which reads the pinned clock and UID seed the harness sends; the shipped build lacks the feature. Built without LTO, as CI's shared MCP program is, so both use one set of compiled dependencies |
@@ -613,7 +634,7 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While a Checks or Rust run of a push to `main` is red and not lifted only `--repairs-main` merges. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While an hourly Checks or Rust run of `main` is red and not lifted only `--repairs-main` merges. After a merge it starts `main`'s checks when none started for an hour, and at once for a repair or when it is refused over a head no run has checked. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |
