@@ -11,5 +11,10 @@
   "discardAndQuit": "Discard and quit",
   "discardAndRestart": "Discard and restart",
   "quitBodyDrafts": "Some text you typed is not saved or sent, and quitting loses it. What you wrote in the document editor is kept as a draft.",
-  "restartBodyDrafts": "Some text you typed is not saved or sent, and restarting loses it. What you wrote in the document editor is kept as a draft."
+  "restartBodyDrafts": "Some text you typed is not saved or sent, and restarting loses it. What you wrote in the document editor is kept as a draft.",
+  "terminals": "{count, plural, one {# terminal opened in Work is} other {# terminals opened in Work are}} still open. What runs in {count, plural, one {it} other {them}} ends.",
+  "chats": "{count, plural, one {An agent is still working in # chat. Its work stops} other {Agents are still working in # chats. Their work stops}} unfinished.",
+  "staysOnDisk": "Folders, branches and saved files stay. A program an agent left in the background may go on.",
+  "quit": "Quit",
+  "restart": "Restart"
 }

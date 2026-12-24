@@ -90,9 +90,11 @@ function SessionState({ session, workingSinceMs, nowMs }: { session: ListRow; wo
 }
 
 /** A task's second line: what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, endedAtMs, spell, nowMs }: { task: StartedTask; session: ListRow | null; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+export function TaskState({ task, session, isStopping, endedAtMs, spell, nowMs }: { task: StartedTask; isStopping: boolean; session: ListRow | null; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
   const t = useTranslations('workStatus');
   const said = () => {
+    if (isStopping) return <span className="truncate">{t('startWork.stopping')}</span>;
+    if (task.phase.is === 'failed') return <span className="truncate text-[color:var(--workshop-act-text)]">{t('startWork.notStarted')}</span>;
     if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
     if (session !== null && waitsForPerson(session)) return <SessionState session={session} workingSinceMs={null} nowMs={nowMs} />;
     if (hasEnded(task)) {

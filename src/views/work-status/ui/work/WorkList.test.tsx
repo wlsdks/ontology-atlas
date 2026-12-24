@@ -28,7 +28,7 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
         chosen={null}
         isNewShown={false}
         inFront={inFront}
-        endedAtMs={{}}
+        state={{ endedAtMs: {}, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', sinceMs: null })}
         repositoryOf={() => null}
         nameOf={(row) => row.key}
@@ -36,6 +36,9 @@ function drawList(rows: WorkRow[], onAnswerThere = vi.fn()) {
         notice={null}
         onNew={vi.fn()}
         onChoose={vi.fn()}
+        onContinue={vi.fn()}
+        onPutBack={vi.fn()}
+        onGone={vi.fn()}
         onAnswerThere={onAnswerThere}
         onElsewhere={vi.fn()}
       />

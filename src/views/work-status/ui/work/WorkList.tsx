@@ -15,6 +15,7 @@ import { useRowGlide } from '../sessions/use-row-glide';
 import { ComputerLine } from './ComputerLine';
 import { useHandHold } from './use-hand-hold';
 import { FOCUS_CLASS, FOOT_CLASS } from './work-classes';
+import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
 import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
@@ -27,7 +28,7 @@ export interface WorkListProps {
   isNewShown: boolean;
   /** The task whose agent's terminal is in front. */
   inFront: string | null;
-  endedAtMs: DeskState['endedAtMs'];
+  state: Pick<DeskState, 'endedAtMs' | 'stopping' | 'takenOffAtMs'>;
   spellOf: (row: WorkRow) => TaskSpell;
   repositoryOf: (row: WorkRow) => string | null;
   nameOf: (row: WorkRow) => string;
@@ -36,13 +37,17 @@ export interface WorkListProps {
   notice: ReactNode;
   onNew: () => void;
   onChoose: (row: WorkRow) => void;
+  onContinue: (task: string) => void;
+  onPutBack: (task: string) => void;
+  /** A task taken off the list can no longer be put back. */
+  onGone: (task: string) => void;
   onAnswerThere: (row: Extract<WorkRow, { kind: 'task' }>) => void;
   onElsewhere: (session: ListRow) => void;
   ref: Ref<HTMLElement>;
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, inFront, endedAtMs, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onAnswerThere, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, isNewShown, inFront, state, spellOf, repositoryOf, nameOf, hueOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, onAnswerThere, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs, activity } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -75,7 +80,9 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, endedAtMs
       </div>
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1.5 [scrollbar-width:none]">
         <ul>
-          {rows.map((row) => (
+          {rows.map((row) => state.takenOffAtMs[row.key] !== undefined ? (
+            <TakenOffRow key={row.key} atMs={state.takenOffAtMs[row.key]!} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
+          ) : (
             <WorkRowItem
               key={row.key}
               row={row}
@@ -85,12 +92,14 @@ export function WorkList({ monitor, list, chosen, isNewShown, inFront, endedAtMs
               first={row.key === firstWait}
               isInFront={row.key === frontKey}
               repository={repositoryOf(row)}
-              endedAtMs={endedAtMs[row.key] ?? null}
+              isStopping={state.stopping.has(row.key)}
+              endedAtMs={state.endedAtMs[row.key] ?? null}
               spell={spellOf(row)}
               activity={activity.get(row.session?.agent.worktreeId ?? '') ?? null}
               nowMs={nowMs}
               actions={actions}
               onChoose={() => onChoose(row)}
+              onContinue={() => onContinue(row.key)}
               onAnswerThere={row.kind === 'task' && isAskedHere(row) ? () => onAnswerThere(row) : undefined}
             />
           ))}

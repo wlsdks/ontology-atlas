@@ -1,4 +1,5 @@
-import type { StartedTask, StartedWorkLink, StartedWorkRefusal, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import { sleep } from '@/shared/lib/scheduling/sleep';
+import type { StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { SessionHue } from '../monitor-view';
 
@@ -14,7 +15,29 @@ export interface DeskParts<Shown extends DeskTerminal> {
   open: (terminal: string) => Shown;
   /** Ends the terminal's programs. */
   end: (terminal: string) => Promise<void>;
+  /** Whether a program runs in the terminal beside the shell itself; `null` where the system does not say. */
+  runsProgram: (terminal: string) => Promise<boolean | null>;
   now: () => number;
+  newId: () => string;
+}
+
+/** `callFailed`: the app itself gave no answer, so it can only be tried again. */
+export type Refusal = StartedWorkRefusal | { is: 'callFailed' };
+
+/** What a person writes to start a task. It stays through leaving the screen, and until a row holds the sentence. */
+export interface StartBox {
+  /** The task it starts: one id for every press in it, and a failed row's own when that row is started again. */
+  id: string;
+  text: string;
+  /** The branch the person typed; `null` takes the one shown. */
+  branch: string | null;
+  areOptionsOpen: boolean;
+  /** What Start would do with `text` and `branch`; the last answer while a newer one is asked for. */
+  preview: StartPreview | null;
+  /** Pressed, and no row shows it yet. */
+  isStarting: boolean;
+  /** Why the last press started nothing; it goes when the person writes on. */
+  refusal: Refusal | null;
 }
 
 export interface DeskState {
@@ -34,6 +57,14 @@ export interface DeskState {
   startingSinceMs: Readonly<Record<string, number>>;
   /** Since when a task's agent works, by task; none when nobody saw it begin. */
   workingSinceMs: Readonly<Record<string, number>>;
+  /** The box for a new task by `NEW_TASK`, and by its task each failed row the person changed. */
+  boxes: Readonly<Record<string, StartBox>>;
+  /** Tasks the person ended while they were being started, until the list says they are over. */
+  stopping: ReadonlySet<string>;
+  /** When a task was taken off the list, by task. Rust forgets it only once it can no longer be put back. */
+  takenOffAtMs: Readonly<Record<string, number>>;
+  /** Programs that outlived their task's End, by task. */
+  stillRun: Readonly<Record<string, number>>;
   /** Why the last press on a task did nothing. */
   refusal: { task: string; why: StartedWorkRefusal } | null;
 }
@@ -52,6 +83,8 @@ const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<st
 
 /** Monitor reads every five seconds; after longer than this nobody saw when an agent began to work. */
 const UNSEEN_STOP_MS = 15_000;
+/** A row appears as soon as Rust has the start; the whole answer comes after the repository's own set-up. */
+const ROW_POLL_MS = 150;
 const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
 
 export const runsAgent = (terminal: TaskTerminal): boolean =>
@@ -67,6 +100,23 @@ export function shownTerminalOf(task: StartedTask, shown: DeskState['shown']): T
 export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
   terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
 
+/** The box of a new task, or of a failed one with the sentence it was started with. */
+export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', branch: null, areOptionsOpen: false, preview: null, isStarting: false, refusal: null };
+}
+
+/** Whether something of the task would end with it, so that End has something to do. */
+export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making' || task.terminals.some(({ isRunning }) => isRunning);
+
+/** What would go with the app: every terminal, and every sentence that no agent was given. */
+export function endsWithAtlas({ tasks, boxes }: DeskState): { terminals: number; holdsWords: boolean } {
+  const listed = tasks ?? [];
+  return {
+    terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.phase.is === 'making'),
+  };
+}
+
 /** The agent was started and none runs any more. */
 export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
@@ -74,8 +124,8 @@ export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, now }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, refusal: null };
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
+  let state: DeskState = { tasks: null, open: null, shown: {}, answered: new Set(), begun: new Set(), endedAtMs: {}, startingSinceMs: {}, workingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   const hues = new Map<string, SessionHue>();
@@ -122,7 +172,16 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
       }),
     );
     const isOpenGone = state.open !== NEW_TASK && !tasks.some(({ id }) => id === state.open);
-    set({ tasks, endedAtMs, ...(isOpenGone ? { open: null } : null) });
+    const isMaking = (id: string) => tasks.some((task) => task.id === id && task.phase.is === 'making');
+    const isListed = ([id]: [string, unknown]) => tasks.some((task) => task.id === id);
+    set({
+      tasks,
+      endedAtMs,
+      stopping: new Set([...state.stopping].filter(isMaking)),
+      takenOffAtMs: Object.fromEntries(Object.entries(state.takenOffAtMs).filter(isListed)),
+      stillRun: Object.fromEntries(Object.entries(state.stillRun).filter(isListed)),
+      ...(isOpenGone ? { open: null } : null),
+    });
   }
 
   async function refresh() {
@@ -152,7 +211,116 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, no
     await refresh();
   }
 
+  const taskOf = (id: string) => state.tasks?.find((task) => task.id === id);
+
+  function editBox(key: string, patch: Partial<StartBox>) {
+    set({ boxes: { ...state.boxes, [key]: { ...boxOf(state.boxes, key, taskOf(key)), ...patch } } });
+  }
+
+  /** The row holds the sentence from here on, so the box is ready for the next one. */
+  function emptyBox(key: string) {
+    if (key === NEW_TASK) return editBox(key, { ...boxOf({}, ''), id: newId() });
+    const { [key]: _started, ...boxes } = state.boxes;
+    set({ boxes });
+  }
+
+  const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
+
+  async function previewBox(key: string, repositoryPath: string): Promise<StartPreview> {
+    const asked = boxOf(state.boxes, key, taskOf(key));
+    const preview = await link.preview(requestOf(asked, repositoryPath));
+    const box = boxOf(state.boxes, key, taskOf(key));
+    if (box.id === asked.id && box.text === asked.text && box.branch === asked.branch) editBox(key, { preview });
+    return preview;
+  }
+
+  /**
+   * Starts what the box says and answers with the task to go on to, or `null` where nothing was started.
+   * The branch is asked for once more, so the one that is made is the one the text on screen gives.
+   */
+  async function startBox(key: string, repositoryPath: string): Promise<string | null> {
+    const box = boxOf(state.boxes, key, taskOf(key));
+    if (box.isStarting) return null;
+    editBox(key, { isStarting: true, refusal: null });
+    const stay = (refusal: Refusal | null) => {
+      editBox(key, { isStarting: false, refusal });
+      return null;
+    };
+    let isShown = false;
+    const show = () => {
+      if (isShown) return;
+      isShown = true;
+      const isInView = state.open === key || state.open === box.id;
+      emptyBox(key);
+      if (isInView) set({ open: box.id, refusal: null });
+    };
+    try {
+      const preview = await previewBox(key, repositoryPath);
+      if (preview.is === 'refused') return stay(preview.why);
+      if (preview.problem) return stay(null);
+      const answering = link.start(box.id, { ...requestOf(box, repositoryPath), branch: preview.branch }, SIZE_BEFORE_SHOWN);
+      let isAnswered = false;
+      const settle = () => void (isAnswered = true);
+      answering.then(settle, settle);
+      while (!isAnswered && !isShown) {
+        await refresh();
+        const row = taskOf(box.id);
+        if (row && row.phase.is !== 'failed') show();
+        else await sleep(ROW_POLL_MS);
+      }
+      const answer = await answering;
+      await refresh();
+      if (answer.is === 'refused') {
+        // What was on offer may be what was refused, such as a name taken meanwhile.
+        void previewBox(key, repositoryPath);
+        return stay(answer.why);
+      }
+      show();
+      if (answer.is === 'withoutAgent' && answer.why.is !== 'ended') set({ refusal: { task: answer.task.id, why: answer.why } });
+      return answer.task.id;
+    } catch (error) {
+      stay({ is: 'callFailed' });
+      throw error;
+    }
+  }
+
+  /** Whether the terminals can end without a question: nothing but their shells is known to run in them. */
+  async function runsNothing(ids: readonly string[]): Promise<boolean> {
+    try {
+      return (await Promise.all(ids.map(runsProgram))).every((runs) => runs === false);
+    } catch {
+      return false;
+    }
+  }
+
   return {
+    editBox,
+    previewBox,
+    startBox,
+    runsNothing,
+    async endTask(id: string) {
+      const told = await link.end(id);
+      if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
+      else if (told.value.is === 'stopping') set({ stopping: new Set(state.stopping).add(id), refusal: null });
+      else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
+      await refresh();
+    },
+    /** The row makes room for the way back; `forget` follows once that is gone. */
+    takeOff(id: string) {
+      set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
+    },
+    putBack(id: string) {
+      const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+      set({ takenOffAtMs, open: id });
+    },
+    async forget(id: string) {
+      const told = await link.takeOff(id);
+      if (told.is === 'refused') {
+        const { [id]: _back, ...takenOffAtMs } = state.takenOffAtMs;
+        set({ takenOffAtMs, refusal: { task: id, why: told.why } });
+      }
+      await refresh();
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

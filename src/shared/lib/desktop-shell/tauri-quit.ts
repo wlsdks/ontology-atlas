@@ -1,7 +1,7 @@
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
-/** Rust's word that the person asked to quit while the page holds words (`src-tauri/src/app_shell/quit.rs`). */
+/** Rust's word that the person asked to quit while there is something to ask about (`src-tauri/src/app_shell/quit.rs`). */
 const QUIT_ASKED_EVENT = 'quit-asked';
 
 /** `shown` stops the wait after which Rust quits without an answer. */
@@ -11,7 +11,7 @@ export function answerQuit(answer: QuitAnswer): void {
   void nativeInvoke()?.('quit_question_answered', { answer }).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
 }
 
-/** Calls `ask` each time the person asks to quit and Rust was told words are held. Returns the detach. */
+/** Calls `ask` each time the person asks to quit and Rust was told that ending asks. Returns the detach. */
 export function followQuitAsks(ask: () => void): () => void {
   if (!nativeInvoke()) return () => undefined;
   let stopped = false;
@@ -34,10 +34,10 @@ let told = false;
 let telling = false;
 
 /**
- * Tells Rust whether words are held, so a quit with none never waits for the page. One message at a
+ * Tells Rust whether a quit must ask here first, so one with nothing to lose or stop never waits for the page. One message at a
  * time, always the newest answer, so two quick changes cannot arrive in the wrong order.
  */
-export async function tellWordsHeld(held: () => boolean): Promise<void> {
+export async function tellQuitAsks(held: () => boolean): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke || telling) return;
   telling = true;

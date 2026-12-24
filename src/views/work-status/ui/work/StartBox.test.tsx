@@ -1,0 +1,67 @@
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { plannedStart } from '@/shared/lib/started-work/started-work.fixture';
+
+import en from '../../../../../messages/en.json';
+import { boxOf, type StartBox as Box } from '../../model/work/work-desk';
+import { StartBox } from './StartBox';
+
+afterEach(cleanup);
+
+function draw(box: Partial<Box> = {}) {
+  const [onStart, onEdit] = [vi.fn(), vi.fn()];
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
+    </IntlProvider>,
+  );
+  return { onStart, onEdit, field: screen.getByTestId('work-box-text') };
+}
+
+it('starts at Enter, and not at Shift+Enter, a held key, or the Enter that finishes a syllable', () => {
+  const { onStart, field } = draw();
+  fireEvent.keyDown(field, { key: 'Enter', isComposing: true, keyCode: 229 });
+  fireEvent.keyDown(field, { key: 'Enter', shiftKey: true });
+  fireEvent.keyDown(field, { key: 'Enter', repeat: true });
+  expect(onStart).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it('starts an empty box with the button alone', () => {
+  const { onStart, field } = draw({ text: '' });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(onStart).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('work-box-start'));
+  expect(onStart).toHaveBeenCalledOnce();
+});
+
+it('shows the branch it makes, and in its options where that begins, stands and what is missing', () => {
+  const { onEdit } = draw({ areOptionsOpen: true });
+  expect(screen.getByTestId('work-box-branch-name')).toHaveTextContent(plannedStart.branch);
+  expect(screen.getByTestId('work-box-options')).toHaveTextContent('origin/main, fetched 1 min ago');
+  expect(screen.getByTestId('work-box-options')).toHaveTextContent(plannedStart.folder);
+  expect(screen.getByTestId('work-box-options')).toHaveTextContent('node_modules');
+  fireEvent.change(screen.getByTestId('work-box-branch-field'), { target: { value: 'login' } });
+  expect(onEdit).toHaveBeenLastCalledWith({ branch: 'login', refusal: null });
+});
+
+it('says in place of its promise why it cannot start', () => {
+  draw({ preview: { ...plannedStart, problem: { is: 'nameTaken', free: 'fix-login-2' } } });
+  expect(screen.getByTestId('work-box-start')).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('fix-login-2 is free');
+});
+
+it('says where a pasted picture goes, and takes pasted text as text', () => {
+  const { field } = draw();
+  const paste = (text: string) => {
+    const event = createEvent.paste(field, { clipboardData: { getData: () => text, items: [{ kind: 'file', type: 'image/png' }] } });
+    fireEvent(field, event);
+  };
+  paste('words');
+  expect(screen.queryByRole('alert')).toBeNull();
+  paste('');
+  expect(screen.getByRole('alert')).toHaveTextContent('Paste');
+});

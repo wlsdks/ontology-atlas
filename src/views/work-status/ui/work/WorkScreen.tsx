@@ -12,6 +12,7 @@ import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { ElsewhereStage } from './ElsewhereStage';
 import type { TaskSpell } from './TaskState';
+import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
 import { WorkList } from './WorkList';
 import { agentDoingOf, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
@@ -55,6 +56,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
   const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
+  const [presses, setPresses] = useState(0);
   const placeFirst = useRef(true);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
@@ -109,17 +111,24 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
         chosen={chosen}
         isNewShown={isPlaced && chosen === null}
         inFront={isAgentInFront && shown.session?.agent.ask?.kind === 'outside' ? shown.key : null}
-        endedAtMs={state.endedAtMs}
+        state={state}
         spellOf={spellOf}
         repositoryOf={repositoryOf}
         nameOf={nameOf}
         hueOf={hueOf}
         notice={notice}
         onNew={() => {
+          setPresses(presses + 1);
           desk.openTask(NEW_TASK);
           select(null);
         }}
         onChoose={(row) => (row.kind === 'task' ? open(row, shownTerminalOf(row.task, state.shown)?.id ?? null) : select(row.session))}
+        onContinue={(task) => {
+          desk.openTask(task);
+          void desk.continueTask(task);
+        }}
+        onPutBack={desk.putBack}
+        onGone={(task) => void desk.forget(task)}
         onAnswerThere={(row) => open(row, agentTerminalOf(row.task)?.id ?? null)}
         onElsewhere={select}
       />
@@ -133,9 +142,14 @@ export default function WorkScreen({ monitor, notice, chooseRepository }: { moni
           hue={hueOf(shown)}
           desk={desk}
           state={state}
-          isListed={shown.session !== null}
+          isListed={shown.session?.agent.isListed === true}
+          nowMs={nowMs}
           onLeave={() => list.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(shown.key)}"]`)?.focus()}
         />
+      ) : isPlaced ? (
+        <section aria-label={t('new')} data-testid="work-new-task" className="flex min-w-0 flex-1 flex-col items-center justify-center bg-[color:var(--color-elevated)] px-5">
+          <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} word={t('start')} presses={presses || Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
+        </section>
       ) : null}
       </div>
       <MonitorSpeech monitor={monitor} />

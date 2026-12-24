@@ -249,6 +249,7 @@ function MonitorScreen({ conflicts, isStopped, chooseButton, ...read }: MonitorR
           <p data-testid="monitor-platform" className="max-w-prose px-5 pt-6 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t(`platform.${unread}`)}</p>
         ) : (
           <>
+            {WorkScreen && tab === 'sessions' ? <p data-testid="work-mac-only" className="max-w-prose px-5 pt-3 text-body leading-body text-[color:var(--color-text-secondary)] md:px-10 min-[1800.02px]:px-16.5">{t('startWork.macOnly')}</p> : null}
             {tab === 'sessions' ? <SessionsTab monitor={monitor} /> : null}
             {tab === 'timeline' ? <TimelineTab monitor={monitor} /> : null}
             {tab === 'resources' ? <ResourcesTab monitor={monitor} /> : null}

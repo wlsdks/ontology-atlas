@@ -1,18 +1,24 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { Button, IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import type { SessionHue } from '../../model/monitor-view';
-import { agentTerminalOf, hasEnded, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { agentTerminalOf, hasEnded, isOpen, shownTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { HeadQuestion } from './HeadQuestion';
 import { StageStrip } from './StageStrip';
 import { TaskMark } from './TaskMark';
+import { TaskBox } from './TaskBox';
+import { useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
+
+const QUIET_CLASS = 'flex-none text-[color:var(--color-text-secondary)]';
 
 /** Terminals of one kind share a name, so from the second on each says which it is. */
 function useTabNames(terminals: readonly TaskTerminal[], numberOf: (terminal: string) => number): string[] {
@@ -31,12 +37,15 @@ export interface TaskStageProps {
   state: DeskState;
   /** Claude Code's own list names a session in this folder, so its first question was answered. */
   isListed: boolean;
+  nowMs: number;
   /** The person pressed the key that leaves the terminal. */
   onLeave: () => void;
 }
 
 /** One task: its name, its terminals as tabs, and the one that is shown. */
-export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: TaskStageProps) {
+export function TaskStage({ task, name, hue, desk, state, isListed, nowMs, onLeave }: TaskStageProps) {
+  const [asking, setAsking] = useState<'end' | { close: string } | null>(null);
+  const isStopping = state.stopping.has(task.id);
   const t = useTranslations('workStatus.startWork');
   const agent = agentTerminalOf(task);
   // Claude Code stands first and stays there, or a row of plain terminals would push it out of sight.
@@ -45,10 +54,22 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
   const shown = shownTerminalOf(task, state.shown);
   const idPrefix = `work-${task.id}`;
   const pressed = useRef<string | null>(null);
+  const focusShown = () => {
+    if (shown) desk.terminal(shown.id).focus();
+  };
+  const running = task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id);
+  const end = async () => {
+    if (task.phase.is === 'making' || (await desk.runsNothing(running))) return desk.endTask(task.id);
+    setAsking('end');
+  };
+  const closeTerminal = async (id: string) => {
+    if (await desk.runsNothing([id])) return desk.closeTerminal(id);
+    setAsking({ close: id });
+  };
 
   return (
     <section aria-label={name} data-testid="work-task" data-task={task.id} className="flex min-h-0 min-w-0 flex-1 flex-col bg-[color:var(--color-elevated)]">
-      <header className="flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
+      <header className="relative flex h-[var(--page-toolbar-height)] flex-none items-center gap-2.5 pl-3 pr-3 [--page-toolbar-height:--spacing(11)]">
         <TaskMark hue={hue} />
         <h2 title={task.title || name} className="max-w-1/2 flex-none truncate text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{name}</h2>
         {task.terminals.length > 0 ? (
@@ -76,7 +97,7 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
                 label: names[index]!,
                 testId: 'work-tab',
                 pinned: id === agent?.id,
-                ...(kind === 'shell' ? { close: { label: t('closeTerminal'), onClose: () => void desk.closeTerminal(id) } } : null),
+                ...(kind === 'shell' ? { close: { label: t('closeTerminal'), onClose: () => void closeTerminal(id) } } : null),
               }))}
             />
           </div>
@@ -86,14 +107,30 @@ export function TaskStage({ task, name, hue, desk, state, isListed, onLeave }: T
             <Plus size={ICON_SIZE.lg} aria-hidden />
           </IconButton>
         ) : null}
+        <span className="min-w-2 flex-1" />
+        {isStopping ? (
+          <span role="status" data-testid="work-stopping" className="flex-none text-body leading-body text-[color:var(--color-text-secondary)]">{t('stopping')}</span>
+        ) : isOpen(task) ? (
+          <Button size="sm" variant="ghost" data-testid="work-end" className={QUIET_CLASS} onClick={() => void end()}>{t('end')}</Button>
+        ) : (
+          <Button size="sm" variant="ghost" data-testid="work-take-off" className={QUIET_CLASS} onClick={() => desk.takeOff(task.id)}>{t('takeOff')}</Button>
+        )}
+        {asking === 'end' ? (
+          <HeadQuestion testId="work-end-ask" yes={t('endNow')} onYes={() => { setAsking(null); void desk.endTask(task.id); }} onStay={() => { setAsking(null); focusShown(); }}>{t('endAsk')}</HeadQuestion>
+        ) : asking && running.includes(asking.close) ? (
+          <HeadQuestion key={asking.close} testId="work-close-ask" yes={t('closeNow')} onYes={() => { setAsking(null); void desk.closeTerminal(asking.close); }} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
+        ) : null}
       </header>
-      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} onLeave={onLeave} />
+      <StageBody key={shown?.id ?? 'none'} task={task} name={name} tab={names[terminals.findIndex(({ id }) => id === shown?.id)] ?? ''} shown={shown} idPrefix={idPrefix} desk={desk} state={state} isListed={isListed} nowMs={nowMs} onLeave={onLeave} />
     </section>
   );
 }
 
-function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
+function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, nowMs, onLeave }: Omit<TaskStageProps, 'hue'> & { tab: string; shown: TaskTerminal | null; idPrefix: string }) {
   const t = useTranslations('workStatus.startWork');
+  const wordsOf = useRefusalWords();
+  const refused = state.refusal?.task === task.id ? wordsOf(state.refusal.why) : null;
+  if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   const isAnswered = isListed || (shown !== null && state.answered.has(shown.id));
   const ended = hasEnded(task);
@@ -102,8 +139,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, on
     task.canContinue ? (
       <Button size="xs" variant="primary" data-testid="work-continue" className="flex-none" onClick={() => void desk.continueTask(task.id)}>{word}</Button>
     ) : null;
-  const refusal = state.refusal?.task === task.id ? state.refusal.why : null;
-  const refused = refusal?.is === 'tooManyTerminals' ? t('fail.limit', { count: refusal.most }) : refusal?.is === 'noTerminal' ? t('fail.shell') : null;
+  const stillRun = state.stillRun[task.id] ?? 0;
 
   if (!shown) {
     return (
@@ -118,6 +154,7 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, on
   };
   return (
     <>
+      {task.conversationNotFound ? <StageStrip testId="work-not-found" text={t(task.unsent ? 'notFoundUnsent' : 'notFound')} lines={task.unsent ? [task.unsent] : undefined} action={task.unsent ? <CopyWords text={task.unsent} /> : undefined} /> : null}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={task.setUp.said} /> : null}
       {shown.agent && (shown.agent.is === 'starting' || shown.agent.is === 'running') && !isAnswered ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
       {/* Enter is only noticed on its way to the terminal, which takes it itself. */}
@@ -125,11 +162,35 @@ function StageBody({ task, name, tab, shown, idPrefix, desk, state, isListed, on
         <TerminalPane terminal={desk.terminal(shown.id)} name={`${name}, ${tab}`} isEndSaid={ended} onLeave={onLeave} />
       </div>
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
+      {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {isMissing ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={again(t('again'))} /> : ended && shown.kind === 'claude' ? (
-        <StageStrip testId="work-agent-ended" text={shown.isRunning ? t('agentEnded') : t('ended')} action={again(t('continue'))} />
+        <StageStrip testId="work-agent-ended" text={shown.isRunning ? t(task.holdsMessage ? 'agentEndedUnsent' : 'agentEnded') : t('ended')} action={again(t('continue'))} />
       ) : null}
     </>
   );
+}
+
+/** A start that made nothing: why, what Git said and what is left, over the box with the sentence in it. */
+function Failed({ task, phase, refused, desk, state, nowMs }: { task: StartedTask; phase: Extract<StartedTask['phase'], { is: 'failed' }>; refused: string | null; desk: TaskStageProps['desk']; state: DeskState; nowMs: number }) {
+  const t = useTranslations('workStatus.startWork');
+  const left = [phase.left.folder, phase.left.branch].filter((part) => part !== null);
+  const why = left.length > 0 ? 'fail.leftover' : phase.ended === 'failed' ? 'fail.folder' : `fail.${phase.ended}` as const;
+  return (
+    <div data-testid="work-failed" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 py-10">
+      <div className="my-auto grid w-full max-w-170 gap-3 pb-5 text-body leading-body text-[color:var(--color-text-primary)]">
+        <p role="alert" className="px-4.5">{refused ?? t(why)}</p>
+        {left.length > 0 ? <p className="break-all px-4.5 font-mono text-[color:var(--color-text-secondary)]">{left.map((part) => <span key={part} className="block">{part}</span>)}</p> : null}
+        {phase.said.length > 0 ? <pre data-testid="work-failed-said" className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-panel bg-[color:var(--color-panel)] px-4.5 py-3 font-mono text-label leading-label text-[color:var(--color-text-secondary)]">{phase.said.join('\n')}</pre> : null}
+        <TaskBox boxKey={task.id} task={task} repositoryPath={task.repository} word={t('again')} presses={0} desk={desk} state={state} nowMs={nowMs} />
+      </div>
+    </div>
+  );
+}
+
+function CopyWords({ text }: { text: string }) {
+  const t = useTranslations('workStatus.startWork');
+  const { state, copy } = useCopyFeedback();
+  return <Button size="xs" variant="outline" data-testid="work-copy-words" className="flex-none" onClick={() => void copy(text)}>{t(state === 'copied' ? 'copied' : 'copy')}</Button>;
 }
 
 function Making({ startedAt }: { startedAt: number }) {

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { createWorkDesk, NEW_TASK, shownTerminalOf, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownTerminalOf, type AgentDoing } from './work-desk';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -22,7 +22,9 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   const end = vi.fn(async (id: string) => {
     listed.tasks = listed.tasks.map((task) => ({ ...task, terminals: task.terminals.filter((terminal) => terminal.id !== id) }));
   });
-  return { desk: createWorkDesk({ link, open, end, now: () => clock.nowMs }), link, listed, open, opened, clock };
+  let id = 0;
+  const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
+  return { runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}` }), link, listed, open, opened, clock };
 }
 
 describe('the desk', () => {
@@ -111,5 +113,115 @@ describe('the desk', () => {
     expect(look(600_000, 'works')).toBe(5000);
     expect(look(605_000, 'rests')).toBeUndefined();
     expect(look(900_000, 'works')).toBeUndefined();
+  });
+});
+
+describe('starting from the box', () => {
+  const failedTask: StartedTask = { ...startedTask, id: 'box-1', phase: { is: 'failed', ended: 'failed', said: ['fatal: no'], left: { folder: null, branch: null } }, terminals: [], unsent: 'fix login' };
+
+  it('makes the branch that is shown, goes on to its row, and leaves an empty box with an id of its own', async () => {
+    const { desk, link, listed } = deskOver([]);
+    vi.mocked(link.start).mockImplementation(async (id) => {
+      const task = { ...startedTask, id };
+      listed.tasks = [task];
+      return { is: 'started', task };
+    });
+    await desk.refresh();
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    expect(await desk.startBox(NEW_TASK, '/code/shop')).toBe('box-1');
+    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch }, expect.anything());
+    expect(desk.read().open).toBe('box-1');
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-2', text: '', isStarting: false });
+  });
+
+  it('keeps the text and the id through a refusal, so the next press is the same one', async () => {
+    const { desk, link } = deskOver([], { start: vi.fn(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as const) });
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    expect(await desk.startBox(NEW_TASK, '/code/shop')).toBeNull();
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-1', text: 'fix login', refusal: { is: 'noCommit' }, isStarting: false });
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(vi.mocked(link.start).mock.calls.map(([id]) => id)).toEqual(['box-1', 'box-1']);
+  });
+
+  it('starts nothing twice, nor what a preview refuses', async () => {
+    const { desk, link } = deskOver([], { preview: vi.fn(async () => ({ ...plannedStart, problem: { is: 'tooLong', most: 1, count: 2 } }) as const) });
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    await Promise.all([desk.startBox(NEW_TASK, '/code/shop'), desk.startBox(NEW_TASK, '/code/shop')]);
+    expect(link.preview).toHaveBeenCalledOnce();
+    expect(link.start).not.toHaveBeenCalled();
+  });
+
+  it('leaves a failed start in its row with the sentence, which a retry sends under the same id', async () => {
+    const { desk, link, listed } = deskOver([], { start: vi.fn(async () => ({ is: 'failed', task: failedTask }) as const) });
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'fix login' });
+    listed.tasks = [failedTask];
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().open).toBe('box-1');
+    expect(boxOf(desk.read().boxes, 'box-1', failedTask).text).toBe('fix login');
+    await desk.startBox('box-1', '/code/shop');
+    expect(vi.mocked(link.start).mock.calls.map(([id, { message }]) => [id, message])).toEqual([['box-1', 'fix login'], ['box-1', 'fix login']]);
+  });
+
+  it('moves no view when the person went to another task before the start answered', async () => {
+    const { desk, link, listed } = deskOver([startedTask]);
+    await desk.refresh();
+    desk.openTask(NEW_TASK);
+    desk.editBox(NEW_TASK, { text: 'more' });
+    vi.mocked(link.start).mockImplementation(async (id) => {
+      desk.openTask(startedTask.id);
+      const task = { ...startedTask, id };
+      listed.tasks = [startedTask, task];
+      return { is: 'started', task };
+    });
+    await desk.startBox(NEW_TASK, '/code/shop');
+    expect(desk.read().open).toBe(startedTask.id);
+  });
+});
+
+describe('ending and taking off', () => {
+  const making: StartedTask = { ...startedTask, phase: { is: 'making' }, terminals: [] };
+
+  it('says that a start is stopping until the list says it is over', async () => {
+    const { desk, listed } = deskOver([making], { end: vi.fn(async () => ({ is: 'done', value: { is: 'stopping' } }) as const) });
+    await desk.refresh();
+    await desk.endTask(making.id);
+    expect(desk.read().stopping.has(making.id)).toBe(true);
+    listed.tasks = [{ ...making, phase: { is: 'ready' } }];
+    await desk.refresh();
+    expect(desk.read().stopping.size).toBe(0);
+  });
+
+  it('forgets a task only when asked to, and keeps the row when Rust is busy with it', async () => {
+    const { desk, link } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why: { is: 'busy' } }) as const) });
+    await desk.refresh();
+    desk.openTask(startedTask.id);
+    desk.takeOff(startedTask.id);
+    expect(link.takeOff).not.toHaveBeenCalled();
+    expect(desk.read().open).toBe(NEW_TASK);
+    desk.putBack(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, open: startedTask.id });
+    desk.takeOff(startedTask.id);
+    await desk.forget(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
+  });
+
+  it('ends without a question only what is known to run nothing', async () => {
+    const { desk, runsProgram } = deskOver([]);
+    expect(await desk.runsNothing(['s1'])).toBe(false);
+    runsProgram.mockResolvedValue(false);
+    expect(await desk.runsNothing(['s1', 's2'])).toBe(true);
+    runsProgram.mockResolvedValueOnce(true);
+    expect(await desk.runsNothing(['s1', 's2'])).toBe(false);
+  });
+
+  it('counts what quitting would end: open terminals, and sentences no agent was given', async () => {
+    const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, shell, { ...endedClaude, id: 't0', isRunning: false }] }]);
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false });
+    listed.tasks = [making];
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true });
   });
 });
