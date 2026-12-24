@@ -448,12 +448,19 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
 - 2026-12-24: S28e, as built. Where this and the text above differ, this holds.
   - The format is as designed. The two lines of a run keep their `run` and get no `id`; the end of a run is
     written whole, in one append, where it was a line and then its outcome.
-  - An end whose request is in no line above is counted as a line that does not read, not passed over: the
-    end does not say where the request went, but something left. An end whose row is no longer kept adds
-    nothing, and of two ends of one request the first holds. To tell the three apart the fold keeps a hash
-    and a state for each request with an id, a few bytes each, where it kept the ids of open runs.
+  - The end line also names the `host`. An end whose request is in no line above is a request of its own in
+    the count and the rows: its host, its time and its outcome are told, and its purpose and amount are
+    `unknown`, which the page says as not recorded. An end whose row is no longer kept adds nothing, and of
+    two ends of one request the first holds. To tell these apart the fold keeps a hash and a state for each
+    request with an id, a few bytes each, where it kept the ids of open runs.
+  - An end that cannot be written has a code of its own, `audit-end-failed`, since the sentences of the
+    other log codes say that nothing was sent. The key and address checks, Jev and the briefing do not show
+    such a result and say why; a model check of the agent turn ends it as `answer-unrecorded`; a download is
+    `auditEndFailed`. A search by meaning shows its answer: the request is in the log since before it left,
+    and that search has no place to say more. The failure goes to the app log.
   - The lock is asked for until a time is up, with a growing pause: two seconds before a send, fifteen for
-    an end, since a sent request's answer is lost when its end cannot be written. The older 13 ms was for a
+    an end. A question's end waits at most two, inside the ten seconds a question may take in all. On
+    Windows the open is asked again too, while a scanner or a sync client lets nobody write. The older 13 ms was for a
     lock held through a send. Release 2.17.13 still holds it so, and an end can wait for that build's request.
     The app's own list of reserved logs is gone: the file's lock excludes two writers of one process too.
     That list also hid that macOS can answer one of two callers creating the log at once that there is no

@@ -10,7 +10,7 @@ created_by: "agent:codex-mcp-client"
 
 Reads the granted vault's `.ontology-atlas/llm-audit.jsonl` in one pass and tells the Models screen what left the computer: the five newest requests, the count of all of them, and how many lines are in neither.
 
-A request's end is a line of its own and is put into the request's row; lines of older builds hold both. A line of a newer format is counted as newer; a line that does not read, lacks an amount, ends a request the file does not hold, or is still cut after a second read is counted as damaged. The screen says both numbers. A read that changed under it, failed or ran out of time is a failure with Retry, never a partial count.
+A request's end is a line of its own and is put into the request's row; lines of older builds hold both. An end whose request's line is gone is a row that says where it went and that the rest is not recorded. A line of a newer format is counted as newer; a line that does not read, lacks an amount, or is still cut after a second read is counted as damaged. The screen says both numbers. A read that changed under it, failed or ran out of time is a failure with Retry, never a partial count.
 
 ## Includes
 
