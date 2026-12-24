@@ -464,6 +464,12 @@ strip = true
 [profile.dev]
 debug = "line-tables-only"
 
+# The app has 2,500 pieces of machine code and rustc joins them, smallest first, until 256 are left.
+# After an edit the sizes differ, so others are joined and four fifths are made again
+# (`docs/improvements/checks/an-edit-makes-only-its-own-machine-code.md`).
+[profile.dev.package.ontology-atlas]
+codegen-units = 1536
+
 # The index's tests build and kill a 10,000-file index twenty times; unoptimised SQLite makes that
 # minutes instead of seconds.
 [profile.dev.package.libsqlite3-sys]
