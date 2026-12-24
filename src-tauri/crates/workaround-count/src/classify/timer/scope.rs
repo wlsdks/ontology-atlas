@@ -11,7 +11,7 @@ use super::super::tree::{
 
 /// The folder names of the shared timing helpers, as an import names them
 /// (`@/shared/lib/scheduling/delays`, `../render-timing/use-presence`).
-const TIMING_SEGMENTS: [&str; 2] = ["scheduling", "render-timing"];
+pub(super) const TIMING_SEGMENTS: [&str; 2] = ["scheduling", "render-timing"];
 
 pub(crate) struct Scope<'t, 's> {
     pub source: &'s str,

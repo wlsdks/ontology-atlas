@@ -220,11 +220,19 @@ fn measure_this_repository() {
         for run in ["cold", "warm"] {
             let started = Instant::now();
             let now_at = std::cell::Cell::new(None);
-            let report = count_repository(&root, &attribution, &cache, classify, today, &|sent| {
-                if matches!(sent, workaround_count::WorkaroundProgress::Now { .. }) {
-                    now_at.set(Some(started.elapsed()));
-                }
-            })
+            let report = count_repository(
+                &root,
+                &attribution,
+                &cache,
+                super::KeptWeeks::default(),
+                classify,
+                today,
+                &|sent| {
+                    if matches!(sent, workaround_count::WorkaroundProgress::Now { .. }) {
+                        now_at.set(Some(started.elapsed()));
+                    }
+                },
+            )
             .unwrap();
             eprintln!(
                 "{name}, {run}: now after {:?}, all after {:?}; {} files, {} unreadable, {} weeks, total {}, {} parsed so far",

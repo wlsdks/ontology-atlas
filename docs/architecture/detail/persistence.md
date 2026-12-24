@@ -121,7 +121,7 @@ line that does not parse is one a crash cut short; it is passed over and the swe
 **A delete the person asks for deletes what it names, whichever build wrote it.** Atlas never drops,
 overwrites or sweeps a newer file on its own. Delete in Settings takes every repository's Improve
 history, Clear takes every saved pull request copy, and Remove from list takes the folder's index,
-undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
+workaround weeks, undo store and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
 be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
 looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
 cannot take it out, unless the person chose it in this launch and that list surely leaves it out. The

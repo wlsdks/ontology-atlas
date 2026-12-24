@@ -8,6 +8,7 @@
 mod catch;
 mod comment;
 pub mod rules;
+mod spelled;
 pub mod timer;
 mod tree;
 
@@ -16,6 +17,7 @@ use std::collections::BTreeMap;
 pub use timer::{Deferral, Legitimate, Verdict};
 
 use crate::WorkaroundFinding;
+use spelled::Spelled;
 
 /// The extensions the count reads.
 const COUNTED_EXTENSIONS: [&str; 8] = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
@@ -71,23 +73,42 @@ pub fn deferrals(path: &str, source: &str) -> Vec<Deferral> {
 /// The workarounds in one file's text, in line order. `path` is repository-relative and picks the
 /// grammar.
 pub fn classify_file(path: &str, source: &str) -> Vec<WorkaroundFinding> {
+    let spelled = Spelled::in_text(source);
+    if spelled.nothing() {
+        return Vec::new();
+    }
     let Some(tree) = parse(path, source) else {
         return Vec::new();
     };
     let root = tree.root_node();
     // Line -> (shape, rule); the first shape on a line holds it.
     let mut lines: BTreeMap<u32, (String, Option<String>)> = BTreeMap::new();
-    for deferral in timer::deferrals(path, root, source) {
+    let deferrals = if spelled.timers {
+        timer::deferrals(path, root, source)
+    } else {
+        Vec::new()
+    };
+    for deferral in deferrals {
         if let Verdict::Counted { shape, at } = deferral.verdict {
             for line in at {
                 lines.entry(line).or_insert_with(|| (shape.clone(), None));
             }
         }
     }
-    for hit in catch::hits(root, source) {
+    let catches = if spelled.catches {
+        catch::hits(root, source)
+    } else {
+        Vec::new()
+    };
+    for hit in catches {
         lines.entry(hit.line).or_insert((hit.shape, None));
     }
-    for hit in comment::hits(root, source) {
+    let disables = if spelled.comments {
+        comment::hits(root, source)
+    } else {
+        Vec::new()
+    };
+    for hit in disables {
         let folded = hit.covers.is_some_and(|covered| {
             lines.get(&covered).is_some_and(|(shape, _)| {
                 let folds = rules::fold_rules(shape);
