@@ -49,6 +49,12 @@ export interface RoundPlaceService {
 
 export type RoundPlace = RoundPlaceVault | RoundPlaceService;
 
+export interface StartedRun {
+  /** The id its ledger line will carry. */
+  id: string;
+  at: string;
+}
+
 export interface RoundRecord {
   id: string;
   /** Derived at registration, editable afterwards. */
@@ -70,6 +76,8 @@ export interface RoundRecord {
   places?: RoundPlace[];
   createdAt: string;
   lastPassAt?: string;
+  /** The run whose agent may have been asked and which has not ended; `nextDueAt` is already past it. */
+  started?: StartedRun;
   /** ISO-8601; a pass runs at the first tick at or after it. */
   nextDueAt: string;
 }
@@ -349,6 +357,8 @@ function readSchedule<Schedule extends ScheduleRecord>(value: unknown, kinds: re
   const places = readPlaces(record.places);
   if (places && places.length > 0) round.places = places;
   if (typeof record.lastPassAt === 'string') round.lastPassAt = record.lastPassAt;
+  const started = asRecord(record.started);
+  if (typeof started?.id === 'string' && typeof started.at === 'string') round.started = { id: started.id, at: started.at };
   return round as Schedule;
 }
 

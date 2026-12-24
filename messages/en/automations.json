@@ -164,6 +164,7 @@
     }
   },
   "runStopped": "This run was stopped before it finished.",
+  "runCutShort": "Atlas closed before this run finished. Pages it may already have changed stand as they are. To run it again, choose Run now.",
   "stage": {
     "note": "It keeps running wherever you go in the app. Stop ends this run only; the schedule stays on.",
     "label": "Run in progress"
