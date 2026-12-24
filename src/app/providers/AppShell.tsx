@@ -58,6 +58,7 @@ import { MeaningRunSeat } from "./MeaningRunSeat";
 import { ShellKeyboardSurfaces } from "./ShellKeyboardSurfaces";
 import { ColdStartCover } from "./ColdStartCover";
 import { VaultOpeningStage, vaultOpeningWords, type VaultOpeningWords } from "./VaultOpeningStage";
+import { FolderScreen } from "./FolderScreen";
 import { useSteadyFolderShape } from "./use-steady-folder-shape";
 import { beginMapNavigation, cancelMapNavigation, landMapNavigationFocus, useMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useMapReadingContext } from "@/shared/lib/navigation/map-reading-context";
@@ -104,6 +105,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     [openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
+  const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
   const mapPending = useMapNavigationPending();
   const busy = mapPending !== null;
@@ -140,7 +142,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     >
       <PaneNavigationContext.Provider value={paneNavigation}>
         <VaultRouteIdentityBoundary pathname={pathname}>
-          {children}
+          <FolderScreen pathname={pathname} busy={automationsBusy ? AUTOMATIONS_BUSY : undefined}>{children}</FolderScreen>
         </VaultRouteIdentityBoundary>
       </PaneNavigationContext.Provider>
     </ShellFrame>

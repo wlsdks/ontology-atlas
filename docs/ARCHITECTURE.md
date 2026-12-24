@@ -1635,7 +1635,8 @@ someone adds documents. A folder with documents under
 `organization/` and no concept is an organization folder: its rail is Teach the AI (`/teach`), Today (`/today`), Map (`/organization-map`), Flow,
 Organization, Measures, Deliverables, Git, Agents and Automations, and the app's `/` opens `/today`. While no
 document carries one of the seven types, the rail is Teach the AI, Organization, Git and Agents, `/` opens `/teach`,
-and the tiles left out keep their addresses and `G` keys; the first typed document brings them at once. Its documents never carry `kind:`, so no code reader, map,
+and the tiles left out keep their addresses and `G` keys; the first typed document brings them at once. A folder change that leaves the person on a screen the new
+rail does not draw opens that folder's first screen with a notice (`src/app/providers/FolderScreen.tsx`). Its documents never carry `kind:`, so no code reader, map,
 validator finding or concept tool counts them.
 `/docs`, the map's Documents view, holds the concept documents and concept sets and resolves
 active navigation to Map, while `isMapCanvasRoute` tells the canvas apart for the map's arrival.

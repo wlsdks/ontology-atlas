@@ -4,7 +4,6 @@ import { LibraryWorkspace } from '@/app-providers/library-workspace';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
 import { RouteLoadingFallback } from '@/shared/ui';
 import { redirectRetiredLibraryTab } from '../../-redirects/retired-library-tab';
-import { MenuScreen } from '../../-site/MenuScreen';
 import { ScreenTitle } from '../../-site/ScreenTitle';
 import type { ScreenHead } from '../../-site/screen-metadata';
 
@@ -25,9 +24,9 @@ export const Route = createFileRoute('/$locale/_app/library')({
 function LibraryRoute() {
   const search = Route.useSearch();
   return (
-    <MenuScreen screen="library">
+    <>
       <ScreenTitle head={head} />
       <Suspense fallback={<RouteLoadingFallback />}><LibraryWorkspace search={search} /></Suspense>
-    </MenuScreen>
+    </>
   );
 }
