@@ -37,9 +37,14 @@ export interface PendingPermission {
 
 /**
  * A note allows without a card, `{ reject }` refuses what it names, `{ ask }` keeps the card even
- * where the write would apply without one, and null leaves the request to the write rules.
+ * where the write would apply without one, and null leaves the request to the write rules. So does
+ * `{ fits }`, which allows nothing: it names the page the screen checked, for the notice of a write
+ * those rules then apply.
  */
-export type AcpAutoDecision = string | AcpRefusal | { ask: true } | null;
+export type AcpAutoDecision = string | AcpRefusal | { ask: true } | { fits: string } | null;
+
+/** What is left of a screen's answer once a page that fits is left to the write rules. */
+type SettledDecision = Exclude<AcpAutoDecision, { fits: string }>;
 
 export function isPromise<Value>(value: Value | Promise<Value>): value is Promise<Value> {
   return typeof (value as Promise<Value> | null)?.then === 'function';
@@ -177,11 +182,14 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       }
     }
     const organizationFits = verdict !== null && 'fits' in verdict ? verdict.fits : null;
-    let decided: AcpAutoDecision = verdict !== null && !('fits' in verdict) ? verdict : null;
+    let decided: SettledDecision = verdict !== null && !('fits' in verdict) ? verdict : null;
+    let pageFits: string | null = null;
     if (origin.turn && decided === null) {
       try {
-        const decision = autoDecideRef.current?.(request) ?? null;
-        decided = isPromise(decision) ? await decision : decision;
+        const answer = autoDecideRef.current?.(request) ?? null;
+        const decision = isPromise(answer) ? await answer : answer;
+        if (decision !== null && typeof decision === 'object' && 'fits' in decision) pageFits = decision.fits;
+        else decided = decision;
       } catch {
         // A screen's rule that failed has judged nothing, so no other rule may apply the write unasked.
         decided = { ask: true };
@@ -194,9 +202,9 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       && request.toolKind === 'edit' && request.pathVerdict !== 'allow-inside-fix-worktree' ? request.filePath : null;
     const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
     if (closed()) return null;
-    return presentDecided(decided, tracked, organizationFits);
+    return presentDecided(decided, tracked, organizationFits, pageFits);
   };
-  const presentDecided = (decided: AcpAutoDecision, tracked: boolean, organizationFits: string | null) => new Promise<string | null>((resolve) => {
+  const presentDecided = (decided: SettledDecision, tracked: boolean, organizationFits: string | null, pageFits: string | null) => new Promise<string | null>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject, ...(decided.because ? { because: decided.because } : {}) });
       resolve(null);
@@ -249,7 +257,9 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     if (withoutCard && !undoMissing && !overBudget) {
       if (withoutCard.removes !== null) arrivalTurn?.removedConcepts.push(withoutCard.removes);
       const concept = request.reviewKind === 'ontology-write' ? readToolConceptArgument(request.rawInput) : null;
-      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
+      push(pageFits !== null
+        ? { kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: pageFits }
+        : { kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
       if (request.reviewKind === 'ontology-write') {
         recordOntologyWrite('allowed', true);
         setApprovedOntologyWriteTracked(request);

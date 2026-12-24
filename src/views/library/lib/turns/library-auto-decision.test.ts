@@ -34,36 +34,47 @@ function judge(fits: boolean | null) {
 }
 
 const ASKS = { ask: true };
+const FITS = { fits: "wiki/architecture.md" };
 
-describe("a Library page write answered without a card", () => {
-  it("allows a page that fits while the mode is auto, and keeps the next page on its card once it is ask", async () => {
+describe("what the Library says of a page write before the app's write rules", () => {
+  it("leaves a page that fits to the app's write rules while the mode is auto, and keeps the next page on its card once it is ask", async () => {
     publishLiveLibraryFolder(folder());
-    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder(), judge(true))).toBe("wiki/architecture.md");
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder, judge(true))).toEqual(FITS);
     publishLiveLibraryFolder(folder({ writeMode: "ask" }));
     const asked = judge(true);
-    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder(), asked)).toEqual({ ask: true });
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, readLiveLibraryFolder, asked)).toEqual(ASKS);
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it.each([["the mode becomes ask", { writeMode: "ask" }], ["another folder is opened", { vaultRoot: "/Users/probe/other" }]] as const)(
+    "asks when %s while the page is checked", async (_what, change) => {
+      let live = folder();
+      const fits = judge(true);
+      const turning: typeof fits = vi.fn(async (...request) => { live = folder(change); return fits(...request); });
+      expect(await libraryAutoDecision(write(page("A fact.")), ROOT, () => live, turning)).toEqual(ASKS);
+      expect(turning).toHaveBeenCalled();
+    },
+  );
+
   it("leaves a write outside the wiki to the app's write rules while the mode is ask", async () => {
-    expect(await libraryAutoDecision(write("x", "notes/plan.md"), ROOT, folder({ writeMode: "ask" }), judge(true))).toBeNull();
+    expect(await libraryAutoDecision(write("x", "notes/plan.md"), ROOT, () => folder({ writeMode: "ask" }), judge(true))).toBeNull();
   });
 
   it("asks for a page the app judges unfit at the request, such as one whose cited source was deleted", async () => {
     const asked = judge(false);
-    expect(await libraryAutoDecision(edit("A fact.", "A sharper fact."), ROOT, folder(), asked)).toEqual(ASKS);
+    expect(await libraryAutoDecision(edit("A fact.", "A sharper fact."), ROOT, () => folder(), asked)).toEqual(ASKS);
     expect(asked).toHaveBeenCalledWith(ROOT, edit("A fact.", "A sharper fact."), undefined);
   });
 
   it("asks when the app gives no verdict, or the open folder is no longer the turn's", async () => {
-    expect(await libraryAutoDecision(edit("A fact.", "Another."), ROOT, folder(), judge(null))).toEqual(ASKS);
+    expect(await libraryAutoDecision(edit("A fact.", "Another."), ROOT, () => folder(), judge(null))).toEqual(ASKS);
     const asked = judge(true);
-    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, folder({ vaultRoot: "/Users/probe/other" }), asked)).toEqual(ASKS);
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, () => folder({ vaultRoot: "/Users/probe/other" }), asked)).toEqual(ASKS);
     expect(asked).not.toHaveBeenCalled();
   });
 
   it("asks when the check fails, as it does when the check is not back in time", async () => {
-    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, folder(), () => Promise.reject(new Error("folder-unreadable")))).toEqual(ASKS);
+    expect(await libraryAutoDecision(write(page("A fact.")), ROOT, () => folder(), () => Promise.reject(new Error("folder-unreadable")))).toEqual(ASKS);
   });
 
   it.each([
@@ -73,21 +84,21 @@ describe("a Library page write answered without a card", () => {
     ["a page the request only lists, which may write another file too", { filePath: null, toolKind: "edit", rawInput: { content: page("A fact.") }, statedPaths: [`${ROOT}/wiki/architecture.md`] }],
   ])("asks for %s without a check, however well the text fits", async (_what, request) => {
     const asked = judge(true);
-    expect(await libraryAutoDecision(request, ROOT, folder(), asked)).toEqual(ASKS);
+    expect(await libraryAutoDecision(request, ROOT, () => folder(), asked)).toEqual(ASKS);
     expect(asked).not.toHaveBeenCalled();
   });
 
   it.each(["auto", "ask"] as const)("asks the disk about a folder in another letter case while the mode is %s", async (writeMode) => {
     const spelled = write(page("A fact."), "Wiki/architecture.md");
     const live = folder({ writeMode });
-    expect(await libraryAutoDecision(spelled, ROOT, live, judge(true)), "one folder").toEqual(writeMode === "auto" ? "wiki/architecture.md" : ASKS);
-    expect(await libraryAutoDecision(spelled, ROOT, live, judge(null)), "the disk cannot say").toEqual(ASKS);
-    expect(await libraryAutoDecision(spelled, ROOT, live, async () => "elsewhere"), "a folder of its own").toBeNull();
+    expect(await libraryAutoDecision(spelled, ROOT, () => live, judge(true)), "one folder").toEqual(writeMode === "auto" ? FITS : ASKS);
+    expect(await libraryAutoDecision(spelled, ROOT, () => live, judge(null)), "the disk cannot say").toEqual(ASKS);
+    expect(await libraryAutoDecision(spelled, ROOT, () => live, async () => "elsewhere"), "a folder of its own").toBeNull();
   });
 
   it("leaves a read or a deletion of a page to the app's own rules", async () => {
     for (const toolKind of ["read", "delete", "move"]) {
-      expect(await libraryAutoDecision({ ...write(page("A fact.")), toolKind }, ROOT, folder(), judge(true)), toolKind).toBeNull();
+      expect(await libraryAutoDecision({ ...write(page("A fact.")), toolKind }, ROOT, () => folder(), judge(true)), toolKind).toBeNull();
     }
   });
 });

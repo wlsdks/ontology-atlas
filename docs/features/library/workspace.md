@@ -776,8 +776,10 @@ Tour one-click doors: hree one-click doors, plus one that reaches outside this c
   setting rather than a door because it governs every Compile, Fix and proposal (owner,
   2026-09-07: two chips beside the doors read as scattered). On "Write at once" an edit
   still asks when the page does not fit, no check came back, the page is a saved answer, or
-  another folder is open by then: the app's rule for other Markdown in the folder never saves
-  a wiki page in its place (2026-12-24).
+  the setting or the open folder changed during the check. A page that fits then goes the way
+  of any other Markdown file in the folder: *Ask before every write*, a path Rust does not
+  place inside it, an instruction file and a turn without a restore point still ask. A turn
+  that only answers a question asks before every file (2026-12-24).
   For a page under `wiki/` the card shows the verdict first: the page as the write
   would leave it (a whole file, or an edit applied to the page on disk), judged against
   the contract, one quiet line when it fits and the codes with the first message when it

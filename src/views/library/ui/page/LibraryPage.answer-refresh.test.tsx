@@ -164,15 +164,20 @@ describe('Library retained answer refresh', () => {
     { retained: true, kind: 'compile', manual: true, name: 'asks before a retained answer write during compilation' },
     { retained: false, kind: 'compile', manual: false, name: 'allows an ordinary valid write-up during compilation' },
     { retained: false, kind: 'refresh', manual: true, name: 'asks before any page write during answer refresh' },
+    { retained: false, kind: 'report', manual: true, name: 'asks before any page write while a question is answered' },
   ])('in automatic page mode $name', async ({ retained, kind, manual }) => {
     const validWriteUp = `${OLD_PAGE.split('answer_thread:')[0]}---\n${OLD_BODY}`;
     const page = await openLibrary({
-      files: FILES, permissionFile: retained ? ANSWER : 'wiki/storage.md', permissionText: validWriteUp, filePermission: true,
-      storage: { 'library.wikiWriteMode': 'auto' }, address: '/en/library/?tab=sources',
+      files: FILES, permissionFile: retained ? ANSWER : 'wiki/storage.md', permissionText: validWriteUp, filePermission: true, pathVerdict: 'allow-inside-vault',
+      storage: { 'library.wikiWriteMode': 'auto', 'atlas.agents.askBeforeEveryWrite': 'off' }, address: `/en/library/?tab=${kind === 'report' ? 'wiki' : 'sources'}`,
     });
     if (kind === 'refresh') {
       press(await screen.findByTestId('library-questions-open'));
       press(await screen.findByTestId('answer-refresh-start'));
+    } else if (kind === 'report') {
+      fireEvent.change(await screen.findByTestId('question-desk-input'), { target: { value: 'How long are records kept?' } });
+      press(screen.getByTestId('question-desk-search'));
+      press(await screen.findByTestId('question-desk-summarize'));
     } else {
       press(await screen.findByTestId('library-progress-continue'));
     }

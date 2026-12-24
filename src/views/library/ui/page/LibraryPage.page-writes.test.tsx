@@ -1,4 +1,5 @@
 import { openLibrary, press, prompted } from '@/tests/helpers/library-page-harness';
+import { writeWikiWriteMode } from '@/shared/lib/preferences/library-preferences';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,18 +40,30 @@ type Page = Awaited<ReturnType<typeof openLibrary>>;
 const answered = ({ bridge }: Page) => bridge.sent.filter(({ method, message }) => method === 'response' && message.id === 902)
   .map(({ message }) => (message.result as { outcome?: { optionId?: string } } | undefined)?.outcome?.optionId);
 
+interface Asked {
+  text?: string;
+  mode?: 'auto' | 'ask';
+  foldsCase?: boolean;
+  /** Whether "Ask before every write" is on. */
+  asksForAll?: boolean;
+  /** Where Rust places the file. */
+  place?: 'allow-inside-vault' | 'allow-inside-vault-hidden' | 'ask';
+  /** What the app answers to a command in place of `folder()`, the folder's own answer. */
+  answers?: Record<string, (folder: () => Promise<unknown>) => Promise<unknown>>;
+}
+
 /**
- * The agent asks to write `file` in a turn the person started, where the app's own rule applies a
- * Markdown edit without a card: Rust places the file in the folder, undo is ready and "Ask before
- * every write" is off.
+ * The agent asks to write `file` in a turn the person started. Unless a case says otherwise the
+ * app's own rule applies a Markdown edit without a card: Rust places the file in the folder, undo is
+ * ready and "Ask before every write" is off.
  */
-async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, check }: { text?: string; mode?: 'auto' | 'ask'; foldsCase?: boolean; check?: () => Promise<unknown> } = {}) {
+async function agentWrites(file: string, { text = FITS, mode = 'auto', foldsCase, asksForAll = false, place = 'allow-inside-vault', answers = {} }: Asked = {}) {
   const page = await openLibrary({
-    files: FILES, foldsCase, permissionFile: file, permissionText: text, filePermission: true, pathVerdict: 'allow-inside-vault',
-    storage: { 'library.wikiWriteMode': mode, 'atlas.agents.askBeforeEveryWrite': 'off' }, address: '/en/library/?tab=sources',
+    files: FILES, foldsCase, permissionFile: file, permissionText: text, filePermission: true, pathVerdict: place,
+    storage: { 'library.wikiWriteMode': mode, 'atlas.agents.askBeforeEveryWrite': asksForAll ? 'on' : 'off' }, address: '/en/library/?tab=sources',
   });
   const { invoke } = page.bridge;
-  if (check) page.bridge.invoke = (command, args) => (command === 'wiki_judge_page_write' ? check() : invoke(command, args));
+  page.bridge.invoke = (command, args) => answers[command]?.(() => invoke(command, args)) ?? invoke(command, args);
   press(await screen.findByTestId('library-progress-continue'));
   await prompted(page.bridge);
   page.bridge.agent.read();
@@ -73,10 +86,42 @@ describe('an agent write where the app applies a Markdown edit without a card', 
 
   it.each([
     ['the page does not fit', 'wiki/storage.md', { text: UNCITED }],
-    ['the check fails', 'wiki/storage.md', { check: () => Promise.reject('folder-unreadable') }],
+    ['the check fails', 'wiki/storage.md', { answers: { wiki_judge_page_write: () => Promise.reject('folder-unreadable') } }],
     ['it is a saved answer', 'wiki/answers/original.md', {}],
   ])('asks before a wiki page is saved when %s', async (_why, file, options) => {
     const page = await agentWrites(file, options);
+    expect(await screen.findByTestId('acp-permission-card')).toBeInTheDocument();
+    expect(answered(page)).toEqual([]);
+  });
+
+  /* A page that fits is still a file: it is saved unasked only where the app would save any other. */
+  it.each([
+    ['"Ask before every write" is on', 'wiki/storage.md', { asksForAll: true }],
+    ['a link takes it out of the folder', 'wiki/storage.md', { place: 'ask' }],
+    ['the turn has no restore point', 'wiki/storage.md', { answers: { agent_undo_begin_turn: () => Promise.reject('undo-store-unavailable') } }],
+    ['undo does not copy the file', 'wiki/storage.md', { answers: { agent_undo_tracks: async () => [false] } }],
+    ['agents read the file as instructions', 'wiki/CLAUDE.md', {}],
+    ['it lies in a hidden folder', 'wiki/.claude/commands/x.md', { place: 'allow-inside-vault-hidden' }],
+    ['the wiki is spelled Wiki and "Ask before every write" is on', 'Wiki/storage.md', { foldsCase: true, asksForAll: true }],
+    ['the wiki is spelled Wiki and a link takes it out of the folder', 'Wiki/storage.md', { foldsCase: true, place: 'ask' }],
+    ['the path holds an empty step and "Ask before every write" is on', '/wiki/storage.md', { asksForAll: true }],
+    ['the path holds an empty step and a link takes it out of the folder', '/wiki/storage.md', { place: 'ask' }],
+    ['the path holds a dot step and "Ask before every write" is on', './wiki/storage.md', { asksForAll: true }],
+    ['the path holds a dot step and a link takes it out of the folder', './wiki/storage.md', { place: 'ask' }],
+  ] satisfies [string, string, Asked][])('asks before a wiki page that fits is saved when %s', async (_why, file, options) => {
+    const page = await agentWrites(file, options);
+    expect(await screen.findByTestId('acp-permission-card')).toBeInTheDocument();
+    expect(answered(page)).toEqual([]);
+  });
+
+  it('asks before a wiki page is saved when the person chose to be asked while it was checked', async () => {
+    let letGo!: () => void;
+    const held = new Promise<void>((resolve) => { letGo = resolve; });
+    const check = vi.fn((folder: () => Promise<unknown>) => held.then(folder));
+    const page = await agentWrites('wiki/storage.md', { answers: { wiki_judge_page_write: check } });
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    act(() => writeWikiWriteMode('ask'));
+    letGo();
     expect(await screen.findByTestId('acp-permission-card')).toBeInTheDocument();
     expect(answered(page)).toEqual([]);
   });
@@ -94,7 +139,7 @@ describe('an agent write where the app applies a Markdown edit without a card', 
   it('asks before a wiki page is saved when its check is not back in time', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     const check = vi.fn(() => new Promise<never>(() => {}));
-    const page = await agentWrites('wiki/storage.md', { check });
+    const page = await agentWrites('wiki/storage.md', { answers: { wiki_judge_page_write: check } });
     await waitFor(() => expect(check).toHaveBeenCalled());
     expect(screen.queryByTestId('acp-permission-card')).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(PAGE_CHECK_LIMIT_MS));
