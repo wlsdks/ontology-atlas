@@ -17,6 +17,8 @@ pub enum Failure {
         code: &'static str,
         class: FailureClass,
     },
+    #[error("the act door refused with {}", .0.code())]
+    Door(DoorCode),
     #[error("no answer came before the operation's deadline")]
     DeadlinePassed { ask_again: Duration },
     #[error(transparent)]
@@ -56,6 +58,7 @@ impl Failure {
             Self::Refused { code, class } => return (code, *class),
             Self::UnknownOperation => DoorCode::UnknownOperation,
             Self::InvalidInput(_) => DoorCode::InvalidInput,
+            Self::Door(code) => *code,
             Self::DeadlinePassed { .. } => DoorCode::DeadlinePassed,
             Self::Defect(_) => DoorCode::AtlasDefect,
         };

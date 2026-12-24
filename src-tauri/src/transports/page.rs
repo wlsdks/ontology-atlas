@@ -3,7 +3,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use act_door::{
-    AnswerJson, Catalogue, CatalogueBuilder, Dispatched, DuplicateOperation, Failure, PageMint,
+    AnswerJson, Catalogue, CatalogueBuilder, CatalogueFault, Dispatched, Failure, PageMint,
+    PendingFetch,
 };
 use atlas_contract::FailureClass;
 use serde_json::Value;
@@ -32,7 +33,7 @@ pub(crate) fn handler<R: Runtime>(
 fn catalogue_of<R: Runtime>(
     app: &AppHandle<R>,
     register: Register<R>,
-) -> Result<Catalogue, DuplicateOperation> {
+) -> Result<Catalogue, CatalogueFault> {
     let mut catalogue = CatalogueBuilder::default();
     register(app, &mut catalogue);
     catalogue.build()
@@ -64,14 +65,11 @@ impl<R: Runtime> PageTransport<R> {
         move |invoke| match self.dispatch(&invoke) {
             Err(Failure::UnknownOperation) => command_list(invoke),
             Ok(Dispatched::Pending(fetch)) => {
-                let failures_logged = Arc::clone(&self.failures_logged);
-                tauri::async_runtime::spawn(async move {
-                    let asked_at = Instant::now();
-                    let answer = fetch.run().await;
-                    let took_ms = asked_at.elapsed().as_millis();
-                    log::debug!("operation {} took {took_ms} ms", invoke.message.command());
-                    failures_logged.reply(invoke, answer);
-                });
+                self.wait_for(invoke, fetch);
+                true
+            }
+            Ok(Dispatched::Acting(press)) => {
+                self.wait_for(invoke, press.telling(Box::new(|_| {})));
                 true
             }
             Ok(Dispatched::Answered(answer)) => {
@@ -83,6 +81,17 @@ impl<R: Runtime> PageTransport<R> {
                 true
             }
         }
+    }
+
+    fn wait_for(&self, invoke: Invoke<R>, fetch: PendingFetch) {
+        let failures_logged = Arc::clone(&self.failures_logged);
+        tauri::async_runtime::spawn(async move {
+            let asked_at = Instant::now();
+            let answer = fetch.run().await;
+            let took_ms = asked_at.elapsed().as_millis();
+            log::debug!("operation {} took {took_ms} ms", invoke.message.command());
+            failures_logged.reply(invoke, answer);
+        });
     }
 
     fn dispatch(&self, invoke: &Invoke<R>) -> Result<Dispatched, Failure> {

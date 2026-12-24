@@ -1,0 +1,117 @@
+#![expect(
+    clippy::disallowed_methods,
+    reason = "these tests plant a log another start left and read what is on the disk"
+)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde_json::json;
+
+use super::{ActLog, CUT_PAST_BYTES, Change, KEPT_BYTES, Record};
+use crate::door::OfferId;
+
+fn log_holding(folder: &tempfile::TempDir, lines: &str) -> PathBuf {
+    let path = folder.path().join("acts.log");
+    fs::write(&path, lines).unwrap();
+    path
+}
+
+fn unended_acts(folder: &Path) -> Vec<String> {
+    let log = ActLog::take(folder).unwrap();
+    log.unended().iter().map(|line| line.act.clone()).collect()
+}
+
+/// More than a start keeps, of changes that ended.
+fn ended_changes() -> String {
+    let mut lines = String::new();
+    for n in 0.. {
+        if lines.len() > CUT_PAST_BYTES {
+            break;
+        }
+        for says in [r#""act":"ended","will":{}"#, r#""became":"done""#] {
+            lines.push_str(&format!(r#"{{"v":1,"at":1,"id":"old","n":{n},{says}}}"#));
+            lines.push('\n');
+        }
+    }
+    lines
+}
+
+#[test]
+fn a_change_with_its_ending_is_named_no_more() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut log = ActLog::take(folder.path()).unwrap();
+    let offer = OfferId::new();
+    for n in 0..2 {
+        let record = Record::default().number("n", n);
+        let change = Change {
+            offer,
+            n: usize::try_from(n).unwrap(),
+        };
+        log.will(change, "probe", &record).unwrap();
+    }
+    log.became(Change { offer, n: 0 }, "done").unwrap();
+    drop(log);
+    let log = ActLog::take(folder.path()).unwrap();
+    let [one] = log.unended() else {
+        panic!("{:?}", log.unended());
+    };
+    assert_eq!((one.act.as_str(), &one.will), ("probe", &json!({ "n": 1 })));
+}
+
+#[test]
+fn a_cut_keeps_the_newest_lines_and_every_older_one_without_an_ending() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = r#"{"v":1,"at":1,"id":"open","n":0,"act":"open","will":{"n":7}}"#;
+    let path = log_holding(&folder, &format!("{open}\n{}", ended_changes()));
+    assert_eq!(unended_acts(folder.path()), ["open"]);
+    let cut = fs::read_to_string(&path).unwrap();
+    assert!(cut.len() <= KEPT_BYTES + open.len() + 1, "{}", cut.len());
+    assert!(cut.len() > KEPT_BYTES - 200, "{}", cut.len());
+    assert!(cut.starts_with(open));
+    assert_eq!(unended_acts(folder.path()), ["open"], "after the cut");
+}
+
+#[test]
+fn a_newer_act_log_is_kept_as_it_is() {
+    let folder = tempfile::tempdir().unwrap();
+    let newer = concat!(
+        r#"{"v":2,"at":"2027-01-01T00:00:00Z","id":"a","n":0,"act":"ended","will":{},"by":"agent"}"#,
+        "\n",
+        r#"{"v":2,"id":"a","n":0,"became":{"done":true}}"#,
+        "\n",
+        r#"{"v":2,"at":"2027-01-01T00:00:00Z","id":"b","n":0,"act":"open","will":{"more":[1]}}"#,
+        "\n",
+    );
+    let path = log_holding(&folder, &format!("{newer}{}", ended_changes()));
+    assert_eq!(unended_acts(folder.path()), ["open"]);
+    assert!(fs::read_to_string(&path).unwrap().starts_with(newer));
+}
+
+#[test]
+fn a_torn_line_is_skipped_and_the_lines_around_it_are_read() {
+    let folder = tempfile::tempdir().unwrap();
+    log_holding(
+        &folder,
+        "{\"v\":1,\"at\":17\n{\"v\":1,\"at\":1,\"id\":\"b\",\"n\":0,\"act\":\"open\",\"will\":{}}\n{\"v\":1,\"at",
+    );
+    assert_eq!(unended_acts(folder.path()), ["open"]);
+}
+
+#[test]
+fn a_record_says_the_last_part_of_a_path_and_no_long_or_hidden_text() {
+    let whole_path = if cfg!(windows) {
+        "C:\\Users\\someone\\shop"
+    } else {
+        "/Users/someone/shop/"
+    };
+    let record = Record::default()
+        .name("folder", whole_path)
+        .name("branch", "feat/one\u{1b}[31m")
+        .name("long", &"n".repeat(500))
+        .number("worktrees", 2);
+    assert_eq!(
+        json!(record),
+        json!({ "folder": "shop", "branch": "feat/one[31m", "long": "n".repeat(120), "worktrees": 2 })
+    );
+}

@@ -10,6 +10,8 @@ mod reading;
 mod subject;
 mod wire;
 #[cfg(doctest)]
+mod wrong_acts;
+#[cfg(doctest)]
 mod wrong_additions;
 #[cfg(doctest)]
 mod wrong_shapes;
