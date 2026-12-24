@@ -1,7 +1,7 @@
 {
   "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
   "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-22T16:01:08.684Z",
+  "npmDependencyCutoff": "2026-12-24T14:01:31.496Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -31,7 +31,7 @@
       "cli": "codex",
       "launch": {
         "kind": "npx",
-        "package": "@agentclientprotocol/codex-acp@2.17.0",
+        "package": "@agentclientprotocol/codex-acp@2.18.0",
         "args": []
       }
     },
@@ -135,7 +135,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@tencent-ai/codebuddy-code@2.191.3",
+        "package": "@tencent-ai/codebuddy-code@2.191.6",
         "args": [
           "--acp"
         ]
@@ -258,7 +258,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dimcode@0.5.38",
+        "package": "dimcode@0.5.50",
         "args": [
           "acp"
         ]
@@ -276,7 +276,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dirac-cli@0.6.7",
+        "package": "dirac-cli@0.6.8",
         "args": [
           "--acp"
         ]
@@ -294,7 +294,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "droid@1.38.1",
+        "package": "droid@1.41.0",
         "args": [
           "exec",
           "--output-format",
@@ -439,7 +439,7 @@
       "cli": "grok",
       "launch": {
         "kind": "npx",
-        "package": "@xai-official/grok@1.0.118",
+        "package": "@xai-official/grok@1.0.119",
         "args": [
           "agent",
           "stdio"
@@ -550,7 +550,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@moonshot-ai/kimi-code@2.10.2",
+        "package": "@moonshot-ai/kimi-code@2.11.0",
         "args": [
           "acp"
         ]
@@ -586,7 +586,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@minimax-ai/code-acp@0.9.1",
+        "package": "@minimax-ai/code-acp@0.9.2",
         "args": [
           "acp"
         ]
@@ -744,7 +744,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@qoder-ai/qodercli@1.2.2",
+        "package": "@qoder-ai/qodercli@1.2.4",
         "args": [
           "--acp"
         ]
@@ -762,7 +762,7 @@
       "cli": "qwen",
       "launch": {
         "kind": "npx",
-        "package": "@qwen-code/qwen-code@0.30.9",
+        "package": "@qwen-code/qwen-code@0.31.1",
         "args": [
           "--acp"
         ]
