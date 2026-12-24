@@ -22,6 +22,7 @@ export function MapCheckFindings({ mapCheck, children }: { mapCheck: RecheckMapC
     {found.state === 'none' ? <NextStep sentence={t('checkNone')}
       address={scheduleId ? automations : SCHEDULE_NIGHTLY} label={scheduleId ? t('openAutomations') : t('scheduleCheck')} /> : null}
     {found.state === 'failed' ? <NextStep sentence={t('checkFailed')} address={automations} label={t('openAutomations')} /> : null}
+    {found.state === 'newer' ? <p className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('checkNewer')}</p> : null}
     {found.state === 'ready' ? <>
       <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)]">
         <p>{t('checkFrom', { date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(found.checkedAt)) })}</p>

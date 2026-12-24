@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import type { ActivityEntry } from '@/shared/contract/vault';
+import type { ObservedRuns, ObservedSeatRun } from '@/shared/lib/agent-runs/observed-runs';
 
 import { AgentAttentionWatcher } from '../ui/AgentAttentionWatcher';
-import type { ObservedRuns, ObservedSeatRun } from './attention-sources';
-import { chatWaits } from './chat-waits';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
@@ -97,8 +97,8 @@ describe('the attention watcher', () => {
 
   it('keeps to the moments and deliveries the person chose', async () => {
     focused = false;
-    window.localStorage.setItem('atlas.agentAttention.dock', 'off');
-    window.localStorage.setItem('atlas.agentAttention.finished', 'off');
+    window.localStorage.setItem('atlas.feature.agentAttention.dock', 'off');
+    window.localStorage.setItem('atlas.feature.agentAttention.finished', 'off');
     mount();
     setRuns(turn(1, 'running'), turn(2, 'running'));
     setRuns(turn(1, 'written'), turn(2, 'ended'));

@@ -73,7 +73,7 @@ describe("a recheck run", () => {
 
   it("after Git refused its last commit, holds a clock run and lets Run now try again", async () => {
     const refused: RoundPassEntry = {
-      v: 1, id: "p0", roundId: "r1", kind: "recheck", startedAt: "", endedAt: "", outcome: "failed", checked: 1, stale: [], written: [],
+      id: "p0", roundId: "r1", kind: "recheck", startedAt: "", endedAt: "", outcome: "failed", checked: 1, stale: [], written: [],
       refused: [], called: [], agentTurns: 1, summary: "", trigger: "clock",
       recheck: { concepts: [], sentBytes: 1, waiting: 0, skippedUncommitted: 0, ignored: 0, error: "commit-refused", detail: "node: command not found" },
     };
@@ -168,7 +168,7 @@ describe("a recheck run", () => {
   it("does not send a concept again with the same document and diff after its mark was undone", async () => {
     const pay = candidate("capabilities/pay", "2026-01-01T00:00:00Z");
     const run: RoundPassEntry = {
-      v: 1, id: "p1", roundId: "r1", kind: "recheck", startedAt: "", endedAt: "", outcome: "rechecked", checked: 1, stale: [], written: [pay.path],
+      id: "p1", roundId: "r1", kind: "recheck", startedAt: "", endedAt: "", outcome: "rechecked", checked: 1, stale: [], written: [pay.path],
       refused: [], called: [], agentTurns: 1, summary: "", trigger: "clock",
       recheck: { commit: "b".repeat(40), concepts: [{ slug: pay.slug, path: pay.path, outcome: "accurate", files: ["src/pay.ts"], basis: pay.basis }], sentBytes: 1, waiting: 0, skippedUncommitted: 0, ignored: 0 },
     };

@@ -25,6 +25,7 @@ test-hooks = []
 # `serde_json`'s `preserve_order` for the whole app and refuses lines the app accepts today.
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
+whole-characters = { path = "../whole-characters" }
 
 [lints]
 workspace = true

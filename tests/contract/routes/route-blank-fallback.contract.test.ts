@@ -24,6 +24,8 @@ const HYDRATION_HOLDS = [
   join("src", "app", "providers", "AppAddressFaces.tsx"),
   // The wrapper itself: its `fallback={null}` is the point, and where it may stand is checked below.
   join("src", "shared", "ui", "fallbacks", "silent-suspense.tsx"),
+  // A listed feature adds to a screen that is already drawn, and is never a screen itself.
+  join("src", "shared", "ui", "features", "feature-part.tsx"),
   // The not-found and error screens load as one chunk with their own words, and stand where the loading
   // picture of `index.html` or the screen they replace already is; they cannot read the workbench's messages.
   join("src", "app", "routes", "__root.tsx"),

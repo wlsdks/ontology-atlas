@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import ts from 'typescript';
@@ -119,8 +119,7 @@ const emptyWords = (): Words => ({ literals: new Set(), members: new Set(), raw:
 
 describe('a message no code asks for', () => {
   it('every key of the catalogue is read', () => {
-    const catalog = Object.fromEntries(readdirSync(path.join(ROOT, 'messages/en')).filter((file) => file.endsWith('.json'))
-      .map((file) => [file.slice(0, -5), JSON.parse(readFileSync(path.join(ROOT, 'messages/en', file), 'utf8'))]));
+    const catalog = JSON.parse(readFileSync(path.join(ROOT, 'messages/en.json'), 'utf8'));
     const words = emptyWords();
     const sources = [...filesUnder('src', /\.tsx?$/), ...filesUnder('scripts/web', /\.(?:ts|tsx|mjs)$/)];
     for (const file of sources) readWords(file, readFileSync(file, 'utf8'), words);

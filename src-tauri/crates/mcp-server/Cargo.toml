@@ -32,6 +32,8 @@ answer-format = { path = "../answer-format" }
 # What a first map still lacks against its survey: the coverage and the findings that need it.
 build-depth = { path = "../build-depth" }
 confined-files = { path = "../confined-files" }
+# A message is written by a JavaScript client, whose text may hold half of a pair.
+whole-characters = { path = "../whole-characters" }
 hardened-git = { path = "../hardened-git" }
 vault-document = { path = "../vault-document" }
 ontology-graph = { path = "../ontology-graph" }

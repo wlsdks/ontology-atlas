@@ -42,6 +42,10 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
       opened.paths.push('.ontology-atlas/activity.jsonl');
       return { kind: 'absent' };
     },
+    vault_agent_heartbeat: () => {
+      opened.paths.push('.ontology-atlas/agent-activity.json');
+      return { kind: 'absent' };
+    },
   }),
 }));
 vi.mock('@/entities/local-fs-handle', () => ({ CURRENT_LOCAL_FS_HANDLE_ID: 'current', ...store }));

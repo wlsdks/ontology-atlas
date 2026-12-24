@@ -11,6 +11,9 @@
 //! {"command":"search_source_units","relativePath":…,"mtimeMs":…,"bytes":…,"needle":"fees"}
 //! {"command":"read_map_analysis_record","bytes":…}
 //! {"command":"vault_activity_log","bytes":…}
+//! {"command":"vault_agent_heartbeat","bytes":…}
+//! {"command":"vault_finished_check","bytes":…}
+//! {"command":"vault_rounds_ledger","bytes":…}
 //! {"command":"vault_sent_log","bytes":…}
 //! {"command":"widest_mapped_share","lines":[{"total":40,"offMap":15},null]}
 //! {"command":"read_project_source","files":{"shop.md":"LS0t…"},"projectSlug":"shop","scope":…,"inspection":…}
@@ -84,8 +87,8 @@ use self::project_source::{
 };
 use self::question_desk::{QuestionDeskRequest, SentDeskFile, question_desk};
 use self::source_text::{
-    SentFile, answer_activity_log, answer_map_analysis_record, answer_read, answer_search,
-    answer_sent_log,
+    SentFile, answer_activity_log, answer_finished_check, answer_heartbeat,
+    answer_map_analysis_record, answer_read, answer_rounds_ledger, answer_search, answer_sent_log,
 };
 use crate::name_search::{
     HeldSnapshots, NameFilterRequest, RankProjectsRequest, SearchRequest, SimilarTitleRequest,
@@ -131,6 +134,12 @@ enum Request {
     MapAnalysisRecord { bytes: String },
     #[serde(rename = "vault_activity_log")]
     ActivityLog { bytes: String },
+    #[serde(rename = "vault_agent_heartbeat")]
+    Heartbeat { bytes: String },
+    #[serde(rename = "vault_finished_check")]
+    FinishedCheck { bytes: String },
+    #[serde(rename = "vault_rounds_ledger")]
+    RoundsLedger { bytes: String },
     #[serde(rename = "vault_sent_log")]
     SentLog { bytes: String },
     #[serde(rename = "widest_mapped_share")]
@@ -424,6 +433,9 @@ fn answer_line(line: &[u8], snapshots: &mut HeldSnapshots, folders: &mut HeldFol
         Ok(Request::SourceSearch { file, needle }) => Reply::Now(answer_search(&file, &needle)),
         Ok(Request::MapAnalysisRecord { bytes }) => Reply::Now(answer_map_analysis_record(&bytes)),
         Ok(Request::ActivityLog { bytes }) => Reply::Now(answer_activity_log(&bytes)),
+        Ok(Request::Heartbeat { bytes }) => Reply::Now(answer_heartbeat(&bytes)),
+        Ok(Request::FinishedCheck { bytes }) => Reply::Now(answer_finished_check(&bytes)),
+        Ok(Request::RoundsLedger { bytes }) => Reply::Now(answer_rounds_ledger(&bytes)),
         Ok(Request::SentLog { bytes }) => Reply::Now(answer_sent_log(&bytes)),
         Ok(Request::WidestMappedShare { lines }) => answered::<_, &str>(Ok(widest_share(&lines))),
         Ok(Request::Snapshot { bytes, base }) => match STANDARD.decode(bytes) {

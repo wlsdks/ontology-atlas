@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
-import type { ActivityLog } from '@/shared/contract/vault';
-import { invokeOf } from '@/tests/helpers/fake-operations';
+import type { ActivityLog, HeartbeatRead } from '@/shared/contract/vault';
+import { invokeOf, type OperationFakes } from '@/tests/helpers/fake-operations';
 
 const tauri = vi.hoisted(() => ({
   tauriVaultPathExists: vi.fn(async () => true),
@@ -35,26 +35,26 @@ vi.mock('@/entities/vault-session/model/held-folder/held-open', async (importOri
 
 import { heldOpens } from '@/tests/helpers/fake-held-open';
 import { useLocalVaultInternal } from './use-local-vault';
+import { recordAnswer } from '../../../../../scripts/design/look/source-text-program.mjs';
 
-const sidecars = new Map<string, string>();
+/** A folder that holds no record, but for those `told` answers. */
+const answers = (told: OperationFakes = {}) =>
+  invokeOf({ vault_activity_log: () => ({ kind: 'absent' }), vault_agent_heartbeat: () => ({ kind: 'absent' }), ...told }, () => undefined);
+const heartbeatOf = (written: object) => recordAnswer('vault_agent_heartbeat', JSON.stringify(written)) as Promise<HeartbeatRead>;
 
-function folder(prefix: string): FileSystemDirectoryHandle {
-  return {
-    kind: 'directory',
-    name: prefix || 'vault',
-    getDirectoryHandle: async (name: string) => folder(prefix ? `${prefix}/${name}` : name),
-    getFileHandle: async (name: string) => {
-      const text = sidecars.get(prefix ? `${prefix}/${name}` : name);
-      if (text === undefined) throw new DOMException('missing', 'NotFoundError');
-      return { kind: 'file', name, getFile: async () => ({ text: async () => text, lastModified: 1 }) };
-    },
-  } as unknown as FileSystemDirectoryHandle;
-}
+const folder = {
+  kind: 'directory',
+  name: 'vault',
+  getDirectoryHandle: async () => folder,
+  getFileHandle: async () => {
+    throw new DOMException('missing', 'NotFoundError');
+  },
+} as unknown as FileSystemDirectoryHandle;
 
 function savedVault(rootPath?: string): LocalFsHandleRecord {
   return {
     id: 'current',
-    handle: Object.assign(folder(''), { rootPath }),
+    handle: Object.assign({ ...folder }, { rootPath }),
     desktopRootPath: rootPath,
     name: 'vault',
     createdAt: 1,
@@ -83,6 +83,7 @@ const idleMinutes = async (minutes: number) => {
 };
 
 beforeEach(() => {
+  app.invoke.mockImplementation(answers());
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   heldOpens.read.mockResolvedValue(builtVault());
 });
@@ -91,7 +92,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   heldOpens.reset();
-  sidecars.clear();
 });
 
 describe('keeping an open vault current', () => {
@@ -111,27 +111,54 @@ describe('keeping an open vault current', () => {
 
   it('marks a quiet agent heartbeat stale when it passes five minutes, between two checks', async () => {
     const writtenBeforeOpenMs = 30_000;
-    sidecars.set(
-      '.ontology-atlas/agent-activity.json',
-      JSON.stringify({ agent: 'claude', state: 'editing', updatedAt: new Date(Date.now() - writtenBeforeOpenMs).toISOString() }),
-    );
+    const updatedAt = new Date(Date.now() - writtenBeforeOpenMs).toISOString();
+    const told = await heartbeatOf({ agent: 'claude', state: 'editing', updatedAt });
+    app.invoke.mockImplementation(answers({ vault_agent_heartbeat: () => told }));
     const hook = await openVault();
-    expect(hook.result.current.agentActivityStatus.stale).toBe(false);
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ kind: 'written', stale: false });
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5 * 60_000 - writtenBeforeOpenMs + 1_000);
     });
 
-    expect(hook.result.current.agentActivityStatus.stale).toBe(true);
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ kind: 'written', stale: true });
   });
 
   it('shows the activity log as Rust tells it, its counts too, and names the vault alone', async () => {
     const at = '2026-09-27T00:01:00.000Z';
     const log: ActivityLog = { kind: 'read', entries: [{ at, tool: 'add_concept', target: 'domains/shop', summary: 'add shop', agent: null, why: null }], newer: 2, damaged: 1 };
-    app.invoke.mockImplementation(invokeOf({ vault_activity_log: () => log }, () => undefined));
+    app.invoke.mockImplementation(answers({ vault_activity_log: () => log }));
     const hook = await openVault();
     expect(hook.result.current.agentActivityLog).toEqual(log);
     expect(app.invoke).toHaveBeenCalledWith('vault_activity_log', { vaultPath: '/Users/dana/vault' });
+  });
+
+  it('keeps the state of an agent that finished while a slower check of the folder was still reading', async () => {
+    const heartbeat = (state: string) => heartbeatOf({ agent: 'claude', state, updatedAt: new Date().toISOString() });
+    const [working, finished] = [await heartbeat('editing'), await heartbeat('complete')];
+    let told = working;
+    let endLog = () => undefined as void;
+    const hook = await openVault();
+    app.invoke.mockImplementation(answers({
+      vault_activity_log: async () => {
+        await new Promise<void>((resolve) => { endLog = resolve; });
+        return { kind: 'absent' };
+      },
+      vault_agent_heartbeat: () => told,
+    }));
+    app.invoke.mockClear();
+    let check = Promise.resolve();
+    act(() => void (check = hook.result.current.refresh()));
+    await vi.waitFor(() => expect(app.invoke).toHaveBeenCalledWith('vault_agent_heartbeat', expect.anything()));
+    told = finished;
+    const changes = [{ path: '.ontology-atlas/agent-activity.json', kind: 'file' as const, lastModified: 2, size: 4 }];
+    await act(() => hook.result.current.applyVaultChangeBatch({ root: '/Users/dana/vault', rescan: false, changes }, hook.result.current.handle!));
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ heartbeat: { state: 'complete' } });
+    await act(async () => {
+      endLog();
+      await check;
+    });
+    expect(hook.result.current.agentActivityStatus).toMatchObject({ heartbeat: { state: 'complete' } });
   });
 
   it('reports a check that keeps failing once, not at every poll', async () => {

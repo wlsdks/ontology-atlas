@@ -1,5 +1,6 @@
-//! The one pass both logs are read with.
+//! The one pass every log is read with.
 
+use std::collections::VecDeque;
 use std::io::{self, Read};
 
 use serde::de::DeserializeOwned;
@@ -67,7 +68,52 @@ pub(crate) fn fields_of<Line: DeserializeOwned>(line: &[u8]) -> Option<Line> {
     if !line.trim_ascii_start().starts_with(b"{") {
         return None;
     }
-    serde_json::from_slice(line).ok()
+    serde_json::from_slice(&whole_characters::in_json(line)).ok()
+}
+
+/// What the last `most` lines of a pass said, each with the bytes of its line.
+pub(crate) struct LastLines<Entry> {
+    kept: VecDeque<(Entry, usize)>,
+    most: usize,
+    max_bytes: usize,
+    weight: usize,
+    has_let_go: bool,
+}
+
+impl<Entry> LastLines<Entry> {
+    /// At most `most` lines, which weigh at most `max_bytes` together.
+    pub(crate) fn of(most: usize, max_bytes: usize) -> Self {
+        Self {
+            kept: VecDeque::with_capacity(most),
+            most,
+            max_bytes,
+            weight: 0,
+            has_let_go: false,
+        }
+    }
+
+    pub(crate) fn push(&mut self, entry: Entry, weight: usize) {
+        self.kept.push_back((entry, weight));
+        self.weight += weight;
+        while self.kept.len() > self.most || self.weight > self.max_bytes {
+            let Some((_, weight)) = self.kept.pop_front() else {
+                return;
+            };
+            self.weight -= weight;
+            self.has_let_go = true;
+        }
+    }
+
+    /// Fails when a line was let go for its weight: a shorter list would not say what it lacks.
+    pub(crate) fn whole(self) -> io::Result<impl Iterator<Item = Entry>> {
+        if self.has_let_go && self.kept.len() < self.most {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the last entries of the log are over the size an answer may have",
+            ));
+        }
+        Ok(self.kept.into_iter().map(|(entry, _)| entry))
+    }
 }
 
 /// The line that began in an earlier chunk.

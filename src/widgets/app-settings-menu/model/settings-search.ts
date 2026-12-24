@@ -1,6 +1,5 @@
 import { hangulIncludes, hangulStartsWith } from '@/shared/lib/search-match/hangul-match';
-
-import type { SettingId, SettingsSectionId } from './catalog/settings-catalog-entry';
+import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
 export const SETTINGS_SEARCH_LIMIT = 30;
 

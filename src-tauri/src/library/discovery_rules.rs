@@ -226,6 +226,20 @@ pub(crate) fn holds_a_code_roots_tests(name: &str) -> bool {
     DISCOVERY_CODE_ROOT_TEST_DIRS.contains(&name.to_ascii_lowercase().as_str())
 }
 
+/// Folders of a bound code root that hold its program. Plain data there is what the code reads or
+/// is tested with; a PDF or an office document there is still one a person wrote.
+const DISCOVERY_CODE_ROOT_PROGRAM_DIRS: &[&str] = &["src", "scripts"];
+const DISCOVERY_PLAIN_DATA_EXTENSIONS: &[&str] = &["txt", "csv", "tsv"];
+
+/// Takes the path relative to the code root, slash-joined.
+pub(crate) fn is_a_programs_data(relative: &str) -> bool {
+    let lowered = relative.to_ascii_lowercase();
+    let mut segments = lowered.split('/').rev();
+    let name = segments.next().unwrap_or_default();
+    DISCOVERY_PLAIN_DATA_EXTENSIONS.contains(&lower_extension(name).as_str())
+        && segments.any(|folder| DISCOVERY_CODE_ROOT_PROGRAM_DIRS.contains(&folder))
+}
+
 fn names_a_repository_guide(lowered: &str) -> bool {
     let extension = lower_extension(lowered);
     if !DISCOVERY_MARKDOWN_EXTENSIONS.contains(&extension.as_str()) {

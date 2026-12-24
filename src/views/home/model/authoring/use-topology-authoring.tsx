@@ -3,7 +3,7 @@ import type { useTopologyPreferences } from "../use-topology-preferences";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { domainAround, edgeAuthoredByFromNode, holderByConcept, type KnowledgeGraphNode, type MeaningEditRelation, meaningEditRelationForEdgeType, parseOntologyMeaningEditParam, resolveNodeDocument } from "@/entities/knowledge-graph";
-import { useAgentServer, VaultConflictError } from "@/entities/vault-session";
+import { freshHeartbeat, useAgentServer, VaultConflictError } from "@/entities/vault-session";
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { trackHandEdit, useManualWriteUndo, type ChosenConcept } from "@/features/manual-write-undo";
 import { type MeaningEditorPreview, type MeaningEditorRelationRow, type MeaningEditorWrite } from "@/features/ontology-meaning-editor";
@@ -274,12 +274,10 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
     },
     [meaningEditorSource, nodeEditTarget, ontologyInsight, runManualWrite, setRouteState, tMeaningEditor, toast, vault],
   );
-  // The fresh heartbeat's declared target, drawn on the map. Fresh only (`hasFreshHeartbeat`),
+  // The fresh heartbeat's declared target, drawn on the map. Fresh only (`freshHeartbeat`),
   // since a stale focus misleads; no slug, match or fresh heartbeat draws nothing.
   const agentActivityStatus = vault.agentActivityStatus;
-  const hasFreshAgentHeartbeat = Boolean(
-    agentActivityStatus?.heartbeat && agentActivityStatus.valid && !agentActivityStatus.stale,
-  );
+  const heartbeat = freshHeartbeat(agentActivityStatus);
   const agentFocusNodeId = useMemo(() => {
     // A running ACP turn wins, and its `null` target is honoured: the previous sidecar target is
     // not real now.
@@ -289,13 +287,8 @@ export function useTopologyAuthoring({ setRouteState, selectedSlug, meaningEdito
         ontologyInsight?.nodes,
       );
     }
-    return hasFreshAgentHeartbeat
-      ? resolveAgentFocusNodeId(
-        agentActivityStatus?.heartbeat?.focus.ontologySlug ?? null,
-        ontologyInsight?.nodes,
-      )
-      : null;
-  }, [acpTurnActivityFrame, hasFreshAgentHeartbeat, agentActivityStatus, ontologyInsight]);
+    return heartbeat ? resolveAgentFocusNodeId(heartbeat.concept, ontologyInsight?.nodes) : null;
+  }, [acpTurnActivityFrame, heartbeat, ontologyInsight]);
   const resolvedAcpRelationPreview = useMemo(
     () => resolveOntologyRelationPreview(acpRelationPreview, ontologyInsight?.nodes),
     [acpRelationPreview, ontologyInsight],

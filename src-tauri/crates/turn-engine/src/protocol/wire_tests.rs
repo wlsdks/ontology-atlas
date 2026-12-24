@@ -88,7 +88,10 @@ fn expanded(line: &str) -> String {
 }
 
 fn value(json: &str) -> Value {
-    serde_json::from_str(&lenient::whole_characters(json.trim_matches('\u{feff}'))).expect("JSON")
+    serde_json::from_str(&whole_characters::in_json_text(
+        json.trim_matches('\u{feff}'),
+    ))
+    .expect("JSON")
 }
 
 fn agent_lines(golden: &str) -> Vec<AgentLine> {
@@ -164,7 +167,7 @@ fn compare_with_the_line(
     calls: &HashMap<CallId, AtlasCall>,
     left: &mut BTreeSet<String>,
 ) {
-    let whole = lenient::whole_characters(raw.trim_matches('\u{feff}'));
+    let whole = whole_characters::in_json_text(raw.trim_matches('\u{feff}'));
     let Ok(line) = serde_json::from_str::<Value>(&whole) else {
         let AgentSaid::Asks { id, .. } = said else {
             panic!("only a request is scripted beyond a strict reader: {said:?}");

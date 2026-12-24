@@ -121,7 +121,7 @@ export const rules = [
   spec(5361, 'design-audits/hover-contrast.spec.ts', 'a stylesheet that sets hover colours changed', STYLESHEETS),
   spec(5362, 'design-audits/focus-ring-contrast.spec.ts', 'a stylesheet that sets the focus ring changed', STYLESHEETS),
   spec(5363, 'typography/cjk-locale-sweep.spec.ts', 'Korean, Japanese or Chinese copy or its type changed', [
-    /^messages\/(?:ko|ja|zh)\/[\w-]+\.json$/,
+    /^(?:src\/features\/[^/]+\/)?messages\/(?:ko|ja|zh)\/[\w-]+\.json$/,
     /^app\/styles\/lang-cjk\.css$/,
   ]),
   // Single screens

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 
-import { readOnOff, writeOnOff } from '@/shared/lib/preferences/preference-storage/on-off-preference';
-import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
+import { onOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
 import { setStepsRead } from './tauri-work-status';
 
 /**
@@ -12,21 +11,14 @@ import { setStepsRead } from './tauri-work-status';
 const STEPS_READ_KEY = 'atlas.workStatus.stepsRead';
 const DEFAULT_STEPS_READ = true;
 
-/** The steps read's switch as a value, in the shape of the other work-status reads. */
-export const stepsRead = {
-  fallback: DEFAULT_STEPS_READ,
-  read: (): boolean => readOnOff(STEPS_READ_KEY, DEFAULT_STEPS_READ),
-  write: (value: boolean): void => writeOnOff(STEPS_READ_KEY, value),
-  subscribe: subscribeToPreferenceChange,
-};
+export const stepsRead = onOffPreference(STEPS_READ_KEY, DEFAULT_STEPS_READ);
 
 export function writeStepsRead(value: boolean): void {
   stepsRead.write(value);
 }
 
 export function useStepsReadEnabled(): boolean {
-  const getServerSnapshot = useCallback(() => stepsRead.fallback, []);
-  return useSyncExternalStore(stepsRead.subscribe, stepsRead.read, getServerSnapshot);
+  return stepsRead.use();
 }
 
 /** Tells Rust the switch's value on mount and whenever it changes. */

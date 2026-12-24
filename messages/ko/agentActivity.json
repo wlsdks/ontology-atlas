@@ -69,6 +69,7 @@
   "resultsEmpty": "아직 끝난 작업이 없어요.",
   "historyEmpty": "아직 기록이 없어요.",
   "newerWorkLines": ".ontology-atlas/acp-work.jsonl 파일의 {count, number}줄은 더 새 버전의 Atlas가 쓴 것이라, 여기에 빠진 작업이 있을 수 있어요.",
+  "newerHeartbeat": ".ontology-atlas/agent-activity.json은 더 새 버전의 Atlas가 쓴 파일이라, 지금 일하는 에이전트가 여기에 빠져 있을 수 있어요.",
   "activityLogUnreadable": "에이전트 활동 기록을 읽지 못해서 여기에 빠진 작업이 있을 수 있어요.",
   "askSentence": "{agent}의 권한 요청이 있어요",
   "askSentenceUnknown": "에이전트의 권한 요청이 있어요",

@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import type { SettingId } from './catalog/settings-catalog-entry';
+import type { SettingId } from './settings-entry';
 
 /**
  * What a settings row needs to know about the value it shows: whether it differs from its default,

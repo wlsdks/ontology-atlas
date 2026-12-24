@@ -268,8 +268,8 @@ read alone would leave two copies of its rule.
 
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
-| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose list of exceptions names only the files of S30 and S19 |
-| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/save_over.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions are the files of S30 and S19 and, listed apart, the three files S29 left with the page: `analyses/`, `library-collections.json` and `acp-work.jsonl`, which wait for a slice |
+| Owns | `src-tauri/crates/vault-records/`; `src-tauri/src/vault/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
 | Fails today | a finished check overwrites a newer `map-check-result.json` (T22) |
@@ -676,9 +676,12 @@ start at once.
 
 | | **S35. A feature stands in one folder and leaves whole** |
 |---|---|
-| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed at the next start. The features after it follow when they are next changed; none is moved for its own sake |
-| Needs | S31, S34 |
-| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone after one start, and a revert brings it back whole after unrelated work |
+| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed 30 days after the first start without it. The features after it follow when they are next changed; none is moved for its own sake |
+| Built | parts 1 to 4, the page: the borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, each feature's words are in its folder, and the background notices are the first on it. How to add and remove one is [layers.md](layers.md) 5.1 |
+| Accepted | a clock set 30 days ahead clears a retired feature's keys early; an older build does not know a moved key and shows the default. Two builds of one version number that list different features count as the same build |
+| Left | part 5, the Rust side: the four window commands become operations, and a contract refuses the feature's name outside its folder. Each feature's words are one more small file read at every start: when a start shows it, join them into one file for each language |
+| Needs | S31 and S34 for part 5; nothing for the rest |
+| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone 30 days after the first start without it, and a revert brings it back whole after unrelated work |
 | Rollback | revert |
 | Deletes | the feature's lines in the shared lists |
 | On Linux, Windows | the same on all three |
@@ -930,6 +933,9 @@ pass the door (S10).
   swallows the next record, so S28e has only the closing line of its own.
 - 2026-12-24: S28e, as built, is in the same Revisions; the format is in
   [its decision](../records/decisions/2026-12-24-sent-request-ends-in-its-own-line-96f0f206-bf8e-4d7c-b00e-16fe5c1d0da2.md).
+- 2026-12-24: S28f, as built, is in the same Revisions, and S28 is done. T22 holds for
+  `rounds-ledger.jsonl`, `map-check-result.json` and the source briefing's `llm-audit.jsonl`, so S28 has
+  no line in `NO_CASE_YET`. Three files the page parses belong to no slice; its test names them.
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
@@ -969,6 +975,29 @@ pass the door (S10).
   - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
   - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
   - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S35, parts 1 to 3, as built.
+  - One object per feature and one list, not one list per place: the notices' page side stood in five
+    shared files, and two of those five conflicted when a removal was reverted.
+  - A stored key outlives its feature by 30 days, where the plan said one start. Features go in and out,
+    and stable and beta read one storage, so clearing at once would turn muted notices on again. The count
+    starts at the first start without the feature: a month away from Atlas takes nothing.
+  - The keys start with `atlas.feature.<id>.` (R-CFG-9). The notices' five choices moved to them once.
+  - An older build does not know the moved keys: opened again, it shows the notices' defaults.
+- 2026-12-24: S35, closed before a second feature joins.
+  - A feature that threw took the whole app down at every start. Each part has its own boundary now.
+  - A feature's row says that its value was changed, which it could not. A plain switch is one line, and the
+    notices' 84 lines of reading and writing five of them are gone.
+  - The list merges by `merge=union` under a T1 of the page's own, since T1 reads Rust alone. In a scratch
+    clone, two branches that each added a feature met in `list.ts` before and not after.
+  - A build older than the newest that has started neither counts nor clears: it may never have known the
+    feature. The types a declaration needs stand in `shared`, and `runs` is an interface there.
+- 2026-12-24: S35, part 4, as built. The composer and the page read `src/features/*/messages/` beside
+  `messages/`, so a feature needs no line in `LAYOUT_NAMESPACES` and no file in four shared folders. In a
+  scratch clone, two branches that each added a feature with a setting and its words merged with no
+  conflict; before, they met in `LAYOUT_NAMESPACES`.
+  - Taking the notices' page side out leaves three lines, each named by a check but the last: the old
+    keys in the scope registry, one hand-written wire type (part 5) and a test's line in `vitest.config.ts`.
+  - The commit hook's check of message files had never run on macOS. It does now.
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
   another module no longer compiles.

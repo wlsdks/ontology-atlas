@@ -69,6 +69,7 @@
   "resultsEmpty": "还没有完成的工作。",
   "historyEmpty": "还没有任何记录。",
   "newerWorkLines": ".ontology-atlas/acp-work.jsonl 中有 {count, number} 行由较新的 Atlas 写入，这里可能缺少部分工作。",
+  "newerHeartbeat": ".ontology-atlas/agent-activity.json 由较新的 Atlas 写入，因此正在工作的代理可能没有显示在这里。",
   "activityLogUnreadable": "无法读取代理活动记录，这里可能缺少部分工作。",
   "askSentence": "{agent} 正在请求权限",
   "askSentenceUnknown": "智能体正在请求权限",

@@ -826,6 +826,11 @@ const eslintConfig = defineConfig([
               allow: { to: { element: { type: ['shared'] } } },
             },
             ...sliceEdgePolicies,
+            // The one list of the features that stand in a folder each (`src/features/listed/list.ts`).
+            {
+              from: { element: { type: 'features', captured: { slice: 'listed' } } },
+              allow: { to: { element: { type: 'features', captured: { slice: '*' } } } },
+            },
             {
               from: { element: { type: 'shared' } },
               allow: { to: { element: { type: ['shared'] } } },

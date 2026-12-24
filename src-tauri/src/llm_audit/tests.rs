@@ -96,6 +96,21 @@ fn a_verify_line_still_has_no_tools_key_at_all() {
     assert!(!line.contains("\"tools\""), "{line}");
 }
 
+/// The source briefing's log is this one under the app's own folder, and nothing of it is read.
+#[cfg(any(unix, windows))]
+#[test]
+fn a_newer_source_briefing_log_is_kept_as_it_is() {
+    let folder = temp_vault("newer-source-briefing");
+    let newer = "{\"v\":2,\"when\":\"2027\"}\n";
+    fs::create_dir(folder.join(SIDECAR_DIR)).unwrap();
+    fs::write(audit_log_path(&folder), newer).unwrap();
+    let reservation = reserve(&folder, verify_draft(), SHORT).unwrap();
+    record_end(reservation, &ok_outcome(), END_WAIT).unwrap();
+    let held = fs::read_to_string(audit_log_path(&folder)).unwrap();
+    let own = held.strip_prefix(newer).expect("the newer line is kept");
+    assert_eq!(own.lines().count(), 2);
+}
+
 #[cfg(any(unix, windows))]
 #[test]
 fn an_agent_line_records_which_tools_rode_along() {
@@ -329,7 +344,13 @@ fn a_line_the_disk_has_no_room_for_leaves_the_log_as_it_was() {
     let vault = temp_vault("no-room");
     let path = vault.join("log");
     fs::write(&path, "whole\n").unwrap();
-    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    // As the log is opened: Windows shortens no file opened only to append.
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    file.seek(SeekFrom::End(0)).unwrap();
     let error = add_or_leave(&mut file, |file| {
         file.write_all(b"half a li")?;
         Err(std::io::Error::other("no room"))

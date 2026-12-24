@@ -20,6 +20,8 @@ atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 # Finds each line's end in a log of any size; MIT or Unlicense, already in the lock.
 memchr = "2"
+# The page and the older builds write these files, and a text one cut may end in half an emoji.
+whole-characters = { path = "../whole-characters" }
 serde = { version = "1", features = ["derive"] }
 # Each line of a log is a JSON object.
 serde_json = "1.0.157"

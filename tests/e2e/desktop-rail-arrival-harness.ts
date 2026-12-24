@@ -14,14 +14,14 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
-import type { ActivityLog, SentLog } from "../../src/shared/contract/vault";
+import type { ActivityLog, HeartbeatRead, FinishedCheckRead, RoundsLedger, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
-import { serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
+import { RECORD_FILES, serveSourceText, type SourceTextAnswer, type SourceTextRequest } from "../../scripts/design/look/source-text-program.mjs";
 import { serveFakeLayoutCommand, type FakeLayoutWindow } from "./fake-layout-command";
 import { serveFakeSourceSearch, type FakeSourceSearchWindow } from "./fake-source-search";
 import { NAME_SEARCH_COMMANDS, serveFakeNameSearch, type FakeNameSearchWindow } from "./fake-name-search-commands";
@@ -89,7 +89,7 @@ import type { OpenVaultError } from "../../src/shared/lib/open-vault/open-vault-
  * answered by the app's own Rust code, through the `site-data serve` program the first such call
  * starts (`scripts/design/look/source-text-program.mjs`), and so is each file a source search
  * (`search_source_units`, `fake-source-search.ts`) looks in. Nothing here reads a source. The map
- * analysis record (`read_map_analysis_record`) and the activity log (`vault_activity_log`) are read by
+ * analysis record (`read_map_analysis_record`) and the files of `RECORD_FILES` are read by
  * the same program: only a folder without the file is answered here, as `absent`. Without the
  * program, or with one older than its sources, the test fails with the command that builds it.
  *
@@ -375,6 +375,7 @@ export async function installDesktopRailRuntime(
   await page.addInitScript(
     (input: {
       root: string;
+      recordFiles: typeof RECORD_FILES;
       latency: number;
       files: Record<string, string>;
       commits: unknown[];
@@ -1018,8 +1019,13 @@ export async function installDesktopRailRuntime(
         const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
         return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
       };
+      const readRecord = <Read>(command: keyof typeof RECORD_FILES, vaultPath: string) =>
+        readLog<Read | { kind: "absent" }>(command, vaultPath, input.recordFiles[command], { kind: "absent" });
       const operations: OperationFakes = {
-        vault_activity_log: ({ vaultPath }) => readLog<ActivityLog>("vault_activity_log", vaultPath, ".ontology-atlas/activity.jsonl", { kind: "absent" }),
+        vault_activity_log: ({ vaultPath }) => readRecord<ActivityLog>("vault_activity_log", vaultPath),
+        vault_agent_heartbeat: ({ vaultPath }) => readRecord<HeartbeatRead>("vault_agent_heartbeat", vaultPath),
+        vault_finished_check: ({ vaultPath }) => readRecord<FinishedCheckRead>("vault_finished_check", vaultPath),
+        vault_rounds_ledger: ({ vaultPath }) => readRecord<RoundsLedger>("vault_rounds_ledger", vaultPath),
         vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
       };
 
@@ -1535,6 +1541,7 @@ export async function installDesktopRailRuntime(
     },
     {
       root: DESKTOP_VAULT_ROOT,
+      recordFiles: RECORD_FILES,
       latency: options.latency ?? 0,
       files: served,
       commits: [...(options.commits ?? COMMITS)],

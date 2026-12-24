@@ -2,14 +2,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { FEATURES } from '@/features/listed';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
-import { SETTINGS_SECTION_SCOPE } from '@/widgets/app-settings-menu/model/catalog/settings-catalog-entry';
+import { SETTINGS_SECTION_SCOPE } from '@/shared/lib/settings/settings-entry';
 import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-sections';
 
 import { readRouteAddresses } from '../routes/read-route-addresses';
 
-const UI = 'src/widgets/app-settings-menu/ui';
+/** Where rows are drawn: the sheet's panes, and the groups of the features that stand in one folder. */
+const ROW_FOLDERS = ['src/widgets/app-settings-menu/ui', 'src/features'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -21,23 +23,16 @@ function sourceFiles(dir: string): string[] {
 
 function anchoredIds(): Set<string> {
   const ids = new Set<string>();
-  for (const file of sourceFiles(UI)) {
+  for (const file of ROW_FOLDERS.flatMap(sourceFiles)) {
     const source = readFileSync(file, 'utf8');
-    for (const match of source.matchAll(/(?:settingId|data-setting-id)="([a-z-]+)"/g)) ids.add(match[1]!);
+    for (const match of source.matchAll(/(?:settingId|data-setting-id)="([A-Za-z.-]+)"/g)) ids.add(match[1]!);
   }
   return ids;
 }
 
 type Catalog = Record<string, unknown>;
 
-function catalog(locale: string): Catalog {
-  const dir = join('messages', locale);
-  return Object.fromEntries(
-    readdirSync(dir)
-      .filter((name) => name.endsWith('.json'))
-      .map((name) => [name.slice(0, -5), JSON.parse(readFileSync(join(dir, name), 'utf8')) as unknown]),
-  );
-}
+const catalog = (locale: string) => JSON.parse(readFileSync(join('messages', `${locale}.json`), 'utf8')) as Catalog;
 
 function at(messages: Catalog, path: string): unknown {
   return path.split('.').reduce<unknown>(
@@ -54,8 +49,14 @@ function knownAddress(address: AppAddress): boolean {
 
 describe('settings catalog', () => {
 
+  it('gives each row an id of its own', () => {
+    const ids = SETTINGS_CATALOG.map(({ id }) => id);
+    expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
+  });
+
   it('matches the rows the panes anchor, both ways', () => {
     const anchored = anchoredIds();
+    for (const { settings } of FEATURES) if (settings && !settings.group) for (const { id } of settings.rows) anchored.add(id);
     expect(anchored.size).toBeGreaterThan(30);
     const listed = new Set(SETTINGS_CATALOG.map((entry) => entry.id));
     expect([...listed].filter((id) => !anchored.has(id)), 'catalog entries no pane draws').toEqual([]);

@@ -31,7 +31,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (ori
   ...(await original<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
   getTauriVaultRootPath: () => '/work/customer',
 }));
-vi.mock('@/features/agent-attention', async (original) => ({ ...(await original<typeof import('@/features/agent-attention')>()), useOpenWhereWaiting: () => undefined }));
+vi.mock('@/shared/lib/agent-chat/open-where-waiting', async (original) => ({ ...(await original<typeof import('@/shared/lib/agent-chat/open-where-waiting')>()), useOpenWhereWaiting: () => undefined }));
 const replaceSearch = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => replaceSearch }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: unknown }) => children }));

@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../../messages/ko.json';
-import { type RoundLedger, type RoundRecord, createMemoryRoundLedger, createMemoryRoundStore, parseRoundLedger, roundFingerprint } from '@/entities/library-round';
+import { type RoundLedger, type RoundRecord, createMemoryRoundStore, roundFingerprint } from '@/entities/library-round';
+import { memoryRoundLedger, turnsUntilRead, writtenPasses } from '@/tests/helpers/round-files';
 import { appendWikiLog, replaceWikiFile } from '@/features/library';
 import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
@@ -151,7 +152,8 @@ function scriptedSession(requests: Request[], decisions: Decision[], apply: (req
 }
 
 const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={ko}>{children}</IntlProvider>;
-const flush = () => act(() => vi.advanceTimersByTimeAsync(0));
+const turn = () => vi.advanceTimersByTimeAsync(0);
+const flush = () => act(() => turnsUntilRead(turn));
 /** Lets the Rust program's verdicts in without moving the faked clock, which the pass's own reads follow. */
 async function untilTurnDecided() {
   while (h.turnsDecided < 1) await new Promise((resolve) => setImmediate(resolve));
@@ -160,10 +162,11 @@ async function untilTurnDecided() {
 async function untilPassRecorded() {
   while (lines().length < 1) {
     await new Promise((resolve) => setImmediate(resolve));
-    await vi.advanceTimersByTimeAsync(0);
+    await turn();
   }
+  await turnsUntilRead(turn);
 }
-const lines = () => parseRoundLedger((h.ledger as RoundLedger & { text(): string | null }).text());
+const lines = () => writtenPasses((h.ledger as RoundLedger & { text(): string | null }).text());
 const PAGE = '/vault/wiki/plan.md';
 const onDisk = WIKI_PAGE_TEMPLATE.replace(/sources\/<file>/g, 'sources/plan.pdf');
 const lead = '<Two or three sentences. What a reader needs before the facts.>';
@@ -196,7 +199,7 @@ const copyOf = (path: string) => Object.keys(h.files).find((key) => new RegExp(`
 
 beforeEach(() => {
   window.localStorage.clear();
-  h.ledger = createMemoryRoundLedger();
+  h.ledger = memoryRoundLedger();
   h.vault.handle = folder('');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(new Date('2026-09-28T09:10:00.000Z'));

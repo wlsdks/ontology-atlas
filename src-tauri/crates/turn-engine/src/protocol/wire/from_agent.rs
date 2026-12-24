@@ -204,7 +204,7 @@ impl AgentSaid {
         if sent.is_empty() {
             return Err(Unread::Blank);
         }
-        let line = lenient::whole_characters(sent);
+        let line = whole_characters::in_json_text(sent);
         let Ok(members) = lenient::members(&line) else {
             let is_json = serde_json::from_str::<IgnoredAny>(&line).is_ok();
             return Err(if is_json {

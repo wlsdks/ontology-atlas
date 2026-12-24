@@ -233,6 +233,8 @@ pub fn git_document_diff(
 pub struct GitRestoreResult {
     /// `false` when the document already had the text of `source`.
     restored: bool,
+    /// Whether the document differs from the last commit after the restore.
+    uncommitted: bool,
     path: String,
     /// `HEAD` or the source commit hash.
     source: String,
@@ -537,7 +539,12 @@ pub fn git_restore_file(
             ));
         }
 
+        // The document is written by now, so a status that cannot be read is no failure of the restore.
+        let uncommitted = get_folder_changes(&repo_root, &repo_rel)
+            .map_or(true, |after| after.rows.iter().any(|r| r.path == repo_rel));
+
         Ok(GitRestoreResult {
+            uncommitted,
             restored: before.is_none() || fs::read_to_string(&file).ok() != before,
             path: repo_rel,
             source: src,
