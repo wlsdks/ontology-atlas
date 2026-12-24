@@ -30,6 +30,7 @@ import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Surface, SummaryFreshnessRow, Textarea } from "@/shared/ui";
 import { controlClass } from "@/shared/ui/control-class";
 import { Link } from "@/shared/ui/routing/link";
+import { CopyWords, GoneFileNote, useSaysGone } from "@/shared/ui/fields/gone-file";
 import { Input } from "@/shared/ui/fields/input";
 import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
@@ -87,6 +88,7 @@ export function OntologyMapDetailPanel({
   onCreateLinked,
   onRename,
   onSaveDescription,
+  documentLost = false,
   undocumented = false,
   unreadableDocument = null,
   deleteConcept,
@@ -362,6 +364,7 @@ export function OntologyMapDetailPanel({
                   label={tEdit("renameLabel")}
                   initial={title}
                   testId="map-detail-panel-rename"
+                  isGone={documentLost}
                   onSave={onRename}
                   onDone={endEdit}
                 />
@@ -508,6 +511,7 @@ export function OntologyMapDetailPanel({
                   label={tEdit("describeLabel")}
                   initial={definition ?? ""}
                   testId="map-detail-panel-describe"
+                  isGone={documentLost}
                   onSave={onSaveDescription}
                   onDone={endEdit}
                 />
@@ -581,6 +585,7 @@ function InPlaceEditor({
   label,
   initial,
   testId,
+  isGone,
   onSave,
   onDone,
 }: {
@@ -588,6 +593,8 @@ function InPlaceEditor({
   label: string;
   initial: string;
   testId: string;
+  /** The document's file left the folder while the field was open. */
+  isGone: boolean;
   onSave: (value: string) => Promise<void>;
   onDone: () => void;
 }) {
@@ -599,8 +606,9 @@ function InPlaceEditor({
   const hasClash = words.clashes.length > 0;
   const releaseUnsaved = useUnsavedText(words.isDirty, REPLACED_BY);
   const saveLabel = useSaveOverLabel(hasClash, t("save"));
+  const saysGone = useSaysGone(isGone);
   const save = async () => {
-    if (saving || (!multiline && !value.trim())) return;
+    if (saving || saysGone || (!multiline && !value.trim())) return;
     setSaving(true);
     try {
       await onSave(value);
@@ -641,13 +649,18 @@ function InPlaceEditor({
         <Input {...fieldProps} ref={selectText} autoComplete="off" onChange={(event) => setValue(event.target.value)} />
       )}
       <OutsideChangeChoice hasClash={hasClash} isAside={words.isAside} onShowFile={words.showFile} onBackToMine={words.backToMine} />
+      {saysGone ? <GoneFileNote testId={`${testId}-gone`} /> : null}
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onDone} disabled={saving}>
           {t("cancel")}
         </Button>
-        <Button variant="primary" size="sm" onClick={() => void save()} busy={saving} busyLabel={t("saving")} data-testid={`${testId}-save`}>
-          {saveLabel}
-        </Button>
+        {saysGone ? (
+          <CopyWords text={value} testId={`${testId}-copy`} />
+        ) : (
+          <Button variant="primary" size="sm" onClick={() => void save()} busy={saving} busyLabel={t("saving")} data-testid={`${testId}-save`}>
+            {saveLabel}
+          </Button>
+        )}
       </div>
     </div>
   );

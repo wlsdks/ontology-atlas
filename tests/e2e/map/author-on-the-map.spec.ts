@@ -258,6 +258,32 @@ test('words over a document deleted outside are told at once that it is gone, an
   await expect(detail.getByTestId('node-explanation-input')).toHaveValue(/fails halfway through\.Half a thought\. $/);
 });
 
+test('the card\'s one paragraph opens with the caret after it, and says and copies like full detail once its document is gone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void Object.assign(window, { __copied: text }) } });
+  });
+  await openFolder(page, SHOP);
+  await expect(page.getByTestId('topology-index-tree')).toContainText('Orders', { timeout: 30_000 });
+  await select(page, 'Orders');
+  await page.getByTestId('map-detail-panel-edit-menu-trigger').click();
+  await page.getByTestId('map-detail-panel-action-describe').click();
+  const words = page.getByTestId('map-detail-panel-describe');
+  const before = await words.inputValue();
+  await page.keyboard.type(' First words');
+  // The window goes and comes back: the caret stays where the person left it.
+  await words.evaluate((field) => { field.blur(); field.focus(); });
+  await page.keyboard.type(' and later ones');
+  await expect(words).toHaveValue(`${before} First words and later ones`);
+
+  await removeDesktopFile(page, 'domains/orders.md');
+  await expect(page.getByTestId('map-detail-panel-describe-gone')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('map-detail-panel-describe-save')).toHaveCount(0);
+  await page.getByTestId('map-detail-panel-describe-copy').click();
+  await expect(page.getByTestId('map-detail-panel-describe-copy')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe(`${before} First words and later ones`);
+});
+
 test('a change made outside says so and opens; the person\'s own save does not', async ({ page }) => {
   test.setTimeout(90_000);
   await openFolder(page, SHOP);

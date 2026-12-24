@@ -135,6 +135,8 @@ export interface OntologyMapDetailPanelProps {
   onRename?: (name: string) => Promise<void>;
   /** Saves the one-paragraph description in place. */
   onSaveDescription?: (text: string) => Promise<void>;
+  /** The document's file left the folder while something was typed here: nothing can be saved, so the field offers its words to copy. */
+  documentLost?: boolean;
   /** Other documents name this concept and it has none of its own; saving a description makes one. */
   undocumented?: boolean;
   /** Its document is in the folder but does not read as a concept: the panel opens it instead of offering to make one. */

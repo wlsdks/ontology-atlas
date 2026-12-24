@@ -39,7 +39,6 @@ export function FullDetailBodyEdit({ document: read, onSave }: { document: BodyD
         fileShown: tEditor("conflictFileShown"),
         backToMine: tEditor("conflictBackToMine"),
       },
-      gone: { says: t("gone"), copy: tEditor("gone.copy"), copied: tEditor("gone.copied"), copyFailed: tEditor("gone.copyFailed") },
       unsaved: { says: tFile("unsaved"), goOn: t("goOn"), discard: t("discard") },
     }),
     [t, tEditor, tFile],
