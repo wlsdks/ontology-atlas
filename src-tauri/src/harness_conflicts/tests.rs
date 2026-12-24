@@ -30,9 +30,8 @@ impl Fixture {
     fn new() -> Self {
         let folder = TestFolder::canonical("harness-conflicts");
         let repository = folder.join("repo");
-        std::fs::create_dir(&repository).expect("folder");
+        test_git_settings::repository(&repository, &[]);
         let fixture = Self { folder, repository };
-        fixture.git("repo", &["init", "-q", "-b", "main"]);
         fixture.commit("repo", "base");
         for branch in ["a", "b"] {
             let path = fixture.folder.join(branch);

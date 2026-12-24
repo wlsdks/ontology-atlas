@@ -68,6 +68,7 @@ fn a_driver_that_writes_the_file_itself_runs_in_the_merge_alone() {
             _ => pair.here().with_file_name("attributes"),
         };
         if names_it != "the repository" {
+            fs::create_dir_all(attributes.parent().unwrap()).unwrap();
             fs::write(&attributes, "lock.yaml merge=lock\n").unwrap();
         }
         if names_it == "the person" {

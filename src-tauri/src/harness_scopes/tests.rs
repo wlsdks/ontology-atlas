@@ -667,7 +667,7 @@ fn a_linked_worktree_reads_the_local_file_the_vendor_rule_names() {
     let scratch = Scratch::new();
     let host = scratch.host();
     let main = scratch.folder("main");
-    run_git(&main, &["init", "-q"]);
+    test_git_settings::repository(&main, &[]);
     run_git(&main, &["commit", "-q", "--allow-empty", "-m", "first"]);
     run_git(&main, &["worktree", "add", "-q", "../feature"]);
     let worktree = crate::verbatim::canonicalize(scratch.base.join("feature")).unwrap();

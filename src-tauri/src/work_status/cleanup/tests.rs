@@ -82,23 +82,24 @@ impl Repo {
         let dir = crate::test_folder::TestFolder::canonical(&format!("cleanup-{name}"));
         let origin = dir.join("origin.git");
         let main = dir.join("main");
-        fs::create_dir_all(&main).unwrap();
-        git_in(&dir, &["init", "-q", "--bare", "-b", "main", &arg(&origin)]);
-        let repo = Self { dir, main, origin };
-        repo.git(&["init", "-q", "-b", "main"]);
-        repo.git(&["config", "user.email", "test@example.invalid"]);
-        repo.git(&["config", "user.name", "atlas test"]);
-        repo.git(&["config", "commit.gpgsign", "false"]);
-        repo.git(&["remote", "add", "origin", &arg(&repo.origin)]);
-        fs::write(
-            repo.main.join(".gitignore"),
-            ".env.local\nnotes/\ntarget/\ninner/\n",
-        )
-        .unwrap();
-        repo.git(&["add", ".gitignore"]);
-        repo.git(&["commit", "-qm", "start"]);
-        repo.push();
-        repo
+        test_git_settings::ready("", &dir, |folder| {
+            let (main, origin) = (folder.join("main"), folder.join("origin.git"));
+            test_git_settings::repository(&main, &test_git_settings::TESTER);
+            git_in(
+                folder,
+                &["init", "-q", "--bare", "-b", "main", "origin.git"],
+            );
+            git_in(&main, &["remote", "add", "origin", &arg(&origin)]);
+            let ignored = ".env.local\nnotes/\ntarget/\ninner/\n";
+            fs::write(main.join(".gitignore"), ignored).unwrap();
+            git_in(&main, &["add", ".gitignore"]);
+            git_in(&main, &["commit", "-qm", "start"]);
+            git_in(&main, &["push", "-q", "origin", "main"]);
+            git_in(&main, &["fetch", "-q", "origin"]);
+            test_git_settings::forget_addresses(&main);
+        });
+        test_git_settings::set(&main, &[("remote.origin.url", &arg(&origin))]);
+        Self { dir, main, origin }
     }
 
     fn git(&self, args: &[&str]) -> String {

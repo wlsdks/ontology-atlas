@@ -26,19 +26,20 @@ const MARKED: &str = "---\nkind: capability\ntitle: Pay\nevidence_checked: 11111
 
 /// A repository whose vault is `docs/`, holding two committed concept documents.
 fn vault_in_repository(name: &str) -> (Scratch, String) {
-    let scratch = Scratch::new(name);
-    fs::create_dir_all(scratch.work.join("docs/capabilities")).unwrap();
-    for document in ["pay", "refund", "ship"] {
-        fs::write(
-            scratch
-                .work
-                .join(format!("docs/capabilities/{document}.md")),
-            STALE.replace("Pay", document),
-        )
-        .unwrap();
-    }
-    scratch.git(&["add", "docs"]);
-    scratch.git(&["commit", "-qm", "concepts"]);
+    let scratch = Scratch::made(name, "", |scratch| {
+        fs::create_dir_all(scratch.work.join("docs/capabilities")).unwrap();
+        for document in ["pay", "refund", "ship"] {
+            fs::write(
+                scratch
+                    .work
+                    .join(format!("docs/capabilities/{document}.md")),
+                STALE.replace("Pay", document),
+            )
+            .unwrap();
+        }
+        scratch.git(&["add", "docs"]);
+        scratch.git(&["commit", "-qm", "concepts"]);
+    });
     let vault = scratch.work.join("docs").to_string_lossy().into_owned();
     (scratch, vault)
 }
@@ -1428,6 +1429,7 @@ fn a_document_only_the_repository_filters_holds_the_run_and_its_undo_before_any_
     let ship = read(&scratch, "docs/capabilities/ship.md");
     scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
     scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::create_dir(scratch.work.join(".git/info")).unwrap();
     fs::write(
         scratch.work.join(".git/info/attributes"),
         "docs/capabilities/refund.md filter=shift\n",
@@ -1577,6 +1579,7 @@ fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() 
     let (scratch, vault) = vault_in_repository("recheck-unseen-filter");
     scratch.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
     scratch.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::create_dir(scratch.work.join(".git/info")).unwrap();
     fs::write(
         scratch.work.join(".git/info/attributes"),
         "plan.key filter=shift\n",

@@ -122,21 +122,6 @@ fn changed_files(vault: &str) -> Vec<(String, Option<String>, String)> {
         .collect()
 }
 
-fn copy_folder(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
-        let (at, kind) = (to.join(entry.file_name()), entry.file_type().unwrap());
-        if kind.is_dir() {
-            copy_folder(&entry.path(), &at);
-        } else if kind.is_symlink() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(fs::read_link(entry.path()).unwrap(), at).unwrap();
-        } else {
-            fs::copy(entry.path(), at).unwrap();
-        }
-    }
-}
-
 /// `branch` follows `main` of a remote that no read asks.
 fn follow_origin(folder: &Path, branch: &str) {
     let fetch = "+refs/heads/*:refs/remotes/origin/*";
@@ -161,7 +146,7 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
     let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
-    copy_folder(&root, &copy);
+    test_git_settings::clone_folder(&root, &copy);
     // A clone brings no name along, and Git makes one up on macOS but not on Windows.
     test_git_settings::set(&copy, &test_git_settings::TESTER);
     let git = |args: &[&str]| {
@@ -189,7 +174,7 @@ fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-discard");
     let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
-    copy_folder(&root, &copy);
+    test_git_settings::clone_folder(&root, &copy);
     let vault = copy.to_string_lossy().into_owned();
     let mut answers = Vec::new();
     for (path, old_path, stamp) in changed_files(&vault) {

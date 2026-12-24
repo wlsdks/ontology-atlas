@@ -111,7 +111,7 @@ mod tests {
     #[test]
     fn every_commit_and_checkout_moves_the_stamp_and_reading_or_staging_does_not() {
         let folder = TestFolder::canonical("history-commit");
-        git(&folder, &["init", "-q"]);
+        test_git_settings::repository(&folder, &[]);
         let notes = folder.join("docs");
         std::fs::create_dir(&notes).unwrap();
         let checkouts = checkouts_of(&notes);
@@ -139,7 +139,7 @@ mod tests {
         let folder = TestFolder::canonical("history-worktree");
         let main = folder.join("main");
         std::fs::create_dir(&main).unwrap();
-        git(&main, &["init", "-q"]);
+        test_git_settings::repository(&main, &[]);
         commit(&main, "first.txt");
         git(&main, &["worktree", "add", "-q", "../side", "-b", "side"]);
         let side = folder.join("side");
