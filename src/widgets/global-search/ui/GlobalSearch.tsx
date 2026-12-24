@@ -36,6 +36,10 @@ import { useCountWithout } from "../model/use-count-without";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, REASON_LINE_CLASS } from "../lib/match-reason";
+import { screensNamed, type SearchScreen } from "../lib/screen-matches";
+import { DESTINATION_ICON } from "@/shared/config/destination-icon";
+import type { AppAddress } from "@/shared/lib/navigation/app-address";
+import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
 import { focusMapCanvasWhenReady, MAP_CANVAS_SURFACE_ROLE } from "@/shared/lib/map-canvas/focus-map-canvas";
 
 /** The ontology's own kinds, each a filter chip: not project or document. */
@@ -105,7 +109,14 @@ export interface GlobalSearchProps {
   /** The documents of a folder of plain notes, which hold nothing to search here; 0 for any other. */
   plainDocuments?: number;
   onOpenDocuments?: () => void;
+  /** The screens the open folder has, found by name or by the work done there. */
+  screens?: readonly SearchScreen[];
+  onOpenScreen?: (address: AppAddress) => void;
+  /** Asks the agent beside the map about a name nothing here matches; map only. */
+  onAskAgent?: (query: string) => void;
 }
+
+const NO_SCREENS: readonly SearchScreen[] = [];
 
 /** A concept row's box, which a filter value and the offered row share so the list keeps one row shape. */
 const ROW_CLASS =
@@ -159,6 +170,9 @@ export function GlobalSearch({
   onOpenReview,
   plainDocuments = 0,
   onOpenDocuments,
+  screens = NO_SCREENS,
+  onOpenScreen,
+  onAskAgent,
 }: GlobalSearchProps) {
   const tf = useTranslations("searchWidgets.globalSearch.filters");
   const t = useTranslations("searchWidgets.globalSearch");
@@ -174,6 +188,8 @@ export function GlobalSearch({
   // Capture the trigger in our own ref as well as Radix's, whichever path opened the dialog.
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const selectedResultRef = useRef(false);
+  /** Asked once the dialog has let go of focus, or its focus return would take the caret from the message box. */
+  const askOnCloseRef = useRef<string | null>(null);
   const keyboardInteractionRef = useRef(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   /*
@@ -336,14 +352,17 @@ export function GlobalSearch({
   const [heldUnsearched, setHeldUnsearched] = useState<ReturnType<typeof unsearchedText>>(null);
   const unsearched = textSearch.kind === "asking" ? heldUnsearched : unsearchedText(textSearch);
   if (unsearched !== heldUnsearched) setHeldUnsearched(unsearched);
+  const filtersActive = filtering && applied.length > 0;
   const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
       ? `project:${projectResults[0].project.slug}`
       : "";
-  const firstRowValue = firstNameRow || (textResults[0] ? `ontology:${textResults[0].id}` : "");
+  const screenResults = useMemo(() => screensNamed(answeredQuery, filtersActive ? NO_SCREENS : screens), [filtersActive, answeredQuery, screens]);
+  const firstRowValue = firstNameRow
+    || (textResults[0] ? `ontology:${textResults[0].id}` : "")
+    || (screenResults[0] ? `screen:${screenResults[0].screen.id}` : "");
   const narrowed = filtering ? (answer?.narrowed ?? null) : null;
-  const filtersActive = filtering && applied.length > 0;
   // An opened pill's values replace the results; they show once Rust has counted that pill.
   const valueRows: readonly ValueCountRow[] | null =
     openKey !== null && narrowed?.countKey === openKey ? (narrowed.counts ?? []) : null;
@@ -386,7 +405,7 @@ export function GlobalSearch({
   const scope = scopeName ?? t(placed("scopeFallback"));
   // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
-  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length;
+  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length + screenResults.length;
   const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || filtersActive;
   const unmatchedSentence =
     nextUnmatchedQuery === null
@@ -395,6 +414,17 @@ export function GlobalSearch({
           hasFilter ? t("emptyNoMatchFiltered", { query: nextUnmatchedQuery }) : t(placed("emptyNoMatch"), { query: nextUnmatchedQuery, scope }),
           unsearched && tReach(unsearched),
         ].filter(Boolean).join(" ");
+
+  // A name nothing here matches may still be in the code, which the agent can read and this list cannot.
+  const offersAgent = onAskAgent !== undefined && unmatchedSentence !== null && !hasFilter;
+  const askAgent = (
+    <Button variant="outline" size="sm" data-testid="global-search-ask-agent" onClick={() => {
+      askOnCloseRef.current = answeredQuery.trim();
+      closeAndClear();
+    }}>
+      {t("askAgent")}
+    </Button>
+  );
 
   // Project chips come from the projects prop, or from distinct node projectIds when only nodes
   // flow; a horizontal virtualizer renders only visible chips, most relevant first.
@@ -548,17 +578,24 @@ export function GlobalSearch({
     onSelectProject?.(project);
     closeAndClear();
   };
+  const openScreen = (screen: SearchScreen) => {
+    selectedResultRef.current = true;
+    closeAndClear();
+    onOpenScreen?.(screen.address);
+  };
   const firstConcept = ontologyResults[0]?.node ?? null;
   const firstProject = listsProjects ? (projectResults[0]?.project ?? null) : null;
   // The remembered Enter acts once, on the answer it waited for: a failure or an empty answer forgets it.
-  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null);
+  const firstScreen = screenResults[0]?.screen ?? null;
+  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null || firstScreen !== null);
   if (enterDue && !enterOpens) setEnterFor(null);
   useEffect(() => {
     if (!enterOpens) return;
     if (firstConcept) openConcept(firstConcept);
     else if (firstProject) openProject(firstProject);
+    else if (firstScreen) openScreen(firstScreen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- acts on the answer's arrival only; the openers are rebuilt each render.
-  }, [enterOpens, firstConcept, firstProject]);
+  }, [enterOpens, firstConcept, firstProject, firstScreen]);
 
   const conceptRow = ({ node, matched }: Pick<OntologySearchPage["results"][number], "node" | "matched">) => {
     // File-path element titles are demoted to mono tertiary, never hidden, because
@@ -686,12 +723,19 @@ export function GlobalSearch({
             event.preventDefault();
             previousFocusRef.current = document.activeElement as HTMLElement | null;
             selectedResultRef.current = false;
+            askOnCloseRef.current = null;
             keyboardInteractionRef.current = false;
             setNowMs(Date.now());
             inputRef.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
+            const asked = askOnCloseRef.current;
+            askOnCloseRef.current = null;
+            if (asked !== null) {
+              onAskAgent?.(asked);
+              return;
+            }
             // Cancel returns to the opener; a map result continues on the map after Radix releases
             // focus.
             if (selectedResultRef.current && onSelectionFocus) {
@@ -1020,7 +1064,10 @@ export function GlobalSearch({
                 t("emptyIndexed", { count: totalCorpus })
               ) : (
                 // The line keeps its height and says nothing until the documents have been searched.
-                unmatchedSentence ?? "\u00a0"
+                <span className="flex flex-col items-center gap-3">
+                  {unmatchedSentence ?? "\u00a0"}
+                  {offersAgent ? askAgent : null}
+                </span>
               )}
             </Command.Empty>
           )}
@@ -1105,6 +1152,26 @@ export function GlobalSearch({
               {textResults.map((node) => conceptRow({ node }))}
             </Command.Group>
           ) : null}
+          {screenResults.length > 0 ? (
+            <Command.Group data-testid="global-search-screens" heading={<span className={GROUP_HEADING_CLASS}>{t("screens.heading")}</span>}>
+              {screenResults.map(({ screen, foundBy }) => (
+                <Command.Item key={screen.id} value={`screen:${screen.id}`} onSelect={() => openScreen(screen)} className={ROW_CLASS}>
+                  <span className="inline-flex w-5 shrink-0 items-center justify-center text-[color:var(--color-text-tertiary)]">
+                    <AtlasIcon name={DESTINATION_ICON[screen.destination]} className="size-4" />
+                  </span>
+                  <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">
+                    <HighlightedText text={screen.name} query={answeredQuery} />
+                  </span>
+                  {screen.within ? <span className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">{screen.within}</span> : null}
+                  {foundBy ? (
+                    <span data-search-result-reason="word" className="min-w-0 truncate text-label text-[color:var(--color-text-tertiary)]">
+                      <HighlightedText text={foundBy} query={answeredQuery} />
+                    </span>
+                  ) : null}
+                </Command.Item>
+              ))}
+            </Command.Group>
+          ) : null}
           </>
           )}
         </Command.List>
@@ -1152,7 +1219,7 @@ export function GlobalSearch({
                     ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : filtersActive && narrowed
                     ? tf("shownOfTotal", { shown: ontologyPage.total, total: narrowed.conceptCount })
-                    : listsNames || textResults.length > 0
+                    : listsNames || textResults.length > 0 || screenResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
                       : t("matches", { count: totalMatches })

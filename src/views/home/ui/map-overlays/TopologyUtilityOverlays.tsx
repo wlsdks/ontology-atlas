@@ -25,11 +25,12 @@ interface TopologyUtilityOverlaysProps {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "neural" | "hexBoard">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "closeCreateNode">;
+  onAskAgent: (query: string) => void;
 }
 
 export function TopologyUtilityOverlays({
   ontologySearchOpen, setOntologySearchOpen, shortcutsOpen, setShortcutsOpen, docsDrawerOpen,
-  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls, topologyPreferences,
+  setDocsDrawerOpen, topologyAuthoring, topologyNavigationActions, topologyRouteControls, topologyPreferences, onAskAgent,
 
 }: TopologyUtilityOverlaysProps) {
   const { createNodeOpen, closeCreateNode } = topologyAuthoring;
@@ -45,6 +46,7 @@ export function TopologyUtilityOverlays({
     <SilentSuspense>
       <MountedGlobalSearch
         onMap
+        onAskAgent={onAskAgent}
         onSelectionFocus={(keyboard) => { focusMapCanvasWhenReady(keyboard); }}
         open={ontologySearchOpen}
         onOpenChange={setOntologySearchOpen}

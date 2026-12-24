@@ -61,6 +61,23 @@ test('the Library dock follows the same Escape rule and returns focus to its doo
   await expect.poll(() => focused(page), { message: 'putting the dock away dropped focus' }).toBe('library-open-conversation');
 });
 
+for (const dock of ['put-away', 'open'] as const) {
+  test(`a name the map does not have goes from search to the message box, unsent, with the conversation ${dock}`, async ({ page }) => {
+    await openMapDock(page);
+    if (dock === 'put-away') {
+      await page.getByTestId('analysis-workbench-close').click();
+      await expect(composer(page)).toBeHidden();
+    }
+    await page.getByTestId('topology-concept-search').click();
+    const search = page.getByRole('dialog').filter({ has: page.getByTestId('global-search-list') });
+    await search.getByRole('combobox').fill('쿠폰중복zz');
+    await page.getByTestId('global-search-ask-agent').click();
+    await expect(search).toBeHidden();
+    await expect(composer(page)).toHaveValue(/"쿠폰중복zz"/);
+    await expect.poll(() => focused(page)).toBe('메시지');
+  });
+}
+
 test('after Stop and after declining a write, focus is in the composer and the row says it was declined', async ({ page }) => {
   const harness = await openLibraryDock(page);
   await sendAndWaitForCard(page, harness, '정리해 줘');

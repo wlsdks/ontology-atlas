@@ -76,7 +76,37 @@
       "shortcutFilters": "Tab filters"
     },
     "emptyDocumentsOnly": "This folder has {count, plural, one {# document} other {# documents}}, but no concepts to search yet.",
-    "openDocuments": "Open documents"
+    "openDocuments": "Open documents",
+    "screens": {
+      "heading": "Screens",
+      "names": {
+        "conflicts": "Conflicts",
+        "unverified": "Unverified",
+        "workarounds": "Workarounds"
+      },
+      "words": {
+        "today": "this week, due",
+        "organizationMap": "graph",
+        "flow": "process, steps",
+        "organization": "people, seats, org chart",
+        "measures": "goals, numbers",
+        "deliverables": "report",
+        "forYou": "questions, waiting, decisions",
+        "map": "graph, topology",
+        "architecture": "rules, hooks, skills, AGENTS.md, CLAUDE.md",
+        "library": "documents, sources, pages",
+        "automations": "schedule, scheduled check, map check, nightly, every night",
+        "projects": "areas",
+        "agents": "connect, Claude, Codex, MCP, API key, models",
+        "changes": "recheck, changes, merged, history",
+        "git": "commit, branch, push, pull",
+        "workStatus": "sessions, running, dev server, worktrees",
+        "conflicts": "merge conflict, worktrees, overlap",
+        "unverified": "uncertain, not checked",
+        "workarounds": "hacks, temporary code, technical debt"
+      }
+    },
+    "askAgent": "Ask the agent"
   },
   "projectSearch": {
     "matchFieldName": "Name",

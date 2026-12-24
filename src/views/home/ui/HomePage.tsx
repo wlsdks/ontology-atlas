@@ -750,6 +750,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           topologyAuthoring={topologyAuthoring}
           topologyNavigationActions={topologyNavigationActions}
           topologyRouteControls={topologyRouteControls}
+          onAskAgent={topologyAgentOrchestration.askAgentAboutMissingName}
         />
       </div>
       {grayArea.inspector}

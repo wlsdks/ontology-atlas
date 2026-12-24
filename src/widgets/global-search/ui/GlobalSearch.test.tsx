@@ -6,6 +6,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
+import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type {
@@ -276,6 +277,49 @@ describe("GlobalSearch", () => {
 
     expect(onSelectNode).toHaveBeenCalledTimes(1);
     expect(onSelectNode.mock.calls[0][0]).toMatchObject({ id: "capability:mcp-server" });
+  });
+
+  describe("screens and the next step", () => {
+    const automations = { id: "automations", destination: "automations" as const, address: DESTINATION_ADDRESS.automations, name: "Automations", words: ["map check"] };
+    const nodes = [node({ id: "capability:check", title: "Map check rules" })];
+
+    it("lists a screen after the concepts, which Enter still opens first", async () => {
+      const onSelectNode = vi.fn();
+      const onOpenScreen = vi.fn();
+      render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={onSelectNode} screens={[automations]} onOpenScreen={onOpenScreen} />);
+      await typeAndSettle("map check");
+      expect(screen.getByTestId("global-search-screens")).toHaveTextContent("Automations");
+      fireEvent.keyDown(searchField(), { key: "Enter" });
+      expect(onSelectNode).toHaveBeenCalledOnce();
+      expect(onOpenScreen).not.toHaveBeenCalled();
+    });
+
+    it("opens the screen on Enter when only a screen is named so", async () => {
+      const onOpenScreen = vi.fn();
+      render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} screens={[automations]} onOpenScreen={onOpenScreen} />);
+      await typeAndSettle("automations");
+      fireEvent.keyDown(searchField(), { key: "Enter" });
+      expect(onOpenScreen).toHaveBeenCalledWith(DESTINATION_ADDRESS.automations);
+    });
+
+    it("offers to ask the agent about a name nothing matches, and only then", async () => {
+      const onAskAgent = vi.fn();
+      const onOpenChange = vi.fn();
+      const palette = (open: boolean) => (
+        <IntlProvider locale="en" messages={enMessages}>
+          <Search open={open} onOpenChange={onOpenChange} nodes={nodes} onSelectNode={vi.fn()} onAskAgent={onAskAgent} />
+        </IntlProvider>
+      );
+      const { rerender } = rtlRender(palette(true));
+      await typeAndSettle("map check");
+      expect(screen.queryByTestId("global-search-ask-agent")).toBeNull();
+      await typeAndSettle("zzqq");
+      fireEvent.click(screen.getByTestId("global-search-ask-agent"));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(onAskAgent).not.toHaveBeenCalled();
+      rerender(palette(false));
+      await waitFor(() => expect(onAskAgent).toHaveBeenCalledExactlyOnceWith("zzqq"));
+    });
   });
 
   it('narrows results with a kind filter chip', async () => {
