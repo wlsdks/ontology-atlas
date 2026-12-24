@@ -186,6 +186,9 @@ press. Pull receives first, then waits its turn and merges what it received; if
 the branch or its upstream was changed in between, it merges nothing and says so.
 Git's own locks keep a commit and a fetch or a push beside it apart.
 
+A quit waits three seconds for a change under way. A commit whose hook runs longer
+is stopped as *Stop* does it, and its hook with it: nothing goes on after Atlas.
+
 **Name and email.** The form says whom the commit is by when one is missing,
 when this repository sets its own, or when none of its last 200 commits carries
 that address. That line stays under whatever the last press came to while files

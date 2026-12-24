@@ -1,3 +1,4 @@
+use std::iter::empty;
 use std::path::Path;
 use std::sync::mpsc;
 use std::thread::{sleep, spawn};
@@ -65,7 +66,7 @@ fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start(
         changes: Drained::SomeStillRun,
         operations: 0,
     };
-    assert_eq!(finish_work(&door, LIMIT), expected);
+    assert_eq!(finish_work(&door, LIMIT, empty()), expected);
     assert!(is_saved.try_recv().is_ok(), "the save had its time");
     assert_eq!(page.labels().stuck(), 0);
     assert_eq!(left_without_an_ending(data.path()), 1);
@@ -76,7 +77,10 @@ fn a_change_a_quit_cuts_off_costs_a_save_nothing_and_is_found_by_the_next_start(
 #[test]
 fn a_quit_waits_for_a_save_when_no_act_runs() {
     blocking::start_blocking(|| sleep(LIMIT / 4));
-    assert_eq!(finish_work(&Door::default(), LIMIT), CutShort::NOTHING);
+    assert_eq!(
+        finish_work(&Door::default(), LIMIT, empty()),
+        CutShort::NOTHING
+    );
 }
 
 #[test]
@@ -97,7 +101,7 @@ fn an_act_and_a_save_that_both_hang_hold_a_quit_until_one_moment() {
         changes: Drained::SomeStillRun,
         operations: 1,
     };
-    assert_eq!(finish_work(&door, LIMIT), expected);
+    assert_eq!(finish_work(&door, LIMIT, empty()), expected);
     let took = began.elapsed();
     assert!(LIMIT <= took && took < LIMIT * 2, "{took:?}");
     drop(go_on);
@@ -131,9 +135,12 @@ fn a_quit_closes_and_waits_for_the_turns_of_the_whole_app() {
     let folder = tempfile::tempdir().unwrap();
     let [held, asked] = [(); 2].map(|()| [Claim::repository(folder.path())]);
     let turn = Turns::of_the_app().wait(held).unwrap();
-    assert_eq!(finish_work(&door, SOON).changes, Drained::SomeStillRun);
+    assert_eq!(
+        finish_work(&door, SOON, empty()).changes,
+        Drained::SomeStillRun
+    );
     let next = spawn(|| Turns::of_the_app().wait(asked).map(drop));
     assert_eq!(next.join().unwrap(), Err(DoorCode::AppClosing));
     drop(turn);
-    assert_eq!(finish_work(&door, LIMIT), CutShort::NOTHING);
+    assert_eq!(finish_work(&door, LIMIT, empty()), CutShort::NOTHING);
 }

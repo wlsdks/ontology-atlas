@@ -41,6 +41,19 @@ fn claims(vault: &Path, part: Part) -> Vec<Claim> {
     }
 }
 
+/// `git fetch --prune origin` for Cleanup's offer, on the person's press. `false` when Git failed, and
+/// when another run with the remote took too long.
+#[cfg(not(windows))]
+pub(crate) fn fetch_prune_origin(turns: &Turns, repo_root: &Path) -> bool {
+    let running = Running::start(Doing::Fetch, Part::Remote, repo_root.to_path_buf());
+    let Ok(turn) = turns.wait(claims(repo_root, Part::Remote)) else {
+        return false;
+    };
+    running.has_its_turn();
+    let fetched = super::runner::run_network_git(&turn, repo_root, &["fetch", "--prune", "origin"]);
+    fetched.is_ok_and(|run| run.success)
+}
+
 /// `change`, once nobody else in `turns` changes that `part` of the repository around `vault`.
 pub(super) fn with_turn<T>(
     turns: &Turns,

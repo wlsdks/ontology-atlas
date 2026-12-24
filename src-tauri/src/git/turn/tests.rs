@@ -14,13 +14,15 @@ use std::sync::mpsc::{Receiver, channel};
 use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
-use act_door::{Claim, Turns};
+use act_door::{Claim, Door, Turns};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::async_runtime::{block_on, spawn};
 
 use super::git_commit_stop;
+use crate::app_shell::act_door::{CutShort, finish_work};
 use crate::blocking;
+use crate::git::end_runs;
 use crate::git::remote::{git_fetch, git_pull, git_set_remote};
 use crate::git::repository_changes::git_repository_changes;
 use crate::git::repository_commit::git_commit_chosen;
@@ -172,6 +174,32 @@ fn a_quit_waits_for_the_commit_and_begins_no_pull() {
     go_on(&scratch);
     assert_eq!(blocking::drain(Instant::now() + HUNG), 0);
     assert_eq!(scratch.git(&["log", "-1", "--format=%s"]), "Mine");
+}
+
+/// The limit of a quit is over while the hook still runs.
+#[test]
+fn a_quit_ends_the_commit_it_cannot_wait_for_and_leaves_the_repository_as_it_was() {
+    let scratch = behind_with_an_edit("turn-quit-ends");
+    let pid = scratch.work.join(".git/hook-pid");
+    let body = "echo $$ > .git/hook-pid.new; mv .git/hook-pid.new .git/hook-pid; exec sleep 60";
+    scratch.hook("pre-commit", body);
+    let before = scratch.git(&["rev-parse", "HEAD"]);
+    let mut committing = Box::pin(commit(&scratch));
+    let mut context = Context::from_waker(Waker::noop());
+    assert_eq!(committing.as_mut().poll(&mut context), Poll::Pending);
+    wait_for(&pid);
+    let door = Door::without_a_log(Turns::of_the_app());
+    let cut_short = finish_work(&door, Duration::from_millis(10), end_runs());
+    assert_eq!(cut_short, CutShort::NOTHING);
+    assert_eq!(block_on(committing)["state"], "stopped");
+    let hook = fs::read_to_string(&pid).unwrap();
+    let runs = std::process::Command::new("kill")
+        .args(["-0", hook.trim()])
+        .output();
+    assert!(!runs.unwrap().status.success(), "the hook goes on");
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(scratch.git(&["status", "--porcelain"]), "M one.md");
+    assert!(!scratch.work.join(".git/index.lock").exists());
 }
 
 fn push(scratch: &Scratch) -> impl Future<Output = Result<Value, String>> + use<> {

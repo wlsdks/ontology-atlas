@@ -26,12 +26,14 @@ pub(crate) enum Doing {
     Settings,
     /// Notes that were checked against the code.
     Recheck,
+    /// The worktree of a fix is made.
+    Fix,
 }
 
 /// What of a repository a change needs for itself. Git keeps a commit and a run with the remote apart
 /// by its own locks, so neither waits for the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::git) enum Part {
+pub(crate) enum Part {
     /// The files, the index and the checked-out branch.
     Work,
     /// Where the remote is, and what is sent to it or received from it.
@@ -63,13 +65,13 @@ fn running() -> MutexGuard<'static, Vec<UnderWay>> {
 }
 
 /// One of them, from its press to its end.
-pub(in crate::git) struct Running {
+pub(crate) struct Running {
     repo_root: PathBuf,
     stop: Arc<AtomicBool>,
 }
 
 impl Running {
-    pub(in crate::git) fn start(doing: Doing, part: Part, repo_root: PathBuf) -> Self {
+    pub(crate) fn start(doing: Doing, part: Part, repo_root: PathBuf) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let repository = Place::of_repository(&repo_root);
         running().push(UnderWay {
@@ -83,7 +85,7 @@ impl Running {
         Self { repo_root, stop }
     }
 
-    pub(in crate::git) fn has_its_turn(&self) {
+    pub(crate) fn has_its_turn(&self) {
         let mut running = running();
         let own = running
             .iter_mut()
@@ -141,7 +143,7 @@ impl Wait {
     };
 }
 
-pub(in crate::git) fn wait_around(folder: &Path) -> Wait {
+pub(crate) fn wait_around(folder: &Path) -> Wait {
     let repository = Place::of_repository(folder);
     let running = running();
     let here: Vec<&UnderWay> = running
