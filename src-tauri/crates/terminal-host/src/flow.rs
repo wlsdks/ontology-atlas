@@ -100,6 +100,10 @@ impl Flow {
         self.marks.as_ref().is_some_and(AgentMarks::began_anew)
     }
 
+    pub(crate) fn is_spare(&self) -> bool {
+        self.marks.as_ref().is_some_and(AgentMarks::is_spare)
+    }
+
     pub(crate) fn agent(&self) -> Option<Agent> {
         self.marks.as_ref().map(AgentMarks::agent)
     }

@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
 
+/// What Claude Code leaves with where it refuses to start.
 const REFUSED: u8 = 1;
 
 /// What Claude Code is started for.
@@ -17,6 +18,8 @@ const REFUSED: u8 = 1;
 pub(crate) enum Conversation {
     First,
     Continue,
+    /// The task's own conversation, and where Claude Code refuses it the one under this id.
+    OrSpare(Uuid),
 }
 
 /// Every terminal of the app, the person's other ones too; `None` where Atlas runs none.
@@ -37,6 +40,7 @@ fn shown(listed: Listed) -> TaskTerminal {
         },
         is_running: listed.state == State::Running,
         began_anew: listed.began_anew,
+        is_spare: listed.is_spare,
         agent: listed.agent.map(|agent| match agent {
             terminal_host::Agent::Starting => Agent::Starting,
             terminal_host::Agent::Running => Agent::Running,
@@ -56,17 +60,18 @@ pub(crate) fn holds_agent(terminal: &TaskTerminal) -> bool {
         )
 }
 
-/// Whether this Claude Code cannot have sent what it was started with: the shell never came to it,
-/// or it left with the status of its own refusal, as after a No to "Trust this folder?".
-pub(crate) fn sent_nothing(terminal: &TaskTerminal) -> bool {
+/// Whether no Claude Code was started here: the shell never came to it, or knows none. How one that
+/// was started left proves nothing: 1 is a No to "Trust this folder?", a broken settings file, and
+/// whatever the person's own `claude` makes of it.
+pub(crate) fn started_none(terminal: &TaskTerminal) -> bool {
     match terminal.agent {
-        Some(Agent::NotFound | Agent::Ended { status: REFUSED }) => true,
+        Some(Agent::NotFound) => true,
         Some(Agent::Starting) => !terminal.is_running,
         _ => false,
     }
 }
 
-/// Claude Code neither went on with the conversation nor began it: it calls the id used.
+/// Claude Code neither went on with the conversation nor began it, which may be because it exists.
 pub(crate) fn is_stuck(terminal: &TaskTerminal) -> bool {
     terminal.began_anew && terminal.agent == Some(Agent::Ended { status: REFUSED })
 }
@@ -82,6 +87,7 @@ pub(crate) fn open_agent(
     let start = match conversation {
         Conversation::First => ClaudeStart::First { session, message },
         Conversation::Continue => ClaudeStart::Continue { session, message },
+        Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
     };
     open(host, folder, size, Program::Claude(start))
 }

@@ -8,8 +8,8 @@ use terminal_host::{Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    EndAnswer, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask, TaskTerminal,
-    TerminalKind, UnopenedAgent,
+    EndAnswer, Left, LeftOut, Phase, Preview, Refusal, SetUp, StartAnswer, StartedTask,
+    TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{proposed, typed};
 use crate::git::FindBase;
@@ -90,6 +90,9 @@ struct Task {
     id: Uuid,
     /// The id Claude Code knows its conversation by.
     session: Uuid,
+    /// A second conversation, for when Claude Code neither goes on with the first nor begins it. The
+    /// first is still tried before it each time: it may only have been out of reach.
+    spare: Option<Uuid>,
     repository: PathBuf,
     /// Tells one project from another, whichever worktree was asked in.
     shared: PathBuf,
@@ -101,6 +104,7 @@ struct Task {
     commit: String,
     started_at: i64,
     phase: Phase,
+    left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
     last_agent: Option<LastAgent>,
@@ -280,9 +284,11 @@ impl StartedWork {
         }
         let reserved = held.branches_being_made(&project.shared);
         let branch = chosen_branch(&project, &reserved, &message, ask.branch.as_deref())?;
+        let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
         let task = Task {
             id: ask.id,
             session: Uuid::new_v4(),
+            spare: None,
             repository: project.top.clone(),
             shared: project.shared.clone(),
             title: title_of(&message),
@@ -292,6 +298,7 @@ impl StartedWork {
             commit: project.from.commit.clone(),
             started_at: epoch_milliseconds(SystemTime::now()),
             phase: Phase::Making,
+            left_before,
             set_up: None,
             terminals: Vec::new(),
             last_agent: None,
@@ -334,8 +341,8 @@ impl StartedWork {
     /// The place of the task's one agent, for the caller to fill: a second press finds it taken.
     ///
     /// A conversation cut off before Claude Code wrote anything of it can neither be resumed nor
-    /// begun: Claude Code knows no such conversation and calls its id used. So where Continue has
-    /// just failed so and no conversation is known, it begins under a new id.
+    /// begun: Claude Code knows no such conversation and calls its id used. A broken settings file
+    /// looks the same from here, so the spare never replaces the first one's id.
     fn claim_agent(&self, id: Uuid) -> Result<Way, Refusal> {
         let mut held = self.held();
         // Listed under the lock: a terminal opened since would be missing from an older list.
@@ -350,12 +357,12 @@ impl StartedWork {
         task.is_opening = true;
         task.may_have_sent = task.may_have_sent(&terminals);
         let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
-        let conversation = if is_stuck && task.message.is_some() {
-            task.session = Uuid::new_v4();
-            Conversation::First
-        } else {
-            Conversation::Continue
-        };
+        if is_stuck && task.message.is_some() {
+            task.spare.get_or_insert_with(Uuid::new_v4);
+        }
+        let conversation = task
+            .spare
+            .map_or(Conversation::Continue, Conversation::OrSpare);
         Ok(Way {
             conversation,
             sends_message: task.message.is_some() && !task.may_have_sent,
@@ -487,7 +494,7 @@ impl StartedWork {
             held.tasks
                 .iter()
                 .filter(is_waiting)
-                .map(|task| task.session)
+                .flat_map(Task::conversations)
                 .collect()
         };
         if waiting.is_empty() {
@@ -495,7 +502,7 @@ impl StartedWork {
         }
         let begun = (self.settings.have_begun)(&waiting);
         for task in &mut self.held().tasks {
-            if begun.contains(&task.session) {
+            if task.conversations().any(|one| begun.contains(&one)) {
                 task.message = None;
             }
         }
@@ -648,9 +655,30 @@ impl Held {
 }
 
 impl Task {
+    /// What each failed try of this box made and could not take away.
+    fn all_left(&mut self) -> Vec<Left> {
+        let mut all = std::mem::take(&mut self.left_before);
+        if let Phase::Failed { left, .. } = &self.phase
+            && !left.is_nothing()
+        {
+            all.push(left.clone());
+        }
+        all
+    }
+
     /// Its folder is being made or its agent opened.
     fn is_on_its_way(&self) -> bool {
         self.phase == Phase::Making || self.is_opening
+    }
+
+    fn conversations(&self) -> impl Iterator<Item = Uuid> {
+        std::iter::once(self.session).chain(self.spare)
+    }
+
+    /// The one its last Claude Code was started for.
+    fn live_conversation(&self, all: &[TaskTerminal]) -> Uuid {
+        let is_spare = self.last_among(all).is_some_and(|last| last.is_spare);
+        self.spare.filter(|_| is_spare).unwrap_or(self.session)
     }
 
     /// The terminal of the last agent, unless the host forgot it.
@@ -665,17 +693,18 @@ impl Task {
             .last_agent
             .as_ref()
             .is_some_and(|it| it.way.sends_message);
-        let last_sent_nothing = self.last_among(all).is_some_and(terminals::sent_nothing);
-        self.may_have_sent || (last_was_given_it && !last_sent_nothing)
+        let last_started_none = self.last_among(all).is_some_and(terminals::started_none);
+        self.may_have_sent || (last_was_given_it && !last_started_none)
     }
 
-    /// Continue was given no message, and Claude Code found nothing to go on with.
+    /// Continue was given no message, and Claude Code did not go on with the first conversation.
     fn found_no_conversation(&self, all: &[TaskTerminal]) -> bool {
-        let began_anew = self.last_among(all).is_some_and(|last| last.began_anew);
-        self.last_agent.as_ref().is_some_and(|last| {
-            let has_new_id = matches!(last.way.conversation, Conversation::First);
-            !last.way.sends_message && (has_new_id || began_anew)
-        })
+        let was_given_it = self
+            .last_agent
+            .as_ref()
+            .is_some_and(|it| it.way.sends_message);
+        let last = self.last_among(all);
+        !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare)
     }
 
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
@@ -689,7 +718,7 @@ impl Task {
         let is_unsent = conversation_not_found || matches!(self.phase, Phase::Failed { .. });
         StartedTask {
             id: self.id,
-            session: self.session,
+            session: self.live_conversation(all),
             repository: self.repository.clone(),
             title: self.title.clone(),
             branch: self.branch.clone(),
@@ -697,6 +726,7 @@ impl Task {
             commit: self.commit.clone(),
             started_at: self.started_at,
             phase: self.phase.clone(),
+            left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),
             can_continue: self.phase == Phase::Ready
                 && !self.is_opening

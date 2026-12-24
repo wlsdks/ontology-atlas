@@ -170,7 +170,7 @@ pub enum SetUpEnd {
 pub struct StartedTask {
     /// The id its box was opened with.
     pub id: Uuid,
-    /// The id of its Claude Code session.
+    /// The id of its Claude Code session: of the second one where Continue had to go over to it.
     pub session: Uuid,
     /// The top of the repository it was started in.
     pub repository: PathBuf,
@@ -182,6 +182,8 @@ pub struct StartedTask {
     pub commit: String,
     pub started_at: i64,
     pub phase: Phase,
+    /// What earlier failed tries of the same box made and could not take away.
+    pub left_before: Vec<Left>,
     pub set_up: Option<SetUp>,
     /// In the order they were opened. A plain shell that ended is none any more; an agent's stays,
     /// with what it last showed.
@@ -191,7 +193,7 @@ pub struct StartedTask {
     /// Whether Continue would send the first message: only while it is known that it never was.
     pub holds_message: bool,
     /// Continue opened Claude Code without the first message, since that may have been sent, and
-    /// Claude Code found no conversation to go on with here.
+    /// Claude Code did not go on with the task's first conversation.
     pub conversation_not_found: bool,
     /// The whole first message where Atlas sends it no more by itself: of a failed start, and of a
     /// conversation that was not found and is not known to have begun.
@@ -222,6 +224,9 @@ pub struct TaskTerminal {
     /// Claude Code knew no conversation to go on with and was begun anew.
     #[serde(skip)]
     pub(crate) began_anew: bool,
+    /// It went over to the task's spare conversation.
+    #[serde(skip)]
+    pub(crate) is_spare: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -231,7 +236,8 @@ pub enum TerminalKind {
     Claude,
 }
 
-/// Read from marks a program can forge, so it words a row and decides nothing else.
+/// Read from marks a program can forge. It words a row, and decides whether the person's next
+/// Continue passes the first message; nothing starts or is sent by it alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "is", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Agent {
@@ -274,6 +280,7 @@ mod tests {
                     branch: Some("fix".into()),
                 },
             },
+            left_before: vec![Left::default()],
             set_up: Some(SetUp {
                 ended: SetUpEnd::TimedOut,
                 said: vec!["last".into()],
@@ -284,6 +291,7 @@ mod tests {
                 is_running: true,
                 agent: Some(Agent::Ended { status: 1 }),
                 began_anew: true,
+                is_spare: false,
             }],
             can_continue: false,
             holds_message: true,
@@ -312,6 +320,7 @@ mod tests {
                     "said": ["fatal"],
                     "left": { "folder": null, "branch": "fix" },
                 },
+                "leftBefore": [{ "folder": null, "branch": null }],
                 "setUp": { "ended": "timedOut", "said": ["last"] },
                 "terminals": [{
                     "id": "t",

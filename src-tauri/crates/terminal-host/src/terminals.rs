@@ -230,6 +230,7 @@ impl Terminals {
                 },
                 agent: flow.agent(),
                 began_anew: flow.began_anew(),
+                is_spare: flow.is_spare(),
             }
         });
         Ok(listed.collect())
@@ -283,7 +284,7 @@ fn started(account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal
     let (kind, shell, line) = match opening.program {
         Program::Shell => (Kind::Shell, account.shell.clone(), None),
         Program::Claude(start) => {
-            let told = claude_line(&account.shell, start, &marks)?;
+            let told = claude_line(&account.shell, &start, &marks)?;
             environment.extend(told.variable);
             (Kind::Claude, told.shell, Some(told.line))
         }
