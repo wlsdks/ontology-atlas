@@ -49,7 +49,7 @@ on this repository the model picked 44 to 49% rightly.
 | B1 | Harness says Claude Code leaves out `AGENTS.md` when there is no `CLAUDE.md` | It counts the file, as Claude Code 2.1.277 and later read it | todo |
 | B2 | "Code features on the map 7 / 90" counts helper functions, build scripts and test strings | Test code is not counted, and the words say what the number counts | todo |
 | B3 | A valid Codex config that names another server is called unreadable | It is told apart from a broken file | doing (#5062) |
-| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | doing (#5086) |
+| B4 | Monitor calls a Codex session "Claude Agent inside Atlas" | The label names the session's own agent | done (#5086) |
 | B5 | The first scheduled check says "new since the last check", and counts 72 where Review counts 71 | A first check makes no comparison, and both counts agree | done (#5059) |
 | B6 | Wiki offers test fixtures as sources in a code folder | Test fixtures are not offered | done (#5061) |
 
@@ -72,7 +72,7 @@ on this repository the model picked 44 to 49% rightly.
 | D2 | Search fails when the spacing differs, and stops there | Spacing does not matter; no result offers a next step | doing (#5067 done: spacing; #5073: a next step) |
 | D3 | The chat names a changed file but not the change | Pressing the file shows the changed lines | todo; after #5056 |
 | D4 | A reopened conversation can stand above its last answer | It opens at the end, or where it was left | dropped (not reproduced: 23 tries in the hidden app all stood at the end; see Revisions) |
-| D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | doing (#5086); search finds both by name with #5073 |
+| D5 | Conflict prediction and workarounds are hard to find | A person who has a conflict sees it without opening Harness | done (#5086) |
 | D6 | A question in Needs you lacks context | It says which document and why it is asked | done (#5083) |
 | D8 | The map keeps showing an agent at work after its turn has ended | The mark leaves with the turn | done (#5074) |
 | D7 | Small words: English default commit title, Codex setup without cost or what leaves, an unverified line with nothing to do, the map legend's longest line past its frame at 1040x720 | Each settled | doing (#5098); the new Git form of #5050 has an empty title the person writes, so nothing is left of the first |
@@ -85,13 +85,13 @@ on this repository the model picked 44 to 49% rightly.
 | E2 | A conversation with a really signed-in agent | owner |
 | E3 | Experiment posts for the three measurements above | done: the three posts of 2026-12-24 in `docs/experiments/` |
 | E5 | `DocsVaultEditor.test.tsx`, "is known to hold unsaved words", fails about one run in three: an unstable test, or a save pressed early that is dropped | done (#5080): a save pressed the instant the words showed was dropped |
-| E4 | Whether the map helps with impact and design questions, not only with finding files | todo |
+| E4 | Whether the map helps with impact and design questions, not only with finding files | held: no fair question set yet (see Revisions) |
 
 ## F. Held
 
 | Id | Item | State |
 |---|---|---|
-| F1 | Domains repeats Map and Review: merge it or give it one job of its own | todo |
+| F1 | Domains repeats Map and Review: merge it or give it one job of its own | doing (#5108): it opens from the Map's View menu |
 | F2 | Something useful in the first minute without an agent | todo |
 | F3 | Monitor gets fixes, no new features, until C is done | todo |
 | F4 | Organization folder: shown to five people who do the work before it grows | owner |
@@ -123,3 +123,12 @@ branch or is built on it: A1 meets #4977, and A2 meets the refactoring of the un
   10 true, 1 partly, 2 covered, none invented (77%), with both known wrong sentences and 2 of 4 known
   gaps (the mark). Neither run read all the works. The third mark is the owner's: at least 2 rows that
   were news worth having. With fewer, no screen is built and the question joins the scheduled recheck.
+- 2026-12-24: E4 held before any run, because its question set could not be trusted. The answer to "what
+  else does this change break" has to come from what happened, not from the map: a change, and a later
+  repair of a file that change had not touched. The 11,634 commits of this repository since 2026-07-01
+  that are not merges gave 33 such pairs, found by the commit or pull request their message cites.
+  Reading them left about ten where the first change was the cause, and most of those are couplings no
+  product map would hold, such as a renamed attribute that a verifier still expected. A word search of
+  the messages in two public repositories since 2025 gave 1 and 14 candidates, not read further. Open it
+  again with 20 read pairs whose fault is in how the product
+  behaves. Until then F5 stands.
