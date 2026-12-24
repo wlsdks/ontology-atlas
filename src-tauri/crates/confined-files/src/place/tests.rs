@@ -1,0 +1,94 @@
+use std::fs;
+use std::path::Path;
+
+use super::Place;
+
+fn is_one(one: &Path, other: &Path) -> bool {
+    let is_one = Place::of(one).is_same(&Place::of(other));
+    assert_eq!(is_one, Place::of(other).is_same(&Place::of(one)));
+    is_one
+}
+
+#[test]
+fn a_file_is_one_place_before_it_is_made_after_and_when_it_is_replaced() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("deep/New.md");
+    let before = Place::of(&path);
+    fs::create_dir(folder.path().join("deep")).unwrap();
+    fs::write(&path, "one").unwrap();
+    let made = Place::of(&path);
+    assert!(before.is_same(&made), "its folder was made too");
+    let next = folder.path().join("deep/next");
+    fs::write(&next, "two").unwrap();
+    fs::rename(&next, &path).unwrap();
+    assert!(made.is_same(&Place::of(&path)));
+    assert!(!is_one(&path, &folder.path().join("deep/Other.md")));
+    assert!(!is_one(&path, &folder.path().join("New.md")));
+}
+
+#[test]
+fn a_name_not_there_yet_is_one_in_every_case_and_normal_form() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    assert!(is_one(&at("New.md"), &at("new.md")));
+    assert!(is_one(
+        &at("\u{d55c}\u{ae00}.md"),
+        &at("\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}.md")
+    ));
+    assert!(is_one(&at("gone/../new.md"), &at("new.md")));
+    assert!(!is_one(&at("new.md"), &at("new.txt")));
+}
+
+#[test]
+fn a_place_that_cannot_be_asked_for_is_every_place() {
+    assert!(Place(Vec::new()).is_same(&Place::of(Path::new("/"))));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_and_a_second_name_of_one_file_lead_to_its_place() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    fs::create_dir(at("real")).unwrap();
+    std::os::unix::fs::symlink(at("real"), at("linked")).unwrap();
+    assert!(is_one(&at("real/new.md"), &at("linked/new.md")));
+    fs::write(at("one.md"), "").unwrap();
+    fs::hard_link(at("one.md"), at("two.md")).unwrap();
+    assert!(is_one(&at("one.md"), &at("two.md")));
+}
+
+/// The temporary folder lies below `/var`, which is a link to `/private/var`.
+#[cfg(target_os = "macos")]
+#[test]
+fn each_real_path_macos_gives_a_folder_is_one_place() {
+    let folder = tempfile::tempdir().unwrap();
+    let real = fs::canonicalize(folder.path()).unwrap();
+    let below_data = Path::new("/System/Volumes/Data").join(real.strip_prefix("/").unwrap());
+    assert!(below_data.is_dir(), "{}", below_data.display());
+    let without_private = Path::new("/").join(real.strip_prefix("/private").unwrap());
+    for other in [below_data, without_private] {
+        assert!(is_one(&real, &other), "{}", other.display());
+        assert!(is_one(&real.join("new.md"), &other.join("new.md")));
+    }
+}
+
+#[test]
+fn every_worktree_of_a_repository_is_its_place() {
+    let folder = tempfile::tempdir().unwrap();
+    let [main, linked, other] = ["main", "linked", "other"].map(|name| folder.path().join(name));
+    let own = main.join(".git/worktrees/linked");
+    for made in [&own, &linked, &other.join(".git"), &main.join("src")] {
+        fs::create_dir_all(made).unwrap();
+    }
+    fs::write(own.join("commondir"), "../..\n").unwrap();
+    fs::write(linked.join(".git"), format!("gitdir: {}\n", own.display())).unwrap();
+    let of = Place::of_repository(&main);
+    for same in [&linked, &main.join("src"), &linked.join("gone")] {
+        assert!(
+            of.is_same(&Place::of_repository(same)),
+            "{}",
+            same.display()
+        );
+    }
+    assert!(!of.is_same(&Place::of_repository(&other)));
+}

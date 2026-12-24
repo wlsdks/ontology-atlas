@@ -3,9 +3,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetches};
 
 use super::last_work::{LastWork, LastWorkInput};
-use crate::git::asked_vault::AskedVault;
 use crate::git::reads::Reads;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::{AskedVault, EnforcedScope};
 
 fn asked(folder: &std::path::Path) -> serde_json::Value {
     let input = LastWorkInput {

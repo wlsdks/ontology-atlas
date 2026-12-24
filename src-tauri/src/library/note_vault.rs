@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use ::confined_files::composed_name;
 
-use crate::canonical_root;
+use crate::vault::GrantedVault;
 
 use super::discovery_rules::SkipReason;
 use super::dropped::{SkippedCounts, SkippedFile};
@@ -293,7 +293,7 @@ pub(crate) fn scan_remembered_vault(
         .clone()
         .filter(|vault| vault.key == vault_key)
         .ok_or_else(|| String::from("note-vault-not-offered"))?;
-    let root = canonical_root(root_path)?;
+    let root = GrantedVault::named(root_path)?;
     let scan = LATEST_SCAN.fetch_add(1, Ordering::SeqCst) + 1;
     let stop = Arc::new(AtomicBool::new(false));
     running_scans()
@@ -327,7 +327,7 @@ type Offers = Vec<(String, SourceOffer)>;
 /// `key_prefix`, so a Find-documents or drop offer of the same file, keyed by its bare path, never
 /// takes a vault offer's place, nor a vault offer its.
 fn scan_vault(
-    root: &Path,
+    root: &GrantedVault,
     vault: &RememberedVault,
     key_prefix: &str,
     stop: &AtomicBool,
@@ -351,7 +351,7 @@ fn scan_vault(
         skipped_counts: SkippedCounts::default(),
         truncated: false,
     };
-    if crate::vault::grants::holds_a_vault_root(&vault.canonical) {
+    if crate::vault::holds_a_vault_root(&vault.canonical) {
         return Some((report, Vec::new()));
     }
     let mut walk = walk_vault(

@@ -64,13 +64,13 @@ fn only_bound_project(sidecar: &str) -> Option<String> {
 }
 
 fn connected_code_root(vault_path: &str) -> Result<PathBuf, String> {
-    let vault = crate::canonical_root(vault_path).map_err(|_| ACCESS_LOST.to_string())?;
-    let sidecar =
-        match crate::vault::read::read_text_without_links(&vault, Path::new(BINDINGS_FILE)) {
-            Ok(text) => text,
-            Err(code) if code == "unsupported_platform" => return Err(OTHER_SYSTEM.into()),
-            Err(_) => return Err(NOT_CONNECTED.into()),
-        };
+    let vault =
+        crate::vault::GrantedVault::named(vault_path).map_err(|_| ACCESS_LOST.to_string())?;
+    let sidecar = match vault.read_text(Path::new(BINDINGS_FILE)) {
+        Ok(text) => text,
+        Err(code) if code == "unsupported_platform" => return Err(OTHER_SYSTEM.into()),
+        Err(_) => return Err(NOT_CONNECTED.into()),
+    };
     let project = only_bound_project(&sidecar).ok_or(NOT_CONNECTED)?;
     crate::harness_source::authorized_source_root(vault_path, &project).map_err(|code| {
         match code.as_str() {
@@ -104,8 +104,8 @@ fn resolve_inside(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
     if let Some(refusal) = path_refusal(relative_path) {
         return Err(refusal.into());
     }
-    let requested = crate::vault::scope::normalize_relative_path(relative_path)
-        .map_err(|_| OUTSIDE.to_string())?;
+    let requested =
+        crate::vault::normalize_relative_path(relative_path).map_err(|_| OUTSIDE.to_string())?;
     let canonical = crate::verbatim::canonicalize(root.join(&requested)).map_err(|error| {
         if is_missing(&error) {
             missing_answer(root, &requested)

@@ -46,6 +46,19 @@ pub(crate) enum EditOf {
     Preview,
 }
 
+impl EditOf {
+    /// Whether the edit was asked for on the version whose time is `modified_ms`. A preview is asked
+    /// for on any.
+    pub(crate) fn is_made_from(self, modified_ms: i64) -> bool {
+        match self {
+            Self::SeenAt(expected) => {
+                super::write::is_the_version_read(expected, Some(modified_ms))
+            }
+            Self::Preview => true,
+        }
+    }
+}
+
 /// [`SaveOver`] as the writer checks it, and as a writer in Rust states it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Over<'a> {

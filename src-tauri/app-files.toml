@@ -197,6 +197,24 @@ cap = "1,000 lines, cut once past 256 KiB"
 
 [[file]]
 place = "app-data"
+path = "acts.log"
+owner = "act_door::act_log"
+written_by = ["ActLog::take"]
+kind = "log"
+format = 1
+format_field = "v"
+cap = "768 KiB of its newest lines and every line without an ending, cut at a start past 1 MiB"
+newer_case = "a_newer_act_log_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "acts.lock"
+owner = "act_door::act_log"
+written_by = ["ActLog::take"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
 path = "server-stop.log"
 owner = "ontology_atlas::work_status::dev_server_stop::stop_log"
 written_by = ["StopLog::write"]

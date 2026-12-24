@@ -14,7 +14,7 @@ use super::repo::{
 };
 use super::runner::{GitRun, run_git, run_git_write, run_network_git};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod receiving_folder;
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub fn git_push_only(
     set_upstream: bool,
 ) -> Result<PushOnlyOutcome, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         if is_head_detached(&repo_root)?
             || get_current_branch(&repo_root)?.as_deref() != Some(expected_branch.as_str())

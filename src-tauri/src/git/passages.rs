@@ -20,7 +20,7 @@ use super::document::{NamedCommit, is_inside, staged_text_differs, validate_rest
 use super::repo::{read_head, require_repo_root, vault_pathspec};
 use super::runner::run_git;
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod blocks;
 pub(super) mod document_change;
@@ -467,7 +467,7 @@ fn answer(
 #[tauri::command(async)]
 pub fn git_passages(vault_path: String, commit: Option<String>) -> Result<GitPassages, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let vault_spec = vault_pathspec(&repo_root, &vault_dir);
         let Some(commit) = commit else {

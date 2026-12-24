@@ -17,7 +17,7 @@ use super::runner::{
     run_merge_half_of_pull, run_network_git,
 };
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod already_there;
 mod in_way;
@@ -227,7 +227,7 @@ fn nothing_fetched_to_merge(repo_root: &Path) -> GitRun {
 #[tauri::command(async)]
 pub fn git_pull(vault_path: String) -> Result<GitPullResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
 
         let Some(upstream) = get_upstream_ref(&repo_root)? else {
@@ -268,7 +268,7 @@ pub struct GitFetchResult {
 #[tauri::command(async)]
 pub fn git_fetch(vault_path: String) -> Result<GitFetchResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let Some(upstream) = get_upstream_ref(&repo_root)? else {
             return Ok(GitFetchResult {
@@ -348,7 +348,7 @@ pub struct GitSetRemoteResult {
 #[tauri::command(async)]
 pub fn git_set_remote(vault_path: String, url: String) -> Result<GitSetRemoteResult, String> {
     crate::blocking::in_place(|| {
-        let vault_dir = validate_vault_dir(&vault_path)?;
+        let vault_dir = GrantedVault::named_or_code(&vault_path)?;
         let repo_root = require_repo_root(&vault_dir)?;
         let clean = validate_remote_url(&url)?;
 

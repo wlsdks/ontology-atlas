@@ -326,47 +326,31 @@ by name before trusting S27.
 
 ## 7. The remaining list, in order
 
-Written when wave 2's session stopped. Wave 2 (`integration/refactor-wave-2-2026-12-22`) holds S04
-parts 1 and 3a, the five Clippy lints that were still allowed, the first two slices of the failure
-sentences, the slow tests, the local build of the helper programs and the refusal of long whole
-numbers.
+As of 2026-12-24, with #5112 on `main`. Built: S01 to S05, S14, S25 to S29, S31, S34, S35, and S33 for
+`git` and `llm`. S32 is dropped (`migration.md`, Revisions).
 
-1. **S04 part 2: Running's reads as fetches, with generated types** (section 4, commit 2). It replaces
-   the hand-written types of `src/shared/lib/work-status/tauri-work-status.ts`. `feat/port-rows`,
-   which changed that file and `src-tauri/src/work_status/load/`, is on `main` (#4901), so it can
-   start.
-2. **S04 part 3b:** `pnpm operation:new`, `catalogue:find`, `catalogue:check`; tests T1 to T6, T15 to
-   T18 and T20; the ratchets R1, R2 and R11; `scripts/harness/weakened-checks.mjs` sees `#[expect]`.
-3. **S28** (section 5), then **S29**, which keeps the files a newer Atlas wrote for the owners S25
-   left: the consent files and the undo store first. Then S05 onward, in `migration.md` order.
-4. **Failure sentences, slice 3**
-   ([spec](2026-12-22-failure-sentences-raw-sites.md)): the last 19 places that show raw text, and the
-   gate that closes the list, in `tests/contract/` `no-raw-error-copy.contract.test.ts`. It waits for
-   `integration/second-use-walk-2026-12-22` and `fix/walk-seams`. It also:
-   - separates the undo answers `gone` and `nothing` from `undoRefused` (`recheck-settle.ts`);
-   - deletes the banner nothing shows in `TopologyInspectorSurfaces.tsx`;
-   - replaces `organization.map.hand.codeLabel`, which `use-hand-writes.ts` reads.
-5. **Processor use while the app is idle.** The cause is found and the measuring tool is repaired on
-   the local branch `fix/idle-cpu-window` (`705fddf993`, not pushed). On a quiet computer run
-   `pnpm perf:app-open -- --files=2000 --shape=key --check` in its worktree
-   `ontology-atlas-idle-window`, record the figures in `docs/improvements/`, then land it.
-6. **Tests of an odd shape that are left:**
-   - three Rust tests wait ten real seconds: the hook deadline in `git/snapshot`, and two in
-     `work_status/agent_sessions`;
-   - one case of the graph selection zoom test takes 6.3 s;
-   - about ten tests leave temporary folders behind;
-   - a `sonner` timer sometimes fires after `LibraryPage.conversation-answer.test.tsx` has ended.
-   - the `pre-push` hook builds a stale MCP program but not a stale `site-data`, so the vault script
-     tests refuse a push after a Rust edit until `node scripts/packaging/build-site-data.mjs` has run.
-7. **`main`'s whole browser suite** was red on 2026-12-22 (run 50948552884). Another session repairs it
-   on `fix/red-browser-specs`. A stable release waits for it.
-8. **Worth doubting next:** the same checks run for a slice, again for the integration branch and again
-   in CI; and whether fat link-time optimisation earns its minutes in a release, now that a build
-   without it answered as fast (`docs/improvements/checks/helper-programs-skip-the-shipping-link.md`).
+1. **S33, `vault`**: its front door is built and reviewed; one round of repairs is left.
+2. **S06, first part**: the Git status of a waiting worktree is read only when something changed. The
+   question all screens would have shared was refused: one that hangs stops every screen.
+3. **S10, the act door**, in five parts: the door and its log; the crossing to the page; Cleanup;
+   small features that write; a line in Needs you for an act that was cut off. The first three reach
+   `main` together. Seven later slices wait for it.
+4. **Then** S30, S11, S12, S13, S36 and S37, whose acts pass the door; S07 to S09; S15 to S17, S19 and
+   S24, for which real agents are recorded first. S18 needs two releases, S20 and S21 a measured
+   trigger, S22 and S23 a user.
+5. **S28d and S28e ship in the same release.**
+6. **Not seen in the installed app:** the reads that moved to Rust, S14's types against a live agent,
+   and `pnpm worktrees:clean -- --apply`.
+7. **The change trial is repeated** by an agent that built none of this, adding a small feature and
+   taking it out by `docs/architecture/small-features.md` alone; the result is a new post in
+   `docs/experiments/`.
 
-No release was cut. Ask the owner before cutting one.
+Finished slices are gathered in one integration branch and land as one pull request. No release was
+cut. Ask the owner before cutting one.
 
 ## Revisions
+
+- 2026-12-24: section 7 rewritten after #5112; the older list is in this file's history.
 
 - 2026-12-22: section 7 added when wave 2's session stopped: what it built and what remains.
 

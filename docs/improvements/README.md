@@ -76,8 +76,9 @@ when they do, `pnpm conflicts:resolve` writes the list again.
 
 From 2026-12-22 the code moves to a new structure, one small step at a time. A step is called a slice,
 and [the plan](../architecture/migration.md) numbers them. Read in this order, the files tell it as one
-story. Each says where it stands: on 2026-12-24 pull request #5056, which contains the closed #5032,
-was not merged, nor was #5075 with the slices built after it. Those after that had none yet.
+story. A file says how things stood on the day it was written. This sentence is the current one:
+pull request #5112, which contains the closed #5032, #5056 and #5075, was merged on 2026-12-24;
+parts 21, 32 and 33 stand on a branch that is not merged yet.
 
 **Why.** Atlas is to gain a great many small features, built by agents side by side, and to drop some
 again. The structure is for that, not for speed. Its parts were tried in small models first
@@ -109,31 +110,42 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 13. [A log says what it cannot show](architecture/a-log-says-what-it-cannot-show.md): a short list that admits it.
 14. [A request and its end are two lines](architecture/a-request-and-its-end-are-two-lines.md): nothing written is changed.
 15. [A folder off the list stays off](architecture/a-folder-off-the-list-stays-off.md): what only the running app showed.
+16. [A removal says what goes with it](architecture/a-removal-says-what-goes-with-it.md): the guess that was wrong three ways.
 
 **The knot:**
 
-16. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
-17. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
-18. [Git is asked in one place](architecture/the-app-asks-git-in-one-place.md): a clean-up that found an old fault.
+17. [A plan is read against the code](ways-of-working/a-plan-is-read-against-the-code.md): it stood in our own list all along.
+18. [No module reaches itself](architecture/no-module-of-the-app-reaches-itself.md): how it was untied.
+19. [Git is asked in one place](architecture/the-app-asks-git-in-one-place.md): a clean-up that found an old fault.
+20. [A text leaves only with its line](architecture/a-text-leaves-only-with-its-line-in-the-log.md): a promise that had rested on habit.
+21. [A read starts from its permission](architecture/a-read-of-a-folder-starts-from-its-permission.md): finished, and then four more finds.
 
 **What the trial changed:**
 
-19. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
-20. [A failure without a sentence is refused](architecture/a-failure-without-a-sentence-is-refused.md): the silence it found.
-21. [An operation is one shared line](architecture/an-operation-is-registered-by-one-line.md): two branches stop colliding.
-22. [A test cannot answer what Rust never says](architecture/a-test-cannot-answer-what-rust-never-says.md): stand-ins that proved nothing.
-23. [The run history is read in Rust](architecture/the-run-history-is-read-in-rust.md): the first use of that line, and what did not fit.
-24. [Half an emoji costs no record](architecture/half-an-emoji-costs-no-record.md): what the move would have broken.
-25. [A small feature is one folder and one line](architecture/a-small-feature-is-one-folder-and-one-line.md): made to be taken out.
+22. [The plan was tried, and lost](ways-of-working/the-plan-was-tried-and-lost.md): it catches more and costs more.
+23. [A failure without a sentence is refused](architecture/a-failure-without-a-sentence-is-refused.md): the silence it found.
+24. [An operation is one shared line](architecture/an-operation-is-registered-by-one-line.md): two branches stop colliding.
+25. [A test cannot answer what Rust never says](architecture/a-test-cannot-answer-what-rust-never-says.md): stand-ins that proved nothing.
+26. [The run history is read in Rust](architecture/the-run-history-is-read-in-rust.md): the first use of that line, and what did not fit.
+27. [Half an emoji costs no record](architecture/half-an-emoji-costs-no-record.md): what the move would have broken.
+28. [One more file is a few lines](architecture/one-more-file-read-is-a-few-lines.md): the copies of the first three, ended.
+29. [A small feature is one folder and one line](architecture/a-small-feature-is-one-folder-and-one-line.md): made to be taken out.
+30. [It leaves with its Rust side](architecture/a-small-feature-leaves-with-its-rust-side.md): taken out once, to see.
+31. [A step is weighed again](ways-of-working/a-step-is-weighed-again-before-it-is-built.md): one dropped, one refused in part.
+32. [A worktree is read when something changed](app-speed/a-worktree-is-read-when-something-in-it-changed.md): what was built in its place.
+33. [A change is written down first](architecture/a-change-is-written-down-before-it-is-made.md): a door nothing uses yet.
 
 **Towards the conversation in Rust:**
 
-26. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+34. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
 
 **On the way:**
 
-27. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
-28. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+35. [A test makes Git do what it counts on](checks/a-test-makes-git-do-what-it-counts-on.md): a newer Git stopped every merge with Rust in it.
+36. [The commit hook works on a Mac](checks/the-commit-hook-reads-message-files-on-a-mac.md): a check that had never refused.
+37. [A started check never passes unread](reliability/a-script-knows-it-was-started.md): it was not one script but 162.
+38. [A CI job does not hold the machine it waits for](checks/a-job-never-holds-the-runner-it-waits-for.md): waiting jobs kept the builder out.
+39. [Joined parts are checked again](ways-of-working/finished-parts-are-checked-again-once-joined.md): what no part could show alone.
 
 The next slice adds its part in its own pull request, once it is built and reviewed:
 

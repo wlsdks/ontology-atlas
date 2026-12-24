@@ -159,7 +159,7 @@ fn follow_origin(folder: &Path, branch: &str) {
 /// other reads.
 fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-incoming");
-    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     // A clone brings no name along, and Git makes one up on macOS but not on Windows.
@@ -187,7 +187,7 @@ fn every_commit_arriving(asked: &Asked<'_>) -> Vec<String> {
 /// It changes a copy, for the other reads.
 fn discarded_and_changed_again(asked: &Asked<'_>) -> Vec<String> {
     let copy = crate::test_folder::TestFolder::plain("sweep-discard");
-    let vault = crate::vault::scope::validate_vault_dir(&asked.vault).unwrap();
+    let vault = crate::vault::GrantedVault::named_or_code(&asked.vault).unwrap();
     let root = crate::git::repo::find_repo_root(&vault).unwrap().unwrap();
     copy_folder(&root, &copy);
     let vault = copy.to_string_lossy().into_owned();

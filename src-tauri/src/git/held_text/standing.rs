@@ -102,6 +102,7 @@ impl Left {
         if !found.is_file() {
             return Self::Unknown;
         }
+        #[expect(clippy::disallowed_methods, reason = "the repository around the vault")]
         let confined = VaultRoot::open(repo_root)
             .ok()
             .and_then(|root| root.confined_file(Path::new(path)));

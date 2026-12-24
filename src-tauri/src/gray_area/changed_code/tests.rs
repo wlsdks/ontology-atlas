@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_folder::TestFolder;
-use crate::vault::grants::EnforcedScope;
+use crate::vault::EnforcedScope;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -77,7 +77,7 @@ struct Opened<'a> {
 impl<'a> Opened<'a> {
     fn new(vault: &'a Path, code: &'a Path) -> Self {
         crate::test_git::connect(vault, &[("shop", code)]);
-        crate::vault::grants::find_repositories_with(|folder| {
+        crate::vault::find_repositories_with(|folder| {
             crate::git::find_repo_root(folder).ok().flatten()
         });
         // The repository around the vault needs no pick: opening the vault grants its source.
@@ -96,12 +96,7 @@ impl<'a> Opened<'a> {
     fn drift(&self) -> Drift {
         read_drift(
             self.vault.to_str().unwrap(),
-            &BoundSource {
-                root: self.code.to_path_buf(),
-                source_id: String::new(),
-                kind: "git".into(),
-                binding_digest: String::new(),
-            },
+            &BoundSource::at(self.code),
             &[document(self.vault)],
         )
     }

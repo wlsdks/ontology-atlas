@@ -4,7 +4,7 @@ use std::time::Duration;
 use super::*;
 use crate::git::briefing::git_source_briefing_patch;
 use crate::test_git::connect;
-use crate::vault::grants::{EnforcedScope, grant_source_root};
+use crate::vault::{EnforcedScope, GrantedVault, grant_source_root};
 
 const START: i64 = 1_767_225_600;
 
@@ -89,7 +89,11 @@ impl Fixture {
     }
 
     fn read(&self) -> LastWorkRead {
-        last_work_of(&self.vault, &Budget::of(Duration::from_secs(30))).unwrap()
+        last_work_of(
+            &GrantedVault::at(&self.vault),
+            &Budget::of(Duration::from_secs(30)),
+        )
+        .unwrap()
     }
 
     fn work(&self) -> FinishedWork {
@@ -328,7 +332,7 @@ fn a_read_whose_time_is_up_is_late_and_not_a_repository_without_work() {
     let _scope = f.grant();
     f.commit("app", "start", &[("src/a.ts", "one\n")]);
     assert_eq!(
-        last_work_of(&f.vault, &Budget::of(Duration::ZERO)),
+        last_work_of(&GrantedVault::at(&f.vault), &Budget::of(Duration::ZERO)),
         Err(Late)
     );
 }
@@ -405,7 +409,11 @@ fn a_history_cut_at_the_work_says_so_and_lists_no_whole_repository() {
         let vault = crate::verbatim::canonicalize(&vault).unwrap();
         let _scope = EnforcedScope::granting(std::slice::from_ref(&vault));
         grant_source_root(&f.at(name));
-        last_work_of(&vault, &Budget::of(Duration::from_secs(30))).unwrap()
+        last_work_of(
+            &GrantedVault::at(&vault),
+            &Budget::of(Duration::from_secs(30)),
+        )
+        .unwrap()
     };
     assert_eq!(read("cut"), unread(UnreadWork::HistoryCut));
     assert_eq!(read("reached"), unread(UnreadWork::HistoryCut));

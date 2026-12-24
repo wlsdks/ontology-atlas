@@ -19,7 +19,7 @@ use super::held_text::OnlyAct;
 use super::repo::find_repo_root;
 use crate::app_shell::trash::{show, system_trash};
 use crate::coded_error::coded;
-use crate::vault::scope::validate_vault_dir;
+use crate::vault::GrantedVault;
 
 mod act;
 mod case;
@@ -101,7 +101,7 @@ pub fn git_discard_ask(
     stamp: String,
 ) -> Result<Option<GitDiscardQuestion>, String> {
     crate::blocking::in_place(|| {
-        let Some(root) = find_repo_root(&validate_vault_dir(&vault_path)?)? else {
+        let Some(root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
         let asked = Asked {
@@ -137,7 +137,7 @@ pub fn git_discard(
     instead: Option<Instead>,
 ) -> Result<Option<GitDiscardAnswer>, String> {
     crate::blocking::in_place(|| {
-        let Some(root) = find_repo_root(&validate_vault_dir(&vault_path)?)? else {
+        let Some(root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
         let asked = Asked {
@@ -180,7 +180,7 @@ fn trashed_place(number: u32) -> Option<PathBuf> {
 #[tauri::command(async)]
 pub fn git_show_trashed(vault_path: String, trashed: u32) -> Result<(), String> {
     crate::blocking::in_place(|| {
-        validate_vault_dir(&vault_path)?;
+        GrantedVault::named_or_code(&vault_path)?;
         let place = trashed_place(trashed);
         show(&place.ok_or_else(|| coded("reveal-failed", "no such discarded file"))?)
     })

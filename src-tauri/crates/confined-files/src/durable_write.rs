@@ -91,7 +91,7 @@ fn create_temporary(folder: &Path, file_name: &str) -> io::Result<(PathBuf, File
 }
 
 #[cfg(unix)]
-fn flush_folder(folder: &Path) -> FolderFlush {
+pub(crate) fn flush_folder(folder: &Path) -> FolderFlush {
     match File::open(folder).and_then(|handle| flush(folder, || handle.sync_all())) {
         Ok(()) => FolderFlush::Done,
         Err(error) => FolderFlush::Failed(error),
@@ -99,7 +99,7 @@ fn flush_folder(folder: &Path) -> FolderFlush {
 }
 
 #[cfg(not(unix))]
-fn flush_folder(_folder: &Path) -> FolderFlush {
+pub(crate) fn flush_folder(_folder: &Path) -> FolderFlush {
     FolderFlush::NotOffered
 }
 

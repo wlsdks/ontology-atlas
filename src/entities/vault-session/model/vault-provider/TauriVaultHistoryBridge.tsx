@@ -1,11 +1,24 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useLiveFact } from "@/shared/lib/live-fact/use-live-fact";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useLocalVaultState } from "./local-vault-context";
 
 /** A commit made in a terminal shows within two of these: the round that finds it, and one of rest. */
 const CHECK_MS = 1_500;
+
+/** Reads where history stands once two rounds in a row found it there, so a rebase is one move and not one a step. */
+function historyAtRest(rootPath: string) {
+  let last: string | null = null;
+  let rested: string | null = null;
+  return async () => {
+    const stamp = await invoke<string | null>("vault_history_stamp", { rootPath });
+    if (stamp !== null && (rested === null || stamp === last)) rested = stamp;
+    last = stamp ?? last;
+    return rested;
+  };
+}
 
 /**
  * Under Tauri, has Git looked at again soon after a commit, a checkout or a pull made elsewhere. It
@@ -14,35 +27,17 @@ const CHECK_MS = 1_500;
  */
 export function TauriVaultHistoryBridge() {
   const { status, handle } = useLocalVaultState("status", "handle");
-  const rootPath = handle ? getTauriVaultRootPath(handle) ?? null : null;
+  const rootPath = status === "loaded" && handle ? getTauriVaultRootPath(handle) ?? null : null;
+  const read = useMemo(() => historyAtRest(rootPath ?? ""), [rootPath]);
+  const { value: stamp } = useLiveFact(rootPath === null ? null : { name: "history", repository: rootPath, everyMs: CHECK_MS }, read);
 
+  const looked = useRef<{ rootPath: string; stamp: string } | null>(null);
   useEffect(() => {
-    if (status !== "loaded" || !rootPath) return;
-    let left = false;
-    let asking = false;
-    let looked: string | null = null;
-    let last: string | null = null;
-    const check = async () => {
-      if (asking || document.visibilityState !== "visible") return;
-      asking = true;
-      // eslint-disable-next-line no-restricted-syntax -- unread is no news, and the look each minute still catches a move
-      const stamp = await invoke<string | null>("vault_history_stamp", { rootPath }).catch(() => null);
-      asking = false;
-      if (left || stamp === null) return;
-      if (looked === null) looked = stamp;
-      else if (stamp !== looked && stamp === last) {
-        looked = stamp;
-        lookAtGitAgain();
-      }
-      last = stamp;
-    };
-    void check();
-    const timer = setInterval(() => void check(), CHECK_MS);
-    return () => {
-      left = true;
-      clearInterval(timer);
-    };
-  }, [status, rootPath]);
+    if (rootPath === null || !stamp) return;
+    const isMoved = looked.current?.rootPath === rootPath && looked.current.stamp !== stamp;
+    looked.current = { rootPath, stamp };
+    if (isMoved) lookAtGitAgain();
+  }, [rootPath, stamp]);
 
   return null;
 }

@@ -73,7 +73,7 @@ fn a_repository_git_refuses_is_told_apart_from_no_repository() {
 fn a_folder_below_a_top_atlas_never_reads_is_in_no_repository() {
     let (_base, top, notes) = notes_in_a_repository("Some.app");
     assert_eq!(
-        crate::vault_root_rejection(&top),
+        crate::vault::vault_root_rejection(&top),
         Some("bundle-directory"),
         "the top is one Atlas never reads"
     );

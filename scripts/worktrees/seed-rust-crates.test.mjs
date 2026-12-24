@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
 import { holdLock } from '../lib/heavy-slots.mjs';
-import { registryPackages } from './build-folder.mjs';
+import { registryPackages, unusedUnits } from './build-folder.mjs';
 import { HOST, PLAIN_ENV, git, lockFile, plantRepository, plantTarget, plantUnit, put } from './fixture-target.mjs';
-import { STAGING_PREFIX, clonesFiles, dropUnitsThatNameTheirFolder, rankDonors, refusal, seedRustCrates } from './seed-rust-crates.mjs';
+import { STAGING_PREFIX, clonePackages, clonesFiles, dropUnitsThatNameTheirFolder, rankDonors, refusal, seedRustCrates } from './seed-rust-crates.mjs';
 
-// The steps that clone and lock use macOS's own `cp -c` and `lockf`; elsewhere the script does nothing.
+// The steps that clone and lock use macOS's own calls and `lockf`; elsewhere the script does nothing.
 const onMac = { skip: process.platform !== 'darwin' && 'seeding runs on macOS only' };
 const A = 'aaaaaaaaaaaaaaaa';
 const B = 'bbbbbbbbbbbbbbbb';
@@ -148,6 +148,26 @@ describe('seeding a worktree', onMac, () => {
     const results = await Promise.all(both.map((worktree) => seed(worktree, { waitSeconds: 10 })));
     assert.deepEqual(results.map((result) => result.debug.seeded), [true, true]);
     for (const worktree of both) assert.deepEqual(readdirSync(build(worktree)), ['serde', 'tauri']);
+  });
+
+  it('clones the same files, times and modes by whole folders as file by file', async () => {
+    repository = plantRepository(LOCK);
+    const donor = plantDonor('donor');
+    for (const name of ['serde', 'tauri']) plantUnit(donor.target, name, A, { daysOld: 3 });
+    chmodSync(path.join(build(donor.worktree), `tauri/${A}/fingerprint/lib-tauri`), 0o755);
+    const planted = ['serde', 'tauri'].flatMap((name) => ['', '/fingerprint', `/fingerprint/lib-${name}`, `/fingerprint/lib-${name}.json`, '/out', `/out/lib${name}.rlib`].map((entry) => `${name}/${A}${entry}`));
+    const list = (folder) => planted.map((name) => {
+      const entry = statSync(path.join(folder, name));
+      return [name, entry.mode, ...(entry.isFile() ? [entry.mtimeMs, entry.size] : [])];
+    });
+    for (const [folder, perl] of [['whole', '/usr/bin/perl'], ['each', '/no/perl/here'], ['refused', '/usr/bin/false']]) {
+      const into = path.join(repository.main, folder);
+      mkdirSync(into);
+      assert.equal(await clonePackages(build(donor.worktree), ['serde', 'tauri'], into, 10_000, perl), true, folder);
+      assert.deepEqual(list(into), list(build(donor.worktree)), folder);
+      const old = [`serde/${A}`, `tauri/${A}`].map((unit) => path.join(into, unit));
+      assert.deepEqual(unusedUnits(into, Date.now() - 24 * 60 * 60 * 1000), old, `${folder}: a clone of an old unit is as old`);
+    }
   });
 
   it('leaves nothing behind when the clone does not finish', async () => {
