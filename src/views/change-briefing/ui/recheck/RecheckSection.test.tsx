@@ -532,7 +532,8 @@ describe('Recheck', () => {
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', boardFor(recheck, { presses: { 'press-1': press }, notices }, new Map([[SHA, FEAT], [TIDY, STYLE]]))));
     const said = screen.getAllByTestId('recheck-notice').map((line) => line.textContent);
     const missing = 'Git has no name or email for your commits here';
-    expect(said.sort()).toEqual([expect.stringContaining(`Not marked. ${missing}`), expect.stringContaining(`Not undone. ${missing}`)]);
+    expect(new Set(said)).toEqual(new Set([expect.stringContaining(`Not marked. ${missing}`), expect.stringContaining(`Not undone. ${missing}`)]));
+    expect(within(screen.getByTestId('recheck-last-press')).getByTestId('recheck-notice'), 'said beside the Undo that was pressed too').toHaveTextContent('Not undone.');
   });
 
   it('offers no Still true on a row until Git has said what is behind it', () => {

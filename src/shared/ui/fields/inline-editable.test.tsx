@@ -182,6 +182,23 @@ it('keeps the typed words in the field when the save fails', async () => {
   expect(input()).toHaveValue('After');
 });
 
+it('stays open with what was typed while the save was still answering', async () => {
+  let answer = () => {};
+  const onSave = vi.fn(() => new Promise<void>((resolve) => { answer = resolve; }));
+  const held = (value: string) => <InlineEditable value={value} editable onSave={onSave} ariaLabel="Name" />;
+  const { rerender } = render(held('Shop'));
+  fireEvent.click(screen.getByRole('button', { name: 'Shop' }));
+  const field = screen.getByRole('textbox', { name: 'Name' });
+  fireEvent.change(field, { target: { value: 'Online' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  fireEvent.change(field, { target: { value: 'Online shop' } });
+  rerender(held('Online'));
+  await act(async () => answer());
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Online shop');
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Enter' });
+  await waitFor(() => expect(onSave).toHaveBeenLastCalledWith('Online shop', 'Online'));
+});
+
 it('holds an edit nothing saved yet, so quitting asks, and lets it go when it is cancelled', () => {
   render(<InlineEditable value="Online Store" editable onSave={() => {}} ariaLabel="Name" />);
   fireEvent.click(screen.getByRole('button'));

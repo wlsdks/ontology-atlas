@@ -101,11 +101,10 @@ export function InlineEditable({
     setSaving(true);
     try {
       await onSave(next, value);
-      if (words.isAside) words.saved(words.values);
-      else {
+      if (words.holdsOnly(words.values)) {
         releaseUnsaved();
         setEditing(false);
-      }
+      } else words.saved({ text: next });
     } catch {
       // The caller reports the failure; the words stay in the field.
     } finally {

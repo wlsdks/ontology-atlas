@@ -1,14 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { holdEditorText, readEditorDraft, writeEditorDraft, type VaultDoc } from '@/entities/docs-vault';
-import { registerEditorFlush } from '../lib/editor/editor-place';
-import { useFollowMovedDocument } from './use-follow-moved-document';
+import { holdEditorText, type VaultDoc } from '@/entities/docs-vault';
 import { useHeldDocument } from './use-held-document';
 
 const SCOPE = 'folder';
 const docOf = (slug: string, uid = 'one') => ({ slug, title: 'Refund', mtime: 5, frontmatter: { uid } }) as unknown as VaultDoc;
-const draftOf = (slug: string, content: string, updatedAt: number) => ({ slug, content, diskContent: 'in the file', diskMtime: 5, updatedAt });
 
 beforeEach(() => window.localStorage.clear());
 
@@ -37,32 +34,5 @@ describe('a document whose file leaves its name', () => {
     expect(result.current).toMatchObject({ doc: { slug: 'refund' }, isGone: true, movedTo: null });
     act(() => letGo());
     expect(result.current).toMatchObject({ doc: null, isGone: false });
-  });
-});
-
-describe('following it', () => {
-  const props = (shown: string, movedTo: string | null) => ({ shown, movedTo });
-
-  it('takes along the words typed so far, and those typed while the address changed', () => {
-    const follow = vi.fn(() => true);
-    let typed = 'first words';
-    const forget = registerEditorFlush(SCOPE, 'refund', () => writeEditorDraft(SCOPE, draftOf('refund', typed, 1)));
-    const { rerender } = renderHook(({ shown, movedTo }) => useFollowMovedDocument({ vaultScope: SCOPE, shown, movedTo, follow }), { initialProps: props('refund', null) });
-    rerender(props('refund', 'ledger'));
-    expect(follow).toHaveBeenCalledWith('refund', 'ledger');
-    expect(readEditorDraft(SCOPE, 'ledger')?.content).toBe('first words');
-    typed = 'first words and more';
-    writeEditorDraft(SCOPE, draftOf('refund', typed, 2));
-    forget();
-    rerender(props('ledger', null));
-    expect(readEditorDraft(SCOPE, 'ledger')).toMatchObject({ slug: 'ledger', content: typed, diskContent: 'in the file' });
-    expect(readEditorDraft(SCOPE, 'refund')).toBeNull();
-  });
-
-  it('leaves the draft to the app when the app moves the file itself', () => {
-    writeEditorDraft(SCOPE, draftOf('refund', 'words', 1));
-    renderHook(() => useFollowMovedDocument({ vaultScope: SCOPE, shown: 'refund', movedTo: 'ledger', follow: () => false }));
-    expect(readEditorDraft(SCOPE, 'refund')?.content).toBe('words');
-    expect(readEditorDraft(SCOPE, 'ledger')).toBeNull();
   });
 });

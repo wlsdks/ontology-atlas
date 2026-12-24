@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
+
 /** What a form holds beside the document it writes, field by field. */
 export interface HeldWords<F extends object> {
   /** The document's text each field was opened on, or was last shown. */
@@ -62,6 +64,7 @@ export function useWordsOverFile<F extends object>(file: F, isSaving = false) {
   const [held, setHeld] = useState(() => heldFrom(file));
   const now = isSaving ? held : followFile(held, file);
   if (now !== held) setHeld(now);
+  const latest = useLatestRef(now);
   return {
     values: now.values,
     opened: now.opened,
@@ -73,6 +76,8 @@ export function useWordsOverFile<F extends object>(file: F, isSaving = false) {
     backToMine: () => setHeld(backToOwnWords),
     /** Lets go of the words: the form shows the document again. */
     reset: () => setHeld(heldFrom(file)),
+    /** Whether nothing was typed or put aside since `sent` was taken to be saved. */
+    holdsOnly: (sent: F) => latest.current.aside === null && isSame(latest.current.values, sent),
     /**
      * The document holds `written` now, in the writer's spelling. Words typed since, or put aside, are in
      * no document yet and stay.

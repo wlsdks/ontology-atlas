@@ -1,6 +1,15 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
-import { isEditorHolding, movedDocument, subscribeEditorHolds, type VaultDoc } from '@/entities/docs-vault';
+import { isEditorHolding, movedDocument, subscribeEditorDrafts, subscribeEditorHolds, type VaultDoc } from '@/entities/docs-vault';
+import { wasLeftWriting } from '../lib/editor/editor-place';
+
+function subscribeHeldWords(listener: () => void): () => void {
+  const [endHolds, endDrafts] = [subscribeEditorHolds(listener), subscribeEditorDrafts(listener)];
+  return () => {
+    endHolds();
+    endDrafts();
+  };
+}
 
 /**
  * The document a screen shows. One whose file another program renamed stays until the screen follows it to
@@ -17,23 +26,27 @@ export function useHeldDocument({ vaultScope, address, found, documents, isRead 
   documents: readonly VaultDoc[];
   /** The folder is read, so a document missing from it is gone rather than still to come. */
   isRead: boolean;
-}): { doc: VaultDoc | null; isGone: boolean; movedTo: string | null } {
+}): { doc: VaultDoc | null; isGone: boolean; movedTo: string | null; stayBehind: () => void } {
   const [last, setLast] = useState<{ vaultScope: string; address: string | null; doc: VaultDoc } | null>(null);
+  /** The document whose words could not go to its new name, so it is shown as gone. */
+  const [behind, setBehind] = useState<VaultDoc | null>(null);
   const isHeld = useSyncExternalStore(
-    subscribeEditorHolds,
-    () => last !== null && last.vaultScope === vaultScope && last.address === address && isEditorHolding(vaultScope, last.doc.slug),
+    subscribeHeldWords,
+    // An editor that has not read its file yet holds nothing, though a draft waits for it.
+    () => last !== null && last.vaultScope === vaultScope && last.address === address && (isEditorHolding(vaultScope, last.doc.slug) || wasLeftWriting(vaultScope, last.doc.slug)),
     () => false,
   );
   const left = last && isRead && last.vaultScope === vaultScope && last.address === address && found?.slug !== last.doc.slug ? last.doc : null;
   const movedTo = useMemo(
-    () => (left && !documents.some((doc) => doc.slug === left.slug) ? movedDocument(left, documents)?.slug ?? null : null),
-    [documents, left],
+    () => (left && left !== behind && !documents.some((doc) => doc.slug === left.slug) ? movedDocument(left, documents)?.slug ?? null : null),
+    [behind, documents, left],
   );
-  if (left && movedTo !== null) return { doc: left, isGone: false, movedTo };
+  const stayBehind = useCallback(() => setBehind(left), [left]);
+  if (left && movedTo !== null) return { doc: left, isGone: false, movedTo, stayBehind };
   // Adjusted during render, so no frame draws the screen without the words it held.
-  if (last && isHeld && found?.slug !== last.doc.slug) return { doc: last.doc, isGone: isRead, movedTo: null };
+  if (last && isHeld && found?.slug !== last.doc.slug) return { doc: last.doc, isGone: isRead, movedTo: null, stayBehind };
   if (found === null) {
     if (last) setLast(null);
   } else if (last?.doc !== found || last.address !== address || last.vaultScope !== vaultScope) setLast({ vaultScope, address, doc: found });
-  return { doc: found, isGone: false, movedTo: null };
+  return { doc: found, isGone: false, movedTo: null, stayBehind };
 }

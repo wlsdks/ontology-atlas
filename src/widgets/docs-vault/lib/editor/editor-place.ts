@@ -1,4 +1,4 @@
-import { carryEditorDraft, draftStorageKey, readEditorDraft } from '@/entities/docs-vault';
+import { carryEditorDraft, clearEditorDraft, draftStorageKey, readEditorDraft, writeEditorDraft, type EditorDraft } from '@/entities/docs-vault';
 
 
 /** Where the editor of a document stood when it was left. */
@@ -11,26 +11,46 @@ export interface EditorPlace {
 /* Held while the app runs, like the place of a page's scroll: after a restart a document opens to read. */
 const places = new Map<string, EditorPlace>();
 const editing = new Set<string>();
-/** By document, what writes the words its open editor has not put in a draft yet. */
-const flushes = new Map<string, () => void>();
+/** By document, the words its open editor holds, whether or not the storage took them. */
+const openDrafts = new Map<string, () => EditorDraft | null>();
 
-export function registerEditorFlush(vaultScope: string, slug: string, flush: () => void): () => void {
+export function registerOpenDraft(vaultScope: string, slug: string, held: () => EditorDraft | null): () => void {
   const key = draftStorageKey(vaultScope, slug);
-  flushes.set(key, flush);
+  openDrafts.set(key, held);
   return () => {
-    if (flushes.get(key) === flush) flushes.delete(key);
+    if (openDrafts.get(key) === held) openDrafts.delete(key);
   };
 }
 
-/** Another program renamed the document's file: its words, its caret and its open editor go to the new name. */
-export function carryEditor(vaultScope: string, fromSlug: string, toSlug: string): void {
-  const [from, to] = [draftStorageKey(vaultScope, fromSlug), draftStorageKey(vaultScope, toSlug)];
-  flushes.get(from)?.();
-  carryEditorDraft(vaultScope, fromSlug, toSlug);
-  if (editing.delete(from)) editing.add(to);
-  const place = places.get(from);
-  if (place) places.set(to, place);
-  places.delete(from);
+/** Words taken along from one name of a document to another, and the draft that waited there before. */
+export interface CarriedWords {
+  from: string;
+  to: string;
+  draft: EditorDraft | null;
+  replaced: EditorDraft | null;
+}
+
+/**
+ * Another program renamed the document's file: its words, its caret and its open editor go to the new
+ * name. Null when the storage has no room for the words there, and nothing has moved.
+ */
+export function carryEditor(vaultScope: string, from: string, to: string): CarriedWords | null {
+  const [fromKey, toKey] = [draftStorageKey(vaultScope, from), draftStorageKey(vaultScope, to)];
+  const draft = openDrafts.get(fromKey)?.() ?? readEditorDraft(vaultScope, from);
+  const replaced = draft && readEditorDraft(vaultScope, to);
+  if (draft && !carryEditorDraft(vaultScope, draft, to)) return null;
+  if (editing.has(fromKey)) editing.add(toKey);
+  const place = places.get(fromKey);
+  if (place) places.set(toKey, place);
+  return { from, to, draft, replaced };
+}
+
+/** Undoes `carryEditor`; words typed under the old name since stay as they are. */
+export function takeBackEditor(vaultScope: string, { from, to, draft, replaced }: CarriedWords): void {
+  if (!draft) return;
+  clearEditorDraft(vaultScope, to);
+  if (replaced) writeEditorDraft(vaultScope, replaced);
+  if (!readEditorDraft(vaultScope, from)) writeEditorDraft(vaultScope, draft);
 }
 
 export function keepEditorPlace(vaultScope: string, slug: string, place: EditorPlace): void {

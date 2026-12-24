@@ -1,32 +1,45 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { carryEditor } from '../lib/editor/editor-place';
+import { readEditorDraft } from '@/entities/docs-vault';
+import { carryEditor, takeBackEditor, type CarriedWords } from '../lib/editor/editor-place';
 
 /**
  * Follows the shown document to the name another program gave its file, with the words being typed in it.
- * `follow` opens the new address, or answers false when the app is moving the file itself.
+ * It waits while the app itself moves the file, and calls `onCannotFollow` when the words find no room
+ * under the new name: they then stay in the open editor.
  */
-export function useFollowMovedDocument({ vaultScope, shown, movedTo, follow }: {
+export function useFollowMovedDocument({ vaultScope, shown, movedTo, isAppMoving = false, follow, onCannotFollow }: {
   vaultScope: string;
   shown: string | null;
   movedTo: string | null;
-  follow: (from: string, to: string) => boolean;
+  isAppMoving?: boolean;
+  follow: (from: string, to: string) => void;
+  onCannotFollow: () => void;
 }): void {
-  const carried = useRef<{ from: string; to: string } | null>(null);
+  /** What went ahead to an address that is not on screen yet. */
+  const ahead = useRef<CarriedWords | null>(null);
   const start = useEffectEvent((from: string, to: string) => {
-    if (!follow(from, to)) return;
-    carryEditor(vaultScope, from, to);
-    carried.current = { from, to };
+    if (ahead.current) takeBackEditor(vaultScope, ahead.current);
+    ahead.current = carryEditor(vaultScope, from, to);
+    if (ahead.current) follow(from, to);
+    else onCannotFollow();
   });
-  const arrive = useEffectEvent(() => {
-    const move = carried.current;
-    if (!move || move.to !== shown) return;
-    carried.current = null;
-    // The editor of the old name has just let go, with what was typed while the address changed.
-    carryEditor(vaultScope, move.from, move.to);
+  const settle = useEffectEvent(() => {
+    const carried = ahead.current;
+    ahead.current = null;
+    if (!carried) return;
+    if (shown === carried.from) {
+      // The new name was gone again before its address came.
+      takeBackEditor(vaultScope, carried);
+      follow(carried.to, carried.from);
+    } else if (readEditorDraft(vaultScope, carried.from)) {
+      // The editor of the old name has just let go, with what was typed while the address changed.
+      takeBackEditor(vaultScope, carried);
+      carryEditor(vaultScope, carried.from, carried.to);
+    }
   });
   useEffect(() => {
-    if (shown !== null && movedTo !== null) start(shown, movedTo);
-    else arrive();
-  }, [movedTo, shown]);
+    if (shown === null || movedTo === null) settle();
+    else if (!isAppMoving) start(shown, movedTo);
+  }, [isAppMoving, movedTo, shown]);
 }

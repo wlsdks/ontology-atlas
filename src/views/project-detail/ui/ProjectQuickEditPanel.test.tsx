@@ -144,6 +144,21 @@ describe('ProjectQuickEditPanel modal contract', () => {
     expect(showToast).toHaveBeenLastCalledWith(expect.stringContaining('되돌렸어요'), 'info', undefined, { offer: expect.stringMatching(/^document:/) });
   });
 
+  it('stays open with what was typed while the save was still answering', async () => {
+    let answer = (_text: string) => {};
+    patchProject.mockImplementation(() => new Promise<string>((resolve) => { answer = resolve; }));
+    renderPanel();
+    fireEvent.click(screen.getByTestId('public-quick-edit-toggle'));
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: 'Payments' } });
+    fireEvent.click(screen.getByTestId('public-quick-edit-apply'));
+    await waitFor(() => expect(patchProject).toHaveBeenCalled());
+    fireEvent.change(screen.getByTestId('public-quick-edit-owner'), { target: { value: 'Payments and refunds' } });
+    answer('owner: Payments');
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+    expect(screen.getByTestId('public-quick-edit-owner')).toHaveValue('Payments and refunds');
+    expect(screen.getByTestId('public-quick-edit-apply')).toBeEnabled();
+  });
+
   it("never undoes over an agent's edit that landed while the save was still answering", async () => {
     patchProject.mockImplementation(async () => {
       folder.disk = 'owner: 결제팀\nan agent wrote this';

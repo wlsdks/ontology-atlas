@@ -29,7 +29,7 @@ export function useLibraryReader({
     [manifest, pageAddress],
   );
   const draftScope = useDocumentDraftScope();
-  const { doc: selectedWikiDoc, isGone: pageIsGone, movedTo: pageMovedTo } = useHeldDocument({
+  const { doc: selectedWikiDoc, isGone: pageIsGone, movedTo: pageMovedTo, stayBehind } = useHeldDocument({
     vaultScope: draftScope, address: pageAddress, found: foundWikiDoc, documents: manifest?.docs ?? EMPTY_ORIGINALS, isRead: localVault.status === "loaded",
   });
   const selectedPage = selectedWikiDoc ? model.pagesBySlug.get(selectedWikiDoc.slug) : undefined;
@@ -140,7 +140,7 @@ export function useLibraryReader({
   }, [localVault.imageHandles]);
 
   return {
-    opened, draftScope, selectedWikiDoc, pageIsGone, pageMovedTo, selectedOriginals, selectedSource,
+    opened, draftScope, selectedWikiDoc, pageIsGone, pageMovedTo, stayBehind, selectedOriginals, selectedSource,
     selectedAnswer, answerStanding, articleScrollRef,
     activeHeadingSlug, setActiveHeadingSlug, backToTop, reportSpy, reportBackToTop,
     reportAdvisoryOpen, setReportAdvisoryOpen, pendingReportJumpRef, jumpToReportSection,

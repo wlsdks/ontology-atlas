@@ -24,7 +24,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
-import { keepEditorPlace, keptEditorPlace, registerEditorFlush } from '../lib/editor/editor-place';
+import { keepEditorPlace, keptEditorPlace, registerOpenDraft } from '../lib/editor/editor-place';
 import {
   bodyStartOffset,
   firstEmptySectionOffset,
@@ -144,6 +144,7 @@ export function DocsVaultEditor({
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
   // The file's exact text, line endings and all; what is on screen is its words in line feeds.
   const baseTextRef = useRef<string | undefined>(undefined);
+  const heldDraftRef = useRef<EditorDraft | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
   const [autocomplete, setAutocomplete] = useState<{
@@ -502,9 +503,20 @@ export function DocsVaultEditor({
       .catch((caughtError) => {
         // With words held, a file that cannot be read is told at the save.
         if (cancelled || holdsWordsRef.current) return;
+        const draft = readEditorDraft(vaultScope, doc.slug);
+        setLoadedSlug(doc.slug);
+        // The file left before it was read: the words that waited for it are still the person's.
+        if (draft) {
+          setContent(inLineFeeds(draft.content));
+          setAside((draft.aside ?? []).map(inLineFeeds));
+          setSavedContent(inLineFeeds(draft.diskContent));
+          setDebounced(draft.content);
+          loadedMtimeRef.current = draft.diskMtime;
+          baseTextRef.current = draft.diskContent;
+          return;
+        }
         setContent(null);
         setSavedContent(null);
-        setLoadedSlug(doc.slug);
         setLegacyDraftConflict(false);
         setError(failureSentence(caughtError, t('loadFailed')));
       });
@@ -538,17 +550,17 @@ export function DocsVaultEditor({
 
   // Leaving for another Library tab keeps the last keystroke before the draft debounce elapses;
   // disk writes still need Save.
-  const writePendingDraft = useCallback(() => {
+  useEffect(() => () => {
     const pending = pendingDraftRef.current;
     if (pending) writeEditorDraft(pending.vaultScope, pending.draft);
     pendingDraftRef.current = null;
   }, []);
-  useEffect(() => writePendingDraft, [writePendingDraft]);
-  useEffect(() => registerEditorFlush(vaultScope, doc.slug, writePendingDraft), [doc.slug, vaultScope, writePendingDraft]);
+  useEffect(() => registerOpenDraft(vaultScope, doc.slug, () => heldDraftRef.current), [doc.slug, vaultScope]);
 
   useEffect(() => {
     if (content === null || savedContent === null || loadedSlug !== doc.slug) return;
     if (!holdsWords) {
+      heldDraftRef.current = null;
       pendingDraftRef.current = null;
       clearEditorDraft(vaultScope, doc.slug);
       return;
@@ -562,6 +574,7 @@ export function DocsVaultEditor({
         updatedAt: Date.now(),
         ...(aside.length > 0 ? { aside } : {}),
     };
+    heldDraftRef.current = draft;
     pendingDraftRef.current = { vaultScope, draft };
     const handle = afterRest(() => {
       writeEditorDraft(vaultScope, draft);

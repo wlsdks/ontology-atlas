@@ -74,10 +74,8 @@ export function LibraryIndexColumn({
     vaultScope: reader.draftScope,
     shown: reader.selectedWikiDoc?.slug ?? null,
     movedTo: reader.pageMovedTo,
-    follow: (_from, slug) => {
-      choose({ kind: "wiki", slug });
-      return true;
-    },
+    follow: (_from, slug) => choose({ kind: "wiki", slug }),
+    onCannotFollow: reader.stayBehind,
   });
   useOpenedGone({
     opened,

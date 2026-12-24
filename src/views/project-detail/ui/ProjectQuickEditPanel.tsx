@@ -238,7 +238,7 @@ export function ProjectQuickEditPanel({
       });
       words.saved(words.values);
       // The page behind already shows the new words, so the drawer goes and the way back stays.
-      if (!words.isAside) setOpen(false);
+      if (words.holdsOnly(words.values)) setOpen(false);
       if (!wrote) toast.show(message, "success");
     } catch (submitError) {
       const reason = failureSentence(submitError, t("errorGeneric"));

@@ -31,7 +31,7 @@ export function useVaultManifest({
     [manifest.docs],
   );
   const { status } = useLocalVaultState('status');
-  const { doc: selectedDoc, isGone: selectedIsGone, movedTo: selectedMovedTo } = useHeldDocument({
+  const { doc: selectedDoc, isGone: selectedIsGone, movedTo: selectedMovedTo, stayBehind } = useHeldDocument({
     vaultScope: useDocumentDraftScope(),
     address: querySlug,
     found: normalizedQuerySlug ? (docsBySlug.get(normalizedQuerySlug) ?? null) : null,
@@ -101,6 +101,7 @@ export function useVaultManifest({
     selectedIsGone,
     /** Where the document's file stands now, once another program renamed it. */
     selectedMovedTo,
+    stayBehind,
     ontologyDerivation,
     mapCensus,
     docsBySlug,

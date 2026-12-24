@@ -164,17 +164,6 @@ function DocsVaultContent({
     vault,
     src,
   });
-  useFollowMovedDocument({
-    vaultScope: draftScope,
-    shown: shownSlug,
-    movedTo: vault.selectedMovedTo,
-    follow: (from, to) => {
-      if (appTouchedSlugsRef.current.has(from)) return false;
-      src.replaceInLists(from, to);
-      address.writeAddress({ slug: to });
-      return true;
-    },
-  });
   const selectedDocDisplayTitle = selectedDoc
     ? resolveLocaleDisplayName(selectedDoc.frontmatter, locale, selectedDoc.title)
     : "";
@@ -212,6 +201,18 @@ function DocsVaultContent({
     handleMoveToKindFolder,
     handleGiveUid,
   } = writes;
+  useFollowMovedDocument({
+    vaultScope: draftScope,
+    shown: shownSlug,
+    movedTo: vault.selectedMovedTo,
+    isAppMoving: writes.isMoving,
+    follow: (from, to) => {
+      src.replaceInLists(from, to);
+      // A section named in the address would open the page to read, and the words are being written.
+      address.writeAddress({ slug: to }, editing ? { hash: '' } : undefined);
+    },
+    onCannotFollow: vault.stayBehind,
+  });
   // Static export cannot prebuild per-slug metadata; mirrors layout.tsx's `%s · siteName`.
   useDocumentTitle(
     selectedDoc ? `${selectedDocDisplayTitle} · ${siteT('siteName')}` : null,

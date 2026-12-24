@@ -265,14 +265,14 @@ export function LastPress({ board }: { board: RecheckBoard }) {
   const last = Object.entries(board.presses).at(-1);
   if (!last) return null;
   const [id, press] = last;
-  return <div data-testid="recheck-last-press" className={cn(CARD, 'flex items-center gap-2.5 px-3 py-2.5')}>
+  return <div data-testid="recheck-last-press" className={CARD}><div className="flex items-center gap-2.5 px-3 py-2.5">
     <DoneMark />
     <span className="min-w-0 flex-1">
       <span className="block truncate text-body text-[color:var(--color-text-primary)]">{press.names.join(', ')}</span>
       <span className="block text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('settled', { count: press.rows.length })}</span>
     </span>
     <Chip size="sm" data-testid="recheck-last-undo" disabled={board.busy.has(id)} hoverSurface="lift" hoverInk="strong" onClick={() => board.undo(id)}>{t('undo')}</Chip>
-  </div>;
+  </div><NoticeFor notice={board.notices[id]} isLone /></div>;
 }
 
 function NoticeFor({ notice, isLone = false }: { notice: BoardNotice | undefined; isLone?: boolean }) {
