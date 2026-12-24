@@ -40,6 +40,10 @@ const PLACES_MAX: usize = 24;
 const PATH_CHARS: usize = 4_096;
 /// Documents read at once: each runs a few short Git reads of its own.
 const READERS: usize = 6;
+/// What one read of the search for a removed file may print: the renames of one commit.
+const REMOVAL_READ_CEILING: usize = 1024 * 1024;
+/// Of a commit's subject, which may be of any length.
+const SUBJECT_CHARS: usize = 300;
 /// The whole of one file with its changes, before it is cut to the cited lines.
 const WHOLE_FILE: DiffExtent = DiffExtent {
     context: "-U1000000",
@@ -327,6 +331,15 @@ fn baselines_of_cites(
         .collect()
 }
 
+/// Cited lines where they stood at the commit the document is compared from.
+struct Stood<'a> {
+    path: String,
+    lines: LineRange,
+    cited_as: &'a str,
+    /// Git could carry the lines there from the commit that wrote them; else they are as written.
+    is_followed: bool,
+}
+
 /// One document's code: where it is compared from and to.
 struct Compared<'a> {
     code: &'a CodeRoots,
@@ -340,28 +353,32 @@ struct Compared<'a> {
 
 impl Compared<'_> {
     fn places(&self, cites: &[WrittenCite], with_lines: bool) -> Result<Vec<CitedPlace>, Late> {
-        let mut stood: Vec<(String, LineRange, &str)> = Vec::new();
+        let mut stood: Vec<Stood<'_>> = Vec::new();
         for written in cites.iter().take(PLACES_MAX) {
             self.budget.left()?;
-            let Some((path, lines)) = self.lines_when_checked(written) else {
+            let Some(cited) = self.lines_when_checked(written) else {
                 continue;
             };
-            let overlapping = stood
-                .iter_mut()
-                .find(|(other, range, _)| *other == path && range.touches(lines));
+            let overlapping = stood.iter_mut().find(|other| {
+                other.path == cited.path
+                    && other.is_followed == cited.is_followed
+                    && other.lines.touches(cited.lines)
+            });
             match overlapping {
-                Some((_, range, _)) => *range = range.joined(lines),
-                None => stood.push((path, lines, &written.cite.path)),
+                Some(other) => other.lines = other.lines.joined(cited.lines),
+                None => stood.push(cited),
             }
         }
         let mut since = HashMap::new();
         let mut places = Vec::with_capacity(stood.len());
-        for (path, lines, cited_as) in stood {
+        for cited in stood {
             self.budget.left()?;
-            let mut place = self.place(path, lines, cited_as);
-            if with_lines && !place.refused {
+            let mut place = self.place(&cited);
+            if with_lines && !place.refused && cited.is_followed {
+                self.budget.left()?;
                 place.removed_by = self.removal_of(&place);
-                self.show_lines(&mut place, lines, &mut since);
+                self.budget.left()?;
+                self.show_lines(&mut place, cited.lines, &mut since);
             }
             places.push(place);
         }
@@ -384,23 +401,31 @@ impl Compared<'_> {
 
     /// The cited lines at the commit the document is compared from; `None` when the file was not
     /// there or nothing of them was.
-    fn lines_when_checked(&self, written: &WrittenCite) -> Option<(String, LineRange)> {
+    fn lines_when_checked<'a>(&self, written: &'a WrittenCite) -> Option<Stood<'a>> {
         let cite = &written.cite;
         if path_refusal(&cite.path).is_some() || !is_commit_name(&written.commit) {
             return None;
         }
         let lines = LineRange::new(cite.start_line, cite.end_line)?;
+        let stood = |path, lines, is_followed| Stood {
+            path,
+            lines,
+            cited_as: &cite.path,
+            is_followed,
+        };
         let name = self.name_at(self.from, &cite.path)?;
         let written_against = match self.baselines {
             None => written.commit.as_str(),
             Some(baselines) => baselines.of(&written.commit)?,
         };
         if written_against == self.from {
-            return Some((name, lines));
+            return Some(stood(name, lines, true));
         }
         let before = self.name_at(written_against, &cite.path)?;
-        let between = self.changes((written_against, &before), (self.from, &name))?;
-        Some((name, lines.carried_over(&between)?))
+        let Some(between) = self.changes((written_against, &before), (self.from, &name)) else {
+            return Some(stood(name, lines, false));
+        };
+        Some(stood(name, lines.carried_over(&between)?, true))
     }
 
     fn changes(&self, from: (&str, &str), to: (&str, &str)) -> Option<Vec<Change>> {
@@ -414,10 +439,12 @@ impl Compared<'_> {
         (!out.truncated).then(|| changes_of(&String::from_utf8_lossy(&out.bytes)))
     }
 
-    fn place(&self, path: String, lines: LineRange, cited_as: &str) -> CitedPlace {
-        let path_now = self.name_at(self.head, cited_as);
+    fn place(&self, stood: &Stood<'_>) -> CitedPlace {
+        let (path, lines) = (stood.path.clone(), stood.lines);
+        let path_now = self.name_at(self.head, stood.cited_as);
         let counts = match &path_now {
             None => Some((lines.len(), 0)),
+            Some(_) if !stood.is_followed => None,
             Some(now) => self
                 .changes((self.from, &path), (self.head, now))
                 .map(|changes| lines.changed_by(&changes)),
@@ -441,10 +468,16 @@ impl Compared<'_> {
         if place.path_now.is_some() {
             return None;
         }
-        let removal = removal_of(self.root(), self.from, self.head, &place.path)?;
+        let read = |args: &[&str]| {
+            let left = self.budget.left().map_err(|_| "late")?;
+            let out = read_bounded_git_within(self.root(), args, REMOVAL_READ_CEILING, left)?;
+            let text = (!out.truncated).then(|| String::from_utf8_lossy(&out.bytes).into_owned());
+            text.ok_or_else(|| "unreadable".to_string())
+        };
+        let removal = removal_of(&read, self.from, self.head, &place.path).ok()??;
         Some(RemovingCommit {
             commit: removal.commit,
-            subject: removal.subject,
+            subject: removal.subject.chars().take(SUBJECT_CHARS).collect(),
             committed_at: Moment::parse(&removal.committed_at)?,
         })
     }
@@ -473,7 +506,7 @@ impl Compared<'_> {
         if !diff.is_empty() {
             place.patch = clip_patch(&diff, lines, answer.cut);
         } else if place.path_now.is_some()
-            && let Some(patch) = self.kept_lines(&now, lines)
+            && let Some(patch) = self.kept_lines(&place.path, lines)
         {
             place.refused = read
                 .values()
@@ -482,9 +515,10 @@ impl Compared<'_> {
         }
     }
 
-    /// The cited lines of a file that is the same at both ends, whose diff is empty.
+    /// The cited lines of a file that is the same at both ends, whose diff is empty; read where the
+    /// secrets were looked for, since `HEAD` may have moved.
     fn kept_lines(&self, path: &str, lines: LineRange) -> Option<String> {
-        let object = format!("{}:{path}", self.head);
+        let object = format!("{}:{path}", self.from);
         let read = run_git_read_lines_bounded(
             self.root(),
             &["cat-file", "blob", &object],

@@ -244,6 +244,26 @@ fn a_change_too_long_to_read_is_told_as_changed() {
     assert_eq!(place.changed, Count::of(3));
 }
 
+/// The lines cannot be found where they stand now, which is not that nothing stands there.
+#[test]
+fn a_cite_that_cannot_be_followed_is_told_as_changed() {
+    let (scratch, vault) = citing("cited-unfollowed");
+    let rewritten = |mark: &str| format!("{mark}\n").repeat(1_200_000);
+    let cites_long = DOCUMENT.replace("once", "twice");
+    write(&scratch, "src/pay.ts", &rewritten("abcd"));
+    write(&scratch, "docs/capabilities/pay.md", &cites_long);
+    commit_all(&scratch, "long");
+    write(&scratch, "src/pay.ts", &rewritten("wxyz"));
+    write(
+        &scratch,
+        "docs/capabilities/pay.md",
+        &format!("{cites_long}Again.\n"),
+    );
+    commit_all(&scratch, "rewritten under another line of the document");
+    let place = cited(&scratch, &vault, true).places.remove(0);
+    assert_eq!((place.changed, place.patch), (Count::of(3), None));
+}
+
 #[test]
 fn an_ask_past_its_deadline_says_so() {
     let (_scratch, vault) = citing("cited-late");

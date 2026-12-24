@@ -35,13 +35,16 @@ const REFUSES_LITERAL_PATHSPECS: [&str; 1] = ["check-ignore"];
 ///
 /// `diff.orderFile` and `mailmap.file` each name a file that `git` reads whole, however long it is,
 /// and the repository's config may name any: the first on `diff`, `log`, `status` and `commit`, of
-/// which the last two have no option to say no, the second on every `log` and `show`. No answer here
-/// asks for an order or a mapped name. `git` itself reads `/dev/null` as "no order", on Windows too.
-const READ_HARDENING: [&str; 6] = [
+/// which the last two have no option to say no, the second on every `log`, `show` and `blame`, which
+/// does not know `log.mailmap`. No answer here asks for an order or a mapped name. `git` itself
+/// reads `/dev/null` as "no order", on Windows too.
+const READ_HARDENING: [&str; 8] = [
     "-c",
     "log.follow=false",
     "-c",
     "log.mailmap=false",
+    "-c",
+    "mailmap.file=/dev/null",
     "-c",
     "diff.orderFile=/dev/null",
 ];
@@ -103,7 +106,8 @@ const NETWORK_HARDENING: [&str; 12] = [
 ];
 
 const DIFF_FAMILY: [&str; 3] = ["diff", "log", "show"];
-/// Reads each line through the `textconv` of the file's driver too, and knows no other flag above.
+/// Reads each line through the `textconv` of the file's driver too, and reads whole every file that
+/// `blame.ignoreRevsFile` names; an empty value of that setting does not take back an earlier one.
 const BLAME: &str = "blame";
 const SIGNATURE_FAMILY: [&str; 2] = ["log", "show"];
 const NETWORK_SUBCOMMANDS: [&str; 5] = ["fetch", "pull", "push", "clone", "ls-remote"];
@@ -166,6 +170,7 @@ pub fn with_diff_family_guard<S: AsRef<str>>(args: &[S]) -> Vec<String> {
         }
         if arg == BLAME {
             out.push("--no-textconv".to_string());
+            out.push("--no-ignore-revs-file".to_string());
         }
         if SIGNATURE_FAMILY.contains(&arg) {
             out.push("--no-show-signature".to_string());
@@ -250,10 +255,16 @@ mod tests {
     }
 
     #[test]
-    fn blame_loses_its_repository_supplied_program() {
+    fn blame_loses_its_repository_supplied_program_and_file() {
         assert_eq!(
             with_diff_family_guard(&["blame", "--porcelain", "HEAD"]),
-            ["blame", "--no-textconv", "--porcelain", "HEAD"]
+            [
+                "blame",
+                "--no-textconv",
+                "--no-ignore-revs-file",
+                "--porcelain",
+                "HEAD"
+            ]
         );
     }
 
@@ -398,6 +409,7 @@ mod tests {
         for setting in [
             "log.follow=false",
             "log.mailmap=false",
+            "mailmap.file=/dev/null",
             "diff.orderFile=/dev/null",
         ] {
             assert!(argv.contains(&setting.to_string()), "{setting}");
