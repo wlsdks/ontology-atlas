@@ -677,10 +677,10 @@ start at once.
 | | **S35. A feature stands in one folder and leaves whole** |
 |---|---|
 | Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed 30 days after the first start without it. The features after it follow when they are next changed; none is moved for its own sake |
-| Built | parts 1 to 4, the page: the borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, each feature's words are in its folder, and the background notices are the first on it. How to add and remove one is [layers.md](layers.md) 5.1 |
+| Built | parts 1 to 4, the page, and part 5, the Rust side. The borrowed parts are in `src/shared/lib/agent-chat/`; `src/features/listed/list.ts` names a feature by one line; the shell, the settings sheet and the clearing of stored keys read it, each feature's words are in its folder, and the background notices are the first on it. Their Rust stands in `src-tauri/src/features/`, one line of `features.rs`, with four operations. How to add and remove one is [small-features.md](small-features.md) |
 | Accepted | a clock set 30 days ahead clears a retired feature's keys early; an older build does not know a moved key and shows the default. Two builds of one version number that list different features count as the same build |
-| Left | part 5, the Rust side: the four window commands become operations, and a contract refuses the feature's name outside its folder. Each feature's words are one more small file read at every start: when a start shows it, join them into one file for each language |
-| Needs | S31 and S34 for part 5; nothing for the rest |
+| Left | S10 gives the cue its row in the table of who may ask what, and a feature its first act. Each feature's words are one more small file read at every start: when a start shows it, join them into one file for each language |
+| Needs | S31 and S34 for part 5, both done |
 | Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone 30 days after the first start without it, and a revert brings it back whole after unrelated work |
 | Rollback | revert |
 | Deletes | the feature's lines in the shared lists |
@@ -995,6 +995,23 @@ pass the door (S10).
   - Taking the notices' page side out leaves three lines, each named by a check but the last: the old
     keys in the scope registry, one hand-written wire type (part 5) and a test's line in `vitest.config.ts`.
   - The commit hook's check of message files had never run on macOS. It does now.
+- 2026-12-24: S35, part 5, as built. The Rust side of a feature is one folder and one line of `features.rs`,
+  a fifth place in the app crate. The notices' four commands are two queries and two cues.
+  - A cue is new: a small effect on the person's screen that keeps nothing. As acts, the notices would have
+    waited for S10; as fetches, two of them would have been called reads. S10 owes the cue its row in the
+    table of who may ask what.
+  - The notices' Rust was named in eight shared files. Left are its line in the list, its row in
+    `surfaces.md` and the crate only it uses. Its page types join the typed `call` from its own folder, its
+    failure has its sentence there, and it brings its own plugin. Why a query or a cue never waits stands in
+    its file, where one list for all of them was.
+  - In a scratch clone the notices went out with their folders, two lines and what three checks named: the
+    crate only they used (T25), its licence texts, and their row in `surfaces.md`. Every check passed, and
+    the revert after another feature had joined had no conflict and gave the files back unchanged.
+  - Two branches that each added a feature with a Rust side changed two shared files by one line each and
+    merged without a hand.
+  - A `feature.ts` that throws while it loads is still not caught. The list is read before the first screen;
+    catching it would make the shell and the settings search wait for each feature, and the tests
+    load every one before it lands. What throws only in the app's own web view still takes the app down.
 - 2026-12-24: S33 part 1, `git`, as built. Its top file names what other modules may ask, in five
   groups with a line for each; every inner module is private, so `crate::git::status::…` from
   another module no longer compiles.
