@@ -20,18 +20,18 @@ function folderHolding(text: string) {
   return { held, root };
 }
 
-function writeIn(vaultRoot: string, userRequest: string) {
+function writeIn(vaultRoot: string, userRequest: string, tool = 'patch_concept', rawInput?: Record<string, unknown>) {
   const request: AcpPermissionRequest = {
     requestId: 0,
     sessionId: 's-1',
     title: 'Update a concept',
     toolCallId: 't-1',
-    toolName: 'mcp__atlas-vault__patch_concept',
+    toolName: `mcp__atlas-vault__${tool}`,
     toolKind: 'edit',
     filePath: `${vaultRoot}/capabilities/checkout.md`,
-    rawInput: { slug: 'capabilities/checkout', body: 'New text', vaultPath: vaultRoot },
+    rawInput: rawInput ?? { slug: 'capabilities/checkout', body: 'New text', vaultPath: vaultRoot },
     reviewKind: 'ontology-write',
-    writerCorrelation: { status: 'verified', server: 'atlas-vault', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp' },
+    writerCorrelation: { status: 'verified', server: 'atlas-vault', tool, toolCall: 'structured-mcp', approval: 'structured-mcp' },
     options: [],
   };
   return workReceipt({
@@ -73,6 +73,33 @@ describe('the receipt line in the folder', () => {
   it('knows the open folder in a request that names it unquoted, with a space in its path', () => {
     const vaultRoot = '/Users/probe account/my shop';
     expect(writeIn(vaultRoot, `Folder: ${vaultRoot}\nCompile the wiki.`).request).toBe('Folder: my shop Compile the wiki.');
+  });
+
+  it('shortens a path before it cuts the request, so the cut leaves none half read', () => {
+    const start = `${'word '.repeat(29)}word`;
+    expect(writeIn('/Users/probe-account/dev/shop', `${start} "/opt/client name/till" now`).request).toBe(`${start} "till" now`);
+  });
+
+  it.each([
+    ['a changed concept and its fields', 'patch_concept',
+      { slug: '/Users/probe-account/dev/shop/capabilities/pay', frontmatter: { '/home/probe-account/x/note': 1, title: 'Pay' } },
+      { target: 'shop/capabilities/pay', relation: null, fields: ['note', 'title'] }],
+    ['a relation', 'add_relation',
+      { from: '/Users/probe-account/dev/shop/a', to: 'C:\\Users\\probe-account\\b', type: 'depends_on' },
+      { target: 'shop/a', relation: { from: 'shop/a', to: 'b', type: 'depends_on' }, fields: [] }],
+    ['a project', 'connect_project_source',
+      { projectSlug: '/Users/probe-account/dev/shop/projects/shop' }, { target: 'shop/projects/shop', fields: [] }],
+  ])('shortens a path the agent gave as the name of %s, on the line only', async (_what, tool, rawInput, item) => {
+    const { held, root } = folderHolding('');
+    const receipt = writeIn('/Users/probe-account/dev/shop', 'Tidy', tool, rawInput);
+    expect(receipt.items[0]?.target).toContain('/Users/probe-account');
+    const before = structuredClone(receipt);
+
+    await createVaultAcpWorkReceiptStore(root).append(receipt);
+
+    expect(receipt).toEqual(before);
+    expect(held.text).not.toContain('probe-account');
+    expect(parseAcpWorkReceipts(held.text)[0]?.items[0]).toMatchObject(item);
   });
 
   it('keeps the rows an older app wrote as they are and reads them beside its own', async () => {

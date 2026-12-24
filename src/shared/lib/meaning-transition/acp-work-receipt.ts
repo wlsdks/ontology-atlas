@@ -1,5 +1,6 @@
 import { openToChange } from '../vault-folder/checked-save';
 import { openVaultSidecar } from '../vault-folder/vault-sidecar';
+import { textWithoutPaths } from './text-without-paths';
 
 /**
  * A bounded, local receipt for one write decision in the in-app ACP workbench, a person's or the
@@ -99,7 +100,7 @@ function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-/** Rows written before 2026-12-24 name the folder's path in `vaultId`. It is checked and not carried. */
+/** Rows written by an earlier version name the folder's path in `vaultId`. It is checked and not carried. */
 function readOrigin(value: unknown): StoredAcpWorkReceipt['origin'] | null {
   const row = record(value);
   if (!row || (row.vaultId !== undefined && !nonblank(row.vaultId)) || !Number.isInteger(row.sessionGeneration) || Number(row.sessionGeneration) < 0
@@ -209,10 +210,20 @@ export function parseAcpWorkReceipts(
     .slice(-Math.max(0, limit));
 }
 
+/** The agent chose the names in `items`, so one may be a path; in memory they stay what the check compares. */
 function toStored({ origin, ...receipt }: AcpWorkReceipt): StoredAcpWorkReceipt {
-  if (!origin) return receipt;
-  const { vaultId: _heldInMemory, ...kept } = origin;
-  return { ...receipt, origin: kept };
+  const { vaultId = null, ...kept } = origin ?? {};
+  const named = (value: string) => textWithoutPaths(value, vaultId);
+  return {
+    ...receipt,
+    items: receipt.items.map((item) => ({
+      ...item,
+      target: item.target === null ? null : named(item.target),
+      relation: item.relation && { ...item.relation, from: named(item.relation.from), to: named(item.relation.to) },
+      fields: item.fields.map(named),
+    })),
+    ...(origin ? { origin: kept as StoredAcpWorkReceipt['origin'] } : {}),
+  };
 }
 
 export interface AcpWorkReceiptStore {

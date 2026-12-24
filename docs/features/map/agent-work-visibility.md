@@ -56,9 +56,17 @@ routes: [/topology]
   reading surface stationary while the camera approaches the selected concept.
 - App ontology write allow/deny and final state remain in the vault as limited work receipts in
   `.ontology-atlas/acp-work.jsonl`. Full conversation/thought/
-  tool output/absolute paths are not saved: a request that names a folder by its path keeps only
-  the folder's name, and the open folder's own path stays in memory. Rows written before
-  2026-12-24 still name that path until 200 newer rows push them out. Recent receipts can be viewed collapsed in the activity popover,
+  tool output are not saved. A path in the request, or in a name the agent gave (a concept, a
+  relation's ends, a field, a project), keeps only the name it ends in, a home folder becomes `~`,
+  and the open folder's own path stays in memory. Rows written by an earlier version still name that
+  path until 200 newer rows push them out. These spellings are not recognised (`text-without-paths.ts`):
+  a path inside an `http(s)` address; one under a top folder that is not a usual one of the system,
+  such as `/data/client/shop`, unless it is the open folder; another account's `/home/<name>` right
+  after a Latin word, which reads as `src/home/index.ts` does; another account's `/users/<name>` in
+  small letters without a drive, which reads as a web route; a path encoded twice, or in small letters
+  after encoding; an account name alone, or in the name of an external disk's folder
+  (`/media/<name>`). Without quotes, a folder whose own name has a space keeps all of that name, and up
+  to two words between another account's home folder and the next slash go with it. Recent receipts can be viewed collapsed in the activity popover,
   allowing re-check of request/agent/tool/decision/result/typed change items.
 - `created_by` is queryable provenance data but not review status. Thus
   there is no human authorship INDEX lens or red review ring. `vault-readme` is read as Docs reader guide
