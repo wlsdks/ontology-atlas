@@ -101,6 +101,18 @@ describe('Still true on Recheck', () => {
     expect(silent.calls).toHaveLength(0);
   });
 
+  it('calls a press or an Undo that never reached Git not begun, and Git’s own refusal refused', async () => {
+    const { bridge } = folder({ 'capabilities/pay.md': text('pay') });
+    const pressed = { commit: PRESS, rows: [{ key: 'capability:pay', path: 'capabilities/pay.md' }] };
+    for (const code of ['act-busy', 'app-closing']) {
+      const busy: SettleBridge = { ...bridge, commit: () => Promise.reject(code), undo: () => Promise.reject(code) };
+      expect(await settleStillTrue(busy, [target('capability:pay', 'capabilities/pay')], 'press-1')).toEqual({ kind: 'not-begun', code });
+      expect(await undoStillTrue(busy, pressed)).toEqual({ kind: 'not-begun', code });
+    }
+    const refusing: SettleBridge = { ...bridge, commit: () => Promise.reject('gpg failed') };
+    expect(await settleStillTrue(refusing, [target('capability:pay', 'capabilities/pay')], 'press-1')).toEqual({ kind: 'refused', detail: 'gpg failed' });
+  });
+
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
     expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: ['pay'], unread: [], moved: [], offBranch: [] });

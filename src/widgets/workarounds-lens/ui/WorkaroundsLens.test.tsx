@@ -51,6 +51,7 @@ function renderLens(overrides: Partial<WorkaroundsLensProps> = {}) {
     fixes: [],
     runs: [],
     onFix: vi.fn(),
+    fixWaitsFor: null,
     onSendBack: vi.fn(),
     deletions: {},
     onAskToDelete: vi.fn(),
@@ -183,6 +184,13 @@ describe('WorkaroundsLens states', () => {
     inspector.getByText('putOnMapScope');
     fireEvent.click(inspector.getByText('putOnMap'));
     expect(props.onPutOnMap).toHaveBeenCalledWith('src/views/change-briefing');
+  });
+
+  it('a pressed fix that waits says for what, and cannot be pressed again', () => {
+    renderLens({ selectedPlaceId: LIBRARY_PLACE, fixWaitsFor: 'commit' });
+    expect(screen.getByTestId('workarounds-fix-press')).toBeDisabled();
+    expect(screen.getByText('turnWait')).toBeTruthy();
+    expect(translated.values.get('turnWait')).toEqual({ behind: 'commit' });
   });
 
   it('a mapped place: count, most copied shapes with a real line, files, what counts, and the fix press', () => {

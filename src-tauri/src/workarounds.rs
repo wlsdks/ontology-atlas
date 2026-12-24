@@ -26,6 +26,7 @@ use workaround_count::{
 };
 
 use crate::blocking::run_blocking;
+use crate::git::{Doing, Part, Running};
 use fix_worktree::FixStarts;
 
 /// Counts the repository that holds `vault_root`: the working tree first, sent on `on_progress`,
@@ -51,6 +52,14 @@ fn turn_in(turns: &Turns, repo_root: &Path) -> Result<Turn, String> {
         .map_err(|refused| refused.code().to_string())
 }
 
+/// [`turn_in`] for a press whose page says what it waits for.
+fn turn_told(turns: &Turns, repo_root: &Path) -> Result<(Running, Turn), String> {
+    let running = Running::start(Doing::Fix, Part::Work, repo_root.to_path_buf());
+    let turn = turn_in(turns, repo_root)?;
+    running.has_its_turn();
+    Ok((running, turn))
+}
+
 /// Makes a worktree and an `atlas/fix-` branch from the checked-out commit for one place's shape.
 #[tauri::command]
 pub(crate) async fn workarounds_fix_start(
@@ -61,9 +70,9 @@ pub(crate) async fn workarounds_fix_start(
 ) -> Result<FixStarted, String> {
     run_blocking(move || {
         let repo_root = fix_worktree::repository_of_vault(&vault_root)?;
-        let turn = turn_in(&Turns::of_the_app(), &repo_root)?;
+        let (running, turn) = turn_told(&Turns::of_the_app(), &repo_root)?;
         let made = fix_worktree::make(&app, &turn, &repo_root, &place_id, &shape)?;
-        drop(turn);
+        drop((running, turn));
         made.fill().inspect_err(|_| {
             if let Ok(turn) = turn_in(&Turns::of_the_app(), &repo_root) {
                 fix_worktree::take_back(&app, &turn, &made);
@@ -126,4 +135,31 @@ pub(crate) async fn workarounds_map_folder_brief(
     folder: String,
 ) -> Result<String, String> {
     run_blocking(move || briefs::map_folder(&app, &vault_root, &folder)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::git::wait_around;
+
+    #[test]
+    fn a_fix_that_waits_is_told_to_its_page() {
+        let folder = tempfile::tempdir().unwrap();
+        let turns = Turns::shared_with_nobody();
+        let held = turns.wait([Claim::repository(folder.path())]).unwrap();
+        let told = || serde_json::to_value(wait_around(folder.path())).unwrap();
+        std::thread::scope(|scope| {
+            let fix = scope.spawn(|| turn_told(&turns, folder.path()).map(drop));
+            let until = Instant::now() + Duration::from_secs(20);
+            while told()["waiting"][0]["doing"] != "fix" {
+                assert!(Instant::now() < until, "nobody was told: {}", told());
+                std::thread::yield_now();
+            }
+            drop(held);
+            assert_eq!(fix.join().unwrap(), Ok(()));
+        });
+        assert_eq!(told()["waiting"], serde_json::json!([]));
+    }
 }

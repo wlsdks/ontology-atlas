@@ -3,6 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { invokeOf, type AnswerOf } from "@/tests/helpers/fake-operations";
 
+import type { Doing } from "@/shared/contract/git";
+import { gitInit, gitInitProject } from "../tauri-git";
+import { gitRecheckCommit, gitRecheckUndo } from "../tauri-recheck";
+import { startWorkaroundFix } from "@/shared/lib/workarounds/tauri-workarounds";
 import { inTurn, useTurnWait } from "./turn-wait";
 
 const app = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -42,4 +46,27 @@ it("says nothing of a change that is done at once, and hands its failure on", as
   await expect(inTurn("/repo", "file", () => Promise.reject(new Error("act-busy")))).rejects.toThrow("act-busy");
   await later(5_000);
   expect(app.invoke).not.toHaveBeenCalled();
+});
+
+const vaultPath = "/repo";
+const everyWait = (["settings", "recheck", "fix"] as const).map((doing) => ({ doing, behind: "commit" as const }));
+it.each<[string, Doing, () => Promise<unknown>]>([
+  ["git_init", "settings", () => gitInit(vaultPath)],
+  ["git_init_project", "settings", () => gitInitProject(vaultPath, "atlas")],
+  ["git_recheck_commit", "recheck", () => gitRecheckCommit({ vaultPath, roundId: "r", passId: "p", expectedHead: "a", message: "m", documents: [] })],
+  ["git_recheck_undo", "recheck", () => gitRecheckUndo({ vaultPath, runCommit: "a", paths: [], message: "m" })],
+  ["workarounds_fix_start", "fix", () => startWorkaroundFix(vaultPath, "place" as never, "queue-microtask" as never)],
+])("says what %s waits for", async (command, doing, press) => {
+  const { result } = renderHook(() => useTurnWait(vaultPath));
+  let end: () => void = () => {};
+  app.invoke.mockImplementation(invokeOf({ git_wait: () => ({ waiting: everyWait }) }, (asked) => {
+    expect(asked).toBe(command);
+    return new Promise<void>((resolve) => { end = resolve; });
+  }));
+  const pressed = press();
+  await later(200);
+  expect(result.current).toEqual({ waiting: [doing], behind: "commit" });
+  end();
+  await act(async () => void (await pressed));
+  expect(result.current).toBeNull();
 });

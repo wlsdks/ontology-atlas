@@ -1,9 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import type { TurnWait } from '@/shared/lib/git/repository/turn-wait';
 import type { ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
-import type { SavedMeanwhile, SettledPress } from './recheck-settle';
+import type { NotBegun, SavedMeanwhile, SettledPress } from './recheck-settle';
 
 /** Where a press was made, so its line and Undo stay there after its rows leave the list. */
 export interface PressPlace {
@@ -34,6 +35,9 @@ export type BoardNotice =
   | { kind: 'read-now'; name: string }
   | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
   | { kind: 'head-moved' }
+  | NotBegun
+  /** The press or Undo runs, and another change of Atlas goes first. */
+  | { kind: 'waits'; behind: TurnWait['behind'] }
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string }
   | { kind: 'undo-held'; reason: 'branch' | 'git'; detail: string }

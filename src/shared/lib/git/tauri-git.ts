@@ -264,7 +264,7 @@ export async function gitProbe(): Promise<GitProbeResult | null> {
 export async function gitInit(vaultPath: string): Promise<GitInitResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitInitResult>('git_init', { vaultPath });
+  return inTurn(vaultPath, 'settings', () => invoke<GitInitResult>('git_init', { vaultPath }));
 }
 
 /**
@@ -390,7 +390,7 @@ export async function gitEnclosingRepository(vaultPath: string, projectSlug: str
 export async function gitInitProject(vaultPath: string, projectSlug: string): Promise<GitInitResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug });
+  return inTurn(vaultPath, 'settings', () => invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug }));
 }
 
 export async function gitHistory(

@@ -31,7 +31,7 @@ export type Count = number;
 /**
  * A change of a repository, as the page names it to whoever waits for it.
  */
-export type Doing = "commit" | "pull" | "push" | "fetch" | "file" | "merge" | "settings" | "recheck";
+export type Doing = "commit" | "pull" | "push" | "fetch" | "file" | "merge" | "settings" | "recheck" | "fix";
 
 export type FinishedWork = { sourceRoot: string,
 /**
