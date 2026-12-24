@@ -46,12 +46,12 @@ export type AcpEvent =
       /**
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
        * `applied-without-review` let through under the write rules (a file or tool name), or what
-       * `auto-refused` refused.
+       * `auto-refused` refused, or what `question-withdrawn` had asked to do.
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did; the screen puts it in words. */
       because?: AcpRefusalReason;
-      /** The concept an `applied-without-review` Atlas write names, when it names one. */
+      /** The concept an Atlas write named by `detail` is about, when it names one. */
       concept?: string;
       /** The mode the adapter moved this session into, verbatim: it is the id the tool itself shows, and a friendly name for a mode this app refuses to offer would name something nobody can pick. */
       mode?: string;

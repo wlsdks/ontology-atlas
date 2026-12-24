@@ -423,7 +423,7 @@ export function useAcpSession({
     [emitWorkReceipt, noteModeMoved, noteTurnUpdate, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
   );
 
-  const askUser = useCallback((request: AcpPermissionRequest) => askPermission(request, {
+  const askUser = useCallback((request: AcpPermissionRequest, withdrawn: AbortSignal) => askPermission(request, {
     runtimeId,
     vaultRoot,
     mcpServers,
@@ -450,7 +450,7 @@ export function useAcpSession({
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
-  }), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
+  }, withdrawn), [approvalSettleMs, writesWithoutCardNow, emitWorkReceipt, mcpServers, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot]);
 
   const start = useCallback(async () => {
     // A switch can end after its panel is gone, and nothing would stop an agent started then.

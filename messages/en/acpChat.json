@@ -410,6 +410,7 @@
     "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
+    "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first."
   },
   "suggest": {

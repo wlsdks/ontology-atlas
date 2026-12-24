@@ -12,9 +12,11 @@ import type { TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import { readToolConceptArgument } from '../tool-calls/tool-targets';
 import type { AcpTurnStart, ActiveTurn } from '../turns/acp-turn';
 import { workReceipt } from '../work-receipts/work-receipt';
+import { askedTarget } from './asked-target';
 import { isCodeFolderLookup } from './code-folder-read';
 import { fixWorktreeEdit } from './fix-worktree-edit';
 import { organizationWriteDecision, type OrganizationWriteDecision, type OrganizationWriteJudge } from './organization-write-judge';
+import { refuseOpenAsk } from './refuse-open-ask';
 import { REMOVALS_PER_TURN_WITHOUT_CARD, standingApproval } from './standing-approval';
 import { holdFor, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -95,8 +97,24 @@ export interface PermissionAskSession {
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
 }
 
-/** Creates the promise that waits until the screen answers. Concurrent asks queue up. */
-export function askPermission(request: AcpPermissionRequest, session: PermissionAskSession): Promise<string | null> {
+/** An answer, and what the conversation says of an allow. That is said only when the allow goes to the agent. */
+interface Settled {
+  optionId: string | null;
+  whenSent?: () => void;
+}
+
+const REFUSED: Settled = { optionId: null };
+const NEVER_WITHDRAWN = new AbortController().signal;
+
+/**
+ * Creates the promise that waits until the screen answers. Concurrent asks queue up. `withdrawn`
+ * aborts when the agent takes its question back: the card closes, and null then means no answer.
+ */
+export function askPermission(
+  request: AcpPermissionRequest,
+  session: PermissionAskSession,
+  withdrawn: AbortSignal = NEVER_WITHDRAWN,
+): Promise<string | null> {
   const {
     runtimeId,
     vaultRoot,
@@ -159,18 +177,19 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
   // A question that waited in the queue may outlive its session or its turn, and one after Stop is
   // refused: answered-by-nobody beats presenting a card, or applying a standing choice, for a
   // conversation that is stopping or dead or a turn that has ended.
-  const closed = () => generationRef.current !== generation || statusRef.current === 'exited'
+  const closed = () => withdrawn.aborted || generationRef.current !== generation || statusRef.current === 'exited'
     || activeTurnRef.current?.stopping === true || activeTurnRef.current?.cancelRequested === true
     || (arrivalTurn !== null && activeTurnRef.current !== arrivalTurn);
-  const present = async (): Promise<string | null> => {
-    if (closed()) return null;
+  let cardShown = false;
+  const present = async (): Promise<Settled> => {
+    if (closed()) return REFUSED;
     if (request.reviewKind === 'ontology-write' && (
       !origin.turn
       || request.requestId == null
       || request.sessionId !== origin.turn.sessionId
       || origin.turn.vaultRoot !== vaultRoot
     )) {
-      return null;
+      return REFUSED;
     }
     // Only the turn the request arrived in may carry a standing choice, and only while it lasts.
     // Atlas's own judge of organization documents comes first and no caller can pass over it. A
@@ -204,20 +223,22 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     const editedPath = decided === null && withoutCardAtArrival && request.reviewKind === 'permission'
       && request.toolKind === 'edit' && request.pathVerdict !== 'allow-inside-fix-worktree' ? request.filePath : null;
     const tracked = editedPath && vaultRoot ? await isTrackedByUndo(vaultRoot, [editedPath]) : true;
-    if (closed()) return null;
+    if (closed()) return REFUSED;
     return presentDecided(decided, tracked, organizationFits, pageFits);
   };
-  const presentDecided = (decided: SettledDecision, tracked: boolean, organizationFits: string | null, pageFits: string | null) => new Promise<string | null>((resolve) => {
+  const presentDecided = (decided: SettledDecision, tracked: boolean, organizationFits: string | null, pageFits: string | null) => new Promise<Settled>((resolve) => {
     if (decided !== null && typeof decided === 'object' && 'reject' in decided) {
       push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: decided.reject, ...(decided.because ? { because: decided.because } : {}) });
-      resolve(null);
+      resolve(REFUSED);
       return;
     }
     const note = typeof decided === 'string' && request.reviewKind === 'permission' && origin.turn && !readOnlyTurn ? decided : null;
     const allow = note !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
     if (note !== null && allow) {
-      push({ kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: note });
-      resolve(allow.optionId);
+      resolve({
+        optionId: allow.optionId,
+        whenSent: () => push({ kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: note }),
+      });
       return;
     }
     // After the surface's own rule, so a round that refuses outside paths still refuses this one.
@@ -226,7 +247,7 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       ? request.options.find((option) => option.kind === 'allow_once')
       : undefined;
     if (codeFolderAllow) {
-      resolve(codeFolderAllow.optionId);
+      resolve({ optionId: codeFolderAllow.optionId });
       return;
     }
     const planMode = modeCopyKey(choicesRef.current.currentModeId) === 'plan';
@@ -236,8 +257,10 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       && writesWithoutCardNow() && !planMode ? fixWorktreeEdit(request) : null;
     const fixAllow = fixEdit !== null ? request.options.find((option) => option.kind === 'allow_once') : undefined;
     if (fixEdit !== null && fixAllow) {
-      push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit });
-      resolve(fixAllow.optionId);
+      resolve({
+        optionId: fixAllow.optionId,
+        whenSent: () => push({ kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: fixEdit }),
+      });
       return;
     }
     // Only a turn the person sent applies writes without a card; a plan-mode turn runs nothing to apply.
@@ -260,23 +283,35 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
     if (withoutCard && !undoMissing && !overBudget) {
       if (withoutCard.removes !== null) arrivalTurn?.removedConcepts.push(withoutCard.removes);
       const concept = request.reviewKind === 'ontology-write' ? readToolConceptArgument(request.rawInput) : null;
-      push(pageFits !== null
-        ? { kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: pageFits }
-        : { kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
-      if (request.reviewKind === 'ontology-write') {
-        recordOntologyWrite('allowed', true);
-        setApprovedOntologyWriteTracked(request);
-      }
-      resolve(withoutCard.optionId);
+      resolve({
+        optionId: withoutCard.optionId,
+        whenSent: () => {
+          push(pageFits !== null
+            ? { kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: pageFits }
+            : { kind: 'notice', id: nextEventId(), text: 'applied-without-review', detail: withoutCard.target, ...(concept ? { concept } : {}) });
+          if (request.reviewKind !== 'ontology-write') return;
+          recordOntologyWrite('allowed', true);
+          setApprovedOntologyWriteTracked(request);
+        },
+      });
       return;
     }
     const removing = overBudget && !undoMissing && withoutCard?.removes != null && arrivalTurn
       ? { turn: arrivalTurn, slug: withoutCard.removes }
       : null;
+    // One answer counts: a card already answered, refused or taken back hears no later press.
+    let isSettled = false;
     const answer = (optionId: string | null) => {
+      if (isSettled) return;
+      isSettled = true;
       const selectedKind = request.options.find((option) => option.optionId === optionId)?.kind;
       const ontologyWrite = request.reviewKind === 'ontology-write' && Boolean(request.toolName);
-      if (ontologyWrite) recordOntologyWrite(selectedKind === 'allow_once' ? 'allowed' : 'rejected', false);
+      const isAllowed = selectedKind === 'allow_once';
+      if (ontologyWrite && !isAllowed) recordOntologyWrite('rejected', false);
+      const settled: Settled = {
+        optionId,
+        ...(ontologyWrite && isAllowed ? { whenSent: () => recordOntologyWrite('allowed', false) } : {}),
+      };
       if (removing && selectedKind === 'allow_once') removing.turn.removedConcepts.push(removing.slug);
       const settlesBeforeWrite =
         request.reviewKind === 'ontology-write' &&
@@ -292,14 +327,18 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
         permissionDecisionTimerRef.current = holdFor(() => {
           permissionDecisionTimerRef.current = null;
           pendingResolverRef.current = null;
-          resolve(optionId);
+          resolve(settled);
         }, approvalSettleMs);
         return;
       }
       pendingResolverRef.current = null;
-      resolve(optionId);
+      resolve(settled);
     };
-    pendingResolverRef.current = resolve;
+    pendingResolverRef.current = () => {
+      isSettled = true;
+      resolve(REFUSED);
+    };
+    cardShown = true;
     setPending({
       request,
       origin,
@@ -315,8 +354,8 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
       resolve: answer,
     });
   });
-  const answered = async (): Promise<string | null> => {
-    const optionId = await present();
+  const decide = async (): Promise<string | null> => {
+    const { optionId, whenSent } = await present();
     const isAllowed = request.options.some((option) => option.optionId === optionId && option.kind.startsWith('allow'));
     if (!isAllowed) return optionId;
     // The turn's end or Stop refuses the ask through the same slot, and does not wait for the folder.
@@ -328,7 +367,26 @@ export function askPermission(request: AcpPermissionRequest, session: Permission
         resolve(false);
       });
     });
-    return isStopped || closed() ? null : optionId;
+    if (isStopped || closed()) {
+      if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
+      return null;
+    }
+    whenSent?.();
+    return optionId;
+  };
+  const answered = async (): Promise<string | null> => {
+    const takeDown = () => {
+      refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
+      if (!cardShown) return;
+      if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
+      push({ kind: 'notice', id: nextEventId(), text: 'question-withdrawn', ...askedTarget(request, vaultRoot) });
+    };
+    withdrawn.addEventListener('abort', takeDown, { once: true });
+    try {
+      return await decide();
+    } finally {
+      withdrawn.removeEventListener('abort', takeDown);
+    }
   };
   openAsksRef.current += 1;
   const result = askChainRef.current.then(answered, answered).finally(() => {

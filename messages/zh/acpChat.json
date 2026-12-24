@@ -410,6 +410,7 @@
     "onlyDeliverables": "在此请求中，智能体只能在 deliverables 文件夹中写入以日期和种类命名的文件",
     "appliedWithoutReview": "未经审阅已应用：{target}",
     "appliedWithoutReviewCount": "未经审阅已应用的文件 {count} 个",
+    "questionWithdrawn": "智能体撤回了这个询问：{target}。没有批准任何操作。",
     "undoNotReady": "此对话的撤销尚未就绪，因此每次写入前都会先询问。"
   },
   "suggest": {

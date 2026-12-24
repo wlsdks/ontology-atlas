@@ -410,6 +410,7 @@
     "onlyDeliverables": "この依頼でエージェントが書けるのは、deliverablesフォルダの、日付と種類を名前にしたファイルだけです",
     "appliedWithoutReview": "レビューなしで反映しました：{target}",
     "appliedWithoutReviewCount": "レビューなしで反映したファイル{count}件",
+    "questionWithdrawn": "エージェントがこの確認を取り下げました：{target}。何も許可されていません。",
     "undoNotReady": "この会話ではまだ元に戻す準備ができていないため、書き込みのたびに確認します。"
   },
   "suggest": {
