@@ -92,14 +92,16 @@ export function createOpenVaultBridge(folderFiles: () => Iterable<[string, Carri
   /** The files the app's walk would read, as `open-folder-program.mjs` sends them; hidden ones are left out. */
   const walked = () => new Map([...folderFiles()].filter(([path]) => !path.split('/').some((part) => part.startsWith('.'))));
 
-  const start = (args: unknown) =>
-    inTurn(async () => {
+  const start = (args: unknown) => {
+    const page = globalThis.window;
+    return inTurn(async () => {
       const files = walked();
       const told = okOf(await startOpenFolder([...files].map(([relativePath, file]) => ({ relativePath, mtimeMs: file.mtimeMs, content: file.bytes }))));
-      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, page: globalThis.window, files };
+      open = { openId: told.openId, revision: 1, snapshot: 0, newest: new Map(), messages: (args as { messages: MessageChannelEnd }).messages, page, files };
       tell(told);
       return { openId: told.openId, revision: 1 };
     });
+  };
 
   /** Tells the open every file that differs from what it holds, as the watcher and a safety check do. */
   const tellChanges = () =>
