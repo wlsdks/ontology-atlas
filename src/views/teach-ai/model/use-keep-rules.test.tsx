@@ -76,3 +76,15 @@ it('gives the undo key what was kept last here, never an older act of another sc
   await act(async () => expect(pressNewestUndo()).toBe(true));
   expect(undone).toEqual([written]);
 });
+
+it.each([
+  ['organization-file-changed: p', 'organization-file-changed'],
+  ['organization-not-utf8: p', 'organization-job-not-readable'],
+] as const)('says beside the words why %s kept nothing', async (refusal, code) => {
+  const refusing = { rootPath: '/shop', keep: () => Promise.reject(refusal) } as unknown as TeachFolder;
+  const { result } = renderHook(() => useKeepRules(refusing), {
+    wrapper: ({ children }) => <IntlProvider locale="ko" messages={messages}>{children}</IntlProvider>,
+  });
+  const why = await result.current.keep('job-1', { kind: 'wrong', caseId: 1, about: 'a', words: 'w' }, 'O');
+  expect(why).toBe(messages.teachAi.keepFailed.replace('{reason}', messages.failures[code]));
+});

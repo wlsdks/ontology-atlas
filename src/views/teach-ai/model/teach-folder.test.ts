@@ -37,10 +37,10 @@ function stage(files: Record<string, string[]> = {}) {
     jobPath, name: jobPath, notRead: [],
     rules: (files[jobPath] ?? []).map((words, at) => ({ number: at + 1, about: 'a', question: null, words, decidedBy: 'O', typedBy: 'O', day: '2026-12-24', isJobSentence: at === 0, replaces: null })),
   });
-  const prompt = (cases: JobPrompt['cases'], rest = ''): JobPrompt => ({ prompt: String(asks.length - 1), run: 'r', cases, total: cases.length, rest });
+  const prompt = (cases: JobPrompt['cases'], rest = ''): JobPrompt => ({ prompt: String(asks.length - 1), run: 'r', cases, rest });
   const calls: TeachCalls = {
     now: () => 0,
-    jobs: () => ok({ jobs: Object.keys(files).map((jobPath) => ({ jobPath, name: jobPath, rules: 1, notRead: 0, lastDay: '2026-12-24' })), notRead: [] }),
+    jobs: () => ok({ jobs: Object.keys(files).map((jobPath) => ({ jobPath, name: jobPath, lastDay: '2026-12-24' })), notRead: [] }),
     job: (_, jobPath) => ok(rulesOf(jobPath)),
     first: () => { asks.push({ kind: 'first' }); return ok(prompt([])); },
     cases: (_, __, cases) => {
@@ -49,7 +49,7 @@ function stage(files: Record<string, string[]> = {}) {
       const parts = cases.text.split('\n\n');
       return ok(prompt(parts.slice(0, 24).map((text, at) => ({ number: at + 1, text, note: null })), parts.slice(24).join('\n\n')));
     },
-    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], missing: [], rules: [1], ...JSON.parse(lines.findLast((line) => line.startsWith('{'))!) }),
+    read: (_, lines) => ok({ job: null, cases: [], questions: [], refusedLines: [], rules: [1], ...JSON.parse(lines.findLast((line) => line.startsWith('{'))!) }),
     keep: async (_, answer) => {
       kept.push(answer);
       const { job } = answer;
@@ -291,7 +291,7 @@ describe('an answer', () => {
     await waitFor(() => expect(work().run).toBeNull());
     await folder.keep(work().id, { kind: 'answer', words: 'yes', settled: { words: 'yes' }, typed: 'yes' }, 'Owner');
     const again = await turn(1);
-    again.say({ refusedLines: [{ line: 1, case: 1, reason: 'blank' }] });
+    again.say({ refusedLines: [{ case: 1, reason: 'blank' }] });
     again.end();
     await waitFor(() => expect(work()).toMatchObject({ run: null, failed: false, cases: [{ held: null, result: { text: '[[Tax]]' } }] }));
     expect(waitsForRedo(work(), work().cases[0]!)).toBe(true);
@@ -637,6 +637,21 @@ describe('a job whose file went or broke', () => {
     expect(one()).toMatchObject({ file: 'unreadable', ...HELD });
   });
 
+  it('keeps the typed words when the file changed under a keep, and takes them on the next press', async () => {
+    const { folder, calls, files, id, one } = await atWork();
+    const { keep } = calls;
+    calls.keep = () => Promise.reject('organization-file-changed: organization/rules/quotes.md');
+    const press = () => folder.keep(id, { kind: 'answer', words: 'tomor', settled: { words: 'tomor' }, typed: 'tomor' }, 'O');
+    const before = one();
+    await expect(press()).rejects.toMatch('organization-file-changed');
+    expect(one()).toEqual(before);
+    expect(one()).toMatchObject({ asked: { about: 'When' }, ...HELD });
+    calls.keep = keep;
+    await press();
+    expect(files.quotes.at(-1)).toBe('tomor');
+    expect(one()!.drafts).toEqual({});
+  });
+
   it('is written again whole, each rule by its own people and day, before an answer is kept', async () => {
     const { folder, calls, files, kept, id, one } = await atWork();
     const days: Array<string | undefined> = [];
@@ -738,7 +753,7 @@ describe('a job in use', () => {
     first.end();
     const second = await turn(1);
     expect(numbersOf(second)).toEqual([25, 26, 27, 28, 29, 30]);
-    second.say({ cases: [result(25, 'x')], refusedLines: [{ line: 2, case: 26, reason: 'rule-not-given' }] });
+    second.say({ cases: [result(25, 'x')], refusedLines: [{ case: 26, reason: 'rule-not-given' }] });
     await waitFor(() => expect(work().cases.filter((one) => one.result ?? one.held)).toHaveLength(26));
     folder.stop(work().id);
     expect(work()).toMatchObject({ field: '', run: null, failed: false, madeUp: false, left: [26, 27, 28, 29, 30] });
