@@ -8,9 +8,9 @@ import { parse } from "yaml";
 import { rustFlags } from "../../../scripts/lib/packaging/rust-flags.mjs";
 
 /**
- * One job per run builds each Rust program the lanes start (`checks.yml`). It takes the program main
- * keeps, else the one an earlier run of the same pull request built, and builds only when neither
- * is of these sources. What a pull request keeps must never reach main or a release, and no lane may
+ * The plan job makes ready each Rust program the machines start (`checks.yml`). It takes the program
+ * main keeps, else the one an earlier run of the same pull request built, and builds only when neither
+ * is of these sources. What a pull request keeps must never reach main or a release, and no machine may
  * be handed a program of other sources. The steps' own conditions are evaluated here, case by case.
  */
 
@@ -26,11 +26,17 @@ const workflows = new Map<string, Workflow>(
 const checks = workflows.get("checks.yml")!;
 
 const PROGRAMS = [
-  { job: "mcp-program", program: "mcp-server", plan: "mcp_program", restored: "mcp-program", key: "mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-", what: "MCP program" },
-  { job: "layout-program", program: "site-data", plan: "layout_program", restored: "program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-", what: "layout program" },
+  { program: "mcp-server", id: "mcp-program", key: "mcp-program-${{ runner.os }}-${{ runner.arch }}-lto-false-cgu-16-${{ steps.inputs.outputs.mcp }}", what: "MCP program", path: "src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu" },
+  { program: "site-data", id: "layout-program", key: "site-data-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.layout }}", what: "layout program", path: "src-tauri/target/local/site-data" },
 ] as const;
+type Program = (typeof PROGRAMS)[number]["id"];
 
-type Case = { event: "pull_request" | "push" | "workflow_dispatch"; ref?: string; used: boolean; main: boolean; own?: boolean };
+/** `held`: which programs a cache answers with; `rust`: whether main holds the Rust cache's exact key. */
+type Case = { event: "pull_request" | "push" | "workflow_dispatch"; used?: boolean; main?: Program[]; own?: Program[]; rust?: boolean };
+
+const plan = checks.jobs.plan;
+const BUILD = "Build the missing programs";
+const HAND = ["Refuse a program of other sources", "Hand the programs to the machines"];
 
 /** The value of a workflow expression, whose operators JavaScript shares; a name nothing set is empty. */
 function evaluated(expression: string, names: Record<string, unknown>): unknown {
@@ -38,79 +44,88 @@ function evaluated(expression: string, names: Record<string, unknown>): unknown 
   return vm.runInNewContext(text, { value: (name: string) => names[name] ?? "" });
 }
 
-/** The names of the steps that run in one case, each cache restore answering as the case says. */
-function stepsRun({ job, plan, restored }: (typeof PROGRAMS)[number], { event, ref, used, main, own = false }: Case): string[] {
+/** The steps that run in one case, and which programs the build step builds. */
+function planned({ event, used = true, main = [], own = [], rust = true }: Case) {
   const names: Record<string, unknown> = {
     "github.event_name": event,
-    "github.ref": ref ?? (event === "pull_request" ? "refs/pull/1/merge" : "refs/heads/main"),
-    [`needs.plan.outputs.${plan}`]: String(used),
-    "needs.plan.result": "success",
+    "github.ref": event === "pull_request" ? "refs/pull/1/merge" : "refs/heads/main",
+    "steps.impact.outputs.machines": used ? '[{"part":"1/1","rust":false}]' : "[]",
   };
-  for (const [name, value] of Object.entries(checks.jobs[job].env ?? {})) names[`env.${name}`] = String(evaluated(String(value), names));
+  for (const [name, value] of Object.entries(plan.env ?? {})) names[`env.${name}`] = String(evaluated(String(value), names));
   const ran: string[] = [];
-  for (const step of checks.jobs[job].steps ?? []) {
-    if (step.if !== undefined && !evaluated(step.if, names)) continue;
-    ran.push(step.name ?? "");
-    if (step.id === restored) names[`steps.${restored}.outputs.cache-hit`] = String(main);
-    if (step.id === "own-program") names["steps.own-program.outputs.cache-hit"] = String(own);
-    // main always holds the Rust cache's exact key here; its refresh has a contract of its own.
-    if (step.id === "rust-cache-lookup") names["steps.rust-cache-lookup.outputs.cache-hit"] = "true";
+  let built: Program[] = [];
+  for (const each of plan.steps ?? []) {
+    if (each.if !== undefined && !evaluated(each.if, names)) continue;
+    ran.push(each.name ?? "");
+    for (const { id } of PROGRAMS) {
+      if (each.id === id) names[`steps.${id}.outputs.cache-hit`] = String(main.includes(id));
+      if (each.id === `own-${id}`) names[`steps.own-${id}.outputs.cache-hit`] = String(own.includes(id));
+    }
+    if (each.id === "rust-cache-lookup") names["steps.rust-cache-lookup.outputs.cache-hit"] = String(rust);
+    if (each.name === BUILD) {
+      built = [...(evaluated(String(each.env?.MCP), names) ? ["mcp-program" as const] : []), ...(evaluated(String(each.env?.LAYOUT), names) ? ["layout-program" as const] : [])];
+    }
   }
-  return ran;
+  return { ran, built };
 }
 
 const step = (job: string, name: string) => checks.jobs[job].steps?.find((each) => each.name === name);
 const paths = (each: Step | undefined) => String(each?.with?.path ?? "").trim().split("\n").map((line) => line.trim());
 
-describe.each(PROGRAMS)("the $what of one run", (program) => {
-  const { job, what } = program;
-  const build = `Build the ${what}`;
+describe.each(PROGRAMS)("the $what of one run", ({ id, what, key, path: program }) => {
+  const other = PROGRAMS.map((each) => each.id).filter((each) => each !== id);
   const keep = `Keep the ${what} for this pull request's later runs`;
   const save = `Save the built ${what}`;
-  const refuse = `Refuse ${what.startsWith("MCP") ? "an" : "a"} ${what} of other sources`;
-  const hand = `Hand the ${what} to the lanes`;
+  const ownRestore = `Restore the ${what} this pull request built before`;
 
   it("is neither built nor kept by a pull request that changes nothing it is built from", () => {
-    const ran = stepsRun(program, { event: "pull_request", used: true, main: true });
-    expect(ran.slice(-2)).toEqual([refuse, hand]);
-    expect(ran.filter((name) => /Build|Install|Cache|Keep|Save|built before/.test(name))).toEqual([]);
+    const { ran } = planned({ event: "pull_request", main: PROGRAMS.map((each) => each.id) });
+    expect(ran.slice(-2)).toEqual(HAND);
+    expect(ran.filter((name) => /missing|Install|Cache|Keep|Save|built before/.test(name))).toEqual([]);
   });
 
-  it("is built once by a pull request that changes it, and taken by the later runs of that pull request", () => {
-    const first = stepsRun(program, { event: "pull_request", used: true, main: false });
-    expect(first.slice(first.indexOf(build))).toEqual([build, refuse, hand, keep]);
-    const later = stepsRun(program, { event: "pull_request", used: true, main: false, own: true });
-    expect(later.slice(-3)).toEqual([`Restore the ${what} this pull request built before`, refuse, hand]);
-    expect(later).not.toContain(build);
+  it("is built once, alone, by a pull request that changes it, and taken by the later runs of that pull request", () => {
+    const first = planned({ event: "pull_request", main: other });
+    expect(first.built).toEqual([id]);
+    expect(first.ran.slice(first.ran.indexOf(BUILD))).toEqual([BUILD, ...HAND, keep]);
+    const later = planned({ event: "pull_request", main: other, own: [id] });
+    expect(later.ran).toContain(ownRestore);
+    expect(later.ran.slice(-2)).toEqual(HAND);
+    expect(later.built).toEqual([]);
+    expect(planned({ event: "pull_request" }).built).toEqual(PROGRAMS.map((each) => each.id));
   });
 
   it("is saved for everyone by a push to main alone, which never asks for what a pull request kept", () => {
     for (const used of [true, false]) {
-      const ran = stepsRun(program, { event: "push", used, main: false });
-      expect(ran).toEqual(expect.arrayContaining([build, save]));
+      const { ran, built } = planned({ event: "push", used, main: other });
+      expect(built).toEqual([id]);
+      expect(ran).toContain(save);
       expect(ran.filter((name) => /pull request/.test(name))).toEqual([]);
-      expect(stepsRun(program, { event: "push", used, main: true })).not.toContain(build);
+      expect(planned({ event: "push", used, main: PROGRAMS.map((each) => each.id) }).ran).not.toContain(BUILD);
     }
-    for (const event of ["pull_request", "workflow_dispatch"] as const) {
-      for (const used of [true, false]) expect(stepsRun(program, { event, used, main: false }), event).not.toContain(save);
-    }
-    expect(stepsRun(program, { event: "workflow_dispatch", used: true, main: false }).filter((name) => /pull request/.test(name))).toEqual([]);
+    for (const event of ["pull_request", "workflow_dispatch"] as const) expect(planned({ event }).ran, event).not.toContain(save);
+    expect(planned({ event: "workflow_dispatch" }).ran.filter((name) => /pull request/.test(name))).toEqual([]);
   });
 
   it("is keyed on the digest of its inputs, under one name for main and another for a pull request", () => {
-    expect(step(job, `Restore the built ${what}`)?.with?.key).toBe(`${program.key}\${{ steps.inputs.outputs.digest }}`);
-    expect(step(job, `Restore the ${what} this pull request built before`)?.with?.key).toBe(`pull-request-${program.key}\${{ steps.inputs.outputs.digest }}`);
-    expect(step(job, save)?.with?.key).toBe(`\${{ steps.${program.restored}.outputs.cache-primary-key }}`);
-    expect(step(job, keep)?.with?.key).toBe("${{ steps.own-program.outputs.cache-primary-key }}");
+    expect(step("plan", `Restore the built ${what}`)?.with?.key).toBe(key);
+    expect(step("plan", ownRestore)?.with?.key).toBe(`pull-request-${key}`);
+    expect(step("plan", save)?.with?.key).toBe(`\${{ steps.${id}.outputs.cache-primary-key }}`);
+    expect(step("plan", keep)?.with?.key).toBe(`\${{ steps.own-${id}.outputs.cache-primary-key }}`);
   });
 
-  it("is restored and saved with the record of its inputs, and refused by it", () => {
-    expect(step(job, refuse)?.run).toBe(`node scripts/ci/program-inputs.mjs check --program=${program.program}`);
-    const handed = paths(step(job, hand));
-    for (const name of [`Restore the built ${what}`, `Restore the ${what} this pull request built before`, save, keep]) {
-      expect(paths(step(job, name)), `${name}: GitHub finds an entry only by the paths it was saved with`).toEqual([handed[0], `${handed[0]}.inputs`]);
+  it("is restored and saved with the record of its inputs", () => {
+    for (const name of [`Restore the built ${what}`, ownRestore, save, keep]) {
+      expect(paths(step("plan", name)), `${name}: GitHub finds an entry only by the paths it was saved with`).toEqual([program, `${program}.inputs`]);
     }
+    expect(paths(step("plan", HAND[1]))).toContain(program);
   });
+});
+
+it("builds the MCP program again for main's Rust cache, and hands no machine a program when none is planned", () => {
+  const all = PROGRAMS.map((each) => each.id);
+  expect(planned({ event: "push", main: all, rust: false }).built).toEqual(["mcp-program"]);
+  expect(planned({ event: "push", used: false, main: all }).ran.filter((name) => HAND.includes(name))).toEqual([]);
 });
 
 describe("every workflow that takes a cached program", () => {
@@ -128,37 +143,45 @@ describe("every workflow that takes a cached program", () => {
     for (const { where, each } of named) expect(each.with?.["restore-keys"], where).toBeUndefined();
   });
 
-  // A digest inside `echo` fails unseen and leaves an empty key, one name for every program.
-  it("names the digest where a failure ends the job, records a build and refuses a program of other sources", () => {
-    for (const job of new Set(named.map(({ workflow, job: key }) => `${workflow} ${key}`))) {
+  /** Every `program-inputs.mjs` call of a job, with the Rust flags its own shell line, step and job give it. */
+  function inputCalls(workflow: string, key: string) {
+    const { env, jobs } = workflows.get(workflow)!;
+    expect(rustFlags({ ...env, ...jobs[key].env } as Record<string, string>), `${workflow} ${key}: a job's flags rename the Rust cache other jobs restore`).toEqual([]);
+    return (jobs[key].steps ?? []).flatMap((each, at) => {
+      let exported: Env = {};
+      return (each.run ?? "").split("\n").flatMap((line) => {
+        const flags = Object.fromEntries([...line.matchAll(/(CARGO_PROFILE_\w+)=(\w+)/g)].map(([, name, value]) => [name, value]));
+        if (/^\s*export /.test(line)) exported = flags;
+        return [...line.matchAll(/program-inputs\.mjs (\w+) --program=([\w-]+)/g)].map(([, action, program]) => ({
+          at, line, action, program, flags: rustFlags({ ...each.env, ...exported, ...flags } as Record<string, string>).filter(([name]) => /^CARGO_/.test(name)),
+        }));
+      });
+    });
+  }
+
+  // A digest inside `echo` fails unseen and leaves an empty key, one name for every program. The digest
+  // takes the Rust flags in: a call that sees others names or expects another program.
+  it("names the digest where a failure ends the job, records a build and refuses a program of other sources, under the same Rust flags", () => {
+    const jobs = new Set(named.map(({ workflow, job: key }) => `${workflow} ${key}`));
+    for (const job of jobs) {
       const [workflow, key] = job.split(" ");
       const steps = workflows.get(workflow)!.jobs[key].steps ?? [];
-      const program = key === "mcp-program" ? "mcp-server" : "site-data";
-      const at = (text: string) => steps.findIndex((each) => each.run?.includes(text));
-      const digest = steps.find((each) => each.id === "inputs");
-      expect(digest?.run?.split("\n").slice(0, 2), job).toEqual([`digest="$(node scripts/ci/program-inputs.mjs digest --program=${program})"`, 'echo "digest=$digest" >> "$GITHUB_OUTPUT"']);
-      const build = steps[at(program === "site-data" ? "build-site-data.mjs" : "build-mcp-binary.mjs")];
-      expect(build?.run?.trim().split("\n").at(-1), job).toBe(`node scripts/ci/program-inputs.mjs record --program=${program}`);
+      const calls = inputCalls(workflow, key);
+      const programs = new Set(calls.map(({ program }) => program));
+      expect(programs.size, job).toBe(job === "checks.yml plan" ? 2 : 1);
       const taken = steps.findIndex((each) => each.uses?.startsWith("actions/upload-artifact") || each.run?.includes("validate-vault.mjs"));
-      const checked = at(`program-inputs.mjs check --program=${program}`);
-      expect(checked, job).toBeGreaterThan(steps.indexOf(build));
-      expect(checked, job).toBeLessThan(taken);
+      for (const program of programs) {
+        const own = calls.filter((call) => call.program === program);
+        expect(own.map(({ action }) => action), `${job}: ${program}`).toEqual(["digest", "record", "check"]);
+        const [digest, record, check] = own;
+        expect(digest.line.trim(), job).toMatch(/^(\w+)="\$\(.*\)"$/);
+        expect(record.at, job).toBeGreaterThan(digest.at);
+        expect(check.at, job).toBeGreaterThan(record.at);
+        expect(check.at, job).toBeLessThan(taken);
+        for (const call of own) expect(call.flags, `${job}: ${call.line}`).toEqual(digest.flags);
+        expect(digest.flags, program).toEqual(program === "mcp-server" ? [["CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16"], ["CARGO_PROFILE_RELEASE_LTO", "false"]] : []);
+      }
     }
-  });
-
-  // The digest takes these flags in: a step that sees others names or expects another program.
-  it("names, records and checks a program under the same Rust flags, which the Rust cache does not see", () => {
-    const flagsOf = (...envs: (Env | undefined)[]) => rustFlags(Object.assign({}, ...envs) as Record<string, string>);
-    for (const job of new Set(named.map(({ workflow, job: key }) => `${workflow} ${key}`))) {
-      const [workflow, key] = job.split(" ");
-      const { env, jobs } = workflows.get(workflow)!;
-      const steps = (jobs[key].steps ?? []).filter((each) => each.run?.includes("program-inputs.mjs"));
-      expect(steps.length, job).toBe(3);
-      for (const each of steps) expect(flagsOf(env, jobs[key].env, each.env), `${job}: ${each.name}`).toEqual(flagsOf(env, jobs[key].env, steps[0].env));
-      expect(flagsOf(env, jobs[key].env), `${job}: a job's flags rename the Rust cache other jobs restore`).toEqual([]);
-    }
-    const build = step("mcp-program", "Build the MCP program");
-    expect(flagsOf(build?.env)).toEqual([["CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16"], ["CARGO_PROFILE_RELEASE_LTO", "false"]]);
   });
 
   it("asks for what a pull request kept only where a pull request runs", () => {
@@ -170,8 +193,8 @@ describe("every workflow that takes a cached program", () => {
   });
 
   it("asks for the layout program by the keys and paths the job that saves it uses", () => {
-    const saved = ["Restore the built layout program", "Restore the layout program this pull request built before"].map((name) => step("layout-program", name));
+    const saved = ["Restore the built layout program", "Restore the layout program this pull request built before"].map((name) => step("plan", name));
     const taken = named.filter(({ workflow }) => workflow === "vault-freshness.yml").map(({ each }) => each);
-    expect(taken.map((each) => [each.with?.key, paths(each)])).toEqual(saved.map((each) => [each?.with?.key, paths(each)]));
+    expect(taken.map((each) => [each.with?.key, paths(each)])).toEqual(saved.map((each) => [String(each?.with?.key).replace("outputs.layout", "outputs.digest"), paths(each)]));
   });
 });
