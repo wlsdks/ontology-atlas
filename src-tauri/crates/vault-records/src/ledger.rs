@@ -413,6 +413,10 @@ impl Word for MapCheckEnd {
     ];
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four yes or no facts of the file, each told under its own name"
+)]
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapCheckCounts {

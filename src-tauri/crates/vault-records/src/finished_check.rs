@@ -35,6 +35,10 @@ pub enum FinishedCheckRead {
     Damaged,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the four yes or no facts of the file, each told under its own name"
+)]
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FinishedCheck {
@@ -145,11 +149,12 @@ fn parse(text: &[u8]) -> Option<FinishedCheck> {
     if !is_whole {
         return None;
     }
+    (is_text_or_null(&file, "branch") && is_text_or_null(&file, "otherBranch")).then_some(())?;
     Some(FinishedCheck {
         id: RunId::of(file.text("id")?),
         ended_at: file.moment("endedAt")?,
-        branch: text_or_null(&mut file, "branch")?,
-        other_branch: text_or_null(&mut file, "otherBranch")?,
+        branch: file.text("branch"),
+        other_branch: file.text("otherBranch"),
         concepts: Count::of(file.whole_number("concepts")?),
         compared: Count::of(file.whole_number("compared")?),
         not_dated: Count::of(not_dated),
@@ -205,12 +210,8 @@ fn yes_or_no(file: &Fields, name: &str) -> Option<bool> {
     file.get(name)?.as_bool()
 }
 
-/// The outer `None` is a field that is neither.
-fn text_or_null(file: &mut Fields, name: &str) -> Option<Option<String>> {
-    match file.get(name)? {
-        Value::Null => Some(None),
-        _ => file.text(name).map(Some),
-    }
+fn is_text_or_null(file: &Fields, name: &str) -> bool {
+    matches!(file.get(name), Some(Value::Null | Value::String(_)))
 }
 
 #[cfg(test)]
