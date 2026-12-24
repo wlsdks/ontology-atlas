@@ -154,6 +154,8 @@ export type RunningAsk =
 export interface RunningAgent {
   key: string;
   tool: RunningTool;
+  /** The agent an Atlas conversation runs; `null` for any other, or one Atlas has no name for. */
+  hosted: AgentTool | null;
   pid: number | null;
   /** When its program started; an Atlas conversation known only by its request, since that request. */
   startedAtMs: number | null;
@@ -502,6 +504,7 @@ function waitingSubagent(session: AgentSessionRow): number | null {
 interface Candidate {
   key: string;
   tool: RunningTool;
+  hosted: AgentTool | null;
   pid: number | null;
   startedAtMs: number | null;
   home: WorktreeRow;
@@ -553,6 +556,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       byKey.set(key, {
         key,
         tool: process.tool,
+        hosted: null,
         pid: process.pid,
         startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
         home,
@@ -568,13 +572,13 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
     const key = `agent:${session.pid}`;
     const home = worktreeById.get(session.worktreeId);
     if (byKey.has(key) || !home || home.missing) continue;
-    byKey.set(key, { key, tool: 'claudeCode', pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
+    byKey.set(key, { key, tool: 'claudeCode', hosted: null, pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
   }
   for (const worktree of input.worktrees) {
     if (worktree.missing) continue;
-    for (const pid of worktree.acpPids) {
+    for (const { pid, tool: hosted } of worktree.acpAgents) {
       const key = `acp:${pid}`;
-      if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
+      if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', hosted, pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
     }
   }
   // One request per conversation, the oldest. It shows on the card of the Atlas agent program
@@ -595,7 +599,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       continue;
     }
     const key = `chat:${conversation}`;
-    byKey.set(key, { key, tool: 'atlas', pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
+    byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
   }
   return [...byKey.values()];
 }
@@ -671,6 +675,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   const agent: RunningAgent = {
     key: candidate.key,
     tool: candidate.tool,
+    hosted: candidate.hosted,
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
     name,

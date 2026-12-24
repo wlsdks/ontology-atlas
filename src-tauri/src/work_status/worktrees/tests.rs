@@ -6,6 +6,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Halt};
 
 #[cfg(unix)]
+use crate::acp::session::HostedAgent;
 use crate::test_git::PlantedPipe;
 use machine_calls::process_key::ProcessKey;
 
@@ -1040,8 +1041,16 @@ mod terminal {
     }
 }
 
-/// Two Atlas conversations in one worktree are two agents: the row lists both, ascending,
-/// and a session outside every worktree reaches none.
+fn hosted(pid: u32, runtime_id: &str, folder: PathBuf) -> HostedAgent {
+    HostedAgent {
+        key: ProcessKey::fixture(pid),
+        runtime_id: runtime_id.into(),
+        folder,
+    }
+}
+
+/// Two Atlas conversations in one worktree are two agents: the row lists both, ascending, each
+/// by its own program, and a session outside every worktree reaches none.
 #[test]
 fn two_conversations_in_one_worktree_both_show() {
     let repo = Repo::new("two-conversations");
@@ -1051,19 +1060,23 @@ fn two_conversations_in_one_worktree_both_show() {
     let read = read_repository(
         &repo.main,
         &[
-            (ProcessKey::fixture(42), held.join("src")),
-            (ProcessKey::fixture(41), held.clone()),
-            (ProcessKey::fixture(43), outside),
+            hosted(42, "codex-acp", held.join("src")),
+            hosted(41, "claude-acp", held.clone()),
+            hosted(43, "codex-acp", outside),
         ],
         &[],
         &unhurried(),
     )
     .expect("repository reads");
     let wire = serde_json::to_value(row(&read.rows, "feat/two-agents")).unwrap();
-    assert_eq!(wire["acpPids"], serde_json::json!([41, 42]), "{wire}");
+    assert_eq!(
+        wire["acpAgents"],
+        serde_json::json!([{ "pid": 41, "tool": "claudeCode" }, { "pid": 42, "tool": "codex" }]),
+        "{wire}"
+    );
     let main = read.rows.iter().find(|row| row.main_checkout).unwrap();
     assert_eq!(
-        serde_json::to_value(main).unwrap()["acpPids"],
+        serde_json::to_value(main).unwrap()["acpAgents"],
         serde_json::json!([])
     );
 }

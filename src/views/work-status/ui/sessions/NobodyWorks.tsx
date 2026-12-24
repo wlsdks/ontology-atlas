@@ -23,8 +23,8 @@ import { useAgentsHere, type AgentsHere } from '../../model/use-agents-here';
 import { FolderName, ScriptName } from '../resources/ServerNames';
 import { portLinesOf, serversLeftOn, type PortLine } from '../resources/port-lines';
 import { useOpenFor } from '../resources/use-open-for';
+import { useCommitAge } from '../use-commit-age';
 
-const HOUR_MS = 3_600_000;
 const QUIET_LINK = controlClass({ shape: 'link', tone: 'secondary', hoverInk: 'strong', className: 'flex-none text-body underline decoration-[color:var(--color-border-strong)] underline-offset-4' });
 
 /**
@@ -141,17 +141,6 @@ function CommandLine({ command }: { command: string }) {
       </Button>
     </div>
   );
-}
-
-/** Minutes, then whole hours for two days, then days. */
-function useCommitAge() {
-  const t = useTranslations('workStatus');
-  return (elapsedMs: number) => {
-    const hours = Math.floor(elapsedMs / HOUR_MS);
-    if (hours >= 48) return t('idle.days', { days: Math.floor(hours / 24) });
-    if (hours >= 1) return t('age.hours', { hours, minutes: 0 });
-    return t('age.minutes', { minutes: Math.max(1, Math.floor(elapsedMs / 60_000)) });
-  };
 }
 
 function LastCommitLine({ monitor: { worktrees, activity, nowMs } }: { monitor: Monitor }) {

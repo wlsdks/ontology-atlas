@@ -2,6 +2,7 @@
   "title": "작업 현황",
   "tool": {
     "acp": "Atlas 안의 에이전트",
+    "hosted": "Atlas 안의 {agent}",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "에이전트"

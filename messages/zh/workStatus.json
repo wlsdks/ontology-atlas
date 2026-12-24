@@ -2,6 +2,7 @@
   "title": "工作状态",
   "tool": {
     "acp": "Atlas 中的代理",
+    "hosted": "Atlas 中的 {agent}",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "代理"

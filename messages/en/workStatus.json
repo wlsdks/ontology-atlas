@@ -2,6 +2,7 @@
   "title": "Monitor",
   "tool": {
     "acp": "Agent in Atlas",
+    "hosted": "{agent} in Atlas",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "An agent"
