@@ -1,10 +1,7 @@
-export {
-  AcpChatPanel,
-  type AcpMapIntent,
-  type AcpOntologyRelationPreview,
-} from './ui/AcpChatPanel';
+export { AcpChatPanel } from './ui/AcpChatPanel';
+export type { AcpMapIntent } from '@/features/acp-session';
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
-export type { AcpChatPanelProps, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
+export type { AcpChatPanelProps, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
 export { useIsHeldBack } from './ui/KeptPanelSeat';
 export { LeftCommands } from './ui/LeftCommands';

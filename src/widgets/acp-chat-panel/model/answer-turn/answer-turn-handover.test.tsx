@@ -17,8 +17,8 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-vi.mock('../../ui/AcpChatPanel', async (original) => {
-  const real = await original<typeof import('../../ui/AcpChatPanel')>();
+vi.mock('../../ui/AcpChatPanelBody', async (original) => {
+  const real = await original<typeof import('../../ui/AcpChatPanelBody')>();
   const AcpChatPanelBody: typeof real.AcpChatPanelBody = (props) => {
     const [broken, setBroken] = useState(false);
     const hasFolder = !props.folderBusy;
