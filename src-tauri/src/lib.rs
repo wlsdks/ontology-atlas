@@ -189,7 +189,7 @@ pub fn run_embed_worker() -> i32 {
 pub fn run() {
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
-    install_panic_logger();
+    install_panic_logger(open_vault::layout::withholds_message);
     // Malloc read it as the process started, and git, hooks, npm and agents must not run under it.
     system_calls::environment::remove_before_any_thread(MALLOC_LARGE_CACHE_ENV);
     if let Some(path) = std::env::var_os("PATH") {
@@ -440,7 +440,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
                 && std::env::var_os(WEBVIEW_VERIFY_ENV).is_some()
             {
-                webview_verify::spawn_webview_verify(&window);
+                webview_verify::spawn_webview_verify(
+                    &window,
+                    vault::grants::grant_launch_vault_root,
+                );
             }
 
             Ok(())
@@ -869,7 +872,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         RunEvent::WindowEvent {
             event: tauri::WindowEvent::DragDrop(drop),
             ..
-        } => app_shell::answer_drag_drop(app_handle, &drop),
+        } => library::dropped::answer_drag_drop(app_handle, &drop),
         _ => {}
     }
 }
