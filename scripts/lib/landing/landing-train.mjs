@@ -526,7 +526,7 @@ export function componentCommit({ component, coAuthors = [] }) {
 
 /** What a landing says when no runner took a macOS job: in the log and on the pull request. */
 export function macosUncheckedNote(jobs) {
-  return `macOS was not checked before this merge: no runner took ${jobs.join(', ')}, and every other check had been green for ${MACOS_WAIT_MINUTES} minutes. The run of this merge on main checks it, and \`pnpm main:health\` names a failure there.`;
+  return `macOS was not checked before this merge: no runner took ${jobs.join(', ')}, and every other check had been green for ${MACOS_WAIT_MINUTES} minutes. The run of this merge on main asks for a Mac again; when that fails or gets none, \`pnpm main:health\` names it until a run of every Rust crate passes.`;
 }
 
 export function landedComment({ trainNumber, trainUrl, sha, branchKept = false, unchecked = null }) {

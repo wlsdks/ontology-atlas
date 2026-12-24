@@ -23,7 +23,8 @@ trains were lost because GitHub had no Mac to give: 757 minutes on the clock.
 
 A pull request first passes its own CI. Only a green one can join a train; a red one goes back to its
 author and no train sees it. When only a Mac is missing, the landing waits 10 minutes after the last
-other check, then merges, and says so. The run on `main` checks the Mac. The code is in
+other check, then merges, and says so. The run on `main` asks for a Mac again, and `pnpm main:health`
+names it until the Mac checks pass. The code is in
 `scripts/lib/landing/pr-land/check-state.mjs` and `train-conductor.mjs`.
 
 ## What it saved

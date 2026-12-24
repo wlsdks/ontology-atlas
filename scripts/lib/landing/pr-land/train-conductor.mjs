@@ -13,8 +13,9 @@ import {
   trainHistoryRows,
   unverifiedComment,
 } from '../landing-train.mjs';
-import { ownVerdict, readChecks } from './check-state.mjs';
+import { ownVerdict, readChecks, unfinishedRun } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
+import { ownRunReruns } from './own-run-reruns.mjs';
 import { LEASE_MINUTES, LOCK_REF, lockTrains } from './landing-lock.mjs';
 import { abandonTrain, closeMovedTrain, cutTrain, discardTrain, eject, firstMovedTrain, pollTrain, settleHead } from './train-steps.mjs';
 
@@ -53,9 +54,10 @@ export function chooseBatch({ deps, args }) {
 /**
  * The queued pull requests a train may carry, in order, and how many still wait for their own CI.
  * One it must refuse, one red on its own CI and one whose head no run judged leave the queue: a
- * train is never the first run to judge a change. Those `riding` a train are left out.
+ * train is never the first run to judge a change. A red `judgeRed` reruns, or cannot decide yet,
+ * keeps its place. Those `riding` a train are left out.
  */
-function readQueue({ deps, args, requiredContexts, riding }) {
+function readQueue({ deps, args, requiredContexts, riding, judgeRed }) {
   const queue = [];
   let waiting = 0;
   for (const listed of deps.gh.listQueue()) {
@@ -67,11 +69,18 @@ function readQueue({ deps, args, requiredContexts, riding }) {
       eject(deps, pr.number, refusal === CONFLICT_INSTRUCTION ? conflictComment({}) : ejectComment({ reason: `it ${refusal}` }));
       continue;
     }
-    const own = ownVerdict(readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }));
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
     if (own.state === 'green') queue.push(pr);
     else if (own.state === 'red') {
+      const { action, why, reran, unreadable } = judgeRed(pr, own.failed);
+      // Right after a rerun the checks may still list the red it replaces, while the run says `queued`.
+      const mayChange = (reran || action === 'not-run') && unfinishedRun(deps, pr.headRefOid);
+      if (['rerun', 'wait'].includes(action) || unreadable || mayChange) {
+        waiting += 1;
+        continue;
+      }
       deps.log(`#${pr.number} is red on its own CI (${own.failed.map((check) => check.name).join(', ')}); taking it out of the queue`);
-      eject(deps, pr.number, ejectComment({ reason: 'its own CI is red.', failed: own.failed }));
+      eject(deps, pr.number, ejectComment({ reason: action === 'capacity' ? `${why}.` : 'its own CI is red.', failed: own.failed }));
     } else if (own.state === 'running' || unfinishedRun(deps, pr.headRefOid)) waiting += 1;
     else {
       deps.log(`#${pr.number}: no CI run judged ${pr.headRefOid.slice(0, 9)}; taking it out of the queue`);
@@ -79,12 +88,6 @@ function readQueue({ deps, args, requiredContexts, riding }) {
     }
   }
   return { queue, waiting };
-}
-
-/** Between two jobs a run has nothing in flight; one that cannot be read may still be going. */
-function unfinishedRun(deps, sha) {
-  const runs = deps.gh.listWorkflowRuns(sha);
-  return !runs || runs.some((run) => run.status !== 'completed');
 }
 
 /**
@@ -162,6 +165,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
   if (!holder.take({ force })) return { state: 'lost' };
   deps.log('landing lock acquired: this process conducts trains until the queue is empty');
   const batchSize = chooseBatch({ deps, args });
+  const judgeRed = ownRunReruns({ deps, flaky: args.flaky });
   const speculate = args.speculate !== false;
   let splits = [];
   const rebuilds = new Map();
@@ -193,7 +197,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
         if (parent && !maySpeculate({ enabled: speculate, inFlight: flight.length, parent, blockedOn })) break;
         if (parent && deps.now() < quietUntil) break;
         const riding = new Set(flight.flatMap((train) => train.numbers));
-        const read = readQueue({ deps, args, requiredContexts, riding });
+        const read = readQueue({ deps, args, requiredContexts, riding, judgeRed });
         waiting = read.waiting;
         const next = nextTrain({ queue: read.queue, splits, batchSize });
         if (next.batch.length === 0) {
@@ -255,7 +259,7 @@ export function conduct({ deps, args, requiredContexts, token, force = false, de
 
       while (flight.length > 0 && flight[0].verdict) {
         const head = flight[0];
-        const result = settleHead({ train: head, deps, requiredContexts, token });
+        const result = settleHead({ train: head, deps, requiredContexts, args, token });
         if (result.outcome === 'wait') break;
         flight.shift();
         holder.drop(head.key);

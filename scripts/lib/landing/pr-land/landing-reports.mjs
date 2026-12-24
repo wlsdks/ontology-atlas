@@ -54,7 +54,7 @@ export function planLanding({ args, deps }) {
         continue;
       }
     }
-    const own = ownVerdict(readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }));
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
     if (own.state === 'red') {
       deps.log(`PR #${number}: would be handed back red on its own CI (${own.failed.map((c) => c.name).join(', ')})`);
       continue;
@@ -72,7 +72,8 @@ export function planLanding({ args, deps }) {
   const aboard = new Set(flying.flatMap((t) => t.components ?? []));
   const queued = deps.gh.listQueue().filter((pr) => !aboard.has(pr.number));
   const riders = queued.filter(({ number }) => {
-    const own = ownVerdict(readChecks({ pr: deps.gh.readPr(number), deps, requiredContexts, allowFailing: args.allowFailing }));
+    const pr = deps.gh.readPr(number);
+    const own = ownVerdict({ ...readChecks({ pr, deps, requiredContexts, allowFailing: args.allowFailing }), isDraft: pr.isDraft });
     if (own.state !== 'green') deps.log(`#${number} is queued, but its own CI is ${own.state === 'unrun' ? 'not run' : own.state}, so no train takes it`);
     return own.state === 'green';
   });

@@ -1210,6 +1210,10 @@ describe('a train carries only pull requests whose own CI is green', () => {
   const trains = (world) => called(world, 'openPr').map(([, { title }]) => title.match(/#\d+/g));
   const lastWord = (world, number) => world.pulls.get(number).comments.at(-1).body;
   const running = () => REQUIRED_CONTEXTS.map((name) => ({ name, status: 'IN_PROGRESS', conclusion: '', startedAt: '2026-09-26T10:01:00Z' }));
+  const failedAt = (step) => () => [{ id: 1, name: 'MCP', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 3, stopped_steps: [step] }];
+  const ejections = (world, number) => world.pulls.get(number).comments.filter(({ body }) => body.startsWith(EJECTED_MARKER));
+  /** CodeQL's own check while its languages are still analysed, as GitHub reported it on #5116. */
+  const NEUTRAL_CODEQL = { name: 'CodeQL', status: 'COMPLETED', conclusion: 'NEUTRAL', startedAt: '2026-09-26T10:00:00Z', completedAt: '2026-09-26T10:00:03Z', detailsUrl: 'https://github.com/o/r/runs/1' };
 
   it('hands back a queued one no run judged, as an older pr:land leaves it, and the green one rides', () => {
     const world = fakeWorld({ prs: [component(11), component(12)], queued: [11, 12], unjudged: [11] });
@@ -1221,7 +1225,7 @@ describe('a train carries only pull requests whose own CI is green', () => {
   });
 
   it('hands back a queued one red on its own CI, naming the check, without a train of it', () => {
-    const world = fakeWorld({ prs: [component(13), component(14)], queued: [13, 14] });
+    const world = fakeWorld({ prs: [component(13), component(14)], queued: [13, 14], runJobs: failedAt('Run the MCP tests') });
     world.pulls.get(13).statusCheckRollup = red(['MCP']);
     assert.deepEqual(runConductor(world).landed, [14]);
     assert.deepEqual(trains(world), [['#14']]);
@@ -1262,6 +1266,70 @@ describe('a train carries only pull requests whose own CI is green', () => {
     assert.deepEqual(runConductor(world).landed, [19]);
     assert.deepEqual(trains(world), [['#18', '#19'], ['#19']]);
     assert.match(lastWord(world, 18), /no CI run judged `fffffffff`/);
+  });
+
+  it('reruns a queued one the runner failed, keeps its place, and lands it once green', () => {
+    for (const [first, runJobs] of [
+      [unacquired(), () => UNACQUIRED_WINDOWS_JOBS],
+      [red(['MCP']), failedAt('Install dependencies')],
+    ]) {
+      const world = fakeWorld({ prs: [component(21)], queued: [21], runJobs });
+      world.pulls.get(21).statusCheckRollup = first;
+      assert.deepEqual(runConductor(world).landed, [21]);
+      assert.equal(called(world, 'rerunFailed').length, 1);
+      assert.deepEqual(ejections(world, 21), []);
+    }
+  });
+
+  it('hands a queued one back when no runner took its job in three attempts, saying it is capacity', () => {
+    const world = fakeWorld({ prs: [component(22)], queued: [22], ownCi: () => unacquired(), runJobs: () => UNACQUIRED_WINDOWS_JOBS });
+    world.pulls.get(22).statusCheckRollup = unacquired();
+    assert.deepEqual(runConductor(world).landed, []);
+    assert.equal(called(world, 'rerunFailed').length, 2);
+    assert.match(lastWord(world, 22), /no runner took Lint Rust on Windows after 2 reruns/);
+  });
+
+  it('keeps a red queued one while the run\'s jobs cannot be read, or its rerun is still going', () => {
+    let reads = 0;
+    const world = fakeWorld({ prs: [component(23)], queued: [23], runJobs: () => ((reads += 1) < 3 ? null : failedAt('Run the MCP tests')()) });
+    world.pulls.get(23).statusCheckRollup = red(['MCP']);
+    runConductor(world);
+    assert.equal(ejections(world, 23).length, 1, 'it was handed back once the jobs could be read');
+    assert.equal(reads, 3);
+
+    let polls = 0;
+    const ownRuns = () => [{ id: 777, name: 'Checks', status: (polls += 1) < 4 ? 'in_progress' : 'completed', conclusion: null }];
+    const rerun = fakeWorld({ prs: [component(24, { ownCiReruns: 1 })], queued: [24], ownRuns, runJobs: failedAt('Install dependencies') });
+    rerun.pulls.get(24).statusCheckRollup = red(['MCP']);
+    runConductor(rerun);
+    assert.equal(polls, 4, 'the red it replaces was still listed until the rerun ended');
+    assert.equal(ejections(rerun, 24).length, 1);
+  });
+
+  it('waits for CodeQL while it reports neutral, and hands back a push rather than call it red', () => {
+    let reads = 0;
+    const analysing = () => [{ id: 9, name: 'CodeQL', status: (reads += 1) < 6 ? 'in_progress' : 'completed', conclusion: null }];
+    const world = fakeWorld({ prs: [component(25)], queued: [25], ownRuns: analysing });
+    world.pulls.get(25).statusCheckRollup.push(NEUTRAL_CODEQL);
+    assert.deepEqual(runConductor(world).landed, [25]);
+    assert.equal(reads, 6, 'neutral passed only once the analysis had ended');
+
+    const pushed = fakeWorld({ prs: [component(26)], queued: [26] });
+    pushed.pulls.get(26).statusCheckRollup = [...DRAFT_ROLLUP, NEUTRAL_CODEQL];
+    runConductor(pushed);
+    assert.match(lastWord(pushed, 26), /no CI run judged/);
+  });
+
+  it('marks a draft ready whatever its checks show, and does not judge the new run by them', () => {
+    for (const shown of [[...DRAFT_ROLLUP, NEUTRAL_CODEQL], red(['MCP'])]) {
+      // The aggregate's old red stays the newest of its name until the new run ends.
+      let reads = 0;
+      const ownRuns = () => [{ id: 9, name: 'Checks', status: reads < 4 ? 'in_progress' : 'completed', conclusion: null }];
+      const world = fakeWorld({ prs: [component(27, { statusCheckRollup: shown })], ownRuns, ownCi: () => ((reads += 1) < 4 ? shown : green()), runJobs: failedAt('Run the MCP tests') });
+      assert.equal(land(world, ['27']), 0);
+      assert.equal(called(world, 'markReady').length, 1);
+      assert.equal(called(world, 'mergePr')[0][1], 27);
+    }
   });
 
   it('stops, unqueued, when its pull request turns out to conflict, since GitHub then runs nothing', () => {
@@ -1325,6 +1393,81 @@ describe('a macOS job no runner took', () => {
     assert.deepEqual(runConductor(world).landed, []);
     assert.ok(reads >= 60, 'it waited half an hour for the job');
     assert.match(world.pulls.get(63).comments.at(-1).body, /Lint Rust on macOS FAILURE/);
+  });
+
+  it('is awaited when an earlier attempt had a runner, since its rerun only queues it again', () => {
+    const failed = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
+    const ran = jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Install cargo-nextest'] });
+    const attempts = (run, attempt) => (attempt === 1 ? ran() : jobs()());
+    const rerunQueues = (n, reruns) => [...others(), reruns === 0 ? failed : row()];
+    const own = fakeWorld({ prs: [component(66)], ownCi: rerunQueues, ownRuns: unfinished, runJobs: attempts });
+    assert.equal(land(own, ['66', '--timeout-minutes=60']), 1);
+    const train = fakeWorld({ prs: [component(67)], queued: [67], ci: rerunQueues, runs: unfinished, runJobs: attempts });
+    assert.deepEqual(runConductor(train).landed, []);
+    for (const world of [own, train]) {
+      assert.equal(called(world, 'rerunFailed').length, 1);
+      assert.equal(called(world, 'mergePr').length, 0);
+    }
+  });
+
+  it('waits ten minutes from its own queue time when that came after the last other check', () => {
+    const queuedAt = '2026-09-26T10:20:00Z';
+    const world = fakeWorld({ prs: [component(68)], queued: [68], ci: () => [...others(), row()], runs: unfinished, runJobs: jobs({ created_at: queuedAt }) });
+    const at = mergesOf(world);
+    assert.deepEqual(runConductor(world).landed, [68]);
+    assert.ok(at[0] >= 25 && at[0] < 26, `merged ${at[0]} minutes after the others were green`);
+  });
+
+  it('is awaited while its attempts, or the head\'s runs, cannot be read', () => {
+    for (const unreadable of [{ runs: unfinished, runJobs: () => null }, { runs: () => [], runJobs: () => null }, { runs: () => null, runJobs: jobs() }]) {
+      for (const check of [row(), row(cancelled)]) {
+        const world = fakeWorld({ prs: [component(69)], queued: [69], ci: () => [...others(), check], ...unreadable });
+        assert.equal(runConductor(world).state, 'aborted', 'the train timed out waiting');
+        assert.equal(called(world, 'mergePr').length, 0);
+        assert.equal(world.pulls.get(69).labels.length, 1, 'it stays queued');
+      }
+    }
+  });
+
+  it('is read again while a green train waits for its parent, and a failure is judged before the parent lands', () => {
+    let world;
+    const minute = () => (world.deps.now() - Date.parse('2026-09-26T10:00:00Z')) / 60_000;
+    const inProgress = () => others().map((run) => ({ ...run, status: 'IN_PROGRESS', conclusion: '' }));
+    const failed = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
+    const ci = ([number]) => (number === 70 ? (minute() < 40 ? inProgress() : others()) : [...others(), minute() < 25 ? row() : failed]);
+    const runJobs = () => (minute() < 25 ? jobs()() : jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Lint Rust with clippy'] })());
+    world = fakeWorld({ prs: [component(70), component(71)], queued: [70, 71], ci, runs: ([number]) => (number === 71 && minute() < 25 ? unfinished() : []), runJobs });
+    assert.deepEqual(runConductor(world, { batch: 1 }).landed, [70]);
+    const line = (pattern) => world.out.findIndex((text) => pattern.test(text));
+    assert.ok(line(/train #2002 is red without a rerun/) !== -1);
+    assert.ok(line(/train #2002 is red without a rerun/) < line(/train #2001 merged/), 'it was read while the parent ran');
+  });
+
+  it('is read once more under the lock, right before either kind of merge', () => {
+    const failed = row({ status: 'COMPLETED', conclusion: 'FAILURE', completedAt: GREEN_AT });
+    // Its failure shows the moment the lander takes the lock both merges run under.
+    let locked = false;
+    const failsAtTheLock = (world, number) => {
+      const { takeLock, readPr } = world.deps.gh;
+      locked = false;
+      world.deps.gh.takeLock = (ref, ...rest) => {
+        if (ref === FAST_LOCK_REF) locked = true;
+        return takeLock(ref, ...rest);
+      };
+      world.deps.gh.readPr = (asked) => {
+        const pr = readPr(asked);
+        return locked && asked === number ? { ...pr, statusCheckRollup: [...others(), failed] } : pr;
+      };
+    };
+    const ran = jobs({ status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Lint Rust with clippy'] });
+    const runJobs = () => (locked ? ran() : jobs()());
+    const train = fakeWorld({ prs: [component(72)], queued: [72], ci: () => [...others(), row()], runs: unfinished, runJobs });
+    failsAtTheLock(train, 2001);
+    assert.deepEqual(runConductor(train).landed, []);
+    const direct = fakeWorld({ prs: [component(73)], ownCi: others, runJobs });
+    failsAtTheLock(direct, 73);
+    assert.equal(land(direct, ['73', '--timeout-minutes=60']), 1);
+    for (const world of [train, direct]) assert.equal(called(world, 'mergePr').length, 0);
   });
 
   it('refuses at once when it failed, or was cancelled after it ran steps', () => {

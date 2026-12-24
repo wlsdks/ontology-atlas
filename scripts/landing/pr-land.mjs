@@ -150,7 +150,7 @@ function landOne({ args, deps }) {
     let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
     if (attempt.merged) return direct();
     const queued = hasQueueLabel(current);
-    const own = attempt.verdict && !queued ? ownVerdict(attempt.verdict) : { state: 'green' };
+    const own = attempt.verdict && !queued ? ownVerdict({ ...attempt.verdict, isDraft: current.isDraft }) : { state: 'green' };
     if (own.state === 'red' && !args.wait) return reportOwnRed({ number, failed: own.failed, deps });
     if (own.state !== 'green') {
       if (current.isDraft && refusedByFastChecks({ pr: current, deps, args })) return 1;
