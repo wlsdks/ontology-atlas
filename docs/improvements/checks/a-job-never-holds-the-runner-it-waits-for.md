@@ -69,4 +69,4 @@ A failed run of pull request #5056, and
 
 ## Commits or pull requests
 
-The commit "start a job once the program it needs is built", first proposed in pull request #5082.
+The commit "start the lanes after the programs they take, not beside them", first proposed in pull request #5082.
