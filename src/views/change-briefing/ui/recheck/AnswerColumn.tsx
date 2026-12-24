@@ -1,0 +1,118 @@
+import { useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+import { Check, X } from 'lucide-react';
+import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
+import { useLocalVaultState } from '@/entities/vault-session';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { cn } from '@/shared/lib/cn';
+import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
+import type { CitedCode } from '@/shared/contract/git';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { Button, buttonVariants } from '@/shared/ui';
+import { controlClass } from '@/shared/ui/control-class';
+import { Link } from '@/shared/ui/routing/link';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import type { RecheckRow } from '../../model/recheck';
+import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
+import type { Heap, Question } from '../../model/review-queue';
+import type { RecheckBoard } from '../../model/use-recheck-board';
+import { HoldNote } from './HoldNote';
+import { PressReceipts } from './PressReceipts';
+import { checkedDay } from './recheck-copy';
+
+const NOTE = 'mt-1.5 text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]';
+const WIDE = 'w-full gap-2';
+
+/** The two answers to one question, each with what it does under it. */
+export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onSkip, onUndone }: {
+  question: Question;
+  heap: Heap;
+  board: RecheckBoard;
+  code: CitedCode | null;
+  isReading: boolean;
+  /** `null` when no other question is left in the heap. */
+  onSkip: (() => void) | null;
+  /** An answer to the question `key` is taken back. */
+  onUndone: (key: string) => void;
+}) {
+  const t = useTranslations('changeBriefing.review');
+  const recheck = useTranslations('changeBriefing.recheck');
+  const [wrong, setWrong] = useState<string | null>(null);
+  const isWrong = wrong === key;
+  if (row.reason === 'raised' && row.docSlug !== null) return <>
+    <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-decide" aria-label={recheck('decideLabel', { concept: row.name })}
+      className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'w-full')}>{recheck('decide')}</Link>
+    <p className={NOTE}>{recheck('decideNote')}</p>
+  </>;
+  return <div className="space-y-3.5">
+    <StillRight row={row} heap={heap} board={board} isReading={isReading} />
+    {row.docSlug === null ? null : <div>
+      <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => setWrong(isWrong ? null : key)}>
+        <X size={ICON_SIZE.md} aria-hidden />{t('no')}
+      </Button>
+      {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : <p className={NOTE}>{t('noNote')}</p>}
+    </div>}
+    {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' })}>{t('notSure')}</button>}
+    {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} />}
+  </div>;
+}
+
+function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: Heap; board: RecheckBoard; isReading: boolean }) {
+  const t = useTranslations('changeBriefing.review');
+  const recheck = useTranslations('changeBriefing.recheck');
+  const saving = useTranslations('settings.projectForm.actions')('saving');
+  const locale = useLocale();
+  const scope = rowScope(row);
+  const place = { groupKey: heap.name, tier: heap.name === 'tidy' ? 'tidy' as const : 'first' as const, title: '', meta: '' };
+  if (row.checkedOn !== undefined) {
+    const uncheck = board.uncheckOf(row);
+    return <div data-testid="recheck-checked" className="flex items-start justify-between gap-3 text-label text-[color:var(--color-text-secondary)]">
+      <p className="[word-break:keep-all]">{recheck('checkedGoneOn', { date: checkedDay(locale, row.checkedOn) })}</p>
+      {uncheck ? <button type="button" disabled={board.checking} onClick={uncheck} className={controlClass({ shape: 'link', size: 'sm', tone: 'strong', className: 'flex-none' })}>{recheck('undo')}</button> : null}
+    </div>;
+  }
+  if (!board.canWrite) return null;
+  const isMark = canMarkStillTrue(row);
+  if (!isMark && !canMarkChecked(row)) return null;
+  if (isMark && board.hold === null && board.uncommitted.has(row.docSlug!)) return <div data-testid="recheck-uncommitted">
+    <p className="text-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">{recheck('uncommitted')}</p>
+    <Link {...gitDocumentAddress(row.docSlug!)} aria-label={recheck('openInGitLabel', { concept: row.name })} className={cn(buttonVariants({ variant: 'outline', size: 'md' }), 'mt-2 w-full')}>{recheck('openInGit')}</Link>
+  </div>;
+  const isGone = row.reason === 'stale' && row.pathGone === true;
+  const isHeld = isMark && board.hold !== null;
+  // It waits without being disabled, so the keyboard stays on it from one question to the next.
+  const waits = !board.steady || isReading || (isMark && board.awaiting.has(rowKey(row)));
+  const answer = () => {
+    if (waits) return;
+    if (isMark) board.settle(scope, [row], place);
+    else board.check(row, isGone ? recheck('checkedGone') : undefined);
+  };
+  const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
+  return <div>
+    <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld} disabled={isHeld}
+      aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={answer}>
+      <Check size={ICON_SIZE.md} aria-hidden />{t(isGone ? 'yesWithoutFile' : 'yes')}
+    </Button>
+    {isMark && board.hold ? <HoldNote hold={board.hold} /> : <p className={NOTE}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>}
+    {tidied.length > 1 ? <button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
+      className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5' })}>{t('allTidied', { count: tidied.length })}</button> : null}
+  </div>;
+}
+
+/** Where a wrong description is put right. Atlas writes nothing for this answer, so the question stays. */
+function FixChoices({ row, docSlug, code }: { row: RecheckRow; docSlug: string; code: CitedCode | null }) {
+  const t = useTranslations('changeBriefing.review');
+  const { handle } = useLocalVaultState('handle');
+  const places = (code?.places ?? []).map(({ path, start, end, pathNow }) => `- ${path}:L${start}-L${end}${pathNow === null ? ` ${t('askGone')}` : pathNow === path ? '' : ` ${t('askMoved', { path: pathNow })}`}`);
+  const cited = places.length > 0 ? places : row.path ? [`- ${row.path}`] : [];
+  const request = t('askPrompt', { concept: row.name, document: `${docSlug}.md`, places: cited.join('\n') });
+  return <div data-testid="review-fix" className="mt-2">
+    <div className="flex gap-2">
+      <Link {...DESTINATION_ADDRESS.map} data-testid="review-ask-agent" className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'flex-auto px-2')}
+        onClick={() => queueAgentChatIntent(null, request, (handle && getTauriVaultRootPath(handle)) || null, 'draft')}>{t('askAgent')}</Link>
+      <Link {...docsVaultAddress({ slug: docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-edit" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-auto px-2')}>{t('editMyself')}</Link>
+    </div>
+    <p className={NOTE}>{t('staysNote')}</p>
+  </div>;
+}

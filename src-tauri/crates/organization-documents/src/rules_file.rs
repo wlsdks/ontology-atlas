@@ -226,16 +226,6 @@ impl RulesFile {
         }
     }
 
-    /// Every standing entry with who decided and who typed it, in the words of the file, for the
-    /// clipboard. The fields are called what `names` says, in the reader's language.
-    pub fn copy_text(&self, names: &FieldNames<'_>) -> String {
-        let sections: Vec<String> = self
-            .standing()
-            .map(|entry| section_text(entry, names))
-            .collect();
-        format!("# {}\n\n{}", self.title, sections.join("\n"))
-    }
-
     /// The entries no later one replaces, in file order. Two that differ both stand.
     pub fn standing(&self) -> impl Iterator<Item = &JobEntry> {
         let retired: BTreeSet<u32> = self
@@ -337,25 +327,8 @@ impl<'a> SectionLines<'a> {
     }
 }
 
-/// What the fields of an entry are called where it is written.
-#[derive(Debug, Clone, Copy)]
-pub struct FieldNames<'a> {
-    pub question: &'a str,
-    pub decided_by: &'a str,
-    pub typed_by: &'a str,
-    pub day: &'a str,
-}
-
-/// As the file has them.
-const FILE_NAMES: FieldNames<'static> = FieldNames {
-    question: QUESTION,
-    decided_by: DECIDED_BY,
-    typed_by: TYPED_BY,
-    day: DAY,
-};
-
 /// The section of `entry`, without the entry it replaces.
-fn section_text(entry: &JobEntry, names: &FieldNames<'_>) -> String {
+fn section_text(entry: &JobEntry) -> String {
     let mut text = format!("## {}. {}\n\n", entry.number, entry.about);
     for line in entry.words.lines() {
         text.push_str(if line.is_empty() { ">" } else { "> " });
@@ -364,10 +337,10 @@ fn section_text(entry: &JobEntry, names: &FieldNames<'_>) -> String {
     }
     text.push('\n');
     let fields = [
-        (names.question, entry.question.as_deref()),
-        (names.decided_by, Some(&*entry.decided_by)),
-        (names.typed_by, Some(&*entry.typed_by)),
-        (names.day, Some(&*entry.day)),
+        (QUESTION, entry.question.as_deref()),
+        (DECIDED_BY, Some(&*entry.decided_by)),
+        (TYPED_BY, Some(&*entry.typed_by)),
+        (DAY, Some(&*entry.day)),
     ];
     for (name, value) in fields {
         if let Some(value) = value {
@@ -731,7 +704,7 @@ fn append(
         after.push_str(line_ending);
     }
     after.push_str(line_ending);
-    let mut section = section_text(&entry, &FILE_NAMES);
+    let mut section = section_text(&entry);
     if let Some(replaced) = entry.replaces {
         section.push_str(&format!("- {REPLACES}: {replaced}\n"));
     }

@@ -4153,6 +4153,7 @@ dependencies = [
  "atlas-contract",
  "automation-flow",
  "base64 0.23.1",
+ "build-depth",
  "candle-core",
  "candle-nn",
  "candle-transformers",

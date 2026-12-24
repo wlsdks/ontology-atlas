@@ -203,3 +203,5 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
 - 2026-12-24: correcting a rule moves into slice 1, since both simulated readers of the drawing looked for it; a job with nothing to ask can be
   kept as it is.
 - 2026-12-24: a person's own words keep phone, e-mail and account numbers; masking them made every result useless.
+- 2026-12-25: the copy of a whole job leaves slice 1, since no screen calls it. Slice 3 brings it back from commit `9966bb4fdc`, which holds the
+  operation `organization_job_copy`, the text it makes and their tests.

@@ -6,8 +6,6 @@ export interface OrganizationOperations {
   organization_job: { kind: 'fetch'; input: OrganizationJobInput; output: JobRules; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What an agent program answered to one request so far: results, questions and refused lines. */
   organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
-  /** One taught job as text to paste, with who decided and who typed each rule. */
-  organization_job_copy: { kind: 'fetch'; input: OrganizationJobCopyInput; output: string; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** What to send to an agent program to try or do a job, with every case masked. */
   organization_job_request: { kind: 'fetch'; input: OrganizationJobRequestInput; output: JobPrompt; code: 'job-missing' | 'job-name' | 'job-sentence' | 'job-unreadable' | 'jobs-unreadable' | 'no-cases' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   /** The jobs a person taught the AI in one folder, and the files that do not read as one. */
@@ -85,11 +83,6 @@ used: Array<number>,
  * rule holds.
  */
 doubt: string | null, };
-
-/**
- * What each line under a rule is called, in the reader's language.
- */
-export type CopyLabels = { question: string, decidedBy: string, typedBy: string, day: string, };
 
 /**
  * How many.
@@ -273,8 +266,6 @@ run: string,
  * Every line of the answer so far, in the order they came.
  */
 lines: Array<string>, };
-
-export type OrganizationJobCopyInput = { vaultPath: AskedVault, jobPath: string, labels: CopyLabels, };
 
 export type OrganizationJobInput = { vaultPath: AskedVault, jobPath: string, };
 

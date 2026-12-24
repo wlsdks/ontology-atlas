@@ -97,7 +97,7 @@ impl<const MAX: usize> ts_rs::TS for Text<MAX> {
     }
 }
 
-/// A list a caller sends, of at most `MAX` things: a longer one is refused as it is read.
+/// A list a caller sends, of at most `MAX` items: a longer one is refused as it is read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct List<T, const MAX: usize>(Vec<T>);
 
@@ -105,15 +105,19 @@ impl<T, const MAX: usize> List<T, MAX> {
     pub fn as_slice(&self) -> &[T] {
         &self.0
     }
+
+    pub fn into_vec(self) -> Vec<T> {
+        self.0
+    }
 }
 
 impl<'de, T: Deserialize<'de>, const MAX: usize> Deserialize<'de> for List<T, MAX> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let things = Vec::deserialize(deserializer)?;
-        if things.len() > MAX {
-            return Err(D::Error::custom(format!("over {MAX} in a list")));
+        let items = Vec::deserialize(deserializer)?;
+        if items.len() > MAX {
+            return Err(D::Error::custom(format!("over {MAX} items")));
         }
-        Ok(Self(things))
+        Ok(Self(items))
     }
 }
 
@@ -122,7 +126,7 @@ impl<T, const MAX: usize> Definite for List<T, MAX> {}
 
 /// To the page it is an array: the limit is Rust's to hold.
 #[cfg(feature = "typescript")]
-impl<T: ts_rs::TS + 'static, const MAX: usize> ts_rs::TS for List<T, MAX> {
+impl<T: ts_rs::TS, const MAX: usize> ts_rs::TS for List<T, MAX> {
     type WithoutGenerics = Self;
     type OptionInnerType = Self;
 
@@ -134,11 +138,17 @@ impl<T: ts_rs::TS + 'static, const MAX: usize> ts_rs::TS for List<T, MAX> {
         Vec::<T>::inline(config)
     }
 
-    fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor) {
+    fn visit_dependencies(visitor: &mut impl ts_rs::TypeVisitor)
+    where
+        Self: 'static,
+    {
         Vec::<T>::visit_dependencies(visitor);
     }
 
-    fn visit_generics(visitor: &mut impl ts_rs::TypeVisitor) {
+    fn visit_generics(visitor: &mut impl ts_rs::TypeVisitor)
+    where
+        Self: 'static,
+    {
         Vec::<T>::visit_generics(visitor);
     }
 }

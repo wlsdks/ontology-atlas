@@ -4,7 +4,7 @@ import { IntlProvider } from 'use-intl';
 
 import { keepLastWrite } from '@/shared/lib/organization/last-hand-write';
 
-import { ToastProvider } from '@/shared/ui';
+import { pressNewestUndo, ToastProvider } from '@/shared/ui';
 
 import messages from '../../../../messages/ko.json';
 import type { KeptWrite, TeachFolder } from './teach-folder';
@@ -63,4 +63,16 @@ it('says of nothing that it was kept beside a keep that failed, and leaves its U
   await act(async () => expect(await result.current.keep('job-2', { kind: 'sentence' }, 'Owner')).not.toBeNull());
   await waitFor(() => expect(screen.queryByText(messages.teachAi.undo.keptJob)).toBeNull());
   expect(result.current.last).toBe(written);
+});
+
+it('gives the undo key what was kept last here, never an older act of another screen', async () => {
+  const written: KeptWrite = { workId: 'job-1', receipt: { created: [], changed: [] }, words: 'w', madeFile: true, sentence: '', typed: null, before: null, rule: 1 };
+  const undone: KeptWrite[] = [];
+  const keeping = { rootPath: '/key', keep: async () => written, undo: async (write: KeptWrite) => { undone.push(write); } } as unknown as TeachFolder;
+  const { result } = renderHook(() => useKeepRules(keeping), {
+    wrapper: ({ children }) => <IntlProvider locale="ko" messages={messages}><ToastProvider>{children}</ToastProvider></IntlProvider>,
+  });
+  await act(async () => void await result.current.keep('job-1', { kind: 'sentence' }, 'Owner'));
+  await act(async () => expect(pressNewestUndo()).toBe(true));
+  expect(undone).toEqual([written]);
 });
