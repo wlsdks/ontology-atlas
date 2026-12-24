@@ -65,8 +65,10 @@ export function finishTurnUndo(sessionId: string, turnId: string | null, keepDia
 }
 
 /** A tool row arrived: from now a change may be its write, also in a group being scanned. */
-export function noteTurnUndoTool(sessionId: string | null, toolCallId: string, toolKind: string): void {
-  if (sessionId) noteUndoToolStarted(sessionId, toolCallId, !READING_TOOL_KINDS.has(toolKind));
+export function noteTurnUndoTool(sessionId: string | null, tool: { id: string; toolKind: string; status: string }): void {
+  // A row that arrives finished says nothing of when its tool began, so its end counts it from the last scan.
+  if (!sessionId || TERMINAL_TOOL_STATES.has(tool.status)) return;
+  noteUndoToolStarted(sessionId, tool.id, !READING_TOOL_KINDS.has(tool.toolKind));
 }
 
 /** Runs before the app lets a tool go on, so an undo of its writes returns to what others saved until then. */

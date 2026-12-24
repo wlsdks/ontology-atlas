@@ -563,11 +563,12 @@ pack files. When the turn's tools go quiet the app closes a write group
 (`agent_undo_close_group`) from the scan's difference; the turn's end closes
 the last one. Each close says when a tool that may write began (`AgentWindow`):
 a file the disk saw change before that joins no group and is named in the record
-as changed by others, unless it moved with its folder during the tool's work.
+as changed by others. One last changed before the scan before (it moved in with
+its folder, which leaves its own time alone) is the agent's while a tool worked.
 Before the app allows any tool that may write, with no other at work, it closes
 once more, so words another program saved until then are what an undo returns to;
 a folder whose last scan took over a second is not read this extra time. A group
-whose tools worked longer than about 3 seconds says that a save made meanwhile may be in it.
+whose tools worked longer than a few seconds says that a save made meanwhile may be in it.
 `agent_undo_undo` puts a group, or the whole conversation, back
 through the person's writer, and refuses a group whole when any of its files
 no longer holds the bytes the turn left, or when it would delete a file the

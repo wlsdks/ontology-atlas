@@ -44,7 +44,8 @@ describe('turn undo', () => {
   });
 
   it('takes a subagent for a writer and a reading tool for none, by the kind the tool ended with', async () => {
-    for (const kind of ['read', 'think', 'execute']) noteTurnUndoTool('s', kind, kind);
+    for (const kind of ['read', 'think', 'execute']) noteTurnUndoTool('s', { id: kind, toolKind: kind, status: 'pending' });
+    noteTurnUndoTool('s', { id: 'late', toolKind: 'edit', status: 'completed' });
     expect(undo.noteUndoToolStarted.mock.calls).toEqual([['s', 'read', false], ['s', 'think', true], ['s', 'execute', true]]);
     settleTurnUndoTool('s', [{ kind: 'user', id: 'u', text: 'go' }, tool('t', 'edit', 'completed')], 'u', 't');
     expect(undo.noteUndoToolSettled).toHaveBeenCalledWith('s', 't', true);

@@ -362,6 +362,7 @@ impl UndoStore {
         let previous = guard.scan.clone().unwrap_or_default();
         let noted_before = guard.note_seq;
         guard.scanning = true;
+        let began_ms = now_ms();
         drop(guard);
         let running = ScanRunning(cell);
         let scanned = scan(&self.root, &previous, &content).and_then(|scanned| {
@@ -377,6 +378,7 @@ impl UndoStore {
         let rescanned = scanned.map(|(next, cost)| {
             let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
             Rescanned {
+                began_ms,
                 changed: changed_files(&previous, &next, &unseen),
                 unseen,
                 next,
@@ -394,8 +396,10 @@ impl UndoStore {
             next,
             changed,
             noted_before,
+            began_ms,
             ..
         } = rescanned;
+        state.scan_began_ms = began_ms;
         state.dropped_versions += changed.iter().filter(|file| file.before.is_some()).count();
         state.scan = Some(Arc::new(next));
         state
@@ -554,7 +558,7 @@ impl UndoStore {
             let mut changed =
                 without_person_writes(rescanned.changed.clone(), &state.person_writes);
             changed.retain(|file| !below_any(&file.path, &earlier));
-            let (changed, by_others) = window.split(changed, &rescanned.next);
+            let (changed, by_others) = window.split(changed, &rescanned.next, state.scan_began_ms);
             let count = changed.len();
             if count > 0 || !by_others.is_empty() || !rescanned.unseen.is_subset(&earlier) {
                 let mut record =

@@ -119,6 +119,19 @@ describe('undo turns', () => {
       expect(windows()).toEqual([8_000]);
     });
 
+    it('counts a tool heard of only at its end, and a scan the app refused, from the last scan that was taken', async () => {
+      await begin('w6');
+      vi.setSystemTime(20_000);
+      closeUndoGroup('w6');
+      await new Promise((resolve) => { setTimeout(resolve); });
+      vi.setSystemTime(90_000);
+      noteUndoToolSettled('w6', 'late', true);
+      tauri.invoke.mockRejectedValueOnce('folder-unreadable');
+      closeUndoGroup('w6');
+      await endUndoTurn('w6', '1');
+      expect(windows()).toEqual(['quiet', 20_000, 20_000]);
+    });
+
     it('does not read a slow folder again before a write', async () => {
       await begin('w5');
       vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(5_000);

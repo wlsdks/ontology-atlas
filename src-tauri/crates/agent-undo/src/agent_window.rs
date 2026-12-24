@@ -1,6 +1,6 @@
 //! When the agent may have written, so a file that changed at another time is not called its own.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{FileVersion, VaultScan};
@@ -35,33 +35,27 @@ impl AgentWindow {
         }
     }
 
-    /// Splits `changed` into the agent's files and the paths someone else changed. While a tool was
-    /// at work, a file that is gone and one whose time of change the disk does not keep count as the
-    /// agent's, and so does a file moved with its folder: that move leaves the file's own time alone.
+    /// Splits `changed` into the agent's files and the paths someone else changed since the scan that
+    /// began at `last_scan_ms`. A file that is gone, one whose time of change the disk does not keep
+    /// and one last changed before that scan (moved in with its folder, which leaves the file's own
+    /// time alone) say nothing of when: they are the agent's while a tool was at work.
     pub(crate) fn split(
         self,
         changed: Vec<GroupFile>,
         scan: &VaultScan,
+        last_scan_ms: i64,
     ) -> (Vec<GroupFile>, BTreeSet<String>) {
         let (began_ms, was_at_work) = match self {
             Self::Unknown => return (changed, BTreeSet::new()),
             Self::QuietUntil(began_ms) => (began_ms, false),
             Self::Since(began_ms) => (began_ms, true),
         };
-        let gone: HashSet<String> = changed
-            .iter()
-            .filter(|file| file.after.is_none())
-            .filter_map(|file| file.before.clone())
-            .collect();
         let is_agents = |file: &GroupFile| {
-            let changed_ms = scan
-                .files
+            scan.files
                 .get(&file.path)
-                .and_then(FileVersion::changed_at_ms);
-            let was_moved = file.before.is_none()
-                && file.after.as_ref().is_some_and(|hash| gone.contains(hash));
-            changed_ms.map_or(was_at_work, |changed_ms| changed_ms >= began_ms)
-                || (was_at_work && was_moved)
+                .and_then(FileVersion::changed_at_ms)
+                .filter(|changed_ms| *changed_ms >= last_scan_ms)
+                .map_or(was_at_work, |changed_ms| changed_ms >= began_ms)
         };
         let (agents, others): (Vec<_>, Vec<_>) = changed.into_iter().partition(is_agents);
         (agents, others.into_iter().map(|file| file.path).collect())

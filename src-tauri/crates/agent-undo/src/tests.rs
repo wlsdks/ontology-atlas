@@ -600,6 +600,32 @@ fn a_folder_the_agent_renamed_goes_back_whole() {
     assert_eq!(fixture.read("archive/a.md"), None);
 }
 
+/// The agent writes a folder, then puts it in the place of the person's: the files keep the time
+/// they were written at, before the last scan, and the person's text still comes back.
+#[test]
+fn a_folder_replaced_by_one_the_agent_prepared_gives_the_person_s_back() {
+    let fixture = Fixture::new(&[("docs/index.md", "by the person\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("swap", false).unwrap().turn_id;
+    let began = clock_ms();
+    write(&fixture.vault, "draft/index.md", "by the agent\n");
+    std::thread::sleep(Duration::from_millis(20));
+    store
+        .close_group("swap", &turn, false, AgentWindow::Since(began))
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    let began = clock_ms();
+    fs::remove_dir_all(fixture.vault.join("docs")).unwrap();
+    fs::rename(fixture.vault.join("draft"), fixture.vault.join("docs")).unwrap();
+    store
+        .end_turn("swap", &turn, false, AgentWindow::Since(began))
+        .unwrap();
+    assert!(others_of(&store, "swap").is_empty());
+    store.undo("swap", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("docs/index.md").unwrap(), "by the person\n");
+    assert_eq!(fixture.read("draft/index.md"), None);
+}
+
 /// The folder was quiet when the reading began, and a tool started and wrote before it ended.
 #[test]
 fn a_write_that_began_during_a_quiet_reading_is_the_agent_s() {

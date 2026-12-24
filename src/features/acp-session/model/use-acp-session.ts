@@ -367,7 +367,7 @@ export function useAcpSession({
       setChoices,
       noteModeMoved,
       push: (event: AcpEvent) => {
-        if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId, event.id, event.toolKind);
+        if (event.kind === 'tool') noteTurnUndoTool(updateContext.sessionId, event);
         push(event);
       },
       updateEvents,

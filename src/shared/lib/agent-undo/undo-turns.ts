@@ -30,7 +30,8 @@ interface OpenUndoTurn {
   closeAgain: boolean;
   toolStartedDuringScan: boolean;
   joinNext: boolean;
-  beganMs: number;
+  /** When the last scan began that the store took. */
+  scannedAtMs: number;
   /** The tools at work now, by id. */
   running: Map<string, { sinceMs: number; mayWrite: boolean }>;
   /** When the first of the tools that ended since the last scan started. */
@@ -118,7 +119,7 @@ export async function beginUndoTurn(
       closeAgain: false,
       toolStartedDuringScan: false,
       joinNext: false,
-      beganMs,
+      scannedAtMs: beganMs,
       running: new Map(),
       unscannedSinceMs: null,
       lastScanMs: 0,
@@ -152,7 +153,7 @@ export function noteUndoToolSettled(conversationId: string, toolId: string, mayW
   const started = turn.running.get(toolId);
   turn.running.delete(toolId);
   if (!mayWrite && started?.mayWrite !== true) return;
-  turn.unscannedSinceMs = Math.min(turn.unscannedSinceMs ?? Infinity, started?.sinceMs ?? turn.beganMs);
+  turn.unscannedSinceMs = Math.min(turn.unscannedSinceMs ?? Infinity, started?.sinceMs ?? turn.scannedAtMs);
 }
 
 const isAnotherAtWork = (turn: OpenUndoTurn, toolId: string) =>
@@ -194,12 +195,15 @@ async function scanGroup(conversationId: string, turn: OpenUndoTurn): Promise<vo
     const joinLatest = turn.joinNext;
     const agent = takeAgentWindow(turn);
     const startedAt = performance.now();
+    const scannedAtMs = Date.now();
     try {
       await closeUndoGroupNative(turn.rootPath, conversationId, turn.turnId, joinLatest, agent);
       turn.joinNext = turn.toolStartedDuringScan;
+      turn.scannedAtMs = scannedAtMs;
     } catch {
       // What this scan missed is still on disk, so the next scan or the turn's end records it.
       turn.joinNext = true;
+      if (agent.atWork) turn.unscannedSinceMs = Math.min(turn.unscannedSinceMs ?? Infinity, agent.sinceMs);
     } finally {
       turn.scanning = false;
       turn.lastScanMs = performance.now() - startedAt;
