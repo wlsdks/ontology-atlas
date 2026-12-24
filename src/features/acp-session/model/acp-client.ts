@@ -46,7 +46,7 @@ export interface AcpClientHandlers {
    * outcome, as the protocol requires of a client that sent `session/cancel`.
    */
   cancelRequested?: () => boolean;
-  /** A change was refused because nothing said what it would do; the person saw no card for it. */
+  /** A request was refused because nothing said what it would change; the person saw no card for it. */
   onUnstatedChangeRefused?: () => void;
   onProtocolNotice?: (message: string) => void;
 }
@@ -242,10 +242,15 @@ export function createAcpClient(
              * A generic card cannot make an unidentified MCP write reviewable: fail closed as `cancelled`, not a
              * synthetic `reject_once` the person never made.
              */
-            handlers.onProtocolNotice?.('permission-context-missing:mcp-tool-approval');
-            // After Stop every request is refused anyway, so the missing description is not the reason.
-            if (!handlers.cancelRequested?.()) handlers.onUnstatedChangeRefused?.();
+            // Answered before anything is told, so no failing listener can leave the request open.
             write({ jsonrpc: '2.0', id: message.id, result: cancelledOutcome() });
+            try {
+              handlers.onProtocolNotice?.('permission-context-missing:mcp-tool-approval');
+              // After Stop every request is refused anyway, so the missing description is not the reason.
+              if (!handlers.cancelRequested?.()) handlers.onUnstatedChangeRefused?.();
+            } catch (error) {
+              console.warn('[acp] a refused request could not be told to the person', error);
+            }
             return;
           }
           void answerPermission(message.id, params, correlatedMcpTool);

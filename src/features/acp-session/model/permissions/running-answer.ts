@@ -22,9 +22,6 @@ export interface PermissionShape {
   unstatedFiles: boolean;
 }
 
-/** Arguments that may name a file under a name `PATH_ARGUMENT_KEYS` does not hold. */
-const FILE_ARGUMENT = /path|file|root|changes/i;
-
 export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: string | null): PermissionShape {
   const intent = permissionIntent(request.toolKind);
   const serverConsent =
@@ -37,8 +34,8 @@ export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: stri
   const command = intent === 'execute' && targetPaths.length === 0;
   const unstatedFiles = (intent === 'edit' || intent === 'delete')
     && targetPaths.length === 0
-    && !request.hasUnshownPaths
-    && !Object.keys(request.rawInput).some((key) => FILE_ARGUMENT.test(key));
+    && !request.mayNameFiles
+    && Object.keys(request.rawInput).length === 0;
   return { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles };
 }
 

@@ -638,6 +638,20 @@ describe('ACP client: Codex MCP approval correlation', () => {
     expect(notices).toContain('permission-context-missing:mcp-tool-approval');
   });
 
+  it.each(['onProtocolNotice', 'onUnstatedChangeRefused'] as const)('answers the refusal even when %s fails', (failing) => {
+    const t = fakeTransport();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    createAcpClient(t.transport, {
+      vaultMcpServerName: 'atlas-vault',
+      verdict: alwaysAsk,
+      askUser: async () => 'allow',
+      [failing]: () => { throw new Error('no screen'); },
+    });
+    try { t.emit(mcpApprovalRequest()); } catch { /* the answer is what counts */ }
+    expect(outcomeOf(t.sent, 81)).toEqual({ outcome: 'cancelled' });
+    warned.mockRestore();
+  });
+
   it('leaves another correctly linked MCP server as a plain explicit card', async () => {
     const t = fakeTransport();
     const askUser = vi.fn(async (_request: AcpPermissionRequest) => 'allow');

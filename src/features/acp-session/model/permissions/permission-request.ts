@@ -1,9 +1,10 @@
 import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/plain-vault-markdown';
 import type { AcpPermissionVerdict } from '@/shared/lib/agent-chat/tauri-acp';
 
-import { asRecord } from '../adapter-json';
+import { asPlainRecord, asRecord } from '../adapter-json';
 import { structuredToolName, trustedToolName } from '../tool-calls/structured-tool-name';
 import type { CorrelatedMcpToolContext } from './mcp-tool-correlation';
+import { permissionIntent } from './permission-intent';
 
 export interface AcpPermissionRequest {
   /** Exact JSON-RPC request id. Numeric zero is valid and is never replaced. */
@@ -21,8 +22,10 @@ export interface AcpPermissionRequest {
    * reading `filePath`, because an edit that moves a file can write a path this list does not hold.
    */
   statedPaths?: readonly string[];
-  /** An edit names files `statedPaths` leaves out, so the card must not say that it named none. */
-  hasUnshownPaths?: true;
+  /** The files a change names only in a list or diff `statedPaths` leaves out. Drawn on the card, read by no rule. */
+  alsoNamedPaths?: readonly string[];
+  /** The request may name files somewhere `rawInput` does not hold, so the card must not say that it named none. */
+  mayNameFiles?: true;
   rawInput: Record<string, unknown>;
   reviewKind: 'permission' | 'ontology-write';
   /** Rust's inside-the-folder verdict on `filePath`, computed once before asking; absent means unjudged. */
@@ -96,14 +99,26 @@ function readStatedPaths(toolCall: Record<string, unknown>): string[] {
   return [...new Set(paths)];
 }
 
-/** Whether an edit names a file only where the card does not show it: a dropped `locations` path, or a diff. */
-function namesUnshownPaths(toolCall: Record<string, unknown>, shown: readonly string[]): boolean {
-  if (toolCall.kind !== 'edit' || shown.length > 0) return false;
-  return [toolCall.locations, toolCall.content].flatMap((list) => (Array.isArray(list) ? list : []))
-    .some((entry) => {
-      const { path } = asRecord(entry);
-      return typeof path === 'string' && path.trim() !== '';
-    });
+/** What a change names beyond `shown`; what a command or a read lists is no file it changes. */
+function namedElsewhere(
+  toolCall: Record<string, unknown>,
+  shown: readonly string[],
+): Pick<AcpPermissionRequest, 'alsoNamedPaths' | 'mayNameFiles'> {
+  const intent = permissionIntent(typeof toolCall.kind === 'string' ? toolCall.kind : null);
+  if ((intent !== 'edit' && intent !== 'delete') || shown.length > 0) return {};
+  const locations: unknown[] = Array.isArray(toolCall.locations) ? toolCall.locations : [];
+  const content: unknown[] = Array.isArray(toolCall.content) ? toolCall.content : [];
+  const entries = [...locations, ...content.filter((entry) => asRecord(entry).type === 'diff')];
+  const paths = entries.flatMap((entry) => {
+    const { path } = asRecord(entry);
+    return typeof path === 'string' && path.trim() ? [path] : [];
+  });
+  const { rawInput } = toolCall;
+  const unreadInput = rawInput !== undefined && rawInput !== null && asPlainRecord(rawInput) === null;
+  return {
+    ...(paths.length > 0 ? { alsoNamedPaths: [...new Set(paths)] } : {}),
+    ...(entries.length > 0 || unreadInput ? { mayNameFiles: true as const } : {}),
+  };
 }
 
 /** A server-side elicitation reaches ACP with no `toolCall.title`; `codex-acp` puts the message in `toolCall.content[]`. */
@@ -141,7 +156,7 @@ export function toPermissionRequest(
     // absolute outside, so the policy would flip when the wording changes.
     filePath: readPathArg(rawInput),
     statedPaths,
-    ...(namesUnshownPaths(toolCall, statedPaths) ? { hasUnshownPaths: true as const } : {}),
+    ...namedElsewhere(toolCall, statedPaths),
     rawInput,
     reviewKind: 'permission',
     ...(correlatedMcpTool ? { writerCorrelation: { status: 'verified' as const, server: correlatedMcpTool.server,
