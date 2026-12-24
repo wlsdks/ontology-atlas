@@ -19,7 +19,7 @@ const UNLISTED =
 /** Where the functions below are defined, for callers that name the file. */
 const DEFINES_THEM = ['src/shared/lib/vault-folder/checked-save.ts', 'src/shared/lib/vault-folder/sidecar-file.ts'];
 /** Each opens or writes a file of `.ontology-atlas/`. A mention counts, so an alias is seen too. */
-const OPENS_THE_FOLDER = /\b(?:openAppRecordFile|openSharedSidecarFile|openVaultSidecar|writeAppRecord)\b/;
+const OPENS_THE_FOLDER = /\b(?:openSharedSidecarFile|openVaultSidecar|writeAppRecord)\b/;
 const NAMES_THE_FOLDER = /['"`/]\.ontology-atlas\b|\bVAULT_SIDECAR_DIR\b/;
 /** Each saves a file where its caller says. */
 const SAVES = /\b(?:createFile|createFileUnlessThere|openToChange|replaceFile|keepCopy|createTauriVaultTextFile)\b/;

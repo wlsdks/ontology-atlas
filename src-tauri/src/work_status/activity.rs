@@ -20,8 +20,7 @@ use std::time::{Duration, SystemTime};
 use atlas_contract::{Budget, Halt, Late};
 use serde::Serialize;
 
-use crate::git::LocalReadFailure;
-use crate::git::base_line::base_reference;
+use crate::git::{LocalReadFailure, base_reference};
 
 use super::file_pulse::now_ms;
 use super::fingerprint::common_dir;

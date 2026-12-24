@@ -23,6 +23,7 @@ export function MapCheckFindings({ mapCheck, children }: { mapCheck: RecheckMapC
     {found.state === 'none' ? <NextStep sentence={t('checkNone')}
       address={scheduleId ? automations : SCHEDULE_NIGHTLY} label={scheduleId ? t('openAutomations') : t('scheduleCheck')} /> : null}
     {found.state === 'failed' ? <NextStep sentence={t('checkFailed')} address={automations} label={t('openAutomations')} /> : null}
+    {found.state === 'newer' ? <p className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)]">{t('checkNewer')}</p> : null}
     {found.state === 'ready' ? <>
       <div className="flex flex-row items-center gap-6">
         <div className="min-w-0 space-y-1 text-label text-[color:var(--color-text-tertiary)]">

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
-import type { AnalysisRun } from '@/entities/analysis-record';
+import type { RecordedAnalysis } from '@/shared/contract/vault';
 import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
 import { Button, Disclosure } from '@/shared/ui';
 import type { GrayAreaCandidate } from '../../model/candidates';
@@ -8,7 +8,7 @@ import { buildGrayAreaInvestigation } from '../../model/investigation';
 import { latestInvestigationMatch, parseInvestigationPacket } from '../../model/investigation-record';
 
 interface Props {
-  runs:readonly AnalysisRun[];
+  runs:readonly RecordedAnalysis[];
   snapshot:GrayAreaSnapshot;
   candidate:GrayAreaCandidate;
   projectUid:string;

@@ -262,7 +262,7 @@ pub const NAMED_ONLY: [(&str, &str, &str); 8] = [
     (
         "ontology_atlas::llm_audit::log_file::open_audit_file",
         "llm-audit.jsonl",
-        "names it below the folder `llm_audit::reserve` gives, which its line lists",
+        "names it below the folder `llm_audit::append` gives, which its line lists",
     ),
     (
         "ontology_atlas::run",

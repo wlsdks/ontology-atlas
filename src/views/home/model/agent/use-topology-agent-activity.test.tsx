@@ -1,5 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentActivityStatus } from '@/entities/vault-session';
+import { heartbeatStatus, NO_HEARTBEAT } from '@/tests/helpers/agent-heartbeat';
 
 const heartbeatFile = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock('../../lib/agent/acp-agent-heartbeat', async (original) => ({
@@ -16,9 +18,9 @@ const { useTopologyAgentActivity } = await import('./use-topology-agent-activity
 
 type Options = Parameters<typeof useTopologyAgentActivity>[0];
 
-function mapOpenedWith(heartbeat: object | null) {
+function mapOpenedWith(agentActivityStatus: AgentActivityStatus) {
   const refresh = vi.fn(async () => void heartbeatFile.calls.push('read again'));
-  const vault = { status: 'loaded', handle: {}, manifest: null, refresh, agentConfigStatus: null, agentActivityStatus: { heartbeat, valid: heartbeat !== null, stale: false } };
+  const vault = { status: 'loaded', handle: {}, manifest: null, refresh, agentConfigStatus: null, agentActivityStatus };
   const options = {
     topologyVaultReadModel: { vault, gitVaultPath: '/folder', ontologyInsight: null, heldGraph: null, selectedOntologyNode: null },
     acpRuntimeController: { acpRuntimeId: 'codex-acp', investigationBasis: null },
@@ -33,19 +35,19 @@ describe('what the folder says an agent is doing, once its turn ends', () => {
   beforeEach(() => void (heartbeatFile.calls.length = 0));
 
   it('is read again after it is cleared, for a map opened while the turn ran', async () => {
-    mapOpenedWith({ updatedAt: '2026-12-24T00:00:00.000Z' }).handleAcpTurnActivityChange(null);
+    mapOpenedWith(heartbeatStatus()).handleAcpTurnActivityChange(null);
     await waitFor(() => expect(heartbeatFile.calls).toEqual(['clear', 'read again']));
   });
 
   it('is read again after a turn this map followed', async () => {
-    const activity = mapOpenedWith(null);
+    const activity = mapOpenedWith(NO_HEARTBEAT);
     activity.handleAcpTurnActivityChange(PLANNING);
     activity.handleAcpTurnActivityChange(null);
     await waitFor(() => expect(heartbeatFile.calls.slice(-2)).toEqual(['clear', 'read again']));
   });
 
   it('is not read again when no turn was running', async () => {
-    mapOpenedWith(null).handleAcpTurnActivityChange(null);
+    mapOpenedWith(NO_HEARTBEAT).handleAcpTurnActivityChange(null);
     await waitFor(() => expect(heartbeatFile.calls).toEqual(['clear']));
   });
 });

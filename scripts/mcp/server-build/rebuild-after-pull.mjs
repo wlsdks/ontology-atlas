@@ -65,7 +65,7 @@ export function rebuildAfterPull(checkout, argv, env = process.env, { restore = 
   return log;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     const checkout = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
     const log = rebuildAfterPull(checkout, process.argv.slice(2));

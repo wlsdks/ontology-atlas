@@ -1,0 +1,26 @@
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"ontology-atlas","title":"Ontology Atlas","version":"0.0.0"}}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"systemPrompt":{}}}}}
+= {"answer":"initialize","takesSystemPrompt":true}
+> {"jsonrpc":"2.0","id":2,"method":"session/load","params":{"sessionId":"s1","cwd":"/work/launch","mcpServers":[],"systemPrompt":{"mode":"append","content":[{"type":"text","text":"This folder is an Atlas map."}]}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"session_info_update","title":"What takes money?"}}}
+= {"update":"session_info_update","sessionId":"s1"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"What takes money?"},"messageId":"item-1"}}}
+= {"update":"user_message_chunk","sessionId":"s1","text":"What takes money?"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Look at the map first."},"messageId":"item-2"}}}
+= {"update":"agent_thought_chunk","sessionId":"s1","text":"Look at the map first."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"toolCallId":"item-3","sessionUpdate":"tool_call","kind":"execute","title":"mcp.atlas-vault.get_concepts","status":"completed","rawInput":{"server":"atlas-vault","tool":"get_concepts","arguments":{"slugs":["capabilities/charge"]}},"rawOutput":{"result":{"content":[{"type":"text","text":"{\"concepts\":[{\"slug\":\"capabilities/charge\"}]}"}]},"error":null}}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"item-3","title":"mcp.atlas-vault.get_concepts","toolKind":"execute","status":"completed","rawInput":{"server":"atlas-vault","tool":"get_concepts","arguments":{"slugs":["capabilities/charge"]}},"rawOutput":{"result":{"content":[{"type":"text","text":"{\"concepts\":[{\"slug\":\"capabilities/charge\"}]}"}]},"error":null}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I read the map."},"messageId":"item-4"}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"I read the map."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"A charge does."},"messageId":"item-5"}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"A charge does."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"Run the tests."},"messageId":"item-6"}}}
+= {"update":"user_message_chunk","sessionId":"s1","text":"Run the tests."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"toolCallId":"item-7","sessionUpdate":"tool_call","kind":"execute","title":"pnpm test","status":"completed"}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"item-7","title":"pnpm test","toolKind":"execute","status":"completed"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"toolCallId":"item-7","sessionUpdate":"tool_call_update","status":"completed","rawOutput":{"formatted_output":"12 passed","exit_code":0}}}}
+= {"update":"tool_call_update","sessionId":"s1","toolCallId":"item-7","title":"","toolKind":"","status":"completed","rawOutput":{"formatted_output":"12 passed","exit_code":0}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"They pass."},"messageId":"item-8"}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"They pass."}
+< {"jsonrpc":"2.0","id":2,"result":null}
+= {"answer":"session/load","result":{"sessionId":"s1","choices":{"models":[],"currentModelId":null,"modes":[],"currentModeId":null,"unverifiedModeIds":[],"droppedModeCount":0}}}

@@ -1,16 +1,18 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
+import { boardAnswer, worktreeAnswer } from '@/tests/helpers/work-status-answers';
+import type { AgentSessionsRead } from '@/shared/contract/work-status';
 import type { ForYouAskRow } from './for-you-row';
 import { useSessionRows } from './use-for-you-sources';
 import { useWholeCommands } from './use-whole-commands';
 
-const native = vi.hoisted(() => ({ readWorkStatus: vi.fn(), readAgentSessions: vi.fn(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn() }));
+const native = vi.hoisted(() => ({ readWorkStatus: vi.fn<ReadOf<'work_status_read'>>(), readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn<ReadOf<'work_status_command_line'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
-const BOARD = { status: 'ready', root: '/repo', whole: true, worktrees: [{ id: 'feat-a', branch: 'feat/a', path: '/repo/a' }] };
-const WAITING = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
+const BOARD = boardAnswer({ worktrees: [worktreeAnswer('feat-a')] });
+const WAITING: AgentSessionsRead = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
@@ -19,7 +21,7 @@ beforeEach(() => {
   native.readAgentSessions.mockReset().mockResolvedValue(WAITING);
   native.setAgentSessionsRead.mockReset().mockResolvedValue(undefined);
   native.setSessionNamesRead.mockReset().mockResolvedValue(undefined);
-  native.readCommandLine.mockReset().mockResolvedValue({ whole: true });
+  native.readCommandLine.mockReset().mockResolvedValue({ line: { words: ['git', 'push'], full: 'git push', description: null, scriptLines: null, kind: null }, push: null, whole: true });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -34,8 +36,8 @@ it('says the sessions were not read while the board is late, and shows who waits
 
 it.each([
   ['the read failed', () => native.readWorkStatus.mockRejectedValue(new Error('atlas-defect'))],
-  ['the folder is unreadable', () => native.readWorkStatus.mockResolvedValue({ status: 'unreadable' })],
-  ['Git refused the folder', () => native.readWorkStatus.mockResolvedValue({ status: 'git-refused' })],
+  ['the folder is unreadable', () => native.readWorkStatus.mockResolvedValue(boardAnswer({ status: 'unreadable' }))],
+  ['Git refused the folder', () => native.readWorkStatus.mockResolvedValue(boardAnswer({ status: 'git-refused' }))],
 ])('says the sessions were not read, not that none waits, when %s', async (_why, answer) => {
   answer();
   const { result } = renderHook(() => useSessionRows('/repo'));

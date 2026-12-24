@@ -1,0 +1,28 @@
+> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{},"clientInfo":{"name":"ontology-atlas","title":"Ontology Atlas","version":"0.0.0"}}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{}}}}
+= {"answer":"initialize","takesSystemPrompt":false}
+> {"jsonrpc":"2.0","id":2,"method":"session/load","params":{"sessionId":"s1","cwd":"/work/launch","mcpServers":[{"name":"atlas-vault","command":"/opt/atlas/ontology-atlas-mcp","args":[],"env":[{"name":"OATLAS_VAULT","value":"/work/launch"},{"name":"OATLAS_WRITE_CONSENT","value":"on"}]}],"_meta":{"systemPrompt":{"append":"This folder is an Atlas map."}}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"What takes money?"},"messageId":"u-1"}}}
+= {"update":"user_message_chunk","sessionId":"s1","text":"What takes money?"}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Look at the map first."},"messageId":"msg_1"}}}
+= {"update":"agent_thought_chunk","sessionId":"s1","text":"Look at the map first."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"_meta":{"claudeCode":{"toolName":"mcp__atlas-vault__get_concepts"}},"toolCallId":"toolu_1","sessionUpdate":"tool_call","name":"mcp__atlas-vault__get_concepts","rawInput":{"slugs":["capabilities/charge"]},"status":"pending","title":"atlas-vault: get_concepts","kind":"other","content":[]}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_1","title":"mcp__atlas-vault__get_concepts","toolKind":"other","status":"pending","rawInput":{"slugs":["capabilities/charge"]}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"_meta":{"claudeCode":{"toolName":"mcp__atlas-vault__get_concepts"}},"toolCallId":"toolu_1","sessionUpdate":"tool_call_update","status":"completed","rawOutput":[{"type":"text","text":"{\"concepts\":[{\"slug\":\"capabilities/charge\"}]}"}],"content":[{"type":"content","content":{"type":"text","text":"{\"concepts\":[{\"slug\":\"capabilities/charge\"}]}"}}]}}}
+= {"update":"tool_call_update","sessionId":"s1","toolCallId":"toolu_1","title":"mcp__atlas-vault__get_concepts","toolKind":"","status":"completed","rawOutput":[{"type":"text","text":"{\"concepts\":[{\"slug\":\"capabilities/charge\"}]}"}]}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"A charge does."},"messageId":"msg_2"}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"A charge does."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"Write it down."},"messageId":"u-3"}}}
+= {"update":"user_message_chunk","sessionId":"s1","text":"Write it down."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"_meta":{"claudeCode":{"toolName":"Edit"}},"toolCallId":"toolu_2","sessionUpdate":"tool_call","name":"Edit","rawInput":{"file_path":"/vault/capabilities/charge.md","old_string":"a","new_string":"b"},"status":"pending","title":"Edit capabilities/charge.md","kind":"edit","content":[{"type":"diff","path":"/vault/capabilities/charge.md","oldText":"a","newText":"b"}],"locations":[{"path":"/vault/capabilities/charge.md"}]}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_2","title":"Edit capabilities/charge.md","toolKind":"edit","status":"pending","locations":[{"path":"/vault/capabilities/charge.md","line":null}],"rawInput":{"file_path":"/vault/capabilities/charge.md","old_string":"a","new_string":"b"}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"_meta":{"claudeCode":{"toolName":"Edit"}},"toolCallId":"toolu_2","sessionUpdate":"tool_call_update","status":"completed","rawOutput":"The file was updated."}}}
+= {"update":"tool_call_update","sessionId":"s1","toolCallId":"toolu_2","title":"","toolKind":"","status":"completed","rawOutput":"The file was updated."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Written."},"messageId":"msg_4"}}}
+= {"update":"agent_message_chunk","sessionId":"s1","text":"Written."}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"_meta":{"claudeCode":{"toolName":"Bash"}},"toolCallId":"toolu_3","sessionUpdate":"tool_call","name":"Bash","rawInput":{"command":"pnpm test"},"status":"pending","title":"pnpm test","kind":"execute","content":[]}}}
+= {"update":"tool_call","sessionId":"s1","toolCallId":"toolu_3","title":"pnpm test","toolKind":"execute","status":"pending","rawInput":{"command":"pnpm test"}}
+< {"jsonrpc":"2.0","id":2,"result":{"modes":{"availableModes":[{"id":"default","name":"Default"}],"currentModeId":"default"}}}
+= {"answer":"session/load","result":{"sessionId":"s1","choices":{"models":[],"currentModelId":null,"modes":[{"id":"default","name":"Default","description":null,"metaKind":null,"meta":null}],"currentModeId":"default","unverifiedModeIds":[],"droppedModeCount":0}}}
+< {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"compact","description":"Shorten the conversation"}]}}}
+= {"update":"available_commands_update","sessionId":"s1","commands":[{"name":"compact","description":"Shorten the conversation"}]}

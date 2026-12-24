@@ -37,7 +37,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 | A conversation pumps every line of the agent into that map, unasked, and a line may be 16 MiB | VERIFIED `acp/session.rs:595-631` (the send is `:617`); N21 |
 | A send that timed out is reported as failed while it may still arrive | VERIFIED `acp/session.rs:216-218` answers `write-timeout`; the writer skips only a line it has not started (`:63`) and may be inside `write_all` for this one (`:66-70`) |
 | Three logs of acts with three shapes | N12 |
-| A conversation's open card exists only in the page, so a reload loses the edge | VERIFIED `src/features/agent-attention/model/chat-waits.ts:13-17` ("A conversation's session lives inside its screen") |
+| A conversation's open card exists only in the page, so a reload loses the edge | VERIFIED `src/shared/lib/agent-chat/chat-waits.ts:13-17` ("A conversation's session lives inside its screen") |
 
 What is right today and is kept: a write names the version it was shown (`expected_mtime`,
 `patch_concept(expected_revision)`); cleanup's log writes one line before an act and one after

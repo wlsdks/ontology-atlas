@@ -5,8 +5,8 @@ use super::super::models::{is_builtin_model, readable_model};
 use super::super::types::{ModelBytes, VectorFailure, VectorPhase, VectorSource, VectorStatus};
 use super::super::{Vectors, lock};
 use super::{Entry, Pass, Run, Stage};
-use crate::llm::embed::EmbedError;
-use crate::llm::embed::builtin::ModelStore;
+use crate::llm::meaning::BuiltinModel;
+use crate::llm::meaning::EmbedError;
 use std::sync::atomic::Ordering;
 use vault_index::vectors::{Model, Status as Summary};
 
@@ -27,7 +27,7 @@ impl Vectors {
         let done = self.sources.builtin().ok()?.downloaded_bytes();
         (done > 0).then(|| ModelBytes {
             done_bytes: done,
-            total_bytes: ModelStore::download_bytes(),
+            total_bytes: BuiltinModel::download_bytes(),
             checking: false,
         })
     }

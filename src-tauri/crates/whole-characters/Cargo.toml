@@ -1,0 +1,23 @@
+[package]
+name = "whole-characters"
+version = "0.1.0"
+description = "JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+
+[lib]
+doctest = false
+
+[dependencies]
+# Finds the few escapes that can be half of a pair in a log of any size; MIT or Unlicense, already
+# in the lock.
+memchr = "2"
+
+[lints]
+workspace = true

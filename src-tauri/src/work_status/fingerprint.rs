@@ -90,11 +90,7 @@ fn base_branches(common: &Path) -> Vec<String> {
         .filter(|name| !name.split('/').any(|part| part.is_empty() || part == ".."));
     remote_head
         .into_iter()
-        .chain(
-            crate::git::base_line::BASE_CANDIDATES
-                .iter()
-                .map(ToString::to_string),
-        )
+        .chain(crate::git::BASE_CANDIDATES.iter().map(ToString::to_string))
         .collect()
 }
 

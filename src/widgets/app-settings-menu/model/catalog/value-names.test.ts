@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
+import { FEATURES } from '@/features/listed';
 import { CANVAS_BACKGROUNDS, GLYPH_SETS } from '@/shared/lib/preferences/canvas-appearance-preferences';
 import { MAP_SPEEDS } from '@/shared/lib/preferences/map-navigation-speed-preferences';
 import { TEXT_SIZES } from '@/shared/lib/preferences/text-size';
+import { choiceName, switchName, tableName } from '@/shared/lib/settings/value-names';
 
 import { SETTINGS_CATALOG, settingsEntryOf } from './index';
-import { choiceName, switchName, tableName } from './value-names';
 
 type Catalog = { [key: string]: string | Catalog };
 
@@ -36,6 +37,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'compile-brain': ['agent', 'local'],
   'frame-meter': [true, false],
   'update-auto': ['on', 'off'],
+  ...Object.fromEntries(FEATURES.flatMap(({ settings }) => settings?.rows.filter((row) => 'onOff' in row) ?? []).map(({ id }) => [id, [true, false]])),
 };
 
 describe('settings value names', () => {

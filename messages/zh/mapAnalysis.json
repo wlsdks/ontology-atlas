@@ -25,6 +25,7 @@
     "rowFirst": "已上地图 {after, number}% · 新增 {added, number} 个概念，修改 {changed, number} 个",
     "rowNoShare": "新增 {added, number} 个概念，修改 {changed, number} 个",
     "earlier": "更早的 {count, number} 次分析在这个文件夹的 .ontology-atlas/map-analysis.jsonl 文件里。",
+    "newerLines": ".ontology-atlas/map-analysis.jsonl 中有 {count, number} 行由较新的 Atlas 写入，此 Atlas 保留原样，不在这里列出。",
     "noRecord": "这个文件夹里还没有分析记录。下次智能体往地图上添加概念时，就会从那时开始记录。",
     "where": "这份记录保存在这个文件夹的 .ontology-atlas/map-analysis.jsonl 文件里。Git 默认不包含这个文件，所以把文件夹复制到别处后，那里的记录会重新开始。",
     "unreadable": "Atlas 无法读取 .ontology-atlas/map-analysis.jsonl，所以无法列出各次分析。上面的比例来自项目笔记。下次分析会按原样接着写入这个文件。"

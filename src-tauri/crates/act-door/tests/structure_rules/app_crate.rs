@@ -12,7 +12,8 @@ use crate::words::{self, Words};
 
 const APP: &str = "ontology_atlas";
 /// Where new code of the app crate goes; every other module is on the list.
-const PLACES: [&str; 3] = ["app_shell", "transports", "compositions"];
+const PLACES: [&str; 4] = ["app_shell", "transports", "compositions", FEATURES];
+pub const FEATURES: &str = "features";
 /// The crates a transport calls the dispatcher by.
 const DISPATCHER: [&str; 2] = ["act_door", "atlas_contract"];
 const LOWER: &str = "`ATLAS_LOWER_LISTS=1 cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test structure_rules`";
@@ -179,7 +180,10 @@ pub fn read(modules: &[Module], crates: &BTreeSet<String>) -> AppCrate {
                 if from == "transports" {
                     misplaced.insert(transport_offence(&module.path, &to));
                 }
-                now.edges.insert(format!("{from} -> {to}"));
+                // Nothing but the root may name a feature, so what one uses ties no two modules.
+                if from != FEATURES {
+                    now.edges.insert(format!("{from} -> {to}"));
+                }
             }
         }
         for path in &words.paths {

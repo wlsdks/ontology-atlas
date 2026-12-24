@@ -1,117 +1,12 @@
 use crate::lower_hex::lower_hex;
+use crate::vault::read::read_text_without_links;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 pub(crate) fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", lower_hex(&Sha256::digest(bytes)))
-}
-
-pub(crate) fn read_text(root: &Path, relative: &Path) -> Result<String, String> {
-    if relative
-        .components()
-        .any(|c| !matches!(c, Component::Normal(_)))
-    {
-        return Err("unsafe_path".into());
-    }
-    #[cfg(unix)]
-    {
-        let handle = crate::confined_files::open_absolute_directory_no_follow(root)?;
-        let parent = crate::confined_files::open_relative_directory(
-            &handle,
-            relative.parent().unwrap_or_else(|| Path::new("")),
-        )?
-        .ok_or("source_unavailable")?;
-        let name = std::ffi::CString::new(
-            relative
-                .file_name()
-                .ok_or("unsafe_path")?
-                .as_encoded_bytes(),
-        )
-        .map_err(|_| "unsafe_path")?;
-        crate::confined_files::read_entry_text(&parent, &name)?
-            .ok_or_else(|| "source_unavailable".into())
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = root;
-        Err("unsupported_platform".into())
-    }
-}
-
-pub(crate) struct BoundSource {
-    pub root: PathBuf,
-    pub source_id: String,
-    pub kind: String,
-    pub binding_digest: String,
-}
-pub(crate) fn resolve_binding(vault: &Path, project: &str) -> Result<BoundSource, String> {
-    let binding = resolve_binding_metadata(vault, project)?;
-    crate::canonical_source_root(&binding.root.to_string_lossy())?;
-    Ok(binding)
-}
-pub(crate) fn resolve_binding_metadata(vault: &Path, project: &str) -> Result<BoundSource, String> {
-    let text = read_text(vault, Path::new(".ontology-atlas/project-sources.json"))?;
-    let data: Value = serde_json::from_str(&text).map_err(|_| "binding_invalid")?;
-    binding_from_value(&data, project)
-}
-fn binding_from_value(data: &Value, project: &str) -> Result<BoundSource, String> {
-    if data.get("contractVersion").and_then(Value::as_u64) != Some(1) {
-        return Err("binding_invalid".into());
-    }
-    let matches: Vec<_> = data
-        .get("bindings")
-        .and_then(Value::as_array)
-        .ok_or("binding_invalid")?
-        .iter()
-        .filter(|b| b.get("projectSlug").and_then(Value::as_str) == Some(project))
-        .collect();
-    let [binding] = matches.as_slice() else {
-        return Err("binding_ambiguous".into());
-    };
-    let root = binding
-        .get("rootPath")
-        .and_then(Value::as_str)
-        .ok_or("binding_invalid")?;
-    let source_id = binding
-        .get("sourceId")
-        .and_then(Value::as_str)
-        .ok_or("binding_invalid")?;
-    let kind = binding
-        .get("kind")
-        .and_then(Value::as_str)
-        .ok_or("binding_invalid")?;
-    if !matches!(kind, "git" | "folder")
-        || !Path::new(root).is_absolute()
-        || binding.get("boundAt").and_then(Value::as_str).is_none()
-    {
-        return Err("binding_invalid".into());
-    }
-    let receipt = binding.get("receipt").ok_or("binding_invalid")?;
-    if receipt.get("projectSlug").and_then(Value::as_str) != Some(project)
-        || receipt.get("sourceId").and_then(Value::as_str) != Some(source_id)
-        || receipt.get("sourceKind").and_then(Value::as_str) != Some(kind)
-    {
-        return Err("binding_invalid".into());
-    }
-    let root = crate::verbatim::canonicalize(root).map_err(|_| "source_unavailable")?;
-    if !root.is_dir() {
-        return Err("source_unavailable".into());
-    }
-    if crate::source_digest(&[kind.as_bytes(), root.to_string_lossy().as_bytes()]) != source_id {
-        return Err("binding_identity_changed".into());
-    }
-    Ok(BoundSource {
-        root,
-        source_id: source_id.into(),
-        kind: kind.into(),
-        binding_digest: digest(
-            serde_json::to_string(binding)
-                .map_err(|_| "binding_invalid")?
-                .as_bytes(),
-        ),
-    })
 }
 
 pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
@@ -124,7 +19,7 @@ pub(crate) fn vault_digest(vault: &Path) -> Result<String, String> {
     let mut hash = Sha256::new();
     let mut total = 0;
     for path in files {
-        let text = read_text(vault, &path)?;
+        let text = read_text_without_links(vault, &path)?;
         total += text.len();
         if total > 8 * 1024 * 1024 {
             return Err("vault_limit".into());
@@ -558,7 +453,7 @@ pub(crate) fn source_witness(root: &Path, source: &SourceObservation, path: &str
     }
     let captured = entry
         .and_then(|e| e.text.clone())
-        .or_else(|| read_text(root, Path::new(path)).ok());
+        .or_else(|| read_text_without_links(root, Path::new(path)).ok());
     let Some(text) = captured else {
         return json!({"path":path,"status":"refused","reason":"source_bytes_unavailable"});
     };
@@ -683,36 +578,10 @@ pub(crate) fn excerpt_source_path(path: &Path) -> bool {
             )
         ))
 }
-pub(crate) fn verify_identity(binding: &BoundSource) -> Result<(), String> {
-    let git_root = crate::git::find_repo_root(&binding.root)?;
-    let kind = if git_root.is_some() { "git" } else { "folder" };
-    if git_root.as_ref().is_some_and(|p| p != &binding.root) || kind != binding.kind {
-        return Err("binding_identity_changed".into());
-    }
-    let root = binding.root.to_string_lossy();
-    let expected = crate::source_digest(&[kind.as_bytes(), root.as_bytes()]);
-    if expected != binding.source_id {
-        return Err("binding_identity_changed".into());
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
-    #[test]
-    fn duplicate_bindings_are_refused_before_a_root_is_used() {
-        let binding = json!({"projectSlug":"project"});
-        assert!(
-            binding_from_value(
-                &json!({"contractVersion":1,"bindings":[binding.clone(),binding]}),
-                "project"
-            )
-            .is_err()
-        );
-    }
     #[test]
     fn full_body_digest_changes_even_when_graph_shape_and_text_length_do_not() {
         assert_ne!(
@@ -742,9 +611,5 @@ mod tests {
             admitted_names(whole.into_iter(), Path::new(""), &mut result).unwrap(),
             ["first.ts", "second.ts"]
         );
-    }
-    #[test]
-    fn traversal_is_never_a_read_selector() {
-        assert!(read_text(Path::new("/tmp"), Path::new("../outside")).is_err());
     }
 }

@@ -19,7 +19,6 @@ a request, then `src/dispatch.rs` for the checks every call passes.
 | `src/served_versions.rs` | The version (time and SHA-256) of each file the session last gave a time for or wrote, so an `expected_mtime` it gave is checked against those bytes: an edit inside the clock's grain keeps the time |
 | `src/consent/` | The question a person is asked before a write (`elicitation/create`): its text per tool, the answer read, and every refusal in words |
 | `src/audit/` | What a finished write adds to `.ontology-atlas/activity.jsonl` and `map-analysis.jsonl`, through `confined-files`' `VaultSidecar` |
-| `src/analysis_records/` | The analysis records in `.ontology-atlas/analyses`: one record read whole, judged against its format and digests (see its own README) |
 | `src/arguments.rs`, `src/answer.rs` | A call's arguments as JSON text read as the type a handler expects; `ToolOutput`, what a handler returns, and how it is written |
 | `src/error.rs` | `ToolError` and `ErrorCode`: the code is chosen where the failure is made, never read from its message |
 | `src/surface.rs` + `surface/` | The generated tool list, registry, instructions and guides the program embeds and sends as written |

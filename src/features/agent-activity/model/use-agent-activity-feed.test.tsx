@@ -2,11 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({
-  vault: { agentActivityLog: { kind: 'absent' }, agentActivityStatus: null, acpWorkReceipts: [], manifest: null, status: 'idle' } as Record<string, unknown>,
+  vault: { agentActivityLog: { kind: 'absent' }, agentActivityStatus: null, agentWork: { kind: 'absent' }, manifest: null, status: 'idle' } as Record<string, unknown>,
 }));
 const health = vi.hoisted(() => ({ ask: vi.fn() }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => session.vault,
+  freshHeartbeat: () => null,
   useVaultIdentityScope: () => 'test',
   heldFolderOf: (manifest: { identity: unknown } | null) => manifest,
 }));

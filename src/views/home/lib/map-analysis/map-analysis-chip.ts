@@ -49,6 +49,8 @@ export interface MapAnalysisChipModel {
   rows: MapAnalysisRow[];
   earlier: number;
   record: MapAnalysisRecordState['kind'];
+  /** Lines of the record a newer Atlas wrote, which no row lists. */
+  newerLines: number;
   /** Abilities the project note lists off the map, which the mapping run reads; mapping the rest is offered only above zero. */
   offMap: number;
   /** When the pill stops reading as running unless another line arrives; null when it does not run on the record's time. */
@@ -101,8 +103,15 @@ function rowsOf(analyses: readonly MapAnalysis[]): MapAnalysisRow[] {
   return rows.reverse();
 }
 
-function startingModel(record: MapAnalysisRecordState['kind']): MapAnalysisChipModel {
-  return { pill: { kind: 'starting' }, share: null, counted: null, rows: [], earlier: 0, record, offMap: 0, runningUntilMs: null };
+function newerLinesOf(record: MapAnalysisRecordState): number {
+  return record.kind === 'read' ? record.newerLines : 0;
+}
+
+function startingModel(record: MapAnalysisRecordState): MapAnalysisChipModel {
+  return {
+    pill: { kind: 'starting' }, share: null, counted: null, rows: [], earlier: 0,
+    record: record.kind, newerLines: newerLinesOf(record), offMap: 0, runningUntilMs: null,
+  };
 }
 
 /**
@@ -110,7 +119,7 @@ function startingModel(record: MapAnalysisRecordState['kind']): MapAnalysisChipM
  * running on an empty map that could start one.
  */
 export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisChipModel | null {
-  const starting = input.turnRunning && input.mapEmpty ? startingModel(input.record.kind) : null;
+  const starting = input.turnRunning && input.mapEmpty ? startingModel(input.record) : null;
   if (!input.hasProject) return starting;
   const analyses = input.record.kind === 'read' ? input.record.analyses : [];
   const latest = analyses.at(-1) ?? null;
@@ -130,10 +139,10 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
       : null;
   const running = input.pressRunning || input.turnRunning || runningUntilMs !== null;
   // A first build rewrites the project's line as it goes; its share means something once it ends.
-  const firstBuild = analyses.length === 0 || (analyses.length === 1 && runningUntilMs !== null);
+  const firstBuild = newerLinesOf(input.record) === 0 && (analyses.length === 0 || (analyses.length === 1 && runningUntilMs !== null));
   // A press of Map the rest of the code starts from a share already on the map, so it is never a
   // first build: the chip keeps that share, the figure the press's own progress row counts.
-  if (input.turnRunning && !input.pressRunning && firstBuild) return { ...startingModel(input.record.kind), rows: rowsOf(analyses) };
+  if (input.turnRunning && !input.pressRunning && firstBuild) return { ...startingModel(input.record), rows: rowsOf(analyses) };
   const when = latestAtMs !== null ? analysisWhen(latestAtMs, input.nowMs) : null;
 
   let pill: MapAnalysisPill;
@@ -151,6 +160,7 @@ export function mapAnalysisChipModel(input: MapAnalysisChipInput): MapAnalysisCh
     rows: rows.slice(0, MAP_ANALYSIS_ROWS_SHOWN),
     earlier: Math.max(0, rows.length - MAP_ANALYSIS_ROWS_SHOWN),
     record: input.record.kind,
+    newerLines: newerLinesOf(input.record),
     offMap: noteShare ? noteShare.total - noteShare.mapped : 0,
     runningUntilMs: input.pressRunning ? null : runningUntilMs,
   };

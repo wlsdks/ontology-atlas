@@ -12,7 +12,6 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { applyPrune, githubPulls, headLanded, makeGit, parseWorktrees, prunePlan } from './bundle-branches.mjs';
 
@@ -309,7 +308,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
   throw new Error('usage: integration.mjs start <topic> | add <branch> [--over=<why>] | pr --title=<title> [--notes=<file>] | prune [<integration branch>] [--apply]');
 }
 
-if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     process.exitCode = runIntegration(process.argv.slice(2));
   } catch (error) {

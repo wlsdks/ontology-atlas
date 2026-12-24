@@ -45,7 +45,7 @@ describe("pre-commit hook wiring", () => {
       writeFileSync(join(repo, "docs", "GUIDE.md"), "GOOD\n");
       execFileSync("git", ["add", "docs/GUIDE.md"], { cwd: repo });
       const fakeNode = join(bin, "node");
-      writeFileSync(fakeNode, "#!/bin/sh\ngrep -q BROKEN docs/GUIDE.md && exit 9\nexit 0\n");
+      writeFileSync(fakeNode, "#!/bin/sh\n[ \"$1\" = --input-type=module ] && exit 0\ngrep -q BROKEN docs/GUIDE.md && exit 9\nexit 0\n");
       chmodSync(fakeNode, 0o755);
       const run = () => spawnSync(HOOK, [], {
         cwd: repo,

@@ -1,4 +1,4 @@
-import { createFile, openToChange, writeAppRecord, type FileToChange } from './checked-save';
+import { createFile, openToChange, type FileToChange } from './checked-save';
 import { isNotFoundError } from './not-found';
 import { openVaultSidecar } from './vault-sidecar';
 
@@ -15,14 +15,6 @@ async function readForChange(vault: FileSystemDirectoryHandle, name: string): Pr
     if (isNotFoundError(error)) return null;
     throw error;
   }
-}
-
-/** A record of the app's own last result: the copy of the app that finishes later replaces the other's. */
-export function openAppRecordFile(vault: FileSystemDirectoryHandle, name: string): SidecarFile {
-  return {
-    read: async () => (await readForChange(vault, name))?.text ?? null,
-    write: async (text) => writeAppRecord(await openVaultSidecar(vault, { create: true }), name, text),
-  };
 }
 
 /**

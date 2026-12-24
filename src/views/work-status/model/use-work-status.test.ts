@@ -1,12 +1,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { lateAfter } from '@/tests/helpers/late-read';
+import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
+import { boardAnswer, processAnswer, worktreeAnswer } from '@/tests/helpers/work-status-answers';
 import { WATCH_INTERVAL_MS, useWorkStatus } from './use-work-status';
 
 const bridge = vi.hoisted(() => ({
-  readWorkStatus: vi.fn(),
-  readWorkStatusFingerprint: vi.fn(),
+  readWorkStatus: vi.fn<ReadOf<'work_status_read'>>(),
+  readWorkStatusFingerprint: vi.fn<ReadOf<'work_status_fingerprint'>>(),
 }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(bridge));
 
@@ -40,7 +41,7 @@ describe('useWorkStatus', () => {
     vi.useFakeTimers();
     visibility = 'visible';
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
-    bridge.readWorkStatus.mockResolvedValue({ status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, worktrees: [] });
+    bridge.readWorkStatus.mockResolvedValue(boardAnswer());
     bridge.readWorkStatusFingerprint.mockResolvedValue('same');
   });
 
@@ -139,8 +140,8 @@ describe('useWorkStatus', () => {
     expect(result.current.failure).toBe('late');
     rerender({ attempt: 1 });
     expect(result.current).toMatchObject({ snapshot: null, failure: null });
-    for (const [attempt, status] of ['ready', 'ungranted'].entries()) {
-      bridge.readWorkStatus.mockResolvedValue({ status, root: '/repo', whole: true, worktrees: [] });
+    for (const [attempt, status] of (['ready', 'ungranted'] as const).entries()) {
+      bridge.readWorkStatus.mockResolvedValue(boardAnswer({ status }));
       rerender({ attempt: 2 * attempt + 2 });
       await settle(1000);
       rerender({ attempt: 2 * attempt + 3 });
@@ -150,7 +151,7 @@ describe('useWorkStatus', () => {
   });
 
   it('asks for the rest of a board with a late part within a minute, and no more once it is whole', async () => {
-    bridge.readWorkStatus.mockResolvedValueOnce({ status: 'ready', root: '/repo', whole: false, worktrees: [] });
+    bridge.readWorkStatus.mockResolvedValueOnce(boardAnswer({ whole: false }));
     renderHook(() => useWorkStatus('/repo'));
     await settle(65_000);
     expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
@@ -166,10 +167,10 @@ describe('useWorkStatus', () => {
     expect(bridge.readWorkStatus.mock.calls.length).toBeLessThanOrEqual(11);
   });
 
-  const refused = { status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'unknown', why: 'refused' }, worktrees: [] };
+  const refused = boardAnswer({ agentProcessesRead: { kind: 'unknown', why: 'refused' } });
 
   it('keeps the board with its agents while the system refuses its processes, says its age, and reads at once when it tells them', async () => {
-    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }, { id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    bridge.readWorkStatus.mockResolvedValue(boardAnswer({ worktrees: [worktreeAnswer('a'), worktreeAnswer('b', { agentProcesses: [processAnswer(41)] })] }));
     const { result } = renderHook(() => useWorkStatus('/repo'));
     await flush();
     const shown = result.current;
@@ -179,13 +180,13 @@ describe('useWorkStatus', () => {
     expect(result.current).toEqual({ ...shown, failure: 'late' });
     expect(bridge.readWorkStatus).toHaveBeenCalledTimes(2);
     bridge.readWorkStatusFingerprint.mockResolvedValue('same');
-    bridge.readWorkStatus.mockResolvedValue(shown.snapshot);
+    bridge.readWorkStatus.mockResolvedValue(shown.snapshot!);
     await settle(4000);
     expect(result.current).toMatchObject({ snapshot: shown.snapshot, failure: null });
   });
 
   it('keeps the board with its agents and says that nothing reads them any more once their reader stopped', async () => {
-    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'b', agentProcesses: [{ pid: 41 }], acpPids: [] }] });
+    bridge.readWorkStatus.mockResolvedValue(boardAnswer({ worktrees: [worktreeAnswer('b', { agentProcesses: [processAnswer(41)] })] }));
     const { result } = renderHook(() => useWorkStatus('/repo'));
     await flush();
     const shown = result.current;
@@ -196,7 +197,7 @@ describe('useWorkStatus', () => {
   });
 
   it('does not keep a board on which nobody worked, which would go on saying so', async () => {
-    bridge.readWorkStatus.mockResolvedValue({ ...refused, agentProcessesRead: { kind: 'known' }, worktrees: [{ id: 'a', agentProcesses: [], acpPids: [] }] });
+    bridge.readWorkStatus.mockResolvedValue(boardAnswer({ worktrees: [worktreeAnswer('a')] }));
     const { result } = renderHook(() => useWorkStatus('/repo'));
     await flush();
     bridge.readWorkStatusFingerprint.mockResolvedValue(null);

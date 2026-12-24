@@ -89,6 +89,20 @@ describe.each([['en', messages], ['ko', koMessages]] as const)('local Compile th
     expect(card).toHaveTextContent(compile.runnerSaid.replace('{detail}', said));
   });
 
+  it('says that a model check whose end was not recorded may have been sent, and blames no runner', () => {
+    const card = stop({ failure: { kind: 'turn', code: 'failed', detail: 'audit-end-failed: audit-log-busy' } });
+    expect(card).toHaveTextContent(words.failures['audit-end-failed']);
+    expect(card).not.toHaveTextContent(compile.failure.failed);
+    openDetails();
+    expect(card).toHaveTextContent('audit-end-failed: audit-log-busy');
+    expect(card).not.toHaveTextContent(compile.runnerSaid.split('{detail}')[0]!.trim());
+  });
+
+  it("leaves a failure's own words that only look like an OS error to the card", () => {
+    const card = stop({ failure: { kind: 'turn', code: 'failed', detail: 'open /models/x.gguf: no such file or directory' } });
+    expect(card).toHaveTextContent(compile.failure.failed);
+  });
+
   it('keeps the saved files on screen and folds both errors when the reload failed too', () => {
     const card = stop({
       failure: { kind: 'thrown', during: 'write', error: 'Permission denied (os error 13)' },

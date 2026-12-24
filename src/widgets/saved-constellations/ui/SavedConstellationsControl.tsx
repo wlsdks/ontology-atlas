@@ -310,7 +310,9 @@ export function SavedConstellationsControl({
             <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('loading')}</p>
           ) : store.status === 'unavailable' ? (
             <p className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('readOnly')}</p>
-          ) : store.status === 'corrupt' || store.status === 'unsupported' || store.status === 'error' ? (
+          ) : store.status === 'newer' ? (
+            <p role="alert" data-testid="saved-constellations-newer" className="px-2 py-6 text-center text-body text-[color:var(--map-panel-text-secondary)]">{t('newerFile')}</p>
+          ) : store.status === 'damaged' || store.status === 'unsupported' || store.status === 'error' ? (
             <div
               role="alert"
               data-testid="saved-constellations-load-error"

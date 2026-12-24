@@ -102,7 +102,7 @@ written but not shown, or still to be built, and the slice that closes it.
 - **Seam tests.**
   - One shape: pass. An operation type and one list line.
   - One word: pass. Operation; query, fetch, act; authority class.
-  - One way: pass. `catalogue.query::<Q>()` and `catalogue.act::<A>()` are the only registrations.
+  - One way: pass. A line of `act_door::operations!` is the only registration.
   - One failure form: pass. A compile error.
   - One test style: pass. Compile-fail cases, one per wrong addition.
   - No visible joint: pass. An author writes no transport code.

@@ -176,9 +176,10 @@ The public entrypoints remain stable while internal modules own narrower work:
 | `src/widgets/organization-map/` | The second canvas-2D painter, for an organization folder's documents only; it imports nothing from `ontology-map/` and lays out nothing. `model/` holds the node outline shared by paint and hit test (`node-shape.ts`, `hit-test.ts`), the basis stroke, placement that never moves a shown node, drag and tug offsets on the shared springs (`node-motion.ts`), focus easing and stub angles, the camera's geometry, title admission and a frame loop that sleeps at rest; `ui/` paints from `--organization-map-*` and wires pointer, wheel, pinch and keys from `shared/lib/map-canvas/`. |
 | `src-tauri/crates/ontology-graph/` | `graph_compiler.rs` compiles the documents into one graph (`compiled_graph.rs`, `adjacency.rs`, `graph_hash.rs`) and `src/query/` answers `query_ontology`, one function per operation: `walks/` follows edges from a node, `selection/` picks nodes from the whole graph (the brief, health, growth and maintenance answers are there), and `plan/` is the query planner. The crate never opens a file; it reads documents `vault-document` already read. |
 | `src-tauri/crates/vault-document/` + `vault-edit/` + `confined-files/` | The vault's disk layer. `confined-files` is the only crate that touches a file: every path is a type only the vault root can build, so nothing outside the vault or a source root opens. `vault-document` reads documents and the plain reads over them (frontmatter, `schema.rs`, validation, the cache). `vault-edit` makes the exact new text of a write, so a write changes only the lines it means to; applying it is the job of `confined-files`, and the checkpoint in `mcp-server` decides whether it may happen. On Windows every write of a vault or library file (a save, a new note, an imported source, an analysis record) holds its folder open (`HeldFolder`): the handle's final path must be the real path that was checked, and the file is created and renamed relative to that handle, so a junction swapped in after the check cannot carry the write out. |
+| `src-tauri/src/lib.rs` | The root. The app crate's modules name one another in one order with no cycle (`docs/architecture/layers.md` 4.4, held by T23), so what a lower one needs of a higher one is passed in here: the grants' repository lookup, the folder watcher's listener, the Improve history to forget, and the folder and tools of a model's turn (`llm/folder_side.rs`, filled by `vault_agent_tools/agent_folder.rs`) |
 | `src-tauri/src/directory_handles.rs` + `system_calls/` | The app's own file access and system calls; processes are `src-tauri/crates/machine-calls`'s. `directory_handles` is the one root-to-leaf `O_NOFOLLOW` walk and the folder listing, on owned descriptors through `rustix`. `system_calls/` (`macos/`, `unix.rs`, `windows.rs`, `model_weights.rs`) holds every `unsafe` block in the app crate: system calls no safe crate in the graph wraps, each behind a safe function; `#![deny(unsafe_code)]` in `lib.rs` refuses `unsafe` anywhere else, and `unsafe_confined.rs` reads every file whatever its `cfg`, so neither an `allow` nor a platform hides one. |
 | `src-tauri/src/work_status/` | Running's facts. `operations.rs` declares its reads for the catalogue and `operations/<command>.rs` holds each one's input, answer and `Fetch`; they reach the app only through `Running` (`running.rs`: the data folder and the pids of Atlas's own agent sessions), so an operation names no Tauri type. The repository a caller names is an `AskedRepository`, whose folder is reached only through its grant, asked while the read runs; `unread.rs` says why one was not read. The switches, the server stop and the cleanup are still plain Tauri commands. |
-| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass both logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` is the first (`vault_activity_log`). |
+| `src-tauri/crates/vault-records/` + `src-tauri/src/vault/operations/` | The records of a vault as the page is told them. `vault-records` holds one type and one parser for each file over bytes someone else opened, and the one pass the logs are read with (`log.rs`); it names no path and asks no time. An operation takes the vault as an `AskedVault`, which only the grants turn into a `GrantedVault`; that alone opens the vault's `.ontology-atlas/`. `activity.jsonl` (`vault_activity_log`), `llm-audit.jsonl` (`vault_sent_log`), `rounds-ledger.jsonl` (`vault_rounds_ledger`), `map-check-result.json` (`vault_finished_check`) and `agent-activity.json` (`vault_agent_heartbeat`) are read so. |
 | `src-tauri/crates/automation-flow/` | An automation as a Markdown file (`automations/<name>.md` at a folder's root): `file_read.rs` reads the frontmatter's blocks and lines and the body's `## <id>` instructions, `judge.rs` is the one judge every writer passes and answers the automation or refusals that name the block and field, `layout_order.rs` and `sentence.rs` give the screen layers and the parts of its sentence as data, `file_write.rs` writes the one canonical form. `ready_made.rs` holds the organization folder's six ready-made automations in English and in Korean, built in from `templates/organization/automations/` and `templates/organization/ko/automations/`. The app's commands in `src-tauri/src/automations.rs` list the opened folder's files, list the ready-made ones and add one by name; an organization folder's Automations screen (`src/views/automations/ui/organization/`) draws them through `src/shared/lib/automations/`. Nothing runs an automation yet. |
 | `src/views/automations/ui/AutomationsPage.tsx` | Owns lane and selected-schedule navigation. `AutomationScheduleRow` displays timing/status and targets the runner's existing actions; `AutomationRunHistory` owns latest/older result presentation; the Documents lane draws the `round-ledger` widget below the list once a document pass has run. Scheduling and execution authority remain in Library rounds. |
 
@@ -378,6 +379,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `test-git-settings` | foundation | shared | `src-tauri/crates/test-git-settings` |
 | `vault-document` | foundation | vault | `src-tauri/crates/vault-document` |
 | `vault-index` | foundation | vault | `src-tauri/crates/vault-index` |
+| `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
@@ -409,6 +411,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `workaround-count` | rule | connected-source | `src-tauri/crates/workaround-count` |
 | `worktree-conflicts` | rule | repository | `src-tauri/crates/worktree-conflicts` |
 | `machine-facts` | service | machine | `src-tauri/crates/machine-facts` |
+| `turn-engine` | service | conversations | `src-tauri/crates/turn-engine` |
 | `mcp-server` | program | shared | `src-tauri/crates/mcp-server` |
 | `ontology-atlas` | program | shell | `src-tauri` |
 | `site-data` | program | vault | `src-tauri/crates/site-data` |
@@ -937,9 +940,9 @@ link that works everywhere.
 ### In-app coding agents over ACP (2026-08-16)
 
 ACP turn observers capture start/completion identity before a later selection
-can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts` codec
-owns diagnostic Markdown for the app, and the server's Rust reader reads the same format
-(`src-tauri/crates/analysis-archive-format` holds what both agree on);
+can change the context. The framework-free `src/entities/analysis-record/model/analysis-record.mts`
+writes a record's Markdown, and the crate `src-tauri/crates/analysis-archive-format` is its one
+reader, for the app (`vault_analyses`) and the MCP server;
 `features/acp-session` captures the map conversation's actual full-body
 results; `widgets/analysis-workbench` renders the map dock's conversation only,
 with the save state of a recorded turn. The native
@@ -948,10 +951,9 @@ with the save state of a recorded turn. The native
 into ontology nodes. A dated architecture observation is reconstructed
 only against its matching profile snapshot. [Contract and boundaries](contracts/analysis-records.md).
 
-History page selection shares a pure bounded filename collector from
-`src/entities/analysis-record/lib/name-page.mts`, which the app's file-handle
-iterator feeds with lexical ordering, strict cursors, and scanned-file totals
-before filtering parsed records. The server reads one record by its id.
+The app reads the newest 30 records: `NewestFiles` keeps only that many names of a
+folder of any size, and the files are read one at a time. The server reads one
+record by its id.
 
 Queued permission requests preserve the JSON-RPC request ID without coercing
 numeric and string IDs together. `askPermission`
@@ -1094,7 +1096,8 @@ graph. The separation is a property of the **walk**, not a filter applied later.
   local-time cadence math, the `.ontology-atlas/rounds.json` store and the
   `rounds-ledger.jsonl` pass ledger (500-line cap), and the map check's two files beside
   them: `map-check-schedule.json`, apart so an older build never meets its kind, and
-  `map-check-result.json`, the last finished check. `src/features/library-rounds/`
+  `map-check-result.json`, the last finished check. Rust reads the ledger and that check
+  (`src-tauri/crates/vault-records/`); the page writes them. `src/features/library-rounds/`
   holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as
   code), the service pass brief, the local consistency pass, and the tick planner.
   `src/views/library/lib/rounds/use-rounds-runner.ts` is the clock and the hands: one
@@ -1377,13 +1380,11 @@ in a test browser that installs the faked app runtime). The bundled
                            local runners by address, Keychain keys, the experimental Jev
                            check and the sent-log count; the settings Agents pane keeps door
                            rows to it and to MCP (2026-10-02).
-                           Native sent-log reads use audit_read.rs: one caller-owned,
-                           generation-validated descriptor, raw pulls up to 1MiB,
-                           four aggregate slots and idle/total leases. Unsupported
-                           platforms retain existing file transport. Changed/failed/
-                           expired bounded reads remain unavailable with Retry;
-                           only complete scans publish count
-                           and five recent rows. Keychain presence
+                           `vault_sent_log` tells the sent log from one pass: five
+                           recent rows, the whole count, and how many lines a newer
+                           Atlas wrote or nobody can read, each said on the screen.
+                           A read that changed, failed or ran out of time is
+                           unavailable with Retry, never a part. Keychain presence
                            lookups dispatch off the window event thread. A renderer
                            shares only pending lookups per provider; mutation
                            boundaries detach older reads and completed values are
@@ -1681,7 +1682,8 @@ The `docs-vault:build` step is automatic via `predev` and `prebuild` npm hooks. 
 - Cross-locale pivot (LocaleSwitch): the router's `buildLocation` for the same screen with another
   `locale` param, `search` and `hash` carried.
 - Translation key namespaces: one file per namespace per locale,
-  `messages/<locale>/<Namespace>.json` (kept in parity). `pnpm messages:build`
+  `messages/<locale>/<Namespace>.json` (kept in parity), or in the folder of a feature that can leave
+  whole, `src/features/<folder>/messages/<locale>/<id>.json`. `pnpm messages:build`
   composes the ignored `messages/<locale>.json` that tests import; installation, checkout and merge hooks, `predev`, `build`, and
   Vitest's global setup run it.
 

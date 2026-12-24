@@ -1,6 +1,6 @@
 /**
- * The browser-safe authority for analysis Markdown. Node loads it through native type
- * stripping (the end-to-end specs do), so keep it free of React, path aliases and filesystem
+ * What the page writes of an analysis; Rust reads it (`src-tauri/crates/analysis-archive-format`).
+ * Node loads it through native type stripping (the end-to-end specs do), so keep it free of React, path aliases and filesystem
  * imports; an analysis is a diagnostic record, not a kind.
  */
 export const ANALYSIS_SCHEMA = 'atlas-analysis/v1' as const;
@@ -92,13 +92,8 @@ type AnalysisCompatibility = { status: 'current' | 'stale' | 'unknown'; reasons:
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
-const FILE_NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.md$/;
 const RUN_KEYS = ['schema', 'recordType', 'id', 'createdAt', 'mode', 'scope', 'request', 'origin', 'basis', 'evidence', 'observations', 'profileSnapshot', 'toolReads', 'sourceAccess', 'findings', 'qualification', 'answer'];
 const REVIEW_KEYS = ['schema', 'recordType', 'id', 'createdAt', 'runId', 'findingId', 'disposition', 'actor', 'rationale'];
-const UNSUPPORTED_METADATA = 'Analysis metadata must use the supported JSON flow values.';
-/** The most containers one metadata value may nest. The Rust reader refuses a deeper one, so a record the app writes must stay within it. */
-const METADATA_DEPTH_MAX = 127;
-
 function object(value: unknown, name: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error(`${name} must be a plain object.`);
   return value as Record<string, unknown>;
@@ -148,24 +143,6 @@ function timestamp(value: unknown): asserts value is string {
   text(value, 'createdAt', false, 24);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) {
     throw new Error('createdAt must be an exact UTC timestamp.');
-  }
-}
-
-/** One metadata value as the Rust reader takes it: JSON, nested within the depth limit, with no half of a surrogate pair in a string or a name. */
-function metadataValue(source: string): unknown {
-  let value: unknown;
-  try {
-    value = JSON.parse(source, (key, member) => {
-      if (!key.isWellFormed() || (typeof member === 'string' && !member.isWellFormed())) throw new Error(UNSUPPORTED_METADATA);
-      return member;
-    });
-  } catch { throw new Error(UNSUPPORTED_METADATA); }
-  let level: unknown[] = [value];
-  for (let depth = 0; ; depth += 1) {
-    const containers = level.filter((item): item is object => typeof item === 'object' && item !== null);
-    if (!containers.length) return value;
-    if (depth >= METADATA_DEPTH_MAX) throw new Error(UNSUPPORTED_METADATA);
-    level = containers.flatMap((item) => Object.values(item));
   }
 }
 
@@ -318,34 +295,10 @@ export function serializeAnalysisRecord(value: AnalysisRecord): string {
   return markdown;
 }
 
-export function parseAnalysisRecord(markdown: string): AnalysisRecord {
-  if (new TextEncoder().encode(markdown).byteLength > MAX_ANALYSIS_RECORD_BYTES) throw new Error('Analysis record exceeds the supported byte budget.');
-  const opening = /^---\r?\n/.exec(markdown);
-  if (!opening) throw new Error('Analysis frontmatter is missing.');
-  const rest = markdown.slice(opening[0].length);
-  const closing = /\r?\n---\r?\n/.exec(rest);
-  if (!closing || closing.index > 1_500_000) throw new Error('Analysis frontmatter is incomplete.');
-  const headers: Record<string, unknown> = Object.create(null);
-  for (const line of rest.slice(0, closing.index).split(/\r?\n/)) {
-    const pair = /^([a-zA-Z][a-zA-Z0-9_]*): ([^\r\n]*)$/.exec(line);
-    if (!pair) throw new Error(UNSUPPORTED_METADATA);
-    const key = pair[1] === 'analysis_schema' ? 'schema' : pair[1] === 'record_type' ? 'recordType' : pair[1] === 'created_at' ? 'createdAt' : pair[1];
-    if (Object.hasOwn(headers, key)) throw new Error(`Duplicate analysis metadata: ${key}.`);
-    headers[key] = metadataValue(pair[2]);
-  }
-  const body = rest.slice(closing.index + closing[0].length);
-  headers[headers.recordType === 'review' ? 'rationale' : 'answer'] = body;
-  return validateAnalysisRecord({ ...headers });
-}
-
 export function analysisRecordFileName(record: Pick<AnalysisRecord, 'id' | 'createdAt'>): string {
   uuid(record.id, 'record id');
   timestamp(record.createdAt);
   return `${record.createdAt.replace(/[:.]/g, '-')}-${record.id}.md`;
-}
-
-export function isAnalysisRecordFileName(name: string): boolean {
-  return FILE_NAME.test(name);
 }
 
 /** Hashes are evidence identity, never a percentage of semantic correctness. */
@@ -363,23 +316,6 @@ async function analysisTextDigest(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digestBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return `sha256:${Array.from(digestBytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-}
-
-export async function verifyAnalysisEvidence(record: AnalysisRun): Promise<string[]> {
-  const problems: string[] = [];
-  const basis = new Map(record.basis.documents.map((item) => [item.slug, item.digest]));
-  if (record.profileSnapshot && await analysisTextDigest(record.profileSnapshot.markdown) !== record.profileSnapshot.digest) problems.push('profile_snapshot_digest_mismatch');
-  for (const evidence of record.evidence) {
-    const current = await analysisDigest({ frontmatter: evidence.frontmatter, body: evidence.body });
-    if (current !== evidence.digest) problems.push(`evidence_digest_mismatch:${evidence.slug}`);
-    if (basis.get(evidence.slug) !== evidence.digest) problems.push(`evidence_basis_mismatch:${evidence.slug}`);
-  }
-  if (record.qualification.status === 'grounded' && basis.size !== record.evidence.length) problems.push('evidence_basis_incomplete');
-  for (const observation of record.observations) {
-    if (await analysisDigest(observation.result) !== observation.digest) problems.push(`observation_digest_mismatch:${observation.toolCallId}`);
-    if (!record.toolReads.some((read) => read.id === observation.toolCallId && read.name === observation.name && read.status === 'completed')) problems.push(`observation_read_missing:${observation.toolCallId}`);
-  }
-  return problems;
 }
 
 export function compareAnalysisBasis(recorded: AnalysisBasis, current: AnalysisBasis): AnalysisCompatibility {

@@ -9,6 +9,8 @@ mod disk;
 mod download;
 mod fetch;
 pub(crate) mod infer;
+#[cfg(test)]
+pub(crate) mod measured;
 pub(crate) mod pins;
 mod protocol;
 mod reference;
@@ -77,7 +79,7 @@ impl audit::Source for BuiltinSource {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Stage {
+pub(crate) enum ModelStage {
     /// Hashing a file already on disk, before asking the network for the rest.
     Verify,
     Download,
@@ -88,8 +90,8 @@ pub(crate) enum Stage {
 
 /// `done` and `total` are bytes, except in `Check`, which is 0 of 1 until it ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Progress {
-    pub stage: Stage,
+pub(crate) struct ModelProgress {
+    pub stage: ModelStage,
     pub done: u64,
     pub total: u64,
 }
@@ -383,7 +385,7 @@ impl ModelStore {
         &self,
         vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Prepared {
         self.prepare_with(&fetch::HTTPS_ONLY, &PINNED, vault_dir, cancel, on_progress)
     }
@@ -394,7 +396,7 @@ impl ModelStore {
         recipe: &Recipe<'_>,
         vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Prepared {
         let mut report = DownloadReport::default();
         let result = self.prepare_steps(fetch, recipe, vault_dir, cancel, on_progress, &mut report);
@@ -407,7 +409,7 @@ impl ModelStore {
         recipe: &Recipe<'_>,
         vault_dir: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
         report: &mut DownloadReport,
     ) -> Result<(), EmbedError> {
         let _busy = Busy::claim(&self.dir)?;
@@ -525,18 +527,18 @@ impl ModelStore {
         recipe: &Recipe<'_>,
         downloads: &Path,
         cancel: &AtomicBool,
-        on_progress: &mut dyn FnMut(&Progress),
+        on_progress: &mut dyn FnMut(&ModelProgress),
     ) -> Result<(), EmbedError> {
         let converting = self.converting();
         // The download is done: a failure from here is the model's, not the network's.
-        on_progress(&Progress {
-            stage: Stage::Convert,
+        on_progress(&ModelProgress {
+            stage: ModelStage::Convert,
             done: 0,
             total: 0,
         });
         let converted = recipe.work.convert(self, cancel, &mut |done, total| {
-            on_progress(&Progress {
-                stage: Stage::Convert,
+            on_progress(&ModelProgress {
+                stage: ModelStage::Convert,
                 done,
                 total,
             });
@@ -552,8 +554,8 @@ impl ModelStore {
             }
             sync_file(&converting)?;
             let digest = sha256_file(&converting, cancel)?;
-            on_progress(&Progress {
-                stage: Stage::Check,
+            on_progress(&ModelProgress {
+                stage: ModelStage::Check,
                 done: 0,
                 total: 1,
             });
@@ -594,8 +596,8 @@ impl ModelStore {
             serde_json::to_vec(&manifest).map_err(|error| EmbedError::Store(error.to_string()))?;
         write_synced(&self.dir.join(MANIFEST_FILE), &text)?;
         sync_dir(&self.dir)?;
-        on_progress(&Progress {
-            stage: Stage::Check,
+        on_progress(&ModelProgress {
+            stage: ModelStage::Check,
             done: 1,
             total: 1,
         });

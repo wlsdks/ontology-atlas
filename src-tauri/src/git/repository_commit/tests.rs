@@ -304,7 +304,7 @@ fn a_file_the_persons_own_filter_stores_is_not_named() {
     planted.write("cover.psd", "large\n");
     let chosen = planted.shown(&["cover.psd"]);
 
-    let own_git = crate::git::stand_in::install(&folder, Duration::from_mins(1));
+    let own_git = crate::test_git::stand_in::install(&folder, Duration::from_mins(1));
     let answer = planted.press(chosen);
     drop(own_git);
 

@@ -10,7 +10,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const EN = 'vault graph meaning evidence review relation boundary capability element domain agent session index parse render layout canvas release signing update frontmatter markdown history snapshot source import analysis freshness drift proposal approval library wiki passage outline search rank token locale message route panel inspector focus cluster layer watcher cache schema migration tokenizer latency throughput consistency recovery'.split(' ');
 const KOREAN = JSON.parse(readFileSync(new URL('./scale-vault-words.json', import.meta.url), 'utf8'));
@@ -267,7 +266,7 @@ function describesLines(i, concepts, quote) {
   ];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   const [directory, files, shape = 'all'] = process.argv.slice(2);
   if (!directory || !Number.isInteger(Number(files)) || !['all', 'key', 'library', 'linked'].includes(shape)) {
     console.error('usage: node scripts/perf/gen-scale-vault.mjs <dir> <files> <all|key|library|linked>');

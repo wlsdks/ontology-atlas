@@ -10,6 +10,7 @@ import {
   type AnalysisRun,
   type AnalysisScope,
 } from '@/entities/analysis-record';
+import { cutText } from '@/shared/lib/cut-text';
 import { readNoteText } from '@/shared/lib/vault-folder/native-vault/tauri-note-texts';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { resolveNodeAgentTarget, type KnowledgeProjectInsight } from '@/entities/knowledge-graph';
@@ -155,7 +156,7 @@ function findingGroundingProblems(finding: AnalysisFinding, run: AnalysisRun, co
 /** A foreign tool's title may be blank or past the record's bound, which fails the whole save. */
 function bounded(value: string | undefined, max: number): string {
   const trimmed = (value ?? '').trim();
-  return trimmed ? trimmed.slice(0, max) : 'unknown';
+  return trimmed ? cutText(trimmed, max) : 'unknown';
 }
 
 export async function buildAnalysisRun(

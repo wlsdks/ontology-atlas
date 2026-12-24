@@ -320,7 +320,7 @@ pub(crate) fn forget(root: &Path) {
     let Ok(store) = store() else {
         return;
     };
-    let root = crate::verbatim::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let root = crate::verbatim::as_once_canonical(root);
     if let Err(error) = store.forget(&root) {
         log::warn!("the last place could not be deleted: {error}");
     }

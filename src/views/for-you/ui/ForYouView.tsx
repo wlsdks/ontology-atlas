@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import type { ChatWaitResponse } from '@/features/agent-attention';
+import type { ChatWaitResponse } from '@/shared/lib/agent-chat/chat-waits';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { harnessImproveWriteError, type HarnessImproveKind, type HarnessImproveProposal, type HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';

@@ -21,10 +21,11 @@ use super::super::passages::document_change::document_change;
 use super::super::passages::versions::{Text, Wanted, is_document, texts_at};
 use super::super::passages::{CommitChanges, SentChange, text_on_disk};
 use super::super::repo::{read_head, require_repo_root, vault_pathspec};
-use super::super::runner::{run_git, validate_vault_dir};
+use super::super::runner::run_git;
 use super::withheld::{FileOnDisk, GuardedChange, is_secret_name, read_without_links};
 use super::{NamedCommit, is_file_at, read_identity, validate_restore_source, vault_document_path};
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 #[cfg(test)]
 mod tests;

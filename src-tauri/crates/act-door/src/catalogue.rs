@@ -5,7 +5,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use actor_kit::{AtOnce, Slots, Stopped};
-use atlas_contract::{Answers, Budget, Fetch, Fetches, Halt, Query};
+use atlas_contract::{Answers, Budget, Cue, Fetch, Fetches, Gives, Halt, Query};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -91,8 +91,8 @@ impl Catalogue {
         name: &str,
         input: &Value,
     ) -> Result<Dispatched, Failure> {
-        // The person may read everything. A second caller kind stops this line compiling, so what
-        // it may read is decided here before it can ask.
+        // The person may ask everything. A second caller kind stops this line compiling, so what
+        // it may read, and whether it may give a cue, is decided here before it can ask.
         let CallerKind::Person = caller.kind;
         let ask = self.operations.get(name).ok_or(Failure::UnknownOperation)?;
         ask(input)
@@ -119,6 +119,19 @@ impl CatalogueBuilder {
                 let input = decode::<Q::Input>(input)?;
                 caught(|| match present.answer(input) {
                     Ok(output) => AnswerJson::of(&output).map(Dispatched::Answered),
+                    Err(failure) => Err(Failure::refused(&failure)),
+                })
+            }),
+        );
+    }
+
+    pub fn cue<C: Cue>(&mut self, giver: impl Gives<C> + Send + Sync + 'static) {
+        self.add(
+            C::NAME,
+            Box::new(move |input| {
+                let input = decode::<C::Input>(input)?;
+                caught(|| match giver.give(input) {
+                    Ok(()) => AnswerJson::of(&()).map(Dispatched::Answered),
                     Err(failure) => Err(Failure::refused(&failure)),
                 })
             }),

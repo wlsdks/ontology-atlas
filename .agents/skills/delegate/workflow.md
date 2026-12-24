@@ -70,4 +70,5 @@ scratchpad brief and give each agent that file plus its slice id:
 As each slice returns, `/merge` reviews it and `pnpm integration:add` merges
 it into the integration branch at once with `--no-ff`, so conflicts are
 resolved one slice at a time; `/integrate` then carries the one pull request to
-`main` and prunes every branch and worktree whose head `main` holds.
+`main` and prunes every branch and worktree whose head `main` holds. The lead
+runs `pnpm worktrees:clean -- --apply` each time a returned branch is merged.

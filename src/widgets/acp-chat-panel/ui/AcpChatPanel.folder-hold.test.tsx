@@ -18,7 +18,7 @@ import {
   waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/use-acp-session';
-import { chatWaits } from '@/features/agent-attention';
+import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 
 import { keptPanels } from '../model/kept-panels';
 import { AcpChatPanel } from './AcpChatPanel';

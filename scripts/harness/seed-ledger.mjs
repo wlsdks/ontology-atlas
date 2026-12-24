@@ -14,7 +14,6 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 export const USAGE =
   'Usage: pnpm harness:seed-ledger -- --repo=<repository folder> [--fixture=<json>] [--app-data=<folder>] [--now=<ms>] [--replace]';
@@ -140,7 +139,7 @@ function main() {
   console.log(`  moments moved by ${result.shiftMs / DAY_MS} days; press Check now in Improve to judge`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   try {
     main();
   } catch (error) {

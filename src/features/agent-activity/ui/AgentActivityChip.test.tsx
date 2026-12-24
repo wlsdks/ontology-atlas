@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { AgentActivityChip } from './AgentActivityChip';
 
-const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] } }));
+const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, work: { kind: 'absent' } as { kind: string; [told: string]: unknown }, heartbeat: 'absent' }));
 vi.mock('@/entities/vault-session', () => ({
-  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: null, acpWorkReceipts: [], manifest: null, status: 'idle' }),
+  useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: { kind: session.heartbeat }, agentWork: session.work, manifest: null, status: 'idle' }),
+  freshHeartbeat: () => null,
   useVaultIdentityScope: () => 'test',
   heldFolderOf: () => null,
 }));
@@ -25,13 +26,32 @@ describe('the bell over an activity log', () => {
     expect(screen.queryByTestId('agent-activity-bell')).not.toBeInTheDocument();
   });
 
-  it('is drawn, unmarked, for a log that could not be read, and opens on the sentence that says so', () => {
-    session.log = { kind: 'unreadable' };
+  it.each(['log', 'work'] as const)('is drawn, unmarked, when the %s could not be read, and opens on the sentence that says so', (file) => {
+    session.log = { kind: 'absent' };
+    session[file] = { kind: 'unreadable' };
     localStorage.setItem('atlas.agentActivity.tab', 'todo');
     render(chip());
     expect(screen.queryByTestId('agent-activity-unread')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('agent-activity-bell'));
     expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.activityLogUnreadable);
     localStorage.clear();
+    session[file] = { kind: 'absent' };
+  });
+
+  it('is drawn for work a newer Atlas wrote, and opens on how many lines that is', () => {
+    session.log = { kind: 'absent' };
+    session.work = { kind: 'read', decisions: [], newer: 3, damaged: 0 };
+    render(chip());
+    fireEvent.click(screen.getByTestId('agent-activity-bell'));
+    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent('3 lines of .ontology-atlas/acp-work.jsonl were written by a newer Atlas');
+    session.work = { kind: 'absent' };
+  });
+
+  it('is drawn for a heartbeat of a newer Atlas, and opens on who may be missing', () => {
+    session.heartbeat = 'newer';
+    render(chip());
+    fireEvent.click(screen.getByTestId('agent-activity-bell'));
+    expect(screen.getByTestId('agent-activity-inbox')).toHaveTextContent(en.agentActivity.newerHeartbeat);
+    session.heartbeat = 'absent';
   });
 });

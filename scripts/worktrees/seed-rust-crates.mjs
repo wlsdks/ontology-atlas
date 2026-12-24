@@ -32,7 +32,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { makeGit, parseWorktrees } from '../landing/bundle-branches.mjs';
 import { hostProgramTriple, pinnedToolchain } from '../packaging/rust-mcp-program.mjs';
@@ -202,7 +201,7 @@ export async function seedRustCrates(root, {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const say = (reason) => { if (process.argv.includes('--say')) console.log(`[seed] not seeded: ${reason}`); };
   try {
     const started = performance.now();

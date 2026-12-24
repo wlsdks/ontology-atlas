@@ -20,7 +20,7 @@ use serde::Serialize;
 
 use super::discard::take_up_when_idle;
 use super::repo::find_repo_root;
-use super::runner::validate_vault_dir;
+use crate::vault::scope::validate_vault_dir;
 
 mod aside;
 mod only_act;

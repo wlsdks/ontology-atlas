@@ -230,7 +230,7 @@ export function renderOntologyDesignSurfaceReport(report) {
   return lines;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const report = evaluateOntologyDesignSurface();
   const lines = renderOntologyDesignSurfaceReport(report);
   for (const line of lines) {

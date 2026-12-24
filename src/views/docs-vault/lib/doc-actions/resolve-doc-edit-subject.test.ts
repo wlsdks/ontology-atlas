@@ -1,44 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AgentActivityStatus } from "@/entities/vault-session";
+import { NO_HEARTBEAT, heartbeatStatus } from "@/tests/helpers/agent-heartbeat";
 import { hasDocMtimeConflict, resolveDocLastEditSubject } from "./resolve-doc-edit-subject";
-
-function emptyStatus(): AgentActivityStatus {
-  return {
-    sourcePath: ".ontology-atlas/agent-activity.json",
-    exists: false,
-    valid: false,
-    stale: false,
-    ageMs: null,
-    heartbeat: null,
-    errorMessage: null,
-  };
-}
-
-function freshHeartbeatStatus(overrides: {
-  updatedAt: string;
-  ontologySlug?: string | null;
-  files?: string[];
-}): AgentActivityStatus {
-  return {
-    ...emptyStatus(),
-    exists: true,
-    valid: true,
-    stale: false,
-    ageMs: 1000,
-    heartbeat: {
-      agent: "claude-code",
-      state: "editing",
-      focus: {
-        summary: "working",
-        ontologySlug: overrides.ontologySlug ?? null,
-        files: overrides.files ?? [],
-      },
-      plan: [],
-      evidence: { mcp: [], source: [], codegraph: [], verification: [] },
-      updatedAt: overrides.updatedAt,
-    },
-  };
-}
 
 describe("resolveDocLastEditSubject", () => {
   const doc = { slug: "capabilities/foo", path: "docs/ontology/capabilities/foo.md" };
@@ -47,16 +9,16 @@ describe("resolveDocLastEditSubject", () => {
     expect(
       resolveDocLastEditSubject({
         doc,
-        agentActivityStatus: emptyStatus(),
+        agentActivityStatus: NO_HEARTBEAT,
         selfEditTimestamps: new Map(),
       }),
     ).toBeNull();
   });
 
   it("returns agent when a fresh heartbeat's ontologySlug matches the doc slug", () => {
-    const status = freshHeartbeatStatus({
+    const status = heartbeatStatus({
       updatedAt: "2026-07-24T12:00:00.000Z",
-      ontologySlug: "capabilities/foo",
+      concept: "capabilities/foo",
     });
     const result = resolveDocLastEditSubject({ doc, agentActivityStatus: status, selfEditTimestamps: new Map() });
     expect(result?.kind).toBe("agent");
@@ -64,13 +26,13 @@ describe("resolveDocLastEditSubject", () => {
   });
 
   it("returns agent via bare-slug suffix match (folder-prefixed vs bare)", () => {
-    const status = freshHeartbeatStatus({ updatedAt: "2026-07-24T12:00:00.000Z", ontologySlug: "foo" });
+    const status = heartbeatStatus({ updatedAt: "2026-07-24T12:00:00.000Z", concept: "foo" });
     const result = resolveDocLastEditSubject({ doc, agentActivityStatus: status, selfEditTimestamps: new Map() });
     expect(result?.kind).toBe("agent");
   });
 
   it("returns agent when focus.files includes the doc path", () => {
-    const status = freshHeartbeatStatus({
+    const status = heartbeatStatus({
       updatedAt: "2026-07-24T12:00:00.000Z",
       files: ["docs/ontology/capabilities/foo.md"],
     });
@@ -79,9 +41,9 @@ describe("resolveDocLastEditSubject", () => {
   });
 
   it("ignores a heartbeat that does not name this doc", () => {
-    const status = freshHeartbeatStatus({
+    const status = heartbeatStatus({
       updatedAt: "2026-07-24T12:00:00.000Z",
-      ontologySlug: "capabilities/other",
+      concept: "capabilities/other",
     });
     expect(
       resolveDocLastEditSubject({ doc, agentActivityStatus: status, selfEditTimestamps: new Map() }),
@@ -89,10 +51,7 @@ describe("resolveDocLastEditSubject", () => {
   });
 
   it("ignores a stale heartbeat even if it names this doc", () => {
-    const status: AgentActivityStatus = {
-      ...freshHeartbeatStatus({ updatedAt: "2026-07-24T12:00:00.000Z", ontologySlug: "capabilities/foo" }),
-      stale: true,
-    };
+    const status = heartbeatStatus({ updatedAt: "2026-07-24T12:00:00.000Z", concept: "capabilities/foo" }, true);
     expect(
       resolveDocLastEditSubject({ doc, agentActivityStatus: status, selfEditTimestamps: new Map() }),
     ).toBeNull();
@@ -102,16 +61,16 @@ describe("resolveDocLastEditSubject", () => {
     const selfEditTimestamps = new Map([["capabilities/foo", 500]]);
     const result = resolveDocLastEditSubject({
       doc,
-      agentActivityStatus: emptyStatus(),
+      agentActivityStatus: NO_HEARTBEAT,
       selfEditTimestamps,
     });
     expect(result).toEqual({ kind: "human", atMs: 500 });
   });
 
   it("prefers whichever of agent/human is more recent", () => {
-    const status = freshHeartbeatStatus({
+    const status = heartbeatStatus({
       updatedAt: new Date(1000).toISOString(),
-      ontologySlug: "capabilities/foo",
+      concept: "capabilities/foo",
     });
     const selfEditTimestamps = new Map([["capabilities/foo", 5000]]);
     const result = resolveDocLastEditSubject({ doc, agentActivityStatus: status, selfEditTimestamps });

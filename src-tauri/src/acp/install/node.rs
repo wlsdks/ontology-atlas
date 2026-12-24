@@ -430,25 +430,25 @@ struct ArchiveWriter<'r> {
     failure: Option<InstallError>,
 }
 
-impl crate::llm::http::Receive for ArchiveWriter<'_> {
-    fn head(&mut self, status: u16, _: &reqwest::header::HeaderMap) -> crate::llm::http::Flow {
+impl crate::llm::Receive for ArchiveWriter<'_> {
+    fn head(&mut self, status: u16, _: &reqwest::header::HeaderMap) -> crate::llm::Flow {
         // Anything but success is a failed download.
         if (200..300).contains(&status) {
-            crate::llm::http::Flow::More
+            crate::llm::Flow::More
         } else {
             self.failure = Some(InstallError::new(
                 Reason::of_status(Server::Nodejs, status),
                 format!("HTTP {status}"),
             ));
-            crate::llm::http::Flow::Done
+            crate::llm::Flow::Done
         }
     }
 
-    fn chunk(&mut self, bytes: &[u8]) -> crate::llm::http::Flow {
+    fn chunk(&mut self, bytes: &[u8]) -> crate::llm::Flow {
         use std::io::Write;
         if let Err(err) = self.file.write_all(bytes) {
             self.failure = Some(InstallError::writing(self.dest, &err));
-            return crate::llm::http::Flow::Done;
+            return crate::llm::Flow::Done;
         }
         self.written += bytes.len() as u64;
         if self.reported.elapsed() >= PROGRESS_EVERY {
@@ -460,12 +460,12 @@ impl crate::llm::http::Receive for ArchiveWriter<'_> {
                 Some(self.total),
             );
         }
-        crate::llm::http::Flow::More
+        crate::llm::Flow::More
     }
 }
 
-fn download_error(failure: crate::llm::http::Failure) -> InstallError {
-    use crate::llm::http::Failure;
+fn download_error(failure: crate::llm::Failure) -> InstallError {
+    use crate::llm::Failure;
     let server = Server::Nodejs;
     let detail = failure.coded();
     let reason = match failure {
@@ -483,14 +483,11 @@ fn download_error(failure: crate::llm::http::Failure) -> InstallError {
 }
 
 /// The archive's pinned size bounds the body: a longer one is not the pinned archive.
-fn archive_call(url: &str, total: u64) -> crate::llm::http::Call<'_> {
-    use crate::llm::http::{Call, Redirects};
-    Call {
-        https_only: true,
-        redirects: Redirects::FollowHttps(NODE_DOWNLOAD_REDIRECTS),
-        max_body: total,
-        ..Call::get(url).total(NODE_DOWNLOAD_TIMEOUT)
-    }
+fn archive_request(url: &str, total: u64) -> crate::llm::Get<'_> {
+    crate::llm::Get::over_https(url)
+        .following(NODE_DOWNLOAD_REDIRECTS)
+        .max_body(total)
+        .total(NODE_DOWNLOAD_TIMEOUT)
 }
 
 pub(crate) fn download_with_progress(
@@ -501,7 +498,7 @@ pub(crate) fn download_with_progress(
     stop: &AtomicBool,
     report: NodeProgress<'_>,
 ) -> Result<(), InstallError> {
-    use crate::llm::http::{self, Stop};
+    use crate::llm::Stop;
     let file = std::fs::File::create(dest).map_err(|err| InstallError::writing(dest, &err))?;
     report("downloading", Some(0), Some(total));
     let mut writer = ArchiveWriter {
@@ -513,13 +510,9 @@ pub(crate) fn download_with_progress(
         report,
         failure: None,
     };
-    let call = archive_call(url, total);
+    let archive = archive_request(url, total);
     let deadline = std::time::Instant::now() + limit;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the app's own send; only the agent turn is held to `send_logged`"
-    )]
-    let streamed = http::stream(&call, Stop::Flag(stop), Some(deadline), &mut writer);
+    let streamed = archive.stream(Stop::Flag(stop), Some(deadline), &mut writer);
     if let Some(failure) = writer.failure {
         return Err(failure);
     }

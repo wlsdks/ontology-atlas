@@ -16,12 +16,14 @@ import { MapCheckStatus } from './map-check/MapCheckStatus';
 import { useMapCheckSentences } from './map-check/use-map-check-sentences';
 import { AUTOMATION_CELL, AUTOMATION_ROW_GRID } from './automation-list-layout';
 
-/** What a row says with no run to show: "none" only when the history was read. */
-const NO_RUN = {
-  read: { outcome: 'outcome.none', summary: 'noRuns' },
-  unread: { outcome: 'outcome.unread', summary: 'runsUnread' },
-  reading: null,
-} as const satisfies Record<RunHistory['status'], object | null>;
+/** What a row says with no run to show: "none" only when every line of the history was read. */
+function noRunWords(history: RunHistory) {
+  if (history.status === 'reading') return null;
+  if (history.status === 'unread') return { outcome: 'outcome.unread', summary: 'runsUnread' } as const;
+  return history.newer + history.damaged > 0
+    ? { outcome: 'outcome.unread', summary: 'runsPartlyRead' } as const
+    : { outcome: 'outcome.none', summary: 'noRuns' } as const;
+}
 
 const ROW_SELECTOR = '[data-schedule-row]';
 
@@ -72,7 +74,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const lastIsUnrecorded = unrecorded !== undefined && (!recorded || Date.parse(unrecorded.endedAt) >= Date.parse(recorded.endedAt));
   const last = lastIsUnrecorded ? unrecorded : recorded;
   const lead = !lastIsUnrecorded && recorded ? runLead(recorded) : null;
-  const noRun = NO_RUN[runner.ledger.status];
+  const noRun = noRunWords(runner.ledger);
   const summary = lastIsUnrecorded ? unrecordedText(unrecorded) : lead ? lead.text : noRun ? t(noRun.summary) : '';
   const running = runner.running?.roundId === round.id;
   const cadence = cadenceLabel(round.cadence);

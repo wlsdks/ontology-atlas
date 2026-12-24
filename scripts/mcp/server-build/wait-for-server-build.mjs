@@ -13,8 +13,6 @@
  *   node scripts/mcp/server-build/wait-for-server-build.mjs
  */
 import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { runningBuildLog } from '../../../mcp/src/index.js';
 
@@ -42,7 +40,7 @@ export async function waitForServerBuild(
   return 'timed out';
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const checkout = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   await waitForServerBuild(checkout);
 }

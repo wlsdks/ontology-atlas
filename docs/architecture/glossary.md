@@ -40,7 +40,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Revision** | the number of the state of one topic; it only rises while the app process lives | version | kept |
 | **Signal** | a notice that a topic changed: the topic and its revision, never content | invalidation event | kept |
 | **Stream** | a typed one-way flow of content that a consumer opens; it starts with the present | subscription | kept |
-| **Operation** | one declared query, fetch, act, topic or stream. The word was "capability" until the review of 2026-12-21: the ontology and the framework both use that word for other things | endpoint | new |
+| **Operation** | one declared query, fetch, cue, act, topic or stream. The word was "capability" until the review of 2026-12-21: the ontology and the framework both use that word for other things | endpoint | new |
 | **Transport** | one way a caller reaches the dispatcher: the page's calls, a run's typed call, the turn socket, the in-process turn call. It alone says who the caller is. "Door" means only the act door | entry point | new as a word |
 | **Catalogue** | the one list of every operation, with its types, its authority and who may call it | registry, API surface | was "table of names" |
 | **Port** | an operation a crate needs from outside itself, written as a trait in the crate that uses it | interface | kept |
@@ -74,7 +74,8 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Authority class** | what an act touches: Atlas's own state, the vault, a repository, a process, an agent, consent, or the network | permission tier |
 | **Dispatcher** | the one function every caller's request enters. It finds the operation by name, checks the caller, and runs a query at once or an act through the act door | router, RPC entry |
 | **Act door** | the steps every act passes inside the dispatcher: admit, offer, verify, log, do, settle, record | command handler, gateway |
-| **Shell command** | a Tauri command that needs the window, the tray or the app itself. Only the page can call it, and it is never an operation | window command |
+| **Cue** | an operation with a small effect on the person's own screen that keeps nothing, as a notification. It is answered at once and needs no door | side effect, fire and forget |
+| **Shell command** | a Tauri command of the app itself that needs the window or the tray. Only the page can call it, and it is never an operation | window command |
 | **Offer** | what the door answers to "what would this act do": the exact targets, named, with an id that expires. It has one shape for every act | dry run, plan |
 | **Carrier** | what carries an act's effect: the app process itself, or a program by its process key. The effect port reports it | executor |
 | **Claim** | the door's mark that an act is under way on a target, so a second waits or is refused. Only the door claims | per-target lock |

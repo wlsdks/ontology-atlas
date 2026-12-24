@@ -10,11 +10,11 @@ import type {
 } from "@/shared/lib/project-source/project-source-protocol";
 import {
   measureTauriProjectSource,
+  pickTauriSourceDirectory,
   proposeTauriProjectSource,
   readTauriProjectSource,
   type ProjectSourceQuestion,
 } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
-import { pickTauriVaultDirectory } from "@/shared/lib/vault-folder/native-vault/tauri-vault-location";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
@@ -32,13 +32,7 @@ export interface ProjectSourceRuntime {
 }
 
 export const defaultRuntime: ProjectSourceRuntime = {
-  pickRoot: async (title) => {
-    const handle = await pickTauriVaultDirectory(title);
-    if (!handle) return null;
-    const rootPath = getTauriVaultRootPath(handle);
-    if (!rootPath) throw new Error("Native folder picker did not return a local root.");
-    return rootPath;
-  },
+  pickRoot: pickTauriSourceDirectory,
   rootPathOf: (handle) => getTauriVaultRootPath(handle) ?? null,
   read: readTauriProjectSource,
   propose: proposeTauriProjectSource,

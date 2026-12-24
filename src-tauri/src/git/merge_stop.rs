@@ -18,8 +18,9 @@ use super::held_text::OnlyAct;
 use super::repo::{find_repo_root, require_repo_root};
 use super::repository_commit::GitCommitAnswer;
 use super::repository_files::printed;
-use super::runner::{git_command, validate_vault_dir};
+use super::runner::git_command;
 use crate::coded_error::coded;
+use crate::vault::scope::validate_vault_dir;
 
 mod abort;
 mod conflicts;

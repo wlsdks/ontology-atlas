@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use atlas_contract::{FailureClass, FailureCode, Millis, OperationFailure, Retry};
+use atlas_contract::{DoorCode, FailureClass, FailureCode, Millis, OperationFailure, Retry};
 
 /// The wait for something that is only starting. A late read says its own.
 const SOON: Duration = Duration::from_millis(250);
@@ -42,23 +42,24 @@ impl Failure {
 
     /// Its word, as the app log writes it too.
     pub fn code(&self) -> &'static str {
-        match self {
-            Self::UnknownOperation => "unknown-operation",
-            Self::InvalidInput(_) => "invalid-input",
-            Self::Refused { code, .. } => code,
-            Self::DeadlinePassed { .. } => "deadline-passed",
-            Self::Defect(_) => "atlas-defect",
-        }
+        self.said().0
     }
 
     /// Who must act on it.
     pub fn class(&self) -> FailureClass {
-        match self {
-            Self::UnknownOperation | Self::InvalidInput(_) => FailureClass::Invalid,
-            Self::Refused { class, .. } => *class,
-            Self::DeadlinePassed { .. } => FailureClass::NotNow,
-            Self::Defect(_) => FailureClass::Defect,
-        }
+        self.said().1
+    }
+
+    /// The operation's own code, or one of the door's: the page knows both sets and no third.
+    fn said(&self) -> (&'static str, FailureClass) {
+        let door = match self {
+            Self::Refused { code, class } => return (code, *class),
+            Self::UnknownOperation => DoorCode::UnknownOperation,
+            Self::InvalidInput(_) => DoorCode::InvalidInput,
+            Self::DeadlinePassed { .. } => DoorCode::DeadlinePassed,
+            Self::Defect(_) => DoorCode::AtlasDefect,
+        };
+        (door.code(), door.class())
     }
 
     /// What a transport sends its caller.

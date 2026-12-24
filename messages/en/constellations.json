@@ -6,6 +6,7 @@
   "createNeedsConcepts": "Add a concept to the map first. A concept set is made of concepts.",
   "loading": "Reading this ontology folder's saved concept sets…",
   "readOnly": "Open an ontology folder to save a concept set.",
+  "newerFile": "A newer Atlas saved the concept sets of this folder. This Atlas cannot read them, so it keeps the file as it is. Update Atlas to see and change them.",
   "loadError": "Saved concept sets could not be read. The existing file was left unchanged.",
   "notFound": "The requested concept set was not found in this ontology folder.",
   "reload": "Refresh",

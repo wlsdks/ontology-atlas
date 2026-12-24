@@ -57,10 +57,11 @@ fn artifact_bytes_can_serve_as_a_denominator() {
 
 #[test]
 fn the_archive_download_is_bounded_by_its_pinned_size() {
-    let call = archive_call("https://nodejs.org/dist/node.tar.gz", 41_000_000);
-    assert_eq!(call.max_body, 41_000_000);
-    assert!(call.https_only);
-    assert!(call.headers.is_empty() && call.body.is_none());
+    let archive = archive_request("https://nodejs.org/dist/node.tar.gz", 41_000_000);
+    assert_eq!(
+        archive.described(),
+        "Get Environment FollowHttps(10) https_only=true max_body=41000000 headers=[] body=None"
+    );
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn an_unpack_that_ran_out_of_room_says_the_disk_is_full() {
 /// Each way the download can end has its own reason.
 #[test]
 fn a_download_that_ends_early_says_why() {
-    use crate::llm::http::Failure;
+    use crate::llm::Failure;
     let server = Server::Nodejs;
     for (failure, reason) in [
         (Failure::HostNotFound, Reason::Offline { server }),
@@ -152,7 +153,7 @@ fn a_download_that_ends_early_says_why() {
 
 #[test]
 fn a_server_that_refuses_the_archive_is_named_with_its_status() {
-    use crate::llm::http::{Flow, Receive};
+    use crate::llm::{Flow, Receive};
     let folder = tempfile::tempdir().unwrap();
     let dest = folder.path().join("archive");
     let mut writer = ArchiveWriter {
