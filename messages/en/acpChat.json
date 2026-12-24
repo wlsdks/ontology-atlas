@@ -1,7 +1,7 @@
 {
   "ariaLabel": "Conversation with {runtime}",
   "emptyHint": "The agent answers from the files in this folder.",
-  "emptySeatedHint": "A suggested question is in the box below. Edit it, or send it as it is.",
+  "emptySeatedHint": "A message is in the box below. Edit it, or send it as it is.",
   "codeCopy": "Copy",
   "codeCopied": "Copied",
   "jumpToLatest": "Jump to latest",

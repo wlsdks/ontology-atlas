@@ -1,7 +1,7 @@
 {
   "ariaLabel": "{runtime} 대화",
   "emptyHint": "에이전트가 이 폴더의 파일을 읽고 답해요.",
-  "emptySeatedHint": "추천 질문을 입력창에 넣어 뒀어요. 고치거나 그대로 보내세요.",
+  "emptySeatedHint": "보낼 말을 입력창에 적어 뒀어요. 고치거나 그대로 보내세요.",
   "codeCopy": "복사",
   "codeCopied": "복사했어요",
   "jumpToLatest": "맨 아래로",

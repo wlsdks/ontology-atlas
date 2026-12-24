@@ -13,6 +13,12 @@ import { AcpChatPanel } from './AcpChatPanel';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 import type { OpeningRequest } from './chat-panel/chat-panel-props';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
+
+
 const sentOf = (method: string) => bridge.sent.filter((message) => message.method === method);
 
 async function connect(times: number) {

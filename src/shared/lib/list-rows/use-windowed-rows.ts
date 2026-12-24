@@ -22,7 +22,7 @@ export function rowTop(heights: ArrayLike<number>, gap: number, index: number): 
   return y;
 }
 
-function scrollParent(node: HTMLElement | null): HTMLElement | null {
+export function scrollParent(node: HTMLElement | null): HTMLElement | null {
   for (let element = node?.parentElement ?? null; element; element = element.parentElement) {
     const overflowY = getComputedStyle(element).overflowY;
     if (overflowY === "auto" || overflowY === "scroll") return element;

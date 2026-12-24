@@ -16,6 +16,10 @@ const bridge = vi.hoisted(() => ({
   started: 0,
 }));
 
+vi.mock("@/shared/lib/navigation/use-is-screen-on-show", () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock("@/shared/lib/agent-chat/tauri-acp", () => ({
   prepareAcpAdapter: async () => "ready",
   startAcpSession: async () => {

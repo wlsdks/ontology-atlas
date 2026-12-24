@@ -16,6 +16,10 @@ const chart = fixture('organization-chart.json');
 
 const agent = { runtime: null, runtimes: [], route: 'unavailable', open: false, openingRequest: null, setOpen: () => undefined, start: () => undefined, withdraw: () => undefined };
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
 vi.mock('@/entities/vault-session', async (original) => ({
   ...(await original<typeof import('@/entities/vault-session')>()),
   useDataSourceMode: () => 'local',

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use atlas_contract::{ByteSize, Count, Millis, Moment, Text, wire};
+use atlas_contract::{ByteSize, Count, List, Millis, Moment, Text, wire};
 use serde_json::json;
 use ts_rs::{Config, TS};
 
@@ -257,4 +257,23 @@ fn a_text_is_refused_over_its_limit_and_is_a_string_to_the_page() {
     );
     let page = ShelfNoteInput::inline(&Config::new());
     assert_eq!(page, "{ note: string, byWhom?: string | null, }");
+}
+
+#[wire(input)]
+#[derive(Debug, PartialEq)]
+struct ShelfNotesInput {
+    notes: List<ShelfNoteInput, 2>,
+}
+
+#[test]
+fn a_list_is_refused_over_its_limit_and_is_an_array_to_the_page() {
+    let read = |count: usize| {
+        let notes = vec![json!({ "note": "one", "byWhom": null }); count];
+        serde_json::from_value::<ShelfNotesInput>(json!({ "notes": notes }))
+    };
+    assert_eq!(read(2).expect("two items").notes.into_vec().len(), 2);
+    let refused = read(3).expect_err("three items");
+    assert!(refused.to_string().contains("over 2 items"), "{refused}");
+    let page = ShelfNotesInput::inline(&Config::new());
+    assert_eq!(page, "{ notes: Array<ShelfNoteInput>, }");
 }

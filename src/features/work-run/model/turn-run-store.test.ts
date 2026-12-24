@@ -127,6 +127,15 @@ describe('a Library turn that may write, held by the app session', () => {
     expect(turn(id)).toMatchObject({ phase: 'written', card: 'closed', unseen: false });
     expect(workRuns.activeTurn(FOLDER)).toBeNull();
   });
+
+  it('leaves an answer to the card when its conversation stands on a screen a navigation is leaving', () => {
+    const id = begin();
+    workRuns.enterTurnStage(OWNER, () => false);
+    workRuns.finishTurn(id, { outcome: 'completed', events: [], vaultRoot: ROOT }, 2_000);
+    workRuns.leaveTurnStage(OWNER);
+    expect(turn(id)).toMatchObject({ phase: 'answered', card: 'open', unseen: true });
+    expect(seatRuns(workRuns.read()).map((entry) => entry.key)).toEqual([`turn:${id}`]);
+  });
 });
 
 describe('a turn that ends early with work still open', () => {

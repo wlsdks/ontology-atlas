@@ -55,6 +55,15 @@ export const MAIN_RUN_CHECKS = [
     staleHours: WHOLE_RUST_RUN_STALE_HOURS,
     wholeRustRun: true,
   },
+  {
+    // Once a day; no pull request or push starts it. It is red while the code scanning page lists a finding.
+    workflow: 'codeql.yml',
+    events: ['schedule', 'workflow_dispatch'],
+    name: 'daily CodeQL scan',
+    red: 'merging continues, but a finding is open or the scan did not finish: open the run, then the code scanning page',
+    idle: 'a weakness in a workflow file merged since then is unknown (`gh workflow run codeql.yml` looks now)',
+    unread: 'weaknesses in the workflow files are unknown (`gh workflow run codeql.yml` looks now)',
+  },
 ];
 const MAIN_RUN_STALE_HOURS = 48;
 

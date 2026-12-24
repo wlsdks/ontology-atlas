@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 
+import { useIsScreenOnShow } from '@/shared/lib/navigation/use-is-screen-on-show';
+
 import { folderBusyOf, folderHolder, heldProps, keptPanels } from '../model/kept-panels';
 import type { AcpChatPanelProps } from './chat-panel/chat-panel-props';
 
@@ -21,12 +23,14 @@ export function KeptPanelSeat({ keepKey, props }: { keepKey: string; props: AcpC
   const seatRef = useRef<HTMLDivElement>(null);
   // Draws the seat again as the folder is held or let go, so `update` lets go of what ended there meanwhile.
   useSyncExternalStore(keptPanels.subscribe, () => folderHolder(keepKey, props.vaultRoot), () => null);
-  const latest = useRef(props);
+  const isScreenOnShow = useIsScreenOnShow();
+  const latest = useRef({ props, isScreenOnShow });
   useLayoutEffect(() => {
-    latest.current = props;
+    latest.current = { props, isScreenOnShow };
   });
   useLayoutEffect(() => {
-    seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current));
+    // Asked through the ref: seating again moves the panel's node, which sets its scroll back to the top.
+    seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current.props, () => latest.current.isScreenOnShow()));
     return () => keptPanels.leave(keepKey);
   }, [keepKey]);
   useLayoutEffect(() => {
