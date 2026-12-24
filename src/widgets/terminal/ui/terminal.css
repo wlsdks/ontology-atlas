@@ -1,0 +1,85 @@
+/*
+ * A syllable stands on two cells. The system's Korean face fills 72% of them, so words fell apart; D2Coding
+ * (NAVER, OFL-1.1, the unchanged web font of its own site) is drawn for two cells. 115% fills them beside
+ * JetBrains Mono without looking larger than the Latin letters.
+ */
+@font-face {
+  font-family: 'Terminal Hangul';
+  font-weight: 400;
+  src: url('./fonts/D2Coding-Regular.woff2') format('woff2');
+  unicode-range: U+3130-318F, U+AC00-D7A3;
+  size-adjust: 115%;
+}
+
+@font-face {
+  font-family: 'Terminal Hangul';
+  font-weight: 700;
+  src: url('./fonts/D2Coding-Bold.woff2') format('woff2');
+  unicode-range: U+3130-318F, U+AC00-D7A3;
+  size-adjust: 115%;
+}
+
+/*
+ * macOS writes a Korean file name in separate letters, which D2Coding cannot join; its own Korean face can.
+ * Japanese and Chinese stand on two cells too, and the system's faces fill them once enlarged.
+ */
+@font-face {
+  font-family: 'Terminal Separate Hangul';
+  font-weight: 400;
+  src: local('AppleSDGothicNeo-Regular');
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF;
+  size-adjust: 130%;
+}
+
+@font-face {
+  font-family: 'Terminal Separate Hangul';
+  font-weight: 700;
+  src: local('AppleSDGothicNeo-Bold');
+  unicode-range: U+1100-11FF, U+A960-A97F, U+D7B0-D7FF;
+  size-adjust: 130%;
+}
+
+@font-face {
+  font-family: 'Terminal Japanese';
+  font-weight: 400;
+  src: local('HiraginoSans-W3');
+  unicode-range: U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF60;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Japanese';
+  font-weight: 700;
+  src: local('HiraginoSans-W6');
+  unicode-range: U+3000-30FF, U+31F0-31FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF60;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Chinese';
+  font-weight: 400;
+  src: local('PingFangSC-Regular');
+  unicode-range: U+3400-4DBF, U+4E00-9FFF;
+  size-adjust: 116%;
+}
+
+@font-face {
+  font-family: 'Terminal Chinese';
+  font-weight: 700;
+  src: local('PingFangSC-Semibold');
+  unicode-range: U+3400-4DBF, U+4E00-9FFF;
+  size-adjust: 116%;
+}
+
+/* The text being typed looks like the text around it, underlined; the library draws it on black. */
+.xterm .composition-view {
+  background: var(--terminal-background);
+  color: var(--terminal-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The library's own ground is black and shows for a frame before its theme arrives. */
+.xterm .xterm-viewport {
+  background-color: var(--terminal-background);
+}

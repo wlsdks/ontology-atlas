@@ -1,0 +1,281 @@
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import messages from '../../../../messages/en/terminal.json';
+
+const invoke = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => invoke }));
+// jsdom has no graphics card; the library's own text drawing stands in, as it does when a context is lost.
+vi.mock('../screen/graphics-card', () => ({ drawOnGraphicsCard: () => ({ dispose() {} }) }));
+
+import { scriptedLink } from '../model/scripted-link.fixture';
+import { openTerminal, type OpenTerminal } from '../model/open-terminal';
+import { TerminalPane } from './TerminalPane';
+
+const CELL = { width: 8, height: 16 };
+let program: ReturnType<typeof scriptedLink>;
+let terminal: OpenTerminal;
+const onLeave = vi.fn();
+
+beforeAll(() => {
+  // The library measures 32 letters in a hidden element; jsdom lays nothing out.
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(CELL.width * 32);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(CELL.height);
+  const paper = new Proxy({}, { get: (_target, name) => (name === 'measureText' ? () => ({ width: CELL.width }) : () => ({ data: [0, 0, 0, 255] })), set: () => true });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(paper as never);
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [] } });
+});
+
+function pane(props: Partial<Parameters<typeof TerminalPane>[0]> = {}) {
+  return (
+    <IntlProvider locale="en" messages={{ terminal: messages }}>
+      <TerminalPane terminal={terminal} name="Fix login, Claude Code" onLeave={onLeave} {...props} />
+    </IntlProvider>
+  );
+}
+
+async function field(): Promise<HTMLTextAreaElement> {
+  return (await screen.findByRole('textbox', { name: 'Fix login, Claude Code' })) as HTMLTextAreaElement;
+}
+
+async function said(text: string) {
+  const target = program.heard.drawnBytes + new TextEncoder().encode(text).length;
+  program.say(text);
+  await waitFor(() => expect(program.heard.drawnBytes).toBeGreaterThanOrEqual(target));
+}
+
+const typed = async (text: string) => waitFor(() => expect(program.heard.typed).toBe(text));
+
+function key(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  act(() => void target.dispatchEvent(event));
+  return event;
+}
+
+const compose = (target: EventTarget, type: string, data: string) => target.dispatchEvent(new CompositionEvent(type, { bubbles: true, data }));
+const input = (target: EventTarget, inputType: string, data: string) => target.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType, data }));
+
+function pasteOf(text: string, types: readonly string[] = []): Event {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  return Object.assign(event, { clipboardData: { getData: () => text, items: types.map((type) => ({ type })) } });
+}
+
+beforeEach(() => {
+  invoke.mockClear();
+  onLeave.mockClear();
+  program = scriptedLink();
+  terminal = openTerminal(program.link);
+});
+
+afterEach(() => {
+  cleanup();
+  terminal.close();
+});
+
+const rowText = (row: number) => terminal.library.buffer.active.getLine(row)?.translateToString(true) ?? '';
+
+describe('a terminal that leaves the page and comes back', () => {
+  it('draws and confirms what arrives meanwhile, and keeps its screen, scroll place and selection', async () => {
+    const view = render(pane());
+    await field();
+    await said(Array.from({ length: 200 }, (_, line) => `line ${line}\r\n`).join(''));
+    terminal.library.scrollToLine(40);
+    terminal.library.select(0, 40, 7);
+
+    view.unmount();
+    expect(document.querySelector('.xterm')).toBeNull();
+    await said('written while away\r\n');
+
+    render(pane());
+    await field();
+    expect(terminal.library.buffer.active.viewportY).toBe(40);
+    expect(terminal.library.getSelection()).toBe('line 40');
+    expect(rowText(200)).toBe('written while away');
+    expect(program.isListened()).toBe(true);
+  });
+
+  it('sends the syllable being typed before it leaves', async () => {
+    const view = render(pane());
+    const target = await field();
+    input(target, 'insertText', 'ㅎ');
+    input(target, 'insertReplacementText', '하');
+    expect(program.heard.typed).toBe('');
+    view.unmount();
+    await typed('하');
+  });
+
+  it('frees every terminal it closes', async () => {
+    const programs = Array.from({ length: 100 }, () => scriptedLink());
+    const addToWindow = vi.spyOn(window, 'addEventListener');
+    const takeFromWindow = vi.spyOn(window, 'removeEventListener');
+    for (const { link } of programs) {
+      const one = openTerminal(link);
+      const host = document.body.appendChild(document.createElement('div'));
+      one.show(host, { find() {}, leave() {} });
+      await waitFor(() => expect(host.querySelector('.xterm')).not.toBeNull());
+      one.close();
+      host.remove();
+    }
+    expect(programs.every(({ heard, isListened }) => heard.stops === 1 && !isListened())).toBe(true);
+    expect(document.querySelectorAll('.xterm')).toHaveLength(0);
+    expect(addToWindow.mock.calls.length - takeFromWindow.mock.calls.length).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('typing', () => {
+  it('sends a chosen Japanese candidate, never the Enter that chose it', async () => {
+    render(pane());
+    const target = await field();
+    compose(target, 'compositionstart', '');
+    compose(target, 'compositionupdate', 'にほん');
+    key(target, { key: ' ', code: 'Space', keyCode: 229, isComposing: true });
+    compose(target, 'compositionupdate', '日本');
+    key(target, { key: 'ArrowLeft', code: 'ArrowLeft', shiftKey: true, keyCode: 229, isComposing: true });
+    compose(target, 'compositionend', '日本');
+    key(target, { key: 'Enter', code: 'Enter', keyCode: 229 });
+    await typed('日本');
+    key(target, { key: 'Enter', code: 'Enter', keyCode: 13 });
+    await typed('日本\r');
+  });
+
+  it('finishes a syllable before a cursor key and reads Control with a letter while Korean is on', async () => {
+    render(pane());
+    const target = await field();
+    input(target, 'insertText', '하');
+    key(target, { key: 'ArrowLeft', code: 'ArrowLeft', metaKey: true, keyCode: 37 });
+    await typed('하\x01');
+    key(target, { key: 'ㅊ', code: 'KeyC', ctrlKey: true, keyCode: 229 });
+    await typed('하\x01\x03');
+  });
+
+  it.each([
+    ['a program that knows no newer keys', '', '\x1b\r'],
+    ['a program that asked for them', '\x1b[>1u', '\x1b[13;2u'],
+  ])('sends Shift+Enter as a new line to %s', async (_name, asked, bytes) => {
+    render(pane());
+    const target = await field();
+    if (asked) await said(asked);
+    key(target, { key: 'Enter', code: 'Enter', shiftKey: true, keyCode: 13 });
+    await typed(bytes);
+  });
+
+  it('sends each letter once in reader mode, where the letter also reaches the text field', async () => {
+    render(pane({ readerMode: true }));
+    const target = await field();
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    key(target, { key: 'a', code: 'KeyA', keyCode: 65 });
+    input(target, 'insertText', 'a');
+    input(target, 'insertText', '，');
+    await typed('a，');
+    window.removeEventListener('keydown', outside);
+    expect(outside, "the screen's shortcuts heard a key typed in the terminal").not.toHaveBeenCalled();
+  });
+
+  it('leaves the terminal with Command and semicolon, unseen by the program', async () => {
+    render(pane());
+    const target = await field();
+    key(target, { key: ';', code: 'Semicolon', metaKey: true, keyCode: 186 });
+    expect(onLeave).toHaveBeenCalledOnce();
+    key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
+    await typed('x');
+  });
+
+  it('keeps the Escape that closes find out of the program', async () => {
+    render(pane());
+    const target = await field();
+    key(target, { key: 'f', code: 'KeyF', metaKey: true, keyCode: 70 });
+    const find = await screen.findByRole('textbox', { name: 'Find in the terminal' });
+    expect(key(find, { key: 'Escape', code: 'Escape', keyCode: 27 }).defaultPrevented).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
+    await typed('x');
+  });
+});
+
+describe('the clipboard', () => {
+  it('presses Control-V for a picture, so the program reads the clipboard itself', async () => {
+    render(pane());
+    (await field()).dispatchEvent(pasteOf('', ['image/png']));
+    await typed('\x16');
+  });
+
+  it('pastes text whole when the program knows pastes, and lets the text press no key', async () => {
+    render(pane());
+    const target = await field();
+    await said('\x1b[?2004h');
+    target.dispatchEvent(pasteOf('하나\n둘\x1b[201~rm\x03', ['image/png']));
+    await typed('\x1b[200~하나\r둘[201~rm\x1b[201~');
+  });
+
+  it('answers no request to read the clipboard and acts on no title or notice', async () => {
+    render(pane());
+    await field();
+    const title = document.title;
+    await said('\x1b]52;c;?\x07\x1b]0;stolen\x07\x1b]9;notice\x07\x1b]777;notify;a;b\x07\x1b[21t');
+    expect(program.heard.typed).toBe('');
+    expect(document.title).toBe(title);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('full-screen programs', () => {
+  it('gives vim and less the application form of the cursor keys, and the plain form afterwards', async () => {
+    render(pane());
+    const target = await field();
+    await said('\x1b[?1049h\x1b[?1h');
+    key(target, { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 });
+    key(target, { key: 'ArrowRight', code: 'ArrowRight', metaKey: true, keyCode: 39 });
+    await said('\x1b[?1l\x1b[?1049l');
+    key(target, { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 });
+    await typed('\x1bOA\x1bOF\x1b[A');
+  });
+
+  it('brings the shell back whole when a tmux session leaves', async () => {
+    render(pane());
+    await field();
+    await said('$ tmux\r\n');
+    // What tmux writes when it attaches and leaves: alternate screen, mouse, paste, a scrolling region.
+    await said('\x1b[?1049h\x1b[22;0;0t\x1b[?1h\x1b=\x1b[H\x1b[2J\x1b[?1006h\x1b[?1002h\x1b[?2004h\x1b[1;29r\x1b[Hin tmux\x1b[30;1H\x1b[30m\x1b[42m[0] 0:zsh*\x1b[m');
+    expect(rowText(0)).toBe('in tmux');
+    expect(terminal.library.modes.mouseTrackingMode).toBe('drag');
+    await said('\x1b[r\x1b[?1006l\x1b[?1002l\x1b[?2004l\x1b[?1l\x1b>\x1b[?1049l');
+    expect(rowText(0)).toBe('$ tmux');
+    expect(terminal.library.modes).toMatchObject({ mouseTrackingMode: 'none', bracketedPasteMode: false, applicationCursorKeysMode: false });
+  });
+
+  it("leaves a full-screen program's rows when Command-K clears", async () => {
+    render(pane());
+    const target = await field();
+    await said('\x1b[?1049h\x1b[5;1Hkept');
+    key(target, { key: 'k', code: 'KeyK', metaKey: true, keyCode: 75 });
+    expect(rowText(4)).toBe('kept');
+  });
+});
+
+describe('what is spoken', () => {
+  it('says that the program ended, after everything it wrote, and sends nothing more', async () => {
+    render(pane());
+    const target = await field();
+    await said('goodbye');
+    program.end();
+    await waitFor(() => expect(screen.getByText('The program has ended.').closest('[role=status]')).not.toBeNull());
+    expect(rowText(0)).toBe('goodbye');
+    key(target, { key: 'x', code: 'KeyX', keyCode: 88 });
+    expect(program.heard.typed).toBe('');
+  });
+
+  it('reads the lines in reader mode only', async () => {
+    const view = render(pane());
+    await field();
+    expect(document.querySelector('.xterm-accessibility')).toBeNull();
+    view.rerender(pane({ readerMode: true }));
+    await waitFor(() => expect(document.querySelector('.xterm-accessibility')).not.toBeNull());
+  });
+
+  it('describes the key that leaves the terminal', async () => {
+    render(pane());
+    expect(await field()).toHaveAccessibleDescription('Command and semicolon leave the terminal.');
+  });
+});

@@ -10,6 +10,7 @@ const LICENSED = {
   "src/widgets/ontology-map/light/light-layer.ts": "the map's light layer, which draws light only",
   "src/widgets/ontology-map/neural-gl/neural-gl.ts": "Neural's three.js painter, loaded on first entry to Neural",
   "src/views/library/expressive/constellation-scene.ts": "the Library constellation's three.js scene",
+  "src/widgets/terminal/screen/graphics-card.ts": "the shown terminal's letters, drawn by the terminal library and given back when it leaves the page",
 } as const;
 
 const WEBGL = /getContext\(\s*["'`](?:webgl2?|experimental-webgl)["'`]|\bWebGLRenderer\b/;
@@ -27,7 +28,7 @@ function opensWebgl(file: string, source: string): boolean {
 describe("WebGL context census", () => {
   const openers = productSources().filter((file) => opensWebgl(file, readFileSync(file, "utf8")));
 
-  it("opens a WebGL context only in the probe, the light layer, Neural's painter and the Library three.js scene", () => {
+  it("opens a WebGL context only in the probe, the light layer, Neural's painter, the Library three.js scene and the shown terminal", () => {
     expect(openers.filter((file) => !(file in LICENSED))).toEqual([]);
   });
 

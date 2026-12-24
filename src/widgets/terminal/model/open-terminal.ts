@@ -1,0 +1,222 @@
+import { Unicode11Addon } from '@xterm/addon-unicode11';
+import { Terminal, type IDisposable } from '@xterm/xterm';
+
+import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
+
+import { attachClipboard } from '../input/clipboard';
+import { attachFocusClick } from '../input/attach-focus-click';
+import { attachMacKeys } from '../input/attach-mac-keys';
+import { attachShiftEnter } from '../input/attach-shift-enter';
+import { attachTypedText } from '../input/attach-typed-text';
+import { attachLinks } from '../input/links';
+import { terminalTheme } from '../screen/colours';
+import { fitter, watchPixelDensity } from '../screen/fit';
+import { terminalFontsReady, TERMINAL_FONT } from '../screen/fonts';
+import { drawOnGraphicsCard } from '../screen/graphics-card';
+import { typedInOrder } from './typed-in-order';
+
+const HISTORY_LINES = 5000;
+const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
+const HIDE_CURSOR = '\x1b[?25l';
+const TEXT_SIZE = { smallest: 9, usual: 13, largest: 28 };
+
+export type TerminalStatus = {
+  /** The program ended and everything it wrote is on the screen. */
+  readonly hasEnded: boolean;
+  /** Why the last act did not reach the program; null while all is well. */
+  readonly problem: unknown;
+};
+
+export type TerminalPlaceHandlers = { find: () => void; leave: () => void };
+
+/** One program's screen. It lives apart from the page: a pane shows it for a while and gives it back whole. */
+export interface OpenTerminal {
+  readonly status: () => TerminalStatus;
+  readonly onStatus: (listener: () => void) => () => void;
+  /** Draws the terminal in `host`; the answer takes it out again with its screen, scroll place and selection kept. */
+  show(host: HTMLElement, handlers: TerminalPlaceHandlers): () => void;
+  /** Takes the typing focus, now or as soon as the terminal is drawn. */
+  focus(): void;
+  /** Types `text` as a paste, after what is still being written. */
+  type(text: string): void;
+  setReaderMode(on: boolean): void;
+  /** What a screen reader calls the terminal, and the element that says how to leave it. */
+  setName(name: string, hintId: string): void;
+  /** Ends the page's side of the terminal and frees everything it held. The program is the host's to end. */
+  close(): void;
+  /** The library's terminal, for the find bar. */
+  readonly library: Terminal;
+}
+
+function newLibraryTerminal(): Terminal {
+  const terminal = new Terminal({
+    allowProposedApi: true,
+    ...SIZE_BEFORE_SHOWN,
+    scrollback: HISTORY_LINES,
+    fontFamily: TERMINAL_FONT,
+    fontSize: TEXT_SIZE.usual,
+    lineHeight: 1.1,
+    cursorBlink: true,
+    overviewRuler: { width: 8 },
+    theme: terminalTheme(),
+    // A program that picks its own dark grey stays readable on our ground.
+    minimumContrastRatio: 4.5,
+    macOptionClickForcesSelection: true,
+  });
+  terminal.loadAddon(new Unicode11Addon());
+  terminal.unicode.activeVersion = '11';
+  return terminal;
+}
+
+export function openTerminal(link: TerminalLink): OpenTerminal {
+  const terminal = newLibraryTerminal();
+  const shiftEnter = attachShiftEnter(terminal);
+  const fit = fitter(terminal);
+  const holder = document.createElement('div');
+  holder.className = 'size-full';
+  // In reader mode the library lets a key go on after sending it; a screen's shortcuts must not hear it too.
+  holder.addEventListener('keydown', (event) => {
+    if (!event.metaKey) event.stopPropagation();
+  });
+
+  let status: TerminalStatus = { hasEnded: false, problem: null };
+  const statusListeners = new Set<() => void>();
+  function setStatus(next: Partial<TerminalStatus>) {
+    if (Object.entries(next).every(([name, value]) => status[name as keyof TerminalStatus] === value)) return;
+    status = { ...status, ...next };
+    for (const listener of statusListeners) listener();
+  }
+
+  let isClosed = false;
+  let takeOut: (() => void) | null = null;
+  let handlers: TerminalPlaceHandlers | null = null;
+  let wantsFocus = false;
+  const rules: IDisposable[] = [];
+  let spoken = { name: '', hintId: '' };
+  let finishTyping = () => {};
+
+  const send = typedInOrder(link.write, (problem) => setStatus({ problem }));
+  const typed = terminal.onData((text) => {
+    if (!status.hasEnded) send(text);
+  });
+  const resized = terminal.onResize(({ cols, rows }) => link.resize(cols, rows));
+  const stopListening = link.listen(
+    (bytes) => {
+      if (isClosed) return;
+      if (bytes.length === 0) return terminal.write(HIDE_CURSOR, end);
+      terminal.write(bytes, () => link.drawn(bytes.length));
+    },
+    (problem) => setStatus({ problem }),
+  );
+
+  function end() {
+    terminal.options.disableStdin = true;
+    setStatus({ hasEnded: true, problem: null });
+  }
+
+  function resizeText(size: 'bigger' | 'smaller' | 'usual-size') {
+    const { fontSize = TEXT_SIZE.usual } = terminal.options;
+    if (size === 'usual-size') terminal.options.fontSize = TEXT_SIZE.usual;
+    else terminal.options.fontSize = Math.min(TEXT_SIZE.largest, Math.max(TEXT_SIZE.smallest, fontSize + (size === 'bigger' ? 1 : -1)));
+    fit();
+  }
+
+  function nameTextField() {
+    terminal.textarea?.setAttribute('aria-label', spoken.name);
+    terminal.textarea?.setAttribute('aria-describedby', spoken.hintId);
+  }
+
+  /** Once, in the page: the library measures its letters there. */
+  function openInPage() {
+    terminal.open(holder);
+    nameTextField();
+    const text = attachTypedText(terminal);
+    finishTyping = text.finish;
+    rules.push(
+      text,
+      attachMacKeys(terminal, { readsModifiers: shiftEnter.readsModifiers, find: () => handlers?.find(), leave: () => handlers?.leave(), resizeText }),
+      attachClipboard(terminal, text.finish),
+      attachFocusClick(terminal),
+      attachLinks(terminal),
+    );
+  }
+
+  function draw(host: HTMLElement): () => void {
+    const isFirstTime = !terminal.element;
+    if (isFirstTime) openInPage();
+    const card = drawOnGraphicsCard(terminal, fit);
+    const sizeBefore = `${terminal.cols}x${terminal.rows}`;
+    fit();
+    // The host opened the program at a size of its own, so it hears ours even when nothing changed here.
+    if (isFirstTime && sizeBefore === `${terminal.cols}x${terminal.rows}`) link.resize(terminal.cols, terminal.rows);
+    const observer = new ResizeObserver(fit);
+    observer.observe(host);
+    const stopWatchingDensity = watchPixelDensity(fit);
+    if (wantsFocus) terminal.focus();
+    wantsFocus = false;
+    return () => {
+      observer.disconnect();
+      stopWatchingDensity();
+      card.dispose();
+    };
+  }
+
+  function show(host: HTMLElement, placeHandlers: TerminalPlaceHandlers): () => void {
+    takeOut?.();
+    handlers = placeHandlers;
+    host.append(holder);
+    let isHere = true;
+    let stopDrawing: (() => void) | null = null;
+    terminalFontsReady()
+      .then(() => {
+        if (isHere) stopDrawing = draw(host);
+      })
+      .catch((problem: unknown) => setStatus({ problem }));
+    function leave() {
+      if (!isHere) return;
+      isHere = false;
+      finishTyping();
+      terminal.blur();
+      stopDrawing?.();
+      holder.remove();
+      handlers = null;
+      takeOut = null;
+    }
+    takeOut = leave;
+    return leave;
+  }
+
+  return {
+    library: terminal,
+    status: () => status,
+    onStatus(listener) {
+      statusListeners.add(listener);
+      return () => void statusListeners.delete(listener);
+    },
+    show,
+    focus() {
+      if (terminal.element?.isConnected) terminal.focus();
+      else wantsFocus = true;
+    },
+    type(text) {
+      finishTyping();
+      terminal.paste(text);
+    },
+    setReaderMode(on) {
+      terminal.options.screenReaderMode = on;
+    },
+    setName(name, hintId) {
+      spoken = { name, hintId };
+      nameTextField();
+    },
+    close() {
+      if (isClosed) return;
+      isClosed = true;
+      stopListening();
+      takeOut?.();
+      for (const part of [typed, resized, shiftEnter, ...rules]) part.dispose();
+      statusListeners.clear();
+      terminal.dispose();
+    },
+  };
+}
