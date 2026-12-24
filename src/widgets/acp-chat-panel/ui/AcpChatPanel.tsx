@@ -495,6 +495,11 @@ export function AcpChatPanelBody({
     });
 
   useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest });
+  /* A request the app wrote for the person waits to be read and sent, so the caret goes to it. */
+  const seatedNonce = prefillRequest?.nonce ?? null;
+  useEffect(() => {
+    if (seatedNonce !== null && seatedNonce !== restoredDraft.prefillNonce) requestComposerFocus();
+  }, [seatedNonce, restoredDraft.prefillNonce, requestComposerFocus]);
 
   const submit = useCallback(() => {
     const plan = planSubmit({ draft, status: sessionStatus, connecting: connecting || resting, seatedDetail });
