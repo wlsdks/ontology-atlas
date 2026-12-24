@@ -69,6 +69,8 @@ export function useTranscriptFollow({
     };
     /** Takes in where the box stands, by the person's move or by the layout's. */
     const look = (box: ScrollBox, grownPx = 0) => {
+      // A box that is not drawn stands at 0, and the line the reader left it on is still to come back to.
+      if (box.clientHeight === 0) return;
       stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: lastClientHeight === 0 ? 0 : box.clientHeight - lastClientHeight });
     };
     const halt = () => {

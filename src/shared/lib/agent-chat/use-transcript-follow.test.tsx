@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTranscriptFollow } from './use-transcript-follow';
 
 const CLIENT_HEIGHT = 600;
+let clientHeight = CLIENT_HEIGHT;
 let laidOut: () => void;
 let reducedMotion = true;
 let frames: FrameRequestCallback[] = [];
@@ -31,7 +32,7 @@ function transcriptOf(scrollHeight: number) {
   let height = scrollHeight;
   let top = 0;
   Object.defineProperties(scroller, {
-    clientHeight: { get: () => CLIENT_HEIGHT },
+    clientHeight: { get: () => clientHeight },
     scrollHeight: { get: () => height },
     scrollTop: { get: () => top, set: (next: number) => { top = Math.min(Math.max(0, next), height - CLIENT_HEIGHT); } },
   });
@@ -52,6 +53,7 @@ describe('useTranscriptFollow', () => {
   beforeEach(() => {
     frames = [];
     reducedMotion = true;
+    clientHeight = CLIENT_HEIGHT;
     vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame));
     vi.stubGlobal('cancelAnimationFrame', () => { frames = []; });
     vi.stubGlobal('ResizeObserver', class {
@@ -96,6 +98,23 @@ describe('useTranscriptFollow', () => {
     layOut(5_200);
     expect(scroller.scrollTop).toBe(4_600);
     expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('brings a reader back to their line after the screen was away while more text came', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.wheel(scroller, { deltaY: -400 });
+    fireEvent.scroll(scroller);
+    expect(scroller.scrollTop).toBe(4_000);
+
+    // A screen that is away draws no box, and the browser sets its offset to 0.
+    clientHeight = 0;
+    scroller.scrollTop = 0;
+    fireEvent.scroll(scroller);
+    layOut(5_400);
+    scroller.scrollTop = 0;
+    clientHeight = CLIENT_HEIGHT;
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(4_000);
   });
 
   it('leaves a person who dragged the bar up where they are', () => {
