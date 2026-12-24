@@ -30,7 +30,7 @@ describe('the calls of the taught jobs', () => {
         },
         organization_job_answer: (input) => {
           asked(input);
-          return { job: null, cases: [], questions: [], refusedLines: [], missing: [1] };
+          return { job: null, cases: [], questions: [], refusedLines: [], missing: [1], rules: [] };
         },
       }) as typeof invoke,
     );

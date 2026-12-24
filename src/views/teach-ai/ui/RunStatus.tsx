@@ -10,7 +10,7 @@ import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { waitsForRedo, type JobWork, type WorkRun } from '../model/job-work';
+import { latestCases, waitsForRedo, type JobWork, type WorkRun } from '../model/job-work';
 import type { TeachAgent } from '../model/use-teach-folder';
 import { ConnectAgent, StopButton } from './teach-parts';
 import { RunRepair } from './RunRepair';
@@ -22,12 +22,14 @@ export const LINES_ID = 'teach-run-lines';
 /** Which second of the run it is, from the first: each tick is a new number, so the next one is always waited for. */
 const secondsOf = (run: WorkRun) => Math.max(0, Math.floor((Date.now() - run.startedAt) / 1000)) + 1;
 
-/** The seconds a run has taken, told once a second; the download first, while there is one. */
-export function RunSeconds({ run, message }: { run: WorkRun; message: 'first.working' | 'run.working' }) {
+/** How far a run is and the seconds it has taken, told once a second; the download first, while there is one. */
+export function RunSeconds({ run, message }: { run: WorkRun; message?: 'first.working' }) {
   const t = useTranslations('teachAi');
   const [seconds, setSeconds] = useState(() => secondsOf(run));
   useEffect(() => pollAgain(() => setSeconds(secondsOf(run)), 1000 - ((Date.now() - run.startedAt) % 1000)), [run, seconds]);
-  return run.downloadedMb === null ? t(message, { seconds }) : t('downloading', { mb: run.downloadedMb });
+  if (run.downloadedMb !== null) return t('downloading', { mb: run.downloadedMb });
+  if (message) return t(message, { seconds });
+  return run.of === 1 ? t('run.workingOne', { seconds }) : t('run.working', { done: run.done, of: run.of, seconds });
 }
 
 /** In the title bar: a job's run and its Stop, or what the last one left and the press that goes on. */
@@ -49,14 +51,15 @@ export function RunStatus({ work, agent, failure, linesOpen, onLines, onStop, on
   const isShown = useBusyLabel(work.run !== null, label);
   // One case that already holds its own press to be done again needs no second one here.
   const only = work.left.length === 1 ? work.cases.find((one) => one.id === work.left[0]) : undefined;
-  const left = only && waitsForRedo(work, only) ? 0 : work.left.length;
+  const isInSight = only !== undefined && (work.earlierOpen || latestCases(work).includes(only));
+  const left = isInSight && waitsForRedo(work, only) ? 0 : work.left.length;
   return (
     <div ref={label} className="flex min-w-0 items-center gap-2">
       <LiveAnnouncer message={work.run ? t('run.started') : last && !work.failed ? t('run.ended') : ''} />
       {isShown && last ? (
         <>
           <p className="motion-swap-in min-w-0 truncate pr-1 text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">
-            <RunSeconds run={last} message="run.working" />
+            <RunSeconds run={last} />
           </p>
           <StopButton onStop={onStop} />
         </>
@@ -77,7 +80,7 @@ export function RunStatus({ work, agent, failure, linesOpen, onLines, onStop, on
           {failure && agent.state === 'missing' ? <ConnectAgent /> : (
             <RunRepair repair={failure?.repair ?? null} variant="outline" onSignedIn={onGoOn}>
               {left > 0 && agent.state === 'ready' ? (
-                <Button size="sm" variant="outline" className="flex-none tabular-nums" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
+                <Button size="sm" variant="outline" className="flex-none" onClick={onGoOn} data-testid="teach-go-on">{t('run.goOn', { count: left })}</Button>
               ) : null}
             </RunRepair>
           )}

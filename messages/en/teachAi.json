@@ -46,7 +46,7 @@
     "correct": "Correct",
     "correctOne": "Correct: {words}",
     "signed": "{name}, {day}",
-    "signedByTwo": "Decided by {decided}, typed by {typed}",
+    "signedByTwo": "Decided by {decided}, typed by {typed}, {day}",
     "notRead": "{count, plural, one {# part could not be read} other {# parts could not be read}}",
     "gone": "The saved file is gone",
     "openFile": "Open the file",
@@ -104,7 +104,10 @@
     "fillInReal": "Filled in a real case",
     "notDecided": "Not decided yet",
     "differs": "Differs each time",
-    "fillIn": "Fill in"
+    "fillIn": "Fill in",
+    "writing": "Writing",
+    "waiting": "Waiting",
+    "earlier": "Earlier results {count}"
   },
   "held": {
     "rule": "Not shown: it relied on an answer nobody gave.",
@@ -112,11 +115,12 @@
     "shape": "Not shown: the answer came in the wrong shape."
   },
   "run": {
-    "working": "Working, {seconds} s. Results so far stay if you stop.",
+    "working": "{done} of {of} done, {seconds} s",
     "started": "Working",
     "ended": "Finished",
     "failed": "No answer came from {agent}. Results so far are kept.",
-    "goOn": "Continue the other {count}"
+    "goOn": "Continue the other {count}",
+    "workingOne": "Writing, {seconds} s"
   },
   "undo": {
     "kept": "Kept as a rule",

@@ -40,8 +40,8 @@ unpadded or with a time never reaches a comparison or a file.
 | `src/rules_file.rs` | `organization/rules/<job>.md`, a job a person taught the AI: read strictly, append one answer or correction and read it back, the entries that stand, which one is the job's sentence, and one job as text to copy. No document of the folder's |
 | `src/masking.rs` | What is masked before a text is sent or kept: in a pasted case phone, resident registration, card and account numbers and e-mail addresses, in a person's own words only resident registration and card numbers; and what a script cannot tell apart |
 | `src/cases.rs` | A paste split into cases at its empty lines, counted and masked |
-| `src/job_request.rs` | What is sent to an agent program: a first request made of the job's sentence, or cases done under the job's file. Its wording was measured |
-| `src/job_answer.rs` | The answer so far: each line kept or refused whole against its own request, and one question for every case that waits for it |
+| `src/job_request.rs` | What is sent to an agent program: a first request made of the job's sentence, or cases done under the job's file, each starting from the result it has. Its wording was measured |
+| `src/job_answer.rs` | The answer so far: each line kept or refused whole against its own request, one question for every case that waits for it, and no blank of the earlier result gone unless a rule or a note settles it |
 | `src/ruling.rs` | Ruling claims out and restoring them, byte for byte |
 | `src/frontmatter_lines.rs` | The frontmatter's lines and their byte places for a ruling and a hand-written claim, a line past them refused, and the read-back both make: only the claims changed |
 | `src/read_log.rs` | `organization/_log.md`: append an entry, read back the sources it names and the day each was first read |

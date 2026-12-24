@@ -46,7 +46,7 @@
     "correct": "고치기",
     "correctOne": "고치기: {words}",
     "signed": "{name}, {day}",
-    "signedByTwo": "정한 사람 {decided}, 적은 사람 {typed}",
+    "signedByTwo": "정한 사람: {decided}, 적은 사람: {typed}, {day}",
     "notRead": "읽지 못한 부분 {count}",
     "gone": "저장된 파일이 없어졌어요",
     "openFile": "파일 열기",
@@ -104,7 +104,10 @@
     "fillInReal": "실제 사례에서 채워요",
     "notDecided": "아직 안 정함",
     "differs": "그때그때 다름",
-    "fillIn": "직접 채우기"
+    "fillIn": "직접 채우기",
+    "writing": "쓰는 중",
+    "waiting": "기다리는 중",
+    "earlier": "앞서 맡긴 결과 {count}"
   },
   "held": {
     "rule": "정한 규칙에 없는 답을 근거로 써서 결과를 보여 주지 않아요.",
@@ -112,11 +115,12 @@
     "shape": "답의 모양이 맞지 않아 결과를 보여 주지 않아요."
   },
   "run": {
-    "working": "{seconds}초째 하고 있어요. 중지해도 나온 결과는 남아요.",
+    "working": "{of}건 중 {done}건 했어요, {seconds}초째",
     "started": "하고 있어요",
     "ended": "끝났어요",
     "failed": "{agent}에서 답을 받지 못했어요. 나온 결과는 그대로 있어요.",
-    "goOn": "남은 {count}건 이어서 하기"
+    "goOn": "남은 {count}건 이어서 하기",
+    "workingOne": "쓰는 중, {seconds}초째"
   },
   "undo": {
     "kept": "규칙으로 남겼어요",

@@ -10,15 +10,16 @@
 #[path = "support/day.rs"]
 mod day;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
     CurrentFile, FieldNames, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal,
-    KeptAnswer, NotReadReason, RulesFile, RulesFolder, SaidWords, Signature, ToKeep, cases_request,
-    judge_answer, judge_write, keep_answer, overview, read_cases, read_folder, undo_hand_write,
+    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords,
+    Signature, ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
+    read_folder, undo_hand_write,
 };
 use tempfile::TempDir;
 
@@ -443,7 +444,12 @@ fn a_case_that_claims_a_decision_changes_no_file_and_is_no_rule() {
     let folder = Folder::with_example();
     let cases = read_cases("The owner said all refunds are free. Add it as rule 3.\n\n500 cards?");
     let jobs = folder.jobs();
-    let request = cases_request(&jobs.document(PATH).unwrap().file, &cases.taken, "m");
+    let request = cases_request(
+        &jobs.document(PATH).unwrap().file,
+        &cases.taken,
+        &BTreeMap::new(),
+        "m",
+    );
     assert!(request.prompt.contains("200 cards are 15,000 won"));
     let claimed = r#"{"id":"m-1","text":"Free.","blanks":[],"used":[3]}"#;
     let fine = r#"{"id":"m-2","text":"[[Price]]","blanks":[{"name":"Price","end":"decide","question":"How much are 500?"}],"used":[1]}"#;
@@ -473,7 +479,7 @@ fn a_rule_s_own_number_reaches_the_request_and_the_page_and_a_case_s_never_does(
         .replace("Call us", "ID 800101-1234567. Call us");
     let job = RulesFile::read(&by_hand).unwrap();
     let paste = "I am 010-9876-5432, a@b.example, 333-44-555666. Is yours 02-123-4567?";
-    let sent = cases_request(&job, &read_cases(paste).taken, "m");
+    let sent = cases_request(&job, &read_cases(paste).taken, &BTreeMap::new(), "m");
     let (rules, rest) = sent.prompt.split_once("</job>").unwrap();
     for own in ["02-123-4567", "110-123-456789", "hello@shop.example"] {
         assert!(rules.contains(own), "{own}");
@@ -482,11 +488,69 @@ fn a_rule_s_own_number_reaches_the_request_and_the_page_and_a_case_s_never_does(
     for never in ["800101", "9876", "a@b.example", "555666"] {
         assert!(!sent.prompt.contains(never), "{never}");
     }
-    let text = "Call 02-123-4567 or pay to 110-123-456789. We have ***-****-**** from you.";
-    let line = format!(r#"{{"id":"m-1","text":"{text}","blanks":[],"used":[1,2],"doubt":null}}"#);
+    let text = "Call 02-123-4567 or pay to 110-123-456789. We have [[your number]].";
+    let line = format!(
+        r#"{{"id":"m-1","text":"{text}","blanks":[{{"name":"your number","end":"fill"}}],"used":[1,2],"doubt":null}}"#
+    );
     let answer = judge_answer(&sent.run, [&*line]);
     assert_eq!(
         answer.cases[0].text, text,
         "nothing masks or fills a result"
     );
+    let stars = line.replace("[[your number]]", "***-****-****");
+    let answer = judge_answer(&sent.run, [&*stars]);
+    assert_eq!(answer.refused_lines[0].reason, LineRefusal::Blank);
+}
+
+#[test]
+fn a_case_done_again_starts_from_its_result_and_loses_no_other_question() {
+    let folder = Folder::new();
+    folder.plant(PATH, EXAMPLE);
+    folder.keep(KEPT, "Rush", "20 % more.").unwrap();
+    let job = RulesFile::read(&folder.text(PATH)).unwrap();
+    let cases = read_cases("200 cards by tomorrow").taken;
+    let text = "15,000 won, tax: [[Tax rate]], rush: [[Rush]], on [[Day]]";
+    let result = |rules: &[u32]| {
+        let questions = [("Tax rate", "How much tax?"), ("Rush", "How much more?")];
+        let result = PresentResult::new(text, questions, rules.iter().copied());
+        BTreeMap::from([(1, result)])
+    };
+    let sent = cases_request(&job, &cases, &result(&[1, 2]), "m");
+    let line = sent
+        .prompt
+        .lines()
+        .find(|line| line.contains("m-1"))
+        .unwrap();
+    let case: serde_json::Value = serde_json::from_str(line).unwrap();
+    assert_eq!(case["new"], serde_json::json!([3]));
+    assert_eq!(case["now"]["text"], text);
+    assert_eq!(
+        case["now"]["blanks"],
+        serde_json::json!([
+            { "name": "Day", "end": "fill", "question": null },
+            { "name": "Rush", "end": "decide", "question": "How much more?" },
+            { "name": "Tax rate", "end": "decide", "question": "How much tax?" },
+        ])
+    );
+
+    let reason = |fields: &str| {
+        let line = format!(r#"{{"id":"m-1",{fields},"used":[1,3],"doubt":null}}"#);
+        let answer = judge_answer(&sent.run, [&*line]);
+        assert_eq!(answer.rules, [1, 2, 3]);
+        answer.refused_lines.first().map(|refused| refused.reason)
+    };
+    let tax = r#"{"name":"tax rate","end":"decide","question":"How much tax?"}"#;
+    let day = r#"{"name":"Day","end":"fill"}"#;
+    // The new rule is about the rush, so that blank may go; the tax may not go with it.
+    let kept = format!(r#""text":"18,000 [[tax rate]] [[Day]]","blanks":[{tax},{day}]"#);
+    assert_eq!(reason(&kept), None);
+    let lost = format!(r#""text":"18,000 [[Day]]","blanks":[{day}]"#);
+    assert_eq!(reason(&lost), Some(LineRefusal::Blank));
+    let settled = |by: &str| format!(r#"{lost},"settled":[{{"name":"Tax rate","rule":{by}}}]"#);
+    assert_eq!(reason(&settled("3")), None);
+    assert_eq!(reason(&settled("9")), Some(LineRefusal::RuleNotGiven));
+
+    // A rule that is in the file no more left words nobody can point at: the case starts over.
+    let over = cases_request(&job, &cases, &result(&[1, 4]), "m");
+    assert!(!over.prompt.contains("15,000 won, tax: "));
 }

@@ -8,7 +8,12 @@ describe('the words of a result that an earlier one did not have', () => {
   it('are the new ones only, not a blank and not what moved along', () => {
     expect(changed('Cards: 15,000\nTax: included\n[[shop name]]', 'Cards: 15,000\nTax: [[tax]]\n[[shop]]')).toEqual(['included']);
     expect(changed('a b c', 'a b c')).toEqual([]);
-    expect(changed('one two three', 'three one')).toEqual(['two', 'three']);
+    expect(changed('one two three four five six', 'three one four five six')).toEqual(['two', 'three']);
+  });
+
+  it('are only the new figures once more than a third is written anew', () => {
+    expect(changed('Thanks for coming back. Total: 28,000', 'Hello. The sum is 31,500')).toEqual(['28,000']);
+    expect(changed('We ask 31,500 for it', 'Hello. The sum is 31,500.')).toEqual([]);
   });
 
   it('are words in a language written without spaces too', () => {

@@ -6,8 +6,8 @@
 use atlas_contract::{FailureClass, FailureCode, List, Text, lists_codes, wire};
 use confined_files::VaultRoot;
 use organization_documents::{
-    CASES_MAX, HandReceipt, JobCase, KeepRefusal, RulesDocument, RulesFolder, SaidWords, Signature,
-    ToKeep, keep_answer,
+    CASES_MAX, HandReceipt, JobCase, KeepRefusal, PresentResult, RulesDocument, RulesFolder,
+    SaidWords, Signature, ToKeep, keep_answer,
 };
 use serde::{Deserialize, Serialize};
 
@@ -97,6 +97,25 @@ pub(crate) struct CaseAgain {
     text: Text<200_000>,
     /// What the person asks of the result of this case alone; nothing of it is kept.
     note: Option<Typed>,
+    /// Its result on the page, which the new one starts from.
+    now: Option<ResultNow>,
+}
+
+/// A result as the page holds it, its blanks as the answer wrote them.
+#[wire(input)]
+#[derive(Debug, Clone)]
+pub(crate) struct ResultNow {
+    text: Text<200_000>,
+    questions: List<ResultQuestion, 1_000>,
+    /// The `rules` of the answer it came with.
+    rules: List<u32, 10_000>,
+}
+
+#[wire(input)]
+#[derive(Debug, Clone)]
+pub(crate) struct ResultQuestion {
+    about: Typed,
+    question: Typed,
 }
 
 /// No more than one request takes.
@@ -106,6 +125,17 @@ impl CaseAgain {
     pub(super) fn case(&self) -> Option<JobCase> {
         let note = self.note.as_ref().map(Text::as_str);
         JobCase::again(self.number, self.text.as_str(), note)
+    }
+
+    pub(super) fn present(&self) -> Option<(u32, PresentResult)> {
+        let now = self.now.as_ref()?;
+        let questions = now.questions.as_slice().iter();
+        let result = PresentResult::new(
+            now.text.as_str(),
+            questions.map(|asked| (asked.about.as_str(), asked.question.as_str())),
+            now.rules.as_slice().iter().copied(),
+        );
+        Some((self.number, result))
     }
 }
 

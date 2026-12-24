@@ -13,7 +13,7 @@ import { StopButton } from './teach-parts';
 function Result() {
   const [due, setDue] = useState('');
   const filled: Record<string, string> = due ? { 'due day': due } : {};
-  const one = { ...newCase(1, 'x'), result: { text: 'Due: [[due day]]', ends: { 'due day': 'fill' as const }, questions: [], doubt: null }, filled };
+  const one = { ...newCase(1, 'x'), result: { used: [], rules: [], text: 'Due: [[due day]]', ends: { 'due day': 'fill' as const }, questions: [], doubt: null }, filled };
   return <ResultWords work={{ ...newWork('a', 'Quotes', 'q.md'), cases: [one] }} one={one} at={null} panel={null} onAsk={() => undefined} onFill={(_, words) => setDue(words)} />;
 }
 const show = (ui: React.ReactNode) => render(<IntlProvider locale="ko" messages={messages}>{ui}</IntlProvider>);
@@ -53,7 +53,7 @@ it('takes no press of Stop in the moment it appears', () => {
 });
 
 it('counts every second of a run', () => {
-  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), downloadedMb: null, of: 1, isFirst: false }} message="run.working" />);
+  const { container } = show(<RunSeconds run={{ startedAt: Date.now(), downloadedMb: null, of: 1, done: 0, queue: [], isFirst: false }} />);
   const seen = [0, 1000, 1000].map((ms) => {
     act(() => void vi.advanceTimersByTime(ms));
     return /\d+/u.exec(container.textContent ?? '')?.[0];

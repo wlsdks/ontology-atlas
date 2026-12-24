@@ -46,7 +46,7 @@
     "correct": "直す",
     "correctOne": "直す：{words}",
     "signed": "{name}、{day}",
-    "signedByTwo": "決めた人：{decided}、書いた人：{typed}",
+    "signedByTwo": "決めた人：{decided}、書いた人：{typed}、{day}",
     "notRead": "読めなかった部分{count}か所",
     "gone": "保存したファイルがなくなりました",
     "openFile": "ファイルを開く",
@@ -104,7 +104,10 @@
     "fillInReal": "実際の事例で埋めます",
     "notDecided": "未定",
     "differs": "その都度違う",
-    "fillIn": "自分で入力"
+    "fillIn": "自分で入力",
+    "writing": "書いています",
+    "waiting": "順番待ち",
+    "earlier": "以前に任せた結果{count}件"
   },
   "held": {
     "rule": "決めたルールにない答えを根拠にしたため、結果を表示しません。",
@@ -112,11 +115,12 @@
     "shape": "答えの形が正しくないため、結果を表示しません。"
   },
   "run": {
-    "working": "{seconds}秒経過。停止しても出た結果は残ります。",
+    "working": "{of}件中{done}件が終わりました。{seconds}秒経過",
     "started": "作業しています",
     "ended": "終わりました",
     "failed": "{agent}から答えが届きませんでした。出た結果はそのままです。",
-    "goOn": "残り{count}件を続ける"
+    "goOn": "残り{count}件を続ける",
+    "workingOne": "書いています。{seconds}秒経過"
   },
   "undo": {
     "kept": "ルールとして残しました",

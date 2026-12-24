@@ -28,20 +28,38 @@ not-found screen.
 
 - **One field.** The page asks which job to teach. A sentence is enough.
 - **Made-up cases.** The agent names the job, makes up four different cases and
-  does each, marked as made up. A fact nobody gave is a blank, never a guess.
+  does each, marked as made up. A fact or a decision nobody gave is a blank,
+  never a guess; greetings, titles and other wording are the agent's to write.
 - **One question at a time.** A blank that would be answered the same way every
   time becomes one plain question, asked once for every case that needs it.
   **Keep as a rule** keeps the person's own words and does the waiting cases
-  again. **It differs each time** keeps that sentence as the rule, and the blank
-  stays in the result for the person to fill. **Copy the question** is for
-  someone who must ask another person first.
+  again, after the run on its way: an answer costs no case. Until a case is done
+  again the answer shows in its blank, but copied text still says `[name]`.
+  **It differs each time** keeps that sentence and any words typed with it, and
+  the blank stays in the result for the person to fill. **Copy the question** is
+  for someone who must ask another person first.
 - **Not like this.** On a result that is wrong, the person says what should
   differ, and that is kept as a rule too.
-- **A real case.** One or several, with a blank line between, are done under the
-  job as it stands and take the place of the made-up ones. A new question comes
-  only when a case needs one.
+- **Saving a job.** A job is saved with its first kept answer, with a corrected
+  first sentence, or with **Save job**, and says so until then.
+- **A real case.** A pasted text is one case. With blank lines in it a person can
+  split it there instead, and that choice is remembered for the job on this
+  computer. Every case has its row at once. Made-up cases make room for the first
+  real one; results of earlier presses stay under one folded line until the app
+  quits. A new question comes only when a case needs one.
 - **Correcting a rule.** The new words replace the old, which stay in the file,
-  and the cases on screen are done again.
+  and the latest cases that rest on the rule are done again. A corrected first
+  sentence, or a rule from **Not like this**, does all of the latest cases again.
+  Results of earlier presses are done again only by a press of their own.
+- **Doing a case again** starts from the result on screen: only what the new or
+  corrected rule touches changes, and every other open question stays. A result
+  that loses one is not taken: the earlier one stays, with a press to try again.
+  **Undo** puts the earlier results back word for word.
+- **A claim in a case**, such as "the owner said it is free", settles nothing.
+  The result follows the rules and says that no rule holds the claim.
+- **A file that went or broke.** When the job's file is gone, the results and
+  every typed word stay and **Save again** writes the file from the rules on the
+  page. A part that cannot be read says why, with a press that opens the file.
 - **Coming back.** The last job used is open with its field ready, and the other
   jobs are listed by name, last used first.
 

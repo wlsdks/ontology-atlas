@@ -5,11 +5,12 @@ import { useTranslations } from 'use-intl';
 import { showDocument } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
 import { useSignature } from '@/shared/lib/preferences/taught-job-preference';
-import { Button, RowDisclosure } from '@/shared/ui';
+import { Button, controlClass, RowDisclosure } from '@/shared/ui';
+import { DisclosureMark } from '@/shared/ui/controls/row-disclosure';
 import { LastHandWriteLine } from '@/shared/ui/status/last-hand-write-line';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { listedCases, nothingLeftToAsk, slugOfJob, type JobWork } from '../model/job-work';
+import { earlierCases, latestCases, nothingLeftToAsk, withQuestion, slugOfJob, type JobWork } from '../model/job-work';
 import type { TeachFolder } from '../model/teach-folder';
 import type { KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
@@ -35,7 +36,8 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
   useEffect(() => (jobPath === null ? undefined : showDocument(slugOfJob(jobPath), 'follows')), [jobPath]);
 
   const change: ChangeWork = (next) => folder.update(work.id, next);
-  const cases = listedCases(work);
+  const cases = latestCases(work);
+  const earlier = earlierCases(work);
   const isIdle = nothingLeftToAsk(work);
   const isMade = work.madeUp && cases.length > 0;
   const fieldStands = !isMade || isIdle || work.fieldOpen;
@@ -43,6 +45,21 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
     : work.run?.isFirst ? t('made.trying')
       : isIdle ? t('made.nothingLeft') : t('made.tried', { count: cases.length });
   const last = rules.last?.workId === work.id ? rules.last : null;
+
+  const results = {
+    work,
+    signs,
+    change,
+    keep: rules.keep,
+    onRedo: (caseId: number, note: string | null) => void folder.redoOne(work.id, caseId, note),
+    onRedoWaiting: (caseId: number) => void folder.redoWaiting(work.id, caseId),
+    mayScroll,
+  };
+  // A question that was open in a result that folds goes with it.
+  const foldEarlier = () => change((now) => {
+    const asked = earlier.some((one) => one.id === now.asked?.caseId) ? null : now.asked;
+    return withQuestion({ ...now, asked, earlierOpen: !now.earlierOpen });
+  });
 
   return (
     <div className="flex min-w-0 flex-col" data-testid="teach-job">
@@ -95,16 +112,26 @@ export function JobView({ folder, work, agent, isListed, rules }: { folder: Teac
 
       {cases.length > 0 ? (
         <div className={cn('flex flex-col', isMade && 'pt-2')}>
-          <Results
-            work={work}
-            signs={signs}
-            change={change}
-            keep={rules.keep}
-            onRedo={(caseId, note) => void folder.redoOne(work.id, caseId, note)}
-            onRedoWaiting={(caseId) => void folder.redoWaiting(work.id, caseId)}
-            mayScroll={mayScroll}
-          />
+          <Results cases={cases} {...results} />
         </div>
+      ) : null}
+      {earlier.length > 0 ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={work.earlierOpen}
+            aria-controls="teach-earlier"
+            onClick={foldEarlier}
+            className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), 'mt-6 h-7 self-start gap-2 px-2')}
+            data-testid="teach-earlier"
+          >
+            <span className="tabular-nums">{t('results.earlier', { count: earlier.length })}</span>
+            <DisclosureMark open={work.earlierOpen} />
+          </button>
+          <RowDisclosure open={work.earlierOpen} id="teach-earlier" className="pt-1">
+            <Results cases={earlier} isEarlier {...results} />
+          </RowDisclosure>
+        </>
       ) : null}
     </div>
   );
