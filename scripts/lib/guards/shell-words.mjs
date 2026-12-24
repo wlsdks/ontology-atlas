@@ -10,7 +10,7 @@ export const QUOTED = '\0';
 export const QUOTED_DOLLAR = '"';
 
 export const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
-export const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/;
+export const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
 
 /** The program a word starts: `/usr/bin/git` and `npm@10` by their plain names. */
 export const programName = (word) => word.split('/').at(-1).replace(/@.*$/, '').toLowerCase();
@@ -28,7 +28,7 @@ export const allowance = () => ({ left: MOST });
 /** Takes `amount` from what may still be read. Without an end a guard would run out of time, and its host then runs the command. */
 export function spend(budget, amount) {
   budget.left -= amount;
-  if (budget.left < 0) throw new Error('it is too long to read; put it in a file');
+  if (budget.left < 0) throw new Error('it is too long or too tangled to read; split it, or put it in a file');
 }
 
 /**
@@ -50,7 +50,7 @@ function closing(text, from, end, { plain = false, counts = false } = {}) {
     }
     if (char === '\\') i += 1;
     if (char === '\\' || end === '`' || end === "'") continue;
-    const bracket = text.startsWith('$(', i) ? i + 1 : char === '(' && (end === ')' || end === ']') ? i : -1;
+    const bracket = text.startsWith('$(', i) ? i + 1 : char === '(' && end === ')' ? i : -1;
     let at = i;
     if (char === '`') at = closing(text, i + 1, '`');
     else if (char === '"') at = closing(text, i + 1, '"', { plain: true });
@@ -159,8 +159,8 @@ export function simpleCommands(text, { document = false, within = null, budget =
     add(text.slice(i, end));
     i = end;
   };
-  /** A part of a word the shell replaces, read whole; false when none starts here. */
-  const expansion = (plain = false) => {
+  /** A part of a word the shell runs commands for, read whole; false when none starts here. */
+  const expansion = () => {
     const sum = text.startsWith('$((', i) ? sumFrom(i + 1) : null;
     if (sum !== null) substitute(text.slice(i + 3, sum - 1), sum + 1);
     else if (text.startsWith('$(', i)) {
@@ -169,16 +169,6 @@ export function simpleCommands(text, { document = false, within = null, budget =
     } else if (text[i] === '`') {
       const end = endOf(i + 1, '`');
       substitute(text.slice(i + 1, end === -1 ? undefined : end).replace(/\\([$`\\])/g, '$1'), end === -1 ? text.length : end + 1);
-    } else if (text.startsWith('$[', i)) {
-      const end = endOf(i + 2, ']', { counts: true });
-      if (end === -1) return false;
-      substitute(text.slice(i + 2, end), end + 1);
-    } else if (text.startsWith('${', i)) {
-      const end = endOf(i + 2, '}', { plain });
-      if (end === -1 || /^\w*$/.test(text.slice(i + 2, end))) return false;
-      inner.push(...simpleCommands(text.slice(i + 2, end), { document: true, within: command, budget }));
-      add(text.slice(i, end + 1));
-      i = end + 1;
     } else return false;
     return true;
   };
@@ -188,7 +178,7 @@ export function simpleCommands(text, { document = false, within = null, budget =
         // Inside double quotes a backslash stays unless it escapes one of these.
         addQuoted(text[i + 1] === '\n' ? '' : /[$`"\\]/.test(text[i + 1] ?? '') ? text[i + 1] : text.slice(i, i + 2));
         i += 2;
-      } else if (!expansion(true)) {
+      } else if (!expansion()) {
         add(text[i], text[i] === '$' ? QUOTED_DOLLAR : QUOTED);
         i += 1;
       }
@@ -229,9 +219,6 @@ export function simpleCommands(text, { document = false, within = null, budget =
       substitute(text.slice(i + 2, end === -1 ? undefined : end), end === -1 ? text.length : end + 1);
     } else if (char === '(' && word === null && redirect === null && (end = sumFrom(i) ?? -1) !== -1) {
       substitute(text.slice(i + 2, end - 1), end + 1);
-    } else if (char === '[' && /^[A-Za-z_]\w*$/.test(word ?? '') && fromProgram(command.words).length === 0
-      && /^\+?=/.test(text.slice((end = endOf(i + 1, ']', { counts: true })) + 1, end + 3)) && end !== -1) {
-      substitute(text.slice(i + 1, end), end + 1);
     } else if (char === '#' && word === null) {
       while (i < text.length && text[i] !== '\n') i += 1;
     } else if (char === ' ' || char === '\t') {

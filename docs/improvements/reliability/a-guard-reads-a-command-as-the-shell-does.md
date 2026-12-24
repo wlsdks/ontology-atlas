@@ -36,11 +36,12 @@ that takes too much to read, and the hook refuses when no answer comes within 5 
 ## What it saved
 
 All 20 spellings are refused. On 215,671 commands recorded in this repository's agent sessions, none
-that was refused before passes now. 60 more are refused: 33 plain pushes that could be from `main`,
-15 resets, pushes to `main` and package builds, 11 that switch hooks off in a scratch repository, and
-one too tangled to follow. We also ran 10,000 made-up commands with a harmless program in bash, zsh
-and dash. The reader saw every one of its 34,244 starts. One guard starts in 35 to 45 ms instead of 111 to 154 (the middle of
-40 starts, twice, on a busy Mac with 18 cores), because it starts one program and not five or more.
+that was refused before passes now. 59 more are refused: 33 plain pushes that could be from `main`,
+15 resets, pushes to `main` and package builds, and 11 that switch hooks off in a scratch
+repository. We also ran 10,000 made-up commands with a harmless program in bash, zsh and dash. The
+reader saw every one of its 33,996 starts, and placed two of them in a wrong folder. One guard
+starts in 35 to 45 ms instead of 111 to 154 (the middle of 40 starts, twice, on a busy Mac with 18
+cores), because it starts one program and not five or more.
 
 ## What we compared it with
 
@@ -49,9 +50,10 @@ better reader in JavaScript was already in use.
 
 ## What it can miss, and when to go back
 
-A program that starts Git itself, a command typed into another terminal, a name only the shell knows,
-and an alias already in Git's settings. The bash of macOS ends `$(` at the first pattern of a `case`
-inside it; the guard reads such a line as newer shells do. Look again if it refuses a command that only mentions one.
+A program that starts Git itself, a command typed into another terminal, a name only the shell
+knows, and an alias already in Git's settings. The bash of macOS ends `$(` at the first pattern of a
+`case` inside it; the guard reads such a line as newer shells do. Look again if it refuses a command
+that only mentions one.
 
 ## Where the idea came from
 

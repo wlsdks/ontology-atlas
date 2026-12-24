@@ -3,7 +3,8 @@
 // where it surely ran in the same shell. After one behind `&&`, in a branch or in a loop, both folders
 // stay possible; one in a pipe, a `(...)` or the background moves nothing.
 
-const MOST_STATES = 64;
+import { ASSIGNMENT } from './shell-words.mjs';
+
 const LOOP = /^(?:for|select|while|until)$/;
 const CLOSES = { fi: /^if$/, done: LOOP, esac: /^case$/, '}': /^\{$/ };
 
@@ -18,15 +19,14 @@ function labelOf(values) {
 export function either(...lists) {
   const found = [...new Set(lists.flat())];
   if (found.length < 2) return found;
-  const distinct = [...new Map(found.map((state) => [`${state.folder}\n${labelOf(state.values)}`, state])).values()];
-  if (distinct.length > MOST_STATES) throw new Error('it could run in too many folders to judge; split it, or name the folder with `git -C`');
-  return distinct;
+  return [...new Map(found.map((state) => [`${state.folder}\n${labelOf(state.values)}`, state])).values()];
 }
 
 /**
  * Runs `run(command, states, { previous, from })` for each command with the states it could start in,
- * and returns the possible states at the end. `from` is the word after its keywords. `run` answers `{ yes, no }`: the states after the command where it
- * succeeds and where it fails. A function's body is run where it stands and again at each call.
+ * and returns the possible states at the end. `from` is the word after its keywords. `run` answers
+ * `{ yes, no }`: the states after the command where it succeeds and where it fails. A function's body
+ * is run where it stands and again at each call.
  */
 export function follow(commands, start, run) {
   /** The bodies by name: `{ from: { at, signs, words }, to, apart }`, `apart` for one in brackets. */
@@ -196,7 +196,7 @@ export function follow(commands, start, run) {
       if (now.length > 0) latest = now;
       let outcome = run(command, latest, { previous: commands[at - 1], from: first ?? 0 });
       if (first === null) continue;
-      const name = command.words.slice(first).find((word) => !/^\w+(?:\[.*\])?\+?=/s.test(word));
+      const name = command.words.slice(first).find((word) => !ASSIGNMENT.test(word));
       if (/^(?:exit|return|break|continue)$/.test(name)) {
         for (const { ends } of [{ ends: left }, ...open]) ends.push(...latest);
         outcome = { yes: [], no: [] };

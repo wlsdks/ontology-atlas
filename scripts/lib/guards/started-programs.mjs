@@ -87,7 +87,7 @@ function scriptsOf(args, command, feeding) {
  * Each place `text` can start one of `programs`, in order, as `{ name, args, folder, values }`: the
  * folder it runs in, or null when nobody can name it, and the names that have a value there. A place
  * that could run in several folders is there once for each. Folders are followed only when `folder`
- * says where the command starts. Throws on a command too deep or too long to read.
+ * says where the command starts. Throws on a command too deep, too long or too tangled to read.
  */
 export function startsOf(text, programs, { folder, values = new Map() } = {}) {
   const found = [];
