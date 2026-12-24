@@ -258,7 +258,7 @@ export function ProjectDetailPage({
   const localVault = useLocalVaultState("handle");
   const nativeVaultRootPath = localVault.handle ? (getTauriVaultRootPath(localVault.handle) ?? null) : null;
   const agent = useProjectAgent(nativeVaultRootPath);
-  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true));
+  useOpenWhereWaiting(agent.route === "agent" && agent.runtime ? nativeVaultRootPath : null, projectDetailAddress(slug), () => agent.setOpen(true), agent.open);
   const chatWidth = useChatWidth();
   const insightNodeList = insight?.nodes;
   const agentKnownSlugs = useMemo(

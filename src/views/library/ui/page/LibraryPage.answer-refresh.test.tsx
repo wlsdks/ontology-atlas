@@ -293,11 +293,11 @@ describe('Library retained answer refresh', () => {
     const card = await screen.findByTestId('acp-permission-card');
     expect(card).toHaveTextContent(enMessages.acpChat.permission.pageChecking);
     expect(within(card).getByTestId('acp-permission-allow')).toBeDisabled();
-    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(card.querySelector('[data-waits-for-person]')).toHaveFocus();
 
     letGo();
     expect(await screen.findByText(enMessages.acpChat.permission.pageFits)).toBeInTheDocument();
-    expect(within(card).getByTestId('acp-permission-reject')).toHaveFocus();
+    expect(card.querySelector('[data-waits-for-person]')).toHaveFocus();
     press(within(card).getByTestId('acp-permission-allow'));
     await waitFor(() => expect(page.bridge.sent.find(({ method, message }) => method === 'response' && message.id === 902)?.message.result)
       .toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } }));

@@ -13,7 +13,7 @@ afterEach(() => chatWaits.reset());
 
 function arrive(folderRoot: string | null, door: AppAddress) {
   const open = vi.fn();
-  const hook = renderHook(({ root }) => useOpenWhereWaiting(root, door, open), { initialProps: { root: folderRoot } });
+  const hook = renderHook(({ root }) => useOpenWhereWaiting(root, door, open, false), { initialProps: { root: folderRoot } });
   return { open, hook };
 }
 

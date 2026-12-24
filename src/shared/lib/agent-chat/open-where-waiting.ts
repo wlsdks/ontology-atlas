@@ -46,7 +46,7 @@ export type OpensBecause = 'waits' | 'leftOpen';
  * later wait or a dock the person closed is left as they have it. A screen remembers its dock by
  * giving `isOpen`, whether it is open now.
  */
-export function useOpenWhereWaiting(folderRoot: string | null, door: AppAddress, open: (because: OpensBecause) => void, isOpen?: boolean): void {
+export function useOpenWhereWaiting(folderRoot: string | null, door: AppAddress, open: (because: OpensBecause) => void, isOpen: boolean | undefined): void {
   const checked = useRef<string | null>(null);
   const openRef = useLatestRef(open);
   const doorKey = `${door.to ?? ''}${paramsText(door)}${stringifySearch(addressSearch(door))}`;
