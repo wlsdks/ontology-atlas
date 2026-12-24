@@ -2,10 +2,11 @@
 //! scans and a person's writes wait on.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::removal::Removal;
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -56,8 +57,8 @@ pub(super) struct VaultState {
     pub(super) person_writes_running: usize,
     /// A scan reads the vault with no lock held; a second waits for it.
     pub(super) scanning: bool,
-    /// The folder left the app's list while a turn was open; the store goes when the turn ends.
-    pub(super) forget_when_closed: bool,
+    /// What the open turn's end deletes, as the folder left the app's list during it.
+    pub(super) removal: Removal,
     /// This launch has looked for a turn an earlier one left open.
     pub(super) looked_for_cut_short: bool,
     pub(super) last_turn_id: u64,
@@ -142,6 +143,15 @@ pub(super) struct Rescanned {
 pub(super) fn states() -> &'static Mutex<HashMap<PathBuf, Arc<StateCell>>> {
     static STATES: OnceLock<Mutex<HashMap<PathBuf, Arc<StateCell>>>> = OnceLock::new();
     STATES.get_or_init(Default::default)
+}
+
+/// Every vault this process holds a state of, with its store under `stores_root`.
+pub(super) fn known_under(stores_root: &Path) -> Vec<(PathBuf, Arc<StateCell>)> {
+    lock(states())
+        .iter()
+        .filter(|(dir, _)| dir.starts_with(stores_root))
+        .map(|(dir, state)| (dir.clone(), state.clone()))
+        .collect()
 }
 
 pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

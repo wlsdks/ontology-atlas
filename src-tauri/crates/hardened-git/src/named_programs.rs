@@ -26,6 +26,8 @@ pub(crate) struct NamedPrograms {
     pub(crate) emptied: BTreeSet<String>,
     pub(crate) alternate_refs_command: bool,
     pub(crate) recent_objects_hook: bool,
+    /// Whether one signs commits, as `gpg.program` does.
+    pub(crate) signer: bool,
     /// The first setting that names a program for connecting, signing in, signing or moving files:
     /// people set them per repository, and without them their fetch or signature fails without a
     /// word, so this crate turns none of them off. [`crate::repository_network_program`] names the
@@ -112,6 +114,7 @@ impl NamedPrograms {
                 return Ok(());
             }
             b"credential" | b"gpg" => {
+                self.signer |= section == b"gpg";
                 self.name_network_program(entry.key);
                 return Ok(());
             }

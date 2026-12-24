@@ -46,6 +46,59 @@ fn bundle_is_artifact_first_record_last_and_idempotent() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn a_newer_meaning_transition_record_is_kept_as_it_is() {
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/meaning-transition.md");
+    let (root, name, body, artifact) = fixture();
+    let id = identity(&root);
+    let path = root.to_string_lossy().into_owned();
+    let record = root.join(DIRECTORY).join(&name);
+    fs::create_dir_all(record.parent().unwrap()).unwrap();
+    fs::write(&record, newer).unwrap();
+
+    let appended = append_meaning_transition_bundle(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body,
+        vec![artifact],
+    );
+    assert!(appended.is_err());
+    assert_eq!(fs::read_to_string(&record).unwrap(), newer);
+    let refused = read_meaning_transition_record_text(path, id, name).unwrap_err();
+    assert!(refused.starts_with("written-by-newer-atlas"), "{refused}");
+}
+
+/// An artifact names no format of its own: other bytes under a digest are all a newer one can be.
+#[cfg(unix)]
+#[test]
+fn a_newer_meaning_transition_artifact_is_kept_as_it_is() {
+    let newer = include_str!("../../../tests/fixtures/format-plus-one/meaning-transition.artifact");
+    let (root, name, body, artifact) = fixture();
+    let id = identity(&root);
+    let path = root.to_string_lossy().into_owned();
+    let digest = artifact.digest.clone();
+    let hex = digest.trim_start_matches("sha256:");
+    let kept = root
+        .join(ARTIFACT_DIRECTORY)
+        .join(format!("{hex}.artifact"));
+    fs::create_dir_all(kept.parent().unwrap()).unwrap();
+    fs::write(&kept, newer).unwrap();
+
+    let appended = append_meaning_transition_bundle(
+        path.clone(),
+        id.clone(),
+        name.clone(),
+        body,
+        vec![artifact],
+    );
+    assert!(appended.is_err());
+    assert_eq!(fs::read_to_string(&kept).unwrap(), newer);
+    assert!(!root.join(DIRECTORY).join(name).exists());
+    assert!(read_meaning_transition_artifact_text(path, id, digest).is_err());
+}
+
 /// The member is linked and its temporary cannot be removed (the folder turned read-only in
 /// between): the bundle is published, so the call says so, the member reads back, and the same
 /// bundle again finds the identical bytes rather than an identity conflict. The leftover is the

@@ -1,7 +1,7 @@
 [package]
 name = "wire-shape"
 version = "0.1.0"
-description = "The attribute that spells a type for the wire and refuses a shape the page could misread"
+description = "The attributes that spell a type for the wire, refuse a shape the page could misread, and list the codes of a failure"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"

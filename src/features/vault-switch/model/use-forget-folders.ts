@@ -7,7 +7,7 @@ import { useToast } from '@/shared/ui';
 
 type ForgetFolders = (target: LocalFsHandleRecord | readonly LocalFsHandleRecord[]) => Promise<'forgotten' | 'refused'>;
 
-/** Takes folders off the list for any screen, and names in a toast those that stayed on it. */
+/** Takes folders off the list for any screen, and names in a toast those that stayed on it or whose permission Atlas could not find. */
 export function useForgetFolders(forgetRecent: LocalVaultActions['forgetRecent']): ForgetFolders {
   const t = useTranslations('vaultSwitch');
   const format = useFormatter();
@@ -18,12 +18,13 @@ export function useForgetFolders(forgetRecent: LocalVaultActions['forgetRecent']
         await forgetRecent(target);
         return 'forgotten';
       } catch (error) {
-        const { onNewerList, others } =
-          error instanceof FoldersNotForgotten ? error : { onNewerList: [], others: ([] as LocalFsHandleRecord[]).concat(target) };
+        const { onNewerList, others, permissionNotFound } =
+          error instanceof FoldersNotForgotten ? error : { onNewerList: [], others: ([] as LocalFsHandleRecord[]).concat(target), permissionNotFound: [] };
         const names = (records: readonly LocalFsHandleRecord[]) => format.list(records.map((record) => record.name), { type: 'conjunction' });
         if (onNewerList.length > 0) toast.show(t('forgetNewer', { name: names(onNewerList) }), 'warning');
         if (others.length > 0) toast.show(t('forgetFailed', { name: names(others) }), 'warning');
-        return 'refused';
+        if (permissionNotFound.length > 0) toast.show(t('forgetPermissionNotFound', { name: names(permissionNotFound) }), 'warning');
+        return onNewerList.length + others.length > 0 ? 'refused' : 'forgotten';
       }
     },
     [forgetRecent, format, t, toast],

@@ -409,7 +409,7 @@ const FAMILY: [(&str, &[&str]); 39] = [
     ),
     (
         "map-analysis-record",
-        &["answer-format", "serde", "serde_json"],
+        &["answer-format", "confined-files", "serde", "serde_json"],
     ),
     (
         "vault-records",

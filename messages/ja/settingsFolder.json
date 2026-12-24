@@ -23,7 +23,8 @@
   "documentsCtaLocal": "開く",
   "documentsCtaStatic": "始める",
   "recentForget": "一覧から削除",
-  "recentForgetArmed": "もう一度押して削除",
+  "recentForgetArmed": "もう一度押すと、エージェントの変更を元に戻す履歴も含めて削除",
+  "recentForgetMapsStay": "{names}のマップは残りますが、コードを読み取るにはコードフォルダを選び直す必要がある場合があります。",
   "keywords": {
     "folder": "フォルダ 開く 変更 切り替え 場所　folder open change switch location",
     "path": "パス 場所　Finder　コピー　path location finder copy",

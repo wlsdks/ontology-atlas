@@ -4,8 +4,9 @@
 //! any editor.
 
 use analysis_archive_format::MAX_RECORD_BYTES;
+use confined_files::frontmatter_tag_is_newer;
 
-use super::analysis_record::{AnalysisRecord, validate};
+use super::analysis_record::{ANALYSIS_SCHEMA, AnalysisRecord, validate};
 use super::record_fault::RecordFault;
 use super::record_value::RecordValue;
 
@@ -61,6 +62,11 @@ pub fn parse_record(markdown: &str) -> Result<AnalysisRecord, RecordFault> {
     if markdown.len() > MAX_RECORD_BYTES {
         return Err(RecordFault::new(
             "Analysis record exceeds the supported byte budget.",
+        ));
+    }
+    if frontmatter_tag_is_newer(markdown, "analysis_schema", ANALYSIS_SCHEMA) {
+        return Err(RecordFault::new(
+            "Analysis record was written by a newer Atlas, so this Atlas cannot read it.",
         ));
     }
     let rest = markdown

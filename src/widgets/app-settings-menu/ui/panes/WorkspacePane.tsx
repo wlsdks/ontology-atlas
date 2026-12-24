@@ -9,7 +9,7 @@ import { createVaultFileMapCheckStore, createVaultFileRoundStore } from '@/entit
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { BlockImportModule } from '@/features/ontology-blocks';
 import { useVaultProblemCounts } from '@/features/vault-ontology';
-import { folderCountsLabel, useForgetFolders } from '@/features/vault-switch';
+import { folderCountsLabel, useForgetFolders, useStayingMapsNote } from '@/features/vault-switch';
 import { DESTINATION_ADDRESS, MCP_CONNECTORS_ADDRESS } from '@/shared/config/destinations';
 import { listAutomations } from '@/shared/lib/automations/tauri-automations';
 import { cn } from '@/shared/lib/cn';
@@ -29,14 +29,8 @@ import { Chip, RowButton } from '@/shared/ui/controls/controls';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus, rememberRouteFocusIntent } from '@/shared/ui/routing/route-focus-manager';
 import { SETTINGS_SECTION_SCOPE } from '../../model/catalog/settings-catalog-entry';
-import {
-  ArmedChip,
-  DETAIL_TOGGLE_CHIP,
-  SETTINGS_SECTION_LABEL,
-  SettingsDoorRow,
-  SettingsGroup,
-  SettingsRow,
-} from '../settings-primitives';
+import { DETAIL_TOGGLE_CHIP, SETTINGS_SECTION_LABEL, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
+import { ArmedChip } from '@/shared/ui/controls/armed-chip';
 import { MeaningSearchSettings } from '../pane-settings/MeaningSearchSettings';
 import { OntologyResetSettings } from '../pane-settings/OntologyResetSettings';
 import { VaultShapeSettings } from '../pane-settings/VaultShapeSettings';
@@ -123,6 +117,7 @@ export function WorkspacePane({
   const revealFailure = useRevealFailure();
   const { state: copyState, copy } = useCopyFeedback();
   const localVault = useLocalVaultState('errorCode', 'handle', 'manifest', 'recentVaults', 'status');
+  const forgetNote = useStayingMapsNote(localVault.recentVaults);
   const { forgetRecent, open, openRecent, requestPermission } = useLocalVaultActions();
   const forgetFolders = useForgetFolders(forgetRecent);
   const scopeTag = (
@@ -364,6 +359,7 @@ export function WorkspacePane({
                 <ArmedChip
                   label={t('recentForget')}
                   armedLabel={t('recentForgetArmed')}
+                  note={forgetNote(record)}
                   onConfirm={async () => void (await forgetFolders(record))}
                   testId="app-settings-recent-vault-forget"
                 />

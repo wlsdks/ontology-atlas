@@ -2,6 +2,11 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p atlas-contract --test generated_types`.
 
 /**
+ * What the dispatcher answers by itself, whichever operation was asked.
+ */
+export type DoorCode = 'atlas-defect' | 'deadline-passed' | 'invalid-input' | 'unknown-operation';
+
+/**
  * Who must act on a failure, and so whether the same call can succeed.
  */
 export type FailureClass = "invalid" | "not-allowed" | "changed" | "superseded" | "not-now" | "outside" | "defect";

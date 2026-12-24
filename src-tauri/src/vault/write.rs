@@ -429,6 +429,7 @@ fn write_noting_conflict(
     conflict: &std::cell::Cell<Option<::confined_files::VaultConflict>>,
 ) -> Result<(), String> {
     over.check_reason(relative_path)?;
+    super::newer_sidecars::refuse_loss(relative_path, over, content)?;
     let mut replacing = None;
     let refuse_conflict = |found| refuse_conflict_in(conflict, found);
 

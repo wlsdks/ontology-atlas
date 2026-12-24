@@ -1,15 +1,15 @@
 ---
-title: "Migration: the planned order, thirty-one slices, each shippable alone"
+title: "Migration: the planned order, thirty-seven slices, each shippable alone"
 doc_type: architecture
 status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Migration: the planned order, thirty-one slices, each shippable alone
+# Migration: the planned order, thirty-seven slices, each shippable alone
 
 **In one minute.** This is the plan the refactor follows, slice by slice. The target is reached in
-thirty-one slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
+thirty-seven slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
 its merge, names the paths it owns and what it deletes, says what happens on Linux and Windows, and
 has an acceptance test that fails on today's code and passes after. Six are small fixes of defects
 found in today's code and need no new structure (S01 to S03, S25 to S27). The rest build the structure in the order its parts are first needed: the
@@ -63,6 +63,13 @@ and its pull request names any that moved since.
 10. **Today's description moves with the code.** A slice updates the sections of
     `docs/ARCHITECTURE.md` that describe what it changed, in the same pull request, so that file
     keeps saying what runs today.
+11. **It lands within a day of being ready.** Other work changes the same files every day. A slice
+    that takes longer lands in parts. Slices that stand on each other and are ready the same day share
+    one pull request, at most four, because CI's macOS machines are what a landing waits for.
+12. **A family is finished before the next begins.** Its old commands and its edges reach zero, so
+    two ways to do one thing never stand side by side for longer than one family.
+13. **A new check follows a real fault.** A lint or the compiler is asked first. A rule that only
+    reads source is added when a fault has got past them.
 
 Sizes are estimates, not measured (assumption A9): S is days, M is one to two weeks, L is longer
 and is already split as far as it can ship.
@@ -90,6 +97,11 @@ and is already split as far as it can ship.
        S20 S21          S22 S23 S24
        the keeper       bots for people; the fleet gate
 ```
+
+S31 to S35 come before S06, and S36 and S37 after S10 (section 3, "The app crate, and small
+features"). S06, S07 and S08 land one after another with nothing between them: leases without signals
+leave both the page's polling and the leases to look after. S22 and S23 wait for a person who would use
+a bot, named with what they do today; the structure is complete without them.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
@@ -471,7 +483,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S13. Consent acts** |
 |---|---|
-| Does | the switches the page sets today (`work_status_set_*`) and grants become acts of class Consent |
+| Does | grants, secrets and every switch that takes something away become acts of class Consent. A switch that only sets a preference stays a typed command that checks its caller |
 | Owns | the consent module's `operations/` |
 | Fails today | the authority table's test: every caller kind but a person is refused every Consent act. Today no command knows its caller; removing a connector offers the live conversations and runs given its values and ends them; with the act log unwritable, a revocation narrows and ends at once, removes no file and no key until the log returns, and its receipt names what was taken away and what is still on disk; a file port handed the unrecorded proof does not compile; turning the update check off cancels a check in flight (turn-engine.md 2.3.2); the settings it moves into Rust follow the settings rules, each by a table test over committed old files: one home per setting, a new setting added with its default, a renamed key read once, a damaged file renamed aside (R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8) |
 | Rollback | revert |
@@ -486,7 +498,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | records traces of the page's protocol client against the stand-in agent and two real agent programs, as goldens. First task: read the protocol's published Rust library (code, licence, releases) and decide adopt or hand-write (assumption A5). Then the wire types in Rust |
 | Owns | `turn-engine/tests/goldens/`; `turn-engine/src/protocol/wire.rs` |
 | Keeps | nothing changes for a person |
-| Fails today | every line of every golden parses into the Rust types and writes back byte-equal. Today no such types exist |
+| Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Today no such types exist. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
+| First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
 | Rollback | revert |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -607,6 +620,89 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the fixture runs against `/proc` on Linux and against the scripted source on Windows |
 | Size | S |
 
+### The app crate, and small features
+
+Atlas will gain a great many small features, built by agents in parallel, and will drop some again.
+The structure is right when a small feature costs the same with ten times as many beside it, and when
+taking it out leaves nothing behind. A trial of 2026-12-24 made the same changes in the old way and the
+new one ([the change trial](../experiments/2026-12-24-architecture-change-trial.md)), and a review of
+the same day read the plan against the code. The new way caught more of the planted mistakes (four of
+five against two), and most checks took as long with 120 operations more, though a rebuild rose from
+8.0 s to 10.9 s. It was not cheaper: it took more changed lines in all three changes, and it lost the
+trial by the rule written before the start. A new failure took eight files against seven, and no check
+asked for its sentence. These slices close that.
+
+| What is measured | On 2026-12-24 | Reached when |
+|---|---|---|
+| files every new operation shares with the others | 3, and 4 message files with a new code | none is edited by hand |
+| two operations of one domain, made apart and merged | 7 files in conflict, none settled by a tool | none, or settled by the generator |
+| a failure code misspelt or left without a sentence | nothing notices | the page's type check and a contract test |
+| a whole small feature taken out | 18 files deleted, 19 edited, 5 stored keys left on the disk | its folder and one line; nothing left |
+| app modules in one dependency cycle | 19 of 45 | 0 (S31) |
+| references past another module's front door | 175 of 652 | 0 for the modules of S33 |
+
+S31, which unties the cycle, comes first. S32 to S35 follow it before S06; S34 needs nothing and may
+start at once.
+
+| | **S32. The modules that need no other become foundation crates** |
+|---|---|
+| Does | moves the app modules that depend on no other (`blocking`, `verbatim`, `directory_handles`, `coded_error`, `home`, `system_calls`, `child_process` and their like) into foundation crates, by what each is about; no crate of odds and ends. Lands one or a few modules at a time |
+| Needs | S31 |
+| Fails today | the legacy list holds them and about 116 of its 219 edges; afterwards it holds neither |
+| Rollback | revert |
+| Deletes | the modules and their edges |
+| On Linux, Windows | the same on all three; each platform's lint builds the moved code |
+| Size | M |
+
+| | **S33. One front door for each module others use** |
+|---|---|
+| Does | `vault`, `llm` and `git` first: what others may use is named at the module's top, and everything below is private, so the compiler refuses the rest. A caller that needs more gets an answer from the module, not its parts |
+| Needs | S31 |
+| Fails today | `vault` is reached by 25 paths from 17 modules, 47 of 58 references past its top. A planted reference to an inner module does not compile afterwards |
+| Rollback | revert |
+| Deletes | `pub(crate)` on every inner module of the three |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S34. A small operation touches its own files** |
+|---|---|
+| Does | five parts, each a pull request of its own: (1) the contract names each operation's failure codes as a closed set, and the sentence contract test reads them (R-ERR-12 and R-PAGE-6, brought forward from S10); (2) one line registers an operation: its module, its entry and its page types; (3) the lists merge by keeping both sides, and `conflicts:resolve` writes the contract files again; (4) the typed fake of [ai-extension.md](ai-extension.md) 3.1; (5) a test says in its own file that it needs isolation |
+| Fails today | a misspelt code compiles; a code without a sentence passes; two operations of one domain made on two branches conflict in seven files |
+| Rollback | revert, part by part |
+| Deletes | the second, third and fourth place an operation is registered |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S35. A feature stands in one folder and leaves whole** |
+|---|---|
+| Does | a design note first, then one feature as the pattern: its folder declares its settings rows, stored keys, messages and where the shell shows it, and the registries read that. What others use of it moves out first (`chat-waits`, `open-where-waiting`). A key whose feature is gone is removed at the next start. The features after it follow when they are next changed; none is moved for its own sake |
+| Needs | S31, S34 |
+| Fails today | taking out the background notices edits 19 files and leaves five keys on the disk. Afterwards: delete the folder and its line, every check passes, the keys are gone after one start, and a revert brings it back whole after unrelated work |
+| Rollback | revert |
+| Deletes | the feature's lines in the shared lists |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S36. Git's acts that lose or send work pass the door** |
+|---|---|
+| Does | `git_restore_file`, `git_pull`, `git_push_only` and the other Git commands that change files, branches or a remote become acts, one small family at a time; the commands that only read keep their place and get generated types. Of 291 old commands 43 are Git's, and no slice moved them |
+| Needs | S10, S33 |
+| Fails today | none of them offers its exact target, verifies it again or leaves a line in the act log. Each is stopped between its line and its effect in a test, and the next start says it is unsettled |
+| Rollback | revert, family by family |
+| Deletes | the commands it replaces |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S37. The vault's and the organization's acts that lose work pass the door** |
+|---|---|
+| Does | the same for `remove_vault_entry`, `organization_restore` and the others that delete or replace a person's file. A plain setting stays a typed command that checks its caller |
+| Needs | S10, S33 |
+| Fails today | as S36 |
+| Rollback | revert, family by family |
+| Deletes | the commands it replaces |
+| On Linux, Windows | the same on all three; a delete on Windows is the handle-checked one of S27 |
+| Size | M |
+
 ### What a slice that moves a family must show
 
 Every slice that moves a family of commands behind the dispatcher adds these lines to its
@@ -654,7 +750,8 @@ pass the door (S10).
 | I7, I9 | S06 |
 | I4 | S09 |
 | I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), complete at S29 (the owners it left) |
-| I2, I5, I6, I14 | S10 |
+| I5, I6, I14 | S10 |
+| I2 | S10 for the families behind the door; for every act that loses or sends work, S37 |
 | I8 | S16, complete at S18 |
 | I15 | S19 |
 | I12 | S20 |
@@ -837,6 +934,17 @@ pass the door (S10).
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
   module's name: no source says whether `vault-edit/tests/whole_keys.rs` asks about one module, and
   about 750 files under `src/` hold tests in another of the four placements.
+- 2026-12-24: S29 part 2, as built. The last two rows of its table and the two older faults have
+  their tests, and the S29 list of `NO_CASE_YET` is gone. The source briefing's `llm-audit.jsonl`
+  moves to S28's list, as S28d and S28e change that log.
+  - Newer lines have no cap in `map-analysis.jsonl` and `acp-work.jsonl`: an older build cannot tell
+    which of them may go.
+  - A folder chosen again during a turn keeps that turn's undo alone. What the person asked to be
+    deleted before it, earlier turns and other conversations, still goes when the turn ends.
+  - After review: a removal takes the recorded root above the folder too, as Atlas opens the map inside
+    the folder picked, and records the folders that stay in its place (`vault/grants/narrowing.rs`).
+    A newer Atlas's list is searched for any path that grants the folder, whatever its shape. A
+    launch deletes only the undo stores a removal marked, never one the list merely lacks.
 - 2026-12-24: S31, a new slice, as built. The review of the architecture found the app crate's modules
   tied in one knot, so no family could leave it alone.
   - Before: 219 edges, 19 modules in one cycle, 14 mutual pairs. After: 196 edges, none, none. No edge
@@ -850,3 +958,17 @@ pass the door (S10).
     folder and seven answers of its tools, and tests give it a stand-in child.
   - One log line changed its target: "a rename that stopped left its new file" is now from
     `open_vault::edit`, and was from `vault::edit`. Its words are the same.
+- 2026-12-24: two checks of the plan before its large steps, by people who did not write it. A review
+  read it against the code and Git's history; a trial made four changes in the old way and the new.
+  - The structure stays, for what it catches and not yet for what it costs. S31 to S37 are new: the
+    cycle of modules, the foundation crates, front doors, a small feature in and out, and the acts of
+    Git and the vault. The plan had named 3 of 291 old commands.
+  - Cancel had two designs that could not both hold. It is one now, and it is what the app does today:
+    ask the agent, and end the process after Q47 (R-PROC-4).
+  - S14's test asked the published library for bytes it does not promise; it asks for meaning now.
+  - S13 keeps what takes something away and leaves preferences out. S22 and S23 wait for a user.
+  - Rules 11 to 13 of section 1: land within a day, finish a family, and add a check after a fault.
+- 2026-12-24: S34, part 1, as built. The sentences of R-ERR-12 and the keys of R-PAGE-6 are held from
+  now on, not from S10: a trial that day found that a new code passed every check without a sentence.
+  Each operation's codes are in its generated type, from `#[lists_codes]`. S10 still brings the details
+  with their placeholders and the agent's line.

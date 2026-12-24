@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use atlas_contract::{
-    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, wire,
+    Budget, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, lists_codes, wire,
 };
 use confined_files::SidecarError;
 use vault_records::log::Pass;
@@ -26,6 +26,7 @@ pub(crate) enum SentLogFailure {
     Unreadable,
 }
 
+#[lists_codes]
 impl FailureCode for SentLogFailure {
     fn code(&self) -> &'static str {
         match self {

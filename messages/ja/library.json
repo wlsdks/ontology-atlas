@@ -914,6 +914,8 @@
     "loadingDescription": "このオントロジーフォルダに保存した概念セットを確認しています。",
     "unavailableTitle": "オントロジーフォルダを開くと、概念セットを見られます",
     "unavailableDescription": "概念セットは、作成したフォルダの中に保存されます。",
+    "newerTitle": "新しいAtlasが保存した概念セットです",
+    "newerDescription": "このAtlasでは読み取れないため、ファイルはそのまま残しています。Atlasをアップデートすると表示や変更ができます。",
     "errorTitle": "概念セットのファイルを確認してください",
     "errorDescription": "保存した概念セットのファイルを読み取れませんでした。既存のファイルは変更していません。",
     "retry": "再読み込み",

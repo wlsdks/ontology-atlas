@@ -3,11 +3,14 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { contractFiles } from '../../../scripts/catalogue/contract.mjs';
+import { repositoryFiles } from '../../helpers/repository-files';
+import { shippedRust } from '../../helpers/shipped-rust';
 import READ_ELSEWHERE from './coded-failures-read-elsewhere.json';
 
 /**
- * Every code the app's Rust mints with `coded(…)` or a `code: "…"` field reaches a person in their
- * language: it has a `failures` sentence in every locale, or one entry of
+ * Every code the app's Rust mints with `coded(…)` or a `code: "…"` field, and every code an
+ * operation of the catalogue can fail with (R-ERR-12, R-PAGE-6), reaches a person in their language: it has a `failures` sentence in every locale, or one entry of
  * `coded-failures-read-elsewhere.json` names who reads it instead. The list fails when an entry
  * outlives its code, duplicates a sentence or names a file that is gone. `coded`'s first argument
  * must resolve to literals: a string, a `const` of strings, a same-file `fn` returning
@@ -214,7 +217,36 @@ function messageExists(locale: string, key: string): boolean {
   return typeof at === 'string';
 }
 
+/** The code of each failure the page makes itself, beside its `call`. */
+const CLIENT = 'src/shared/lib/atlas-client/call.ts';
+
+/** What can answer an ask of the catalogue: the codes of each operation, of the door before any of them, and of the page. */
+function catalogueCodes(): [code: string, where: string][] {
+  const files = contractFiles(ROOT);
+  const operations = files.flatMap((file) => file.operations);
+  return [
+    ...operations.flatMap(({ name, codes }) => codes.map((code: string): [string, string] => [code, `the operation ${name}`])),
+    ...files.flatMap((file) => file.doorCodes.map((code: string): [string, string] => [code, 'every operation'])),
+    ...[...readFileSync(path.join(ROOT, CLIENT), 'utf8').matchAll(/\bcode: '([^']+)'/g)].map(([, code]): [string, string] => [code!, CLIENT]),
+  ];
+}
+
 const { minted, unresolved } = scan();
+const ofTheCatalogue = catalogueCodes();
+for (const [code, where] of ofTheCatalogue) minted.set(code, [...new Set([...(minted.get(code) ?? []), where])]);
+
+/**
+ * Every kebab-case word in quotes in the shipped Rust and the page's shipped source: a code minted in
+ * a way the scan above does not follow, and one the page mints or matches, is among them.
+ */
+const quotedInTheSource = new Set(
+  [
+    ...shippedRust().values(),
+    ...repositoryFiles(['src/**'])
+      .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|spec)\.tsx?$/.test(file))
+      .map((file) => readFileSync(path.join(ROOT, file), 'utf8')),
+  ].flatMap((source) => [...source.matchAll(/(['"`])([a-z][a-z0-9-]*)\1/g)].map(([, , word]) => word!)),
+);
 
 describe('every coded failure reaches a person in their language', () => {
   it('reads the crate and every locale, and counts minted as translated plus listed', () => {
@@ -224,6 +256,20 @@ describe('every coded failure reaches a person in their language', () => {
     console.info(`coded failures: ${minted.size} minted, ${translated.length} translated, ${read.length} listed`);
     expect(minted.size, 'the scan found no coded failure in src-tauri/src').toBeGreaterThan(50);
     expect(minted.size).toBe(translated.length + read.length);
+  });
+
+  it('reads the codes of the catalogue', () => {
+    const codes = new Set(ofTheCatalogue.map(([code]) => code));
+    expect([...codes], 'an operation, the door or the page lost its codes').toEqual(expect.arrayContaining(['sent-log-changed', 'deadline-passed', 'bridge-broken']));
+  });
+
+  it('keeps no sentence that no code uses', () => {
+    const unused = locales.flatMap((locale) =>
+      Object.keys(catalogues.get(locale)!)
+        .filter((code) => !minted.has(code) && !quotedInTheSource.has(code))
+        .map((code) => `[R-PAGE-6] \`failures.${code}\` in messages/${locale}/failures.json is the code of no failure: delete it`),
+    );
+    expect(unused).toEqual([]);
   });
 
   it('resolves the code of every coded(…) to literals', () => {
@@ -241,7 +287,7 @@ describe('every coded failure reaches a person in their language', () => {
     const missing = [...minted]
       .filter(([code]) => entryOf(code) === undefined)
       .flatMap(([code, files]) =>
-        locales.filter((locale) => catalogues.get(locale)![code] === undefined).map((locale) => `${files.join(', ')}: ${code} has no sentence in messages/${locale}/failures.json`),
+        locales.filter((locale) => catalogues.get(locale)![code] === undefined).map((locale) => `[R-ERR-12] code \`${code}\` of ${files.join(', ')} has no sentence in ${locale}: add \`failures.${code}\` to messages/${locale}/failures.json`),
       );
     expect(missing, `${OWN_SENTENCE_RULE} The list is ${LIST}.`).toEqual([]);
   });
@@ -270,7 +316,7 @@ describe('every coded failure reaches a person in their language', () => {
     const wrong = Object.entries(listed).flatMap(([code, entry]) => [
       ...(familyOf(code) === null
         ? [
-            ...(minted.has(code) ? [] : [`${code}: no longer minted in src-tauri/src; remove the entry`]),
+            ...(minted.has(code) ? [] : [`${code}: no longer minted in src-tauri/src nor in the catalogue; remove the entry`]),
             ...(catalogues.get('en')![code] !== undefined ? [`${code}: also has a failures sentence; remove the entry or the sentence`] : []),
           ]
         : []),

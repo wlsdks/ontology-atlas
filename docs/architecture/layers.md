@@ -288,7 +288,7 @@ src-tauri/src/
 - A transport that may call only `dispatch` is what makes invariant I2 checkable inside the app crate: no
   transport can reach a domain around the dispatcher.
 
-**The legacy list.** One committed file lists today's 51 modules and their 196 edges. The test fails
+**The legacy list.** One committed file lists today's 44 modules and their 191 edges. The test fails
 on a new edge, and on a listed edge that no longer exists until its line is
 removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see

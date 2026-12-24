@@ -62,9 +62,9 @@
     "keywords": "最近 文件夹 历史 清除 列表",
     "label": "最近的文件夹",
     "count": "{count, plural, =0 {没有已保存的文件夹} other {# 个文件夹}}",
-    "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身。",
+    "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身，但这些文件夹的智能体撤销记录也会被删除。",
     "forgetAll": "全部清除",
-    "forgetAllArmed": "再按一次以全部清除"
+    "forgetAllArmed": "再按一次以全部清除，并删除智能体撤销记录"
   },
   "storedHere": {
     "title": "保存在这台电脑上的内容",

@@ -1,4 +1,4 @@
-import { AlertTriangle, Building2, Code2, HardDrive, Search, X } from 'lucide-react';
+import { AlertTriangle, Building2, Code2, HardDrive, Search } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useRef, useState, type ReactNode } from 'react';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
@@ -6,7 +6,6 @@ import { computeEditAge } from '@/shared/lib/edit-provenance/edit-age';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { IconButton } from '@/shared/ui/controls/controls';
 import {
   buildRecentVaultRows,
   canOpenReachability,
@@ -19,9 +18,11 @@ import { useRecentVaultReachability } from '../model/use-recent-vault-reachabili
 import { useFoldedFolders } from '../model/use-folded-folders';
 import { folderCountsLabel } from './folder-counts-label';
 import { FolderPathLine } from './FolderPathLine';
+import { ForgetFolderButton } from './ForgetFolderButton';
 import { MissingFolderGroup } from './MissingFolderGroup';
 import { ShowAllFolders } from './ShowAllFolders';
 import { useForgetMissing } from './use-forget-missing';
+import { useStayingMapsNote } from '../model/use-staying-maps-note';
 
 /**
  * The known folders, each stating what it holds and whether it opens: the first five, then Show all.
@@ -30,6 +31,7 @@ import { useForgetMissing } from './use-forget-missing';
  */
 export function RecentVaultList({
   records,
+  leftOut,
   currentKey,
   busy,
   onOpen,
@@ -42,6 +44,8 @@ export function RecentVaultList({
   className,
 }: {
   records: ReadonlyArray<LocalFsHandleRecord>;
+  /** The open folder when `records` leaves it out: what a removal says beforehand counts it. */
+  leftOut?: LocalFsHandleRecord;
   /** Key of the folder the last session had open, so one row can be marked as such. */
   currentKey: string | null;
   busy: boolean;
@@ -69,6 +73,7 @@ export function RecentVaultList({
   const listRef = useRef<HTMLDivElement | null>(null);
   const rows = reachability ? buildRecentVaultRows({ records, reachability, currentKey }) : [];
   const { listed, missing } = partitionRecentVaultRows(rows);
+  const forgetNote = useStayingMapsNote(leftOut ? [...records, leftOut] : records);
   const { forgetMissing, forgetAllMissing } = useForgetMissing({ listRef, missingKeys: missing.map((row) => row.key), onForget, onForgetAll });
 
   const { scrollerRef, scrollerStyle, shown, fold } = useFoldedFolders(listed);
@@ -99,6 +104,7 @@ export function RecentVaultList({
               divided={index > 0}
               onOpen={onOpen}
               onForget={onForget}
+              forgetNote={forgetNote}
               t={t}
             />
           ))}
@@ -155,6 +161,7 @@ function RecentVaultRowView({
   divided,
   onOpen,
   onForget,
+  forgetNote,
   t,
 }: {
   row: RecentVaultRow;
@@ -165,6 +172,7 @@ function RecentVaultRowView({
   divided: boolean;
   onOpen: (record: LocalFsHandleRecord) => void;
   onForget: (record: LocalFsHandleRecord) => void;
+  forgetNote: (record: LocalFsHandleRecord) => string | null;
   t: ReturnType<typeof useTranslations>;
 }) {
   const age = computeEditAge(row.lastAccessedAt, nowMs);
@@ -306,16 +314,7 @@ function RecentVaultRowView({
       {/* No forget on the current folder; laid over the corner so rows keep equal height, clear of the name via the row's action reserve. */}
       {row.isCurrent && openable ? null : (
       <div className="absolute right-2 top-2">
-        <IconButton
-          data-testid="recent-vault-forget"
-          label={[t('forgetFolder', { name: row.name }), row.path].filter(Boolean).join(' · ')}
-          size="sm"
-          tone="muted"
-          onClick={() => onForget(row.record)}
-          disabled={busy}
-        >
-          <X size={ICON_SIZE.sm} aria-hidden />
-        </IconButton>
+        <ForgetFolderButton name={row.name} path={row.path} busy={busy} note={forgetNote(row.record)} onForget={() => onForget(row.record)} />
       </div>
       )}
     </div>

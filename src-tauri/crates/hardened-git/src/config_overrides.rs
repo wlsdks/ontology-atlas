@@ -24,7 +24,7 @@ use crate::replaced_filters::ReplacedFilters;
 pub(crate) struct ConfigOverrides {
     /// Carried by every run.
     pub(crate) every_verb: Vec<String>,
-    /// Carried by every run but the snapshot commit, which runs the person's hooks.
+    /// Carried by every run but a person's commit, which runs their hooks and signs as they set.
     pub(crate) hooks_off: Vec<String>,
     /// The filters that run in the person's own terminal and not here.
     pub(crate) replaced: ReplacedFilters,
@@ -331,6 +331,10 @@ fn overrides_for(
             &mut overrides.hooks_off,
             format!("hook.{name}.enabled=false"),
         );
+    }
+    if programs.signer {
+        // Another program in its place could sign with a key nobody chose for this repository.
+        push_pair(&mut overrides.hooks_off, "commit.gpgSign=false");
     }
     Ok(overrides)
 }

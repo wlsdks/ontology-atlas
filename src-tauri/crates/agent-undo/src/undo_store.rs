@@ -11,14 +11,11 @@
 //! turn's while the turn is open; that is the store's known limit, not a guess it makes.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use confined_files::StoredRecord;
-use confined_files::fault_points::{Operation, perform};
 use serde::Serialize;
 
 use crate::content_store::{ContentStore, content_hash};
@@ -37,6 +34,7 @@ mod newer_record_tests;
 mod newer_store_tests;
 mod put_back;
 mod records;
+mod removal;
 mod state;
 
 pub use answers::{
@@ -44,9 +42,11 @@ pub use answers::{
     TurnBegun, UndoOutcome,
 };
 use kept_files::{RecordedRoot, prune_other_scans, read_scan, write_scan};
+pub use removal::MarkedStore;
+use removal::{Removal, delete_store};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
-    StateCell, VaultState, lock, now_ms, states,
+    StateCell, VaultState, known_under, lock, now_ms, states,
 };
 
 /// How long a conversation's record is kept after its last change. A count would not do: a mapping
@@ -122,24 +122,6 @@ fn paths_at(scan: &VaultScan, relative: &str) -> Vec<String> {
     paths
 }
 
-/// Deletes the store in `dir` with what `cell` holds of it. One that could not be deleted is still
-/// to be forgotten. The global lock is never held while waiting for a vault's lock, so it may be
-/// taken under one.
-fn delete_store(dir: &Path, cell: &StateCell, state: Guard<'_>) -> Result<(), UndoError> {
-    let mut state = cell.wait_until(state, |state| !state.scanning);
-    match perform(Operation::Remove, dir, || fs::remove_dir_all(dir)) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => {
-            state.scan = None;
-            state.content = None;
-            Err(error.into())
-        }
-        _ => {
-            lock(states()).remove(dir);
-            Ok(())
-        }
-    }
-}
-
 impl UndoStore {
     /// The store of the vault at the canonical `vault_root`, under `stores_root`.
     pub fn new(stores_root: &Path, vault_root: &Path) -> Self {
@@ -167,20 +149,6 @@ impl UndoStore {
     #[cfg(test)]
     pub(crate) fn forget_this_launch(&self) {
         lock(states()).remove(&self.dir);
-    }
-
-    /// Deletes the store of a vault taken off the app's folder list. While a turn is open the store
-    /// goes when that turn ends, however it ends, so the turn is not cut off midway.
-    pub fn forget(stores_root: &Path, vault_root: &Path) -> Result<(), UndoError> {
-        let store = Self::new(stores_root, vault_root);
-        let cell = lock(states()).entry(store.dir.clone()).or_default().clone();
-        // A turn whose start is scanning is open only once that scan is done.
-        let mut state = cell.wait_until(cell.lock(), |state| !state.scanning);
-        if state.open.is_some() {
-            state.forget_when_closed = true;
-            return Ok(());
-        }
-        delete_store(&store.dir, &cell, state)
     }
 
     /// Runs a person's write through the app (`write`) and, while an agent turn is open or a scan
@@ -296,23 +264,19 @@ impl UndoStore {
     /// gone, so no end will come. A store whose folder left the list meanwhile goes instead; fails
     /// when one of those could not be deleted.
     pub fn end_open_turns(stores_root: &Path) -> Result<(), UndoError> {
-        let known: Vec<(PathBuf, Arc<StateCell>)> = lock(states())
-            .iter()
-            .filter(|(dir, _)| dir.starts_with(stores_root))
-            .map(|(dir, state)| (dir.clone(), state.clone()))
-            .collect();
         let mut forgotten = Ok(());
-        for (dir, cell) in known {
+        for (dir, cell) in known_under(stores_root) {
             let mut state = cell.lock();
-            if state.forget_when_closed {
+            if matches!(state.removal, Removal::Store) {
                 state.open = None;
                 let deleted = delete_store(&dir, &cell, state);
                 forgotten = forgotten.and(deleted);
                 continue;
             }
-            let Some(turn) = state.open.take() else {
+            let turn = state.open.take();
+            if turn.is_none() && matches!(state.removal, Removal::None) {
                 continue;
-            };
+            }
             let Ok(RecordedRoot::Own(root)) = RecordedRoot::read(&dir) else {
                 continue;
             };
@@ -321,7 +285,12 @@ impl UndoStore {
                 dir,
                 root,
             };
-            let _ = store.finish_locked(&cell, state, turn, false);
+            if let Some(turn) = turn {
+                let _ = store.finish_locked(&cell, state, turn, false);
+            } else {
+                let deleted = store.delete_all_but_the_kept_turn(&mut state);
+                forgotten = forgotten.and(deleted);
+            }
         }
         forgotten
     }
@@ -454,7 +423,7 @@ impl UndoStore {
             .open
             .as_ref()
             .is_none_or(|open| open.conversation_id == conversation_id);
-        if state.forget_when_closed && is_ended {
+        if matches!(state.removal, Removal::Store) && is_ended {
             delete_store(&self.dir, &cell, state)?;
             return self.begin_turn(conversation_id, writes_through_app);
         }
@@ -475,6 +444,7 @@ impl UndoStore {
             let (next, settled) = self.settle_unclosed(&cell, state);
             state = next;
             settled?;
+            self.delete_all_but_the_kept_turn(&mut state)?;
             let (next, rescanned) = self.rescan(&cell, state);
             state = next;
             let rescanned = rescanned?;
@@ -613,9 +583,12 @@ impl UndoStore {
         }
         let saved = self.save_scan(&state);
         let unmarked = OpenTurnMark::remove(&self.dir);
+        let deleted = self.delete_all_but_the_kept_turn(&mut state);
         (
             state,
-            saved.and_then(|()| unmarked.map_err(UndoError::from)),
+            saved
+                .and_then(|()| unmarked.map_err(UndoError::from))
+                .and(deleted),
         )
     }
 
@@ -705,7 +678,7 @@ impl UndoStore {
         let open = Self::open_turn(&state, conversation_id, turn_id)?;
         state.open = None;
         // A folder that left the list keeps nothing, recorded or not.
-        if state.forget_when_closed {
+        if matches!(state.removal, Removal::Store) {
             return delete_store(&self.dir, &cell, state);
         }
         let (mut state, finished) = self.finish_locked(&cell, state, open, join_latest);

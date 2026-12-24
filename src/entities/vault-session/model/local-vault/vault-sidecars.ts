@@ -10,14 +10,14 @@ import { folderNameOnDisk, getTauriVaultRootPath } from '@/shared/lib/vault-fold
 import {
   ABSENT_MAP_ANALYSIS_RECORD,
   nativeMapAnalysisRecord,
-  type MapAnalysis,
   type MapAnalysisRecordState,
 } from '@/shared/lib/vault-folder/native-vault/tauri-map-analysis-record';
 import { call } from '@/shared/lib/atlas-client/call';
 import { ABSENT_AGENT_ACTIVITY_LOG, type AgentActivityLogRead } from '@/shared/lib/agent-activity/agent-activity-log';
 import {
-  parseAcpWorkReceipts,
-  type AcpWorkReceipt,
+  NO_ACP_WORK,
+  readAcpWork,
+  type AcpWork,
 } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { bundledServerLaunch, inspectMcpServerLaunch, type McpServerLaunch } from '@/shared/config';
 import { readBundledMcpServer } from '@/shared/lib/desktop-shell/tauri-bundled-mcp-server';
@@ -196,8 +196,8 @@ export function comparableAgentActivityStatus(status: AgentActivityStatus): Agen
 }
 
 /** Leaves out the time the record was read at, which a reread of the same lines changes. */
-export function comparableMapAnalysisRecord(record: MapAnalysisRecordState): MapAnalysisRecordState | MapAnalysis[] {
-  return record.kind === 'read' ? record.analyses : record;
+export function comparableMapAnalysisRecord(record: MapAnalysisRecordState): MapAnalysisRecordState | Omit<Extract<MapAnalysisRecordState, { kind: 'read' }>, 'readAtMs'> {
+  return record.kind === 'read' ? { kind: record.kind, analyses: record.analyses, newerLines: record.newerLines } : record;
 }
 
 /**
@@ -218,7 +218,7 @@ export interface VaultSidecarStatuses {
   agentConfigStatus: AgentConfigStatus;
   agentActivityStatus: AgentActivityStatus;
   agentActivityLog: AgentActivityLogRead;
-  acpWorkReceipts: AcpWorkReceipt[];
+  acpWork: AcpWork;
   mapAnalysisRecord: MapAnalysisRecordState;
 }
 
@@ -228,7 +228,7 @@ const SIDECAR_READERS: {
   agentConfigStatus: readAgentConfigStatus,
   agentActivityStatus: readAgentActivityStatus,
   agentActivityLog: readAgentActivityLog,
-  acpWorkReceipts: readAcpWorkReceipts,
+  acpWork: readAcpWorkOf,
   mapAnalysisRecord: readMapAnalysisRecord,
 };
 
@@ -273,9 +273,9 @@ async function readMapAnalysisRecord(handle: FileSystemDirectoryHandle): Promise
   }
 }
 
-async function readAcpWorkReceipts(handle: FileSystemDirectoryHandle): Promise<AcpWorkReceipt[]> {
+async function readAcpWorkOf(handle: FileSystemDirectoryHandle): Promise<AcpWork> {
   const raw = await readTextFileIfPresent(handle, ACP_WORK_RECEIPT_PATH);
-  return raw ? parseAcpWorkReceipts(raw) : [];
+  return raw ? readAcpWork(raw) : NO_ACP_WORK;
 }
 
 async function writeRootFileIfMissing(

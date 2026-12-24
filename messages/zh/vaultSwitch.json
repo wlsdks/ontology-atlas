@@ -54,7 +54,7 @@
   "missing": {
     "summary": "{count} 个文件夹找不到",
     "review": "查看",
-    "body": "Atlas 记住的路径下已没有这个文件夹：它被重命名、移动，或位于未挂载的卷上。移除只是把文件夹从这个列表中去掉，磁盘上的内容不会变。",
+    "body": "Atlas 记住的路径下已没有这个文件夹：它被重命名、移动，或位于未挂载的卷上。移除只是把文件夹从这个列表中去掉，磁盘上的内容不会变，但该文件夹的智能体撤销记录也会被删除。",
     "forgetAll": "全部移除（{count}）",
     "locate": "找回移动过的文件夹",
     "locateLabel": "通过文件夹选择器找回移动过的文件夹",
@@ -116,7 +116,8 @@
     "createChooseAction": "选择并创建"
   },
   "forgetFailed": "无法将 {name} 从列表中移除，请重试。",
-  "forgetNewer": "{name} 所在的列表由较新的 Atlas 保存。请在那个 Atlas 中移除，或先在这里重新选择该文件夹再移除。",
+  "forgetNewer": "文件夹列表由较新的 Atlas 保存，此 Atlas 无法从中移除 {name}。请在那个 Atlas 中移除。",
+  "forgetPermissionNotFound": "{name} 已从列表中移除，但 Atlas 找不到它的权限记录，因此没有收回权限。",
   "door": {
     "another": "打开其他文件夹…",
     "missing": "{count} 个找不到",

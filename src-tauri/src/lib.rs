@@ -370,11 +370,18 @@ pub fn run() {
             if let Some(store) = app_data {
                 vault::last_place::initialize(store.join("last-places.json"));
                 vault::undo_store::initialize(store.join("agent-undo"));
+                // What this launch grants without the list.
+                let mut spared = webview_verify::launch_folders();
+                spared.extend(
+                    crate::home::home_folder()
+                        .map(|home| vault::grants::place_of(&default_vault_parent_dir(&home))),
+                );
                 if let Some(home) = crate::home::home_folder() {
                     acp::launch::npx_cache::place::load(&store, &home);
                 }
                 let app_data = store.clone();
                 std::thread::spawn(move || {
+                    vault::undo_store::finish_removals(&spared);
                     acp::install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);
@@ -1064,6 +1071,10 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|git::find_repo_root(folder).ok().flatten(),);",
+            "letmutspared=webview_verify::launch_folders();spared.extend(\
+             crate::home::home_folder().map(|home|\
+             vault::grants::place_of(&default_vault_parent_dir(&home))),);",
+            "vault::undo_store::finish_removals(&spared);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();
         assert!(unwired.is_empty(), "wired to something else: {unwired:#?}");

@@ -130,7 +130,7 @@
   },
   "unsupported schema": {
     "status": "unsupported",
-    "raw": "{\"schema\":\"ontology-atlas/library-collections/v2\",\"folders\":[],\"items\":[]}",
+    "raw": "{\"schema\":\"ontology-atlas/other-collections/v2\",\"folders\":[],\"items\":[]}",
     "reason": "The collection file uses an unsupported schema version."
   },
   "constellation without timestamps": {

@@ -197,6 +197,20 @@ fn a_record_cut_short_or_over_the_byte_limit_is_refused_by_name_and_leaves_the_o
 }
 
 #[test]
+fn a_record_of_a_newer_atlas_is_said_to_be_one_and_never_reads_as_damage() {
+    let newer = include_str!("../../../../tests/fixtures/format-plus-one/analysis-record.md");
+    let id = "95f4ba81-41f7-483b-a617-2a4be815be32";
+    let vault = tempfile::tempdir().expect("temp dir");
+    plant(&vault, &format!("2026-09-05T08-00-00-000Z-{id}.md"), newer);
+    assert_eq!(
+        archive(&vault).record(id).err(),
+        Some(ArchiveError::Unreadable(
+            "Analysis record was written by a newer Atlas, so this Atlas cannot read it.".into()
+        ))
+    );
+}
+
+#[test]
 fn a_record_is_found_by_its_id_and_a_wrong_id_says_why() {
     let vault = app_vault();
     assert_eq!(

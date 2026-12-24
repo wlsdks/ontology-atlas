@@ -27,11 +27,16 @@ describe('library collections parser', () => {
     ['canonical constellation and generic collection fixture', fixture],
     ['missing file', null],
     ['malformed JSON', '{oops'],
-    ['unsupported schema', '{"schema":"ontology-atlas/library-collections/v2","folders":[],"items":[]}'],
+    ['unsupported schema', '{"schema":"ontology-atlas/other-collections/v2","folders":[],"items":[]}'],
     ['constellation without timestamps', '{"schema":"ontology-atlas/library-collections/v1","folders":[{"id":"11111111-1111-4111-8111-111111111111","name":"Bad","parentId":null,"order":0,"presentation":"constellation"}],"items":[]}'],
   ])('gives the recorded verdict for %s', (label, raw) => {
     expect(recordedVerdicts[label]).toBeDefined();
     expect(parseFrontend(raw)).toEqual(recordedVerdicts[label]);
+  });
+
+  it('tells a larger schema number as a newer Atlas, which the script server did not', () => {
+    const newer = readFileSync(resolve(process.cwd(), 'src-tauri/tests/fixtures/format-plus-one/library-collections.json'), 'utf8');
+    expect(parseFrontend(newer).status).toBe('newer');
   });
 
   it('uses the shared identity fixture for current, merged, missing, and ambiguous outcomes', () => {

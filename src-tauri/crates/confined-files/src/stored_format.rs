@@ -70,6 +70,55 @@ pub fn reads_as_newer(reader: impl Read, field: &str, own: u32) -> io::Result<bo
     }
 }
 
+/// How a format named by a tag, `<family>/v<number>`, compares with `own`, the tag this build
+/// writes. Another family is no number of this one.
+pub fn tag_standing(tag: &str, own: &str) -> FormatStanding {
+    let (Some((family, number)), Some((own_family, own_number))) = (split_tag(tag), split_tag(own))
+    else {
+        return FormatStanding::NotANumber;
+    };
+    if family != own_family {
+        return FormatStanding::NotANumber;
+    }
+    match number.cmp(&own_number) {
+        std::cmp::Ordering::Less => FormatStanding::Older,
+        std::cmp::Ordering::Equal => FormatStanding::Own,
+        std::cmp::Ordering::Greater => FormatStanding::Newer,
+    }
+}
+
+fn split_tag(tag: &str) -> Option<(&str, u32)> {
+    let (family, number) = tag.rsplit_once("/v")?;
+    let is_plain = number.bytes().all(|byte| byte.is_ascii_digit());
+    Some((family, number.parse().ok().filter(|_| is_plain)?))
+}
+
+/// Whether `text` is a JSON object whose `field` is a tag above `own`.
+pub fn json_tag_is_newer(text: &str, field: &str, own: &str) -> bool {
+    let mut json = serde_json::Deserializer::from_str(text);
+    let found = FieldOf(field)
+        .deserialize(&mut json)
+        .and_then(|found| json.end().map(|()| found));
+    found.is_ok_and(|found| {
+        found
+            .as_str()
+            .is_some_and(|tag| tag_standing(tag, own) == FormatStanding::Newer)
+    })
+}
+
+/// Whether the frontmatter of `markdown` names a tag above `own` in `field`, whatever else a newer
+/// format holds there.
+pub fn frontmatter_tag_is_newer(markdown: &str, field: &str, own: &str) -> bool {
+    let mut lines = markdown.lines();
+    if lines.next() != Some("---") {
+        return false;
+    }
+    lines
+        .take_while(|line| *line != "---")
+        .filter_map(|line| line.strip_prefix(field)?.strip_prefix(':'))
+        .any(|tag| tag_standing(tag.trim().trim_matches('"'), own) == FormatStanding::Newer)
+}
+
 /// The value of one field of a JSON object, every other passed over; null when it has none.
 struct FieldOf<'f>(&'f str);
 
@@ -103,7 +152,10 @@ impl<'de> Visitor<'de> for FieldOf<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FormatStanding, format_standing, reads_as_newer, written_by_newer_atlas};
+    use super::{
+        FormatStanding, format_standing, frontmatter_tag_is_newer, json_tag_is_newer,
+        reads_as_newer, tag_standing, written_by_newer_atlas,
+    };
     use serde_json::json;
 
     #[test]
@@ -127,6 +179,30 @@ mod tests {
                 "{record}"
             );
         }
+    }
+
+    #[test]
+    fn a_tag_is_newer_only_by_a_larger_number_of_its_own_family() {
+        for (tag, standing) in [
+            ("atlas-analysis/v1", FormatStanding::Older),
+            ("atlas-analysis/v2", FormatStanding::Own),
+            ("atlas-analysis/v10", FormatStanding::Newer),
+            ("another/v3", FormatStanding::NotANumber),
+            ("atlas-analysis/v+3", FormatStanding::NotANumber),
+            ("atlas-analysis/v", FormatStanding::NotANumber),
+            ("atlas-analysis", FormatStanding::NotANumber),
+        ] {
+            assert_eq!(tag_standing(tag, "atlas-analysis/v2"), standing, "{tag}");
+        }
+        let json = |text| json_tag_is_newer(text, "schema", "a/v1");
+        assert!(json(r#"{"items":[],"schema":"a/v2"}"#));
+        assert!(!json(r#"{"items":{"schema":"a/v2"}}"#));
+        assert!(!json(r#"{"schema":"a/v2""#));
+        let markdown = |text| frontmatter_tag_is_newer(text, "schema", "a/v1");
+        assert!(markdown("---\r\nid: 1\r\nschema: \"a/v2\"\r\n---\r\n"));
+        assert!(markdown("---\nnested:\n  - 1\nschema: a/v2\n---\n"));
+        assert!(!markdown("---\nid: 1\n---\nschema: \"a/v2\"\n"));
+        assert!(!markdown("schema: \"a/v2\"\n"));
     }
 
     struct Fails;

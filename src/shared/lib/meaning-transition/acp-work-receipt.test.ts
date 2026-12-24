@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createVaultAcpWorkReceiptStore,
   parseAcpWorkReceipts,
+  readAcpWork,
   type AcpWorkReceipt,
 } from './acp-work-receipt';
 
@@ -119,6 +120,25 @@ describe('ACP work receipts', () => {
     const root = { getDirectoryHandle: async () => sidecar } as unknown as FileSystemDirectoryHandle;
     await expect(createVaultAcpWorkReceiptStore(root).append(receipt())).rejects.toMatchObject({ code: 'not-utf8' });
     expect(createWritable).not.toHaveBeenCalled();
+  });
+
+  it('keeps every line of a newer Atlas past its own cap, and counts them', async () => {
+    const newer = '{"v":2,"id":"later"}';
+    const own = Array.from({ length: 260 }, (_, index) => JSON.stringify(receipt({ id: `r${index}` })));
+    let text = [newer, ...own, newer].join('\n');
+    const file = {
+      name: 'acp-work.jsonl',
+      getFile: async () => new File([text], 'acp-work.jsonl'),
+      createWritable: async () => ({ write: async (chunk: string) => { text = chunk; }, close: async () => undefined }),
+    };
+    const root = { getDirectoryHandle: async () => ({ getFileHandle: async () => file }) } as unknown as FileSystemDirectoryHandle;
+    await createVaultAcpWorkReceiptStore(root).append(receipt());
+
+    const lines = text.trimEnd().split('\n');
+    expect(lines.filter((line) => line === newer)).toHaveLength(2);
+    expect(lines).toHaveLength(202);
+    expect(readAcpWork(text).newerLines).toBe(2);
+    expect(readAcpWork('{broken\n').newerLines).toBe(0);
   });
 
   it('serializes concurrent snapshots in call order instead of losing the result', async () => {

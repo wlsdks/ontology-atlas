@@ -35,7 +35,7 @@ export interface LibraryCollections {
 export type LibraryCollectionsParseResult =
   | { status: 'missing'; value: LibraryCollections }
   | { status: 'ready'; value: LibraryCollections }
-  | { status: 'corrupt' | 'unsupported'; raw: string; reason: string };
+  | { status: 'corrupt' | 'unsupported' | 'newer'; raw: string; reason: string };
 
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
@@ -103,7 +103,15 @@ function validate(value: unknown): LibraryCollections {
     if (placements.has(placement)) throw new Error('This target is already saved in the folder.');
     placements.add(placement);
   }
-  return { schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
+  // A field this build does not know is another writer's, so a save carries it.
+  return { ...record, schema: LIBRARY_COLLECTIONS_SCHEMA, folders, items };
+}
+
+/** The schema this build writes, with a larger number. */
+function isNewerSchema(schema: unknown): boolean {
+  const [family, own] = LIBRARY_COLLECTIONS_SCHEMA.split('/v');
+  const [, number] = typeof schema === 'string' && schema.startsWith(`${family}/v`) ? schema.split('/v') : [];
+  return number !== undefined && /^\d+$/.test(number) && Number(number) > Number(own);
 }
 
 export function parseLibraryCollections(raw: string | null): LibraryCollectionsParseResult {
@@ -113,6 +121,9 @@ export function parseLibraryCollections(raw: string | null): LibraryCollectionsP
   if (new TextEncoder().encode(raw).byteLength > LIBRARY_COLLECTIONS_MAX_BYTES) return { status: 'corrupt', raw, reason: 'The collection file exceeds the 1 MiB limit.' };
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return { status: 'corrupt', raw, reason: 'The collection file is not valid JSON.' }; }
+  if (parsed && typeof parsed === 'object' && isNewerSchema((parsed as { schema?: unknown }).schema)) {
+    return { status: 'newer', raw, reason: 'A newer Atlas wrote the collection file.' };
+  }
   if (!parsed || typeof parsed !== 'object' || (parsed as { schema?: unknown }).schema !== LIBRARY_COLLECTIONS_SCHEMA) {
     return { status: 'unsupported', raw, reason: 'The collection file uses an unsupported schema version.' };
   }

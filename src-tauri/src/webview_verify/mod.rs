@@ -163,6 +163,15 @@ fn verify_vault_roots(raw: &str) -> Vec<&str> {
         .collect()
 }
 
+/// The folders this launch is given, as far as they are there.
+pub(crate) fn launch_folders() -> Vec<PathBuf> {
+    let raw = std::env::var(WEBVIEW_VERIFY_VAULT_ENV).unwrap_or_default();
+    verify_vault_roots(&raw)
+        .into_iter()
+        .filter_map(|root| ::confined_files::real_path(Path::new(root)).ok())
+        .collect()
+}
+
 /// Grants a folder for this launch alone, or says why not. The root passes the vault's: the shell
 /// asks this module for the window's size, and the vault asks the shell.
 type GrantLaunchRoot = fn(&Path) -> Result<PathBuf, String>;

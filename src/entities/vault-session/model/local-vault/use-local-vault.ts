@@ -331,7 +331,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
       }
       const sidecars = sidecarsDuringRead ? await sidecarsDuringRead : { statuses: await readVaultSidecarStatuses(handle) };
       if ('error' in sidecars) throw sidecars.error;
-      const { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWorkReceipts, mapAnalysisRecord } =
+      const { agentConfigStatus, agentActivityStatus, agentActivityLog, acpWork, mapAnalysisRecord } =
         sidecars.statuses;
       if (!isCurrent()) return null;
       const current = windowOpenRef.current?.open.held() ?? result;
@@ -343,7 +343,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         agentConfigStatus,
         agentActivityStatus,
         agentActivityLog,
-        acpWorkReceipts,
+        acpWork,
         mapAnalysisRecord,
         fileHandles: current.fileHandles,
         imageHandles: current.imageHandles,
@@ -416,8 +416,9 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
           comparableAgentActivityStatus(sidecars.agentActivityStatus),
         ) &&
         structurallyEqualStatus(s.agentActivityLog, sidecars.agentActivityLog) &&
-        s.acpWorkReceipts.length === sidecars.acpWorkReceipts.length &&
-        s.acpWorkReceipts.at(-1)?.updatedAt === sidecars.acpWorkReceipts.at(-1)?.updatedAt &&
+        s.acpWork.newerLines === sidecars.acpWork.newerLines &&
+        s.acpWork.receipts.length === sidecars.acpWork.receipts.length &&
+        s.acpWork.receipts.at(-1)?.updatedAt === sidecars.acpWork.receipts.at(-1)?.updatedAt &&
         structurallyEqualStatus(comparableMapAnalysisRecord(s.mapAnalysisRecord), comparableMapAnalysisRecord(sidecars.mapAnalysisRecord));
       return same ? s : { ...s, ...sidecars, lastLoadedAt: Date.now() };
     });
@@ -634,7 +635,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     agentConfigStatus: state.agentConfigStatus,
     agentActivityStatus: state.agentActivityStatus,
     agentActivityLog: state.agentActivityLog,
-    acpWorkReceipts: state.acpWorkReceipts,
+    acpWork: state.acpWork,
     mapAnalysisRecord: state.mapAnalysisRecord,
     /** The bundled example is open, read only; see `openExample`. */
     example: state.example,

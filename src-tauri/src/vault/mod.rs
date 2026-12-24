@@ -7,6 +7,7 @@ pub(crate) mod index;
 pub(crate) mod last_place;
 pub(crate) mod library_collections;
 pub(crate) mod location;
+mod newer_sidecars;
 pub(crate) mod note_texts;
 pub(crate) mod opened_project;
 pub(crate) mod operations;

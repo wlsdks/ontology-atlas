@@ -1,6 +1,7 @@
 //! App-owned append-only diagnostic Markdown. A model cannot choose a path,
 //! replace a prior run, or use this command to write an ontology concept.
 
+use ::confined_files::frontmatter_tag_is_newer;
 use analysis_archive_format::{
     ARCHIVE_DIRECTORY, MAX_RECORD_BYTES, is_record_file_name, is_uuid_v4,
 };
@@ -9,6 +10,8 @@ use std::fs;
 use std::io::{Read, Write};
 #[cfg(windows)]
 use std::path::Path;
+
+const ANALYSIS_SCHEMA: &str = "atlas-analysis/v1";
 
 fn validate_file_name(name: &str) -> Result<(), String> {
     if is_record_file_name(name) {
@@ -46,7 +49,7 @@ fn validate_envelope(file_name: &str, content: &str) -> Result<(), String> {
     if content.len() > MAX_RECORD_BYTES {
         return Err("analysis record exceeds the supported byte budget".into());
     }
-    if header_string(content, "analysis_schema")? != "atlas-analysis/v1" {
+    if header_string(content, "analysis_schema")? != ANALYSIS_SCHEMA {
         return Err("unsupported analysis schema".into());
     }
     if !matches!(
@@ -92,39 +95,45 @@ pub(crate) fn read_analysis_record_text(
     file_name: String,
 ) -> Result<String, String> {
     crate::blocking::in_place(|| {
-        validate_file_name(&file_name)?;
-        #[cfg(unix)]
-        {
-            let root = super::canonical_root(&root_path)?;
-            let parent = crate::confined_files::open_absolute_directory_no_follow(
-                &root.join(ARCHIVE_DIRECTORY),
-            )?;
-            let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
-            let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
-                .map_err(|(_, error)| error.to_string())?;
-            let metadata = file.metadata().map_err(|error| error.to_string())?;
-            if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
-                return Err("analysis record is not a bounded regular file".into());
-            }
-            let mut text = String::new();
-            (&mut file)
-                .take((MAX_RECORD_BYTES + 1) as u64)
-                .read_to_string(&mut text)
-                .map_err(|error| error.to_string())?;
-            if text.len() > MAX_RECORD_BYTES {
-                return Err("analysis record exceeds the supported byte budget".into());
-            }
-            let after = file.metadata().map_err(|error| error.to_string())?;
-            if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
-                return Err("analysis record changed while it was read".into());
-            }
-            Ok(text)
+        let text = read_record(&root_path, &file_name)?;
+        if frontmatter_tag_is_newer(&text, "analysis_schema", ANALYSIS_SCHEMA) {
+            return Err(format!("written-by-newer-atlas: {file_name}"));
         }
-        #[cfg(not(unix))]
-        {
-            read_portable_record(&root_path, &file_name)
-        }
+        Ok(text)
     })
+}
+
+#[cfg(not(unix))]
+fn read_record(root_path: &str, file_name: &str) -> Result<String, String> {
+    read_portable_record(root_path, file_name)
+}
+
+#[cfg(unix)]
+fn read_record(root_path: &str, file_name: &str) -> Result<String, String> {
+    validate_file_name(file_name)?;
+    let root = super::canonical_root(root_path)?;
+    let parent =
+        crate::confined_files::open_absolute_directory_no_follow(&root.join(ARCHIVE_DIRECTORY))?;
+    let name = std::ffi::CString::new(file_name).map_err(|error| error.to_string())?;
+    let mut file = crate::directory_handles::open_file_at(&parent, name.as_c_str())
+        .map_err(|(_, error)| error.to_string())?;
+    let metadata = file.metadata().map_err(|error| error.to_string())?;
+    if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES as u64 {
+        return Err("analysis record is not a bounded regular file".into());
+    }
+    let mut text = String::new();
+    (&mut file)
+        .take((MAX_RECORD_BYTES + 1) as u64)
+        .read_to_string(&mut text)
+        .map_err(|error| error.to_string())?;
+    if text.len() > MAX_RECORD_BYTES {
+        return Err("analysis record exceeds the supported byte budget".into());
+    }
+    let after = file.metadata().map_err(|error| error.to_string())?;
+    if after.len() != metadata.len() || after.modified().ok() != metadata.modified().ok() {
+        return Err("analysis record changed while it was read".into());
+    }
+    Ok(text)
 }
 
 // Compile and exercise the Windows fallback in every platform's tests as well.
@@ -371,6 +380,21 @@ mod tests {
         let name = "2026-09-05T08-00-00-000Z-95f4ba81-41f7-483b-a617-2a4be815be32.md".to_string();
         let body = "---\nanalysis_schema: \"atlas-analysis/v1\"\nrecord_type: \"run\"\nid: \"95f4ba81-41f7-483b-a617-2a4be815be32\"\ncreated_at: \"2026-09-05T08:00:00.000Z\"\n---\nOriginal answer\n".to_string();
         (root, name, body)
+    }
+
+    #[test]
+    fn a_newer_analysis_record_is_kept_as_it_is() {
+        let newer = include_str!("../tests/fixtures/format-plus-one/analysis-record.md");
+        let (root, name, body) = fixture();
+        let path = root.to_string_lossy().to_string();
+        let record = root.join(ARCHIVE_DIRECTORY).join(&name);
+        fs::create_dir_all(record.parent().unwrap()).unwrap();
+        fs::write(&record, newer).unwrap();
+
+        assert!(append_analysis_record(path.clone(), name.clone(), body).is_err());
+        assert_eq!(fs::read_to_string(&record).unwrap(), newer);
+        let refused = read_analysis_record_text(path, name).unwrap_err();
+        assert!(refused.starts_with("written-by-newer-atlas"), "{refused}");
     }
 
     #[test]

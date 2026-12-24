@@ -54,7 +54,7 @@
   "missing": {
     "summary": "{count, plural, one {# folder} other {# folders}} not found",
     "review": "Review",
-    "body": "The folder is no longer at the path Atlas remembers: it was renamed, moved, or is on a volume that is not mounted. Forgetting drops a folder from this list only; nothing on disk changes.",
+    "body": "The folder is no longer at the path Atlas remembers: it was renamed, moved, or is on a volume that is not mounted. Forgetting drops a folder from this list only; nothing on disk changes, but the agent's undo history for that folder is deleted too.",
     "forgetAll": "Forget all {count}",
     "locate": "Find a moved folder",
     "locateLabel": "Find a moved folder through the folder picker",
@@ -116,7 +116,8 @@
     "createChooseAction": "Choose and create"
   },
   "forgetFailed": "Could not remove {name} from the list. Try again.",
-  "forgetNewer": "A newer Atlas keeps the list with {name} on it. Remove it there, or choose the folder again here first.",
+  "forgetNewer": "A newer Atlas saved the folder list, so this Atlas cannot take {name} off it. Take it off in that Atlas.",
+  "forgetPermissionNotFound": "{name} is off the list, but Atlas could not find the permission it had for it, so it took none back.",
   "door": {
     "another": "Open another folder…",
     "missing": "{count} not found",

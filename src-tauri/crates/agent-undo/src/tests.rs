@@ -991,6 +991,85 @@ fn a_turn_after_the_folder_came_back_keeps_its_undo_and_nothing_from_before() {
     assert_eq!(fixture.read("a.md").unwrap(), "one\n");
 }
 
+/// What the next launch reads after the folder was removed and chosen again during `turn`, which
+/// `end` ends: the turn's undo, and nothing the removal deleted.
+fn assert_the_turn_alone_outlives_the_removal(end: impl FnOnce(&Fixture, &str)) {
+    let fixture = Fixture::new(&[("a.md", "before\n"), ("b.md", "before\n")]);
+    let store = fixture.store();
+    for (conversation, text) in [("other", "zero\n"), ("own", "one\n")] {
+        let earlier = store.begin_turn(conversation, false).unwrap().turn_id;
+        write(&fixture.vault, "a.md", text);
+        store.end_turn(conversation, &earlier, false).unwrap();
+    }
+    let turn = store.begin_turn("own", false).unwrap().turn_id;
+    write(&fixture.vault, "a.md", "two\n");
+    store.close_group("own", &turn, false).unwrap();
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
+    write(&fixture.vault, "b.md", "two\n");
+    end(&fixture, &turn);
+
+    store.forget_this_launch();
+    assert!(store.changes("other").unwrap().groups.is_empty());
+    let groups = store.changes("own").unwrap().groups;
+    assert_eq!(
+        groups.iter().map(|group| group.turn).collect::<Vec<_>>(),
+        [2, 2]
+    );
+    store.undo("own", None, &fixture.writer()).unwrap();
+    assert_eq!(fixture.read("a.md").unwrap(), "one\n");
+    assert_eq!(fixture.read("b.md").unwrap(), "before\n");
+}
+
+#[test]
+fn a_turn_keeps_its_undo_when_its_folder_is_removed_and_chosen_again_before_it_ends() {
+    assert_the_turn_alone_outlives_the_removal(|fixture, turn| {
+        fixture.store().end_turn("own", turn, false).unwrap();
+    });
+}
+
+#[test]
+fn a_turn_the_app_ends_keeps_its_undo_when_its_folder_was_chosen_again() {
+    assert_the_turn_alone_outlives_the_removal(|fixture, _| {
+        UndoStore::end_open_turns(&fixture.stores).unwrap();
+    });
+}
+
+#[test]
+fn what_a_removal_could_not_delete_at_the_turns_end_goes_before_the_next_turn() {
+    use confined_files::fault_points::{Fault, FaultRun};
+    assert_the_turn_alone_outlives_the_removal(|fixture, turn| {
+        let store = fixture.store();
+        let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
+        let other = dir.join("conversations").join(format!(
+            "{}.json",
+            &crate::content_store::content_hash(b"other")[..16]
+        ));
+        let refused = FaultRun::under(&other, 0, Fault::Fails);
+        store.end_turn("own", turn, false).unwrap_err();
+        drop(refused);
+        let next = store.begin_turn("own", false).unwrap().turn_id;
+        store.end_turn("own", &next, false).unwrap();
+    });
+}
+
+#[test]
+fn a_folder_removed_once_more_after_it_was_chosen_again_loses_its_store() {
+    let fixture = Fixture::new(&[("a.md", "before\n")]);
+    let store = fixture.store();
+    let turn = store.begin_turn("leaving", false).unwrap().turn_id;
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    UndoStore::chosen_again(&fixture.stores, &fixture.vault).unwrap();
+    UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
+    store.end_turn("leaving", &turn, false).unwrap();
+    assert!(
+        !fixture
+            .stores
+            .join(vault_index::vault_key(&fixture.vault))
+            .exists()
+    );
+}
+
 #[test]
 fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
     use confined_files::fault_points::{Fault, FaultRun};
