@@ -268,6 +268,27 @@ test('accepts the separator pnpm passes through (pnpm messages:build -- --help)'
   assert.match(result.stdout, /Usage: node scripts\/i18n\/build-messages\.mjs/);
 });
 
+test('the commit hook refuses a part that does not read, there or in a feature', () => {
+  const repo = fixture({ hooks: true });
+  try {
+    git(repo, 'init', '-q');
+    git(repo, 'config', 'core.hooksPath', '.githooks');
+    for (const locale of ['en', 'ko']) put(repo, `src/features/desk-lamp/messages/${locale}/deskLamp.json`, '{}\n');
+    git(repo, 'add', '--all');
+    git(repo, 'commit', '-qm', 'words');
+    for (const file of ['messages/ko/alpha.json', 'src/features/desk-lamp/messages/ko/deskLamp.json']) {
+      put(repo, file, '{\n');
+      git(repo, 'add', '--all');
+      const refused = spawnSync('git', ['commit', '-qm', 'broken'], { cwd: repo, encoding: 'utf8' });
+      assert.equal(refused.status, 1, file);
+      assert.ok(refused.stderr.includes(`${file}: invalid JSON`), refused.stderr);
+      put(repo, file, '{}\n');
+    }
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('a feature keeps its words in its own folder, and they leave with it', () => {
   const root = fixture();
   const own = (locale) => `src/features/desk-lamp/messages/${locale}/deskLamp.json`;
