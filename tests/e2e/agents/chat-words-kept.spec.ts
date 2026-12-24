@@ -72,6 +72,21 @@ test('half a sentence waits beside the request Ask writes, and comes back once t
   await expect(waiting(page)).toHaveCount(0);
 });
 
+test('a second Enter while the agent starts leaves the request held and the half sentence in the box', async ({ page }) => {
+  await openMap(page);
+  await openChat(page);
+  await composer(page).fill(HALF_A_SENTENCE);
+  await closeChat(page);
+  await askAboutCart(page);
+  await expect(composer(page)).toHaveValue(REQUEST);
+
+  await composer(page).press('Enter');
+  await composer(page).press('Enter');
+  await expect(chat(page).getByTestId('acp-starting-held')).toContainText(REQUEST);
+  await expect(composer(page)).toHaveValue(HALF_A_SENTENCE);
+  await expect(chat(page).getByTestId('acp-chat-send')).toBeDisabled();
+});
+
 test('words added to a request outlive the screen and the folder, and the request does not', async ({ page }) => {
   await openMap(page);
   await askAboutCart(page);
