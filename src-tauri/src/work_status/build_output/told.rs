@@ -29,7 +29,7 @@ pub(crate) enum BuildOutputRead {
         /// A figure is being read now: ask again in a second.
         is_measuring: bool,
         /// `null` while no clear is under way.
-        clearing: Option<ClearPhase>,
+        clearing: Option<BuildOutputClearing>,
         /// The last clear since Atlas started, `null` before the first.
         last_clear: Option<LastBuildOutputClear>,
     },
@@ -57,6 +57,23 @@ pub(crate) struct BuildOutputFigure {
     /// False where Cargo built in no worktree of the repository.
     pub(super) has_output: bool,
     pub(super) read_at: Moment,
+}
+
+/// A clear under way.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BuildOutputClearing {
+    pub(super) phase: ClearPhase,
+    /// What was pressed, for a page that opened meanwhile.
+    pub(super) step: ClearingStep,
+}
+
+/// A [`BuildOutputStep`], as the page is told it.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClearingStep {
+    Incremental,
+    WholeProfile,
 }
 
 #[wire(output)]

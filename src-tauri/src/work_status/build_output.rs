@@ -27,8 +27,8 @@ pub(super) use clearing::Folder;
 use computer::Computer;
 use measuring::GivenUp;
 pub(super) use told::{
-    BuildOutputFigure, BuildOutputRead, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder,
-    LastBuildOutputClear, NotCleared, WhyNotOffered,
+    BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputStep, ClearEnding,
+    ClearPhase, ClearedFolder, ClearingStep, LastBuildOutputClear, NotCleared, WhyNotOffered,
 };
 
 /// How long freed space may take to show on the disk.
@@ -54,9 +54,9 @@ struct Now {
     repositories: HashMap<PathBuf, OfRepository>,
     asked_at: Option<Instant>,
     measuring: Option<(PathBuf, GivenUp)>,
-    /// How many presses began. One that began later takes the phase over from the one before.
+    /// How many presses began. One that began later takes `clearing` over from the one before.
     presses: u64,
-    phase: Option<ClearPhase>,
+    clearing: Option<BuildOutputClearing>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -105,17 +105,22 @@ impl BuildOutput {
             free_bytes: ByteSize::of(volume.free),
             figure: told.figure,
             is_measuring: now.measuring.as_ref().is_some_and(|(of, _)| of == root),
-            clearing: now.phase,
+            clearing: now.clearing,
             last_clear: told.last_clear,
         }
     }
 
     /// Ends a clear after the folder that goes now.
     pub(super) fn stop(&self) {
-        let mut now = self.now();
-        if now.phase == Some(ClearPhase::Clearing) {
-            now.phase = Some(ClearPhase::Stopping);
+        if let Some(clearing) = &mut self.now().clearing
+            && clearing.phase == ClearPhase::Clearing
+        {
+            clearing.phase = ClearPhase::Stopping;
         }
+    }
+
+    fn phase(&self) -> Option<ClearPhase> {
+        self.now().clearing.map(|clearing| clearing.phase)
     }
 
     fn is_quitting(&self) -> bool {

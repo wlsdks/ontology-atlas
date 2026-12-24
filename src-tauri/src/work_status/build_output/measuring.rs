@@ -38,7 +38,7 @@ impl BuildOutput {
     pub(super) fn measure(&self, root: &Path) {
         let mut now = self.now();
         let is_read_now = now.measuring.as_ref().is_some_and(|(of, _)| of == root);
-        if is_read_now || now.phase.is_some() || self.is_quitting() {
+        if is_read_now || now.clearing.is_some() || self.is_quitting() {
             return;
         }
         let given_up = GivenUp::default();

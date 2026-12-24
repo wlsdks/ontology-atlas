@@ -15,8 +15,8 @@ use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
 use super::{
-    BuildOutput, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder, LastBuildOutputClear,
-    NotCleared, this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedFolder,
+    ClearingStep, LastBuildOutputClear, NotCleared, this_moment,
 };
 
 /// Of `Cargo.lock` and Cargo's note about the compiler: the largest seen are under a tenth of it.
@@ -52,6 +52,15 @@ impl From<BuildOutputStep> for Step {
         match step {
             BuildOutputStep::Incremental => Self::Incremental,
             BuildOutputStep::WholeProfile => Self::WholeProfile,
+        }
+    }
+}
+
+impl From<Step> for ClearingStep {
+    fn from(step: Step) -> Self {
+        match step {
+            Step::Incremental => Self::Incremental,
+            Step::WholeProfile => Self::WholeProfile,
         }
     }
 }
@@ -124,7 +133,7 @@ impl Folder {
     /// Repeats every check of the rule, and says when the folder was last used.
     pub(crate) fn look(&self) -> Result<SystemTime, NotCleared> {
         self.press.begin();
-        if self.press.of.now().phase != Some(ClearPhase::Clearing) {
+        if self.press.of.phase() != Some(ClearPhase::Clearing) {
             return Err(NotCleared::Stopped);
         }
         self.check()
@@ -258,7 +267,10 @@ impl Press {
         let free = self.free().unwrap_or_default();
         let mut now = self.of.now();
         now.presses += 1;
-        now.phase = Some(ClearPhase::Clearing);
+        now.clearing = Some(BuildOutputClearing {
+            phase: ClearPhase::Clearing,
+            step: self.step.into(),
+        });
         if let Some((_, measuring)) = now.measuring.take() {
             measuring.store(true, Ordering::Relaxed);
         }
@@ -290,8 +302,10 @@ impl Drop for Press {
             return;
         }
         let mut now = self.of.now();
-        if now.presses == press {
-            now.phase = Some(ClearPhase::AwaitingSpace);
+        if now.presses == press
+            && let Some(clearing) = &mut now.clearing
+        {
+            clearing.phase = ClearPhase::AwaitingSpace;
         }
         now.repositories
             .entry(self.root.clone())
@@ -317,7 +331,7 @@ struct Ends {
 
 impl Ends {
     fn was_stopped(&self) -> bool {
-        self.of.now().phase == Some(ClearPhase::Stopping)
+        self.of.phase() == Some(ClearPhase::Stopping)
     }
 
     /// Space comes back a little after the delete, and other programs write meanwhile.
@@ -348,7 +362,7 @@ impl Ends {
         }
         let mut now = self.of.now();
         if now.presses == self.press {
-            now.phase = None;
+            now.clearing = None;
             drop(now);
             self.of.measure(&self.root);
         }

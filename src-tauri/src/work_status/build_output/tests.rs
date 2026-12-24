@@ -656,7 +656,10 @@ fn the_page_is_told_what_goes_on() {
     let phases = phases.lock().unwrap();
     assert_eq!(
         phases[..],
-        [(json!("clearing"), false), (json!("stopping"), false)]
+        [
+            (json!({ "phase": "clearing", "step": "incremental" }), false),
+            (json!({ "phase": "stopping", "step": "incremental" }), false)
+        ]
     );
 }
 
@@ -671,7 +674,7 @@ fn space_that_shows_late_is_waited_for_and_none_at_all_is_said() {
     // More reads than the press makes, fewer than the wait.
     *desk.computer.stuck_at.lock().unwrap() = Some((build(), 16));
     desk.clear("incremental");
-    assert_eq!(desk.read(false)["clearing"], "awaiting-space");
+    assert_eq!(desk.read(false)["clearing"]["phase"], "awaiting-space");
     assert_eq!(desk.read(false)["figure"], Value::Null);
     let ending = desk.at_rest(false)["lastClear"]["ending"].clone();
     let gained = json!({ "kind": "cleared", "gainedBytes": 2 * FILE_BYTES });
