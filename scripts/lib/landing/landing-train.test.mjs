@@ -43,7 +43,6 @@ import {
   waiterOutcome,
   waiterPollSeconds,
 } from './landing-train.mjs';
-import { otherCheckState, requiredCheckState } from './pr-land/check-state.mjs';
 
 const pr = (number, extra = {}) => ({ number, title: `change ${number}`, headRefName: `feat/${number}`, headRefOid: `${number}`.padEnd(40, 'a'), ...extra });
 const green = { state: 'green', pending: [], failed: [], skipped: [], unrun: [], neverRan: false };
