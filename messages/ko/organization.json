@@ -16,7 +16,7 @@
   "gapSame": "{basis, select, written {문서} said {말} other {본 것}}끼리 어긋나는 곳 {count}군데",
   "paperOutOfDate": "낡은 문서",
   "drawingCaption": "문서 · 말 · 본 것이 어긋나는 곳. 숫자를 누르면 목록이 나와요.",
-  "secondhand": "전해 들은 말",
+  "secondhand": "전해 들은 입장",
   "notKnown": "아직 모르는 것",
   "pastDue": "기한 지난 약속",
   "showEverything": "전체 보기",
@@ -172,7 +172,7 @@
     "leftOutLine": "누가 말했는지와 들은 말의 인용은 넣지 않아요.",
     "leftOut": {
       "words": "말·본 것 {count}건: 건수와 날짜만",
-      "secondhand": "전해 들은 말 {count}개",
+      "secondhand": "전해 들은 입장 {count}개",
       "questions": "열린 질문 {count}개",
       "readings": "직접 쓴 메모가 있는 문서 {count}개",
       "measures": "값이 아직 없는 지표 {count}개"
