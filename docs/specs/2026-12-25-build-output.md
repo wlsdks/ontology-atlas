@@ -64,12 +64,18 @@ for an hour; the next build starts over. Longest quiet first. A folder that woul
 
 A folder goes only if all of this is true just before it goes:
 1. It is `target` beside a `Cargo.toml`, in a worktree Git lists, and no link. Git ignores it and tracks nothing in it.
-2. The profile folder holds Cargo's lock file, and was quiet for its step's time. It counts from the newest of the
-   profile folder, `build`, `incremental` and the folders directly inside `incremental`.
+2. The profile folder holds Cargo's lock file, and nothing was compiled in it for its step's time. That is read from the
+   newest time of the profile folder, `build`, `deps`, `incremental`, the folders directly inside `incremental` and
+   `.fingerprint`, and each `build/*/*/fingerprint`. A run that compiles nothing leaves no trace, so "unused" and "quiet"
+   mean "not compiled in" everywhere here.
 3. Atlas holds Cargo's locks until the delete is done. It opens the lock files and never makes or deletes one.
 4. No program runs from inside the folder, and no `cargo` or `cargo-nextest` works in that worktree.
 5. Only `incremental`, `build`, `deps` and `.fingerprint` go. Cargo's own notes go first, so a delete that is cut off
    leaves a slower build and never a wrong one. Installers, finished programs and a person's files stay.
+
+**Two limits.** Output that `CARGO_TARGET_DIR` puts outside `target` is not found. And where it makes two worktrees share
+one `target`, a run of doctests in the other one holds no lock and works in no folder of ours: only the time of its last
+compile keeps the folder then.
 
 ## Slices
 
@@ -83,10 +89,10 @@ before its engine. The days are an order, not a pace.
 | 1. The rule as pure code | What may go, what goes next, free space. No delete | `crates/build-output`, `crates/machine-calls` | Each check taken out turns a test red | 1 |
 | 2. The delete | Locks, order, no link followed. Nothing calls it yet | `crates/confined-files` | Criteria 1 and 2, with a real Cargo build | 1 |
 | 3. The act door on a full disk | The line may come after the first delete, for output that is made again only | `crates/act-door` | A first press with a full disk works | 1 |
-| 4. The app can clear | Finding the folders, the figure, the press. **First decision record. Security review**, reading 2 and 3 with it | `src-tauri/src/build_output/`, `surface-exceptions-workshop.md` | Criterion 3 | 2 |
+| 4. The app can clear | Finding the folders, the figure, the press. **First decision record. Security review**, reading 2 and 3 with it | `src-tauri/src/work_status/build_output/`, `surface-exceptions-workshop.md` | Criterion 3 | 2 |
 | 5. The Disk block | Bar, figure, Clear; one name for Clean up merged | `src/views/work-status/ui/resources/`, `messages/` | Two real presses in the built app on the owner's Mac, and the builds after them pass | 2 |
-| 6. The rule | Timer, amount, list, notice; a caller of its own in the log, allowed this act and no other. **Second decision record** | `src-tauri/src/build_output/watch.rs`, `crates/act-door`, the Disk block | Criteria 4 and 5; the caller has had its own security review | 3, once the probe is read |
-| 7. While Atlas is closed | The same rule every 10 minutes. **Third decision record**: `docs/architecture/processes.md` 8.2 marks programs started at login down | `src-tauri/src/build_output/` | Atlas closed, space short, folders gone, line written | Next |
+| 6. The rule | Timer, amount, list, notice; a caller of its own in the log, allowed this act and no other. **Second decision record** | `src-tauri/src/work_status/build_output/watch.rs`, `crates/act-door`, the Disk block | Criteria 4 and 5; the caller has had its own security review | 3, once the probe is read |
+| 7. While Atlas is closed | The same rule every 10 minutes. **Third decision record**: `docs/architecture/processes.md` 8.2 marks programs started at login down | `src-tauri/src/work_status/build_output/` | Atlas closed, space short, folders gone, line written | Next |
 
 - **First record:** a delete in place of `01b5d13d`'s Trash, every listed worktree and not only hosted ones, and the
   line written afterwards on a full disk. A press is still needed, so `ed30a160` stands.
@@ -97,7 +103,7 @@ before its engine. The days are an order, not a pace.
 ## Flow
 
 1. When the person opens Resources, a Disk bar shows used (total minus free) and free. Atlas reads what step one would
-   return, at background priority and without a lock. **Clear** works before the figure is there. The figure counts only
+   return, four folders at once, behind what the person waits for and without a lock. **Clear** works before the figure is there. The figure counts only
    files those folders hold alone, rounded down (to 5 GB above 20). An old one stays until the new one arrives.
 2. When they press **Clear**, Atlas does step one at once, reading each folder again first. **Stop** ends it after the
    folder being cleared and goes away once the last delete is done.
@@ -198,3 +204,16 @@ None.
 - 2026-12-25: a rule in place of a tick list; two steps and no promised amount, because whole folders gave back too
   little; the line names the GB a press returns, because every reader asked; the rule with the button inside it is what
   people get first. Switching `incremental` off was dropped: an edited build took 117 and 232 s in place of 18 to 33.
+- 2026-12-25: the app's part lives in `src-tauri/src/work_status/build_output/`, beside the reads it uses: the structure
+  test takes no new top-level module of the app. **Stop** is an operation of its own, `build_output_stop`. On a disk that
+  is not APFS the read answers that clearing is not offered, because nothing there says what a file holds alone. When
+  step two would return 1 GB or more before any press and step one would not, the button offers step two at once.
+- 2026-12-25: the security review ran builds that moved only `deps` (Cargo 1.95) or a piece's `fingerprint` (1.100), so a
+  folder built seconds ago counted as unused for three hours. Rule 2 now counts every folder a build writes in.
+- 2026-12-25: more from the security review. A folder of which only a part could be deleted is told and logged as a part
+  (`partly`), not as a failure; a read-only folder a build left is made writable and goes. What Git tracks is compared as
+  the disk compares names, without case and in one Unicode form. The log names a platform only when it reads as one.
+- 2026-12-25: the figure is read four folders at once at the utility quality of service, not one at a time at background
+  priority. In the built app the first figure took about 70 seconds at load 4, where the design had said 6 to 18.
+  Measured on 14 `target` folders with 1.5 million files, warm, at load 4: one at a time 22 s at normal priority, 32 s
+  at utility and 60 s in the background; four at once 8 s at utility and 22 s in the background.

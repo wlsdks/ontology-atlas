@@ -56,7 +56,7 @@ function afterLast(text, pattern, lines, otherwise = pattern) {
 }
 
 function checkAsk(root, { domain, kind, name, summary }) {
-  if (kind === 'act') throw new Error('an act needs the act door, which slice S10 brings (docs/architecture/migration.md): until then write it as today, a command of the handler list. A small effect on the person\'s own screen that keeps nothing, as a notification, is a cue');
+  if (kind === 'act') throw new Error('an act has no template: write it by hand after src-tauri/src/work_status/operations/build_output_clear.rs, and read docs/architecture/acts.md 3 first. A small effect on the person\'s own screen that keeps nothing, as a notification, is a cue');
   if (!['query', 'fetch', 'cue'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline) or cue (a small effect on the person\'s screen that keeps nothing)');
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(domain ?? '')) throw new Error('--domain must be lowercase-kebab, as `work-status`');
   if (!/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(name ?? '')) throw new Error('--name must be snake_case of two words or more, its subject first, as `worktree_notes`');

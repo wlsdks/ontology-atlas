@@ -399,6 +399,36 @@ fn a_file_that_cannot_go_ends_the_clear_and_every_other_file_stays() {
     assert_eq!(files_in(&built.profile), before);
 }
 
+#[test]
+fn a_file_that_cannot_go_after_others_did_is_told_as_a_part() {
+    let built = Built::new();
+    let held = built.hold().unwrap();
+    let _fault = FaultRun::under(&built.profile, 4, Fault::Fails);
+    let ended = held.clear(ClearStep::WholeProfile, &never).unwrap();
+    assert_eq!(ended, ClearEnd::Partly);
+    assert!(!built.profile.join(NOTES[0]).exists());
+    assert!(built.profile.join("deps/atlas-1").exists());
+}
+
+#[test]
+fn a_folder_a_build_left_read_only_goes_with_the_rest() {
+    use std::os::unix::fs::PermissionsExt;
+    let built = Built::new();
+    for folder in [
+        "build/gen/1/out/deep/er",
+        "build/gen/1/out",
+        "incremental/atlas-1",
+    ] {
+        let read_only = fs::Permissions::from_mode(0o555);
+        fs::set_permissions(built.profile.join(folder), read_only).unwrap();
+    }
+    let held = built.hold().unwrap();
+    let ended = held.clear(ClearStep::WholeProfile, &never).unwrap();
+    assert_eq!(ended, ClearEnd::Done);
+    let kept: Vec<&str> = LOCKS.into_iter().chain(KEPT).collect();
+    assert_eq!(files_in(&built.profile), set(&kept));
+}
+
 /// Two crates of which one reads, while it runs, a file its build script wrote. Cargo asks only its
 /// own note whether that script must run again, so a clear in the wrong order builds without a word
 /// and the program says `LOST`.

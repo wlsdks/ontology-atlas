@@ -32,12 +32,14 @@ pub enum ClearStep {
     WholeProfile,
 }
 
-/// How a clear that met no error ended.
+/// How a clear that took anything ended. One that could take nothing is a [`HeldProfileError`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClearEnd {
     Done,
     /// The caller asked for it. The rest may be cleared later, or built upon.
     Stopped,
+    /// Something could not be deleted, after other files were. What is left builds as after a stop.
+    Partly,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -61,6 +63,7 @@ pub enum HeldProfileError {
 
 #[cfg(target_os = "macos")]
 mod platform {
+    use std::cell::Cell;
     use std::ffi::OsStr;
     use std::fs::{File, TryLockError};
     use std::io;
@@ -68,7 +71,9 @@ mod platform {
     use std::os::unix::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
 
-    use rustix::fs::{AtFlags, Dir, DirEntry, FileType, Mode, OFlags, openat, unlinkat};
+    use rustix::fs::{
+        AtFlags, Dir, DirEntry, FileType, Mode, OFlags, fchmod, fstat, openat, unlinkat,
+    };
     use rustix::io::Errno;
 
     use super::{ClearEnd, ClearStep, HeldProfileError};
@@ -155,9 +160,11 @@ mod platform {
             let mut clearing = Clearing {
                 should_stop,
                 path: self.path.clone(),
+                has_removed: Cell::new(false),
             };
             match clearing.remove_parts(self.folder.as_fd(), parts) {
                 Err(Halt::Stopped) => return Ok(ClearEnd::Stopped),
+                Err(Halt::Failed(_)) if clearing.has_removed.get() => return Ok(ClearEnd::Partly),
                 Err(Halt::Failed(error)) => return Err(error),
                 Ok(()) => {}
             }
@@ -179,6 +186,7 @@ mod platform {
         should_stop: &'a dyn Fn() -> bool,
         /// Of the entry at hand: for an error and for a test's fault points, never to reach a file.
         path: PathBuf,
+        has_removed: Cell<bool>,
     }
 
     impl Clearing<'_> {
@@ -257,7 +265,9 @@ mod platform {
             perform(Operation::Remove, &self.path, || {
                 Ok(unlinkat(parent, name, flags)?)
             })
-            .map_err(|error| Halt::Failed(failure("unlink", &self.path, error)))
+            .map_err(|error| Halt::Failed(failure("unlink", &self.path, error)))?;
+            self.has_removed.set(true);
+            Ok(())
         }
 
         /// The folder `entry` names, `None` for anything else, also for a link put there since the
@@ -281,6 +291,7 @@ mod platform {
         /// The whole listing before the first delete: macOS may skip entries of a folder that
         /// shrinks while it is read.
         fn entries(&self, folder: BorrowedFd<'_>) -> Result<Vec<DirEntry>, Halt> {
+            let_its_owner_write(folder);
             Dir::read_from(folder)
                 .and_then(|listing| {
                     listing
@@ -299,6 +310,17 @@ mod platform {
             let answer = act(self);
             self.path.pop();
             answer
+        }
+    }
+
+    /// A build script may leave a folder read-only, and nothing in such a one can be deleted. It goes as
+    /// a whole, and the next build makes it again. Where this fails, the delete says so.
+    fn let_its_owner_write(folder: BorrowedFd<'_>) {
+        if let Ok(found) = fstat(folder) {
+            let mode = Mode::from_raw_mode(found.st_mode);
+            if !mode.contains(Mode::WUSR | Mode::XUSR) {
+                let _ = fchmod(folder, mode | Mode::RWXU);
+            }
         }
     }
 

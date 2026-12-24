@@ -1,7 +1,22 @@
-//! The room left on a disk.
+//! The room left on a disk, and on macOS what a folder would give back to it.
 
 use std::io;
 use std::path::Path;
+
+#[cfg(target_os = "macos")]
+pub use crate::macos::disk::{held_alone, on_utility_threads, volume};
+
+/// A volume, as `volume` reads it on macOS.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Volume {
+    pub total: u64,
+    /// Bytes the current user may still write.
+    pub free: u64,
+    /// Its number while it is mounted, no other volume's.
+    pub device: u64,
+    /// It is a disk of this computer and tells how much a file holds alone.
+    pub is_local_apfs: bool,
+}
 
 /// Bytes the current user may still write on the volume holding `path`, which must exist.
 #[cfg(unix)]

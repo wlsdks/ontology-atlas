@@ -55,7 +55,7 @@ pub(super) fn read_first_line(path: &Path) -> Option<String> {
 
 /// A regular file, opened without waiting: a pipe planted where Git keeps a file blocks a plain
 /// open until something writes to it, and the read would never return.
-fn open_regular_no_follow(path: &Path) -> Option<File> {
+pub(super) fn open_regular_no_follow(path: &Path) -> Option<File> {
     let file = open_no_follow(path).ok()?;
     file.metadata().ok()?.is_file().then_some(file)
 }

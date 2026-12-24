@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, BuildOutputRead, BuildOutputStep, CommandLineRead, FieldLightsRead, FieldRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -133,6 +133,8 @@ export interface OpenOptions {
   readStatus?: SnapshotStatus;
   /** What `work_status_read` says of the agent-process read; known by default. */
   agentProcessesRead?: { kind: "known" } | { kind: "unknown"; why: "no-source" | "refused" };
+  /** What `build_output_read` answers first, one of `buildOutputAnswers`; as another system than macOS by default. */
+  buildOutput?: BuildOutputRead;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
@@ -154,6 +156,7 @@ interface InitArgs {
   pulse: FilePulseRead | null;
   load: LoadAnswer | null;
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
+  buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
@@ -174,16 +177,17 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     pulse: options.pulse !== undefined ? options.pulse : { worktrees: {} },
     load: options.load !== undefined ? options.load : { status: "read", sessions: {}, mac: null, ports: null, outsidePrograms: null },
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
+    buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
     sessions: options.sessions ?? [],
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, root, commandLines, over, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
-    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load };
+    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
@@ -203,6 +207,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     target.__workStatusActivity = (next: Activity) => { state.activity = next; state.activityVersion += 1; };
     target.__workStatusPulse = (next: FilePulseRead | null) => { state.pulse = next; };
     target.__workStatusLoad = (next: LoadAnswer | null) => { state.load = next; };
+    target.__workStatusBuildOutput = (next: BuildOutputRead) => { state.buildOutput = next; };
     target.__workStatusMonitor = (next: Partial<MonitorAnswers>) => { Object.assign(monitor, next); };
     // What each Claude Code session says of itself, as the session-list read returns it.
     let sessions = firstSessions;
@@ -272,8 +277,29 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const sinceSerial = <T extends { serial: number; whole: boolean }>(held: T, since: unknown, nothing: Partial<T>): T =>
       since === held.serial ? { ...held, whole: false, ...nothing } : since == null ? { ...held, whole: true } : held;
 
+    /** The clear goes on, or is stopped, until the spec says how it ended. */
+    let pressedStep: BuildOutputStep = "incremental";
+    const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
+      if (state.buildOutput.kind !== "offered") return;
+      const pressed = step ?? state.buildOutput.clearing?.step;
+      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
+    };
+
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      build_output_read: () => structuredClone(state.buildOutput),
+      build_output_clear: (asked) => {
+        if (asked.ask === "offer") {
+          pressedStep = asked.input.step;
+          return { act: "build_output_clear", id: "offer-1", shown: null };
+        }
+        clearing("clearing", pressedStep);
+        return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
+      },
+      build_output_stop: () => {
+        clearing("stopping");
+        return null;
+      },
       work_status_fingerprint: () => {
         if (held?.when()) {
           state.rows = held.rows;
@@ -331,7 +357,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
       const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
-      if (!command.startsWith("work_status_") && command !== "pick_source_directory") return undefined;
+      if (!/^(work_status|build_output)_/.test(command) && command !== "pick_source_directory") return undefined;
       calls.sent.push(JSON.stringify(args ?? {}));
       if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
       if (command === "pick_source_directory") return answer(root);

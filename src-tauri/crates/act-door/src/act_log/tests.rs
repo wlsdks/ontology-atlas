@@ -50,7 +50,8 @@ fn a_change_with_its_ending_is_named_no_more() {
         };
         log.will(change, "probe", &record).unwrap();
     }
-    log.became(Change { offer, n: 0 }, "done").unwrap();
+    let after = Record::default();
+    log.became(Change { offer, n: 0 }, "done", &after).unwrap();
     drop(log);
     let log = ActLog::take(folder.path()).unwrap();
     let [one] = log.unended() else {

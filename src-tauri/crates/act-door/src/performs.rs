@@ -67,6 +67,11 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
         "done"
     }
 
+    /// What the log says of a change that was made, beside its word: a fact there was none of before.
+    fn recorded_after(_did: &A::Did) -> Record {
+        Record::default()
+    }
+
     /// What no other press may hold while this one runs. None said is this act alone.
     fn claims(_targets: &[(Self::Target, Self::Seen)]) -> Vec<Claim> {
         vec![Claim::act::<A>()]

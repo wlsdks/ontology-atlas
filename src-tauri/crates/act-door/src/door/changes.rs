@@ -89,6 +89,7 @@ struct Outcome {
     ended: Ended,
     /// How the log says it.
     word: &'static str,
+    after: Record,
     /// The code of every target after this one, where what stopped it holds for them too.
     stops_the_rest: Option<DoorCode>,
     disk_error: Option<io::Error>,
@@ -106,6 +107,7 @@ impl Outcome {
             }
             .into(),
             word: failure.code(),
+            after: Record::default(),
             stops_the_rest: None,
             disk_error: None,
         }
@@ -122,6 +124,7 @@ impl Outcome {
         Self {
             ended: How::Unknown.into(),
             word: "unknown",
+            after: Record::default(),
             stops_the_rest,
             disk_error: None,
         }
@@ -189,7 +192,8 @@ fn make_one<A: Act, P: Performs<A>>(
         },
     };
     // Nothing is taken back for an ending that cannot be written: the line then stands without one.
-    if let Err(NoRecord { cause, .. }) = door.with_log(|log| log.became(change, outcome.word)) {
+    let written = door.with_log(|log| log.became(change, outcome.word, &outcome.after));
+    if let Err(NoRecord { cause, .. }) = written {
         outcome.disk_error = outcome.disk_error.or(cause);
     }
     outcome
@@ -203,7 +207,8 @@ fn recorded_afterwards(
     will: &Record,
     mut outcome: Outcome,
 ) -> Outcome {
-    let written = door.with_log(|log| log.afterwards(change, act, will, outcome.word));
+    let written =
+        door.with_log(|log| log.afterwards(change, act, will, outcome.word, &outcome.after));
     if let Err(NoRecord { cause, .. }) = written {
         outcome.ended.is_unrecorded = true;
         outcome.disk_error = cause;
@@ -258,10 +263,11 @@ fn perform<A: Act, P: Performs<A>, Line>(
 ) -> Outcome {
     let made = caught(|| match effect(performer, cleared) {
         Became::Done(did) => {
-            let word = P::word(&did);
+            let (word, after) = (P::word(&did), P::recorded_after(&did));
             serde_json::to_value(did).ok().map(|did| Outcome {
                 ended: How::Done { did }.into(),
                 word,
+                after,
                 stops_the_rest: None,
                 disk_error: None,
             })
