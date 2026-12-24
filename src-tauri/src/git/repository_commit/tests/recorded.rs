@@ -167,7 +167,8 @@ fn compare(command: &str, calls: &[Value]) {
     let kept = fs::read_to_string(&file).unwrap_or_default();
     assert!(
         kept == text,
-        "{} is not what Rust answers: run this test with ATLAS_WRITE_GIT_SCREEN=1",
+        "{} is not what Rust answers: \
+                run ATLAS_WRITE_GIT_SCREEN=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib git::repository_commit",
         file.display()
     );
 }
