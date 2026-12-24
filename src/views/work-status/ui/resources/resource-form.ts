@@ -23,5 +23,8 @@ export const RESOURCE_FORM: Record<ResourceSize, ResourceForm> = {
   w: { bar: 168, ports: 736, portRow: 72, name: 340, sessionRow: 60, denseSessionRow: 60, outsideRow: 44, kinds: 3, outsidePrograms: 5 },
 };
 
+/** The ground of a bar, where nothing is used. */
+export const EMPTY_GROUND = 'linear-gradient(var(--color-overlay-2), var(--color-overlay-2)), var(--color-elevated)';
+
 const BYTES_PER_GB = 1024 ** 3;
 export const gigabytes = (bytes: number): number => bytes / BYTES_PER_GB;

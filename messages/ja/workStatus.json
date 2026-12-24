@@ -199,7 +199,7 @@
     "chooseNamed": "{name}を選ぶ"
   },
   "cleanup": {
-    "button": "{count, plural, =0 {マージ済みを探す} other {マージ済み#件を片付ける}}",
+    "button": "{count, plural, =0 {マージ済みを探す} other {マージ済みワークツリー#件を整理}}",
     "buttonHint": "originを取得してから、作業がすでに{base}に入っているワークツリーとブランチを削除します",
     "first": {
       "title": "すでに{base}に入っているものを削除しますか？",
@@ -397,6 +397,30 @@
     "openDays": "{days}日以上",
     "morePorts": "ほか{count}個",
     "processes": "プログラム{count}個"
+  },
+  "disk": {
+    "heading": "ディスク{total} GB",
+    "line": "削除できるビルド成果物 約{size} GB",
+    "measuring": "ビルド成果物を計測中",
+    "clear": "削除",
+    "clearMore": "さらに{size} GB削除",
+    "clearing": "ビルド成果物を削除中",
+    "stop": "停止",
+    "result": "{when} · ビルド成果物を削除し、空きが{size} GB増えました",
+    "resultShort": "{when} · 空きが{size} GB増えました",
+    "noGain": "削除しましたが、空きは増えませんでした",
+    "failed": "ビルド成果物を削除できませんでした",
+    "nothing": "削除対象はありません",
+    "none": "Cargoのビルド成果物はありません",
+    "platform": "ビルド成果物の削除はmacOSで使えます。",
+    "note": {
+      "slower": "コードと完成したアプリは残り、次のビルドだけ遅くなります。",
+      "startsOver": "コードと完成したアプリは残り、次のビルドは最初からです。",
+      "stays": "コードと完成したアプリは残ります。",
+      "inUse": "すべて使用中か使用直後。コードと完成したアプリは残ります。",
+      "inUseMerged": "すべて使用中か使用直後です。整理してもコードは残ります。",
+      "noGain": "反映の遅れか、ほかのファイルの保存が原因かもしれません。"
+    }
   },
   "trees": {
     "unfinished": "未完了",

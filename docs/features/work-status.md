@@ -29,7 +29,7 @@ rules for a waiting row come from
 |---|---|
 | **Sessions** | who needs me, what is each agent doing, and in which files |
 | **Timeline** | when did this computer get busy, and what ran then |
-| **Resources** | what holds the cores, the memory and the ports now |
+| **Resources** | what holds the cores, the memory, the disk and the ports now, and **Clear** for build output |
 | **Worktrees** | what is unfinished, and what is merged and can go |
 
 CPU, memory and the ports sessions hold stand at the right of the tabs on every
@@ -294,6 +294,21 @@ End jump, Escape lets go. **Show as table** gives the same values a minute a row
 Two bars, cores and memory, each session's part by number and what is free; each
 adds up to the computer's own figure. When the computer is busy or overloaded the
 bar it concerns says why (**16.6 of 18 cores in use**, **Memory pressure is high**).
+
+Then the disk: its size, what is free, a bar of what is used, and how much of it is
+build output that can be cleared, for all worktrees of the repository. The free figure is
+amber under a tenth of the disk, when **Clear** is the filled button, and red under 5 GB.
+**Clear** works before the amount is known. It first takes what the next build misses least
+(it is slower, once); when that gives nothing more and 1 GB or more is left in whole
+folders, the button names that amount (**Clear 40 GB more**) and the note says that the
+next build starts over. **Stop** ends a clear after the folder that goes now, and stays,
+busy, until it is gone. A clear goes on while another tab is open; the line then says when it
+ended and how much free space grew, once to a screen reader. A second press while one goes on, or within half a
+second, does nothing. With nothing left to clear the button is **Clean up merged**, below,
+when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 20. The free
+figure is read each second while an amount is measured or a clear goes on, else each minute;
+nothing is read while the page is hidden, and the amount is measured again each time the tab comes into view. Spec:
+[build output](../specs/2026-12-25-build-output.md).
 
 Then the ports: listening TCP only, of this account only. A row is one server,
 with every port it listens on, and says four things. What: for a Node.js or Python
@@ -562,6 +577,9 @@ took 1.6 s on this Mac. Spec:
 | One session | its row stands open |
 | A load sample failed, or none came for 15 seconds | **CPU not read** in the toolbar, or the age of the last figure when none came; Resources keeps the last figures dim, with no Stop on an old port; Timeline breaks its line; the return is spoken |
 | Git listed no file names | `workStatus.field.failed`; the list stays |
+| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build output** · **Clearing build output** · **No build output to clear** · **No Cargo build output**, without a note |
+| A clear failed, or free space did not grow | `workStatus.disk.failed` or `workStatus.disk.noGain`, with **Clear** |
+| The disk was not read, or its volume cannot say what a file holds alone | no disk block |
 | No port | **Ports 0**, and **No port to show** |
 | Only the main checkout | **Only the main checkout is here** |
 | Windows | opens on Worktrees, which is whole; the other tabs say `workStatus.platform.windows` |
@@ -574,7 +592,7 @@ Work status draws no Moru.
 ## Not yet
 
 Ending an agent, stopping a program outside sessions, the sessions of agents in
-other folders, a file's diff, leftover processes, hooks and disk, pre-push and CI
+other folders, a file's diff, leftover processes, hooks, clearing build output without a press, pre-push and CI
 are not here. A waiting Codex session has no list to read. A process's command
 line is not read, so Node.js is not told into Vitest or Vite, and a server its
 session detached stands outside sessions. Nothing is read while Monitor is

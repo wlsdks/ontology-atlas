@@ -511,6 +511,10 @@ export const setPulse = (page: Page, next: FilePulseRead | null) =>
 export const setLoad = (page: Page, next: LoadAnswer | null) =>
   page.evaluate((load) => (window as unknown as { __workStatusLoad: (load: unknown) => void }).__workStatusLoad(load), next);
 
+/** What `build_output_read` answers from now on, one of `buildOutputAnswers`. */
+export const setBuildOutput = (page: Page, next: BuildOutputRead) =>
+  page.evaluate((answer) => (window as unknown as { __workStatusBuildOutput: (answer: BuildOutputRead) => void }).__workStatusBuildOutput(answer), next);
+
 const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
   page.evaluate((answers) => (window as unknown as { __workStatusMonitor: (answers: Partial<MonitorAnswers>) => void }).__workStatusMonitor(answers), next);
 
