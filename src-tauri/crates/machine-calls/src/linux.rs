@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use crate::proc_stat;
 use crate::process_key::{ProcessKey, StartTime};
 use crate::processes::{ProcessRecord, Unlisted};
+use crate::signal;
 
 pub(crate) fn own_uid() -> u32 {
     rustix::process::getuid().as_raw()
@@ -42,6 +43,10 @@ pub(crate) fn executable(pid: u32) -> Option<PathBuf> {
 
 pub(crate) fn working_folder(pid: u32) -> Option<PathBuf> {
     std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
+pub(crate) fn leads_session(pid: u32) -> bool {
+    signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }
 
 /// A terminal starts its shell without `login` here.

@@ -39,6 +39,11 @@ function rustSources(root, folder) {
   });
 }
 
+function usesModule(module) {
+  const used = new RegExp(`\\bcrate::(?:\\{[^}]*\\b)?${module}\\b`);
+  return (source) => used.test(source);
+}
+
 function dependentCrates(root, folder) {
   const crates = 'src-tauri/crates';
   const packages = [];
@@ -54,7 +59,8 @@ function dependentCrates(root, folder) {
  * The Rust tests to run here for `paths`: each crate the change is in, whole, and of the app, whose
  * 2,950 tests take minutes, the modules it is in. A changed file with macOS code also brings what
  * uses it directly: the app modules that name its module or crate, and the crates built on its crate.
- * O(app source bytes) once.
+ * A data file of a crate, such as the MCP tool list, brings the app modules that compile it in and
+ * their direct users. O(app source bytes) once.
  */
 export function localRustRows(paths, { root = process.cwd(), readersOf = rustReadersOf } = {}) {
   const row = rustCrateTestRow(paths, { readManifest: (path) => readFileSync(join(root, path), 'utf8'), readersOf });
@@ -63,12 +69,14 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
   const withApp = crates.delete(APP_PACKAGE);
   const modules = new Set();
   const users = [];
+  const crateData = [];
   for (const path of paths) {
     const module = APP_MODULE.exec(path)?.[1];
     if (module && !ROOT_MODULES.has(module)) modules.add(module);
     if (!path.endsWith('.rs')) {
       // A file the app reads: the modules whose Rust names it.
       if (withApp && !path.startsWith('src-tauri/')) users.push((text) => text.includes(posix.basename(path)));
+      if (CRATE_FOLDER.test(path) && posix.basename(path) !== 'Cargo.toml') crateData.push(path.slice('src-tauri/'.length));
       continue;
     }
     let text;
@@ -80,12 +88,18 @@ export function localRustRows(paths, { root = process.cwd(), readersOf = rustRea
       const used = new RegExp(`\\b${folder.replaceAll('-', '_')}::`);
       users.push((source) => used.test(source));
     } else if (module && !ROOT_MODULES.has(module)) {
-      const used = new RegExp(`\\bcrate::(?:\\{[^}]*\\b)?${module}\\b`);
-      users.push((source) => used.test(source));
+      users.push(usesModule(module));
     }
   }
-  if (users.length > 0) {
-    for (const { path, text } of rustSources(root, APP_SOURCE.slice(0, -1))) {
+  if (users.length > 0 || crateData.length > 0) {
+    const sources = rustSources(root, APP_SOURCE.slice(0, -1));
+    for (const { path, text } of sources) {
+      const module = APP_MODULE.exec(path)?.[1];
+      if (!module || ROOT_MODULES.has(module) || !crateData.some((data) => text.includes(data))) continue;
+      modules.add(module);
+      users.push(usesModule(module));
+    }
+    for (const { path, text } of sources) {
       const module = APP_MODULE.exec(path)?.[1];
       if (module && !ROOT_MODULES.has(module) && !modules.has(module) && users.some((uses) => uses(text))) modules.add(module);
     }

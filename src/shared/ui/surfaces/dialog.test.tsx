@@ -105,6 +105,13 @@ describe("Dialog modality contract", () => {
     });
   });
 
+  it("stays open when the second press of the double click that opened it lands on the scrim", () => {
+    render(<Harness />);
+    const dialog = openDialog();
+    fireEvent.click(dialog.parentElement as HTMLElement, { detail: 2 });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
   it("closes on a scrim click but not on a click inside the panel", () => {
     let closed = 0;
     render(<Harness onCloseSpy={() => (closed += 1)} />);

@@ -10,6 +10,10 @@ import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useScreenWords, type FolderBusy } from '../../../model/folder-busy';
+import { useLookAgain } from '../../../model/use-look-again';
+import type { WorkUnderWay } from '../../../model/use-leave-conversation';
+import { LeftCommands } from '../../LeftCommands';
 import { TurnTail } from '../../transcript/TurnTail';
 import { RETRY_CHIP_CLASS } from '../chat-panel-class-names';
 import { StartingSuggestionPreview, SuggestionRows } from './SuggestionRows';
@@ -74,6 +78,37 @@ function WaitingRequest({ t, lead, testId, onTakeBack }: {
   );
 }
 
+interface RequestsWaitingProps {
+  t: ChatT;
+  openingLead: string | null;
+  heldLead: string | null;
+  onTakeBack: () => void;
+}
+
+/** Requests not sent yet stand where they will once sent, and the line under them says what they wait for. */
+function RequestsWaiting({ t, openingLead, heldLead, waitsFor, onTakeBack }: RequestsWaitingProps & { waitsFor: 'agent' | 'folder' }) {
+  if (openingLead === null && heldLead === null) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {openingLead !== null ? <ChatUserBubble data-testid="acp-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
+      {heldLead !== null ? <ChatUserBubble data-testid="acp-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
+      <TurnTail live={t(waitsFor === 'folder' ? 'sendWhenFree' : 'starting.step.sendWaiting')} state="waiting">
+        {heldLead !== null ? (
+          <button
+            type="button"
+            data-testid="acp-starting-take-back"
+            aria-label={t('starting.takeBackLabel')}
+            onClick={onTakeBack}
+            className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'ml-auto shrink-0' })}
+          >
+            {t('starting.takeBack')}
+          </button>
+        ) : null}
+      </TurnTail>
+    </div>
+  );
+}
+
 /**
  * The agent on its way. A request that waits for the session stands where it will stand once sent,
  * and the line under it says so. A first-run download is its own stage with a bar and the megabytes
@@ -92,22 +127,8 @@ export function StartingState({ t, download, suggestions, seatedRequestWaiting, 
   const requestWaiting = openingLead !== null || heldLead !== null;
   if (requestWaiting && !downloading)
     return (
-      <div data-testid="acp-starting" data-starting-stage="connect" className="flex flex-col gap-3">
-        {openingLead !== null ? <ChatUserBubble data-testid="acp-starting-opening" className={WAITING_INK_CLASS}>{openingLead}</ChatUserBubble> : null}
-        {heldLead !== null ? <ChatUserBubble data-testid="acp-starting-held" className={WAITING_INK_CLASS}>{heldLead}</ChatUserBubble> : null}
-        <TurnTail live={t('starting.step.sendWaiting')} state="waiting">
-          {heldLead !== null ? (
-            <button
-              type="button"
-              data-testid="acp-starting-take-back"
-              aria-label={t('starting.takeBackLabel')}
-              onClick={onTakeBack}
-              className={controlClass({ shape: 'link', size: 'md', tone: 'muted', hoverInk: 'secondary', className: 'ml-auto shrink-0' })}
-            >
-              {t('starting.takeBack')}
-            </button>
-          ) : null}
-        </TurnTail>
+      <div data-testid="acp-starting" data-starting-stage="connect">
+        <RequestsWaiting t={t} openingLead={openingLead} heldLead={heldLead} waitsFor="agent" onTakeBack={onTakeBack} />
       </div>
     );
   return (
@@ -189,21 +210,31 @@ export function ConnectStoppedState({ t, onConnectAgain }: { t: ChatT; onConnect
   );
 }
 
-export function FolderBusyState({ t, waiting, onStop }: { t: ChatT; waiting: boolean; onStop: () => void }) {
+const FOLDER_HELD = { working: 'folderBusy', waiting: 'folderWaiting', running: 'folderRunning', perhaps: 'folderPerhaps' } as const satisfies Record<WorkUnderWay, string>;
+
+/** Another conversation holds the folder: what goes on there and on which screen, its Stop, and what waits here for its end. */
+export function FolderBusyState({ busy: { work, commands, screen, stop, look }, ...waiting }: RequestsWaitingProps & { busy: FolderBusy & { work: WorkUnderWay } }) {
+  const { t } = waiting;
   const tCard = useTranslations('workCard');
+  const where = useScreenWords(screen);
+  useLookAgain(look);
   return (
-    <div
-      data-testid="acp-folder-busy"
-      role="status"
-      aria-live="polite"
-      className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
-    >
-      <p className="text-body leading-prose text-[color:var(--color-text-secondary)]">{t(waiting ? 'folderWaiting' : 'folderBusy')}</p>
-      <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={onStop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
-        <Square size={ICON_SIZE.md} aria-hidden />
-        {tCard('stop')}
-      </Chip>
-    </div>
+    <>
+      <div
+        data-testid="acp-folder-busy"
+        role="status"
+        aria-live="polite"
+        className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
+      >
+        <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">{t(FOLDER_HELD[work], where)}</p>
+        <LeftCommands commands={commands} />
+        <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={stop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
+          <Square size={ICON_SIZE.md} aria-hidden />
+          {tCard('stop')}
+        </Chip>
+      </div>
+      <RequestsWaiting {...waiting} waitsFor="folder" />
+    </>
   );
 }
 
