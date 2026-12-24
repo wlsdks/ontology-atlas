@@ -1,0 +1,40 @@
+import { render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { expect, it, vi } from 'vitest';
+
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+
+import en from '../../../../../messages/en.json';
+import type { Monitor } from '../../model/monitor-view';
+import { monitorOf, sessionOf } from '../../model/monitor.fixture';
+import { workDesk } from './desk';
+import WorkScreen from './WorkScreen';
+
+const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [] })) as [StartedTask, StartedTask];
+
+vi.mock('./desk', async () => {
+  const { createWorkDesk } = await import('../../model/work/work-desk');
+  const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
+  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [first, second] }) });
+  return { workDesk: createWorkDesk({ link, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn() }), end: async () => undefined, now: () => 0 }) };
+});
+
+/** One chosen session, read in the folder of `task`. */
+function choosing(task: StartedTask): Monitor {
+  const session = sessionOf(1, { folder: task.folder });
+  return monitorOf({ sessions: [session], selected: session, board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } } });
+}
+
+it('follows a session chosen elsewhere to its task, and moves no view when that session is later read in another folder', async () => {
+  await workDesk.refresh();
+  const at = (task: StartedTask) => (
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={choosing(task)} notice={null} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at(first));
+  expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
+  rerender(at(second));
+  expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
+});

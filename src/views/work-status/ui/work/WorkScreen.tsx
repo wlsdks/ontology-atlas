@@ -40,15 +40,22 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   const placeFirst = useRef(true);
+  // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
+  const followed = useRef<string | null>(null);
+  const selectedKey = selected?.key ?? null;
   useLayoutEffect(() => {
-    if (selectedTask) desk.openTask(selectedTask);
+    if (selectedKey === null) followed.current = null;
+    else if (selectedTask && followed.current !== selectedKey) {
+      followed.current = selectedKey;
+      desk.openTask(selectedTask);
+    }
     if (!isPlaced || !placeFirst.current) return;
     placeFirst.current = false;
     if (!selectedTask) desk.openTask(longestWait ?? desk.read().open ?? newest);
-  }, [desk, isPlaced, selectedTask, longestWait, newest]);
+  }, [desk, isPlaced, selectedKey, selectedTask, longestWait, newest]);
 
   const elsewhere = selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
-  const openTask = isPlaced ? (selectedTask ?? state.open) : null;
+  const openTask = isPlaced ? state.open : null;
   const shown = elsewhere ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
 
@@ -57,6 +64,7 @@ export default function WorkScreen({ monitor, notice }: { monitor: Monitor; noti
   };
   const open = (row: Extract<WorkRow, { kind: 'task' }>, terminal: string | null) => {
     placeFirst.current = false;
+    followed.current = row.session?.key ?? null;
     setIsPlaced(true);
     desk.openTask(row.key);
     select(row.session);
