@@ -1,13 +1,11 @@
 //! What Git and the working tree say of the held folder: how each concept stands on the code it
-//! cites, when each note last changed, which capabilities a changed file belongs to, and which
-//! concept holds a file an agent names.
+//! cites, when each note last changed, and which concepts a changed file touches and why.
 //!
 //! Nothing here runs Git or looks at the disk. [`EvidenceRows`] takes the rows out of the folder,
 //! the caller asks Git about the paths they name after letting the folder go, and hands what it
 //! learned back as [`GitFacts`]. The verdict itself is `vault-validation`'s, which the MCP server's
 //! `validate_vault` gives too.
 
-mod cited_by;
 mod code_sources;
 mod concept_states;
 mod file_concepts;
@@ -25,11 +23,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 
-pub use cited_by::cited_by;
 pub use code_sources::{AROUND, SourceChoice};
 pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use file_concepts::{
-    CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileConcept, FileConcepts, FileFit,
+    CodeFolders, FILE_PATH_BYTES_MAX, FILES_PER_QUESTION_MAX, FileAnswer, FileConcepts, FileMark,
+    FileReason, NotLookedAt,
 };
 pub use note_dates::doc_dates;
 
@@ -51,26 +49,16 @@ pub enum EvidenceQuestion {
     /// The same of every concept with a note of its own, a project's too, as `states` lists them;
     /// answered with `stale-notes`.
     MovedCode,
-    /// The capabilities that cite each of these repository paths, or a folder it lies in.
-    CitedBy {
-        paths: Vec<String>,
-        /// Only capabilities this project's note names, by its slug.
-        project: Option<String>,
-    },
-    /// The concept that holds each of these files, by its name alone. At most
-    /// [`FILES_PER_QUESTION_MAX`] are answered, and none longer than [`FILE_PATH_BYTES_MAX`].
+    /// The concepts each of these files touches and why, by its name alone. At most
+    /// [`FILES_PER_QUESTION_MAX`] are looked at, and none longer than [`FILE_PATH_BYTES_MAX`].
     ConceptsOf {
         /// As an agent named them: absolute, in any worktree of a code folder, or relative.
         paths: Vec<String>,
         /// The folder the agent works in, which relative paths are read from; `null` reads them from
         /// the code folder.
         from: Option<String>,
-    },
-    /// The concepts of any kind whose `path:` is each of these files, or the deepest folder over it
-    /// that any names. The same limits hold as for `concepts-of`.
-    ConceptsCiting {
-        /// Absolute, in a code folder.
-        paths: Vec<String>,
+        /// The slug of a project's note: a concept only other projects contain is left out.
+        project: Option<String>,
     },
 }
 
@@ -99,18 +87,9 @@ pub enum EvidenceReply {
     StaleNotes {
         notes: Vec<StaleNote>,
     },
-    /// For each path asked, the positions of the capabilities' notes.
-    CitedBy {
-        capabilities: Vec<Vec<u32>>,
-    },
-    /// For each file asked, the concept that holds it; `null` when none does or when several do
-    /// equally.
+    /// What the map says of each file asked, in the order asked.
     ConceptsOf {
-        concepts: Vec<Option<FileConcept>>,
-    },
-    /// For each file asked, the ids of the concepts that cite it.
-    ConceptsCiting {
-        concepts: Vec<Vec<String>>,
+        files: Vec<FileAnswer>,
     },
 }
 

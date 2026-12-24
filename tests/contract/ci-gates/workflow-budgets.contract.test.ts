@@ -127,7 +127,7 @@ describe("CI job ceilings and required contexts", () => {
         expect(text, "the browser suite must not cancel in progress").toContain("cancel-in-progress: false");
         continue;
       }
-      if (!/pull_request|push:/.test(text)) continue;
+      if (!/pull_request|push:|repository_dispatch:/.test(text)) continue;
       // Its scheduled run is main's only Windows and macOS verdict, so the next must not cancel a slow one.
       if (file === "windows-beta-check.yml") {
         expect(text, `${file} must cancel everything but its scheduled run`).toContain(
@@ -135,24 +135,23 @@ describe("CI job ceilings and required contexts", () => {
         );
         continue;
       }
-      // `pnpm pr:land` and releases read the run on each push to main, so it must finish; pull
+      // `pnpm pr:land` and releases read the runs of main's hourly checks, so each must finish; pull
       // requests still cancel their superseded runs.
       if (file === "checks.yml") {
-        expect(text, `${file} must cancel everything but a push to main`).toContain(
-          "cancel-in-progress: ${{ github.event_name != 'push' }}",
+        expect(text, `${file} must cancel everything but a run of main's checks`).toContain(
+          "cancel-in-progress: ${{ github.event_name != 'repository_dispatch' }}",
         );
-        expect(text, `${file} push must stay limited to main`).toMatch(/^  push:\n    branches:\n      - main$/m);
-        // Pushes share one group, in which GitHub keeps one waiting run, the newest: its plan reaches
+        // Those runs share one group, in which GitHub keeps one waiting run, the newest: its plan reaches
         // back to the last green commit, so it covers the merges whose waiting runs it replaced.
         const group = /^  group: (.*)$/m.exec(text)?.[1] ?? "";
         const groupOf = (event: string, attempt: string, run: string) => String(vm.runInNewContext(
           `[${[...group.matchAll(/\$\{\{(.*?)\}\}/g)].map(([, expression]) => expression).join(",")}].join()`,
           { github: { event_name: event, run_attempt: attempt, run_id: run, ref: "refs/heads/main", workflow: "w" } },
         ));
-        expect(groupOf("push", "1", "7"), `${file}: pushes to main share a group of their own`).toBe(groupOf("push", "1", "8"));
-        expect(groupOf("push", "1", "7")).not.toBe(groupOf("workflow_dispatch", "1", "7"));
-        // A rerun of an older push in the shared group would replace the newest one that waits.
-        expect(groupOf("push", "2", "7"), `${file}: a rerun takes the place of a waiting push`).not.toBe(groupOf("push", "1", "8"));
+        expect(groupOf("repository_dispatch", "1", "7"), `${file}: runs of main share a group of their own`).toBe(groupOf("repository_dispatch", "1", "8"));
+        expect(groupOf("repository_dispatch", "1", "7")).not.toBe(groupOf("workflow_dispatch", "1", "7"));
+        // A rerun of an older one in the shared group would replace the newest one that waits.
+        expect(groupOf("repository_dispatch", "2", "7"), `${file}: a rerun takes the place of a waiting run`).not.toBe(groupOf("repository_dispatch", "1", "8"));
         expect(group, `${file}: pull requests keep the shared per-ref group`).toMatch(/\|\| 'change' \}\}$/);
         continue;
       }

@@ -20,6 +20,8 @@ export interface LocalChecks {
   byIdentity: ReadonlyMap<string, LocalCheckRef>;
   /** The `sameName` of every check a local stage runs, with whatever arguments. */
   names: ReadonlySet<string>;
+  /** False when no local hook exists: then even a CI check Atlas cannot read runs only in CI. */
+  anyRuns: boolean;
 }
 
 /**
@@ -110,7 +112,7 @@ export function localChecks(
       }
     }
   }
-  return { byIdentity, names };
+  return { byIdentity, names, anyRuns: sources.length > 0 };
 }
 
 export function systemOf(runsOn: string): HostSystem {
@@ -153,7 +155,7 @@ export function jobVerdict(
       localRefs.push({ ...item, where: match.where });
       continue;
     }
-    if (unread) unreadScripts.push(item.label);
+    if (unread && local.anyRuns) unreadScripts.push(item.label);
     else ciOnlyChecks.push(item);
     if (sameName !== null && local.names.has(sameName)) otherArguments.add(item.label);
   }

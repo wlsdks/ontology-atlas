@@ -7,17 +7,17 @@ import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vitest";
 
 import { SWEPT_VITEST_PROJECTS } from "../../../scripts/ci/run-ci-lane.mjs";
-import { SHARED_CONTEXT_RISKS, THREAD_RISKS, risksIn } from "../../../scripts/ci/vitest-isolation.mjs";
+import { PAGE_RISKS, SHARED_CONTEXT_RISKS, risksIn } from "../../../scripts/ci/vitest-isolation.mjs";
 
 /**
- * Three Vitest projects trade isolation for speed, and `vitest.config.ts` keeps from them each file
+ * Three Vitest projects reuse a worker for speed, and `vitest.config.ts` keeps from them each file
  * whose text says it must run alone (`scripts/ci/vitest-isolation.mjs`):
  *
  * | Project | Runs | Leaves to its isolated twin |
  * |---|---|---|
  * | `unit-node` | every `src` `.ts` test in one module graph per worker thread (`isolate: false`) | a file that replaces a module or a global another file then reads, or moves the time zone |
  * | `contract-node` | every contract in one module graph per worker thread (`isolate: false`) | the same files as `unit-node` |
- * | `jsdom` | the DOM tests in worker threads, each file still in a fresh module graph | a file that moves the time zone, which a worker thread cannot do |
+ * | `jsdom` | the DOM tests in worker threads that go on from file to file, each file in a page and modules of its own (`vmThreads`) | a file that moves the time zone, which a worker thread cannot do, or replaces what a page keeps, such as its address |
  */
 const ROOT = process.cwd();
 const PERF_FILE = /\.perf\.test\.tsx?$/;
@@ -68,14 +68,19 @@ describe("a test file that must run alone", () => {
     expect(said(`const value = globalThis.structuredClone(input);`)).toEqual([]);
     expect(said(`// @runs-alone: the scene keeps its folder.\n`)).toEqual(["says why it runs alone"]);
     expect(said(`// @runs-alone:\n`)).toEqual([]);
-    expect(said(`process.env.TZ = "Asia/Seoul";`, THREAD_RISKS)).toEqual(["changes the time zone"]);
-    expect(said(`vi.stubEnv('TZ', 'UTC');`, THREAD_RISKS)).toEqual(["changes the time zone"]);
+    expect(said(`process.env.TZ = "Asia/Seoul";`, PAGE_RISKS)).toEqual(["changes the time zone"]);
+    expect(said(`vi.stubEnv('TZ', 'UTC');`, PAGE_RISKS)).toEqual(["changes the time zone"]);
+    expect(said(`Object.defineProperty(window, "location", {});`, PAGE_RISKS)).toEqual(["replaces what a page keeps"]);
+    expect(said(`vi.stubGlobal('document', {});`, PAGE_RISKS)).toEqual(["replaces what a page keeps"]);
+    expect(said(`import fs from "node:fs";\n(fs as any).readFileSync = () => "";`, PAGE_RISKS)).toEqual(["writes to a module of Node"]);
+    expect(said(`import fs from "node:fs";\nconst text = fs.readFileSync(file);`, PAGE_RISKS)).toEqual([]);
+    expect(said(`Object.defineProperty(window.navigator, "language", {});`, PAGE_RISKS)).toEqual([]);
   });
 
   it.each([
     ["unit-node", "unit-node-isolated", SHARED_CONTEXT_RISKS],
     ["contract-node", "contract-node-isolated", SHARED_CONTEXT_RISKS],
-    ["jsdom", "jsdom-forks", THREAD_RISKS],
+    ["jsdom", "jsdom-forks", PAGE_RISKS],
   ])("is kept out of %s and run in %s", (shared, alone, risks) => {
     const saysSo = (file: string) => risksIn(readFileSync(join(ROOT, file), "utf8"), risks).length > 0;
     expect(filesOf(shared).filter(saysSo)).toEqual([]);
@@ -128,6 +133,33 @@ describe("the zone every test formats dates in", () => {
       );
       const result = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as { numPassedTests: number; numFailedTests: number }) : null;
       expect({ status: run.status, passed: result?.numPassedTests, failed: result?.numFailedTests }, run.stderr).toEqual({ status: 0, passed: 1, failed: 0 });
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});
+
+/*
+ * A `jsdom` worker goes on to the next file, so what one file leaves must not reach it. The first
+ * planted file leaves something in every place a file can reach and the second looks for each, both
+ * through the real project; the second also proves that they shared a worker.
+ */
+describe("a DOM test file that puts nothing back", () => {
+  it("leaves nothing for the next file in its worker", () => {
+    const out = mkdtempSync(join(tmpdir(), "atlas-page-leaks-"));
+    try {
+      const report = join(out, "report.json");
+      const run = spawnSync(
+        process.execPath,
+        [VITEST, "run", "--config=tests/fixtures/page-leaks/vitest.config.ts", `--root=${ROOT}`, "--reporter=json", `--outputFile.json=${report}`],
+        { cwd: ROOT, env: nestedEnv({ ATLAS_PAGE_LEAK_OUT: join(out, "worker") }), encoding: "utf8" },
+      );
+      const result = existsSync(report)
+        ? (JSON.parse(readFileSync(report, "utf8")) as { testResults: Array<{ assertionResults: Array<{ title: string; status: string }> }> })
+        : null;
+      const verdicts = result?.testResults.flatMap((file) => file.assertionResults) ?? [];
+      expect(verdicts.filter((test) => test.status !== "passed").map((test) => test.title), run.stderr).toEqual([]);
+      expect({ status: run.status, ran: verdicts.length }, run.stderr).toEqual({ status: 0, ran: 10 });
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

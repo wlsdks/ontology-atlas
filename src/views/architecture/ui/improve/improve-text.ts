@@ -36,9 +36,8 @@ export function evidenceText(t: ImproveT, kind: HarnessImproveKind, value: numbe
 }
 
 /**
- * Why Keep or Undo left the files as they were. Rust's refusal carries no cause for `writeFailed`,
- * so its `{reason}` reads the catalogue's general `reason.unreadable`. `held` reads as a file that
- * changed after the check: the next check withdraws or re-proposes it.
+ * Why Keep or Undo left the files as they were. `held` reads as a file that changed after the check:
+ * the next check withdraws or re-proposes it.
  */
 export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | null, file: string): string {
   switch (error) {
@@ -51,8 +50,10 @@ export function writeErrorText(t: ImproveT, error: HarnessImproveWriteError | nu
       return t('error.noteEdited', { note: file });
     case 'managed':
       return t('managed.body');
+    case 'noMemoryFolder':
+      return t('error.noMemoryFolder');
     default:
-      return t('error.writeFailed', { file, reason: t('reason.unreadable') });
+      return t('error.writeFailed', { file });
   }
 }
 

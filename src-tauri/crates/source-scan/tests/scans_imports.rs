@@ -130,6 +130,130 @@ fn the_coverage_says_how_many_source_files_were_not_read_for_the_name_they_carry
 }
 
 #[test]
+fn a_scan_that_stops_at_its_file_limit_counts_the_files_it_did_not_read() {
+    let scratch = Scratch::new("file-limit");
+    let root = scratch.path();
+    write(root, "go.mod", "module example.com/app\n");
+    write(root, "main.go", "package main\n");
+    for name in ["a", "b", "c", "d"] {
+        write(root, &format!("src/{name}.ts"), "import './shared';\n");
+    }
+    write(root, "src/shared.ts", "export const shared = 1;\n");
+    let unread = |scan: &ImportScan| {
+        let mut said = scan.coverage.limitations.iter();
+        said.find(|line| line.contains("stopped at maxFiles"))
+            .cloned()
+    };
+
+    let cut = scan(
+        root,
+        &ImportScanOptions {
+            max_files: Some(2),
+            ..ImportScanOptions::default()
+        },
+    );
+    assert_eq!((cut.files_scanned, cut.edges.len()), (2, 2));
+    let said = unread(&cut).expect("a cut scan says so");
+    assert!(
+        said.starts_with("4 more source files were not read"),
+        "{said}"
+    );
+    let limited = cut.package_import_evidence.map(|go| go.file_scan_limited);
+    assert_eq!(limited, Some(true));
+
+    let whole = scan(root, &ImportScanOptions::default());
+    assert_eq!((whole.files_scanned, whole.edges.len()), (6, 4));
+    assert_eq!(unread(&whole), None);
+}
+
+/// Whether the scan of `root` is whole, and what it says of a search for packages that stopped.
+fn package_search(root: &std::path::Path) -> (bool, Option<String>) {
+    let coverage = scan(root, &ImportScanOptions::default()).coverage;
+    let said = coverage
+        .limitations
+        .iter()
+        .find(|line| line.contains("packages this workspace declares"));
+    (coverage.is_whole(), said.cloned())
+}
+
+#[test]
+fn a_search_for_packages_that_stopped_before_its_end_makes_every_count_a_lower_bound() {
+    let entries = Scratch::new("packages-entries");
+    let root = entries.path();
+    write(root, "package.json", r#"{"workspaces":["packages/*"]}"#);
+    write(root, "packages/z/package.json", r#"{"name":"z"}"#);
+    write(root, "packages/z/src/a.ts", "");
+    assert_eq!(package_search(root), (true, None));
+    for name in 0..10_000 {
+        write(root, &format!("assets/{name}.svg"), "");
+    }
+    let (is_whole, said) = package_search(root);
+    assert!(!is_whole);
+    assert!(
+        said.as_deref().is_some_and(
+            |line| line.contains("10000 folder entries") && line.contains("lower bound")
+        ),
+        "{said:?}"
+    );
+    write(root, "package.json", r#"{"workspaces":["packages/z"]}"#);
+    assert_eq!(
+        package_search(root),
+        (true, None),
+        "a package named in full is found without a search"
+    );
+
+    let packages = Scratch::new("packages-many");
+    let root = packages.path();
+    write(root, "package.json", r#"{"workspaces":["packages/*"]}"#);
+    for name in 0..503 {
+        write(root, &format!("packages/p{name}/package.json"), "{}");
+    }
+    let (is_whole, said) = package_search(root);
+    assert!(!is_whole);
+    assert!(
+        said.as_deref()
+            .is_some_and(|line| line.contains("3 packages past the first 500")),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn a_language_the_scan_does_not_read_is_counted_and_never_passes_as_supported() {
+    let scratch = Scratch::new("unread-languages");
+    let root = scratch.path();
+    write(root, "src/a.py", "import b\n");
+    write(root, "src/join.pyx", "import a\n");
+    write(root, "src/sort.PYX", "import a\n");
+    write(root, "src/style.css", "a {}\n");
+    write(root, "src/deploy.sh", "true\n");
+    let supported = |root| {
+        let coverage = scan(root, &ImportScanOptions::default()).coverage;
+        let named = coverage.limitations.join(" ").contains("Cython 2");
+        (coverage.detected_unsupported_languages, named)
+    };
+    let unread = |languages: &[&str], named| {
+        let languages: Vec<String> = languages.iter().map(ToString::to_string).collect();
+        (languages, named)
+    };
+    assert_eq!(supported(root), unread(&["cython"], true));
+
+    let go = Scratch::new("unread-go");
+    write(go.path(), "src/a.ts", "");
+    write(go.path(), "src/tool/main.go", "package main\n");
+    assert_eq!(
+        supported(go.path()),
+        unread(&["go"], false),
+        "no module at the root"
+    );
+    write(go.path(), "go.mod", "module example.com/app\n");
+    assert_eq!(supported(go.path()), unread(&[], false));
+    write(go.path(), "configure.ac", "");
+    write(go.path(), "src/main.c", "");
+    write(go.path(), "src/App.vue", "");
+    assert_eq!(supported(go.path()), unread(&["c", "vue"], false));
+}
+
+#[test]
 fn a_repository_of_every_language_gives_edges_modules_and_go_package_evidence() {
     let scratch = Scratch::new("languages");
     let root = scratch.path();

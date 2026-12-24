@@ -51,7 +51,7 @@ function listRuns({ repo, sha, tree }, workflow) {
 }
 
 /**
- * The CI runs the release job `require-green-ci` reads: pushing to `main` starts neither a full-set
+ * The CI runs the release job `require-green-ci` reads: main's own checks are neither a full-set
  * Checks run nor a whole Windows check, and the job refuses a commit without them. A second dispatch on
  * one ref would cancel a run still going, so a running one is left alone.
  */
@@ -59,7 +59,7 @@ export function startMissingGateRuns(target) {
   const { repo, ref, prefix } = target;
   const gates = [
     { file: "checks.yml", judge: (runs) => judgeFullChecksRuns({ runs }), nextStep: nextFullChecksStepFor },
-    ...RELEASE_CI_WORKFLOWS.filter((workflow) => workflow.events.has("workflow_dispatch")).map((workflow) => ({
+    ...RELEASE_CI_WORKFLOWS.map((workflow) => ({
       file: workflow.file,
       judge: (runs) => judgeWorkflowRuns({ runs, workflow, jobsOf: (id) => listRunJobs({ repo, id, fail: refuse }) }),
       nextStep: (input) => nextCiStepFor({ ...input, workflow }),

@@ -16,8 +16,8 @@ use source_scan::{
     CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_crowded_folders,
     date_paths,
 };
-use vault_document::LoadedDocument;
 use vault_document::schema::KNOWN_KINDS;
+use vault_document::{LoadedDocument, named_files};
 
 use crate::code_baselines::CodeBaselines;
 use crate::evidence_drift::{
@@ -27,7 +27,7 @@ use crate::evidence_drift::{
 use crate::evidence_verdict::{PathChange, Verdict};
 use crate::history_pages::in_pages;
 use crate::kept_history::KeptHistory;
-use crate::named_file_gone::{deletion_dates, named_files};
+use crate::named_file_gone::deletion_dates;
 use crate::node_revisions::contained_slugs;
 use crate::summary_freshness::{SUMMARY_KINDS, StaleSummary, days_behind, summary_freshness};
 

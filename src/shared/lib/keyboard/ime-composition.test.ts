@@ -1,3 +1,4 @@
+// @runs-alone: jsdom stamps events from Node's clock, which only a file outside the shared worker's page can fake.
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

@@ -19,18 +19,42 @@ async function openFiles(mode?: string) {
   return page;
 }
 
+type Invoke = (command: string, args: Record<string, unknown>) => Promise<unknown>;
+/** Rust's answer to which concepts the files touch, replaced. */
+const saying = (files: (asked: number) => Promise<unknown>) => (invoke: Invoke): Invoke => async (command, args) => {
+  const question = args.question as { ask?: string; paths?: string[] } | undefined;
+  return question?.ask === 'concepts-of' ? files(question.paths!.length) : invoke(command, args);
+};
+
 describe('Changes page files', () => {
+  it.each<[string, (asked: number) => Promise<unknown>]>([
+    ['two code folders answer to the paths', async asked => ({ answer: 'concepts-of', files: Array.from({ length: asked }, () => ({ kind: 'not-looked-at', why: 'several-folders' })) })],
+    ['the question fails', () => Promise.reject(new Error('gone'))],
+  ])('says the files were not looked for, never that no concept cites them, when %s', async (_, files) => {
+    await openChanges({ wrap: saying(files) });
+    await openOriginals();
+    fireEvent.click(screen.getByTestId('briefing-source-browser'));
+    const overview = await screen.findByTestId('briefing-overview');
+    const group = within(overview).getByTestId('briefing-group-not-looked-at');
+    expect(group).toHaveTextContent('Not looked for');
+    expect(overview).toHaveTextContent('0 files matched to a concept · 0 not matched · 2 files not looked for on the map');
+    expect(within(overview).queryByTestId('briefing-group-unmapped')).toBeNull();
+    fireEvent.click(group);
+    expect(within(evidence()).getByRole('heading', { name: 'Not looked for' })).toBeInTheDocument();
+    expect(within(evidence()).queryByRole('link', { name: 'Show concept on map' })).toBeNull();
+  });
+
   it('reads grouped source evidence and actual changed lines, then the net comparison', async () => {
     await openFiles();
-    const group = screen.getByTestId('briefing-group-capabilities/checkout');
+    const group = screen.getByTestId('briefing-group-elements/checkout-service');
     fireEvent.click(group);
     await waitFor(() => expect(evidence()).toHaveFocus());
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
     await waitFor(() => expect(screen.getByTestId('briefing-patch').textContent).toContain('-limit = 10\n+limit = 20'));
     fireEvent.click(screen.getByRole('button', { name: 'Back to list' }));
-    await waitFor(() => expect(screen.getByTestId('briefing-group-capabilities/checkout')).toHaveFocus());
-    expect(screen.getByTestId('briefing-group-capabilities/checkout')).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    await waitFor(() => expect(screen.getByTestId('briefing-group-elements/checkout-service')).toHaveFocus());
+    expect(screen.getByTestId('briefing-group-elements/checkout-service')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     fireEvent.click(screen.getByTestId('briefing-comparison'));
     fireEvent.click(await screen.findByTestId('briefing-net-paths'));
     fireEvent.click(await screen.findByRole('button', { name: 'Show diff: outside-period.ts' }));
@@ -44,7 +68,7 @@ describe('Changes page files', () => {
   ])('keeps surrounding evidence when the file comparison is %s', async (mode, says) => {
     const page = await openFiles();
     page.setMode(mode);
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
     await waitFor(() => expect(evidence()).toHaveTextContent(says));
     fireEvent.click(screen.getByRole('radio', { name: 'Commits' }));
@@ -55,7 +79,7 @@ describe('Changes page files', () => {
   it('offers a retry when a file comparison fails, and keeps the commits', async () => {
     const page = await openFiles();
     page.setMode('patch-error');
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
     await screen.findByRole('button', { name: 'Retry diff' });
     fireEvent.click(screen.getByRole('radio', { name: 'Commits' }));
@@ -64,7 +88,7 @@ describe('Changes page files', () => {
 
   it('does not insert an obsolete file comparison into a newly selected group', async () => {
     const page = await openFiles();
-    fireEvent.click(screen.getByTestId('briefing-group-capabilities/checkout'));
+    fireEvent.click(screen.getByTestId('briefing-group-elements/checkout-service'));
     page.bridge.probe.holdCommand = '_patch';
     page.bridge.probe.hold = true;
     fireEvent.click(diffButton('src/features/checkout/service.ts'));
@@ -89,7 +113,7 @@ describe('Changes page files', () => {
     await waitFor(() => expect(diffButton('mcp/src/tool-40.ts')).toHaveFocus());
     fireEvent.click(within(evidence()).getByRole('button', { name: 'By folder' }));
     expect(screen.getByRole('button', { name: 'mcp · 61' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'All changes not linked to a capability' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All changes not matched to a concept' }));
     expect(within(evidence()).getByRole('button', { name: 'Show diff: 한글/unmapped.ts' })).toBeInTheDocument();
   });
 

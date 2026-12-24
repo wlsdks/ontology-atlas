@@ -55,7 +55,8 @@ pub(in crate::workarounds) fn head(root: &Path) -> Result<Option<String>, String
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::workarounds) struct TreeFile {
     pub(in crate::workarounds) blob: String,
-    pub(in crate::workarounds) size: u64,
+    /// `None` when this clone lacks the file, as a partial one does.
+    pub(in crate::workarounds) size: Option<u64>,
     pub(in crate::workarounds) path: String,
 }
 
@@ -74,7 +75,7 @@ pub(in crate::workarounds) fn tree_files(
             let mode = fields.next()?;
             let kind = fields.next()?;
             let blob = fields.next()?;
-            let size = fields.next()?.parse().ok()?;
+            let size = fields.next()?.parse().ok();
             (kind == "blob" && matches!(mode, "100644" | "100755")).then(|| TreeFile {
                 blob: blob.to_string(),
                 size,
