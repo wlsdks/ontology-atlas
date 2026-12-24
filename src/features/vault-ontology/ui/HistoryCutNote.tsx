@@ -16,7 +16,7 @@ export function HistoryCutNote({ sources, className }: { sources: readonly CodeS
       folder: new Intl.ListFormat(locale).format(sources.map(({ root }) => folderName(root))),
       count: sources.reduce((sum, { undated }) => sum + undated, 0),
       command: FETCH_THE_REST,
-      code: (command) => <code className="select-all break-words font-mono text-[color:var(--color-text-primary)]">{command}</code>,
+      code: (command) => <code className="select-all whitespace-nowrap font-mono text-[color:var(--color-text-primary)]">{command}</code>,
     })}
   </p>;
 }
