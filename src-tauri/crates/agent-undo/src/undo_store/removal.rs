@@ -130,7 +130,8 @@ impl UndoStore {
         let mut unmarked = Ok(());
         for (dir, root) in marked_under(stores_root)? {
             if is_within(picked, &root) {
-                unmarked = unmarked.and(remove_mark(&dir));
+                let done = remove_mark(&dir);
+                unmarked = unmarked.and(done);
             }
         }
         unmarked

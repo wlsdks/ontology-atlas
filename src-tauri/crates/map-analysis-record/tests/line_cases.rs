@@ -40,7 +40,11 @@ fn every_case_reads_as_the_table_states() {
         let analyses = without_shares(json!(read.analyses), name);
         let mut expected = case["expected"].clone();
         let newer = expected.as_object_mut().unwrap().remove("newer");
-        assert_eq!(json!(read.newer), newer.unwrap_or_else(|| json!(0)), "{name}");
+        assert_eq!(
+            json!(read.newer),
+            newer.unwrap_or_else(|| json!(0)),
+            "{name}"
+        );
         assert_eq!(
             json!({ "analyses": analyses, "broken": read.broken }),
             expected,
