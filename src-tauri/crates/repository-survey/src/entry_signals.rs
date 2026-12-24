@@ -39,7 +39,7 @@ static ROUTE_METHOD_CALL: LazyLock<Regex> = LazyLock::new(|| {
 });
 static ROUTE_DECORATOR: LazyLock<Regex> = LazyLock::new(|| {
     js_regex(
-        r#"@(?:app|router|api|bp|blueprint)\.(?:route|get|post|put|patch|delete)\(\s*["'](/[^"']*)["']"#,
+        r#"@(?:(?:app|router|api|bp|blueprint)\.route|(?:bp|blueprint)\.(?:get|post|put|patch|delete))\(\s*["'](/[^"']*)["']"#,
     )
 });
 
@@ -65,6 +65,18 @@ fn is_script(path: &str) -> bool {
         extension_of(path).to_lowercase().as_str(),
         ".ts" | ".tsx" | ".js" | ".jsx" | ".mjs" | ".cjs" | ".mts" | ".cts" | ".vue" | ".svelte"
     )
+}
+
+/// Whether the line `offset` stands on opens as a comment, or goes on inside a documentation one.
+fn is_in_comment_line(text: &str, offset: usize) -> bool {
+    let line = text
+        .get(..offset)
+        .and_then(|before| before.rsplit('\n').next())
+        .unwrap_or("")
+        .trim_start();
+    ["//", "/*", "*", "#"]
+        .iter()
+        .any(|opening| line.starts_with(opening))
 }
 
 /// What `text`, the start of the file at `path`, says about how it is reached.
@@ -98,12 +110,16 @@ pub fn read_entry_signals(path: &str, text: &str) -> EntrySignals {
         }
     };
     for found in ROUTE_GO.captures_iter(text) {
-        if let Some(route) = found.get(1) {
+        if let Some(route) = found.get(1)
+            && !is_in_comment_line(text, route.start())
+        {
             keep(route.as_str().to_string());
         }
     }
     for found in ROUTE_METHOD_CALL.captures_iter(text) {
-        if let (Some(method), Some(route)) = (found.get(1), found.get(2)) {
+        if let (Some(method), Some(route)) = (found.get(1), found.get(2))
+            && !is_in_comment_line(text, method.start())
+        {
             keep(format!(
                 "{} {}",
                 method.as_str().to_uppercase(),
@@ -112,7 +128,9 @@ pub fn read_entry_signals(path: &str, text: &str) -> EntrySignals {
         }
     }
     for found in ROUTE_DECORATOR.captures_iter(text) {
-        if let Some(route) = found.get(1) {
+        if let Some(route) = found.get(1)
+            && !is_in_comment_line(text, route.start())
+        {
             keep(route.as_str().to_string());
         }
     }
@@ -165,6 +183,28 @@ mod tests {
         assert_eq!(
             read_entry_signals("server.go", text).routes,
             ["/health", "GET /orders", "POST /orders"]
+        );
+    }
+
+    #[test]
+    fn an_example_in_a_comment_registers_no_route() {
+        let text = "/**\n * @example\n * app.get('/welcome', h)\n */\n// app.post('/old', h)\napp.get('/orders', h)\n";
+        assert_eq!(
+            read_entry_signals("context.ts", text).routes,
+            ["GET /orders"]
+        );
+        assert_eq!(
+            read_entry_signals("app.py", "# @app.get(\"/old\")\n@app.get(\"/orders\")\n").routes,
+            ["GET /orders"]
+        );
+    }
+
+    #[test]
+    fn a_decorated_route_is_one_route() {
+        let text = "@app.get(\"/orders\")\n@app.route(\"/health\")\n@bp.post(\"/refunds\")\n";
+        assert_eq!(
+            read_entry_signals("app.py", text).routes,
+            ["GET /orders", "/health", "/refunds"]
         );
     }
 
