@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import type { LostLine, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../messages/en.json';
@@ -15,6 +15,8 @@ import WorkScreen from './WorkScreen';
 const [first, second] = ['first', 'second'].map((id, index): StartedTask => ({ ...startedTask, id, title: id, folder: `/sample/${id}`, startedAt: index, terminals: [] })) as [StartedTask, StartedTask];
 
 let listed = [first, second];
+const BESIDE: LostLine[] = [{ id: 'd1', why: 'damaged' }, { id: 'n1', why: 'writtenByNewerAtlas' }, { id: 'n2', why: 'writtenByNewerAtlas' }];
+let unreadLines = BESIDE;
 
 const focusOf = vi.hoisted(() => new Map<string, () => void>());
 // The stage's own words and the desk are what counts here, not the drawing of a terminal.
@@ -24,14 +26,17 @@ vi.mock('./desk', async () => {
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({
     list: async () => ({ is: 'done', value: listed }),
-    lost: async () => ({ is: 'done', value: [{ id: 'd1', why: 'damaged' }, { id: 'n1', why: 'writtenByNewerAtlas' }, { id: 'n2', why: 'writtenByNewerAtlas' }] }),
+    lost: async () => ({ is: 'done', value: unreadLines }),
     rename: async () => ({ is: 'refused', why: { is: 'tooLong', most: 80, count: 93 } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
   return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  unreadLines = BESIDE;
+});
 
 /** One chosen session, read in the folder of `task`. */
 function choosing(task: StartedTask, agent: Partial<RunningAgent> = {}): Monitor {
@@ -239,24 +244,43 @@ it('offers Continue at once for a task of an earlier run, under a name a person 
   expect(screen.getByTestId('work-resting'), 'what it was started with stays in reach').toHaveTextContent('fix the refunds');
 });
 
-it.each<[NonNullable<StartedTask['place']>, string, string | null]>([
-  [{ is: 'gone', branchIsThere: true }, words.place.gone, 'work-take-off-lost'],
-  [{ is: 'gone', branchIsThere: false }, words.place.goneWithBranch, 'work-take-off-lost'],
-  [{ is: 'moved', to: "/sample/it's here" }, words.place.moved, 'work-copy-words'],
-  [{ is: 'notItsCheckout' }, words.place.replaced, 'work-take-off-lost'],
-  [{ is: 'unfinished' }, words.place.unfinished, 'work-take-off-lost'],
-  [{ is: 'unknown' }, words.place.unknown, null],
-  [{ is: 'repositoryNotFound' }, words.place.repositoryNotFound, null],
-  [{ is: 'notGranted' }, words.place.notGranted, 'work-choose-folder'],
-])('says what became of a folder and the one thing to do (%o)', async (place, text, step) => {
-  await drawKept({ place, canContinue: false });
-  const stage = screen.getByTestId('work-resting');
-  expect(stage).toHaveTextContent(text);
-  expect([...stage.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(step ? [step] : []);
+it.each<{ of: string; task?: Partial<StartedTask>; unread?: LostLine[]; where?: string; says: string; next: string | null }>([
+  { of: 'a folder that is gone', task: { place: { is: 'gone', branchIsThere: true } }, says: words.place.gone, next: 'work-take-off-lost' },
+  { of: 'a folder gone with its branch', task: { place: { is: 'gone', branchIsThere: false } }, says: words.place.goneWithBranch, next: 'work-take-off-lost' },
+  { of: 'a folder that was moved', task: { place: { is: 'moved', to: "/sample/it's here" } }, says: words.place.moved, next: 'work-copy-words' },
+  { of: 'another thing in its place', task: { place: { is: 'notItsCheckout' } }, says: words.place.replaced, next: 'work-take-off-lost' },
+  { of: 'a folder that was not finished', task: { place: { is: 'unfinished' } }, says: words.place.unfinished, next: 'work-take-off-lost' },
+  { of: 'a folder nobody can tell of', task: { place: { is: 'unknown' } }, says: words.place.unknown, next: null },
+  { of: 'a repository that was not found', task: { place: { is: 'repositoryNotFound' } }, says: words.place.repositoryNotFound, next: null },
+  { of: 'a repository Atlas may not open', task: { place: { is: 'notGranted' } }, says: words.place.notGranted, next: 'work-choose-folder' },
+  { of: 'a second conversation', task: { otherConversation: { session: 's-2', hasBegun: true } }, where: 'work-other-conversation', says: words.otherConversation, next: 'work-copy-words' },
+  { of: 'a second conversation that may be empty', task: { otherConversation: { session: 's-2', hasBegun: false } }, where: 'work-other-conversation', says: words.otherConversationMaybe, next: 'work-copy-words' },
+  { of: 'a note that cannot be read', unread: [{ id: null, why: 'unreadable' }], where: 'work-lost', says: words.lost.unreadable, next: null },
+])('says one sentence and one next step for $of', async ({ task = {}, unread, where = 'work-resting', says, next }) => {
+  if (unread) unreadLines = unread;
+  const isLost = task.place !== undefined;
+  await drawKept({ ...task, canContinue: !isLost });
+  const said = await screen.findByTestId(where);
+  await waitFor(() => expect(said).toHaveTextContent(says));
+  expect([...said.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(next ? [next] : []);
+  if (!isLost) return;
   expect(screen.queryByTestId('work-continue')).toBeNull();
   expect(screen.queryByTestId('work-add-terminal'), 'no terminal opens there').toBeNull();
   expect(screen.queryAllByText(words.takeOff), 'offered once').toHaveLength(1);
-  if (place.is === 'moved') expect(stage.querySelector('pre')).toHaveTextContent("git -C '/sample/shop' worktree move '/sample/it'\\''s here' '/sample/refund-notes'");
+});
+
+it('gives the command that moves a folder back, whatever stands in its path', async () => {
+  await drawKept({ place: { is: 'moved', to: "/sample/it's here" }, canContinue: false });
+  expect(screen.getByTestId('work-resting').querySelector('pre')).toHaveTextContent("git -C '/sample/shop' worktree move '/sample/it'\\''s here' '/sample/refund-notes'");
+});
+
+it('says that a task could not be kept, on its stage and not in its row', async () => {
+  await drawKept({ isKept: false });
+  expect(screen.getByTestId('work-not-kept')).toHaveTextContent(words.notKept);
+  expect(screen.getByTestId('work-row')).not.toHaveTextContent(words.notKept);
+  cleanup();
+  await drawKept({ isKept: false, place: { is: 'gone', branchIsThere: true }, canContinue: false });
+  expect(screen.queryByTestId('work-not-kept'), 'its folder does not stay').toBeNull();
 });
 
 it('goes to the folder chooser for a repository Atlas may not open', async () => {
@@ -266,10 +290,9 @@ it('goes to the folder chooser for a repository Atlas may not open', async () =>
   expect(onChooseFolder).toHaveBeenCalledOnce();
 });
 
-it.each([[true, words.otherConversation], [false, words.otherConversationMaybe]])('says how the other conversation opens, and only while the work rests (%s)', async (hasBegun, text) => {
-  const otherConversation = { session: 's-2', hasBegun };
+it('names the other conversation only while the work rests', async () => {
+  const otherConversation = { session: 's-2', hasBegun: true };
   await drawKept({ otherConversation });
-  expect(screen.getByTestId('work-other-conversation')).toHaveTextContent(text);
   expect(screen.getByTestId('work-other-conversation')).toHaveTextContent('claude --resume s-2');
   cleanup();
   await drawKept({ otherConversation, canContinue: false, terminals: startedTask.terminals });
@@ -314,13 +337,4 @@ it('speaks of no trust question once the terminal it was asked in has ended', as
   await drawKept({ terminals: [{ ...claude!, isRunning: false }] });
   expect(screen.getByTestId('work-agent-ended')).toBeVisible();
   expect(screen.queryByTestId('work-trust')).toBeNull();
-});
-
-it('says that a task could not be kept, on its stage and not in its row', async () => {
-  await drawKept({ isKept: false });
-  expect(screen.getByTestId('work-not-kept')).toHaveTextContent(words.notKept);
-  expect(screen.getByTestId('work-row')).not.toHaveTextContent(words.notKept);
-  cleanup();
-  await drawKept({ isKept: false, place: { is: 'gone', branchIsThere: true }, canContinue: false });
-  expect(screen.queryByTestId('work-not-kept'), 'its folder does not stay').toBeNull();
 });
