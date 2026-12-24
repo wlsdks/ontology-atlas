@@ -1,5 +1,13 @@
 /** What a pull request's check rollup proves: the newest result per context, required or not. */
 
+import { JOB_OF_OUTPUT, MACOS_OUTPUTS } from '../../../ci/rust-impact.mjs';
+
+/** The macOS jobs of `windows-beta-check.yml`, the only ones a landing may leave to `main`. */
+export const MACOS_JOBS = new Set(MACOS_OUTPUTS.map((output) => JOB_OF_OUTPUT[output]));
+
+/** How long a macOS job no runner took holds a landing after every other check finished green. */
+export const MACOS_WAIT_MINUTES = 10;
+
 /** 2 means completed with a real result, 1 still running, 0 `SKIPPED`. */
 function verdictRank(run) {
   const status = String(run?.status ?? run?.state ?? '').toUpperCase();
@@ -67,11 +75,12 @@ function latestByName(rollup = []) {
   return byName;
 }
 
+/** `NEUTRAL` passes, as GitHub counts it; `withUnfinishedRuns` holds a head whose runs may still change it. */
 function isFailedRun(run) {
   const status = String(run?.status ?? run?.state ?? '').toUpperCase();
   if (status !== 'COMPLETED') return false;
   const conclusion = String(run?.conclusion ?? run?.state ?? '').toUpperCase();
-  return conclusion !== 'SUCCESS' && conclusion !== 'SKIPPED';
+  return !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(conclusion);
 }
 
 const RUNNING_STATUSES = new Set(['QUEUED', 'IN_PROGRESS', 'WAITING', 'PENDING', 'REQUESTED', 'EXPECTED']);
@@ -113,14 +122,90 @@ export function otherCheckState({ rollup = [], requiredContexts = [], allowFaili
 }
 
 /**
- * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
- * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`.
- * `listRuns` is asked only when `other` is clear and `--allow-failing` accepts no lane still going.
+ * Since when macOS job `name` has waited for a machine, in ms. `null` when an attempt of it on this
+ * head ever had one: that attempt may have failed, and a rerun only queues the job again. `NaN` when
+ * an attempt could not be read.
  */
-export function withUnfinishedRuns({ other, allowFailing = [], listRuns }) {
+function macosQueuedSince({ name, rollup, attemptsOf }) {
+  const runIds = [...new Set(rollup.filter((check) => check.name === name).map(workflowRunId))];
+  const attempts = runIds.map((id) => (id === null ? [] : attemptsOf(id) ?? []).filter((job) => job.name === name));
+  if (attempts.flat().some((job) => job.runner_name || Number(job.steps ?? 0) > 0)) return null;
+  if (attempts.some((listed) => listed.length === 0)) return Number.NaN;
+  return Math.max(...attempts.flat().map((job) => Date.parse(job.created_at)));
+}
+
+/**
+ * `other` with a macOS job no runner ever took, queued or cancelled by GitHub, read as running
+ * until it and every other check have been still for `MACOS_WAIT_MINUTES`, then as `unchecked`: the
+ * merge's own run on main checks macOS. A macOS job that ever started keeps its result, one whose
+ * attempts cannot be read is waited for, and no other system's job is ever read this way.
+ */
+function leaveUntakenMacos({ rollup, checks, other, nowMs, attemptsOf }) {
+  const byName = latestByName(rollup);
+  const isCancelled = (name) => String(byName.get(name).conclusion).toUpperCase() === 'CANCELLED';
+  const waiting = [...other.running, ...other.failed.map((row) => row.name)]
+    .filter((name) => MACOS_JOBS.has(name) && (isCancelled(name) || String(byName.get(name).status).toUpperCase() === 'QUEUED'));
+  if (waiting.length === 0) return other;
+  const longEnough = (since) => nowMs - since >= MACOS_WAIT_MINUTES * 60_000;
+  const finished = [...byName].filter(([name]) => !waiting.includes(name)).map(([, run]) => Date.parse(run.completedAt));
+  const othersDone = checks.state === 'green' && longEnough(Math.max(...finished));
+  const failed = other.failed.filter((row) => !waiting.includes(row.name));
+  const running = other.running.filter((name) => !waiting.includes(name));
+  const unchecked = [];
+  for (const name of waiting) {
+    // A queued one is awaited either way until then, so its attempts are not asked for.
+    const since = isCancelled(name) || othersDone ? macosQueuedSince({ name, rollup, attemptsOf }) : Number.NaN;
+    if (since === null && isCancelled(name)) failed.push(other.failed.find((row) => row.name === name));
+    else if (since !== null && othersDone && longEnough(since)) unchecked.push(name);
+    else running.push(name);
+  }
+  if (failed.length + running.length === 0) return { ...other, state: 'clear', failed, running, unchecked };
+  running.push(...unchecked);
+  return { ...other, state: failed.length > 0 ? 'failed' : 'running', failed, running };
+}
+
+/**
+ * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
+ * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`; and CodeQL
+ * reports `NEUTRAL`, which passes, until every language is analysed. A run list that cannot be read
+ * may hold such a run. `listRuns` is asked only when `other` is clear and `--allow-failing` accepts
+ * no lane still going. A run held open only by the macOS jobs `other` leaves to main does not count;
+ * one a runner just took, which the rollup shows some seconds late, does.
+ */
+function withUnfinishedRuns({ other, allowFailing, listRuns, jobsOf }) {
   if (other.state !== 'clear' || allowFailing.length > 0) return other;
-  const running = (listRuns() ?? []).filter((run) => run.status !== 'completed').map((run) => run.name);
+  const heldByMacos = (run) => {
+    const jobs = other.unchecked ? jobsOf(run.id) ?? [] : [];
+    return jobs.length > 0 && jobs.every((job) => job.status === 'completed' || (other.unchecked.includes(job.name) && !job.runner_name));
+  };
+  const runs = listRuns();
+  const running = runs ? runs.filter((run) => run.status !== 'completed' && !heldByMacos(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
   return running.length > 0 ? { ...other, state: 'running', running } : other;
+}
+
+/** The checks of a pull request's head as a landing judges them: `{ checks, other }`, required and not. */
+export function readChecks({ pr, deps, requiredContexts, allowFailing = [] }) {
+  const { gh } = deps;
+  const rollup = pr.statusCheckRollup ?? [];
+  const checks = requiredCheckState({ rollup, requiredContexts });
+  const listed = otherCheckState({ rollup, requiredContexts, allowFailing });
+  const other = leaveUntakenMacos({ rollup, checks, other: listed, nowMs: deps.now(), attemptsOf: (id) => gh.listRunJobs(id, { everyAttempt: true }) });
+  if (checks.state !== 'green') return { checks, other };
+  return { checks, other: withUnfinishedRuns({ other, allowFailing, listRuns: () => gh.listWorkflowRuns(pr.headRefOid), jobsOf: (id) => gh.listRunJobs(id) }) };
+}
+
+/**
+ * What its own run says about a pull request's head: `green`, `red` with the `failed` checks,
+ * `running`, or `unrun` when nothing judged it and nothing is judging it. A push to a queued pull
+ * request is `unrun`, since its jobs report `SKIPPED`, and so is a draft whatever it shows: marking
+ * it ready starts the run that judges it.
+ */
+export function ownVerdict({ checks, other, isDraft }) {
+  if (isDraft) return { state: 'unrun', failed: [] };
+  const failed = [...checks.failed, ...other.failed];
+  if (failed.length > 0) return { state: 'red', failed };
+  if (checks.state === 'green' && other.state === 'clear') return { state: 'green', failed };
+  return { state: checks.pending.length + other.running.length > 0 ? 'running' : 'unrun', failed };
 }
 
 /**
@@ -164,6 +249,12 @@ export function runStillGoing(rollup = [], runId) {
     const status = String(run?.status ?? run?.state ?? '').toUpperCase();
     return status !== 'COMPLETED' && String(run?.detailsUrl ?? run?.targetUrl ?? '').includes(`/actions/runs/${runId}/`);
   });
+}
+
+/** Is a workflow run for this head unfinished? Between two jobs nothing is in flight; an unreadable list may hide one. */
+export function unfinishedRun(deps, sha) {
+  const runs = deps.gh.listWorkflowRuns(sha);
+  return !runs || runs.some((run) => run.status !== 'completed');
 }
 
 /** Is any check run for this head still queued or running? */

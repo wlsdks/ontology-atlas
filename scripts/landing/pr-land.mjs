@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * `pnpm pr:land <n>` is the only way a PR reaches `main`. A head that overlaps neither `main`'s
- * changes nor a train in flight takes the lock-free fast path on its own CI: a draft is marked
- * ready, its one run is awaited, and green merges it directly; red goes back to its author
- * unqueued. A head behind `main` also runs every contract and the tests reaching both sides on the
- * trial merge. Anything else enqueues with the `landing-queue` label, and the lock-holding conductor
- * merges queued PRs into a train with one CI run, bisecting red trains. Before either spends CI, the
- * checks that take seconds run here on the trial merge, and a failure refuses that PR alone.
+ * `pnpm pr:land <n>` is the only way a PR reaches `main`. Its own CI judges it first: a draft is
+ * marked ready, its one run is awaited, and red goes back to its author unqueued. A green head that
+ * overlaps neither `main`'s changes nor a train in flight takes the lock-free fast path; one behind
+ * `main` also runs every contract and the tests reaching both sides on the trial merge. Any other
+ * green head enqueues with the `landing-queue` label, and the lock-holding conductor merges queued
+ * PRs into a train with one CI run, bisecting red trains. Before CI is spent, the checks that take
+ * seconds run here on the trial merge, and a failure refuses that PR alone.
  */
 
 import { fileURLToPath } from 'node:url';
 
 import { mainCopyIfStale } from '../lib/landing/run-main-copy.mjs';
 import { mainWorktree } from './bundle-branches.mjs';
-import { DEFAULT_BATCH, QUEUE_LABEL, landingRoute, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
+import { DEFAULT_BATCH, QUEUE_LABEL, waiterOutcome, waiterPollSeconds } from '../lib/landing/landing-train.mjs';
+import { ownVerdict } from '../lib/landing/pr-land/check-state.mjs';
 import { awaitOwnCi, tryFastPath } from '../lib/landing/pr-land/direct-merge.mjs';
 import { defaultDeps } from '../lib/landing/pr-land/landing-deps.mjs';
 import { refusedByFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
@@ -41,8 +42,8 @@ function reportOwnRed({ number, failed, deps, reran = false, why = null }) {
   deps.error(`PR #${number} is red on its own CI${after}; nothing was queued:`);
   for (const check of failed) deps.error(`  ${check.name} ${check.conclusion ?? ''} ${check.url ?? ''}`.trimEnd());
   deps.error('  Fix it and push: the pull request is ready now, so the push runs CI again. Then');
-  deps.error(`  \`pnpm pr:land ${number}\` again. A context known to flake: add \`--flaky=<context>\`, and the`);
-  deps.error('  train reruns it once.');
+  deps.error(`  \`pnpm pr:land ${number}\` again. A context known to flake: add \`--flaky=<context>\`, and`);
+  deps.error('  its failed jobs run once more.');
   return 1;
 }
 
@@ -51,6 +52,7 @@ function queuePosition(queue, number) {
   return index === -1 ? null : index + 1;
 }
 
+/** The exit code, or `null` when the queue gave it back because no CI run judged its head. */
 function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token, deadline }) {
   let lastLine = '';
   let queue = null;
@@ -59,6 +61,7 @@ function waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token,
     const pr = deps.gh.readPr(number);
     const needsComments = pr.state !== 'OPEN' || !hasQueueLabel(pr);
     const outcome = waiterOutcome({ pr, comments: needsComments ? deps.gh.readPrComments(number) : [], sinceIso });
+    if (outcome.state === 'unverified') return null;
     if (outcome.exitCode !== null) return reportOutcome({ number, outcome, deps });
 
     const lock = readLockState(deps);
@@ -124,10 +127,10 @@ function landOne({ args, deps }) {
   for (const warning of mainHealthWarnings(deps)) deps.error(`warning: ${warning}`);
   const token = `${deps.host}-${deps.pid}-${deps.now()}`;
   const deadline = deps.now() + args.timeoutMinutes * 60_000;
-  const tolerated = [...args.flaky, ...args.allowFailing];
 
   let current = pr;
-  if (args.fast) {
+  // A second round starts only when a push reached the queued head, which no run has judged.
+  for (;;) {
     const direct = () => {
       const code = reportOutcome({ number, outcome: { state: 'merged' }, deps });
       // A direct merge leaves no queue behind: whatever waits with nobody conducting is conducted
@@ -142,56 +145,48 @@ function landOne({ args, deps }) {
     };
     let attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
     if (attempt.merged) return direct();
-    const route = attempt.verdict
-      ? landingRoute({ verdict: attempt.verdict, checks: attempt.verdict.checks, other: attempt.verdict.other, tolerated })
-      : { route: 'train', blockers: [] };
-    const ownRoute = route.route === 'own-ci' || route.route === 'red';
-    // A queued pull request is the conductor's; one that waits unconducted means this lander conducts.
-    const yieldTo = !ownRoute ? null
-      : hasQueueLabel(current) ? 'it is already queued for a train'
-        : args.wait && queueNeedsConductorOrWarn(deps, number) ? 'other pull requests are queued and nobody conducts them' : null;
-    if (yieldTo) deps.log(`taking the train: ${yieldTo}`);
-    else if (route.route === 'red' && !args.wait) return reportOwnRed({ number, failed: route.failed, deps });
-    // `--no-wait` keeps its meaning: queue and leave. Waiting on its own run is for a lander that stays.
-    else if ((route.route === 'own-ci' || route.route === 'red') && args.wait) {
+    const queued = hasQueueLabel(current);
+    const own = attempt.verdict && !queued ? ownVerdict({ ...attempt.verdict, isDraft: current.isDraft }) : { state: 'green' };
+    if (own.state === 'red' && !args.wait) return reportOwnRed({ number, failed: own.failed, deps });
+    if (own.state !== 'green') {
       if (current.isDraft && refusedByFastChecks({ pr: current, deps, args })) return 1;
-      const own = awaitOwnCi({ pr: current, deps, args, requiredContexts, deadline, red: route.route === 'red' ? route.failed : null });
-      current = own.pr ?? current;
-      if (own.state === 'red' && !own.failed.every((check) => tolerated.includes(check.name))) {
-        return reportOwnRed({ number, failed: own.failed, deps, reran: own.reran, why: own.why });
-      }
-      if (own.state === 'stopped') {
-        deps.error(`PR #${number} stopped waiting for its own CI: ${own.reason}; nothing was queued`);
+      // A lander that leaves, or that a queue nobody conducts needs now, queues as soon as the run is
+      // under way: the conductor holds the pull request until that run passes.
+      const startOnly = !args.wait || queueNeedsConductorOrWarn(deps, number);
+      const run = awaitOwnCi({ pr: current, deps, args, requiredContexts, deadline, red: own.state === 'red' ? own.failed : null, startOnly });
+      current = run.pr ?? current;
+      if (run.state === 'red') return reportOwnRed({ number, failed: run.failed, deps, reran: run.reran, why: run.why });
+      if (run.state === 'stopped') {
+        deps.error(`PR #${number} stopped waiting for its own CI: ${run.reason}; nothing was queued`);
         return 1;
       }
-      if (own.state === 'green') {
+      if (run.state === 'green') {
         attempt = tryFastPath({ pr: current, deps, requiredContexts, args, token });
         if (attempt.merged) return direct();
-      }
-      deps.log(own.state === 'red'
-        ? `PR #${number}'s own CI is red only on ${own.failed.map((check) => check.name).join(', ')}, named as tolerated; the train reruns it`
-        : `PR #${number}'s own CI is green, but it cannot merge directly; the train runs it on today's main`);
-    } else if (route.route === 'train' && route.blockers.length > 0) {
-      deps.log(`taking the train: ${route.blockers.join(', ')}`);
-    } else if (route.route !== 'merge') deps.log('taking the train');
-  }
+        deps.log(`PR #${number}'s own CI is green, but it cannot merge directly; the train runs it on today's main`);
+      } else deps.log(`PR #${number}'s own CI is under way; it joins a train once that is green`);
+    } else deps.log(queued ? 'taking the train: it is already queued for one' : 'taking the train');
 
-  // One already queued may ride a train now; its checks ran when it was queued.
-  if (!hasQueueLabel(current) && refusedByFastChecks({ pr: current, deps, args })) return 1;
-  const sinceIso = new Date(deps.now()).toISOString();
-  if (!hasQueueLabel(current) && !deps.gh.addLabel(number)) {
-    deps.error(`could not put the \`${QUEUE_LABEL}\` label on PR #${number}; nothing was queued`);
-    return 1;
+    // One already queued may ride a train now; its checks ran when it was queued.
+    if (!queued && refusedByFastChecks({ pr: current, deps, args })) return 1;
+    const sinceIso = new Date(deps.now()).toISOString();
+    if (!queued && !deps.gh.addLabel(number)) {
+      deps.error(`could not put the \`${QUEUE_LABEL}\` label on PR #${number}; nothing was queued`);
+      return 1;
+    }
+    deps.log(`PR #${number} is queued for the next train (label \`${QUEUE_LABEL}\`)`);
+    if (!args.wait) {
+      const lock = readLockState(deps);
+      deps.log(lock.state === 'free'
+        ? 'nobody is conducting: run `pnpm pr:land --conduct`, or any waiting `pnpm pr:land`, to start the train'
+        : `landing now: ${describeLock(lock, deps.now())}. \`pnpm pr:queue\` shows the line.`);
+      return 0;
+    }
+    const code = waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token, deadline });
+    if (code !== null) return code;
+    deps.log(`PR #${number} left the queue because no CI run judged its head; running its own CI, then queueing it again`);
+    current = deps.gh.readPr(number);
   }
-  deps.log(`PR #${number} is queued for the next train (label \`${QUEUE_LABEL}\`)`);
-  if (!args.wait) {
-    const lock = readLockState(deps);
-    deps.log(lock.state === 'free'
-      ? 'nobody is conducting: run `pnpm pr:land --conduct`, or any waiting `pnpm pr:land`, to start the train'
-      : `landing now: ${describeLock(lock, deps.now())}. \`pnpm pr:queue\` shows the line.`);
-    return 0;
-  }
-  return waitForOutcome({ number, sinceIso, deps, args, requiredContexts, token, deadline });
 }
 
 function conductOnly({ args, deps }) {
