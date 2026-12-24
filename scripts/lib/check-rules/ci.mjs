@@ -12,6 +12,7 @@ export const CHECK_PROGRAMS_INPUTS = Object.freeze([
   /^scripts\/lib\/(?:heavy-slots|spawn-with-input|import-graph\/test-reach|landing\/worktree-overlap)\.mjs$/,
   /^scripts\/(?:lib\/web\/built-folders|web\/build-unless-built)\.mjs$/,
   /^scripts\/quality\/source-language\/source-paths\.mjs$/,
+  /^scripts\/desktop\/whole-rust-run\.mjs$/,
   /^scripts\/(?:packaging\/build-site-data|lib\/packaging\/(?:program-inputs|rust-flags))\.mjs$/,
   /^scripts\/lib\/check-rules\//,
   /^\.githooks\/pre-push$/,

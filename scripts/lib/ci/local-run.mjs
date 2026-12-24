@@ -11,7 +11,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
-import { PORTABLE_JOB } from '../../desktop/whole-rust-run.mjs';
 import { rustCrateTestRow } from '../check-rules/desktop.mjs';
 import { readTestReach } from '../import-graph/test-reach.mjs';
 import { rustReadersOf } from './rust-named-paths.mjs';
@@ -141,7 +140,7 @@ export function narrowToLocalRun(suggestions, { root = process.cwd(), reach = re
     const page = rust.command === BRIDGE ? bridgePageTests(root).map((command) => ({ ...rust, command })) : [];
     const here = [...page, ...rustRows(changed, { root })];
     commands = commands.flatMap((row) => (row === rust ? here : [row]));
-    leftToCi.push({ what: 'the Rust tests of the portable crates that use a changed one', where: PORTABLE_JOB });
+    leftToCi.push({ what: 'the Rust tests of the portable crates that use a changed one', where: 'Rust Checks' });
     leftToMain = 'the Rust tests of other app modules and of the other crates that use a changed one';
   }
   return { ...suggestions, commands, leftToCi, leftToMain };
