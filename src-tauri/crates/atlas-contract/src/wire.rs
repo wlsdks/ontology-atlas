@@ -177,6 +177,11 @@ impl Moment {
             .map(Self)
     }
 
+    /// The moment that many milliseconds from 1970, or nothing outside the years RFC 3339 can write.
+    pub fn at_epoch_ms(at_ms: i64) -> Option<Self> {
+        Self::YEARS.contains(&at_ms).then_some(Self(at_ms))
+    }
+
     /// The moment `later` than this one, or nothing past the last that can be written.
     pub fn after(self, later: Millis) -> Option<Self> {
         self.0

@@ -40,6 +40,8 @@ mod write;
 
 // May Atlas touch this folder?
 
+/// The vault an operation's caller names. It is opened once its grant is asked.
+pub(crate) use asked_vault::AskedVault;
 /// A folder that passed the check, and what is read in it.
 pub(crate) use granted::{GrantedSource, GrantedVault};
 /// Whether a vault lies in this folder, or is it.

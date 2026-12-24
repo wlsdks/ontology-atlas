@@ -22,11 +22,11 @@ impl Definite for AskedVault {}
 
 impl AskedVault {
     /// Tells one ask from another before its grant is asked; it opens nothing.
-    pub(super) fn subject(&self) -> Subject {
+    pub(crate) fn subject(&self) -> Subject {
         Subject::of(&self.0)
     }
 
-    pub(super) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
+    pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
         GrantedVault::named_or_refused(&self.0).map_err(VaultRefused::of)
     }
 }

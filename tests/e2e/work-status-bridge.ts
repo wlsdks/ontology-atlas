@@ -772,7 +772,7 @@ export function pictureD(nowMs: number, options: { asks: "atlas" | "outside"; ro
     ports: null,
     outsidePrograms: null,
   };
-  const watched = (lastAgoS: number | null) => ({ watched: true, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
+  const watched = (lastAgoS: number | null) => ({ watchedSinceMs: nowMs - 3_600_000, lastChangeAtMs: lastAgoS === null ? null : nowMs - lastAgoS * 1000, steps: lastAgoS === null ? [] : [{ atMs: Math.floor((nowMs - lastAgoS * 1000) / 10_000) * 10_000, count: 2 }] });
   const pulse = { worktrees: { "feat-rust-map-layout": watched(20), "feat-mcp-tool-cleanup": watched(40), "feat-obsidian-import": watched(null), [idOf(PUSH_BRANCH)]: watched(null) } };
 
   return { rows, activity, sessions, load, pulse, pushFolder: `${root}/.claude/worktrees/${idOf(PUSH_BRANCH)}` };

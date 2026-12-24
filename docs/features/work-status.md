@@ -470,7 +470,8 @@ A counted change sets when the worktree last changed, which the worktree list
 shows; the file's name follows from the next Git read, which the change makes
 due, still at most once in ten seconds. A change promotes no row and names no
 state. Hidden, no watcher runs and the hour has gaps; switched off, no count is
-held.
+held. While Git is in front the same watcher sees the open folder's worktree alone, and the counts
+of the others wait: [the decision](../records/decisions/2026-12-24-git-watches-the-open-folders-worktree-10c3e187-8fdc-4e17-aa31-255b398df9af.md).
 
 ## Live updates
 
@@ -484,9 +485,14 @@ change shows within one interval plus one read, at most about five seconds. A hi
 once when it shows again; relative ages move once a minute. What each worktree
 is doing comes from a second read of one worktree at a time (`work_status_activity`:
 `git log -3` beyond the base branch and `git status`, about 150 ms of Git CPU on
-this repository): after a stat of that worktree's `HEAD`, `index` or reflog moved,
-or on its beat, which shares about four reads a minute across the running
-worktrees, and never more than once in ten seconds for one worktree. A subject
+this repository): after its stamp moved or a file change was counted, and never more than once in
+ten seconds for one worktree. The stamp is stats of the worktree's `HEAD`, `index` and reflog, of
+the base branch's refs, of the packed refs and of each remote's ref of its branch, so a push from a
+terminal takes back "Push 3 commits" at the next stamp. A worktree an agent works in is also read
+once a minute when nothing was told, because macOS can drop a notice; where nobody watches it,
+the watcher reported an error, or a read in the last ten minutes found a changed file no notice
+told of, on a beat that shares six reads a minute across those worktrees. The
+base's reference is asked of Git once for all of them, until one of its refs moves. A subject
 is capped at 200 characters with control and direction-override characters
 removed.
 

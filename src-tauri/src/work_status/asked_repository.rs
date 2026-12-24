@@ -30,6 +30,21 @@ impl AskedRepository {
     }
 }
 
+/// The base branch a caller names, unchecked: whoever hands it to Git refuses one that could be read
+/// as an option or a path.
+#[derive(Deserialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
+pub(crate) struct AskedBranch(String);
+
+impl WireInput for AskedBranch {}
+impl Definite for AskedBranch {}
+
+impl AskedBranch {
+    pub(super) fn named(&self) -> &str {
+        &self.0
+    }
+}
+
 impl From<String> for AskedRepository {
     fn from(path: String) -> Self {
         Self(path)

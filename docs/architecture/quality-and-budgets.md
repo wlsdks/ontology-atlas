@@ -106,15 +106,15 @@ slice measures it first and may lower the number, never raise it without a line 
 
 | Id | Budget | The number | First met by |
 |---|---|---|---|
-| **Q1** | page calls in an idle minute, Running visible, nothing changing | at most 6, all lease renewals (today N17) | S08 |
-| **Q2** | reads with Running hidden, no run active and no standing job allowed | 0 lane timers, 0 source reads, 0 watchers, 0 exit notices for outside agents, from the lease's expiry (Q6). With a standing job allowed and nothing else, the one timer is the sleep to its next due time; still 0 source reads | S06 |
+| **Q1** | page calls in an idle minute, Running visible, nothing changing | at most 6, all lease renewals (today N17) | S08, refused for now |
+| **Q2** | reads with Running hidden, no run active and no standing job allowed | 0 lane timers, 0 source reads, 0 watchers, 0 exit notices for outside agents, from the lease's expiry (Q6). With a standing job allowed and nothing else, the one timer is the sleep to its next due time; still 0 source reads | S08, refused for now; hidden, the page asks nothing |
 | **Q3** | process listings in one beat | exactly 1, shared by every owner and by load (up to 3 an ask until S05c, and one more for load until S05d) | S05c, S05d |
 | **Q4** | Git processes | a full board at 50 worktrees: at most 51. One batch of file notices touching one worktree: at most 2. At most 4 at once | S07 |
 | **Q5** | deadline of one local Git read | 10 s, then its process group is ended and the fact is unknown | S01 |
-| **Q6** | the lease | renewed every 10 s while its screen is visible; gone 20 s after the last renewal; dropped at once when the page hides | S06 |
-| **Q7** | freshness while a screen holds a lease | processes, load and session files every 5 s; the session list every 10 s; Git on a file notice, at most once per worktree per 2 s, and once in full when the lease opens | S06, S07 |
-| **Q8** | a signal | at most 100 bytes; ids and a revision only | S08 |
-| **Q9** | the agents fact sheet | at most 256 KiB on the fixture (*proposed*) | S08 |
+| **Q6** | the lease | renewed every 10 s while its screen is visible; gone 20 s after the last renewal; dropped at once when the page hides | S08, refused for now |
+| **Q7** | freshness while a screen holds a lease | processes, load and session files every 5 s; the session list every 10 s; Git on a file notice, at most once per worktree per 2 s, and once in full when the lease opens | S08, refused for now. S06: a worktree on a notice or a stamp, at most every 10 s, else once a minute |
+| **Q8** | a signal | at most 100 bytes; ids and a revision only | S08, refused for now |
+| **Q9** | the agents fact sheet | at most 256 KiB on the fixture (*proposed*) | S08, refused for now |
 | **Q10** | an actor's inbox | 64 messages; the act log's writer 256. *Proposed*: no number exists to keep (today a bounded channel holds 1 and about 30 are unbounded); the first slice with an inbox measures the highest depth in the fleet fixture | S10 |
 | **Q11** | the restart guard | at most 3 restarts in 60 s of one actor that restarts at once; then the actor is failed and its topics are unknown. A conversation's actor is never restarted: it ends as failed, and the guard's failure path sends that conversation's `agent_end` by process key, so its agent program is not left running unowned ([detail/lifecycle.md](detail/lifecycle.md) 7). *Proposed*: more than one, so one bad reading does not fail an actor; few enough that a loop stops within a minute | the first slice with an inbox, S09 or S10 |
 | **Q12** | receipts | a person's and an agent's: at most 1,024, each for 10 minutes (the life of an offer, Q14), in memory. A run's: kept until its supervisor acknowledges it, with no time or count limit. A judged answer (an automatic Allow): none, because no caller sends it again, so it never counts here. An unsettled receipt, of any caller: kept until an observation or the person closes it, counted toward Q13, not here. At start every open line of the kept act log becomes an unsettled receipt, and every finished pair younger than 10 minutes its recorded result | S10 |

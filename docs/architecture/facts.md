@@ -100,9 +100,10 @@ where the wall clock decides (record `0e82da66`); ages stay on the awake clock. 
 both clocks and so is the one part that can see a jump between them: a jump says "the computer
 slept" (invariant I17; [state-and-recovery.md](state-and-recovery.md) owns what follows from it).
 
-**Until S06 a lane reads when it is asked** and shares a reading younger than its source's shared age
-(1 s for the process table, 4 s for load), because nothing yet says who is looking. S06 gives it the
-leases and S08 the pace described above.
+**Until S08 a lane reads when it is asked** and shares a reading younger than its source's shared age
+(1 s for the process table, 4 s for load), because nothing says who is looking. The leases and
+the pace described above are S08's, refused until the number in its entry reopens it
+([migration.md](migration.md)).
 
 **As built in S05c** (`src-tauri/crates/actor-kit/src/lane.rs`), a lane also keeps what it read and says how it is known, `Yes`, `AsOf` with the reason, or `Unknown`; a table that is replaced whole needs no owner beside its lane.
 
@@ -248,7 +249,7 @@ one renewal timer.
 | Today | Becomes | Slice |
 |---|---|---|
 | `work_status/agent_processes.rs`, `load.rs`; the system calls, in `machine-calls` since S05b | `machine-calls` (foundation: the only crate that lists or signals a process), the process and load lanes and `machine-facts` | S05b, S05c, S05d |
-| the page's timers as the thing that keeps a watcher alive | leases | S06 |
+| the page's timers as the thing that keeps a watcher alive | leases | S08, refused for now |
 | `work_status/worktrees.rs`, `activity.rs`, `git_read.rs`, `file_pulse.rs` | the Git lanes and `repository-state` | S07 |
 | fourteen `work_status_*` commands (and four cleanup commands) | queries in the catalogue; the old names answer from the owners until their callers move | S04, S08 |
 | the page's five timers and its joins (`running-board.ts`, `work-tracks.ts`, `use-for-you-sources.ts`) | the lease renewal, the page's store of fact sheets, and the resolver in Rust | S08, S09 |
