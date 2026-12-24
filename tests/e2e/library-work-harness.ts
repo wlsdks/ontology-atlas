@@ -772,7 +772,8 @@ export async function openLibraryWorkScenario(
   await page.goto("/en/library/?guides=off&e2e=1");
   await page.getByTestId("library-progress-continue").click();
   await page.getByTestId("library-agent-dock").waitFor();
-  await page.getByTestId("acp-chat-panel").waitFor();
+  // A narrow window keeps the list of pages in view and the conversation put away.
+  await page.getByTestId("acp-chat-panel").waitFor({ state: "attached" });
   await page.waitForFunction(
     () => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls.some((call) => call.method === "session/prompt"),
   );

@@ -1,9 +1,3 @@
-#![expect(
-    clippy::indexing_slicing,
-    clippy::unwrap_used,
-    reason = "tests: a bad index or a missing value should fail loudly"
-)]
-
 use std::cell::Cell;
 
 use super::arrange::apart;
