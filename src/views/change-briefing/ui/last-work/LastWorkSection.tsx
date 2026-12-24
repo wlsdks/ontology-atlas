@@ -58,6 +58,7 @@ function FoundWork({ work, files, board, older, onSeeOlder }: { work: FinishedWo
   const when = useMoment();
   const { insight } = useOntologyInsight();
   const nodes = useMemo(() => new Map((insight?.nodes ?? []).map((node) => [node.id, node])), [insight]);
+  const nameOf = (id: string) => nodes.get(id)?.display ?? nodes.get(id)?.title ?? id;
   const [kept, setKept] = useArrivalMemory<WorkReading | null>(`${useVaultSessionIdentityScope()}:last-work`, null);
   const reading = readingOf(kept, work.tip, files);
   const chosen = listedFiles(files).find((file) => file.path === reading.chosen) ?? null;
@@ -83,9 +84,9 @@ function FoundWork({ work, files, board, older, onSeeOlder }: { work: FinishedWo
       </p>
     </header>
     <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
-      <LastWorkFiles work={work} files={files} reading={reading} nameOf={(id) => nodes.get(id)?.display ?? nodes.get(id)?.title ?? id}
-        onPress={(path) => setKept(pressed(reading, path))} onShowAll={() => setKept({ ...reading, showsAllUncited: true })} />
-      {chosen ? <LastWorkPane file={chosen} notLookedAt={files.notLookedAt.includes(chosen)} nodes={nodes} board={board} /> : null}
+      <LastWorkFiles work={work} files={files} reading={reading} nameOf={nameOf}
+        onPress={(path) => setKept(pressed(reading, path))} onShowAll={(group) => setKept({ ...reading, whole: [...reading.whole, group] })} />
+      {chosen ? <LastWorkPane file={chosen} nameOf={nameOf} notLookedAt={files.notLookedAt.includes(chosen)} nodes={nodes} board={board} /> : null}
     </div>
   </section>;
 }

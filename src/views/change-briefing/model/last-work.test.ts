@@ -6,18 +6,18 @@ import { filesByCitation, pressed, readingOf } from './last-work';
 const file = (path: string) => ({ path, lines: { added: 1, removed: 0 } });
 const touches = (...marks: [string, FileReason][]): FileAnswer => ({ kind: 'touches', marks: marks.map(([concept, reason]) => ({ concept, note: concept, reason })) });
 const NONE: FileAnswer = { kind: 'no-concept' };
-const FILES = filesByCitation([file('a.ts'), file('b.ts'), file('c.ts')], [NONE, touches(['element:b', { kind: 'text' }]), NONE]);
+const FILES = filesByCitation([file('a.ts'), file('b.ts'), file('c.ts')], [NONE, touches(['element:b', { kind: 'path' }]), NONE]);
 
 describe('the files of a work', () => {
-  it('keeps what a concept cites apart from what is only near one, cited by none, and not looked for', () => {
+  it('keeps what a concept cites apart from what is only near one, named in a text alone, and not looked for', () => {
     const near: FileReason = { kind: 'near', folder: 'src' };
-    const files = filesByCitation(['text.ts', 'near.ts', 'none.ts', 'other.ts'].map(file), [
-      touches(['element:a', { kind: 'text' }]), touches(['element:a', near]), NONE, { kind: 'not-looked-at', why: 'outside-code' },
+    const files = filesByCitation(['path.ts', 'near.ts', 'text.ts', 'other.ts'].map(file), [
+      touches(['element:a', { kind: 'path' }], ['element:b', { kind: 'text' }]), touches(['element:a', near]), touches(['element:b', { kind: 'text' }]), { kind: 'not-looked-at', why: 'outside-code' },
     ]);
     expect(files).toMatchObject({
-      cited: [{ path: 'text.ts', concepts: [{ id: 'element:a', reason: { kind: 'text' } }] }],
+      cited: [{ path: 'path.ts', concepts: [{ id: 'element:a', reason: { kind: 'path' } }] }],
       near: [{ path: 'near.ts', concepts: [{ id: 'element:a', reason: near }] }],
-      uncited: [{ path: 'none.ts', concepts: [] }],
+      uncited: [{ path: 'text.ts', concepts: [], namedBy: ['element:b'] }],
       notLookedAt: [{ path: 'other.ts', concepts: [] }],
     });
   });

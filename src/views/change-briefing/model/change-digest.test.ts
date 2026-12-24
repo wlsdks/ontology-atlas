@@ -216,9 +216,9 @@ describe('where on the map the changes landed', () => {
     const near = [1, 2].map(n => change(`fix(map): near ${n}`, { paths: ['src/near.ts'] }));
     const named = change('fix(map): named', { paths: ['src/named.ts', 'src/near.ts'] });
     const [unread, outside] = [change('fix: unread', { paths: ['other/a.ts'] }), change('fix: outside', { paths: ['tools/a.ts'] })];
-    const marks = new Map([['src/near.ts', [{ id: 'close', reason: { kind: 'near' as const, folder: 'src' } }]], ['src/named.ts', [{ id: 'said', reason: { kind: 'text' as const } }]]]);
+    const marks = new Map([['src/near.ts', [{ id: 'close', reason: { kind: 'near' as const, folder: 'src' } }]], ['src/named.ts', [{ id: 'said', reason: { kind: 'path' as const } }]]]);
     const { reach, notable } = buildChangeDigest([...near, named, unread, outside], marks, new Set(), path => path !== 'other/a.ts');
-    expect(reach.concepts.map(({ id, reason, changes }) => [id, reason.kind, changes.length])).toEqual([['said', 'text', 1], ['close', 'near', 3]]);
+    expect(reach.concepts.map(({ id, reason, changes }) => [id, reason.kind, changes.length])).toEqual([['said', 'path', 1], ['close', 'near', 3]]);
     expect([reach.notLookedAt, reach.offMap].map(list => list.map(entry => entry.commit))).toEqual([[unread], [outside]]);
     expect(notable).toEqual([]);
   });

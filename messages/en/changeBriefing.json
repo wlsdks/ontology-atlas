@@ -42,7 +42,8 @@
     "nearHeader": "Near a concept",
     "nearNote": "No concept cites these files. Each stands with the concept whose code is nearest, which may not be about it.",
     "notLookedAtHeader": "Not looked for",
-    "notLookedAtNote": "Atlas does not know which code folder of this map the file belongs to, so it did not look for it on the map."
+    "notLookedAtNote": "Atlas does not know which code folder of this map the file belongs to, so it did not look for it on the map.",
+    "namedInText": "No concept cites this file by its path. {count, plural, one {The document of {names} names it in its text.} other {The documents of {names} name it in their text.}}"
   },
   "recheck": {
     "title": "To review",
@@ -258,8 +259,6 @@
   "fileMatches": "{count} of {total, plural, one {# file} other {# files}}",
   "noMatchingFiles": "No matching files. Change or clear the search.",
   "markReason": {
-    "text": "Its document names this code in its text.",
-    "textShort": "in its text",
     "near": "Its document does not name this code. Its own code in {folder} is the nearest on the map.",
     "nearTop": "Its document does not name this code. Its own code at the top of the folder is the nearest on the map.",
     "nearShort": "nearby code"

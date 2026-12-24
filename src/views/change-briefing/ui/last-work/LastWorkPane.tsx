@@ -21,16 +21,17 @@ const CONCEPTS_TOLD = 3;
 const OPENS = controlClass({ shape: 'chip', size: 'md', hoverSurface: 'lift', hoverInk: 'strong', className: 'justify-center border-[color:var(--color-border-soft)] text-[color:var(--color-text-primary)]' });
 
 /** What the map says of the chosen file: each concept it touches and why, that none does, or that it was not looked for. */
-export function LastWorkPane({ file, notLookedAt, nodes, board }: { notLookedAt: boolean; file: WorkFile; nodes: ReadonlyMap<string, KnowledgeGraphNode>; board: RecheckBoard }) {
+export function LastWorkPane({ file, notLookedAt, nameOf, nodes, board }: { notLookedAt: boolean; nameOf: (concept: string) => string; file: WorkFile; nodes: ReadonlyMap<string, KnowledgeGraphNode>; board: RecheckBoard }) {
   const t = useTranslations('changeBriefing.lastWork');
   const { name } = pathName(file.path);
+  const listed = new Intl.ListFormat(useLocale(), { type: 'conjunction' });
   const told = file.concepts.slice(0, CONCEPTS_TOLD);
   return <aside aria-label={t('paneLabel', { file: name })} data-testid="last-work-pane"
     className="sticky top-[calc(var(--app-title-bar-height)+var(--page-toolbar-height)+1rem)] divide-y divide-[color:var(--color-border-soft)] rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)]">
     {told.length === 0 ? <div className="p-[var(--card-pad)]">
       <h3 className="font-mono text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{name}</h3>
       <p className="mt-1 font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{file.path}</p>
-      <p className="mt-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{t(notLookedAt ? 'notLookedAtNote' : 'noConcept')}</p>
+      <p className="mt-4 text-body leading-body text-[color:var(--color-text-secondary)] [word-break:keep-all]">{file.namedBy.length > 0 ? t('namedInText', { count: file.namedBy.length, names: listed.format(file.namedBy.map(nameOf)) }) : t(notLookedAt ? 'notLookedAtNote' : 'noConcept')}</p>
     </div> : told.map((mark) => <ConceptPart key={mark.id} mark={mark} node={nodes.get(mark.id)} board={board} />)}
     {file.concepts.length > told.length ? <p className="p-[var(--card-pad)] text-label text-[color:var(--color-text-tertiary)]">{t('moreConcepts', { count: file.concepts.length - told.length })}</p> : null}
   </aside>;

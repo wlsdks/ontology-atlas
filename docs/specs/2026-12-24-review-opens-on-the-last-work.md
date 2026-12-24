@@ -83,4 +83,5 @@ One section, one command and one bridge. Removing them returns the page to today
   merges of this repository, since Merged asked only for capabilities. `concepts-of` now gives every
   concept a file touches with its reason (its document, by path, in its text, or near and in which
   folder), that none does, or why it was not looked at. `concepts-citing` and `cited-by` are gone. A file only near a
-  concept stands in its own group and counts as not cited.
+  concept stands in its own group and counts as not cited. A file only a text names marks nothing on
+  either tab, since over the last 20 merges such marks nearly doubled the concepts Merged names.

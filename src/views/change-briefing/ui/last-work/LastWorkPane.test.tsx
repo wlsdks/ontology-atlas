@@ -7,6 +7,7 @@ vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: st
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { buildRecheck } from '../../model/recheck';
+import type { WorkFile } from '../../model/last-work';
 import type { ScopedPress } from '../../model/recheck-desk';
 import { triageRecheck } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
@@ -16,8 +17,8 @@ const nodes = [{ id: 'capability:refund', title: 'Refund', kind: 'capability', p
 const row = { reason: 'stale', nodeId: 'capability:refund', docSlug: 'capabilities/refund', name: 'Refund' };
 const settled = { scope: 'row:capability:refund', names: ['Refund'], rows: [{}], listed: [row], rewritten: [], diskDiffers: [], alsoCommitted: [], place: { groupKey: 'g', tier: 'first', title: 'A change', meta: '' } } as unknown as ScopedPress;
 
-const pane = (board: RecheckBoard) => render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
-  <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: [{ id: 'capability:refund', reason: { kind: 'path' } }] }} notLookedAt={false} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
+const pane = (board: RecheckBoard, file: Partial<WorkFile> = {}) => render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
+  <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: [{ id: 'capability:refund', reason: { kind: 'path' } }], namedBy: [], ...file }} nameOf={() => 'Refund'} notLookedAt={false} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
 </LocalVaultProvider></IntlProvider>);
 
 it('says that a press beside one work confirms every change since the last check, and tells no change as its cause', () => {
@@ -26,6 +27,11 @@ it('says that a press beside one work confirms every change since the last check
   expect(screen.getByRole('button', { name: /still right/ })).toBeEnabled();
   expect(screen.getByText('Confirms every code change since this document was last checked, not only this work. Adds one line to the document and commits it.')).toBeVisible();
   expect(screen.queryByTestId('recheck-pane-path')).toBeNull();
+});
+
+it('says which document names a file that no concept cites by path', () => {
+  pane({} as RecheckBoard, { concepts: [], namedBy: ['capability:refund'] });
+  expect(screen.getByText('No concept cites this file by its path. The document of Refund names it in its text.')).toBeVisible();
 });
 
 it('takes back a Still true pressed here from here, once the concept has left the list below', () => {

@@ -63,12 +63,14 @@ counted in the sentence under the title. With several connected code folders the
   its text; no concept cites it and one has its code nearest, with the folder that rests on; no concept
   cites it; or it was not looked for, because Atlas does not know which code folder of the map it is in.
   A project's text names what the map does not cover yet, so it is not read for this.
-- The files a concept cites come first, by the concept's name, then the files only near a concept, then
-  those none cites, five before Show more, then any not looked for. A row whose mark rests on the text
-  or on nearness says so, and the pane gives the reason in a sentence. Nearness is a likeness: the
-  sentence counts such a file as not cited. Neither it nor a text citation says that a document is
-  behind. When a work changed more files than are listed, the sentence counts only those listed and says
-  so. CSS, shell and SQL files are not counted as code (`names_written_code` in
+- The files a concept cites come first, by the concept's name, then the files only near a concept,
+  then those none cites, each of the two five before Show more, then any not looked for. The pane
+  gives the folder a near mark rests on. Nearness is a likeness: the sentence counts such a file as
+  not cited. A file only a document's text names is listed as not cited, and its pane says which
+  document names it: as marks, over the last 20 merges of this repository, they took Merged from 23
+  concepts to 42 and led its list. Neither reason says that a document is behind. When a work
+  changed more files than are listed, the sentence counts only those listed and says so. CSS, shell
+  and SQL files are not counted as code (`names_written_code` in
   `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
   the press moves. The first cited file starts open. What is open, and the scroll, stand on return; a
@@ -210,7 +212,7 @@ reads from the plain story down to the raw commits.
   the period in sentences built only from the read: how many changes touched
   code of which concepts on the map, or code near it (up to three named, the
   rest counted), how many edited concept documents of the open folder, how many
-  touched only code no concept cites, that the documents of those concepts
+  touched only code no concept cites by path, that the documents of those concepts
   deserve a check, how many hold files that could not be looked for, and how
   many changes are worth a look. When no change touched a concept or edited a
   document the story says the map is unchanged; a
@@ -239,7 +241,7 @@ reads from the plain story down to the raw commits.
   order: reverts (title starting with "revert" after any `Merge #N:` prefix, or
   "This reverts commit" in the message); changes marked breaking by their author
   (`!` before the title's colon, or "BREAKING CHANGE" in the message); changes
-  citing two or more concepts by path or text, most first; changes touching at least
+  touching code two or more concepts cite by path, most first; changes touching at least
   30 files and three times the period's median, most first. Ties go to the newest.
   With none qualifying the strip is not drawn. Size is a file count, never an
   importance claim.

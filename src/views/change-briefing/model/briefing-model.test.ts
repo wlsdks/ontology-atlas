@@ -60,14 +60,15 @@ describe('concept evidence grouping', () => {
   const docs = [doc('capabilities/search'), doc('capabilities/browse')];
   const answers = new Map([
     ['src/search.ts', touching(['capabilities/search', 'near'])],
-    ['src/shared/query.ts', touching(['capabilities/search', 'text'], ['capabilities/browse', 'near'])],
+    ['src/shared/query.ts', touching(['capabilities/search', 'path'], ['capabilities/browse', 'near'])],
+    ['src/named.ts', touching(['capabilities/browse', 'text'])],
     ['docs/map/capabilities/search.md', touching(['capabilities/search', 'document'])],
   ]);
-  it('gives a group the surest reason of its files, and a concept whose document alone changed none', () => {
+  it('gives a group the surest reason of its files, and none to a concept only its text or its own document ties to one', () => {
     const paths = [...answers.keys()];
     const result = groupBriefing([{ hash: 'a', subject: '', paths }], docs, 'en', answers);
-    expect(result.groups.map(({ id, reason }) => [id, reason?.kind ?? null])).toEqual([['capabilities/search', 'text'], ['capabilities/browse', 'near'], ['unmapped', null]]);
-    expect(result.groups.at(-1)?.paths).toEqual(['docs/map/capabilities/search.md']);
+    expect(result.groups.map(({ id, reason }) => [id, reason?.kind ?? null])).toEqual([['capabilities/search', 'path'], ['capabilities/browse', 'near'], ['unmapped', null]]);
+    expect(result.groups.at(-1)?.paths).toEqual(['src/named.ts', 'docs/map/capabilities/search.md']);
   });
   it('preserves multiple memberships, deleted paths, Hangul and unmapped files without additive totals', () => {
     const commits = [{ hash: 'one', subject: 'claim: everything is safe', paths: ['src/search.ts', 'src/shared/query.ts', 'src/sharedly/no.ts', '한글/삭제.ts'] }, { hash: 'two', subject: 'revert', paths: ['src/shared/query.ts'] }];

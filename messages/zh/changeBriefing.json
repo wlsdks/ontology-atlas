@@ -42,7 +42,8 @@
     "nearHeader": "靠近某个概念的代码",
     "nearNote": "没有概念写到这些文件。这里列出代码离得最近的概念，它们不一定相关。",
     "notLookedAtHeader": "未能在地图上查找的代码",
-    "notLookedAtNote": "不清楚这个文件属于这张地图的哪个代码文件夹，因此没有在地图上查找。"
+    "notLookedAtNote": "不清楚这个文件属于这张地图的哪个代码文件夹，因此没有在地图上查找。",
+    "namedInText": "没有概念按路径写到这个文件。{names} 的文档在正文中提到了它。"
   },
   "recheck": {
     "title": "待审阅",
@@ -258,8 +259,6 @@
   "fileMatches": "共 {total} 个文件，匹配 {count} 个",
   "noMatchingFiles": "没有匹配的文件。请更改或清除搜索词。",
   "markReason": {
-    "text": "这个概念的文档在正文中写到了这段代码。",
-    "textShort": "正文提到",
     "near": "这个概念的文档没有写到这段代码。它在 {folder} 中的代码是地图上离得最近的。",
     "nearTop": "这个概念的文档没有写到这段代码。它在最上层文件夹中的代码是地图上离得最近的。",
     "nearShort": "邻近代码"

@@ -121,6 +121,6 @@ describe('Changes page digest', () => {
     await withPaths(['src/features/checkout/service.ts'], ['capabilities/checkout.md'], ['tools/lint.mjs']);
     const story = await screen.findByTestId('change-digest-story');
     expect(story).toHaveTextContent('1 change touched code of Checkout service on the map, or code near it.');
-    expect(story).toHaveTextContent('1 change edited concept documents on the map. 1 change touched only code no concept cites.');
+    expect(story).toHaveTextContent('1 change edited concept documents on the map. 1 change touched only code no concept cites by path.');
   });
 });
