@@ -192,14 +192,14 @@ fn last_work_in(root: &Path, budget: &Budget) -> Result<LastWorkRead, Halt<Unrea
     }
     let max = format!("--max-count={WORKS_LOOKED_AT}");
     let line = ["--first-parent", &max, &identity.head];
-    let (named, is_cut) = repository.commits_with_files(&line)?;
+    let (read_whole, is_cut) = repository.commits_with_files(&line)?;
     // One read of many works ends at a limit; the works past it are asked one at a time.
     let unnamed = if is_cut {
-        repository.commits(&line)?.split_off(named.len())
+        repository.commits(&line)?.split_off(read_whole.len())
     } else {
         vec![]
     };
-    let works = named
+    let works = read_whole
         .into_iter()
         .map(|work| (work, true))
         .chain(unnamed.into_iter().map(|work| (work, false)));

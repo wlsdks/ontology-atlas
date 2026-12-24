@@ -130,10 +130,20 @@ describe('the tab Review opens on', () => {
 
   it('is Merged where there is neither, stays the one a person chose, and does not move when a work arrives', async () => {
     let read: LastWorkRead = { kind: 'unread', why: 'no-history' };
-    const page = await openChanges({ wrap: (invoke) => async (command, args) => (command === 'last_work' ? read : invoke(command, args)) });
+    let citationsAsked = 0;
+    const page = await openChanges({
+      wrap: (invoke) => async (command, args) => {
+        if (command === 'last_work') return read;
+        const answer = await invoke(command, args);
+        if ((args.question as { ask?: string } | undefined)?.ask === 'concepts-citing') citationsAsked += 1;
+        return answer;
+      },
+    });
     await waitFor(() => expect(selected()).toEqual(['changes-tab-merged']));
     read = { kind: 'found', work: WORK };
-    await act(async () => { lookAtGitAgain(); await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+    act(() => { lookAtGitAgain(); });
+    await waitFor(() => expect(citationsAsked).toBe(1));
+    await act(async () => undefined);
     expect(selected()).toEqual(['changes-tab-merged']);
     fireEvent.click(screen.getByTestId('changes-tab-merged'));
     await page.leaveAndReturn();
