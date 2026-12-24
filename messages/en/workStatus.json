@@ -1,7 +1,7 @@
 {
   "title": "Monitor",
   "tool": {
-    "acp": "Claude Agent in Atlas",
+    "acp": "Agent in Atlas",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "An agent"

@@ -1,7 +1,7 @@
 {
   "title": "作業状況",
   "tool": {
-    "acp": "Atlas内のClaude Agent",
+    "acp": "Atlas内のエージェント",
     "claudeCode": "Claude Code",
     "codex": "Codex",
     "unknown": "エージェント"

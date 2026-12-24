@@ -144,7 +144,7 @@ stalls or panics holds no place against the worktree reads that follow:
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
 - A worktree that an Atlas agent session (ACP) works in sits under
-  **Claude Agent in Atlas**; so does the main checkout while such a session
+  **Agent in Atlas**; so does the main checkout while such a session
   works there. Each session is its own agent, so two conversations in one
   worktree show as two (`acpPids` on the worktree's row). One that just ended is
   never taken for an agent outside Atlas, though the shared listing still names it.
@@ -346,6 +346,7 @@ and its last commit, and how old the read is.
 none, since the press asks origin first; the Git screen's toolbar leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
+Until it is opened, a dot on the Worktrees tab says so from every other tab.
 
 ## What this screen reads
 
