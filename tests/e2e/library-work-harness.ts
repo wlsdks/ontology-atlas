@@ -681,6 +681,7 @@ export async function installLibraryWorkHarness(
           emit("vault-changed", {});
           return Promise.resolve(null);
         }
+        if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         // The folder is in no Git repository, so it has no sessions to list.
         if (command === "work_status_read") return Promise.resolve({ status: "not-repository", root: "", repository: "", host: null, baseBranch: null, agentProcessesRead: { kind: "known" }, loadRead: { kind: "known" }, worktrees: [] });
         return Promise.reject(new Error(`no stub for ${command}`));

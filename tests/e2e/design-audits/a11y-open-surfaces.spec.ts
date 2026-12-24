@@ -100,11 +100,13 @@ async function openAndAudit(page: Page, o: Opener) {
     await page.getByTestId("acp-permission-allow").click();
     await harness.write(page);
     await harness.finish(page);
-    // While pages are written their list says what runs; an open page has the line with the history.
+    // The list of pages being written stands where the overview's line is, until a page is opened from it.
     const row = page.locator('[data-testid="library-writing-row"][data-path="sources/architecture.docx"]');
     await expect(row).toHaveAttribute("data-state", "page");
     await row.getByRole("button").click();
     await expect(page.getByTestId("library-page")).toHaveAttribute("data-library-state", "wiki");
+    await page.getByTestId("library-open-sources").click();
+    await page.getByRole("button", { name: "Overview" }).click();
   }
   if (!o.libraryWorkReceipt) {
     await installDesktopRailRuntime(page, {}, { fast: [READY_RUNTIME], probed: [READY_RUNTIME] });
