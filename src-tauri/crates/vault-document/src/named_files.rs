@@ -14,8 +14,21 @@ const CLOSING_MARKS: [char; 15] = [
 /// after it (`:L12-L30`, `:42`, `#L3`). One with a hidden or credential part is left out here, so no
 /// caller can look for it or repeat it. O(text).
 pub fn named_files(text: &str) -> impl Iterator<Item = &str> {
+    files_told_from(text).filter(|path| {
+        path.len() <= MAX_NAMED_BYTES && !path.starts_with('-') && !path.split('/').any(is_step)
+    })
+}
+
+/// [`named_files`], and those told from a folder the text does not say (`../wiring/w.ts`): the caller
+/// folds one onto the folder it means and refuses what leaves the repository.
+pub fn files_told_from(text: &str) -> impl Iterator<Item = &str> {
     text.split(|letter: char| letter == '`' || letter.is_whitespace())
         .filter_map(named_file)
+}
+
+/// Whether a part of a path is a step and no name.
+fn is_step(part: &str) -> bool {
+    matches!(part, "" | "." | "..")
 }
 
 fn named_file(token: &str) -> Option<&str> {
@@ -24,18 +37,15 @@ fn named_file(token: &str) -> Option<&str> {
     let path = without_lines(token.trim_end_matches(CLOSING_MARKS));
     let path = path.trim_end_matches(CLOSING_MARKS);
     let path = path.strip_prefix("./").unwrap_or(path);
-    if path.len() > MAX_NAMED_BYTES || path.starts_with('-') || path.contains(['\\', '\0']) {
+    if path.contains(['\\', '\0']) || path.contains("://") {
         return None;
     }
-    let (folders, name) = path.rsplit_once('/')?;
+    let (_, name) = path.rsplit_once('/')?;
     let has_extension = name
         .rsplit_once('.')
         .is_some_and(|(stem, extension)| !stem.is_empty() && !extension.is_empty());
-    let is_path = has_extension
-        && folders
-            .split('/')
-            .all(|part| !matches!(part, "" | "." | ".."))
-        && !names_hidden_or_credential_file(path);
+    let mut names = path.split('/').filter(|part| !is_step(part));
+    let is_path = has_extension && !names.any(names_hidden_or_credential_file);
     is_path.then_some(path)
 }
 
@@ -74,7 +84,7 @@ fn are_lines(text: &str) -> bool {
         let digits = text.strip_prefix('L').unwrap_or(text);
         !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
     };
-    match text.split_once('-') {
+    match text.split_once(['-', '\u{2013}']) {
         Some((first, last)) => is_line(first) && is_line(last),
         None => is_line(text),
     }
@@ -99,6 +109,7 @@ mod tests {
             "`src/a.ts`:L12",
             "src/a.ts:12-30,",
             "src/a.ts:12:5",
+            "src/a.ts:12\u{2013}30",
             "src/a.ts#L3-L9",
             // A particle or a full stop written against the name, as Korean and Japanese do.
             "`src/a.ts`\u{c758}",
@@ -143,6 +154,23 @@ mod tests {
             long.as_str(),
         ] {
             assert_eq!(named(text), [""; 0], "{text}");
+        }
+    }
+
+    #[test]
+    fn a_path_told_from_a_folder_keeps_the_parts_that_climb() {
+        for path in ["../wiring/w.ts", "src/../a.ts", "src/./a.ts", "src//a.ts"] {
+            let text = format!("Wired by {path}:12.");
+            assert_eq!(files_told_from(&text).collect::<Vec<_>>(), [path]);
+            assert_eq!(named(&text), [""; 0], "{path}");
+        }
+        for text in [
+            "https://example.com/a.html",
+            "a.ts",
+            "../.env",
+            "../keys/server.pem",
+        ] {
+            assert_eq!(files_told_from(text).count(), 0, "{text}");
         }
     }
 }
