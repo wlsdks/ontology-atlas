@@ -16,6 +16,10 @@ use login_probe::login_probe_args;
 
 #[derive(Debug, Clone, serde::Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent facts, each read by name on the page"
+)]
 pub(crate) struct AcpRuntimeStatus {
     pub id: String,
     pub label: String,
