@@ -102,8 +102,23 @@ describe('buildHarnessSetup', () => {
     const setup = buildHarnessSetup(report, 'claude-code');
     expect(setup.claudeSessionBytes).toBe(size('CLAUDE.md') + size('.claude/rules/always.md') + size('AGENTS.md'));
     expect(labelsIn('context', 'instructions', 'claude-code').sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
-    expect(setup.items.get('file:AGENTS.md')?.importedByClaudeMd).toBe(true);
-    expect(setup.items.get('file:src/AGENTS.md')?.importedByClaudeMd).toBeUndefined();
+    expect(setup.items.get('file:AGENTS.md')?.claudeReadsAs).toBe('import');
+    expect(setup.items.get('file:src/AGENTS.md')?.claudeReadsAs).toBeUndefined();
+  });
+
+  it('counts the root AGENTS.md for Claude Code where no CLAUDE.md stands, and lists a nested one it reads later', async () => {
+    const files = { 'AGENTS.md': '# Shared rules\n', 'src/AGENTS.md': '# Source rules\n' };
+    const setup = buildHarnessSetup(await reportOf(files), 'claude-code');
+    expect(setup.claudeSessionBytes).toBe(files['AGENTS.md'].length);
+    expect(setup.items.get('file:AGENTS.md')).toMatchObject({ claudeReadsAs: 'no-claude-md', tools: expect.arrayContaining(['claude-code', 'codex']) });
+    expect(setup.items.get('file:src/AGENTS.md')?.claudeReadsAs).toBe('no-claude-md');
+  });
+
+  it('keeps AGENTS.md out of Claude Code where a CLAUDE.md does not import it', async () => {
+    const files = { 'CLAUDE.md': '# Only this\n', 'AGENTS.md': '# Shared rules\n' };
+    const setup = buildHarnessSetup(await reportOf(files), 'claude-code');
+    expect(setup.claudeSessionBytes).toBe(files['CLAUDE.md'].length);
+    expect(setup.items.has('file:AGENTS.md')).toBe(false);
   });
 
   it('reads a skill’s description from its SKILL.md frontmatter', async () => {

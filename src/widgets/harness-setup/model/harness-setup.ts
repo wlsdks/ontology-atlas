@@ -56,8 +56,8 @@ export interface SetupItem {
   permissionCounts?: PermissionCounts;
   declaration?: string;
   unwired?: boolean;
-  /** Root AGENTS.md when CLAUDE.md imports it: Claude Code reads it through that import. */
-  importedByClaudeMd?: boolean;
+  /** Why Claude Code reads this AGENTS.md: CLAUDE.md imports it, or the repository has no CLAUDE.md. */
+  claudeReadsAs?: ClaudeAgentsRead;
   /**
    * The tool whose copy of this skill or subagent differs from this one. Information only: the
    * two trees are maintained independently (decision e47518a9), and a file with no twin has none.
@@ -70,6 +70,8 @@ export interface SetupItem {
   /** A `SKILL.md`'s frontmatter `description`: what a tool reads of the skill before it uses it. */
   description?: string;
 }
+
+export type ClaudeAgentsRead = 'import' | 'no-claude-md';
 
 export interface PermissionCounts {
   allow: number;
@@ -118,8 +120,8 @@ export interface HarnessSetup {
   sections: SetupSection[];
   problems: SetupProblem[];
   /**
-   * CLAUDE.md, every rule with no `paths:`, and root AGENTS.md when CLAUDE.md imports it; null
-   * when there is no CLAUDE.md.
+   * CLAUDE.md, every rule with no `paths:`, and root AGENTS.md when CLAUDE.md imports it or there
+   * is no CLAUDE.md; null when none of them is there.
    */
   claudeSessionBytes: number | null;
   codexSession: CodexSessionSize | null;
@@ -198,8 +200,11 @@ function declarationsById(declarations: readonly ScopeDeclaration[], origin: Sco
   return out;
 }
 
-function importsAgentsMd(report: HarnessReport): boolean {
-  return report.analysis.checks.claudeAgentsBridge.status === 'ok';
+/** Claude Code reads the AGENTS.md files itself only while no CLAUDE.md stands (code.claude.com/docs/en/memory). */
+function claudeAgentsRead(report: HarnessReport, ruleId: string): ClaudeAgentsRead | undefined {
+  if (ruleId !== 'agents-md' && ruleId !== 'nested-agents-md') return undefined;
+  if (!report.analysis.records.some((record) => record.ruleId === 'claude-md')) return 'no-claude-md';
+  return ruleId === 'agents-md' && report.analysis.checks.claudeAgentsBridge.status === 'ok' ? 'import' : undefined;
 }
 
 function differingPairs(report: HarnessReport): Map<string, readonly [string, string]> {
@@ -224,14 +229,14 @@ function fileItem(
 ): SetupItem {
   const rule = rules.get(record.path);
   const pair = pairs.get(record.path);
-  const imported = record.ruleId === 'agents-md' && importsAgentsMd(report);
+  const claudeReadsAs = claudeAgentsRead(report, record.ruleId);
   return {
     key: fileItemKey(record.path),
     label: record.path,
     path: record.path,
     hasContent: report.contents.has(record.path),
-    tools: imported && !record.tools.includes('claude-code') ? [...record.tools, 'claude-code'] : record.tools,
-    importedByClaudeMd: imported || undefined,
+    tools: claudeReadsAs && !record.tools.includes('claude-code') ? [...record.tools, 'claude-code'] : record.tools,
+    claudeReadsAs,
     bytes: record.bytes,
     ruleId: record.ruleId,
     loading: rule ? (rule.declaration ? 'path' : 'always') : undefined,
@@ -380,13 +385,11 @@ function codexSession(report: HarnessReport): CodexSessionSize | null {
 }
 
 function claudeSessionBytes(report: HarnessReport, rules: ReadonlyMap<string, ScopeDeclaration>): number | null {
-  const records = report.analysis.records;
-  const hasClaudeMd = records.some((record) => record.ruleId === 'claude-md');
-  const read = records.filter(
+  const read = report.analysis.records.filter(
     (record) =>
       record.ruleId === 'claude-md' ||
       (record.ruleId === 'claude-rules' && !rules.get(record.path)?.declaration) ||
-      (hasClaudeMd && record.ruleId === 'agents-md' && importsAgentsMd(report)),
+      (record.ruleId === 'agents-md' && claudeAgentsRead(report, record.ruleId) !== undefined),
   );
   return read.length === 0 ? null : read.reduce((sum, record) => sum + record.bytes, 0);
 }

@@ -112,6 +112,8 @@
   "differsFromCodex": "Codexのコピーと異なる",
   "differsFromClaude": "Claude Codeのコピーと異なる",
   "importedByClaudeMd": "CLAUDE.mdが読み込む",
+  "readWithoutClaudeMd": "Claude Codeも読む",
+  "readWithoutClaudeMdHint": "CLAUDE.mdがないとき、Claude Code 2.1.277以降はAGENTS.mdを直接読みます。上のフォルダのCLAUDE.md、CLAUDE.local.md、.claude/CLAUDE.mdがあると読みませんが、Atlasはそれらを探しません。",
   "detailReadBy": "読むツール",
   "detailSize": "サイズ",
   "detailDeclared": "宣言",

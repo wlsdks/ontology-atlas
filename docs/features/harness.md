@@ -272,7 +272,8 @@ with no status; a `.codex` hook also carries `harness.hookApprovalGate`, because
 changed hook only after a person trusts it in `/hooks`, which no file records. Claude Code's
 session-start read is `CLAUDE.md`, every rule with no `paths:`, and root `AGENTS.md` when
 `CLAUDE.md` imports it (that file is then listed under the Claude Code filter, tagged
-`harness.importedByClaudeMd`); Codex's is the root plus largest nested `AGENTS.md`.
+`harness.importedByClaudeMd`) or when the repository has no `CLAUDE.md`, as Claude Code 2.1.277 and
+later read it (every `AGENTS.md` is then listed there, tagged `harness.readWithoutClaudeMd`); Codex's is the root plus largest nested `AGENTS.md`.
 
 **In the app, hook categories list every settings file, not only the repository's** (2026-11-22).
 The bridge (`read_harness_scopes`, `.claude/rules/surfaces.md`, "Reading agent settings from every
