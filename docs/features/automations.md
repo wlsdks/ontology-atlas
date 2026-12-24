@@ -170,7 +170,8 @@ turn reads each document with the diff of its moved files from the document's co
 Atlas, never the agent, writes `evidence_checked: <HEAD at the start>` into each document the
 agent calls still accurate, only when the result differs from the document by that one
 line, and commits exactly those documents (`docs: recheck N concepts against the code`,
-slugs by outcome in the body) while `HEAD` is still the start commit. Atlas never pushes. A
+slugs by outcome in the body) while `HEAD` is still the start commit. While another change of
+Atlas in the repository goes first, the run asks for its commit again. Atlas never pushes. A
 document is dated by the first commit at which it held its present bytes, so the mark's
 commit makes the concept current and a revert or restore makes it stale again. "Out of date"
 and "cannot tell" change nothing and keep the concept stale. A reply Atlas cannot read, a

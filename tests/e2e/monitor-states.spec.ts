@@ -160,7 +160,7 @@ test.describe("Monitor's states", () => {
     await expect(line("feat-export-csv"), "the same time as on Sessions").toContainText(/running (\d+ s|1 min)/);
     await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
     await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
-    await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Find merged");
+    await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Clean up merged");
 
     await page.goto("about:blank");
     await openWorkStatus(page, rows, { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900 });

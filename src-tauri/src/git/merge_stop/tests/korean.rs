@@ -166,7 +166,7 @@ fn a_conflict_is_named_shown_settled_put_back_and_finished() {
         assert_eq!(settled(planted, known.conflict), "theirs", "{label}");
         assert_eq!(
             put_back(planted, &answer),
-            json!({"state": "back"}),
+            json!({"state": "back", "unstaged": false}),
             "{label}"
         );
         assert_eq!(
@@ -217,7 +217,7 @@ fn an_edit_and_an_ignored_file_are_named_held_and_put_back() {
         case.assert_as_committed();
         assert_eq!(
             put_back(planted, &answer),
-            json!({"state": "back"}),
+            json!({"state": "back", "unstaged": false}),
             "{label}"
         );
         assert_eq!(
@@ -273,7 +273,7 @@ fn a_staged_edit_is_held_or_stands() {
         case.assert_as_committed();
         assert_eq!(
             put_back(planted, &answer),
-            json!({"state": "back"}),
+            json!({"state": "back", "unstaged": false}),
             "{label}"
         );
         assert_eq!(

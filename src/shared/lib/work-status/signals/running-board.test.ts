@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentSessionRow, AgentStep, CommandLineRead, LoadRead, SessionLoad, StepLine, SubagentRun, WorktreeActivity, WorktreeRow } from '../tauri-work-status';
+import type { AgentSessionRow, AgentStep, CommandLineRead, LeftAgent, LoadRead, SessionLoad, StepLine, SubagentRun, WorktreeActivity, WorktreeRow } from '../tauri-work-status';
 import {
   EMPTY_RUNNING_MEMORY,
   RUNNING_GROUP_ORDER,
@@ -44,6 +44,8 @@ function worktree(id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow {
 
 const claude = (pid: number, terminal: WorktreeRow['agentProcesses'][number]['terminal'] = null) => ({ pid, tool: 'claudeCode' as const, startedAt: (NOW - 60 * MIN) / 1000, terminal });
 
+const left = (pid: number, patch: Partial<LeftAgent> = {}): LeftAgent => ({ pid, tool: 'claudeCode', startedAt: (NOW - 60 * MIN) / 1000, lastHereMs: NOW - 2 * S, program: 'ended', ...patch });
+
 const line = (words: string, patch: Partial<StepLine> = {}): StepLine => ({ words: words.split(' '), full: words, description: null, scriptLines: null, kind: null, ...patch });
 
 const step = (words: string, startedAtMs: number, endedAtMs: number | null = null, patch: Partial<AgentStep> = {}): AgentStep => ({
@@ -64,7 +66,7 @@ function subagent(number: number, recent: AgentStep[], patch: Partial<SubagentRu
 }
 
 function input(patch: Partial<RunningBoardInput>): RunningBoardInput {
-  return { nowMs: NOW, worktrees: [], sessions: [], activity: new Map(), pulse: null, waits: [], commandReads: new Map(), seen: new Set(), ...patch };
+  return { nowMs: NOW, worktrees: [], sessions: [], activity: new Map(), pulse: null, waits: [], turns: [], commandReads: new Map(), seen: new Set(), ...patch };
 }
 
 const boardOf = (patch: Partial<RunningBoardInput>, memory: RunningMemory = EMPTY_RUNNING_MEMORY) => runningBoardOf(input(patch), memory);
@@ -112,7 +114,7 @@ describe('tool uses per 20 s', () => {
 
   it('keeps them, and the pid in its key, for a session that ended with work left', () => {
     const { memory } = boardOf({ worktrees: tree, sessions: [busy] });
-    const ended = only({ worktrees: [worktree('a')], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]) }, memory);
+    const ended = only({ worktrees: [worktree('a', { leftAgents: [left(10)] })], activity: new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]) }, memory);
     expect(ended).toMatchObject({ state: 'endedWithWork', pid: null, toolUsesPer20s: counted });
     expect(pidOfAgentKey(ended.key)).toBe(10);
     expect(pidOfAgentKey('chat:10')).toBeNull();
@@ -225,28 +227,128 @@ describe('groups', () => {
     expect(only({ worktrees: tree, seen, sessions: [session(1, 'a', [step('git push', NOW - 20 * S, NOW - 10 * S)], { state: 'replied' })] }).group).toBe('finished');
   });
 
-  it('keeps a session that ended with files not committed in Failed or quiet until seen', () => {
-    const tree = [worktree('a', { agentProcesses: [claude(1)] })];
-    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
-    const first = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [step('pnpm test', NOW - S)])] });
-    const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, nowMs: NOW + 5 * S }), first.memory);
-    const agent = boardAgents(ended.board)[0];
-    expect(agent).toMatchObject({ state: 'endedWithWork', group: 'trouble', line: { kind: 'ended', endedAtMs: NOW + 5 * S } });
-    expect(ended.board.counts.agents).toBe(0);
-    const seen = runningBoardOf(input({ worktrees: [worktree('a')], activity: files, seen: new Set([agent.seenKey!]) }), ended.memory);
-    expect(boardAgents(seen.board)).toEqual([]);
+});
+
+describe('an agent that left', () => {
+  const working = [worktree('a', { agentProcesses: [claude(1)] })];
+  const gone = (patch: Partial<LeftAgent> = {}) => [worktree('a', { leftAgents: [left(1, patch)] })];
+  const files = (uncommitted: number | null = 3) => new Map([['a', activity({ uncommitted, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
+
+  it('is shown with the files it left and when it was last here, though no page looked, until it is seen', () => {
+    const first = boardOf({ worktrees: gone(), activity: files() });
+    const agent = boardAgents(first.board)[0];
+    expect(agent).toMatchObject({ state: 'endedWithWork', group: 'trouble', line: { kind: 'ended', endedAtMs: NOW - 2 * S } });
+    expect(first.board.counts.agents).toBe(0);
+    const seen = { worktrees: gone(), activity: files(), seen: new Set([agent.seenKey!]) };
+    expect(boardAgents(boardOf(seen, first.memory).board)).toEqual([]);
+    expect(only({ ...seen, worktrees: gone({ program: 'running' }) }).state).toBe('quiet');
   });
 
-  it('remembers no name of a session that ended once names go off', () => {
-    const tree = [worktree('a', { agentProcesses: [claude(1)] })];
-    const files = new Map([['a', activity({ uncommitted: 3, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
-    const named = boardOf({ worktrees: tree, activity: files, sessions: [session(1, 'a', [], { name: 'NAMED' })] });
-    const ended = runningBoardOf(input({ worktrees: [worktree('a')], activity: files }), named.memory);
-    expect(boardAgents(ended.board)[0].name).toBe('NAMED');
-    for (const { memory } of [named, ended]) {
-      const after = runningBoardOf(input({ worktrees: [worktree('a')], activity: files }), withoutNames(memory));
-      expect(boardAgents(after.board)).toMatchObject([{ name: null, state: 'endedWithWork' }]);
+  it('is quiet, never ended, while its program runs on', () => {
+    const agent = only({ worktrees: gone({ program: 'running', lastHereMs: NOW - 2 * MIN }), activity: files() });
+    expect(agent).toMatchObject({ state: 'quiet', group: 'trouble', lastSignAtMs: NOW - 2 * MIN, line: { kind: 'quiet', last: null, sinceMs: NOW - 2 * MIN } });
+  });
+
+  it('goes with no files left, and waits for Git\u2019s answer unless the page saw it at work', () => {
+    expect(boardAgents(boardOf({ worktrees: gone(), activity: files(0) }).board)).toEqual([]);
+    expect(boardAgents(boardOf({ worktrees: gone() }).board)).toEqual([]);
+    const { memory } = boardOf({ worktrees: working });
+    const unread = boardOf({ worktrees: gone() }, memory);
+    expect(boardAgents(unread.board)).toMatchObject([{ state: 'endedWithWork', line: { files: null } }]);
+    expect(only({ worktrees: gone(), activity: files() }, unread.memory).line).toMatchObject({ files: { total: 3 } });
+  });
+
+  it('stands at its home, not where a command of it ran last, and is gone with that one clean', () => {
+    const trees = [worktree('b', { leftAgents: [left(1)] }), ...gone()];
+    const both = new Map([...files(), ['b', activity({ uncommitted: 9 })] as const]);
+    const { memory } = boardOf({ worktrees: [worktree('b', { agentProcesses: [claude(1)] }), ...working], sessions: [session(1, 'a', [])] });
+    expect(only({ worktrees: trees, activity: both }, memory).worktreeId).toBe('a');
+    let clean = memory;
+    for (let read = 0; read < 2; read++) {
+      const next = boardOf({ worktrees: trees, activity: new Map([...both, ...files(0)]) }, clean);
+      expect(boardAgents(next.board)).toEqual([]);
+      clean = next.memory;
     }
+  });
+
+  it('is told of by no row while a program of its pid works', () => {
+    expect(only({ worktrees: [worktree('a', { agentProcesses: [claude(1)], leftAgents: [left(1, { startedAt: 1 })] })], activity: files() }).state).toBe('working');
+  });
+
+  it('keeps its name when the list of programs lets go of it before the list of sessions does', () => {
+    const named = [session(1, 'a', [], { name: 'NAMED' })];
+    const atWork = boardOf({ worktrees: working, activity: files(), sessions: named });
+    const between = boardOf({ worktrees: [worktree('a')], activity: files(), sessions: named }, atWork.memory);
+    expect(only({ worktrees: gone(), activity: files() }, between.memory).name).toBe('NAMED');
+    const another = gone({ startedAt: 1 });
+    expect(only({ worktrees: another, activity: files() }, between.memory).name).toBeNull();
+  });
+
+  it('keeps no name once names go off', () => {
+    const named = boardOf({ worktrees: working, activity: files(), sessions: [session(1, 'a', [], { name: 'NAMED' })] });
+    const unlisted = boardOf({ worktrees: working, activity: files() }, named.memory);
+    const ended = boardOf({ worktrees: gone(), activity: files() }, unlisted.memory);
+    expect(boardAgents(ended.board)[0].name).toBe('NAMED');
+    expect(only({ worktrees: gone({ startedAt: 1 }), activity: files() }, unlisted.memory).name).toBeNull();
+    for (const { memory } of [named, ended]) expect(only({ worktrees: gone(), activity: files() }, withoutNames(memory))).toMatchObject({ name: null, state: 'endedWithWork' });
+  });
+});
+
+describe('with reads missing at random', () => {
+  const WORDS = ['working', 'waitingApproval', 'waitingAnswer', 'replied', 'failed', null] as const;
+  /** Deterministic, so a failing script is named by its number. */
+  const randomOf = (seed: number) => {
+    let at = seed + 1;
+    return (below: number) => {
+      at = (at * 48271) % 2147483647;
+      return Math.floor((at / 2147483647) * below);
+    };
+  };
+
+  it('ends no agent that runs, loses no wait and forgets nobody who ended with files left', () => {
+    const drawn = { waits: 0, ended: 0, quiet: 0 };
+    for (let script = 0; script < 150; script++) {
+      const random = randomOf(script);
+      const agents = Array.from({ length: 4 }, (_, index) => ({ pid: index + 1, id: `w${index + 1}`, program: 'running' as LeftAgent['program'], here: true, lastHereMs: NOW, word: WORDS[0] as (typeof WORDS)[number], atMs: NOW }));
+      let memory = EMPTY_RUNNING_MEMORY;
+      for (let read = 0; read < 25; read++) {
+        const nowMs = NOW + (read + 1) * 30 * S;
+        for (const agent of agents) {
+          if (agent.program === 'ended') continue;
+          if (random(25) === 0) Object.assign(agent, { program: 'ended', here: false });
+          else if (random(10) === 0) agent.here = !agent.here;
+          if (agent.here) agent.lastHereMs = nowMs;
+          if (random(4) === 0) Object.assign(agent, { word: WORDS[random(WORDS.length)], atMs: nowMs });
+        }
+        const isMissing = () => random(5) === 0;
+        const [stepsMissing, gitMissing, pulseMissing] = [isMissing(), isMissing(), isMissing()];
+        if (isMissing()) memory = EMPTY_RUNNING_MEMORY;
+        const answer = runningBoardOf(input({
+          nowMs,
+          worktrees: agents.map(({ pid, id, here, program, lastHereMs }) => worktree(id, here ? { agentProcesses: [claude(pid)] } : { leftAgents: [left(pid, { program, lastHereMs })] })),
+          sessions: agents.filter(agent => agent.here).map(({ pid, id, word, atMs }) => session(pid, id, [step('ls', atMs, atMs)], { state: word, ...(stepsMissing && { steps: undefined }) })),
+          activity: new Map(gitMissing ? [] : agents.map(({ id }) => [id, activity({ uncommitted: 1 })])),
+          pulse: pulseMissing ? null : {},
+        }), memory);
+        ({ memory } = answer);
+        const stateOf = new Map(boardAgents(answer.board).map(({ key, state }) => [key, state]));
+        for (const { pid, program, here, word } of agents) {
+          const state = stateOf.get(`agent:${pid}`);
+          const about = `script ${script}, read ${read}, agent ${pid}`;
+          expect(state === 'endedWithWork' && program === 'running', about).toBe(false);
+          if (here && (word === 'waitingApproval' || word === 'waitingAnswer')) {
+            expect(state, about).toBe(word);
+            drawn.waits += 1;
+          } else if (here) {
+            expect(state === 'waitingApproval' || state === 'waitingAnswer' || state === undefined, about).toBe(false);
+          } else if (!gitMissing) {
+            expect(state, about).toBe(program === 'ended' ? 'endedWithWork' : 'quiet');
+            drawn[program === 'ended' ? 'ended' : 'quiet'] += 1;
+          }
+        }
+      }
+    }
+    expect(Math.min(...Object.values(drawn))).toBeGreaterThan(100);
   });
 });
 
@@ -357,6 +459,16 @@ describe('asks', () => {
     expect(worktreeHolding(tree, '/repo/.claude/worktrees/x/src')?.id).toBe('x');
     expect(worktreeHolding(tree, '/repo/src')?.id).toBe('main');
     expect(worktreeHolding(tree, '/repository')).toBeNull();
+  });
+
+  it('lists the turn of the agent inside the app as at work, however long it says nothing, and its card as the same agent', () => {
+    const turn = { conversation: 'built-in:c1', agent: 'llama3.2', folder: '/repo/docs', startedAtMs: NOW - 40 * MIN };
+    const pulse = { main: { lastChangeAtMs: NOW - 30 * MIN } } as unknown as RunningBoardInput['pulse'];
+    const running = only({ worktrees: [tree[0]!], turns: [turn], pulse });
+    expect(running).toMatchObject({ key: 'chat:built-in:c1', group: 'working', state: 'working', name: 'llama3.2', branch: 'main', line: { kind: 'turn', sinceMs: turn.startedAtMs }, ask: null });
+    const asks = only({ worktrees: [tree[0]!], waits: [wait({ key: 'built-in:c1:approval-1', agent: 'llama3.2', agentPid: null, answer: null })] });
+    expect(asks).toMatchObject({ key: running.key, group: 'needsYou' });
+    expect(boardOf({ worktrees: [tree[0]!], turns: [{ ...turn, folder: '/elsewhere' }] }).board.groups).toEqual([]);
   });
 
   it('asks the push question with what a yes leaves behind, and offers only Allow once and Deny', () => {

@@ -109,10 +109,18 @@ impl Desk {
     }
 
     fn hook(&self, body: &str) {
+        fs::create_dir_all(self.at("shop/.git/hooks")).unwrap();
         self.write_program(
             "shop/.git/hooks/post-checkout",
             &format!("#!/bin/sh\n{body}\n"),
         );
+    }
+
+    /// What the person's own checkout ignores, in no file of the project's.
+    fn ignore_here(&self, patterns: &str) {
+        let info = self.at("shop/.git/info");
+        fs::create_dir_all(&info).unwrap();
+        fs::write(info.join("exclude"), patterns).unwrap();
     }
 
     /// Every checkout of the repository passes its files through `body`.
@@ -1015,7 +1023,7 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         ],
     );
     git(&desk.at("linked"), &["fetch", "-q", "origin"]);
-    fs::write(shop.join(".git/info/exclude"), ".env\n").unwrap();
+    desk.ignore_here(".env\n");
     fs::write(shop.join(".env"), "x").unwrap();
     let fetched = fs::metadata(shop.join(".git/worktrees/linked/FETCH_HEAD")).unwrap();
     let now = StartedWork::new(SETTINGS, desk.work.host.clone());
@@ -1251,7 +1259,7 @@ fn a_place_inside_another_checkout_is_refused_unless_it_is_ignored_there() {
     }
     assert_eq!(desk.own_checkout(), before);
 
-    fs::write(shop.join(".git/info/exclude"), "/deep/*\n").unwrap();
+    desk.ignore_here("/deep/*\n");
     let StartAnswer::Started { task } = desk.work.start(&ask("deep/tools")) else {
         panic!("a home folder kept in Git ignores what it does not name")
     };

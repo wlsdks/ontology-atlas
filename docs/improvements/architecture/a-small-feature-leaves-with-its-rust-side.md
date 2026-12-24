@@ -46,7 +46,12 @@ whole folder is checked now. What a started program does, no check sees.
 Then somebody followed the page as a newcomer and had to guess. The type check of the tests did not know
 a new feature's operations, and several steps were missing.
 
-A feature that has to write a file cannot be built this way yet. One that fails while it is loading still
+At first a feature could not change anything this way. It can since 2026-12-24: a command writes the first draft
+of [a change](a-change-is-written-down-before-it-is-made.md), with a test that fails until the author fills it
+in. One such feature was made and taken out: 11 new files and one line in each of two lists, and nothing
+stayed behind.
+
+A feature that fails while it is loading still
 stops the app. Only the notices have moved.
 
 ## Where the idea came from
@@ -55,6 +60,6 @@ Our own design, after the trial of 2026-12-24.
 
 ## Commits or pull requests
 
-In pull request #5112, not merged yet when this was written: `1411f0e161`, `2c4608f1c2`, `5ae9722434`, `072936e35d`, `619217a757`, `c5136d1900`. The trial:
-`docs/architecture/migration.md`, "Revisions"; its two counts were not kept in a commit. Slice S35,
-part 5.
+In pull request #5112, not merged yet when this was written: `1411f0e161`, `2c4608f1c2`, `5ae9722434`, `072936e35d`, `619217a757`, `c5136d1900`. The change: `d84a6c84aa`. The trials:
+`docs/architecture/migration.md`, "Revisions"; the two counts of the notices were not kept in a
+commit. Slices S35, part 5, and S10, part D.

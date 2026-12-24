@@ -4,6 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../../messages/ko.json';
 import { createConnectorSetup } from '@/shared/lib/connectors/connector-setup';
+import { connectorsText } from '@/tests/helpers/fake-connectors-vault';
 import { createConnectorStore } from '@/shared/lib/connectors/connector-store';
 import { LibraryImportDialog } from './LibraryImportDialog';
 import type { ConnectorSecretStatus } from '@/shared/lib/connectors/tauri-connector-secrets';
@@ -28,9 +29,9 @@ vi.mock('@/shared/lib/connectors/tauri-connector-runtimes', () => ({
 function draw(options: Partial<Parameters<typeof LibraryImportDialog>[0]> = {}, write?: (text: string) => Promise<void>) {
   let text: string | null = null;
   const writes: string[] = [];
-  const store = createConnectorStore({ read: async () => text, write: async (next) => {
+  const store = createConnectorStore(connectorsText(() => text, async (next) => {
     writes.push(next); await write?.(next); text = next;
-  } });
+  }));
   const approve = vi.fn(() => true);
   const setup = createConnectorSetup(store, { current: () => true, approved: () => false, approve });
   const callbacks = { onSetupSaved: vi.fn(), onAddFiles: vi.fn(), onClose: vi.fn(), onBrief: vi.fn<(brief: string) => void>(), onOpenAdvanced: vi.fn() };
@@ -94,7 +95,8 @@ describe('service setup', () => {
     expect(staged.id).toBe(active.id); expect(active.command).toBe('/opt/homebrew/bin/npx');
     expect(active.origin).toBe('library-import:notion');
     expect(writes.join('')).not.toContain('ntn_test_value');
-    expect(approve).toHaveBeenCalledExactlyOnceWith(active);
+    const { id, name, command, args, enabled, origin } = active;
+    expect(approve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id, name, command, args, enabled, origin }));
     await waitFor(() => expect(screen.getByTestId('library-import-what')).toHaveFocus());
   });
   it('retries activation on the same row without asking for or writing the confirmed token again', async () => {
@@ -158,7 +160,7 @@ describe('service setup', () => {
 
 
 describe('folder replacement', () => {
-  const nextSetup = () => createConnectorSetup(createConnectorStore({ read: async () => null, write: async () => {} }), {
+  const nextSetup = () => createConnectorSetup(createConnectorStore(connectorsText(() => null, () => {})), {
     current: () => true, approved: () => false, approve: () => true,
   });
   it('clears the old token and starts service selection when the captured folder changes', async () => {

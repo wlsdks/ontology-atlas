@@ -18,7 +18,7 @@ pub(crate) struct WorkStatusFingerprintInput {
 
 impl Operation for WorkStatusFingerprint {
     const NAME: &'static str = "work_status_fingerprint";
-    const SUMMARY: &'static str = "A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one.";
+    const SUMMARY: &'static str = "A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one.";
 }
 
 impl Fetch for WorkStatusFingerprint {

@@ -16,7 +16,7 @@ pub(crate) fn begun_among(sessions: &[Uuid]) -> Vec<Uuid> {
         return Vec::new();
     };
     let has_begun = |session: &&Uuid| {
-        reader.listed.iter().any(|entry| {
+        reader.held.sessions().iter().any(|entry| {
             let Some(key) = &entry.key else { return false };
             #[cfg(target_os = "macos")]
             let answered = reader

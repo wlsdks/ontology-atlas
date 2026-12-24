@@ -212,6 +212,20 @@ describe("undo after another screen was looked at", () => {
   });
 });
 
+it("puts a deleted file back at once when the screen was left before it showed the delete", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  const { files, vault, hook } = setup();
+  const shown = vault.fileHandles;
+  Object.defineProperty(vault, "fileHandles", { value: shown });
+  shown.set("domains/a", { getFile: async () => { if (!files.has("domains/a")) throw new Error("gone"); return new File(["old"], "a.md"); } });
+  await act(() => hook.result.current.runManualWrite({ slug: "domains/a", name: "Refund", message: "deleted", write: () => vault.deleteDoc("domains/a").then(() => null) }));
+  hook.unmount();
+  hook.result.current.undoLastManualWrite();
+  for (let turn = 0; turn < 20; turn += 1) await new Promise((next) => setImmediate(next));
+  vi.useRealTimers();
+  expect(files.get("domains/a")).toBe("old");
+});
+
 describe("the Undo a notice offers", () => {
   it("leaves the screen before the next change is written, since only the newest change can be undone", async () => {
     const { vault, toast, hook, edit } = setup();

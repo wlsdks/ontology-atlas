@@ -8,7 +8,7 @@ import { Button } from "@/shared/ui";
 import { ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
-import type { RemoteAction } from "@/widgets/atlas-git-panel";
+import { LastFetch, type RemoteAction } from "@/widgets/atlas-git-panel";
 
 import type { BarFact, SyncBar as Reading, WaitReason } from "../../model/sync-bar";
 import type { SyncMessage } from "../../model/use-sync-acts";
@@ -34,7 +34,7 @@ const STOPPED: Readonly<Record<Exclude<GitOperation, "merge">, string>> = {
  */
 export function SyncBar({
   reading,
-  lastFetch,
+  lastFetchMs,
   neverFetched,
   skipsHook,
   message,
@@ -45,8 +45,8 @@ export function SyncBar({
   onConnect,
 }: {
   reading: Reading;
-  /** "Last fetch 12 minutes ago"; `null` when it is not known or no fetch is on record. */
-  lastFetch: string | null;
+  /** `null` when it is not known or no fetch is on record. */
+  lastFetchMs: number | null;
   neverFetched: boolean;
   skipsHook: boolean;
   message: SyncMessage | null;
@@ -101,8 +101,8 @@ export function SyncBar({
             <FactWords fact={fact} />
           </li>
         ))}
-        {lastFetch ? (
-          <li data-fact="last-fetch" className={cn(FACT, ROOMY, "text-[color:var(--color-text-tertiary)]")}>{lastFetch}</li>
+        {lastFetchMs !== null ? (
+          <li data-fact="last-fetch" className={cn(FACT, ROOMY, "text-[color:var(--color-text-tertiary)]")}><LastFetch atMs={lastFetchMs} /></li>
         ) : neverFetched ? (
           <li data-fact="never-fetched" className={cn(FACT, "text-[color:var(--color-text-tertiary)]")}>{t("bar.noFetch")}</li>
         ) : null}

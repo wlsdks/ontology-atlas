@@ -31,6 +31,9 @@ text_ids! {
     OptionId;
     ModelId;
     ModeId;
+    /// A setting an agent offers of its own, such as `mode` or `model`.
+    ConfigId;
+    ConfigValue;
     /// The message a chunk of text belongs to.
     MessageId;
 }

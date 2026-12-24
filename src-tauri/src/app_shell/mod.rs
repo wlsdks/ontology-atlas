@@ -2,6 +2,7 @@
     clippy::needless_pass_by_value,
     reason = "Tauri commands take owned arguments"
 )]
+pub(crate) mod act_door;
 pub(crate) mod app_log;
 pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]

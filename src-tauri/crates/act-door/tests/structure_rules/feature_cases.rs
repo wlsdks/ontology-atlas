@@ -9,10 +9,13 @@ use crate::shipped_source::planted;
 const TOP: &str = "";
 const LIGHT: &str = "operations::lamp_light";
 const HOURS: &str = "operations::lamp_hours";
+const SMASH: &str = "operations::lamp_smash";
 const CUE: &str = "impl Operation for LampLight {} impl Cue for LampLight {}";
 const FETCH: &str = "impl Operation for LampHours {} impl Fetch for LampHours {}";
+const ACT: &str = "impl Operation for LampSmash {} impl Act for LampSmash {}";
 const LIST: &str = "act_door::operations! { pub(crate) register for super::Needs; \
-                    cue lamp_light::LampLight; fetch lamp_hours::LampHours; }";
+                    cue lamp_light::LampLight; fetch lamp_hours::LampHours; \
+                    act lamp_smash::LampSmash; }";
 
 /// What the rules say of the feature `lamp` with `text` added to its module `place`.
 fn lamp(place: &str, text: &str) -> Vec<String> {
@@ -21,6 +24,8 @@ fn lamp(place: &str, text: &str) -> Vec<String> {
         ("operations", LIST),
         (LIGHT, CUE),
         (HOURS, FETCH),
+        (SMASH, ACT),
+        ("operations::lamp_smash::pieces", ""),
         ("wording", ""),
     ];
     let mut modules = Vec::new();
@@ -80,11 +85,47 @@ fn a_fetch_may_read_a_disk_and_changes_none() {
         "use std::fs::File; fn tidy() { File::create(\"hours\"); }",
         "fn tidy() { std::fs::OpenOptions::new(); }",
     ] {
+        let told = lamp(HOURS, changes);
         only(
-            &lamp(HOURS, changes),
+            &told,
             "[T8] `ontology_atlas::features::lamp::operations::lamp_hours` changes a file",
         );
+        assert!(
+            told[0].contains("`pnpm operation:new -- --kind=act` asks which"),
+            "{told:#?}"
+        );
     }
+}
+
+#[test]
+fn a_feature_changes_a_file_where_its_act_performs_and_nowhere_else() {
+    let smashes = "fn smash() { std::fs::remove_file(\"lamp\"); }";
+    for place in [SMASH, "operations::lamp_smash::pieces"] {
+        assert_eq!(lamp(place, smashes), Vec::<String>::new(), "{place}");
+    }
+    let performs = |function: &str| {
+        format!(
+            "impl Performs<LampSmash> for Needs {{ fn {function}() {{ std::fs::remove_file(\"lamp\"); }} }}"
+        )
+    };
+    assert_eq!(lamp(SMASH, &performs("perform")), Vec::<String>::new());
+    for reads in ["offer", "look", "recorded", "claims"] {
+        only(
+            &lamp(SMASH, &performs(reads)),
+            &format!(
+                "[T8] `ontology_atlas::features::lamp::operations::lamp_smash` changes a file with `std::fs::remove_file` in `{reads}`"
+            ),
+        );
+    }
+    let asks_the_act = "fn tidy() { super::lamp_smash::smash(); }";
+    only(
+        &lamp(HOURS, asks_the_act),
+        "[T8] `ontology_atlas::features::lamp::operations::lamp_hours` changes a file with `super::lamp_smash::smash`",
+    );
+    only(
+        &lamp(LIGHT, asks_the_act),
+        "[T8] `ontology_atlas::features::lamp::operations::lamp_light` names `lamp_smash`",
+    );
 }
 
 #[test]

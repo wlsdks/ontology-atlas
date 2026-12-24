@@ -11,7 +11,7 @@
  *   node scripts/mcp/server-build/build-stale-server.mjs
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { closeSync, mkdtempSync, openSync, statSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -48,7 +48,10 @@ export function buildStaleServer(checkout, { env = process.env, say = console.er
   const output = openSync(log, 'w');
   const build = spawnSync(command, args, { cwd: checkout, env, stdio: ['ignore', output, output], shell, windowsHide: true });
   closeSync(output);
-  if (build.status === 0 && programState(checkout) === 'current') return 'built';
+  if (build.status === 0 && programState(checkout) === 'current') {
+    rmSync(path.dirname(log), { recursive: true, force: true });
+    return 'built';
+  }
   say(`[pre-push] Building the MCP program failed; run \`pnpm mcp:build-local\` and push again (log: ${log}).`);
   return 'failed';
 }

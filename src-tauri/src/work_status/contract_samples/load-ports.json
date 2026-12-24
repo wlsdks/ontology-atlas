@@ -67,9 +67,7 @@
       "processes": 1,
       "script": "vite.js",
       "startedAt": 1766397540,
-      "stop": {
-        "id": 4
-      },
+      "stopPid": 311,
       "tool": "node"
     },
     {
@@ -86,7 +84,7 @@
       "processes": 1,
       "script": null,
       "startedAt": null,
-      "stop": null,
+      "stopPid": null,
       "tool": "other"
     },
     {
@@ -105,7 +103,7 @@
       "processes": 2,
       "script": "serve-built-folder.mjs",
       "startedAt": 1766395920,
-      "stop": null,
+      "stopPid": null,
       "tool": "node"
     }
   ],

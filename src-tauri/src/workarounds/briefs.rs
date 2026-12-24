@@ -5,11 +5,15 @@
 //! without a card and what still asks. The check brief carries the result line's format from
 //! `workaround-count`, the same constant the verdict parses.
 
+mod one_line;
+
 use std::fmt::Write as _;
 
 use tauri::AppHandle;
 use workaround_count::WorkaroundFinding;
 use workaround_count::verdict::RESULT_FORMAT;
+
+use one_line::{code, title};
 
 /// The counted lines a fix brief lists; the rest are counted in one line.
 const LISTED_FINDINGS: usize = 30;
@@ -64,18 +68,13 @@ fn shape_clause(shape: &str) -> String {
 
 fn finding_line(finding: &WorkaroundFinding) -> String {
     format!(
-        "- `{}:{}` `{}`",
-        finding.file,
-        finding.line,
-        finding.text.replace('`', "'")
+        "- {} {}",
+        code(&format!("{}:{}", finding.file, finding.line)),
+        code(&finding.text)
     )
 }
 
 /// The fixing conversation's first message.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the fix start sends it once it is built")
-)]
 pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     let FixBrief {
         place,
@@ -85,9 +84,11 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
         worktree,
         branch,
     } = brief;
+    let place = title(place);
+    let (folder, worktree, branch) = (code(folder), code(worktree), code(branch));
     let mut text = format!(
         "Fix the cause of the `{shape}` workarounds in {place}.\n\n\
-         Atlas counted {count} `{shape}` workarounds in {place} (folder `{folder}`): each is {clause}, \
+         Atlas counted {count} `{shape}` workarounds in {place} (folder {folder}): each is {clause}, \
          which puts a problem off instead of fixing its cause.\n",
         count = findings.len(),
         clause = shape_clause(shape),
@@ -104,7 +105,7 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
     }
     let _ = write!(
         text,
-        "\nWork in `{worktree}`, on branch `{branch}`, made from the commit the person has checked out. \
+        "\nWork in {worktree}, on branch {branch}, made from the commit the person has checked out. \
          It has no installed dependencies: run `{INSTALL}` in it before any test or lint, and leave \
          them installed, since the check runs there without installing again.\n\n\
          1. Find what makes each wait or each silenced error necessary, and change that. Moving the \
@@ -118,10 +119,20 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
          check fails on the old commit and passes on yours.\n\n\
          Run commands, the install, tests and lint included, with your own shell from this \
          worktree, and use no network. Do not commit: Git's folders are closed to you, and Atlas \
-         commits what you changed on `{branch}` when your turn ends. Do not push, pull, merge, \
+         commits what you changed on {branch} when your turn ends. Do not push, pull, merge, \
          fetch or use `gh`: bringing the fix into the main branch is the person's choice.\n"
     );
     text
+}
+
+/// The first message of a conversation that goes on with the fix of an earlier one; what Atlas said
+/// of that fix comes after it.
+pub(crate) fn fix_again(brief: &FixBrief<'_>) -> String {
+    format!(
+        "{}\nAn earlier conversation worked on this, and what it changed is in this worktree. Atlas \
+         has judged it, and it does not count yet:\n",
+        fix(brief)
+    )
 }
 
 /// The checking conversation's first message.
@@ -132,15 +143,17 @@ pub(crate) fn check(brief: &CheckBrief<'_>) -> String {
         branch,
         check_files,
     } = brief;
+    let [base_worktree, worktree, branch] =
+        [base_worktree, worktree, branch].map(|text| code(text));
     let mut text = format!(
-        "Check a fix another conversation made on branch `{branch}`. You did not write it; change \
+        "Check a fix another conversation made on branch {branch}. You did not write it; change \
          no file in either worktree.\n\n\
-         Old code: `{base_worktree}`, the commit the fix started from, with the fix's checks copied in.\n\
-         New code: `{worktree}`, the fix.\n\n\
+         Old code: {base_worktree}, the commit the fix started from, with the fix's checks copied in.\n\
+         New code: {worktree}, the fix.\n\n\
          The checks the fix added or changed:\n"
     );
     for file in *check_files {
-        let _ = writeln!(text, "- `{file}`");
+        let _ = writeln!(text, "- {}", code(file));
     }
     let _ = write!(
         text,
@@ -185,17 +198,18 @@ fn map_folder_text(vault_root: &str, folder: &str) -> Result<String, String> {
     if !is_repository_folder(folder) {
         return Err("invalid-folder".to_string());
     }
-    let folder = folder.trim_end_matches('/');
+    let folder = code(folder.trim_end_matches('/'));
+    let vault = code(vault_root);
     Ok(format!(
-        "Put the folder `{folder}` on the map of the vault at `{vault_root}`.\n\n\
-         Atlas counted workarounds in `{folder}`, and no concept's `path` covers it yet, so they \
+        "Put the folder {folder} on the map of the vault at {vault}.\n\n\
+         Atlas counted workarounds in {folder}, and no concept's `path` covers it yet, so they \
          show as a folder instead of a place on the map.\n\n\
          1. Read the vault's kinds and domains with `list_concepts` and its `census`. If a concept \
          already means what this folder builds, give it the folder's entry file as `path` with \
          `patch_concept` instead of adding another.\n\
-         2. Read the code in `{folder}` and name what it builds: a capability, or an element of an \
+         2. Read the code in {folder} and name what it builds: a capability, or an element of an \
          existing capability.\n\
-         3. Write them with `add_concepts`, each with a `path` inside `{folder}` and a parent that \
+         3. Write them with `add_concepts`, each with a `path` inside {folder} and a parent that \
          exists.\n\
          4. Write nothing outside the vault and change no code.\n\n\
          Your Markdown writes in the vault apply at once and the person can undo them.\n"

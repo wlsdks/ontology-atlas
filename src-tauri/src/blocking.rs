@@ -1,6 +1,6 @@
 //! Commands await their blocking work here, not on the main thread, which a slow disk sync or Keychain prompt
 //! would freeze: it runs on the blocking pool, and a panic fails that one command rather than the app.
-//! The exit handler calls [`drain`]: new work is refused and running work gets a bounded time to finish its rename.
+//! The exit handler calls [`close`] and [`drain`]: new work is refused and running work gets a bounded time to finish its rename.
 
 #[cfg(not(test))]
 use std::sync::OnceLock;
@@ -124,15 +124,22 @@ pub(crate) fn start_blocking(work: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// Refuses new work, then waits up to `limit` for running work. Returns how many were still
-/// running when the wait ended, so the caller can log an exit that cut work short.
-pub(crate) fn drain(limit: Duration) -> usize {
-    drain_state(in_flight(), limit)
+/// Refuses new work from here on. What runs goes on: [`drain`] waits for it.
+pub(crate) fn close() {
+    close_state(in_flight());
 }
 
-fn drain_state(state: &InFlight, limit: Duration) -> usize {
+fn close_state(state: &InFlight) {
     state.closing.store(true, Ordering::SeqCst);
-    let deadline = Instant::now() + limit;
+}
+
+/// Waits for running work until `deadline`, once [`close`] lets no more begin. Returns how many
+/// were still running when the wait ended, so the caller can log an exit that cut work short.
+pub(crate) fn drain(deadline: Instant) -> usize {
+    drain_state(in_flight(), deadline)
+}
+
+fn drain_state(state: &InFlight, deadline: Instant) -> usize {
     let mut guard = state
         .lock
         .lock()
@@ -154,11 +161,12 @@ fn drain_state(state: &InFlight, limit: Duration) -> usize {
 #[cfg(test)]
 mod tests {
     use super::{
-        CLOSING, InFlight, Ticket, drain_state, in_place, new_state, run_blocking, to_the_end,
+        CLOSING, InFlight, Ticket, close_state, drain_state, in_place, new_state, run_blocking,
+        to_the_end,
     };
     use std::sync::atomic::Ordering;
     use std::sync::mpsc;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     /// Past this a drain is taken never to return; no drain here waits that long.
     const HANG_DETECTOR: Duration = Duration::from_secs(30);
@@ -171,7 +179,10 @@ mod tests {
     /// detector.
     fn drained_within_the_hang_detector(state: &'static InFlight, limit: Duration) -> usize {
         let (sent, received) = mpsc::channel();
-        std::thread::spawn(move || sent.send(drain_state(state, limit)));
+        std::thread::spawn(move || {
+            close_state(state);
+            sent.send(drain_state(state, Instant::now() + limit))
+        });
         received
             .recv_timeout(HANG_DETECTOR)
             .expect("the drain returned")
@@ -330,6 +341,9 @@ mod tests {
             panic!("simulated failure inside a command");
         })
         .join();
-        assert_eq!(drain_state(state, Duration::from_millis(50)), 0);
+        assert_eq!(
+            drain_state(state, Instant::now() + Duration::from_millis(50)),
+            0
+        );
     }
 }

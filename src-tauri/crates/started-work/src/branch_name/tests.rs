@@ -134,9 +134,10 @@ proptest! {
         if name != NOTHING_LEFT {
             // Every word stands whole in the message, its particle aside.
             let composed = without_pictures(&composed_name(&message));
-            let said: Vec<String> = words(&composed).iter().flat_map(|word| word.split('-').map(str::to_string).collect::<Vec<_>>()).collect();
+            let said = words(&composed);
+            let parts: Vec<&str> = said.iter().flat_map(|word| [Some(word.as_str()), without_particle(word)]).flatten().flat_map(|word| word.split('-')).collect();
             for word in name.split('-').filter(|word| !word.is_empty()) {
-                let is_whole = said.iter().any(|one| one == word || without_particle(one) == Some(word));
+                let is_whole = parts.contains(&word);
                 prop_assert!(is_whole, "{word:?} of {name:?} is in no word of {said:?}");
             }
         }

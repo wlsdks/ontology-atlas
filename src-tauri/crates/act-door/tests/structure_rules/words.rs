@@ -26,6 +26,11 @@ pub fn of(module: &Module) -> Words {
     words
 }
 
+/// The paths one item or one function spells.
+pub fn spelled_in(item: &impl ToTokens) -> Vec<Vec<String>> {
+    of_file(item.to_token_stream()).paths
+}
+
 /// What a file spells, its tests included.
 pub fn of_file(file: TokenStream) -> Words {
     let mut words = Words::default();

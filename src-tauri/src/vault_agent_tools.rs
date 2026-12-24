@@ -306,7 +306,13 @@ pub(crate) struct ToolChild {
 }
 
 impl ToolChild {
-    pub(crate) fn start(program: &Program, vault: &Path) -> Result<Self, String> {
+    /// `spawned` is handed the process before the server is asked anything, so a close during a slow
+    /// start ends it.
+    fn start(
+        program: &Program,
+        vault: &Path,
+        spawned: impl FnOnce(&Arc<Mutex<Child>>) -> Result<(), String>,
+    ) -> Result<Self, String> {
         let mut command = Command::new(&program.path);
         crate::child_process::no_console::hide_console(&mut command);
         command
@@ -354,6 +360,7 @@ impl ToolChild {
             replies,
             next_id: 1,
         };
+        spawned(&started.process)?;
         started.request(
             Asked::Start,
             "initialize",
@@ -457,15 +464,50 @@ struct RememberedReply {
 #[derive(Default)]
 struct Slot {
     held: Mutex<Option<ToolChild>>,
-    process: Mutex<Option<Arc<Mutex<Child>>>>,
+    life: Mutex<Life>,
+}
+
+/// Closed for good: a call that still holds the slot of an ended conversation sends nothing.
+enum Life {
+    Open(Option<Arc<Mutex<Child>>>),
+    Closed,
+}
+
+impl Default for Life {
+    fn default() -> Self {
+        Self::Open(None)
+    }
 }
 
 impl Slot {
-    fn kill(&self) {
-        if let Some(process) = lock(&self.process).take() {
+    fn close(&self) {
+        let life = std::mem::replace(&mut *lock(&self.life), Life::Closed);
+        if let Life::Open(Some(process)) = life {
             let _ = lock(&process).kill();
         }
     }
+
+    fn note(&self, process: &Arc<Mutex<Child>>) -> Result<(), String> {
+        match &mut *lock(&self.life) {
+            Life::Closed => Err(conversation_closed()),
+            Life::Open(noted) => {
+                *noted = Some(Arc::clone(process));
+                Ok(())
+            }
+        }
+    }
+
+    fn still_open(&self) -> Result<(), String> {
+        match &*lock(&self.life) {
+            Life::Closed => Err(conversation_closed()),
+            Life::Open(_) => Ok(()),
+        }
+    }
+}
+
+/// The code says that nothing was written, which holds: it is answered only before a call goes out.
+fn conversation_closed() -> String {
+    coded("tools-unavailable", "the conversation was closed")
 }
 
 /// A write the person decides on the card: the model's own arguments, kept as the compact JSON
@@ -583,23 +625,44 @@ impl Conversations {
             return Err(OUTSIDE_OPENED_FOLDERS.to_string());
         }
         let key = conversation_key(window, conversation);
-        let slot = Arc::clone(lock(&self.children).entry(key.clone()).or_default());
+        self.call_in(&self.slot(&key), program, &key, &vault, name, arguments)
+    }
+
+    fn slot(&self, key: &str) -> Arc<Slot> {
+        Arc::clone(lock(&self.children).entry(key.to_string()).or_default())
+    }
+
+    /// Sends the call to the child of `slot`, started when there is none. A start takes up to
+    /// `START_DEADLINE`, so the conversation and the folder's grant are asked again after it.
+    fn call_in(
+        &self,
+        slot: &Slot,
+        program: impl FnOnce() -> Result<Program, String>,
+        key: &str,
+        vault: &Path,
+        name: &str,
+        arguments: &Value,
+    ) -> Result<VaultAgentToolReply, String> {
         let mut held = lock(&slot.held);
-        if held.as_ref().is_some_and(|child| child.vault() != &*vault) {
+        if held.as_ref().is_some_and(|child| child.vault() != vault) {
             // Another vault: the old child goes before a new one starts, and so do its replies
             // and the writes it held.
             *held = None;
-            lock(&self.replies).remove(&key);
-            lock(&self.held).remove(&key);
+            lock(&self.replies).remove(key);
+            lock(&self.held).remove(key);
         }
         if held.is_none() {
-            let started = ToolChild::start(&program()?, &vault)?;
-            *lock(&slot.process) = Some(Arc::clone(&started.process));
-            *held = Some(started);
+            *held = Some(ToolChild::start(&program()?, vault, |process| {
+                slot.note(process)
+            })?);
         }
         let Some(child) = held.as_mut() else {
             return Err(coded("tools-unavailable", "no child"));
         };
+        if !crate::vault::is_vault_granted(vault) {
+            return Err("vault-root-not-granted".to_string());
+        }
+        slot.still_open()?;
         let result = match child.call(name, arguments) {
             Ok(result) => result,
             Err(error) => {
@@ -614,7 +677,7 @@ impl Conversations {
         drop(held);
         let whole = reply_text(&result);
         let (text, _) = cut_reply(&whole);
-        self.remember(&key, name, &text);
+        self.remember(key, name, &text);
         Ok(VaultAgentToolReply {
             is_error: result.get("isError").and_then(Value::as_bool) == Some(true),
             wrote_nothing: says_nothing_was_written(&whole),
@@ -700,6 +763,8 @@ impl Conversations {
     ) -> Result<VaultAgentToolReply, String> {
         let vault = vault_root(vault_path)?;
         let key = conversation_key(window, conversation);
+        // Taken before the write is, so a close from here on reaches the call that sends it.
+        let slot = self.slot(&key);
         let write = {
             let mut held = lock(&self.held);
             let writes = held.get_mut(&key);
@@ -719,14 +784,7 @@ impl Conversations {
         if bound_folders::reads_unopened_folder(&vault, &write.name, &arguments) {
             return Err(coded("source-root-not-granted", &write.name));
         }
-        let reply = self.call(
-            program,
-            window,
-            conversation,
-            vault_path,
-            &write.name,
-            &arguments,
-        )?;
+        let reply = self.call_in(&slot, program, &key, &vault, &write.name, &arguments)?;
         if stopped_unexpectedly(&write.name, &reply) {
             return Err(coded("tools-ended", "the tool stopped unexpectedly"));
         }
@@ -741,7 +799,7 @@ impl Conversations {
         let key = conversation_key(window, conversation);
         let slot = lock(&self.children).remove(&key);
         if let Some(slot) = slot {
-            slot.kill();
+            slot.close();
         }
         lock(&self.replies).remove(&key);
         lock(&self.held).remove(&key);
@@ -757,7 +815,7 @@ impl Conversations {
             keys.iter().filter_map(|key| children.remove(key)).collect()
         };
         for slot in slots {
-            slot.kill();
+            slot.close();
         }
         lock(&self.replies).retain(|key, _| !owned(key));
         lock(&self.held).retain(|key, _| !owned(key));

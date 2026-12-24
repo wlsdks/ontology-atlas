@@ -1,8 +1,7 @@
 use std::path::PathBuf;
 
-use super::{SignalSender, StopTarget, Surroundings, terminate_if_unchanged};
+use super::{StopTarget, Surroundings, look, target_now};
 use crate::work_status::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
-use machine_calls::process_key::ProcessKey;
 use machine_facts::AgentTool;
 
 const SESSION: u32 = 20;
@@ -12,17 +11,6 @@ const SH: u32 = 23;
 const VITE: u32 = 24;
 const PORT: u16 = 5173;
 const HMR_PORT: u16 = 24_678;
-
-/// Keeps each signal in place of sending it.
-#[derive(Default)]
-struct Recorder(Vec<ProcessKey>);
-
-impl SignalSender for Recorder {
-    fn terminate(&mut self, server: ProcessKey) -> bool {
-        self.0.push(server);
-        true
-    }
-}
 
 fn worktrees() -> Vec<(PathBuf, String)> {
     vec![(PathBuf::from("/repo"), "main".to_string())]
@@ -62,38 +50,32 @@ fn target(mac: &FakeMac, pid: u32, acp_pids: &[u32]) -> Option<StopTarget> {
     .stop_target(pid)
 }
 
-/// The signals sent for the server offered on `dev_server_mac`, once `change` has happened.
-fn signals_after(change: impl FnOnce(&mut FakeMac)) -> Vec<ProcessKey> {
+/// Whether a fresh look at `mac` finds the server as it was `offered`.
+fn is_as_offered(
+    mac: &FakeMac,
+    offered: &StopTarget,
+    worktrees: &[(PathBuf, String)],
+    acp_pids: &[u32],
+) -> bool {
+    let computer = mac.computer();
+    let found = look(&computer)
+        .ok()
+        .and_then(|listing| target_now(&computer, &listing, offered.pid, worktrees, acp_pids));
+    assert_eq!(computer.listings(), 1);
+    found.as_ref() == Some(offered)
+}
+
+fn is_the_same_after(change: impl FnOnce(&mut FakeMac)) -> bool {
     let mut mac = dev_server_mac();
     let offered = target(&mac, VITE, &[]).expect("a server a shell started");
     change(&mut mac);
-    let mut recorder = Recorder::default();
-    let sent = terminate_if_unchanged(&mac.computer(), &mut recorder, &offered, &worktrees(), &[]);
-    assert_eq!(sent, !recorder.0.is_empty());
-    recorder.0
-}
-
-#[test]
-fn an_unchanged_server_gets_one_signal_after_one_listing() {
-    let mac = dev_server_mac();
-    let offered = target(&mac, VITE, &[]).expect("a server a shell started");
-    let computer = mac.computer();
-    let mut recorder = Recorder::default();
-    assert!(terminate_if_unchanged(
-        &computer,
-        &mut recorder,
-        &offered,
-        &worktrees(),
-        &[]
-    ));
-    assert_eq!(recorder.0, [started_at(VITE, u64::from(VITE))]);
-    assert_eq!(computer.listings(), 1);
+    is_as_offered(&mac, &offered, &worktrees(), &[])
 }
 
 type Change = (&'static str, fn(&mut FakeMac));
 
 #[test]
-fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
+fn each_fact_that_changes_alone_makes_it_another_server() {
     let changes: [Change; 20] = [
         ("the process ended", |mac| mac.end(VITE)),
         ("it started one microsecond later", |mac| {
@@ -151,77 +133,42 @@ fn each_fact_that_changes_alone_leaves_the_server_unsignalled() {
         }),
         ("the listing is refused", |mac| mac.refuse_listing = true),
     ];
-    let signalled_despite: Vec<&str> = changes
+    let same_despite: Vec<&str> = changes
         .into_iter()
-        .filter(|(_, apply)| !signals_after(*apply).is_empty())
+        .filter(|(_, apply)| is_the_same_after(*apply))
         .map(|(change, _)| change)
         .collect();
-    assert_eq!(signalled_despite, [] as [&str; 0]);
+    assert_eq!(same_despite, [] as [&str; 0]);
 }
 
 /// Over IPv4 and IPv6 a port is listened on twice, and nothing promises the order of a read.
 #[test]
 fn the_same_ports_in_another_order_or_twice_are_the_same_server() {
-    let signals = signals_after(|mac| {
+    assert!(is_the_same_after(|_| ()));
+    assert!(is_the_same_after(|mac| {
         mac.ports.insert(VITE, vec![HMR_PORT, PORT, HMR_PORT]);
-    });
-    assert_eq!(signals, [started_at(VITE, u64::from(VITE))]);
-}
-
-/// No offer is made without a port; one that had none would still not match what listens nowhere.
-#[test]
-fn a_server_without_a_port_is_no_target_and_an_empty_target_matches_nothing() {
-    for ports_now in [vec![PORT], vec![]] {
-        let mut mac = dev_server_mac();
-        let offered = StopTarget {
-            ports: vec![],
-            ..target(&mac, VITE, &[]).expect("a server a shell started")
-        };
-        mac.ports.insert(VITE, ports_now);
-        let mut recorder = Recorder::default();
-        assert!(!terminate_if_unchanged(
-            &mac.computer(),
-            &mut recorder,
-            &offered,
-            &worktrees(),
-            &[]
-        ));
-        assert_eq!(recorder.0, []);
-    }
+    }));
 }
 
 /// The session worked in this repository when the offer was made and in another now.
 #[test]
-fn a_session_no_longer_in_the_repository_leaves_the_server_unsignalled() {
+fn a_session_no_longer_in_the_repository_makes_it_no_server_of_it() {
     let mac = dev_server_mac();
     let offered = target(&mac, VITE, &[]).expect("a server a shell started");
-    let mut recorder = Recorder::default();
     let elsewhere = [(PathBuf::from("/other"), "main".to_string())];
-    assert!(!terminate_if_unchanged(
-        &mac.computer(),
-        &mut recorder,
-        &offered,
-        &elsewhere,
-        &[]
-    ));
-    assert_eq!(recorder.0, []);
+    assert!(!is_as_offered(&mac, &offered, &elsewhere, &[]));
 }
 
 /// The server, or anything above it, is now an Atlas conversation's adapter.
 #[test]
-fn an_atlas_conversation_at_or_above_the_server_leaves_it_unsignalled() {
+fn an_atlas_conversation_at_or_above_the_server_keeps_it() {
     for adapter in [VITE, NPM, SESSION] {
         let mac = dev_server_mac();
         let offered = target(&mac, VITE, &[]).expect("a server a shell started");
-        let mut recorder = Recorder::default();
-        assert!(!terminate_if_unchanged(
-            &mac.computer(),
-            &mut recorder,
-            &offered,
-            &worktrees(),
-            &[adapter]
-        ));
-        assert_eq!(recorder.0, [], "{adapter}");
+        assert!(
+            !is_as_offered(&mac, &offered, &worktrees(), &[adapter]),
+            "{adapter}"
+        );
     }
 }
 

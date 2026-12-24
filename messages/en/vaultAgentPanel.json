@@ -1,4 +1,6 @@
 {
+  "folderBusy": "Another conversation is working in this folder. You can ask here when it finishes. Press Stop to end it now.",
+  "folderWaiting": "Another conversation in this folder is waiting for your answer. You can ask here when it finishes. Press Stop to end it now.",
   "title": "Chat",
   "close": "Close panel",
   "unsupported": "This answer was made without reading the folder. Do not take it as fact.",
@@ -94,6 +96,9 @@
     "cancel": "Cancel",
     "applied": "Applied. Each change is listed under Changed by this request.",
     "cancelled": "Cancelled. Nothing was written.",
+    "wentAnswerer": "Not applied, because you chose another agent or model while it waited. Nothing was written.",
+    "wentPermission": "Not applied, because its connection was changed or removed, or the folder was closed, while it waited. Nothing was written.",
+    "wentStopped": "Not applied, because you pressed Stop in another conversation. Nothing was written.",
     "failed": "{count, plural, one {# change was not written.} other {# changes were not written.}}",
     "callFailed": "No longer waiting to be applied. Ask the agent again.",
     "unconfirmed": "{count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}}",

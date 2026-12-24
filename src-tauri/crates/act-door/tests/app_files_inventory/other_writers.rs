@@ -87,7 +87,7 @@ pub const PASSES_ON: [&str; 79] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 44] = [
+pub const NO_APP_FILE: [(&str, &str); 50] = [
     (
         "ontology_atlas::acp::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -133,8 +133,16 @@ pub const NO_APP_FILE: [(&str, &str); 44] = [
         "the person's file, out of the Trash again when Git could not write the other",
     ),
     (
+        "ontology_atlas::git::document::replacing::Replacing::give_back",
+        "the person's document, out of the Trash again when the version could not take its place",
+    ),
+    (
         "ontology_atlas::git::held_text::aside::Aside::move_back",
         "the person's file, back where it stood",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "beside a file aside in the Git folder, gone with it",
     ),
     (
         "ontology_atlas::git::held_text::aside::Aside::take",
@@ -149,12 +157,24 @@ pub const NO_APP_FILE: [(&str, &str); 44] = [
         "that text, into the file",
     ),
     (
+        "ontology_atlas::git::held_text::aside::Ready::replace",
+        "that text, over the file the person agreed to give up",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Ready::with_text",
+        "a version of the person's file, beside the place it takes",
+    ),
+    (
         "ontology_atlas::git::held_text::aside::lock_folder",
         "the lock beside a file aside, with the worktree's place, in its Git folder until the act ends",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::IndexBefore::write",
         "Git's own index as it was before the press, when Git refused to abort",
+    ),
+    (
+        "ontology_atlas::git::remote::Fetched::note_again",
+        "Git's own note of the last fetch, after a pull from the repository itself wrote over it",
     ),
     (
         "ontology_atlas::git::merge_stop::way_back::Lock::becomes",
@@ -258,14 +278,23 @@ pub const NO_APP_FILE: [(&str, &str); 44] = [
         "terminal_host::pseudo_terminal::start",
         "the system's terminal device, `/dev/ptmx`",
     ),
+    (
+        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "Git's record of where a fix's worktree is, as Atlas renames it to delete it",
+    ),
 ];
 
 /// A writer, a file name it spells, and what it does with that file in place of writing it.
-pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
+pub const NAMED_ONLY: [(&str, &str, &str); 7] = [
     (
         "ontology_atlas::git::briefing::prs::cache::confined::Store::open",
         "copies.json",
         "removes another format's once unopened for 30 days",
+    ),
+    (
+        "ontology_atlas::git::held_text::aside::Aside::note_written",
+        "written",
+        "writes one into the folder of a file aside, in no place of the app's own",
     ),
     (
         "ontology_atlas::git::held_text::aside::lock_folder",
@@ -286,5 +315,10 @@ pub const NAMED_ONLY: [(&str, &str, &str); 5] = [
         "vault_index::lifecycle::delete_locked",
         "index.lock",
         "removes it",
+    ),
+    (
+        "ontology_atlas::workarounds::fix_worktree::repository::renamed",
+        "gitdir",
+        "says in it where the worktree is now: Git's record in the person's repository",
     ),
 ];

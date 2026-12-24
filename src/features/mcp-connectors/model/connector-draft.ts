@@ -1,6 +1,5 @@
 import {
   INSTALL_LINK_ORIGIN,
-  looksLikeSecretKey,
   type ConnectorRecord,
   type ConnectorTransport,
   type ConnectorValueEntry,
@@ -28,7 +27,7 @@ export function newConnectorId(): string {
 export interface DraftVariable {
   name: string;
   value: string;
-  /** A credential-shaped name starts checked and cannot be unchecked. */
+  /** Goes to the keychain. Unticked for a credential, Rust refuses the save and says so. */
   secret: boolean;
 }
 
@@ -75,7 +74,7 @@ export function prefillFromCatalogue(
       value: '',
       // The publisher's own `isSecret`, not only a guess from the name: `OPENAPI_MCP_HEADERS` would
       // otherwise attach with no credential.
-      secret: variable.secret || looksLikeSecretKey(variable.name),
+      secret: variable.secret,
     })),
     provenance: {
       title: entry.title,
@@ -97,7 +96,7 @@ export function prefillFromRecord(record: ConnectorRecord): CustomPrefill {
     variables: entries.map((entry) => ({
       name: entry.name,
       value: '',
-      secret: typeof entry.secretRef === 'string' || looksLikeSecretKey(entry.name),
+      secret: typeof entry.secretRef === 'string',
     })),
     ...(record.origin === INSTALL_LINK_ORIGIN ? { fromLink: true } : {}),
   };
@@ -132,12 +131,7 @@ export function buildDraftRecord({
     .filter((variable) => variable.name.trim())
     .map((variable) => {
       const name = variable.name.trim();
-      /*
-       * The name decides too: `serializeConnectorState` refuses a literal under a credential
-       * name, so the record agrees with the row's locked checkbox instead of failing the write.
-       */
-      const secret = variable.secret || looksLikeSecretKey(name);
-      return secret
+      return variable.secret
         ? { name, secretRef: connectorSecretRef(id, name) }
         : { name, ...(variable.value.trim() ? { value: variable.value.trim() } : {}) };
     });
@@ -158,14 +152,14 @@ export function buildDraftRecord({
 }
 
 /**
- * A server found in another tool's config, copied as a record that is switched off. A
- * credential-shaped variable name gets a keychain reference, never a value: discovery reads
- * names only, and the file must not hold a secret.
+ * A server found in another tool's config, copied as a record that is switched off. A variable Rust
+ * calls a secret gets a keychain reference, never a value: discovery reads names only, and the file
+ * must not hold a secret.
  */
 export function recordFromDiscovered(server: DiscoveredConnector, id: string): ConnectorRecord {
   const toEntries = (names: string[]): ConnectorValueEntry[] =>
     names.map((name) =>
-      looksLikeSecretKey(name) ? { name, secretRef: connectorSecretRef(id, name) } : { name },
+      server.secretKeys.includes(name) ? { name, secretRef: connectorSecretRef(id, name) } : { name },
     );
   return {
     id,

@@ -6,7 +6,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { changeOpenFolder, readFolderFiles, resyncOpenFolder, serveOpenFolder, startOpenFolder } from "./open-folder-program.mjs";
+import { readFolderFiles } from "./folder-files.mjs";
+import { changeOpenFolder, resyncOpenFolder, serveOpenFolder, startOpenFolder } from "./open-folder-program.mjs";
 
 /**
  * The client with a stand-in for the program, so this file needs no Rust build. The program's

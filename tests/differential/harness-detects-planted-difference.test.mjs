@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { compareRuns } from '../../scripts/mcp/differential/compare-runs.mjs';
 import { describeWholeAnswerEntries, entryExcuses, judgeResults } from '../../scripts/mcp/differential/declared-entries.mjs';
+import { resolveServer } from '../../scripts/mcp/differential/servers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
@@ -23,8 +24,9 @@ const planter = path.join(here, 'support', 'planted-difference-server.mjs');
 const workRoot = mkdtempSync(path.join(os.tmpdir(), 'oatlas-planted-'));
 test.after(() => rmSync(workRoot, { recursive: true, force: true }));
 
+/** The program is named to the planter, whose environment the harness empties, `ATLAS_MCP_RUST` with it. */
 const plantedServer = (planted) =>
-  `cmd:${process.execPath} ${planter} ${Object.entries(planted).map(([k, v]) => `--${k}=${v}`).join(' ')}`;
+  `cmd:${process.execPath} ${planter} "--program=${resolveServer('rust', { repoRoot }).command}" ${Object.entries(planted).map(([k, v]) => `--${k}=${v}`).join(' ')}`;
 
 function runHarness({ family, caseName, planted, corpusDir }) {
   const server = planted ? plantedServer(planted) : 'rust';

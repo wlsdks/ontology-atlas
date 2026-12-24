@@ -113,7 +113,6 @@ const NEVER_WAIT_ON_A_WORKER: { file: string; fn: string; because: string }[] = 
   { file: 'open_vault/edit.rs', fn: 'vault_edit_slug', because: 'derives a slug from a title' },
   { file: 'vault/note_texts.rs', fn: 'read_note_texts', because: 'parses texts the page sent' },
   { file: 'open_vault/recorded_unknowns.rs', fn: 'recorded_unknowns_in_texts', because: 'reads the unknowns out of texts the page sent' },
-  { file: 'work_status/cleanup.rs', fn: 'work_status_cleanup_close', because: 'forgets the offered plan, behind a lock no holder keeps across a wait' },
 ];
 
 /** Steps of `setup` in `lib.rs`, which runs on the main thread before the window shows, so a wait there delays every launch. */

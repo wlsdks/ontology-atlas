@@ -6,6 +6,7 @@ import { Chip, ServiceMark, resolveServiceMark } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import {
   isAttachableTransport,
   type ConnectorDiscoveryState,
@@ -14,6 +15,7 @@ import {
 
 import { markSubject } from '../../model/connector-summary';
 import { shortSourceKey, type DiscoveredGroup } from '../../model/discovered-groups';
+import { WholeText } from '../WholeText';
 import { GroupHeading } from './GroupHeading';
 
 type SourceKey = `source.${ReturnType<typeof shortSourceKey>}`;
@@ -95,8 +97,8 @@ export function FoundSection({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className="truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-                      {server.name}
+                    <p title={markHidden(server.name)} className="min-w-0 truncate text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
+                      {markHidden(server.name)}
                     </p>
                     {[...new Set(group.sources.map(shortSourceKey))].map((key) => (
                       <span
@@ -116,9 +118,7 @@ export function FoundSection({
                    * Verbatim and wrapped, never truncated: a confirmation that hides an argument is the
                    * DeepJack shape (`mcp-install-link.ts`).
                    */}
-                  <code className="mt-0.5 block break-all font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">
-                    {runs}
-                  </code>
+                  <WholeText text={runs} testId={`${testIdPrefix}-found-runs`} className="mt-0.5 block text-[color:var(--color-text-tertiary)]" />
                   {!usable ? (
                     <p className="mt-1 break-keep text-label leading-prose text-[color:var(--color-status-warning)]">
                       {t('foundUnsupported', { transport: server.transport })}
