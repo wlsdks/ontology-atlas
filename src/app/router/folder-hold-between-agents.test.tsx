@@ -9,16 +9,15 @@ import {
   bridge, emit, permissionRequest, replyTo, resetPanelHarness, startUserTurn, waitFor,
 } from '@/tests/helpers/acp-chat-panel-harness';
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
-import type { AgentTurnEventHandler } from '@/shared/lib/llm-connection/tauri-agent-turn';
 
 const app = vi.hoisted(() => ({
-  turns: [] as { signal: AbortSignal; onEvent: AgentTurnEventHandler; finish: () => void }[],
+  turns: [] as { signal: AbortSignal; onEvent: (event: AgentTurnEvent) => void; finish: () => void }[],
   applied: [] as string[],
   landApply: null as null | (() => void),
 }));
 vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/llm-connection/tauri-agent-turn')>()),
-  runAgentTurn: ({ signal, onEvent }: { signal: AbortSignal; onEvent: AgentTurnEventHandler }) =>
+  runAgentTurn: ({ signal, onEvent }: { signal: AbortSignal; onEvent: (event: AgentTurnEvent) => void }) =>
     new Promise((resolve) => { app.turns.push({ signal, onEvent, finish: () => resolve('ended') }); }),
 }));
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => ({ useIsScreenOnShow: () => () => true }));
@@ -92,7 +91,7 @@ async function askBuiltInAndLeave() {
 
 async function leaveBuiltInOnItsCard() {
   const { view, turn } = await askBuiltInAndLeave();
-  await act(async () => { await turn.onEvent(HELD); await turn.onEvent(DONE); turn.finish(); });
+  await act(async () => { turn.onEvent(HELD); turn.onEvent(DONE); turn.finish(); });
   await waitFor(() => expect(conversations.read('/vault').approval?.status).toBe('pending'));
   return view;
 }
@@ -125,7 +124,7 @@ describe('a coding agent opened while the built-in agent works in its folder', (
     expect(folderAgents('/vault')).toBe('working');
     await settled();
     expect(bridge.starts).toBe(0);
-    await act(async () => { await turn.onEvent(DONE); turn.finish(); });
+    await act(async () => { turn.onEvent(DONE); turn.finish(); });
     await waitFor(() => expect(bridge.starts).toBe(1));
     expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
     expect(folderAgents('/vault')).toBe('free');

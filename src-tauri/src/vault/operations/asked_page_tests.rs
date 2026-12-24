@@ -35,8 +35,11 @@ impl Page {
     }
 
     pub(super) fn answer_of(&self, fetch: &str, vault: &Path) -> Result<Value, Failure> {
-        let input = json!({ "vaultPath": vault });
-        let asked = self.catalogue.dispatch(&MINT.caller(), fetch, &input)?;
+        self.reply_to(fetch, &json!({ "vaultPath": vault }))
+    }
+
+    pub(super) fn reply_to(&self, fetch: &str, input: &Value) -> Result<Value, Failure> {
+        let asked = self.catalogue.dispatch(&MINT.caller(), fetch, input)?;
         let Dispatched::Pending(fetch) = asked else {
             panic!("the vault is read on the thread that asks");
         };

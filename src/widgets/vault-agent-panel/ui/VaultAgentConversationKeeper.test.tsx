@@ -5,7 +5,6 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentTurnEvent } from '@/shared/lib/llm-connection/agent-turn-protocol';
-import type { AgentTurnEventHandler } from '@/shared/lib/llm-connection/tauri-agent-turn';
 
 import messages from '../../../../messages/en.json';
 
@@ -18,7 +17,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({ g
 
 const app = vi.hoisted(() => ({
   stored: true, locked: false, closed: [] as string[], commands: [] as string[],
-  turn: null as null | { signal: AbortSignal; onEvent: AgentTurnEventHandler; finish: () => void },
+  turn: null as null | { signal: AbortSignal; onEvent: (event: AgentTurnEvent) => void; finish: () => void },
 }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
   nativeInvoke: () => async (command: string, args: { provider?: string }) => {
@@ -30,7 +29,7 @@ vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
 }));
 vi.mock('@/shared/lib/llm-connection/tauri-agent-turn', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/llm-connection/tauri-agent-turn')>()),
-  runAgentTurn: ({ signal, onEvent }: { signal: AbortSignal; onEvent: AgentTurnEventHandler }) =>
+  runAgentTurn: ({ signal, onEvent }: { signal: AbortSignal; onEvent: (event: AgentTurnEvent) => void }) =>
     new Promise((resolve) => { app.turn = { signal, onEvent, finish: () => resolve('ended') }; }),
 }));
 vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
@@ -38,7 +37,7 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
   closeVaultAgentTools: async (id: string) => { app.closed.push(id); },
 }));
 vi.mock('@/shared/lib/agent-undo', () => ({
-  isAgentUndoAvailable: () => false, isUndoReady: () => false, isTrackedByUndo: async () => false,
+  isAgentUndoAvailable: () => false, noteAppKeptUndoTurn: () => ({ opened: () => {}, ended: () => {} }),
 }));
 
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
@@ -57,8 +56,9 @@ const LOCAL = { baseUrl: 'http://localhost:11434', model: 'llama3.2' };
 const keeper = () => <IntlProvider locale="en" messages={messages}><VaultAgentConversationKeeper /></IntlProvider>;
 
 const HELD: AgentTurnEvent[] = [
-  { seq: 1, kind: 'writeHeld', heldId: 'h1', callId: 'c1', name: 'patch_concept', args: { slug: 'capabilities/payment' }, shown: '{}', shownKind: 'arguments' },
-  { seq: 2, kind: 'done' },
+  { seq: 1, kind: 'writeWaits', callId: 'c1', because: 'policy', files: ['capabilities/payment.md'] },
+  { seq: 2, kind: 'writeHeld', heldId: 'h1', callId: 'c1', name: 'patch_concept', args: { slug: 'capabilities/payment' }, shown: '{}', shownKind: 'arguments' },
+  { seq: 3, kind: 'done' },
 ];
 
 /** Asks on a page of `/shop`, accepted, then leaves the page with the turn running. */
@@ -75,7 +75,7 @@ async function askAndLeave(provider: UseVaultAgentArgs['provider']) {
 
 async function leaveWithCard() {
   const turn = await askAndLeave('anthropic');
-  await act(async () => { for (const event of HELD) await turn.onEvent(event); turn.finish(); });
+  await act(async () => { for (const event of HELD) turn.onEvent(event); turn.finish(); });
   await waitFor(() => expect(conversations.read('/shop').approval?.status).toBe('pending'));
 }
 
@@ -155,12 +155,15 @@ describe('a card that waits while its page is gone', () => {
   it('names every file of every change, and says when one names none', async () => {
     render(keeper());
     const { onEvent, finish } = await askAndLeave('anthropic');
-    const held = (seq: number, name: string, args: object) => onEvent({ seq, kind: 'writeHeld', heldId: `h${seq}`, callId: `c${seq}`, name, args, shown: '{}', shownKind: 'arguments' } as never);
+    const held = (seq: number, name: string, files: string[] | null) => {
+      onEvent({ seq, kind: 'writeWaits', callId: `c${seq}`, because: 'policy', files });
+      onEvent({ seq: seq + 1, kind: 'writeHeld', heldId: `h${seq}`, callId: `c${seq}`, name, args: {}, shown: '{}', shownKind: 'arguments' });
+    };
     await act(async () => {
-      await held(1, 'patch_concept', { slug: 'a' });
-      await held(2, 'add_concepts', { concepts: [{ slug: 'b' }, { slug: 'a' }] });
-      await held(3, 'delete_concept', { slug: 'c' });
-      await onEvent({ seq: 4, kind: 'done' } as never);
+      held(1, 'patch_concept', ['a.md']);
+      held(3, 'add_concepts', ['b.md', 'a.md']);
+      held(5, 'delete_concept', null);
+      onEvent({ seq: 7, kind: 'done' });
       finish();
     });
     await waitFor(() => expect(told()[0]?.ask).toEqual({ action: 'edit', target: 'a.md, b.md', card: { changes: 3, files: ['a.md', 'b.md'], isWhole: false } }));

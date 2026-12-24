@@ -129,7 +129,7 @@ export const rules = [
     reason: 'the Organization screen, its judge or its reader changed — three e2e specs drive its door, rows, turns and long list',
     matches: [
       /^src\/views\/organization\//,
-      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|standing-approval)\.ts$/,
+      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|write-verdict)\.ts$/,
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
       /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
       /^src-tauri\/(?:src\/organization|crates\/organization-documents\/src)\//,

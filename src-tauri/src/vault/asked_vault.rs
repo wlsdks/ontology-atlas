@@ -26,6 +26,11 @@ impl AskedVault {
         Subject::of(&self.0)
     }
 
+    /// The folder as the page spells it, which is how an agent's paths name it. It grants nothing.
+    pub(crate) fn as_named(&self) -> &str {
+        &self.0
+    }
+
     pub(crate) fn granted(&self) -> Result<GrantedVault, VaultRefused> {
         GrantedVault::named_or_refused(&self.0).map_err(VaultRefused::of)
     }

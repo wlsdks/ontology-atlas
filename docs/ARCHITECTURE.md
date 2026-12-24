@@ -388,6 +388,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
+| `agent-writes` | rule | conversations | `src-tauri/crates/agent-writes` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |

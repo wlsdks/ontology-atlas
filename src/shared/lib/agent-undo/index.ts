@@ -5,6 +5,7 @@ export {
   setAsideOthersChanges,
   endUndoTurn,
   isUndoReady,
+  noteAppKeptUndoTurn,
   noteUndoToolSettled,
   noteUndoToolStarted,
   subscribeToOpenUndoTurns,

@@ -30,14 +30,14 @@ construction: boolean, };
 export type AgentTurnArgs = { requestId: string, turn: AgentTurnRequest, };
 
 /**
- * The panel's answer to a `toolCall` event that carries a gate.
+ * `agent_turn_gate`'s arguments: the answer to one `settingAsked`; it answers `false` when that
+ * question no longer waits.
  */
-export type GateAnswer = { "kind": "read", send: boolean, } | { "kind": "write", apply: boolean, mayPreview: boolean, };
-
+export type AgentTurnGateArgs = { requestId: string, question: number,
 /**
- * `agent_turn_gate`'s arguments; it answers `false` when no such call is waiting.
+ * Whether Ask before every write is on, or was at any moment of this turn.
  */
-export type AgentTurnGateArgs = { requestId: string, callId: string, answer: GateAnswer, };
+asksEveryWrite: boolean, };
 
 /**
  * `vault_agent_apply_held`'s arguments: Apply names a held write, and Rust sends what it held.
@@ -78,6 +78,11 @@ export type ToolGate = "read" | "write";
 export type ShownKind = "preview" | "arguments";
 
 /**
+ * Why a write does not go at once.
+ */
+export type WaitsBecause = "policy" | "ask-every-write" | "undo-not-ready";
+
+/**
  * A quiet notice the turn ends with before `done`.
  */
 export type NoticeCode = "round-cap" | "no-tool-call" | "output-limit";
@@ -92,28 +97,11 @@ export type TurnErrorCode = "network-failed" | "timed-out" | "rate-limited" | "r
  */
 export type ToolArgs = unknown;
 
-/**
- * One step of a turn, Rust to the panel, in order; the last is `done`, `cancelled` or `error`.
- */
-export type AgentTurnEventBody = { "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
-/**
- * Every slug read this turn so far.
- */
-sources: Array<string>, nextStep: string | null, } | { "kind": "toolCall", callId: string, name: string, args: ToolArgs, gate: ToolGate | null,
-/**
- * The tool takes `confirm`, so `confirm: false` answers with a preview.
- */
-previews: boolean, } | { "kind": "toolResult", callId: string, name: string, args: ToolArgs, target: string, sentChars: number, outcome: ToolOutcome, summary: string, applied: boolean, } | { "kind": "writeHeld", heldId: string, callId: string, name: string, args: ToolArgs, shown: string, shownKind: ShownKind, } | { "kind": "notice", code: NoticeCode, round: number, cap: number, } | { "kind": "done" } | { "kind": "cancelled" } | { "kind": "error", code: TurnErrorCode,
-/**
- * The vendor's own sentence or the review's message, shown in brackets.
- */
-detail: string | null, };
-
 export type AgentTurnEvent = {
 /**
  * Counts from 1 within a turn.
  */
-seq: number, } & ({ "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
+seq: number, } & ({ "kind": "undoOpened", unavailable: string | null, } | { "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
 /**
  * Every slug read this turn so far.
  */
@@ -121,7 +109,11 @@ sources: Array<string>, nextStep: string | null, } | { "kind": "toolCall", callI
 /**
  * The tool takes `confirm`, so `confirm: false` answers with a preview.
  */
-previews: boolean, } | { "kind": "toolResult", callId: string, name: string, args: ToolArgs, target: string, sentChars: number, outcome: ToolOutcome, summary: string, applied: boolean, } | { "kind": "writeHeld", heldId: string, callId: string, name: string, args: ToolArgs, shown: string, shownKind: ShownKind, } | { "kind": "notice", code: NoticeCode, round: number, cap: number, } | { "kind": "done" } | { "kind": "cancelled" } | { "kind": "error", code: TurnErrorCode,
+previews: boolean, } | { "kind": "settingAsked", question: number, } | { "kind": "writeWaits", callId: string, because: WaitsBecause,
+/**
+ * The vault files it touches; null when its arguments do not name them all.
+ */
+files: Array<string> | null, } | { "kind": "toolResult", callId: string, name: string, args: ToolArgs, target: string, sentChars: number, outcome: ToolOutcome, summary: string, applied: boolean, } | { "kind": "writeHeld", heldId: string, callId: string, name: string, args: ToolArgs, shown: string, shownKind: ShownKind, } | { "kind": "notice", code: NoticeCode, round: number, cap: number, } | { "kind": "done" } | { "kind": "cancelled" } | { "kind": "error", code: TurnErrorCode,
 /**
  * The vendor's own sentence or the review's message, shown in brackets.
  */

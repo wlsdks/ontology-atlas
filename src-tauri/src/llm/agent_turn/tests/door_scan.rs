@@ -78,6 +78,8 @@ const ALLOWED_OUTSIDE: &[(&str, &str)] = &[
     ("server_tools.rs", "crate::llm::folder_side::Conversation"),
     ("server_tools.rs", "crate::llm::folder_side::FolderSide"),
     ("server_tools.rs", "crate::llm::folder_side::ToolCall"),
+    ("write_gate.rs", "crate::llm::folder_side::FolderSide"),
+    ("write_gate.rs", "crate::llm::folder_side::TurnUndo"),
 ];
 
 /// Production sources of `agent_turn/`; tests are left out so a test's own transport is not
