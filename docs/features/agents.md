@@ -393,7 +393,9 @@ vault server.
   arguments or address, and every variable and header with its value or keychain
   reference. Switching it on here allows it; anything else the folder switched on is
   listed as on in this folder, not on this Mac, with what it would pass and one press to
-  allow it, and it asks again whenever the folder changes it. The allowances live in this
+  allow it, and it asks again whenever what runs changes, by the folder or by a save here:
+  only another name keeps the consent. That is decided as the row is written, from the row
+  that is replaced (`src/shared/lib/connectors/connector-consent.ts`). The allowances live in this
   app's own storage, keyed by the folder's path, never in the folder, and hold a digest of the
   line rather than its text.
 - **A reference is the connector's own.** A variable pointing at another connector's

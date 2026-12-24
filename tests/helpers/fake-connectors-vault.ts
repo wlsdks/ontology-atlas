@@ -11,6 +11,7 @@ const toldOf = (text: string | null | undefined) => recordAnswer('vault_connecto
 
 /** The connectors file as a text a test holds, `null` for none, told by the app's own Rust code. */
 export const connectorsText = (read: () => string | null, write: (text: string) => Promise<void> | void): ConnectorsMedium => ({
+  folder: () => null,
   told: () => toldOf(read()),
   change: (asked) => changeAnswer(asked, read, write),
 });

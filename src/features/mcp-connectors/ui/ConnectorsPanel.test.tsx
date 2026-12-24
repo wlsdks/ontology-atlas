@@ -1392,7 +1392,7 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(within(await screen.findByTestId('connectors-item-dialog')).getByRole('heading')).toHaveTextContent('second');
   });
 
-  it('warns of a secret the file holds, shows it only when asked, and goes on working', async () => {
+  it('warns of a secret the file holds, shows it only when asked, goes on working, and asks again once it is moved', async () => {
     const typed = {
       ...stdioRecord, args: ['--api-key', 'in-the-arguments'], enabled: true,
       env: [{ name: 'DB_PASS', value: 'typed-in-the-file' }],
@@ -1418,10 +1418,9 @@ describe('a connector a shared folder switched on, in the app', () => {
     fireEvent.click(screen.getByTestId('connectors-item-variable-keychain'));
     await waitFor(() => expect(vault.files.get('.ontology-atlas/connectors.json')).not.toContain('typed-in-the-file'));
     expect(bridge.stored.get('connector:c1:DB_PASS')).toBeDefined();
-    // Moved here by the person who had allowed it, so it is not asked again.
     await waitFor(() => expect(screen.queryByTestId('connectors-item-exposed')).toBeNull());
-    expect(row).toHaveAttribute('data-connector-enabled', 'true');
-    expect(screen.queryByTestId('connectors-item-waiting')).toBeNull();
+    expect(row).toHaveAttribute('data-connector-enabled', 'false');
+    expect(screen.getByTestId('connectors-item-waiting')).toHaveTextContent(ko.connectors.waitingChanged);
   });
 
   it('moves nothing the person has not read into the keychain, where nobody can', async () => {

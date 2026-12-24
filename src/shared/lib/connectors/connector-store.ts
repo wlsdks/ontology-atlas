@@ -16,10 +16,12 @@ import type {
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 
+import { settleConsent } from './connector-consent';
 import type { ConnectorRecord, ConnectorValueEntry } from './connector-record';
 import { retryOnceIfChanged } from '../vault-folder/checked-save';
 import { ChangedOnDiskError } from '../vault-folder/native-vault/changed-on-disk';
 import { changeTauriConnectors } from '../vault-folder/native-vault/tauri-connectors-change';
+import { getTauriVaultRootPath } from '../vault-folder/native-vault/tauri-vault-runtime';
 import { toldRecord, type Untold } from '../vault-folder/told-record';
 
 export { CONNECTORS_RELATIVE_PATH } from '../vault-folder/native-vault/tauri-connectors-change';
@@ -29,6 +31,8 @@ type UntoldCode = Untold['code'];
 
 /** The file in the open folder. `change` throws `ChangedOnDiskError` when the file is not the version seen. */
 export interface ConnectorsMedium {
+  /** The folder this computer's permissions are kept for; null where nothing is ever allowed. */
+  folder(): string | null;
   told(): Promise<ToldConnectors>;
   change(asked: ConnectorsChangeAsked): Promise<ConnectorsFile>;
 }
@@ -169,7 +173,7 @@ function refusedWith(error: unknown, connectors: ConnectorRecord[]): ConnectorWr
   return { status: status ?? 'write_failed', code, connectors };
 }
 
-export function createConnectorStore({ told, change }: ConnectorsMedium): ConnectorStore {
+export function createConnectorStore({ folder, told, change }: ConnectorsMedium): ConnectorStore {
   let queue: Promise<unknown> = Promise.resolve();
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     // The next job runs after this one settles either way; its caller holds its failure.
@@ -180,20 +184,22 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 
   /** The version each row has since this store's own changes, so the next of two quick ones finds it. */
   const ours = new Map<string, string>();
-  const versionsOf = (file: ToldConnectors, id: string): string[] =>
-    file.kind === 'ready' ? file.rows.filter(({ server }) => server.id === id).map(({ version }) => version) : [];
+  const rowsOf = (file: ToldConnectors, id: string): ConnectorRow[] =>
+    file.kind === 'ready' ? file.rows.filter(({ server }) => server.id === id) : [];
+  const versionsOf = (file: ToldConnectors, id: string): string[] => rowsOf(file, id).map(({ version }) => version);
   const rowShown = (file: ToldConnectors, { id, rowVersion }: ConnectorRecord): string | null =>
     rowVersion === undefined ? null
     : versionsOf(file, id).includes(rowVersion) ? rowVersion
     : ours.get(rowVersion) ?? rowVersion;
   const noteOurs = (before: ToldConnectors, after: ToldConnectors, { id }: { id: string }) => {
-    const [had, has] = [versionsOf(before, id), versionsOf(after, id)];
-    const from = had.find((version) => !has.includes(version));
-    const to = has.find((version) => !had.includes(version));
-    if (from === undefined || to === undefined) return;
-    for (const [older, newest] of ours) if (newest === from) ours.set(older, to);
-    ours.set(from, to);
-    ours.delete(to);
+    const [had, has] = [rowsOf(before, id), rowsOf(after, id)];
+    const replaced = had.find(({ version }) => !has.some((row) => row.version === version));
+    const now = has.find(({ version }) => !had.some((row) => row.version === version));
+    if (!replaced || !now) return;
+    for (const [older, newest] of ours) if (newest === replaced.version) ours.set(older, now.version);
+    ours.set(replaced.version, now.version);
+    ours.delete(now.version);
+    settleConsent(folder(), recordOf(replaced), recordOf(now));
   };
 
   const readCurrent = async (): Promise<ConnectorReadResult> => readResultOf(await told());
@@ -271,6 +277,7 @@ export function createConnectorStore({ told, change }: ConnectorsMedium): Connec
 /** The store of the open folder's own file. */
 export function createVaultFileConnectorStore(handle: FileSystemDirectoryHandle): ConnectorStore {
   return createConnectorStore({
+    folder: () => getTauriVaultRootPath(handle) ?? null,
     told: () => toldRecord('vault_connectors', handle),
     change: (asked) => changeTauriConnectors(handle, asked),
   });
