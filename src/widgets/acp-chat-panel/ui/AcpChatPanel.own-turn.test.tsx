@@ -32,6 +32,11 @@ import { ToastProvider } from '@/shared/ui';
 import { AcpChatPanel } from './AcpChatPanel';
 import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
+
 const PROJECT = 'project:/vault:claude-acp';
 const LIBRARY = 'library:/vault:claude-acp';
 
