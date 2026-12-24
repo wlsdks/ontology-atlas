@@ -109,7 +109,7 @@ function applyPlan(git, files) {
 function regenerate(git, files) {
   const groups = Map.groupBy(files.filter((row) => generatorOf(row.file).script), (row) => generatorOf(row.file).script);
   for (const [script, rows] of [...groups].sort(([left], [right]) => right.localeCompare(left))) {
-    const ran = spawnSync(process.execPath, [script], { cwd: git.root, encoding: 'utf8' });
+    const ran = spawnSync(process.execPath, script.split(' '), { cwd: git.root, encoding: 'utf8' });
     if (ran.status !== 0) {
       for (const row of rows) Object.assign(row, { why: `${script} failed: ${(ran.stderr || ran.stdout).trim().split('\n').at(-1)}` });
       continue;
