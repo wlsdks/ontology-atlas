@@ -5,7 +5,10 @@
 
 use super::super::EmbedError;
 use super::super::audit::{self, Download, RunEnd};
-use super::disk::{hash_prefix, remove_if_present, remove_link, store_error, write_synced};
+use super::disk::{
+    hash_prefix, remove_folder_if_present, remove_if_present, remove_link, store_error, sweep_dir,
+    write_synced,
+};
 use super::fetch::{Fetch, Head, Sink};
 use super::pins::{self, PinnedFile};
 use super::{DOWNLOAD_SOURCE, Progress, Stage};
@@ -23,11 +26,50 @@ pub(crate) const MODEL_DOWNLOAD_HOSTS: [&str; 2] = ["huggingface.co", "hf.co"];
 const MAX_HOPS: usize = 8;
 /// Names the run whose start line is written and whose close line is not yet.
 pub(crate) const OPEN_RUN: &str = "open-run.json";
+const OPEN_RUN_FORMAT: u32 = 1;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct OpenRun {
+    #[serde(default = "first_format")]
+    format: u32,
     run: String,
     hosts: Vec<String>,
+}
+
+fn first_format() -> u32 {
+    OPEN_RUN_FORMAT
+}
+
+/// The marker a run left in the download's folder.
+enum LeftRun {
+    Absent,
+    Open(OpenRun),
+    /// Of a newer Atlas, or damaged: it stays, and its run reads as not closed.
+    Unread,
+}
+
+impl LeftRun {
+    fn read(marker: &Path) -> Self {
+        let text = match fs::read_to_string(marker) {
+            Ok(text) => text,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Self::Absent,
+            Err(_) => return Self::Unread,
+        };
+        match serde_json::from_str::<OpenRun>(&text) {
+            Ok(open) if open.format == OPEN_RUN_FORMAT => Self::Open(open),
+            _ => Self::Unread,
+        }
+    }
+}
+
+/// Removes the download, all but a marker this build cannot read. A link in the folder's place is
+/// removed itself and never followed.
+pub(super) fn remove_download(dir: &Path) -> Result<(), EmbedError> {
+    let is_folder = fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir());
+    if is_folder && matches!(LeftRun::read(&dir.join(OPEN_RUN)), LeftRun::Unread) {
+        return sweep_dir(dir, &|name, meta| name == OPEN_RUN && meta.is_file());
+    }
+    remove_folder_if_present(dir)
 }
 
 /// What one download run did, for the consent dialog; the close line says the same.
@@ -191,24 +233,33 @@ struct Opened {
     started: Instant,
 }
 
+/// This run's lines in the log. `marker` is `None` while a marker this build cannot read holds the
+/// name: a run cut short then reads as not closed.
+struct RunLog {
+    marker: Option<PathBuf>,
+    opened: Option<Opened>,
+}
+
 impl Downloader<'_> {
     /// Leaves every pinned file verified under `dir`, fetching what is missing. The
     /// report is filled in even when the run fails.
     pub(crate) fn run(&mut self, report: &mut DownloadReport) -> Result<(), EmbedError> {
         fs::create_dir_all(self.dir).map_err(store_error)?;
-        self.close_unclosed_run()?;
+        let mut log = RunLog {
+            marker: self.close_unclosed_run()?,
+            opened: None,
+        };
         let total: u64 = self.files.iter().map(|file| file.bytes).sum();
-        let mut opened: Option<Opened> = None;
         let mut done_before = 0u64;
         let mut outcome = Ok(());
         for file in self.files {
-            if let Err(error) = self.one(file, done_before, total, report, &mut opened) {
+            if let Err(error) = self.one(file, done_before, total, report, &mut log) {
                 outcome = Err(error);
                 break;
             }
             done_before += file.bytes;
         }
-        let closed = match opened {
+        let closed = match log.opened {
             Some(opened) => {
                 let ended = match &outcome {
                     Ok(()) => RunEnd::Complete,
@@ -227,7 +278,7 @@ impl Downloader<'_> {
                     crate::llm_audit::elapsed_ms(opened.started),
                     &report.hosts,
                 )
-                .and_then(|()| remove_if_present(&self.dir.join(OPEN_RUN)))
+                .and_then(|()| log.marker.as_deref().map_or(Ok(()), remove_if_present))
             }
             None => Ok(()),
         };
@@ -236,24 +287,26 @@ impl Downloader<'_> {
     }
 
     /// A run that ended without its close line (a quit, a log that refused the line)
-    /// is closed as failed first; until that line is written nothing is asked.
-    fn close_unclosed_run(&self) -> Result<(), EmbedError> {
+    /// is closed as failed first; until that line is written nothing is asked. Returns where this
+    /// run may leave its own marker.
+    fn close_unclosed_run(&self) -> Result<Option<PathBuf>, EmbedError> {
         let marker = self.dir.join(OPEN_RUN);
         remove_link(&marker)?;
-        let Ok(text) = fs::read_to_string(&marker) else {
-            return Ok(());
-        };
-        // An unreadable marker cannot name its run; nothing more can close it.
-        if let Ok(open) = serde_json::from_str::<OpenRun>(&text) {
-            audit::write_download_close_naming(
-                self.vault_dir,
-                &DOWNLOAD_SOURCE,
-                &download_line(&open.run, self.files, None, Some(RunEnd::Failed)),
-                0,
-                &open.hosts,
-            )?;
+        match LeftRun::read(&marker) {
+            LeftRun::Absent => {}
+            LeftRun::Unread => return Ok(None),
+            LeftRun::Open(open) => {
+                audit::write_download_close_naming(
+                    self.vault_dir,
+                    &DOWNLOAD_SOURCE,
+                    &download_line(&open.run, self.files, None, Some(RunEnd::Failed)),
+                    0,
+                    &open.hosts,
+                )?;
+                remove_if_present(&marker)?;
+            }
         }
-        remove_if_present(&marker)
+        Ok(Some(marker))
     }
 
     #[expect(
@@ -266,7 +319,7 @@ impl Downloader<'_> {
         done_before: u64,
         total: u64,
         report: &mut DownloadReport,
-        opened: &mut Option<Opened>,
+        log: &mut RunLog,
     ) -> Result<(), EmbedError> {
         let target = self.dir.join(file.name);
         let part = part_path(self.dir, file);
@@ -300,7 +353,6 @@ impl Downloader<'_> {
             verify(&mut *self.on_progress, checked);
         })?;
         let out = open_part(&part)?;
-        let dir = self.dir;
         let on_progress = &mut *self.on_progress;
         let mut on_bytes = |have: u64| {
             on_progress(&Progress {
@@ -330,7 +382,7 @@ impl Downloader<'_> {
             if new_host {
                 report.hosts.push(host);
             }
-            match opened.as_ref() {
+            match log.opened.as_ref() {
                 None => {
                     let run = uuid::Uuid::new_v4().to_string();
                     audit::write_download_start(
@@ -338,13 +390,15 @@ impl Downloader<'_> {
                         &DOWNLOAD_SOURCE,
                         &download_line(&run, self.files, None, None),
                     )?;
-                    mark_open(dir, &run, &report.hosts)?;
-                    *opened = Some(Opened {
+                    mark_open(log.marker.as_deref(), &run, &report.hosts)?;
+                    log.opened = Some(Opened {
                         run,
                         started: Instant::now(),
                     });
                 }
-                Some(open) if new_host => mark_open(dir, &open.run, &report.hosts)?,
+                Some(open) if new_host => {
+                    mark_open(log.marker.as_deref(), &open.run, &report.hosts)?;
+                }
                 Some(_) => {}
             }
             let got = self
@@ -414,13 +468,17 @@ fn download_line<'r>(
     }
 }
 
-fn mark_open(dir: &Path, run: &str, hosts: &[String]) -> Result<(), EmbedError> {
+fn mark_open(marker: Option<&Path>, run: &str, hosts: &[String]) -> Result<(), EmbedError> {
+    let Some(marker) = marker else {
+        return Ok(());
+    };
     let text = serde_json::to_string(&OpenRun {
+        format: OPEN_RUN_FORMAT,
         run: run.to_string(),
         hosts: hosts.to_vec(),
     })
     .map_err(|error| EmbedError::Store(error.to_string()))?;
-    write_synced(&dir.join(OPEN_RUN), text.as_bytes())
+    write_synced(marker, text.as_bytes())
 }
 
 /// Opens `.part` at its end without following a link put in its place. It is opened for writing,

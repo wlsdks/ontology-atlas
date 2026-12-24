@@ -35,11 +35,15 @@ export const ANSWER_STANDS_MS = 60_000;
 
 const idle = (root: string): StopRun => ({ root, asked: null, stopping: null, answers: [] });
 
+/** Whether the server is gone, whatever is known of its port. */
+export const hasEnded = ({ status }: ServerStop): boolean => status === 'stopped' || status === 'endedUnchecked';
+
 /** What `answer` says of its row now that the row reads `line`; `null` once the row speaks for itself. */
 export function standingOutcome({ question, outcome, atMs }: StopAnswer, line: PortLine | null, nowMs: number): ServerStop | null {
   if (nowMs - atMs >= ANSWER_STANDS_MS) return null;
   const sameServer = line?.offer?.id === question.offer.id;
   if (outcome.status === 'stopped') return line && !sameServer ? { status: 'again' } : outcome;
+  if (outcome.status === 'endedUnchecked') return line && !sameServer ? null : outcome;
   if (outcome.status === 'stillRunning') return sameServer ? outcome : null;
   return outcome;
 }

@@ -1,0 +1,112 @@
+//! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
+//! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
+//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, R-LIFE-6 of every shipped
+//! crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
+//! whose lists are `src-tauri/shrinking-lists.toml`.
+//!
+//! It does not see:
+//! - an operation's name in a test: a wrong one fails that test;
+//! - an edge that only a test makes, or one through a `*` the root passes on;
+//! - an edge spelled by a macro another module defines;
+//! - `Child::kill`: the standard library sends nothing once the child is collected.
+
+#![expect(
+    clippy::disallowed_methods,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "this test reads the shipped source, which is no vault; a helper outside a test may fail it"
+)]
+
+#[path = "structure_rules/app_crate.rs"]
+mod app_crate;
+#[path = "structure_rules/inputs.rs"]
+mod inputs;
+#[path = "structure_rules/machine_reads.rs"]
+mod machine_reads;
+#[path = "app_files_inventory/names_in_use.rs"]
+mod names_in_use;
+#[path = "structure_rules/operations.rs"]
+mod operations;
+#[path = "structure_rules/planted_cases.rs"]
+mod planted_cases;
+#[path = "structure_rules/service_crates.rs"]
+mod service_crates;
+#[path = "app_files_inventory/shipped_source.rs"]
+mod shipped_source;
+#[path = "structure_rules/waits.rs"]
+mod waits;
+#[path = "structure_rules/wire_types.rs"]
+mod wire_types;
+#[path = "structure_rules/words.rs"]
+mod words;
+
+use std::path::{Path, PathBuf};
+
+use app_crate::Lists;
+
+#[test]
+fn a_service_crate_is_closed_and_a_port_has_one_fake() {
+    let services = service_crates::folders(&workspace());
+    assert!(!services.is_empty(), "none was read");
+    let of_service = |(name, folder): &(String, PathBuf)| service_crates::offences(name, folder);
+    let mut offences: Vec<String> = services.iter().flat_map(of_service).collect();
+    for file in service_crates::all_files(&workspace()) {
+        let place = file.to_string_lossy().replace('\\', "/");
+        let text = std::fs::read_to_string(&file).expect("a file is text");
+        offences.extend(service_crates::fake_offences(&place, &text));
+    }
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+}
+
+fn workspace() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+#[test]
+fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
+    let source = shipped_source::read(&workspace());
+    assert!(source.files > 1_000, "only {} files read", source.files);
+    let file = workspace().join("shrinking-lists.toml");
+    let text = std::fs::read_to_string(&file)
+        .expect("the lists")
+        .replace("\r\n", "\n");
+    let mut committed = Lists::read(&text);
+    let files = operations::files(&workspace());
+    let (names, mut offences) =
+        operations::offences(&files, &source.modules, &committed.kept_names);
+    assert!(!names.is_empty() && !files.is_empty(), "no operation read");
+
+    let crates = source.crates.keys().cloned().collect();
+    let mut app = app_crate::read(&source.modules, &crates);
+    assert!(!app.now.shell_commands.is_empty(), "no handler list read");
+    app.now.kept_names = names
+        .union(&app.now.commands)
+        .filter(|name| operations::naming_fault(name).is_some())
+        .cloned()
+        .collect();
+    offences.extend(inputs::offences(&source.modules));
+    offences.extend(wire_types::offences(&source.modules));
+    let (before_the_rules, unread) = wire_types::before_the_rules(&source.modules);
+    app.now.spelled_before_the_rules = before_the_rules;
+    offences.extend(unread);
+    offences.extend(app.misplaced);
+    offences.extend(machine_reads::offences(&source.modules));
+    app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
+    app.now.waits = waits::left(&source.modules);
+    offences.extend(service_crates::port_name_offences(&source.modules));
+    assert!(
+        !app.now.unowned_reads.is_empty(),
+        "no read of the machine found"
+    );
+    if std::env::var_os("ATLAS_LOWER_LISTS").is_some() {
+        committed = committed.shared_with(&app.now);
+        let head: String = text
+            .lines()
+            .take_while(|line| line.starts_with('#'))
+            .fold(String::new(), |head, line| head + line + "\n");
+        std::fs::write(&file, committed.text(&head)).expect("the lists are written");
+    }
+    offences.extend(app_crate::list_offences(&committed, &app.now));
+    assert!(offences.is_empty(), "{}", offences.join("\n"));
+    println!("{} operations; {}", names.len(), committed.counts());
+}

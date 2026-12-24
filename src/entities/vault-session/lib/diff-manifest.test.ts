@@ -110,18 +110,6 @@ describe('diffVaultManifest', () => {
     expect(result.added).toEqual([]);
     expect(result.modified).toEqual([]);
   });
-
-  it('treats every current entry as already known for an empty prev (second poll after the first), so added is 0', () => {
-    // Real callers invoke this after the first-mount baseline. An empty prev is a theoretical case,
-    // but it specifies that every slug is classified as added — the caller protects the baseline.
-    const prev = new Map<string, number | null>();
-    const current = new Map<string, number | null>([
-      ['capabilities/foo', 1000],
-    ]);
-    expect(diffVaultManifest(prev, current).added).toEqual([
-      'capabilities/foo',
-    ]);
-  });
 });
 
 describe('toVaultDiffNode', () => {

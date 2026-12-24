@@ -6,7 +6,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from "use-intl";
 import type { LocalFsHandleRecord } from "@/entities/local-fs-handle";
 import { useLocalVault, type LocalVaultActions } from "@/entities/vault-session";
-import { DoorRecentVaultList, recentVaultRowKey } from "@/features/vault-switch";
+import { DoorRecentVaultList, recentVaultRowKey, useForgetFolders } from "@/features/vault-switch";
 import { BuildFromCodeConfirmDialog } from "@/features/first-run-starter";
 import { DEFAULT_FOLDER_NAME, NewFolderSteps, useNewFolder, type NewFolderHolds, type NewFolderPlacedKind } from "@/widgets/new-folder";
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -97,9 +97,12 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     browseAfterLastForget.current = false;
     firstRunBrowse.current?.focus({ preventScroll: true });
   }, [firstRun]);
+  const forgetFolders = useForgetFolders(vault.forgetRecent);
   const forgetFolder = (record: LocalFsHandleRecord) => {
     browseAfterLastForget.current = knownFolders.length === 1;
-    void vault.forgetRecent(record);
+    void forgetFolders(record).then((outcome) => {
+      if (outcome === 'refused') browseAfterLastForget.current = false;
+    });
   };
 
   /* FDE and Empty ask where in place of the pane's commands; Back lands on the card that led there. */
@@ -168,6 +171,8 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
           : vault.errorCode === "grant-needed"
             ? /* A folder not yet re-granted since the access-scope update: confirm once, not "gone". */
               { sentence: t("errorGrantNeeded"), detail: null }
+            : vault.errorCode === "newer-grants"
+            ? { sentence: t("errorNewerGrants"), detail: null }
             : vault.errorCode === "path-missing"
             ? { sentence: t("errorPathMissing"), detail: null }
             : /* The errno never names the System Settings checkbox, so the sentence does. */
@@ -283,7 +288,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
         onActiveReachability={learnActiveReachability}
         onOpen={(record) => void vault.openRecent(record)}
         onForget={forgetFolder}
-        onForgetAll={(records) => void vault.forgetRecent(records)}
+        onForgetAll={(records) => void forgetFolders(records)}
         onLocate={() => void handleOpen()}
       />
       {exampleRow ? <div className="mt-3">{exampleRow}</div> : null}

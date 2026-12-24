@@ -23,6 +23,7 @@ type Status =
 type VaultErrorCode =
   | 'path-missing'
   | 'grant-needed'
+  | 'newer-grants'
   | 'permission-denied'
   | 'access-failed'
   | 'root-rejected';

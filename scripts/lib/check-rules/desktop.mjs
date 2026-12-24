@@ -35,7 +35,13 @@ const RUST_LINT_INPUTS = [
  * on a pull request. `Plan Rust checks` runs them on every run of that workflow; `cargo metadata`
  * reads the workspace, so the CI planner keeps this command out of its lanes too.
  */
-export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs';
+export const RUST_PLAN_RULES_COMMAND = 'node --test scripts/ci/rust-test-crates.test.mjs scripts/ci/rust-impact.test.mjs scripts/ci/rust-macos-files.test.mjs';
+
+/**
+ * Every check of the operation catalogue at once. It compiles the app's tests, which CI's gates lane
+ * cannot, and CI runs each part in a lane of its own.
+ */
+export const CATALOGUE_CHECK_COMMAND = 'pnpm catalogue:check';
 
 /** cargo-nextest on `src-tauri/Cargo.toml` (`scripts/ci/rust-test.mjs`), as CI runs the tests. */
 const RUST_TEST = 'pnpm rust:test';
@@ -181,6 +187,20 @@ export const rules = [
     matches: [...RUST_LINT_INPUTS, /^\.github\/workflows\/windows-beta-check\.yml$/, /^scripts\/ci\/rust-(?:impact|test-crates)(?:\.test)?\.mjs$/],
   },
   ...docTestRules,
+  {
+    order: 238,
+    command: CATALOGUE_CHECK_COMMAND,
+    reason: 'an operation, its domain\'s list, the contract the page reads or a check of them changed — every operation is listed, named, typed for the page and closed to unknown fields',
+    matches: [
+      /^src-tauri\/(?:src|crates\/[^/]+\/src)\/(?:.+\/)?operations(?:\.rs|\/.+\.rs)$/,
+      /^src-tauri\/src\/(?:lib|transports(?:\/.+)?)\.rs$/,
+      /^src-tauri\/crates\/(?:act-door|atlas-contract)\/.+\.rs$/,
+      /^src-tauri\/shrinking-lists\.toml$/,
+      /^src\/shared\/contract\//,
+      /^tests\/contract\/architecture\/(?:page-bridges\.contract\.test\.ts|wire-types\.json)$/,
+      /^scripts\/catalogue\/(?:check|contract|wire-types)\.mjs$/,
+    ],
+  },
   {
     order: 380,
     command: 'pnpm desktop:check',

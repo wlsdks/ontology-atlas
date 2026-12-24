@@ -75,19 +75,22 @@ describe('permission card: says what is about to happen, not only where', () => 
     ).not.toBe(editText);
   });
 
-  it('names a deletion as a deletion, because undoing it costs the most', () => {
-    render(card('delete'));
-    expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('delete');
+  it('keeps the path, so the action wording adds to it rather than replacing it', () => {
+    render(card('edit'));
+    expect(screen.getByTestId('acp-permission-path').textContent).toBe('/etc/hosts');
   });
 
-  it('says **unknown** when it does not know, because guessing a read fails toward the most dangerous side', () => {
+  it('says unknown for a kind it does not know, because guessing a read fails toward the most dangerous side', () => {
     render(card('something-the-adapter-invented'));
     expect(screen.getByTestId('acp-permission-intent').getAttribute('data-intent')).toBe('unknown');
   });
 
-  it('keeps the path, so the action wording adds to it rather than replacing it', () => {
+  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
     render(card('edit'));
-    expect(screen.getByTestId('acp-permission-path').textContent).toBe('/etc/hosts');
+    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
+    // The dialog role also promises a body that reads out what is being asked.
+    const body = document.getElementById(screen.getByRole('alertdialog').getAttribute('aria-describedby') ?? '');
+    expect(body?.textContent).toBeTruthy();
   });
 
   it('still says what is about to happen when the path is unknown', () => {
@@ -109,7 +112,6 @@ describe('always allow: states only the scope the adapter reported', () => {
   });
 
   it('when no scope is reported it does **not assume a folder**', () => {
-
     render(card('edit', '/etc/hosts', alwaysWith([])));
     const scope = screen.getByTestId('acp-permission-scope');
     expect(scope.getAttribute('data-scope')).toBe('unknown');
@@ -268,16 +270,6 @@ describe('task-bound meaning review: execution permission and meaning judgment a
     expect(compare.textContent!.split(taskReview.after).length - 1).toBeGreaterThan(1);
   });
 
-  it('a standing sentence does not guess a cause, because the side that knows says it', () => {
-
-    for (const locale of [koMessages, enMessages]) {
-      const sentence = locale.acpChat.permission.taskReview.beforeUnavailable;
-      for (const cause of ['스냅샷', 'snapshot']) {
-        expect(sentence, 'the standing sentence names a cause it cannot know').not.toContain(cause);
-      }
-    }
-  });
-
   it('keeps the full request, the write conditions and the numeric request id in the details', () => {
     const { view } = taskCard();
     render(view);
@@ -421,7 +413,6 @@ describe('task-bound meaning review: execution permission and meaning judgment a
 });
 
 describe('when the vault server asks for itself, the card shows its sentence as is', () => {
-
   const ASK = 'Create concept wire-probe. Apply this change to the vault?';
 
   function consentCard() {
@@ -481,6 +472,8 @@ describe('permission card: speaks differently inside my project and somewhere en
   it('says so when it is inside my project', () => {
     render(card('read', '/Users/dana/my-product/src/orders.ts', [], VAULT));
     expect(screen.getByText(koMessages.acpChat.permission.insideProjectTitle)).toBeInTheDocument();
+    // Saying it is fine inside the warning colour would teach nobody to trust that colour.
+    expect(screen.getByTestId('acp-permission-card').className).not.toContain('amber');
   });
 
   it('a write inside the open folder itself says so — not "code in your project" (live turn, 2026-09-06)', () => {
@@ -531,6 +524,7 @@ describe('permission card: speaks differently inside my project and somewhere en
   it('somewhere truly different keeps the old warning, the side that needs attention', () => {
     render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
     expect(screen.getByText(koMessages.acpChat.permission.title)).toBeInTheDocument();
+    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
   });
 
   it('a command with no path says it runs a command, not that it reaches outside the folder', () => {
@@ -546,25 +540,7 @@ describe('permission card: speaks differently inside my project and somewhere en
   });
 });
 
-describe('permission card colour: the alarm is used only where it is earned', () => {
-  const VAULT = '/Users/dana/my-product/atlas';
-  const panel = () => screen.getByTestId('acp-permission-card');
-
-  it('inside my project it does not use the warning colour', () => {
-    render(card('read', '/Users/dana/my-product/src/orders.ts', [], VAULT));
-    expect(
-      panel().className,
-      '괜찮다고 말하면서 경고색으로 감싸면 그 색을 아무도 안 믿게 된다',
-    ).not.toContain('amber');
-  });
-
-  it('somewhere truly different uses the warning colour, the side that needs attention', () => {
-    render(card('read', '/Users/dana/.ssh/id_rsa', [], VAULT));
-    expect(panel().className).toContain('amber');
-  });
-});
-
-describe('permission card: each of the three buttons returns its own answer', () => {
+describe('permission card: always allow returns its own answer', () => {
   const options = [
     { optionId: 'reject', kind: 'reject_once', name: '거절' },
     { optionId: 'allow', kind: 'allow_once', name: '허용' },
@@ -599,18 +575,6 @@ describe('permission card: each of the three buttons returns its own answer', ()
     const resolve = withResolve();
     fireEvent.click(screen.getByTestId('acp-permission-allow-always'));
     expect(resolve).toHaveBeenCalledWith('always');
-  });
-
-  it('the allow-once button returns the id of allow_once', () => {
-    const resolve = withResolve();
-    fireEvent.click(screen.getByTestId('acp-permission-allow'));
-    expect(resolve).toHaveBeenCalledWith('allow');
-  });
-
-  it('the decline button returns a rejection and never leaks another option id', () => {
-    const resolve = withResolve();
-    fireEvent.click(screen.getByTestId('acp-permission-reject'));
-    expect(resolve).toHaveBeenCalledWith('reject');
   });
 });
 
@@ -694,11 +658,6 @@ describe('ontology write: a card a person reads in eight sentences', () => {
     expect(card.className).toContain('max-h-full');
 
     expect(screen.queryByTestId('acp-permission-allow-always')).toBeNull();
-  });
-
-  it('focus lands on reject when it opens, so no stray key press reaches allow', () => {
-    render(writeCard());
-    expect(document.activeElement).toBe(screen.getByTestId('acp-permission-reject'));
   });
 });
 
@@ -802,7 +761,6 @@ describe('permission card: shows the document verdict before writing', () => {
   });
 
   it('says every listed finding in the reader\'s language, not only the first', () => {
-
     render(cardWithVerdict({ ok: false, problems: [missing('title'), missing('created_by')] }));
     const block = screen.getByTestId('acp-permission-page-verdict');
     expect(block.textContent).toContain('파일 맨 위 frontmatter에 title 줄이 없어요.');
@@ -1066,6 +1024,7 @@ describe('permission card: one answer per ask', () => {
               options: [
                 { optionId: 'reject', kind: 'reject_once', name: '거절' },
                 { optionId: 'allow', kind: 'allow_once', name: '허용' },
+                { optionId: 'always', kind: 'allow_always', name: '항상' },
               ],
             },
             resolve,

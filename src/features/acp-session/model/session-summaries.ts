@@ -7,11 +7,8 @@ export interface AcpSessionSummary {
   updatedAt: string | null;
 }
 
-/**
- * The adapter ignores `cwd` in `session/list`, so filter here to keep unopened folders off screen
- * (`tests/contract/security/acp-session-scope.contract.test.ts`).
- */
-export function keepSessionsInFolder(
+/** The adapter ignores `cwd` in `session/list`, so filter here to keep unopened folders off screen. */
+function keepSessionsInFolder(
   sessions: AcpSessionSummary[],
   cwd: string,
 ): AcpSessionSummary[] {

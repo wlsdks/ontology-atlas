@@ -122,19 +122,17 @@ folds it into its present. Three rules make the fold safe:
    the test of I16: every script of the fleet fixture is run again with each single observation
    removed.
 
-A **gap** is the observation a lane sends when it cannot vouch for a stretch. Its kinds are the five reasons of the one list in [state-and-recovery.md](state-and-recovery.md), section 4, that a lane can raise; the others are set by an owner or the door, never sent. A wake is not
+A **gap** is the observation a lane sends when it cannot vouch for a stretch. Its kinds are the three reasons of the one list in [state-and-recovery.md](state-and-recovery.md), section 4, that a lane can raise; the others are set by an owner or the door, never sent. `TimedOut` and `Restarted` are among those: a late read is a miss that the owner judges by age ([facts.md](facts.md), section 2.2), and an owner that starts again knows it itself. A wake is not
 a gap: it makes facts "known as of" for at most one pace of their source (section 7.2 there):
 
 | Gap | Raised by | What becomes unknown, and until when |
 |---|---|---|
 | `Overflow` | an inbox with the `Gap` rule dropped something | the facts fed by that source, until its next level read |
 | `Skipped` | a tail read began past unread bytes | whether a step is open, until a later record closes the question |
-| `Restarted` | an actor was restarted by the restart guard | its topics, until its sources have been read once |
-| `TimedOut` | a lane's read passed its deadline | that source's facts; the lane backs off |
 | `SwitchedOff` | the person turned a read off in Settings | that source's facts, for as long as it is off |
 
-**R-EVT-5. A lane raises only these five gaps; a wake is not a gap.** *Held by.* The type: the
-lane's gap has five variants.
+**R-EVT-5. A lane raises only these three gaps; a wake is not a gap.** *Held by.* The type: the
+lane's gap has three variants.
 
 
 Every inbox is made by one constructor that takes its bound and its overflow rule: `Coalesce` (keep
@@ -196,7 +194,7 @@ Nothing in Atlas waits without a bound for a slower party.
 | a keeper's buffer | Q18 | the keeper stops reading the agent; the agent waits |
 | the queue to an agent's input | 16 lines today (VERIFIED `acp/session.rs:30`) | the act is refused with `busy`; a line already being written when its deadline passes is `Unsettled`, never "failed" |
 | the act log's writer | Q10 | the door refuses with `busy` |
-| the blocking pool | a fixed number of workers and a fixed queue ([concurrency.md](concurrency.md)) | a fetch is refused with `busy`; a lane's read is skipped |
+| the blocking pool | a fixed number of workers and a fixed queue ([concurrency.md](concurrency.md)) | a fetch waits for a slot until its deadline and is told `deadline-passed`; a lane's read is skipped |
 | Git processes | Q4 | dirty worktrees wait as a set, so a worktree is listed once however long it waits |
 | system notifications | one per agent per reason | a newer state replaces one not yet shown |
 
@@ -268,7 +266,7 @@ Today's seven event names (N20):
    │             │            │                  │               │◄─ took ───┤                 │
 ```
 
-If Git does not answer within Q5, its process group is ended, the lane sends `TimedOut`, the
+If Git does not answer within Q5, its process group is ended, the lane counts a miss, the
 worktree's Git facts become unknown, and the row says so. Nothing else on the screen waits.
 
 **An act.** A person ends a leftover process.

@@ -28,25 +28,18 @@ import {
   domeHaloPx,
   domeLineWidthFactor,
 } from "./ink";
-import { standDome, type DomeInputNode } from "./dome-model.fixture";
+import { layOutDome, standDome, type DomeInputNode } from "./dome-model.fixture";
 import {
+  aimOrbitLanding,
   clampDomePitch,
   decayOrbitVelocity,
   DOME_PITCH_DEFAULT,
   DOME_PITCH_MAX,
   DOME_PITCH_MIN,
   domeFocusYaw,
-  domeFacingYaws,
-  ORBIT_DECAY_TRAVEL_MS,
-  ORBIT_SNAP_ARRIVE_RAD,
-  ORBIT_SNAP_TAU_MAX_MS,
-  ORBIT_SNAP_TAU_MIN_MS,
-  ORBIT_SNAP_WINDOW_RAD,
-  orbitSnapTauMs,
   projectOrbitLanding,
   clampOrbitReleaseVelocity,
   ORBIT_COAST_MAX_RAD,
-  snapOrbitLanding,
   domeNearestYawTurn,
   resistDomePitch,
   stepDomeDragSpring,
@@ -68,7 +61,7 @@ import {
   settleDomeRuntimeOffscreen,
   type DomeRuntime,
 } from "./runtime";
-import { DOME_PLANE, type DomeCoord, type DomeViewKind } from "./dome-shapes";
+import { DOME_PLANE, TAU, type DomeCoord, type DomeViewKind } from "./dome-shapes";
 
 const cam = (x: number, y: number, scale: number): CameraAxes => ({
   x: { value: x, velocity: 0 },
@@ -330,7 +323,11 @@ describe("dome-view physics: inertia, rubber band and spring", () => {
 
   it("converges the drag spring to its target without overshoot (critically damped)", () => {
     const spring = { px: 0, pz: 0, vx: 0, vz: 0 };
-    for (let i = 0; i < 200; i++) stepDomeDragSpring(spring, 100, -60, 16.7, 15);
+    for (let i = 0; i < 200; i++) {
+      stepDomeDragSpring(spring, 100, -60, 16.7, 15);
+      expect(spring.px, `past the pointer at step ${i}`).toBeLessThanOrEqual(100);
+      expect(spring.pz, `past the pointer at step ${i}`).toBeGreaterThanOrEqual(-60);
+    }
     expect(spring.px).toBeCloseTo(100, 1);
     expect(spring.pz).toBeCloseTo(-60, 1);
     expect(Math.abs(spring.vx)).toBeLessThan(0.1);
@@ -370,7 +367,6 @@ describe("dome-view physics: inertia, rubber band and spring", () => {
 
 describe("dome-view selection reframe and auto-rotate arming", () => {
   it("domeNearestYawTurn picks the equivalent angle nearest the current yaw", () => {
-    const TAU = Math.PI * 2;
     expect(domeNearestYawTurn(0.55, 0.6)).toBeCloseTo(0.55, 12);
     expect(domeNearestYawTurn(0.55, 6.6)).toBeCloseTo(0.55 + TAU, 12);
     expect(domeNearestYawTurn(0.55, -5.5)).toBeCloseTo(0.55 - TAU, 12);
@@ -633,73 +629,66 @@ describe("entry sweep is the single source of the drawn pose", () => {
   });
 });
 
-describe("release projection lands inertia where it means something", () => {
-  it("derives the projection distance from the damping constant: velocity times total travel factor", () => {
-    // Σ v·d^t dt = v / (−ln d), so the value follows the damping.
-    expect(projectOrbitLanding(1, 0.002)).toBeCloseTo(1 + 0.002 * ORBIT_DECAY_TRAVEL_MS, 9);
-    expect(projectOrbitLanding(1, 0), "zero velocity stays in place").toBe(1);
+describe("where a turn let go comes to rest", () => {
+  /** Four domains of five, as Rust lays them out: each at a height and a distance of its own. */
+  const domainIds = ["d0", "d1", "d2", "d3"];
+  const nodes: DomeInputNode[] = [
+    { id: "p", kind: "project", x: 0, y: 0, parentId: null },
+    ...domainIds.flatMap((id, at): DomeInputNode[] => [
+      { id, kind: "domain", x: at * 90, y: 0, parentId: "p" },
+      ...[0, 1, 2, 3, 4].map((m): DomeInputNode => ({ id: `${id}c${m}`, kind: "capability", x: at * 90, y: m * 40, parentId: id })),
+    ]),
+  ];
+  const cloud = layOutDome(nodes, [1, 2, 3].map((at) => ({ sourceId: `d${at}c0`, targetId: `d${at - 1}c0` })));
+  const depthAt = (id: string, yaw: number) => projectDomeCoord(cloud, cloud.coords.get(id)!, yaw, DOME_PITCH_DEFAULT);
+  const ROUND = Array.from({ length: 360 }, (_, degree) => (degree * Math.PI) / 180);
+  /** The whole degree with `id` nearest the reader, looked for by turning the cloud once round. */
+  const frontOf = (id: string) => ROUND.reduce((best, yaw) => (depthAt(id, yaw).z < depthAt(id, best).z ? yaw : best));
+  /** A throw at `yawVel` that would come to rest at `landing` by itself. */
+  const throwTo = (landing: number, yawVel: number) => aimOrbitLanding(cloud, domainIds, landing - projectOrbitLanding(0, yawVel), yawVel);
+  const SPEEDS = [0.0001, 0.0005, 0.002, 0.008].flatMap((speed) => [speed, -speed]);
+
+  it("measures the cloud the app draws, whose domains share no height", () => {
+    expect(new Set(domainIds.map((id) => Math.round(cloud.coords.get(id)!.py))).size).toBe(domainIds.length);
   });
 
-  it("domain meridian puts the domain in front (minimum depth) at that angle", () => {
-    const nodes: DomeInputNode[] = [
-      { id: "p", kind: "project", x: 0, y: 0, parentId: null },
-      { id: "d1", kind: "domain", x: 100, y: 0, parentId: "p" },
-      { id: "d2", kind: "domain", x: -100, y: 0, parentId: "p" },
-      { id: "d3", kind: "domain", x: 0, y: 100, parentId: "p" },
-    ];
-    const model = standDome(nodes);
-    const yaws = domeFacingYaws(model);
-    expect(yaws).toHaveLength(3);
-    // Checks the nearest domain at each candidate yaw, so a wrong yaw = −π/2 − θ turns red.
-    for (const yaw of yaws) {
-      let minZ = Infinity;
-      for (const id of ["d1", "d2", "d3"]) {
-        const p = projectDomeCoord(model, model.coords.get(id)!, yaw, DOME_PITCH_DEFAULT);
-        if (p.z < minZ) minZ = p.z;
+  it.each([0.004, -0.004])("puts each domain in front when a throw at %s rad/ms would end near it, any number of turns round", (yawVel) => {
+    for (const id of domainIds) {
+      for (const turns of [-2, 0, 3]) {
+        const yaw = throwTo(frontOf(id) + 0.05 + turns * TAU, yawVel);
+        expect(yaw, id).not.toBeNull();
+        expect(Math.abs(yaw! - frontOf(id) - turns * TAU), "within the half degree the search leaves").toBeLessThan(0.01);
+        expect(depthAt(id, yaw!).z, `${id} is as near as any turn brings it`).toBeLessThanOrEqual(Math.min(...ROUND.map((other) => depthAt(id, other).z)));
+        expect(depthAt(id, yaw!).wx, `${id} stands on the middle line`).toBeCloseTo(cloud.centerX, 6);
       }
-      expect(minZ).toBeLessThan(0);
     }
   });
 
-  it("aims inside the window and does nothing outside it", () => {
-    const candidates = [0, 1, 2];
-    expect(snapOrbitLanding(1.05, candidates, 0.14)).toBeCloseTo(1, 9);
-    expect(snapOrbitLanding(1.5, candidates, 0.14)).toBeNull();
+  it("moves no landing by more than 8 degrees or half the coast, so it never turns against the hand", () => {
+    let aimed = 0;
+    for (const yaw of ROUND) {
+      for (const yawVel of SPEEDS) {
+        const target = aimOrbitLanding(cloud, domainIds, yaw, yawVel);
+        if (target === null) continue;
+        aimed += 1;
+        const coast = projectOrbitLanding(yaw, yawVel) - yaw;
+        const moved = Math.abs(target - yaw - coast);
+        expect(moved).toBeLessThanOrEqual(0.14);
+        expect(moved / Math.abs(coast)).toBeLessThanOrEqual(0.5);
+      }
+    }
+    expect(aimed).toBeGreaterThan(100);
   });
 
-  it("treats candidates as 2pi periodic, folding many turns to the nearest equivalent angle", () => {
-    const snapped = snapOrbitLanding(1 + 4 * Math.PI + 0.03, [1], 0.14);
-    expect(snapped).not.toBeNull();
-    expect(snapped! - (1 + 4 * Math.PI)).toBeCloseTo(0, 9);
+  it("leaves a tilt with no turn in it, and a throw that ends far from every domain, to their own rest", () => {
+    for (const id of domainIds) expect(aimOrbitLanding(cloud, domainIds, frontOf(id) + 0.01, 0), id).toBeNull();
+    const farFromAll = ROUND.find((yaw) => domainIds.every((id) => Math.cos(yaw - frontOf(id)) < Math.cos(0.2)))!;
+    expect(throwTo(farFromAll, 0.004)).toBeNull();
   });
 
-  it("keeps the default window narrow, or the app moves the place the person set", () => {
-    expect(ORBIT_SNAP_WINDOW_RAD).toBeLessThan(0.25);
-  });
-
-  /*
-   * Solving τ from the release velocity keeps speed continuous when the hand lifts; a
-   * fixed τ turns this red.
-   */
-  it("derives tau from the release velocity: a faster release is shorter", () => {
-    const slow = orbitSnapTauMs(0.2, 0.0005);
-    const fast = orbitSnapTauMs(0.2, 0.002);
-    expect(fast).toBeLessThan(slow);
-    expect(orbitSnapTauMs(0.2, 0.002)).toBeCloseTo(100, 6);
-  });
-
-  it("keeps the arrival threshold below 1px and above 0, since exponential approach never arrives", () => {
-    expect(ORBIT_SNAP_ARRIVE_RAD).toBeGreaterThan(0);
-    // 1px on the outer ring ≈ 0.008 rad (the conversion in the constant's doc-block).
-    expect(ORBIT_SNAP_ARRIVE_RAD).toBeLessThan(0.008);
-  });
-
-  it("clamps tau to its range, preventing both a teleport and a spin that never stops", () => {
-    expect(orbitSnapTauMs(0.001, 1)).toBe(ORBIT_SNAP_TAU_MIN_MS);
-    expect(orbitSnapTauMs(10, 0.00001)).toBe(ORBIT_SNAP_TAU_MAX_MS);
-    // A target behind the direction of travel derives negative and falls to the cap.
-    expect(orbitSnapTauMs(-0.2, 0.002)).toBe(ORBIT_SNAP_TAU_MAX_MS);
-    expect(orbitSnapTauMs(0.2, 0)).toBe(ORBIT_SNAP_TAU_MAX_MS);
+  it("aims at no domain on the axis, which no turn brings nearer", () => {
+    const onAxis = { ...cloud, coords: new Map([["d0", { px: 0, py: 60, pz: 0 }]]) };
+    expect(aimOrbitLanding(onAxis, ["d0"], 0, 0.004)).toBeNull();
   });
 });
 

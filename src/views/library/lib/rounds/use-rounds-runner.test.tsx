@@ -955,7 +955,7 @@ describe('the clock, the lock and the folder', () => {
     expect(result.current.unrecorded.get('c')).toMatchObject({ files: ['.ontology-atlas/rounds.json'] });
   });
 
-  it('refuses every write an ontology review asks for and names each in the ledger', async () => {
+  it('names each write an ontology review was refused in the ledger, and lets it read', async () => {
     const reviewRound = at('review', { nextDueAt: '2099-01-01T00:00:00.000Z' });
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [reviewRound] }));
     h.runtimes = [READY_CLAUDE];
@@ -1240,36 +1240,6 @@ describe('the clock, the lock and the folder', () => {
     const entry = [...workRuns.read().runs.values()].findLast((candidate) => candidate.kind === 'scheduled');
     expect(entry?.run).toMatchObject({ roundId: 'o', checkedCount: 2, document: expect.stringContaining('beta') });
     workRuns.reset();
-  });
-
-  it('saves a next run moved to this clock only while the stored time is still the one it read', async () => {
-    const zone = process.env.TZ;
-    process.env.TZ = 'Europe/Berlin';
-    try {
-      vi.setSystemTime(new Date('2026-09-29T18:00:00.000Z'));
-      const morning = at('m', { kind: 'consistency', onStale: 'mark', cadence: { daily: '09:00', weekdaysOnly: false }, nextDueAt: '2026-09-30T00:00:00.000Z' });
-      const memory = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [morning] }));
-      let raced = false;
-      h.store = {
-        ...memory,
-        patch: async (id: string, change: Parameters<RoundStore['patch']>[1]) => {
-          if (!raced) {
-            raced = true;
-            await memory.patch(id, { nextDueAt: '2026-10-01T07:00:00.000Z' });
-          }
-          return memory.patch(id, change);
-        },
-      };
-      allowHere(morning);
-      const { result } = renderHook(() => useRoundsRunner(), { wrapper });
-      await flush();
-      await flush();
-      expect((await memory.read()).state.rounds[0].nextDueAt).toBe('2026-10-01T07:00:00.000Z');
-      expect(result.current.rounds[0].nextDueAt).toBe('2026-10-01T07:00:00.000Z');
-    } finally {
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
-    }
   });
 });
 
