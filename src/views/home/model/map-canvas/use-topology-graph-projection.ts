@@ -31,6 +31,7 @@ export function useTopologyGraphProjection({
   dustySlugs,
   selectedProject,
   selectedOntologyNodeId,
+  relationOpenedFromId,
   selectedSlug,
   deeplinkSourceReady,
   projectsLoaded,
@@ -49,6 +50,8 @@ export function useTopologyGraphProjection({
   dustySlugs: ReadonlySet<string>;
   selectedProject: Project | null;
   selectedOntologyNodeId: string | null;
+  /** The concept whose line is being read: its map stays as it is while the relation's panel stands. */
+  relationOpenedFromId: string | null;
   selectedSlug: string | null;
   deeplinkSourceReady: boolean;
   projectsLoaded: boolean;
@@ -119,7 +122,7 @@ export function useTopologyGraphProjection({
   const resolvedSelectionSlug = selectedProjectNodeId ?? selectedOntologyNodeId;
   const canvasSelectedSlug = resolveCanvasSelectedSlug({
     selectedSlug,
-    resolvedSlug: resolvedSelectionSlug,
+    resolvedSlug: resolvedSelectionSlug ?? relationOpenedFromId,
     sourceReady: deeplinkSourceReady,
     projectsLoaded,
     ontologyLoaded: insight !== null,

@@ -57,13 +57,15 @@
     "noVaultAction": "Open a document folder"
   },
   "locked": {
-    "examplesTitle": "What you can ask for",
+    "examplesTitle": "What you can ask for · Press one to put it in the box",
+    "draftWaits": "You can send this once Claude is ready. What you write stays.",
     "consentPromise": "Edits apply as the agent makes them, and you can undo each one. Turn on Ask before every write to approve each edit first."
   },
   "firstWords": {
     "missingDefinition": "Say what \"{title}\" means more clearly, in a sentence or two. Draft it for me",
     "missingDomain": "\"{title}\" is not filed under any group yet. Find where it belongs",
     "missingRelations": "Check whether \"{title}\" is missing any links",
+    "impact": "What is affected if “{title}” changes?",
     "codeChanged": "Check whether \"{title}\" is still right after {path} changed",
     "codeGone": "The file \"{title}\" rests on, {path}, is no longer there. Find where it went",
     "mapReview": "What looks most wrong on this map right now?",

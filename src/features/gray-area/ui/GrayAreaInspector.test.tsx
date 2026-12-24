@@ -26,7 +26,7 @@ const access = { code: 'source-root-not-granted', sourcePath: '/fixture/source',
 const preview = { projectSlug: 'project', sourcePath: access.sourcePath, sourceId: 'source', bindingDigest: digest, maxFiles: 2000 };
 const projectUid = '11111111-1111-4111-8111-111111111111';
 const uid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const selection = { projectSlug: 'project', projectUid, uids: [uid], names: ['Coupon'], label: 'Coupon', key: 'opening' };
+const selection = { projectSlug: 'project', projectUid, uids: [uid], names: ['Coupon'], projectName: 'Shop', label: 'Coupon', key: 'opening' };
 afterEach(() => { cleanup(); forgetGrayArea(selection); });
 
 const drift = { slug: 'elements/a', path: 'src/a.ts', documentChangedAt: '2026-11-13T00:00:00Z', documentCommit: 'd'.repeat(40), sourceChangedAt: '2026-12-22T00:00:00Z', sourceCommit: 'e'.repeat(40), subject: 'feat: lower case' };
@@ -497,13 +497,60 @@ it('checks again at one press, and shows a folder the person has not agreed to f
   expect(screen.getByTestId('gray-area-scope-preview')).toHaveTextContent('/fixture/moved');
   expect(calls('read_gray_area_evidence')).toHaveLength(4);
 });
-it.each(['scope_limit', 'scope_invalid'])('offers a narrower choice after %s', async (reason) => {
+it.each(['scope_limit', 'scope_invalid', 'reader_timeout'])('offers a narrower choice after %s', async (reason) => {
   native({ read_gray_area_evidence: refuse(reason) });
   const onNarrowScope = vi.fn();
   await checked({ onNarrowScope });
   fireEvent.click(await screen.findByRole('button', { name: en.continuation.chooseScopeAction }));
-  expect(onNarrowScope).toHaveBeenCalledOnce();
+  expect(onNarrowScope, 'the folder already agreed to goes with the next choice').toHaveBeenCalledExactlyOnceWith(access.sourcePath);
   expect(calls('read_gray_area_evidence')).toHaveLength(1);
+});
+it('says no code folder is connected, and reads the one connected there without another press', async () => {
+  native({ preview_gray_area_scope: refuse('binding_missing') });
+  let connected: (rootPath: string) => void = () => {};
+  const onStands = vi.fn();
+  render(panel({ onStands, connectCode: ({ onConnected }) => { connected = onConnected; return <button type="button">connect here</button>; } }, 'ko'));
+  expect(await screen.findByText('Shop의 코드 폴더를 아직 연결하지 않았어요.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'connect here' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: ko.retry }), 'trying again changes nothing').toBeNull();
+  await waitFor(() => expect(onStands).toHaveBeenLastCalledWith(false));
+  native();
+  act(() => connected(access.sourcePath));
+  expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
+  await waitFor(() => expect(onStands).toHaveBeenLastCalledWith(true));
+});
+it('shows the folder first when the one connected is not the one that was pressed', async () => {
+  native({ preview_gray_area_scope: refuse('source_missing') });
+  let connected: (rootPath: string) => void = () => {};
+  render(panel({ connectCode: ({ onConnected }) => { connected = onConnected; return null; } }));
+  expect(await screen.findByRole('button', { name: en.retry }), 'its drive may be back').toBeEnabled();
+  native();
+  act(() => connected('/fixture/source/inner'));
+  expect(await screen.findByTestId('gray-area-scope-preview')).toHaveTextContent(access.sourcePath);
+  expect(calls('read_gray_area_evidence')).toHaveLength(0);
+});
+it('reads nothing for a folder connected after the panel closed', async () => {
+  native({ preview_gray_area_scope: refuse('binding_missing') });
+  let connected: (rootPath: string) => void = () => {};
+  const connectCode: GrayAreaInspectorProps['connectCode'] = ({ onConnected }) => { connected = onConnected; return null; };
+  const view = render(panel({ connectCode }));
+  await screen.findByTestId('gray-area-unavailable');
+  view.rerender(panel({ connectCode, open: false }));
+  native();
+  act(() => connected(access.sourcePath));
+  expect(calls('preview_gray_area_scope')).toHaveLength(1);
+});
+it('blames no folder for a reason nobody named', async () => {
+  native({ preview_gray_area_scope: refuse('something new: /a/path') });
+  render(panel());
+  const said = await screen.findByTestId('gray-area-unavailable');
+  expect(said).toHaveTextContent(en.failure.unknown);
+  expect(said.textContent).not.toMatch(/folder|path/);
+});
+it('checks a scope chosen again at once, over the folder already agreed to', async () => {
+  native();
+  render(panel({ selection: { ...selection, agreed: access.sourcePath } }));
+  expect(await screen.findByTestId('gray-area-changed-source')).toBeVisible();
 });
 it.each(Object.entries({ en, ko }))('says that no document names a code location, and checks again once one does, in %s', async (locale, copy) => {
   native({ read_gray_area_evidence: refuse('scope_no_code') });

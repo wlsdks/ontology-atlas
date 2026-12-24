@@ -4,7 +4,7 @@
   "keyElement": "Component",
   "keyStale": "To review",
   "keyUnmarked": "{count, number} of them without a mark here",
-  "keyUncompared": "Not compared",
+  "keyUncompared": "Not compared with code",
   "keySelection": "Bright · selected and directly related",
   "units": "{capabilities, plural, one {# capability} other {# capabilities}} · {elements, plural, one {# component} other {# components}}",
   "stale": "{count, number} to review",

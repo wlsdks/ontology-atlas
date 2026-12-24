@@ -370,12 +370,28 @@ function leaveAt(arc: Arc, focus: Point, angle: number, fromFocus: boolean): voi
 /** The share of the turn the control point takes toward a line's new leaving angle. */
 const LEAVE_TURN = 0.5;
 
+/** The ink a chosen concept's other lines keep while the far end of one of them is pointed at. */
+const OTHER_LINES_INK = 0.3;
+
+/** The far end of one of the chosen concept's lines, while it is pointed at; null at rest. O(lines). */
+function pointedFarEnd(motion: GraphMotion): string | null {
+  const { hoveredNodeId } = F.input;
+  const { focusId, selected } = F.attention;
+  if (!selected || !hoveredNodeId || hoveredNodeId === focusId) return null;
+  for (let lineIndex = 0; lineIndex < motion.drawnCount; lineIndex += 1) {
+    const { line, current } = motion.drawn[lineIndex]!;
+    if (current && (line.from === hoveredNodeId || line.to === hoveredNodeId)) return hoveredNodeId;
+  }
+  return null;
+}
+
 export function focusLinks(motion: GraphMotion): void {
   const P = F.P;
   if (F.attention.focusId !== null) spreadLeaving(motion, F.attention.focusId);
   // A selection the map opened with (a deep link, a rebuilt world) changed nothing here, so it does not light.
   const chorded = motion.current.selected && motion.settled && Number.isFinite(motion.changedAt) && !F.input.reducedMotion;
   const devicePxPerCss = F.W > 0 ? F.input.ctx.canvas.width / F.W : 1;
+  const farEnd = pointedFarEnd(motion);
   for (let lineIndex = 0; lineIndex < motion.drawnCount; lineIndex += 1) {
     const { line, reach, current } = motion.drawn[lineIndex]!;
     if (reach <= DRAWN_INK) continue;
@@ -398,7 +414,7 @@ export function focusLinks(motion: GraphMotion): void {
     const spoke = alongSpoke(line.from, line.to);
     const ring = spoke ? P.selectedRingGapPx + P.selectedRingPx : 0;
     const ownsFrom = spoke && F.model.capabilityById.has(line.from) && fanShare(line.to) > 0;
-    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? F.bows.of(line.key, a, b) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1), false, 0, kind);
+    const mark = arcMark(a, b, spoke ? 0 : betweenDomains ? F.bows.of(line.key, a, b) : P.lineBow, LINE_TRIMS[0]! + (ownsFrom ? ring : 0), LINE_TRIMS[1]! + (spoke && !ownsFrom ? ring : 0), width, P.lineAlpha * (lift ?? 1) * (farEnd === null || line.from === farEnd || line.to === farEnd ? 1 : OTHER_LINES_INK), false, 0, kind);
     if (!mark) continue;
     const { a: start, b: end } = mark.path;
     if (reach * Math.hypot(end.x - start.x, end.y - start.y) * devicePxPerCss < 1) continue;

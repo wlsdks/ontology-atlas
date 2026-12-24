@@ -119,15 +119,16 @@ export function useOpenFolderRoot(): string | null {
 export function useGitAnswer<Value>(question: GitQuestion<Value> | null): GitAnswer<Value> {
   // The bundled example has no path of its own; it is dated by its files.
   const root = useOpenFolderRoot() ?? '';
-  const { manifest } = useLocalVault('manifest');
+  const { manifest, folderGone } = useLocalVault('manifest', 'folderGone');
   const folder = heldFolderOf(manifest);
   const look = useGitLook();
   const key = question && folder ? question.key : null;
   const at = folder?.identity ?? null;
 
   useEffect(() => {
-    if (question && folder && at) ask(slotOf(root, question.key), question, at, look, folder);
-  }, [question, root, folder, at, look]);
+    // Git refuses a folder that is not there, which would take away what it said while it was.
+    if (question && folder && at && !folderGone) ask(slotOf(root, question.key), question, at, look, folder);
+  }, [question, root, folder, at, look, folderGone]);
 
   const subscribe = useCallback(
     (listener: () => void) => {

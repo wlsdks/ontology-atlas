@@ -1,0 +1,8 @@
+{
+  "definition": "定義",
+  "includes": "扱うこと",
+  "excludes": "扱わないこと",
+  "evidence": "根拠",
+  "uncertainty": "確認できていないこと",
+  "openQuestions": "未解決の質問"
+}

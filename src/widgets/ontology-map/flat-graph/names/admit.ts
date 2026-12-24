@@ -665,6 +665,10 @@ export function admit(
   // A name a lens counts is never dropped for another: it goes down first, the focus's own aside.
   const tails = input.tails;
   if (tails) for (const cand of pending) if (!ids.has(cand.id) && cand.id !== input.focusId && tails.has(cand.id)) tryPlace(cand, true);
+  for (const id of input.fresh ?? []) {
+    const cand = pending.find((c) => c.id === id);
+    if (cand && !ids.has(id)) tryPlace(cand, true, false);
+  }
   // A name the step below showed stays wherever a side is clear of names, its side there first, and on
   // its row if it stood there; with none it goes, and still counts against its star.
   if (seed) for (const cand of pending) if (!ids.has(cand.id) && seed.ids.has(cand.id)) tryPlace(cand, true, false, (seed.sides.get(cand.id) ?? 0) < cand.rowSides ? "row" : "all");

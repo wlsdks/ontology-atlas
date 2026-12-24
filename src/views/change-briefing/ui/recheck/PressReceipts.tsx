@@ -8,7 +8,8 @@ import { NoticeLine } from './NoticeLine';
 export function PressReceipts({ board, onUndone }: { board: RecheckBoard; onUndone: (key: string) => void }) {
   const review = useTranslations('changeBriefing.review');
   const last = Object.entries(board.presses).at(-1);
-  const notices = Object.entries(board.notices);
+  // A document with an edit Git has not committed is told where its question is asked.
+  const notices = Object.entries(board.notices).filter(([, notice]) => notice.kind !== 'uncommitted');
   const rows = [board.triage.first, board.triage.tidy].flatMap(({ groups }) => groups.flatMap((group) => group.rows));
   const edited = new Set(notices.flatMap(([, notice]) => (notice.kind === 'edited' ? notice.keys : [])));
   const editedNames = rows.filter((row) => edited.has(rowKey(row))).map((row) => row.name).join(', ');

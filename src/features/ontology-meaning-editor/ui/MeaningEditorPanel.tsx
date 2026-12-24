@@ -9,6 +9,7 @@ import {
   relationsAllowedFor,
   type MeaningEditRelation,
 } from '@/entities/knowledge-graph';
+import { backToOwnWords, clashingFields, followFile, showFileText, type HeldWords } from '@/shared/lib/edit-provenance/words-over-file';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { closeKeepingUnsavedText, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -19,6 +20,7 @@ import { nameOrder } from '@/shared/lib/locale-text/text-order';
 import { Button, CloseButton, RowButton, Surface, Textarea } from '@/shared/ui';
 import { fieldLabel } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
+import { OutsideChangeChoice, useSaveOverLabel } from '@/shared/ui/fields/outside-change-choice';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { OntologyMapKindGlyph } from '@/shared/ui/ontology-node/map-kind-glyph';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -71,12 +73,31 @@ interface Draft {
   relation: MeaningEditRelation;
   targetId: string;
   why: string;
-  /** The reason the draft opened with, so a relation only being read holds nothing unsaved. */
+  /** The reason the document gave when the draft opened, or was last shown. */
   openedWhy: string;
+  /** The person's reason, put aside while they read the document's. */
+  asideWhy?: string | undefined;
+  /** The document changed the reason under the one typed here. */
+  isAsked?: boolean;
   from: { relation: MeaningEditRelation; targetId: string } | null;
 }
 
-const hasOwnReason = (draft: Draft) => draft.why !== draft.openedWhy;
+const hasOwnReason = (draft: Draft) => draft.why !== draft.openedWhy || draft.asideWhy !== undefined;
+
+const wordsOf = ({ why, openedWhy, asideWhy, isAsked }: Draft): HeldWords<{ why: string }> => ({
+  opened: { why: openedWhy },
+  values: { why },
+  aside: asideWhy === undefined ? null : { why: asideWhy },
+  asked: isAsked ? ['why'] : [],
+});
+
+const withWords = (draft: Draft, { opened, values, aside, asked }: HeldWords<{ why: string }>): Draft => ({
+  ...draft,
+  why: values.why,
+  openedWhy: opened.why,
+  asideWhy: aside?.why,
+  isAsked: asked.length > 0,
+});
 
 const rowKey = (row: MeaningEditorRelationRow) => `${row.direction}:${row.relation}:${row.otherId}`;
 
@@ -178,6 +199,17 @@ export function MeaningEditorPanel({
     }
   }
 
+  const openedRow = draft ? relations.find((row) => rowKey(row) === draft.key) : undefined;
+  /** The reason the document gives now; a relation being added, or taken out meanwhile, has none to compare. */
+  const writtenWhy = openedRow ? { why: openedRow.why ?? '' } : null;
+  if (draft && writtenWhy && !saving) {
+    const words = wordsOf(draft);
+    const followed = followFile(words, writtenWhy);
+    if (followed !== words) setDraft(withWords(draft, followed));
+  }
+  const hasClash = draft !== null && writtenWhy !== null && !saving && clashingFields(wordsOf(draft), writtenWhy).length > 0;
+  const applyLabel = useSaveOverLabel(hasClash, t('apply'));
+
   const candidateById = useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
   const holder = draft?.declaredBy ? candidateById.get(draft.declaredBy) ?? null : source;
   const target = draft ? candidateById.get(draft.targetId) ?? null : null;
@@ -260,7 +292,11 @@ export function MeaningEditorPanel({
     setSaving(true);
     setError(null);
     try {
-      if (await onApply(request, what, targetTitle, draft.declaredBy)) leaveDraft('written');
+      if (await onApply(request, what, targetTitle, draft.declaredBy)) {
+        // A reason put aside is in no document, so it stays with its row.
+        if (draft.asideWhy === undefined || what === 'removed') leaveDraft('written');
+        else setDraft({ ...draft, openedWhy: draft.why });
+      }
       else setError(t('noChanges'));
     } catch {
       setError(t('saveError'));
@@ -350,12 +386,11 @@ export function MeaningEditorPanel({
       if (matches[0]) chooseTarget(matches[0].id);
       return;
     }
-    apply();
+    if (!hasClash) apply();
   };
 
   const sentenceOf = (row: MeaningEditorRelationRow, name: string) =>
     t(`${row.direction === 'out' ? 'outgoing' : 'incoming'}.${row.relation}`, { name });
-  const openedRow = draft ? relations.find((row) => rowKey(row) === draft.key) : undefined;
   const allowed = relationsAllowedFor(holder?.kind ?? source.kind);
 
   return (
@@ -518,6 +553,12 @@ export function MeaningEditorPanel({
               }
               data-testid="meaning-editor-why"
             />
+            <OutsideChangeChoice
+              hasClash={hasClash}
+              isAside={draft.asideWhy !== undefined}
+              onShowFile={() => writtenWhy && setDraft(withWords(draft, showFileText(wordsOf(draft), writtenWhy)))}
+              onBackToMine={() => setDraft(withWords(draft, backToOwnWords(wordsOf(draft))))}
+            />
           </div>
         ) : (
           <div
@@ -588,7 +629,7 @@ export function MeaningEditorPanel({
                 {t('cancel')}
               </Button>
               <Button variant="primary" data-testid="meaning-editor-apply" onClick={apply} busy={saving} busyLabel={t('saving')} disabled={!canApply}>
-                {t('apply')}
+                {applyLabel}
               </Button>
             </>
           ) : (

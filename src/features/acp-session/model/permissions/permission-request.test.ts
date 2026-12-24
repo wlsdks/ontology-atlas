@@ -79,6 +79,11 @@ describe('toPermissionRequest: reads the path, not the title', () => {
     expect(toPermissionRequest({ toolCall, options: [] }).statedPaths).toEqual([]);
   });
 
+  it('keeps the files a delete lists apart from the stated ones, which rules read', () => {
+    const request = toPermissionRequest({ toolCall: { kind: 'delete', locations: [{ path: '/vault/a.md' }] } });
+    expect(request).toMatchObject({ statedPaths: [], filePath: null, alsoNamedPaths: ['/vault/a.md'] });
+  });
+
   it('reads the sentence the tool left when there is no title, the spot where the server asks itself', () => {
     /*
      * The vault server pauses a write with `elicitation/create`; `codex-acp` forwards it with no

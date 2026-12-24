@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { deadline } from "@/shared/lib/scheduling/delays";
+import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
 import { AcpChatPanel, AcpChatResizeHandle, AcpDockHeader, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
@@ -217,18 +218,8 @@ export function LibraryAgentDock({
         return surface.contains(document.activeElement) && !waitsForTarget;
       };
       const frame = frameRef.current;
-      if (land() || !frame) return;
-      const observer = new MutationObserver(() => {
-        if (land()) stop();
-      });
-      function stop() {
-        observer.disconnect();
-        window.removeEventListener("keydown", stop, true);
-        window.removeEventListener("pointerdown", stop, true);
-      }
-      observer.observe(frame, { subtree: true, childList: true, attributes: true, attributeFilter: ["disabled", "inert", "hidden"] });
-      window.addEventListener("keydown", stop, true);
-      window.addEventListener("pointerdown", stop, true);
+      if (frame) focusWhenDrawn(frame, land);
+      else land();
       return;
     }
     /* Only when the close left the keyboard nowhere — inside the now-inert dock or on
@@ -413,7 +404,6 @@ export function LibraryAgentDock({
                       aria-busy={filingAnswer || undefined}
                       tone="secondary"
                       hoverInk="strong"
-                      aria-label={tLibrary("wiki.fileAnswerTooltip")}
                     >
                       <FilePlus2 size={ICON_SIZE.sm} aria-hidden />
                       <span>{tLibrary(filingAnswer ? "localCompile.applying" : "wiki.fileAnswer")}</span>

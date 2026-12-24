@@ -265,7 +265,6 @@
       "newDocButtonLabel": "新建文档",
       "newDocDisabledHint": "要创建文档，请先打开本体文件夹：点击选择",
       "review": {
-        "changedPlain": "确认过一次，之后又有改动",
         "docChipRaised": "待决定",
         "unverifiablePlain": "无法读取此文件，不知道它是否有改动",
         "reviewedOn": "{date} 检查",

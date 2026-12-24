@@ -155,11 +155,15 @@ function OneRow({ state, ...acts }: Drawn & { state: RowState }) {
   const act = <RowAct state={state} {...acts} />;
   switch (state.kind) {
     case "asks": {
-      const { kind, names } = answerNews(state.asks, pageTitle);
-      const shownNames = names.slice(0, NAMES_SHOWN).join(", ");
+      const news = answerNews(state.asks, pageTitle);
+      const isMixed = news.length > 1;
+      const namesOf = (names: readonly string[], shown: number) => {
+        const listed = names.slice(0, shown).join(", ");
+        return names.length > shown ? t("answers.band.names", { names: listed, count: names.length - shown }) : listed;
+      };
       return (
-        <Row sentence={t(`answers.band.asks.${kind}`)} act={act} titles={names}
-          line={names.length > NAMES_SHOWN ? t("answers.band.names", { names: shownNames, count: names.length - NAMES_SHOWN }) : shownNames} />
+        <Row sentence={t(`answers.band.asks.${isMixed ? "mixed" : news[0]!.kind}`)} act={act} titles={news.flatMap(({ names }) => names)}
+          line={news.map(({ kind, names }) => isMixed ? t(`answers.band.moved.${kind}`, { names: namesOf(names, 1) }) : namesOf(names, NAMES_SHOWN)).join(" · ")} />
       );
     }
     case "writing":

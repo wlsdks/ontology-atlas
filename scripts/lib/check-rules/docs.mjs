@@ -57,6 +57,16 @@ export const rules = [
     ],
   },
   {
+    order: 216,
+    command: 'cargo test --manifest-path src-tauri/Cargo.toml -p confined-files --test one_build_of_the_app',
+    reason: 'a crate manifest changed: testing the app beside any crate must reuse the one build of the app',
+    matches: [
+      /^src-tauri\/Cargo\.(?:toml|lock)$/,
+      /^src-tauri\/crates\/[^/]+\/Cargo\.toml$/,
+      /^src-tauri\/crates\/confined-files\/tests\/one_build_of_the_app\.rs$/,
+    ],
+  },
+  {
     order: 220,
     // The accident this net actually catches is "a document moved or the vault was
     // regenerated but the prose citing it stayed", which only happens in a PR that

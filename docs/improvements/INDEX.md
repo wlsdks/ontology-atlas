@@ -57,6 +57,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
+- [One build of the app serves every selection of crates](checks/one-build-of-the-app.md): testing the app beside another crate builds in 10 s of processor time instead of 177 (2026-12-24)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
 - [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): estimated from past runs: a pull request from 71 machine minutes to 26; measured: one whole run took 69; no full day is measured yet (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
@@ -67,6 +68,7 @@ What these files are and how to write one: [README.md](README.md).
 - [Rust tests run in a process each, many at a time](checks/rust-tests-run-in-one-process-each.md): the whole Rust workspace went from 279 s to 91 s locally (2026-12-11)
 - [Slow checks run once when several branches are built side by side](checks/slow-checks-run-once-for-parallel-work.md): not measured as a whole; the same files had been checked three times, in 14.8, 8.1 and 5.3 minutes (2026-12-19)
 - [Browser tests that read a screen at rest run side by side](checks/still-screens-are-tested-side-by-side.md): 293 s of tests finish in 129 s on four workers (2026-12-19)
+- [The structure rules read the source fewer times](checks/structure-rules-read-the-source-less.md): the two tests that read all the Rust source take 8.5 s of processor time instead of 17 (2026-12-24)
 - [Tests that visit every screen open the folder once](checks/sweeps-walk-one-open-folder.md): five sweeps took 155 s of test time and now take 72 (2026-12-19)
 - [Test files that change nothing shared load the code once](checks/test-files-share-loaded-code.md): the contract tests went from 20.0 s to 13.5 s, with a third less processor time (2026-12-11)
 - [Tests wait for what happens, not for a fixed time](checks/tests-wait-for-the-event-not-for-a-time.md): a browser test that watched a folder for 20 s went from 21.1 s to 1.2 s (2026-12-22)
@@ -112,6 +114,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A key typed into search matches the names once](app-speed/search-matches-once-for-each-key.md): 12,021 concepts: from 29.6 ms to 7.4 ms for each key (2026-11-29)
 - [Slow system work no longer runs on the thread that draws the window](app-speed/slow-system-calls-leave-the-window-thread.md): 15 commands for files and keys, and 26 others before them, no longer stop the window (2026-11-18)
 - [The side rail stays in place while screens change](app-speed/the-side-rail-stays-in-place.md): not measured in time; the rail is no longer rebuilt and no empty frame is shown (2026-07-19)
+- [The marks that say an agent is working take no processor time](app-speed/working-marks-cost-no-cpu.md): the app at 1% of a processor core instead of 17% while an agent works (2026-12-24)
 
 ## Map
 

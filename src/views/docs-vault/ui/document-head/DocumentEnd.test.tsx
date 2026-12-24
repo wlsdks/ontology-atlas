@@ -24,7 +24,7 @@ const lacking: DocumentProblems = { issues: [{ code: 'boundary-missing', severit
 function end(props: Partial<Parameters<typeof DocumentEnd>[0]> = {}) {
   return render(
     <IntlProvider locale="en" messages={en}>
-      <DocumentEnd doc={note('capabilities/a')} problems={null} offMap={null} linkedFrom={[]} onNavigate={vi.fn()} acts={acts} busy={false} bandAsks={false} {...props} />
+      <DocumentEnd doc={note('capabilities/a')} problems={null} offMap={null} linkedFrom={[]} onNavigate={vi.fn()} acts={acts} onSaveFirst={null} busy={false} bandAsks={false} {...props} />
     </IntlProvider>,
   );
 }
@@ -64,6 +64,14 @@ it('takes a reader\'s mark once, and never beside a band that asks', () => {
   end({ doc: note('capabilities/a', { kind: 'capability', reviewed_at: '2026-11-02' }) });
   expect(screen.getByTestId('doc-meaning-time')).toHaveTextContent('Marked as still right on Nov 2, 2026');
   expect(screen.queryByRole('button', { name: 'Still right' })).not.toBeInTheDocument();
+});
+
+it('takes no mark while the page draws words the file does not hold', () => {
+  const onSaveFirst = vi.fn();
+  end({ onSaveFirst });
+  expect(screen.queryByRole('button', { name: 'Still right' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Open your edit' }));
+  expect(onSaveFirst).toHaveBeenCalledOnce();
 });
 
 it('says why a document is not on the map, and points to the choice only where one can be made', () => {

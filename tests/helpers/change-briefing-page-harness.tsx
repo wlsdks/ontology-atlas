@@ -4,13 +4,15 @@
  * Import it first, so its mocks are registered before the page loads. `leave()` unmounts the page and
  * `visit()` draws it again, which is what a route away and back does: arrival memory outlives both.
  */
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useSearch } from '@tanstack/react-router';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
 import { expect, vi } from 'vitest';
 
 import { resetGitAnswers } from '@/features/vault-ontology/model/git-answers';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
+import { reviewSearch } from '@/shared/lib/navigation/screen-searches';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import enMessages from '../../messages/en.json';
 import { renderInAppRouter } from './app-router';
@@ -58,6 +60,12 @@ export interface ChangesPage {
   bridge: BriefingBridge;
   visit: () => Promise<void>;
   leave: () => void;
+  /** The browser's Back, on the page as it stands. */
+  back: () => Promise<void>;
+  /** The query the address holds now. */
+  query: () => string;
+  /** How many steps the address stands above the first one. */
+  step: () => number;
   /** A route away and back: the page unmounts and draws again, arrival memory kept. */
   leaveAndReturn: () => Promise<void>;
   /** A window reload: arrival memory is gone, `localStorage` stays. */
@@ -79,9 +87,16 @@ export interface ChangesOptions {
   operations?: OperationFakes;
   /** The Unverified tab the route hands the page; its own screen is proven beside it. */
   unverified?: UnverifiedTab;
+  address?: string;
 }
 
-export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, operations = {}, unverified = NO_UNVERIFIED }: ChangesOptions = {}): Promise<ChangesPage> {
+/** The page as its route draws it, from the address. */
+function AddressedPage({ unverified }: { unverified: UnverifiedTab }) {
+  const { view, commit, files } = reviewSearch(useSearch({ strict: false }));
+  return <ChangeBriefingPage runner={null} addressedTab={view} addressedStep={{ commit, files }} unverified={unverified} />;
+}
+
+export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, wrap, operations = {}, unverified = NO_UNVERIFIED, address = '/en/changes/' }: ChangesOptions = {}): Promise<ChangesPage> {
   localStorage.clear();
   sessionStorage.clear();
   clearArrivalMemory();
@@ -102,14 +117,15 @@ export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, w
     example: false,
     ...vault,
   };
+  let shown: Awaited<ReturnType<typeof renderInAppRouter>>;
   const visit = async () => {
-    await renderInAppRouter(
+    shown = await renderInAppRouter(
       <FixedLocalVault vault={fixed}>
         <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
-          <ChangeBriefingPage runner={null} unverified={unverified} />
+          <AddressedPage unverified={unverified} />
         </IntlProvider>
       </FixedLocalVault>,
-      { address: '/en/changes/' },
+      { address },
     );
   };
   await visit();
@@ -117,6 +133,9 @@ export async function openChanges({ mode = 'ready', vault = {}, notes = NOTES, w
     bridge,
     visit,
     leave: () => cleanup(),
+    back: async () => { await act(async () => shown.history.back()); },
+    query: () => shown.router.state.location.searchStr,
+    step: () => shown.history.location.state.__TSR_index,
     leaveAndReturn: async () => { cleanup(); await visit(); },
     reload: async () => {
       cleanup();

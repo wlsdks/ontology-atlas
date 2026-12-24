@@ -9,16 +9,13 @@ import { StateMark } from '@/shared/ui/marks/state-mark';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { UnknownFigure } from '../model/unknown-figures';
-import { FigureMark } from './state-marks';
+import { FIGURE_LABEL, FigureMark } from './state-marks';
 import { UnreadMenu } from './UnreadMenu';
 
 const RING_RADIUS = 6;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 /** What a person moves on, in the order they matter. */
-const PERSON_FIGURES = [
-  { figure: 'forYou', label: 'figureForYou' },
-  { figure: 'needsRun', label: 'figureNeedsRun' },
-] as const;
+const PERSON_FIGURES = ['question', 'kept', 'needsRun'] as const;
 /** A figure's words, spoken alone once the strip has no room for them; the mark and count stay. */
 const LABEL_CLASS = '@max-[43rem]/strip:sr-only';
 
@@ -130,19 +127,19 @@ export function UnknownsStrip({ counts, figure, onPickFigure, unread, check, set
             className={cn('-ml-2.5 flex-none px-2.5 text-[color:var(--color-text-tertiary)]', figure === 'unread' && 'bg-[color:var(--color-overlay-2)]')}
           >
             <FigureMark figure="unread" />
-            {t('figureUnread')}
+            {t(FIGURE_LABEL.unread)}
             <span className="font-mono tabular-nums">0</span>
           </Button>
         )}
         <Check state={check} unread={counts.unread} />
         <div className="ml-auto flex flex-none items-center gap-1">
-          {PERSON_FIGURES.map(({ figure: each, label }) => (
+          {PERSON_FIGURES.map((each) => (
             <Button
               key={each}
               type="button"
               variant="ghost"
               size="sm"
-              title={t(label)}
+              title={t(FIGURE_LABEL[each])}
               data-testid={`unknowns-figure-${each}`}
               data-count={counts[each]}
               aria-pressed={figure === each}
@@ -150,7 +147,7 @@ export function UnknownsStrip({ counts, figure, onPickFigure, unread, check, set
               className={cn('px-2.5', counts[each] === 0 && 'text-[color:var(--color-text-tertiary)]', figure === each && 'bg-[color:var(--color-overlay-2)]')}
             >
               <FigureMark figure={each} />
-              <span className={LABEL_CLASS}>{t(label)}</span>
+              <span className={LABEL_CLASS}>{t(FIGURE_LABEL[each])}</span>
               <span className="font-mono tabular-nums">{counts[each]}</span>
             </Button>
           ))}

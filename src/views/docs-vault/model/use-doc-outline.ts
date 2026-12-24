@@ -4,6 +4,7 @@ import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-
 import { shouldShowOutlineRail } from '@/widgets/doc-reading-pane';
 import type { VaultDocDetail } from '@/entities/docs-vault';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import type { SectionHeading } from '@/shared/lib/vault-document/concept-sections';
 
 type VaultHeading = VaultDocDetail['headings'][number];
 
@@ -13,11 +14,14 @@ export function useDocOutline({
   docHeadings = NO_HEADINGS,
   setActiveHeadingSlug,
   paintedDoc,
+  sectionHeading,
 }: {
   docHeadings: VaultHeading[] | undefined;
   setActiveHeadingSlug: (slug: string | null) => void;
   /** The document whose body stands on the page; `null` before the first. */
   paintedDoc: string | null;
+  /** The words the page shows for a heading, so the outline reads as the page does. */
+  sectionHeading: SectionHeading;
 }) {
   const router = useRouter();
   // The router looks for the address's heading as soon as the page is drawn, before the body was read, and never again.
@@ -42,11 +46,12 @@ export function useDocOutline({
       seen.set(heading.text, occurrence);
       return {
         ...heading,
+        text: sectionHeading(heading.text),
         duplicate: (totals.get(heading.text) ?? 0) > 1,
         occurrence,
       };
     });
-  }, [docHeadings]);
+  }, [docHeadings, sectionHeading]);
   const showOutlineRail = shouldShowOutlineRail(outlineHeadings.length);
   const handleHeadingNavigate = useCallback(
     (slug: string) => {

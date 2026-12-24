@@ -11,7 +11,7 @@ pub(super) mod stamps;
 mod tests;
 pub(super) mod uncommitted;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +36,17 @@ const COMMITS_READ: usize = 20;
 /// A worktree with more uncommitted entries than this is counted in full, but only these are
 /// stat'd for the ones that changed last, and the field draws none of them.
 const UNCOMMITTED_HELD: usize = 5000;
+/// What the Git screen lists (`git/repository_files/listing.rs`), so that Monitor's count is its badge's.
+/// The badge alone also finds an edit Git was told not to look for, and takes two spellings of one name
+/// for one file: both cost reads of the whole index.
+const STATUS: [&str; 6] = [
+    "status",
+    "--porcelain=v2",
+    "-z",
+    "--find-renames",
+    "--ignore-submodules=none",
+    "--untracked-files=all",
+];
 /// The most uncommitted paths the page lists by name. The count still covers them all.
 const FILES_LISTED: usize = 500;
 /// The most files changed beyond the base listed by name; the count covers them all.
@@ -98,7 +109,7 @@ pub(crate) struct WorktreeActivity {
     /// Whether the worktree stands on the base branch, so `commits` are that branch's own newest
     /// rather than the commits beyond it.
     pub(crate) on_base: bool,
-    /// Tracked files changed and untracked entries (an untracked folder counts once).
+    /// The changed files, each new one by itself, as the badge on Git's tile counts them.
     pub(crate) uncommitted: Option<u32>,
     /// The uncommitted path, relative to the worktree in Git's `/` spelling, that changed last.
     pub(crate) latest_file: Option<String>,
@@ -570,18 +581,7 @@ fn uncommitted(
     budget: &Budget,
 ) -> Result<WorktreeActivity, Late> {
     let read_at_ms = now_ms();
-    let status = match git_read(
-        folder,
-        &[
-            "status",
-            "--porcelain=v2",
-            "-z",
-            "--no-renames",
-            "--ignore-submodules=all",
-            "--untracked-files=normal",
-        ],
-        budget,
-    ) {
+    let status = match git_read(folder, &STATUS, budget) {
         Ok(status) => Some(status),
         Err(Halt::Refused(_)) => None,
         Err(Halt::Late) => return Err(Late),
@@ -644,8 +644,9 @@ fn nothing_known() -> WorktreeActivity {
     }
 }
 
-/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, and how each
-/// changed. `git rm --cached` of a kept file gives its path twice: removed, then untracked.
+/// The paths `git status --porcelain=v2 -z` lists as changed, unmerged or untracked, each once, and how
+/// each changed. Git gives the path of a file that `git rm --cached` took out twice, removed and
+/// untracked: it is still there, so it is not a removed one.
 pub(crate) fn parse_status(text: &str) -> Vec<(Change, String)> {
     let mut paths = Vec::new();
     let mut fields = text.split('\0');
@@ -669,6 +670,12 @@ pub(crate) fn parse_status(text: &str) -> Vec<(Change, String)> {
             fields.next();
         }
     }
+    let untracked: HashSet<String> = paths
+        .iter()
+        .filter(|(change, _)| *change == Change::Untracked)
+        .map(|(_, path)| path.clone())
+        .collect();
+    paths.retain(|(change, path)| *change != Change::Removed || !untracked.contains(path));
     paths
 }
 

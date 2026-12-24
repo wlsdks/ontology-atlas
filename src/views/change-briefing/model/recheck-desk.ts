@@ -28,6 +28,8 @@ export interface ScopedPress extends SettledPress, SavedMeanwhile {
 /** What the last press or Undo from a row or group could not do. */
 export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
+  /** Its document holds an edit Git has not committed, or takes no mark. */
+  | { kind: 'uncommitted' | 'unmarkable'; name: string }
   /** Told on the row itself, which may stand under another change by then. */
   | { kind: 'code-moved'; name: string }
   /** What is behind the row was read by the press itself, so it marked nothing. */

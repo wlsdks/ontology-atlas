@@ -12,13 +12,14 @@ const EMPTY_SECTION_CLASS = 'text-body text-[color:var(--color-text-tertiary)]';
 /** How the reader names a wiki page's five fixed sections, and what it says under one left empty. */
 export interface WikiSectionWords {
   labels: ReadonlyMap<string, string>;
-  empty: string;
+  /** Null leaves an empty section out: an answer to one question owes no word on what it has none of. */
+  empty: string | null;
 }
 
 /**
  * A level-2 heading that is one of the fixed sections reads in the reader's language (its anchor
- * keeps the file's English slug), and one with nothing before the next heading says so. O(n) in
- * the top-level nodes.
+ * keeps the file's English slug), and one with nothing before the next heading says so or is left
+ * out. O(n) in the top-level nodes.
  */
 function nameSections(root: MarkdownNode, words: WikiSectionWords) {
   const children = root.children ?? [];
@@ -26,6 +27,10 @@ function nameSections(root: MarkdownNode, words: WikiSectionWords) {
     if (!nameWikiSection(children[index]!, words.labels)) continue;
     const next = children[index + 1];
     if (next === undefined || (next.type === 'heading' && (next.depth ?? 6) <= 2)) {
+      if (words.empty === null) {
+        children.splice(index, 1);
+        continue;
+      }
       children.splice(index + 1, 0, {
         type: 'paragraph',
         children: [{ type: 'text', value: words.empty }],

@@ -11,6 +11,8 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { projectsOfManifest, useLocalVaultActions, useLocalVaultState } from '@/entities/vault-session';
 import { useDocumentProblems } from '@/features/vault-ontology';
 import { Button, IconButton } from '@/shared/ui';
+import { wroteInApp } from '@/shared/lib/edit-provenance/app-write-windows';
+import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
@@ -69,7 +71,7 @@ export function DocsVaultDocumentPane({
   title: string;
   titleAnchor: string | undefined;
   wayBackIsMap: boolean;
-  onBodyPainted: (doc: string, body: { title: string | null } | null) => void;
+  onBodyPainted: (doc: string, body: { title: string | null; text: string } | null) => void;
   editing: boolean;
   setEditing: (editing: boolean, line?: number | null) => void;
   /** The line of the file the editor opens on, when a fault sent the person there. */
@@ -110,7 +112,8 @@ export function DocsVaultDocumentPane({
 }) {
   const t = useTranslations('docsVault');
   const tExample = useTranslations('firstRun.example');
-  const localVault = useLocalVaultState('agentActivityStatus', 'example', 'selfEditTimestamps');
+  const localVault = useLocalVaultState('agentActivityStatus', 'example', 'handle', 'selfEditTimestamps');
+  const rootPath = localVault.handle ? getTauriVaultRootPath(localVault.handle) ?? null : null;
   const { createDoc, open: openFolder, saveDoc } = useLocalVaultActions();
   // A document renamed outside keeps its identity; these words are then a document of their own.
   const saveAsNew = useCallback((slug: string, content: string) => createDoc(slug, content, { asOwnNote: true }), [createDoc]);
@@ -136,6 +139,7 @@ export function DocsVaultDocumentPane({
   const draftText = useWaitingDraft(draftScope, selectedDoc.slug, !editing);
   // The example takes no write, so no draft of it can wait.
   const unsavedText = canEditCurrent ? draftText : null;
+  const saveFirst = unsavedText === null ? null : () => setEditing(true);
   const offMap = offMapReason(selectedDoc, projects);
   const chooseKind = () => {
     setProperties({ slug: selectedDoc.slug, choosesKind: true });
@@ -209,6 +213,7 @@ export function DocsVaultDocumentPane({
           key={`band:${selectedDoc.slug}`}
           band={band}
           busy={reviewBusy}
+          onSaveFirst={saveFirst}
           acts={canEditCurrent && getDocContent ? {
             onFixLine: (line) => setEditing(true, line),
             onDecided: () => void handleReviewWrite('release'),
@@ -241,6 +246,7 @@ export function DocsVaultDocumentPane({
             onGiveUid: () => void handleGiveUid(),
             onStillRight: () => void handleReviewWrite('confirm'),
           } : null}
+          onSaveFirst={saveFirst}
           busy={reviewBusy}
           bandAsks={selectedReviewRow !== undefined}
         />
@@ -265,6 +271,7 @@ export function DocsVaultDocumentPane({
         resolveRef={(token) => refSlugResolver.get(token) ?? null}
         agentActivityStatus={localVault.agentActivityStatus}
         selfEditTimestamps={localVault.selfEditTimestamps}
+        wroteInAppAt={(slug, atMs) => rootPath !== null && wroteInApp(rootPath, atMs, slug)}
       />
     </>
   );

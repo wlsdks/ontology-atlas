@@ -6,6 +6,7 @@ import { useLocalVaultState } from '@/entities/vault-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { cn } from '@/shared/lib/cn';
+import { gitDocumentAddress } from '@/shared/lib/navigation/git-address';
 import type { CitedCode } from '@/shared/contract/git';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { Button, buttonVariants } from '@/shared/ui';
@@ -74,6 +75,10 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
   if (!board.canWrite) return null;
   const isMark = canMarkStillTrue(row);
   if (!isMark && !canMarkChecked(row)) return null;
+  if (isMark && board.hold === null && board.uncommitted.has(row.docSlug!)) return <div data-testid="recheck-uncommitted">
+    <p className="text-label text-[color:var(--color-text-secondary)] [word-break:keep-all]">{recheck('uncommitted')}</p>
+    <Link {...gitDocumentAddress(row.docSlug!)} aria-label={recheck('openInGitLabel', { concept: row.name })} className={cn(buttonVariants({ variant: 'outline', size: 'md' }), 'mt-2 w-full')}>{recheck('openInGit')}</Link>
+  </div>;
   const isGone = row.reason === 'stale' && row.pathGone === true;
   const isHeld = isMark && board.hold !== null;
   // It waits without being disabled, so the keyboard stays on it from one question to the next.
@@ -83,7 +88,7 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
     if (isMark) board.settle(scope, [row], place);
     else board.check(row, isGone ? recheck('checkedGone') : undefined);
   };
-  const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter(canMarkStillTrue) : [];
+  const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
   return <div>
     <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld} disabled={isHeld}
       aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={answer}>

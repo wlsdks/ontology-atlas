@@ -1,6 +1,10 @@
 {
   "connect": "连接代码文件夹",
   "useThis": "连接此文件夹",
+  "connectNamed": "连接到 {project}",
+  "chooseNamed": "选择 {project} 的代码文件夹",
+  "whose": "这是哪个项目的代码？",
+  "whichProject": "要连接哪个项目的代码文件夹？",
   "chooseOther": "选择其他文件夹",
   "pickerTitle": "选择代码文件夹",
   "failed": "连接失败。请再按一次或选择其他文件夹。",

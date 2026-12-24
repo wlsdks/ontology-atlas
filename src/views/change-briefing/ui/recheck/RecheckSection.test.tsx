@@ -54,7 +54,7 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', changesOf: () => null, presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', changesOf: () => null, presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), uncommitted: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
@@ -302,6 +302,14 @@ describe('Review', () => {
     expect(screen.queryByTestId('review-skip')).toBeNull();
   });
 
+  it('says before any press that a document holds uncommitted edits, and opens it in Git instead', () => {
+    const { page } = parts(1);
+    render(page([], { uncommitted: new Set(['capabilities/p0']) }));
+    expect(screen.getByTestId('recheck-uncommitted')).toHaveTextContent('This document has edits that are not committed.');
+    expect(screen.queryByTestId('review-still-right')).toBeNull();
+    expect(screen.getByRole('link', { name: 'See the document of part 0 in Git' }).getAttribute('href')).toMatch(/git\/\?document=capabilities%2Fp0/);
+  });
+
   it('goes on to the question that followed the answered one, and an Undo brings the answered one back', () => {
     const { page } = parts(5);
     const undo = vi.fn();
@@ -311,7 +319,7 @@ describe('Review', () => {
     const after = { presses: { 'press-1': pressOn('capability:p1', 'part 1') }, undo };
     rerender(page([1], after));
     expect([asked(), screen.getByTestId('review-position').textContent]).toEqual([expect.stringContaining('“part 2”'), '2 / 4']);
-    expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked “part 1” as still right.');
+    expect(screen.getByTestId('recheck-settled')).toHaveTextContent('Marked “part 1” as still right and committed it.');
     fireEvent.click(screen.getByTestId('recheck-undo'));
     expect(undo).toHaveBeenCalledWith('press-1');
     expect(asked(), 'until it is back, the one on screen stays').toContain('“part 2”');

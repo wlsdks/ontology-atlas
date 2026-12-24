@@ -265,7 +265,6 @@
       "newDocButtonLabel": "新規文書",
       "newDocDisabledHint": "文書を作るにはオントロジーフォルダを開いてください。クリックして選びます",
       "review": {
-        "changedPlain": "一度確認された後に変更されました",
         "docChipRaised": "決めること",
         "unverifiablePlain": "このファイルを読み取れないため、変更されたかどうかは不明です",
         "reviewedOn": "{date}に確認",

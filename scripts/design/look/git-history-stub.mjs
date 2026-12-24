@@ -83,7 +83,8 @@ function readHistory(root, prefix, files) {
       return path ? [{ change, path }] : [];
     })];
   }));
-  return { changes, since, subjects, cited: readCitedCode(root, files, changes.documents), diffs: readDiffs(root, since, changes.documents), head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
+  const uncommitted = git(root, ["diff", "--name-only", "HEAD", "--", ...documents.map((entry) => entry.repoPath)]).split("\n").filter(Boolean).map((name) => name.slice(prefix.length));
+  return { changes, uncommitted, since, subjects, cited: readCitedCode(root, files, changes.documents), diffs: readDiffs(root, since, changes.documents), head: git(root, ["rev-parse", "HEAD"]).trim(), branch: checkedOut(root) };
 }
 
 const LINE_CITE = /([\w./@$+-]+\.\w+):L(\d+)(?:-L?(\d+))?/g;
@@ -220,6 +221,8 @@ function answerFromHistory(history) {
       }
       case "last_work":
         return history.last.read;
+      case "git_uncommitted_paths":
+        return { changed: args.vaultPaths.filter((file) => history.uncommitted.includes(file)), unchecked: [] };
       case "git_source_briefing_patch":
         return args.path in history.last.patches ? { status: "measured", patch: history.last.patches[args.path], truncated: false } : fallback(command, args);
       case "git_recheck_marks_hold":

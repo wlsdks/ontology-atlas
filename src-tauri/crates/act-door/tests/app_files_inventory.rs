@@ -104,7 +104,7 @@ impl<'a> Inventory<'a> {
         let named: BTreeSet<&str> = function.named().collect();
         self.functions
             .iter()
-            .filter(move |other| other.is_a_constant() && named.contains(other.name.as_str()))
+            .filter(move |other| named.contains(other.name.as_str()) && other.is_a_constant())
             .chain([function])
             .flat_map(|other| other.texts.iter().map(String::as_str))
     }

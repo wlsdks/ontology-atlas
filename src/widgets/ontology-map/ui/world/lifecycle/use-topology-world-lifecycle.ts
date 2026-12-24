@@ -55,7 +55,7 @@ import { mapChangeOf } from "../../../flat-graph/arrival/map-change";
 import { readAgentMarks } from "../../../model/ambient/agent-marks/agent-marks-store";
 import { carryDrawnMarks } from "../../../flat-graph/frame/plan";
 import { FLAT_MOTION } from "../../../flat-graph/motion";
-import { claimFlatGraphFolder, settleFlatGraph } from "../../../flat-graph/scene";
+import { claimFlatGraphFolder, forgetFlatGraphPlaces, settleFlatGraph } from "../../../flat-graph/scene";
 import { heldMapGraph, holdMapGraph } from "@/shared/lib/open-vault/view-layout/map-graph";
 import { readFlatGraphTokens } from "../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../render/labels";
@@ -108,6 +108,8 @@ interface Dependencies {
   onVisibleCountChange: ((visible: number) => void) | undefined;
   onGraphStatsChange: ((stats: { nodes: number; relations: number; }) => void) | undefined;
   dataSourceKey: string | null;
+  /** Counts the person's presses of Arrange again. */
+  relayoutToken: number;
   assembleOnOpen: boolean;
   arrivingDocuments: number;
   fittedDataSourceKeyRef: RefObject<string | null>;
@@ -254,6 +256,7 @@ export function useTopologyWorldLifecycle({
   onVisibleCountChange,
   onGraphStatsChange,
   dataSourceKey,
+  relayoutToken,
   assembleOnOpen,
   arrivingDocuments,
   fittedDataSourceKeyRef,
@@ -506,6 +509,17 @@ export function useTopologyWorldLifecycle({
     runningBuildRef.current?.cancel();
     runningBuildRef.current = null;
   }, []);
+  const arrangedForTokenRef = useRef(relayoutToken);
+  const arrangingAfreshRef = useRef(false);
+  // Before the building effect, whose next layout then starts from no remembered place.
+  useEffect(() => {
+    if (relayoutToken === arrangedForTokenRef.current) return;
+    arrangedForTokenRef.current = relayoutToken;
+    if (!worldRef.current?.dial?.scene.graph || view3dRef.current || realmDataRef.current !== null) return;
+    forgetFlatGraphPlaces();
+    arrangingAfreshRef.current = true;
+    setArrangeAttempt((attempt) => attempt + 1);
+  }, [realmDataRef, relayoutToken, view3dRef, worldRef]);
   const latest = useLatestRef({ nodes, edges, onGraphStatsChange, onVisibleCountChange, dataSourceKey, loadProgress, applySource, flatLayoutSource, mapModelSource, radialLayoutSource, onArrangeFailureChange });
   useEffect(() => {
     const live = latest.current;
@@ -691,7 +705,10 @@ export function useTopologyWorldLifecycle({
         aimOverview(world, tokens, arrivalStill);
         if (!arrivalStill && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight);
       } else {
-        if (overviewHeld && !armAssembly) followOverview(world, tokens);
+        if (overviewHeld && !armAssembly) {
+          if (arrangingAfreshRef.current) aimOverview(world, tokens, false);
+          else followOverview(world, tokens);
+        }
         if (!grew && !armAssembly && previousWorld && realmDataRef.current === null && !isTierAssembling(world)) travelToPlaces(previousWorld, world, tokens, inFlight, settling.size > 0);
       }
       if (!grew && !armAssembly && previousWorld?.dial?.scene.graph && world.dial?.scene.graph && !view3dRef.current && realmDataRef.current === null) {
@@ -705,6 +722,7 @@ export function useTopologyWorldLifecycle({
         held: inHand() || pointerMachineRef.current.phase !== "idle",
         lastTouchedAt: lastInputMsRef.current,
       }), () => setArrangeAttempt((attempt) => attempt + 1));
+      arrangingAfreshRef.current = false;
       trySnapInitialCamera(tokens);
       lastActiveMsRef.current = performance.now();
       const namedSince = latest.current.dataSourceKey;

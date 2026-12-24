@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
+import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Link } from '@/shared/ui/routing/link';
@@ -9,6 +10,7 @@ import { staleParts } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import type { RecheckReading } from '../../model/use-recheck';
 import type { ReviewQueue } from '../../model/use-review-queue';
+import { NOTICE_ROOM } from '../notice-room';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { PressReceipts } from './PressReceipts';
@@ -53,7 +55,7 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
     <h2 id={headingId} className="sr-only">{t('title')}</h2>
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;
-  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className="flex flex-1 flex-col gap-6 pt-6">
+  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('flex flex-1 flex-col gap-6 pt-6', NOTICE_ROOM)}>
     {allSettled ? <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{t('allSettled')}</h2>
       : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {onlyGone ? <p className="text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('ledeGone', { count: remaining })}. {lookedIn}</p> : null}

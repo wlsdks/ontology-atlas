@@ -20,6 +20,7 @@ export type FirstWordsIntent =
   | { kind: 'missing-definition'; ref: string; title: string }
   | { kind: 'missing-domain'; ref: string; title: string }
   | { kind: 'missing-relations'; ref: string; title: string }
+  | { kind: 'impact'; ref: string; title: string }
   | { kind: 'code-changed' | 'code-gone'; ref: string; title: string; path: string }
   | { kind: 'map-review' }
   | { kind: 'documents-only'; count: number }
@@ -40,6 +41,7 @@ export interface FirstWordsLabels {
   missingDefinition: (title: string) => string;
   missingDomain: (title: string) => string;
   missingRelations: (title: string) => string;
+  impact: (title: string) => string;
   codeChanged: (title: string, path: string) => string;
   codeGone: (title: string, path: string) => string;
   mapReview: string;
@@ -59,6 +61,8 @@ export function sentenceForIntent(
       return labels.missingDomain(intent.title);
     case 'missing-relations':
       return labels.missingRelations(intent.title);
+    case 'impact':
+      return labels.impact(intent.title);
     case 'code-changed':
       return labels.codeChanged(intent.title, intent.path);
     case 'code-gone':
@@ -163,13 +167,15 @@ export function buildFirstWords(
   const focused = input.focusedRef
     ? concepts.find((concept) => concept.ref === input.focusedRef)
     : undefined;
+  // With a concept on screen every question but the standing one is about it, its blank first.
   if (focused) {
-    chips.push(chipFor('screen', intentFor(focused), labels));
+    const impact: FirstWordsIntent = { kind: 'impact', ref: focused.ref, title: focused.title };
+    const own = intentFor(focused);
+    const asked = focused.gaps.length > 0 ? [own, impact] : [impact, own];
+    chips.push(...asked.map((intent) => chipFor('screen', intent, labels)));
   }
 
-  const queued = concepts.find(
-    (concept) => concept.gaps.length > 0 && concept.ref !== focused?.ref,
-  );
+  const queued = focused ? undefined : concepts.find((concept) => concept.gaps.length > 0);
   if (queued) {
     chips.push(chipFor('queue', intentFor(queued), labels));
   }

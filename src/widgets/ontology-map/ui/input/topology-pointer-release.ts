@@ -7,7 +7,7 @@ import { MOMENTUM_SPRING, MOMENTUM_TAU_MS, springAngularFrequency } from "../../
 import { projectFlickLanding, sampleReleaseVelocity } from "@/shared/lib/map-canvas/camera/momentum";
 import { EGO_NEIGHBOR_CHIP_ID, parseClusterMoreChipId } from "../../model/visibility/focus-state";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isSpineOnlyZoom } from "../../model/visibility/tier-visibility";
-import { hitTestEdges } from "./topology-edge-hit";
+import { EDGE_PRESS_REACH_PX, hitTestEdges } from "./topology-edge-hit";
 import { aimOrbitLanding, clampOrbitReleaseVelocity, ORBIT_PITCH_PER_PX, ORBIT_YAW_PER_PX } from "../../model/dome-view/camera/orbit";
 import { neuralGraphOf } from "../../model/dome-view/neural/neural-graph";
 import { INITIAL_POINTER_MACHINE_STATE, resolveClickAction, transitionPointerState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
@@ -38,7 +38,7 @@ export function createPointerReleaseHandlers(
     domeInteractive, clearEdgeHover, clearClusterHover,
   } = ctx;
 
-  const { hitTestClusterChip, buildEdgeCandidates } = hits;
+  const { hitTestClusterChip, buildEdgeCandidates, hitsFocusLine } = hits;
 
   const handlePointerUp = (e?: ReactPointerEvent<HTMLCanvasElement>) => {
     // Touch pinch zoom: touch release bookkeeping. A pinch up (or the leftover
@@ -261,7 +261,7 @@ export function createPointerReleaseHandlers(
     // the current tier, preventing the contract violation of clicking an invisible edge.
     // Only on failure does the existing deselect run.
     if (commitClick && commitClick.nodeId === null && clickPoint && onSelectEdge) {
-      const hit = hitTestEdges(buildEdgeCandidates(), clickPoint.x, clickPoint.y, 7);
+      const hit = hitTestEdges(buildEdgeCandidates(), clickPoint.x, clickPoint.y, EDGE_PRESS_REACH_PX);
       if (hit) {
         onSelectEdge({
           sourceId: hit.sourceId,
@@ -271,6 +271,7 @@ export function createPointerReleaseHandlers(
         });
         return;
       }
+      if (hitsFocusLine(clickPoint.x, clickPoint.y)) return;
     }
     // A ground click with only an edge selected (no node focus) is a deselection too —
     // `resolveClickAction` looks only at node focus, so it is reinforced here (user

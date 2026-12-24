@@ -14,6 +14,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use proc_macro2::TokenStream;
+use quote::ToTokens;
 use syn::Item;
 
 use crate::marks::{self, Call, Marks};
@@ -40,7 +42,7 @@ pub struct File {
     pub place: String,
     pub marks: Marks,
     pub paths: Vec<Vec<String>>,
-    /// See [`words::renamed_in`].
+    /// See [`words::Words::renamed`].
     pub renamed: Vec<Vec<String>>,
 }
 
@@ -66,12 +68,15 @@ pub fn files(workspace: &Path) -> Vec<File> {
 
 /// A file given as text.
 pub fn planted_file(place: &str, text: &str) -> File {
-    let parsed = syn::parse_file(text).unwrap_or_else(|error| panic!("{place}: {error}"));
+    let tokens: TokenStream = text
+        .parse()
+        .unwrap_or_else(|error| panic!("{place}: {error}"));
+    let words = words::of_file(tokens.clone());
     File {
         place: place.to_string(),
-        marks: marks::of(&parsed),
-        paths: words::paths_of(&parsed),
-        renamed: words::renamed_in(&parsed),
+        marks: marks::of(tokens),
+        paths: words.paths,
+        renamed: words.renamed,
     }
 }
 
@@ -210,12 +215,14 @@ pub fn test_name_offences(files: &[File]) -> Vec<String> {
 pub fn named_events(modules: &[Module]) -> Vec<Offender> {
     let mut events = Vec::new();
     for module in modules {
-        let marks = module_marks(module);
         let uses_tauri = crate::words::of(module).paths.iter().any(|path| {
             path.first().is_some_and(|first| first == "tauri")
                 && path.iter().any(|part| part == "Emitter")
         });
-        for call in marks.calls.iter().filter(|_| uses_tauri) {
+        if !uses_tauri {
+            continue;
+        }
+        for call in &module_marks(module).calls {
             let at = ANNOUNCES.iter().find(|(name, _)| called(call, name));
             let Some(event) = at.and_then(|(_, at)| call.arguments.get(*at)) else {
                 continue;
@@ -238,11 +245,11 @@ pub fn named_events(modules: &[Module]) -> Vec<Offender> {
 }
 
 pub fn module_marks(module: &Module) -> Marks {
-    marks::of(&syn::File {
-        shebang: None,
-        attrs: Vec::new(),
-        items: module.items.clone(),
-    })
+    let mut tokens = TokenStream::new();
+    for item in &module.items {
+        item.to_tokens(&mut tokens);
+    }
+    marks::of(tokens)
 }
 
 /// Of `operations.rs` everywhere, and of a service crate's `lib.rs` and `ports.rs`: any other

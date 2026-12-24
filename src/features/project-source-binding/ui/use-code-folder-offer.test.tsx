@@ -7,13 +7,16 @@ import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { ProjectSourceInspection } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { noteText, projectSourceProgram } from '@/tests/helpers/project-source-program';
 import en from '../../../../messages/en.json';
+import ko from '../../../../messages/ko.json';
 import type { ProjectSourceRuntime } from '../model/use-project-source-model';
 import { ConnectAnotherFolder, useCodeFolderOffer } from './use-code-folder-offer';
 
 const ROOT = '/work/shop';
 const doc = { slug: 'shop', path: 'shop.md', title: 'Shop', tags: [], frontmatter: { kind: 'project', title: 'Shop' }, updatedAt: '2026-12-22', linksOut: [] } as VaultDoc;
 const docs = [doc];
-const nodes = [{ id: 'project:shop', kind: 'project', title: 'Shop', agentSlug: 'shop', projectIds: [], evidenceIds: ['shop'], lastApprovedAt: new Date(0), lastApprovedBy: 'test' }] as KnowledgeGraphNode[];
+const node = { id: 'project:shop', kind: 'project', title: 'Shop', agentSlug: 'shop', projectIds: [], evidenceIds: ['shop'], lastApprovedAt: new Date(0), lastApprovedBy: 'test' };
+const nodes = [node] as KnowledgeGraphNode[];
+const ONE = ['shop'];
 const handle = { name: 'shop' } as FileSystemDirectoryHandle;
 
 const RECORD = '.ontology-atlas/project-sources.json';
@@ -36,7 +39,7 @@ async function setup(kind: 'git' | 'folder', { picked = '/work/other', recorded 
   const runtime: ProjectSourceRuntime = { pickRoot, rootPathOf: () => `${ROOT}/atlas`, ...program };
   const onConnected = vi.fn();
   function Stage() {
-    const { offer } = useCodeFolderOffer({ vaultHandle: handle, projectSlug: 'shop', docs, nodes, onConnected, runtime });
+    const { offer } = useCodeFolderOffer({ vaultHandle: handle, projectSlugs: ONE, docs, nodes, onConnected, runtime });
     return offer ? <div>{offer.folder ? <p data-testid={offer.folder.testId}>{offer.folder.path}</p> : null}{offer.action}{offer.link}{offer.note}
       <ConnectAnotherFolder vaultHandle={handle} projectSlug="shop" docs={docs} nodes={nodes} onConnected={onConnected} runtime={runtime} className="">Connect in its place</ConnectAnotherFolder>
     </div> : null;
@@ -116,5 +119,67 @@ describe('the code folder offer', () => {
     await waitFor(() => expect(onConnected).toHaveBeenCalled());
     expect(written()).toContain('/work/other');
     expect(written()).not.toContain(MOVED_FROM);
+  });
+
+  /** Two projects, of which the documents of those in `withCode` name code. */
+  async function severalProjects(withCode: string[], repository: 'git' | 'folder' = 'git') {
+    const project = (slug: string, ko: string) => ({ ...doc, slug, path: `${slug}.md`, title: slug, frontmatter: { kind: 'project', slug, title: slug, display_ko: ko } }) as VaultDoc;
+    const element = (slug: string) => ({ ...doc, slug: `elements/${slug}`, path: `elements/${slug}.md`, title: slug, frontmatter: { kind: 'element', title: slug, ...(withCode.includes(slug) ? { path: 'README.md' } : {}) } }) as VaultDoc;
+    const docs = [project('academy', '온라인 강의'), project('storefront', '온라인 쇼핑몰'), element('academy'), element('storefront')];
+    const nodes = docs.map((one) => ({ ...node, id: `${one.frontmatter.kind}:${one.title}`, kind: one.frontmatter.kind, title: one.title, agentSlug: one.slug, projectIds: one.frontmatter.kind === 'element' ? [one.title] : [], evidenceIds: [one.slug] })) as KnowledgeGraphNode[];
+    const files = new Map(docs.map((one) => [one.path, noteText(one.frontmatter)]));
+    const program = projectSourceProgram({ files, inspect: async (rootPath) => ({
+      rootPath: rootPath.startsWith(ROOT) ? ROOT : rootPath, sourceId: rootPath, kind: repository, revision: 'abc', fingerprint: 'git:abc:clean', dirty: false, truncated: false, files: ['README.md'],
+    }) });
+    const pickRoot = vi.fn(async () => '/work/other');
+    const onConnected = vi.fn();
+    const runtime: ProjectSourceRuntime = { pickRoot, rootPathOf: () => `${ROOT}/atlas`, ...program };
+    const slugs = ['academy', 'storefront'];
+    function Stage() {
+      const { offer } = useCodeFolderOffer({ vaultHandle: handle, projectSlugs: slugs, docs, nodes, onConnected, runtime });
+      return offer ? <div>{offer.folder ? <p data-testid={offer.folder.testId}>{offer.folder.path}</p> : null}{offer.action}{offer.link}</div> : null;
+    }
+    render(<IntlProvider locale="ko" messages={ko}><Stage /></IntlProvider>);
+    const bound = () => JSON.parse(files.get(RECORD) ?? '{"bindings":[]}').bindings.map((one: { projectSlug: string; rootPath: string }) => [one.projectSlug, one.rootPath]);
+    /** The names stand from the first frame, and answer once the repository was looked for. */
+    const press = async (name: string) => {
+      const button = await screen.findByRole('button', { name });
+      await waitFor(() => expect(button).toBeEnabled());
+      fireEvent.click(button);
+    };
+    return { bound, onConnected, press };
+  }
+
+  it('names and connects the project whose documents name code, never the first by name', async () => {
+    const { bound, onConnected, press } = await severalProjects(['storefront']);
+    await press('온라인 쇼핑몰에 연결');
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    expect(bound()).toEqual([['storefront', ROOT]]);
+  });
+
+  it.each([['both', ['academy', 'storefront']], ['none', []]])('asks in one press whose code it is when %s could own it', async (_, withCode) => {
+    const { bound, onConnected, press } = await severalProjects(withCode);
+    await press('온라인 쇼핑몰');
+    expect(screen.getByRole('group', { name: '어느 프로젝트의 코드인가요?' })).toBeVisible();
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    expect(bound()).toEqual([['storefront', ROOT]]);
+  });
+
+  it('keeps asking about another folder picked first', async () => {
+    const { bound, onConnected, press } = await severalProjects([]);
+    await press('다른 폴더 고르기');
+    await waitFor(() => expect(screen.getByTestId('code-folder-found')).toHaveTextContent('/work/other'));
+    expect(bound()).toEqual([]);
+    await press('온라인 강의');
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    expect(bound()).toEqual([['academy', '/work/other']]);
+  });
+
+  it('opens the picker for the project pressed when the ontology lies in no repository', async () => {
+    const { bound, onConnected, press } = await severalProjects([], 'folder');
+    expect(await screen.findByRole('group', { name: '어느 프로젝트의 코드 폴더를 연결할까요?' })).toBeVisible();
+    await press('온라인 쇼핑몰');
+    await waitFor(() => expect(onConnected).toHaveBeenCalledTimes(1));
+    expect(bound()).toEqual([['storefront', '/work/other']]);
   });
 });

@@ -11,7 +11,8 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import enMessages from '../../../../messages/en.json';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
-import type { ForYouAskRow, ForYouQuestionRow, ForYouRow } from '../model/for-you-row';
+import { forYouRowKey, type ForYouAskRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
+import type { ComponentProps } from 'react';
 import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
 import { ForYouView } from './ForYouView';
@@ -92,11 +93,11 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers } = {}) {
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} answers={answers} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} harnessActions={options.harnessActions} />
       </ToastProvider>
     </IntlProvider>
   );
@@ -824,6 +825,15 @@ describe('A row that arrives while an item is open', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('opens with the cursor in the answer for a person who pressed Answer, and on nothing of its own otherwise', () => {
+    const opening = { key: forYouRowKey(asked), index: 0 };
+    const { unmount } = renderView(reads(), { answers: typing(), initialKey: { ...opening, toAnswer: true } });
+    expect(screen.getByTestId('answer-field')).toHaveFocus();
+    unmount();
+    renderView(reads(), { answers: typing(), initialKey: opening });
+    expect(screen.getByTestId('answer-field')).not.toHaveFocus();
+  });
+
   it('keeps the open question in the queue when new ones push it past the first few', () => {
     const more = Array.from({ length: QUESTIONS_FIRST }, (_, at): ForYouQuestionRow => ({ ...asked, slug: `capabilities/a-${at}`, statement: `Is ${at} new?` }));
     const { update } = renderView(reads(), { answers: typing() });
@@ -919,12 +929,15 @@ describe('Answering a question', () => {
       cleanup();
     }
     const onConnect = vi.fn();
-    renderView(reads(asked), { answers: answersOf({ agent: null, draftOf: () => typed, onSend, onConnect }) });
+    const onOpenDocument = vi.fn();
+    renderView(reads(asked), { answers: answersOf({ agent: null, draftOf: () => typed, onSend, onConnect, onOpenDocument }) });
     expect(within(stage()).queryByTestId('for-you-record')).toBeNull();
     enter(field(), { metaKey: true });
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.click(within(stage()).getByTestId('for-you-connect'));
     expect(onConnect).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(stage()).getByTestId('for-you-answer-in-document'));
+    expect(onOpenDocument, 'without an agent a person still answers in the file').toHaveBeenCalledTimes(1);
   });
 
   it('shows the change it will ask for, with both conditions, before anything is sent', () => {
