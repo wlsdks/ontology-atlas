@@ -77,6 +77,11 @@ workflow that runs on push, and therefore can reach the secrets. This is why
 external contributions stay on forks. If maintainers are added later, that
 assumption changes and this document should change with it.
 
+**CodeQL reads the workflow files once a day.** `.github/workflows/codeql.yml`
+scans the workflows, the repository's own actions and its one Python helper on
+`main`, and is red while a finding is open. It does not read the TypeScript or
+the Rust.
+
 ## Verifying a download
 
 Each release's DMG, updater archive, Windows installer and MCP bundle carry a
