@@ -18,8 +18,8 @@ take. Wait for a reply on it before you build anything large. Some directions ar
 closed: a login, a server or telemetry, for example. The
 [product direction](docs/PRODUCT-DIRECTION.md) says what Atlas is for.
 
-The report we learn most from: install the app, press **Build from code**, pick
-your own repository, and tell us where you got stuck.
+The report we learn most from: install the app, press **Build a map from my
+code**, pick your own repository, and tell us where you got stuck.
 
 ## Fork first: this is a security boundary
 
