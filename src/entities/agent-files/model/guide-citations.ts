@@ -11,6 +11,8 @@ const CODEX_SKILLS = 'https://developers.openai.com/codex/skills';
 const CODEX_SUBAGENTS = 'https://developers.openai.com/codex/subagents';
 const CLAUDE_STEERING =
   'https://claude.com/blog/steering-claude-code-skills-hooks-rules-subagents-and-more';
+/** Read on 2026-12-24. */
+const CLAUDE_MEMORY = 'https://code.claude.com/docs/en/memory';
 const CLAUDE_SUBAGENTS = 'https://code.claude.com/docs/en/sub-agents';
 const CLAUDE_HOOKS = 'https://platform.claude.com/docs/en/agent-sdk/hooks';
 const CURSOR_AGENTS_MD = 'https://agents.md/';
@@ -36,11 +38,13 @@ const CITATIONS: Readonly<Record<string, GuideCitation>> = Object.freeze({
   'cursor-indexing-ignore:cursor': { source: CURSOR_IGNORE },
   'gemini-ignore:gemini-cli': { source: GEMINI_EXCLUDE },
 
+  'agents-md:claude-code': { source: CLAUDE_MEMORY },
   'agents-md:codex': { source: CODEX_CUSTOMIZATION },
   'agents-md:cursor': { source: CURSOR_AGENTS_MD },
   'agents-md:copilot': { source: COPILOT_INSTRUCTIONS, condition: 'coding-agent' },
   'agents-md:gemini-cli': { source: GEMINI_MD, condition: 'settings-context' },
 
+  'nested-agents-md:claude-code': { source: CLAUDE_MEMORY },
   'nested-agents-md:codex': { source: CODEX_CUSTOMIZATION },
   'nested-agents-md:cursor': { source: CURSOR_AGENTS_MD },
   'nested-agents-md:copilot': { source: COPILOT_INSTRUCTIONS, condition: 'coding-agent' },

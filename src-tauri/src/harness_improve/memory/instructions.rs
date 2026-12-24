@@ -1,7 +1,7 @@
 //! Claude Code's always-loaded instruction bytes for a repository, the rule `claudeSessionBytes`
 //! in `src/widgets/harness-setup/model/harness-setup.ts` applies: `CLAUDE.md`, every
-//! `.claude/rules/**/*.md` with no `paths:`, and root `AGENTS.md` when `CLAUDE.md` imports it;
-//! `None` when none of them is read. Claude Code loads those rules with or without a `CLAUDE.md`. Files are listed and read as the Harness scan reads them
+//! `.claude/rules/**/*.md` with no `paths:`, and root `AGENTS.md` when `CLAUDE.md` imports it or
+//! there is no `CLAUDE.md`; `None` when none of them is read. Claude Code loads those rules with or without a `CLAUDE.md`. Files are listed and read as the Harness scan reads them
 //! (`agent-file-scan` over `harness_source`). `fixtures/instruction-bytes.json` is run by this
 //! module's tests from disk and by `instruction-bytes.fixture.test.ts` through the scan.
 
@@ -217,14 +217,12 @@ pub fn instruction_bytes_of(files: &[InstructionFile]) -> Option<u64> {
         })
         .map(|file| file.bytes)
         .collect();
-    if claude.is_none() && rules.is_empty() {
+    let agents = agents.filter(|_| claude.is_none_or(|claude| imports_agents_md(&claude.text)));
+    if claude.is_none() && agents.is_none() && rules.is_empty() {
         return None;
     }
-    let imported = claude
-        .zip(agents)
-        .filter(|(claude, _)| imports_agents_md(&claude.text))
-        .map_or(0, |(_, agents)| agents.bytes);
-    Some(claude.map_or(0, |file| file.bytes) + rules.iter().sum::<u64>() + imported)
+    let root = claude.into_iter().chain(agents).map(|file| file.bytes);
+    Some(root.chain(rules).sum())
 }
 
 /// `path` under `root`, a link followed only when its target stays inside `root`, as

@@ -112,6 +112,8 @@
   "differsFromCodex": "Differs from Codex copy",
   "differsFromClaude": "Differs from Claude Code copy",
   "importedByClaudeMd": "Imported by CLAUDE.md",
+  "readWithoutClaudeMd": "Claude Code reads it too",
+  "readWithoutClaudeMdHint": "With no CLAUDE.md, Claude Code 2.1.277 and later reads AGENTS.md itself. A CLAUDE.md in a folder above, a CLAUDE.local.md or a .claude/CLAUDE.md stops that, and Atlas does not look for those.",
   "detailReadBy": "Read by",
   "detailSize": "Size",
   "detailDeclared": "Declared as",
