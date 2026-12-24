@@ -93,7 +93,51 @@
   text-underline-offset: 3px;
 }
 
+/* It stands where the end of the output would be, which older lines have taken. */
+.xterm[data-scrolled-back] .composition-view {
+  visibility: hidden;
+}
+
 /* The library's own ground is black and shows for a frame before its theme arrives. */
 .xterm .xterm-viewport {
   background-color: var(--terminal-ground);
+}
+
+/* On the library's own box, whose padding it takes off when it counts columns and rows. */
+.xterm {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 20px;
+}
+
+/*
+ * No scrollbar at rest: it shows while a person is scrolled back or points at its own strip. It stands in the
+ * padding, 4px from the edge, over the library's inline place and its own rules for showing it.
+ */
+.xterm .xterm-scrollable-element {
+  overflow: visible !important;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar.vertical {
+  right: -16px !important;
+  opacity: 0;
+  pointer-events: auto;
+  /* At rest the library calls it `invisible`, which Tailwind hides, and what is hidden hears no pointer. */
+  visibility: visible;
+  transition: opacity 150ms linear;
+}
+
+.xterm[data-scrolled-back] .xterm-scrollable-element > .scrollbar.vertical,
+.xterm .xterm-scrollable-element > .scrollbar.vertical:hover {
+  opacity: 1;
+}
+
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xterm .xterm-scrollable-element > .scrollbar.vertical {
+    transition: none;
+  }
 }

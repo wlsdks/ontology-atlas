@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +17,8 @@ import { scriptedLink } from '../model/scripted-link.fixture';
 import { openTerminal, type OpenTerminal } from '../model/open-terminal';
 import { TerminalPane } from './TerminalPane';
 import type { TerminalLook } from '../screen/look';
-import { DARK, LIGHT } from '../screen/test-themes.fixture';
+import { LIGHT } from '../screen/light-theme.fixture';
+import { OTHER_THEMES } from '../screen/themes';
 
 const CELL = { width: 8, height: 16 };
 let program: ReturnType<typeof scriptedLink>;
@@ -31,8 +34,9 @@ beforeAll(() => {
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
     return CELL.height * scale(this);
   });
-  const paper = new Proxy({}, { get: (_target, name) => (name === 'measureText' ? () => ({ width: CELL.width }) : () => ({ data: [0, 0, 0, 255] })), set: () => true });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(paper as never);
+  const paper = { font: '', measureText: () => ({ width: CELL.width, fontBoundingBoxAscent: (CELL.height * parseFloat(paper.font)) / 13, fontBoundingBoxDescent: 0 }) };
+  const canvas = new Proxy(paper, { get: (target, name) => Reflect.get(target, name) ?? (() => ({ data: [0, 0, 0, 255] })), set: (target, name, value) => name !== 'font' || Reflect.set(target, name, value) });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(canvas as never);
   Object.defineProperty(document, 'fonts', { configurable: true, value: { load: async () => [] } });
 });
 
@@ -86,28 +90,18 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at,
 const rowText = (row: number) => terminal.library.buffer.active.getLine(row)?.translateToString(true) ?? '';
 
 describe('a change of look while a program runs', () => {
-  const before: TerminalLook = {
-    theme: DARK,
-    fontFamily: 'Menlo',
-    fontSize: 13,
-    lineHeight: 1.1,
-    cursor: { shape: 'block', blinks: true },
-    padding: { x: 16, y: 12 },
-  };
+  const before: TerminalLook = { theme: OTHER_THEMES[0], fontFamily: 'Menlo', fontSize: 13 };
+  const rowHeight = () => parseFloat((document.querySelector('.xterm-rows > div') as HTMLElement).style.height);
 
   it.each<[string, Partial<TerminalLook>, 'same grid' | 'new grid']>([
     ['theme', { theme: LIGHT }, 'same grid'],
-    ['cursor', { cursor: { shape: 'bar', blinks: false } }, 'same grid'],
     ['font', { fontFamily: 'Monaco' }, 'same grid'],
     ['size', { fontSize: 18 }, 'new grid'],
-    ['line spacing', { lineHeight: 1.5 }, 'new grid'],
-    ['padding', { padding: { x: 80, y: 60 } }, 'new grid'],
   ])('keeps the screen, the scroll place and a half-typed syllable through a new %s', async (_what, change, grid) => {
     const { rerender, container } = render(pane({ look: before }));
     const target = await field();
     const place = terminal.library.element!.parentElement!;
-    const giveRoom = ({ x, y }: TerminalLook['padding']) => Object.assign(place.style, { width: `${900 - 2 * x}px`, height: `${600 - 2 * y}px` });
-    giveRoom(before.padding);
+    Object.assign(place.style, { width: '900px', height: '600px' });
     const lines = Array.from({ length: 300 }, (_, line) => `line ${line} ${'word '.repeat(30)}`);
     await said(lines.join('\r\n'));
     act(() => rerender(pane({ look: { ...before } })));
@@ -122,14 +116,13 @@ describe('a change of look while a program runs', () => {
     const [top, sizes] = [topLine(), program.heard.sizes.length];
 
     const after = { ...before, ...change };
-    giveRoom(after.padding);
     act(() => rerender(pane({ look: after })));
     await waitFor(() => expect(terminal.library.options.fontFamily).toContain(after.fontFamily));
 
     const { options } = terminal.library;
-    expect(options).toMatchObject({ fontSize: after.fontSize, lineHeight: after.lineHeight, cursorStyle: after.cursor.shape, cursorBlink: after.cursor.blinks });
+    expect(options).toMatchObject({ fontSize: after.fontSize, cursorBlink: false });
     expect(options.theme?.background).toBe(after.theme.colours.ground);
-    expect(place.parentElement!.style.getPropertyValue('--terminal-ground')).toBe(after.theme.colours.ground);
+    expect(place.style.getPropertyValue('--terminal-ground')).toBe(after.theme.colours.ground);
     expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe(rgb(after.theme.colours.ground));
     expect(program.heard.sizes.length - sizes, 'the program heard its new size more than once').toBe(grid === 'new grid' ? 1 : 0);
     await waitFor(() => expect(topLine()).toBe(top));
@@ -147,10 +140,26 @@ describe('a change of look while a program runs', () => {
     await said('line\r\n'.repeat(300));
     terminal.library.scrollToLine(200);
     await new Promise<void>(afterPaint);
-    act(() => rerender(pane({ look: { ...before, lineHeight: 1.15 } })));
+    act(() => rerender(pane({ look: { ...before, fontSize: 14 } })));
     await new Promise<void>(afterPaint);
     terminal.library.scrollLines(-3);
     expect(terminal.library.buffer.active.viewportY).toBe(197);
+  });
+
+  it('works the row height out again on a screen of another pixel ratio', async () => {
+    const queries: EventTarget[] = [];
+    vi.stubGlobal('matchMedia', () => {
+      queries.push(Object.assign(new EventTarget(), { addListener() {}, removeListener() {} }));
+      return queries.at(-1);
+    });
+    vi.stubGlobal('devicePixelRatio', 1);
+    render(pane({ look: before }));
+    await field();
+    await waitFor(() => expect(rowHeight()).toBe(21));
+    vi.stubGlobal('devicePixelRatio', 2);
+    for (const query of [...queries]) query.dispatchEvent(new Event('change'));
+    await waitFor(() => expect(rowHeight()).toBe(20.5));
+    vi.unstubAllGlobals();
   });
 
   it('takes Command with plus from the size it was given, and Command with zero back to it', async () => {
@@ -160,6 +169,30 @@ describe('a change of look while a program runs', () => {
     expect(terminal.library.options.fontSize).toBe(17);
     key(target, { key: '0', code: 'Digit0', metaKey: true, keyCode: 48 });
     expect(terminal.library.options.fontSize).toBe(16);
+  });
+});
+
+describe('the scrollbar', () => {
+  it('is asked for only while a person is scrolled back', async () => {
+    render(pane());
+    await field();
+    await said('line\r\n'.repeat(200));
+    const box = terminal.library.element!;
+    expect(box.hasAttribute('data-scrolled-back')).toBe(false);
+    terminal.library.scrollLines(-5);
+    await waitFor(() => expect(box.hasAttribute('data-scrolled-back')).toBe(true));
+    terminal.library.scrollToBottom();
+    await waitFor(() => expect(box.hasAttribute('data-scrolled-back')).toBe(false));
+  });
+
+  it("finds the library's parts under the names our styles use", async () => {
+    render(pane());
+    await field();
+    terminal.library.element!.toggleAttribute('data-scrolled-back', true);
+    const styles = readFileSync('src/widgets/terminal/ui/terminal.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const selectors = [...styles.matchAll(/(?<=^|[{}])\s*(\.xterm[^{]*)\{/g)].flatMap(([, list]) => list.split(',')).map((selector) => selector.replace(':hover', '').trim());
+    expect(selectors.length).toBeGreaterThan(6);
+    expect(selectors.filter((selector) => !document.querySelector(selector))).toEqual([]);
   });
 });
 
@@ -319,6 +352,18 @@ describe('the clipboard', () => {
     expect(program.heard.typed).toBe('');
     expect(document.title).toBe(title);
     expect(invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('what a program asks', () => {
+  it("answers with the theme's ground, by which Claude Code picks its light or dark look", async () => {
+    const { rerender } = render(pane({ look: { theme: OTHER_THEMES[0], fontFamily: 'Menlo', fontSize: 13 } }));
+    await field();
+    await said('\x1b]11;?\x1b\\');
+    await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\');
+    rerender(pane({ look: { theme: LIGHT, fontFamily: 'Menlo', fontSize: 13 } }));
+    await said('\x1b]11;?\x1b\\');
+    await typed('\x1b]11;rgb:2424/2727/2b2b\x1b\\\x1b]11;rgb:f7f7/f5f5/f0f0\x1b\\');
   });
 });
 

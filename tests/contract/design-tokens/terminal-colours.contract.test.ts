@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { contrastRatio, parseColor } from '../../../scripts/lib/design/contrast.mjs';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
-import { THEME_COLOURS, type TerminalTheme } from '@/widgets/terminal/screen/look';
-import { DARK, LIGHT } from '@/widgets/terminal/screen/test-themes.fixture';
+import { LIGHT } from '@/widgets/terminal/screen/light-theme.fixture';
+import { OTHER_THEMES, THEME_COLOURS, type TerminalTheme } from '@/widgets/terminal/screen/themes';
 
 const css = readGlobalCss();
 
@@ -15,7 +15,7 @@ function valueOf(token: string): string {
 }
 
 const tokenOf = (name: string) => `--terminal-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
-const ATLAS = { name: 'atlas', colours: Object.fromEntries(THEME_COLOURS.map((name) => [name, valueOf(tokenOf(name))])) } as TerminalTheme;
+const GRAPHITE = { name: 'graphite', colours: Object.fromEntries(THEME_COLOURS.map((name) => [name, valueOf(tokenOf(name))])) } as TerminalTheme;
 
 const ratio = (ink: string, ground: string) => contrastRatio(parseColor(ink), parseColor(ground));
 
@@ -40,16 +40,19 @@ function faults({ colours }: TerminalTheme): string[] {
 }
 
 describe('terminal colours', () => {
-  it.each([ATLAS, DARK, LIGHT])('can be read for hours in the $name theme', (theme) => {
+  it.each([GRAPHITE, ...OTHER_THEMES, LIGHT])('can be read for hours in the $name theme', (theme) => {
     expect(faults(theme)).toEqual([]);
   });
 
   it('names a colour too faint to read', () => {
-    expect(faults({ ...DARK, colours: { ...DARK.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.95']);
+    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.88']);
   });
 
-  it("stands on the app's raised surface, softer than white", () => {
-    expect(ATLAS.colours.ground).toBe(valueOf('--color-elevated'));
-    expect(ratio(ATLAS.colours.foreground, ATLAS.colours.ground)).toBeLessThanOrEqual(14);
+  it('is softer than white in every theme that ships', () => {
+    for (const { name, colours } of [GRAPHITE, ...OTHER_THEMES]) expect(ratio(colours.foreground, colours.ground), name).toBeLessThanOrEqual(14);
+  });
+
+  it("stands on the app's raised surface by default", () => {
+    expect(GRAPHITE.colours.ground).toBe(valueOf('--color-elevated'));
   });
 });

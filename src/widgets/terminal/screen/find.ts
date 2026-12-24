@@ -1,6 +1,6 @@
 import type { ISearchOptions } from '@xterm/addon-search';
 
-import type { TerminalTheme } from './look';
+import type { TerminalTheme } from './themes';
 
 /**
  * The words to look for. macOS writes Korean file names in separate letters, so a word that differs in

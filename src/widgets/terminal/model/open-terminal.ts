@@ -11,8 +11,10 @@ import { attachTypedText, type TypedTextRule } from '../input/attach-typed-text'
 import { attachLinks } from '../input/links';
 import { fitter, watchPixelDensity } from '../screen/fit';
 import { terminalFontsReady } from '../screen/fonts';
+import { joinFlags } from '../screen/flags';
 import { drawOnGraphicsCard } from '../screen/graphics-card';
 import { defaultLook, libraryOptions, TEXT_SIZES, type TerminalLook } from '../screen/look';
+import { markScrolledBack } from '../screen/scrolled-back';
 import { typedInOrder } from './typed-in-order';
 
 const HISTORY_LINES = 5000;
@@ -76,12 +78,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   const shiftEnter = attachShiftEnter(terminal);
   const fit = fitter(terminal);
   const holder = document.createElement('div');
-  holder.className = 'size-full';
-  // The library measures the box around it, so the padding stands on another box outside.
-  const place = document.createElement('div');
-  place.className = 'size-full overflow-hidden';
-  holder.append(place);
-  dressHolder();
+  holder.className = 'size-full overflow-hidden';
   // In reader mode the library lets a key go on after sending it; a screen's shortcuts must not hear it too.
   holder.addEventListener('keydown', (event) => {
     if (!event.metaKey) event.stopPropagation();
@@ -122,16 +119,14 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     setStatus({ hasEnded: true, problem: null });
   }
 
-  function dressHolder() {
-    const { ground, foreground } = look.theme.colours;
-    holder.style.padding = `${look.padding.y}px ${look.padding.x}px`;
-    holder.style.setProperty('--terminal-ground', ground);
-    holder.style.setProperty('--terminal-foreground', foreground);
+  function dress() {
+    terminal.options = libraryOptions(look, fontSize, isFinding);
+    holder.style.setProperty('--terminal-ground', look.theme.colours.ground);
+    holder.style.setProperty('--terminal-foreground', look.theme.colours.foreground);
   }
 
   function applyLook() {
-    terminal.options = libraryOptions(look, fontSize, isFinding);
-    dressHolder();
+    dress();
     if (terminal.element?.isConnected) fit();
     typedText?.redraw();
   }
@@ -158,7 +153,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
 
   /** Once, in the page: the library measures its letters there. */
   function openInPage() {
-    terminal.open(place);
+    terminal.open(holder);
     nameTextField();
     const text = attachTypedText(terminal);
     typedText = text;
@@ -168,20 +163,24 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       attachClipboard(terminal, text.finish),
       attachFocusClick(terminal),
       attachLinks(terminal),
+      joinFlags(terminal),
+      markScrolledBack(terminal),
     );
   }
 
   function draw(): () => void {
     const isFirstTime = !terminal.element;
     if (isFirstTime) openInPage();
+    // The fonts have come and the screen may be another, so the row is worked out anew.
+    dress();
     const card = drawOnGraphicsCard(terminal, fit);
     const sizeBefore = `${terminal.cols}x${terminal.rows}`;
     fit();
     // The host opened the program at a size of its own, so it hears ours even when nothing changed here.
     if (isFirstTime && sizeBefore === `${terminal.cols}x${terminal.rows}`) link.resize(terminal.cols, terminal.rows);
     const observer = new ResizeObserver(fit);
-    observer.observe(place);
-    const stopWatchingDensity = watchPixelDensity(fit);
+    observer.observe(holder);
+    const stopWatchingDensity = watchPixelDensity(applyLook);
     if (wantsFocus) terminal.focus();
     wantsFocus = false;
     return () => {

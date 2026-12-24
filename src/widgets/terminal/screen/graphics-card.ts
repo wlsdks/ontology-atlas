@@ -16,6 +16,20 @@ function giveBackContext(canvases: readonly HTMLCanvasElement[]) {
 }
 
 /**
+ * The library gives its canvas a size in whole CSS pixels. On a dense screen that stretches an odd number of
+ * device pixels by one, and the rows in the middle blur. It corrects this itself where the page can observe
+ * device pixels. The macOS web view cannot, and rounds a canvas to whole CSS pixels whatever its style says,
+ * so there the canvas stands at its number of device pixels and is scaled down to them.
+ */
+function standOnDevicePixels(canvases: readonly HTMLCanvasElement[]) {
+  if ('devicePixelContentBoxSize' in ResizeObserverEntry.prototype) return;
+  for (const { width, height, style } of canvases) {
+    if (style.width === `${width}px` && style.height === `${height}px`) continue;
+    Object.assign(style, { width: `${width}px`, height: `${height}px`, transform: `scale(${1 / window.devicePixelRatio})`, transformOrigin: '0 0' });
+  }
+}
+
+/**
  * Draws on the graphics card, where block and line characters fill their cells without gaps. The page's
  * own text takes over when the card's context cannot be had or is taken away; `onLost` then measures again.
  */
@@ -36,6 +50,7 @@ export function drawOnGraphicsCard(terminal: Terminal, onLost: () => void): IDis
     canvasesBefore = new Set(canvasesHere());
   });
   const evenly = terminal.onRender(() => {
+    standOnDevicePixels(Array.from(terminal.element?.querySelectorAll<HTMLCanvasElement>('.xterm-screen canvas') ?? []));
     if (!sheetIsNew || canvasesHere().every((canvas) => canvasesBefore.has(canvas))) return;
     sheetIsNew = false;
     afterPaint(redrawLetters);

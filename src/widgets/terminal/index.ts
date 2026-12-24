@@ -1,3 +1,4 @@
 export { openTerminal, type OpenTerminal } from './model/open-terminal';
 export { TerminalPane, type TerminalPaneProps } from './ui/TerminalPane';
-export { defaultLook, type TerminalLook, type TerminalTheme } from './screen/look';
+export { defaultLook, type TerminalLook } from './screen/look';
+export { graphiteTheme, OTHER_THEMES, type TerminalTheme } from './screen/themes';

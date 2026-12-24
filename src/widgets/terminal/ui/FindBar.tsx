@@ -8,7 +8,7 @@ import { Input } from '@/shared/ui/fields/input';
 
 import type { OpenTerminal } from '../model/open-terminal';
 import { findOptions, findTerm } from '../screen/find';
-import type { TerminalTheme } from '../screen/look';
+import type { TerminalTheme } from '../screen/themes';
 
 /** With Command, by the physical key, so that they work while the Korean source is on. */
 const AGAIN_KEYS = new Set(['KeyG']);
