@@ -358,6 +358,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null;
       },
       work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
+      acts_cut_off: () => [],
     };
 
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
@@ -463,7 +464,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           // What Monitor asks when no session is on the page: this computer has Claude Code.
           if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
           // Needs you counts the changes a stop of the app cut off; there is none here.
-          if (command === "acts_cut_off") return answer([]);
+          if (Object.hasOwn(operations, command)) return answer((operations as Record<string, (input: unknown) => unknown>)[command]!(args));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
           if (command === "open_vault_layout") return Promise.reject("no-runtime");
           return Promise.reject(new Error(`unstubbed native command: ${command}`));
