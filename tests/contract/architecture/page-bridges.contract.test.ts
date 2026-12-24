@@ -28,7 +28,7 @@ const shippedPage = new Map(
 );
 
 /** The functions whose first argument the compiler holds to the names of the operations. */
-const HOLDS_THE_NAME = new Set(['call', 'offer', 'act', 'toldRecord']);
+const HOLDS_THE_NAME = new Set(['call', 'offer', 'toldRecord']);
 
 /** A name is typed only where the compiler holds it. */
 function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<string>): string[] {
@@ -40,7 +40,7 @@ function namesTypedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet
       if (ts.isStringLiteralLike(node) && names.has(node.text)) {
         const { parent } = node;
         const isTyped = ts.isCallExpression(parent) && parent.arguments[0] === node && ts.isIdentifier(parent.expression) && HOLDS_THE_NAME.has(parent.expression.text);
-        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, or for an act \`offer\` or \`act\`, of @/shared/lib/atlas-client`);
+        if (!isTyped) found.push(`[T2] \`"${node.text}"\` is typed by hand in ${file}: ask with \`call\`, or for an act \`offer\`, of @/shared/lib/atlas-client`);
       }
       ts.forEachChild(node, visit);
     };
@@ -117,7 +117,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     ['a case', "switch (command) { case 'shelf_book': return {}; }", 1],
     ['a table no fake type takes', 'const answers = { shelf_book: () => ({}) };', 1],
     ['the page\'s `call` replaced', "vi.mock('@/shared/lib/atlas-client/call', () => ({ call: async () => null }));", 1],
-    ['the page\'s `act` replaced', "vi.mock('@/shared/lib/atlas-client/act', () => ({ act: async () => null }));", 1],
+    ['the page\'s `offer` replaced', "vi.mock('@/shared/lib/atlas-client/act', () => ({ offer: async () => null }));", 1],
     ['a wrapper replaced', "vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ readLoad: async () => null }));", 1],
     ['a typed fake', 'invoke.mockImplementation(invokeOf({ shelf_book: () => ({}) }));', 0],
     ['a wrapper through `asReplies`', "vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('late-read')).asReplies({ readLoad: async () => null }));", 0],
@@ -147,7 +147,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     expect(found('const name = `shelf_book`;')).toHaveLength(1);
     expect(found("void call('shelf_book', {}); // 'shelf_book'")).toEqual([]);
     expect(found("void toldRecord('shelf_book', shelf);")).toEqual([]);
-    expect(found("void act('shelf_book', {}); void offer('shelf_book', {});")).toEqual([]);
+    expect(found("void offer('shelf_book', {});")).toEqual([]);
   });
 
   /** The wire types of a page of these files, asked of one command, `shelf_rows`. */
