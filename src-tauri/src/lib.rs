@@ -30,6 +30,7 @@ mod blocking;
 mod child_process;
 mod code_reader;
 mod coded_error;
+mod compositions;
 #[cfg(unix)]
 mod confined_files;
 mod connectors;
@@ -122,6 +123,12 @@ fn register_operations<R: tauri::Runtime>(
         &workarounds::fix_worktree::deletion::Fixes::of(app),
     );
     features::register(app, catalogue);
+    compositions::cut_off_acts::operations::register(
+        catalogue,
+        &compositions::cut_off_acts::reads::Reads::through(
+            app.state::<act_door::Door>().inner().clone(),
+        ),
+    );
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -739,12 +746,14 @@ pub fn run() {
             work_status::work_status_pause_file_pulse,
             work_status::work_status_set_file_pulse,
             work_status::work_status_set_load,
+            app_shell::act_door::acts_cut_off_dismiss,
             work_status::work_status_stop_server,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
+    app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.
     #[cfg(target_os = "macos")]

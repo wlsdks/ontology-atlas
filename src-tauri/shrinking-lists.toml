@@ -340,6 +340,7 @@ commands = [
 ]
 
 shell_commands = [
+  "acts_cut_off_dismiss",
   "log_webview_error",
   "open_external_url",
   "quit_question_answered",

@@ -22,6 +22,33 @@ pub(crate) fn of<R: Runtime>(app: &AppHandle<R>) -> Door {
     }
 }
 
+/// Reads the act log at the start, which takes its lock: a second Atlas is told of this one from then
+/// on, and not only once this one acts.
+pub(crate) fn take_the_log(door: &Door) {
+    let door = door.clone();
+    tauri::async_runtime::spawn(blocking::run_blocking(move || {
+        if let Err(refused) = door.unended() {
+            log::warn!("the act log was not read at the start: {}", refused.code());
+        }
+        Ok(())
+    }));
+}
+
+/// A person has seen this change without an ending: its line says so, and nothing else is changed.
+#[tauri::command]
+pub(crate) async fn acts_cut_off_dismiss<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    n: u64,
+) -> Result<(), String> {
+    let door = app.state::<Door>().inner().clone();
+    let seen = move || {
+        door.seen(&id, n)
+            .map_err(|refused| refused.code().to_string())
+    };
+    blocking::run_blocking(seen).await
+}
+
 /// What still ran when a quit stopped waiting.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct CutShort {

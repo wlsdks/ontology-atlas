@@ -19,7 +19,8 @@ import type { AnswerTurn } from '@/widgets/acp-chat-panel';
 
 import { answerStageOf, canLetGo, isPaired, isQuestionClosed, isResultHeld, isUnderWay, questionStandingOf, rowMarkOf } from '../model/answer-turn';
 import { questionsToMoveTo } from '../model/answered-rows';
-import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouGroups, type ForYouHead, type ForYouQuestionRow, type ForYouRow, type RequestChoice } from '../model/for-you-row';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, waitAge, type ForYouAskRow, type ForYouCutOffRow, type ForYouGroups, type ForYouHead, type ForYouQuestionRow, type ForYouRow, type RequestChoice } from '../model/for-you-row';
+import { cutOffAddress } from '../model/for-you-row-address';
 import type { ForYouHarnessActions, ForYouSourceReads, SourceRead } from '../model/use-for-you-sources';
 import { usePressGuard, type PressGuard } from '../model/use-press-guard';
 import { DENY, REQUEST_ANSWER, type RequestAnswers } from './AskStage';
@@ -50,6 +51,8 @@ export interface ForYouViewProps {
   folderName?: string | null;
   /** Opens where the row is decided. */
   onOpen: (row: ForYouRow) => void;
+  /** Takes a change without an ending off the list. */
+  onDismiss: (row: ForYouCutOffRow) => void;
   /** Answers an agent's open request by its key, once: `chatWaits.respond`. */
   respond: (key: string, choice: RequestChoice) => ChatWaitResponse;
   /** Answers a document's question from its own item, and what became of each answer. */
@@ -69,12 +72,13 @@ export interface ForYouViewProps {
  */
 export function headLineOf(t: ForYouT, head: ForYouHead, locale: string): string {
   const parts = [
+    head.cutOff ? t('head.part.cutOff', { count: head.cutOff }) : null,
     head.questions ? t('head.part.questions', { count: head.questions }) : null,
     head.kept ? t('head.part.kept', { count: head.kept }) : null,
     head.harness ? t('head.part.harness', { count: head.harness }) : null,
   ].filter((part): part is string => part !== null);
-  const [a = '', b = '', c = ''] = parts;
-  const listed = parts.length === 3 ? t('head.join.three', { a, b, c }) : parts.length === 2 ? t('head.join.two', { a, b }) : parts[0] ?? null;
+  const [a = '', b = '', c = '', d = ''] = parts;
+  const listed = parts.length === 4 ? t('head.join.four', { a, b, c, d }) : parts.length === 3 ? t('head.join.three', { a, b, c }) : parts.length === 2 ? t('head.join.two', { a, b }) : parts[0] ?? null;
   const said = [
     head.stopped ? t('head.stopped', { count: head.stopped }) : null,
     listed ? t(head.stopped ? 'head.waitingToo' : 'head.waiting', { parts: listed }) : null,
@@ -93,6 +97,7 @@ export function groupsOfReads(reads: ForYouSourceReads, setAside: ReadonlySet<Ha
     sessions: rowsOf(reads.sessions),
     kept: vault.flatMap((row) => (row.kind === 'kept' ? [row] : [])),
     questions: vault.flatMap((row) => (row.kind === 'question' ? [row] : [])),
+    cutOff: reads.cutOff.status === 'ready' ? reads.cutOff.rows : [],
     proposals: rowsOf(reads.harness).filter((proposal) => !setAside.has(proposal.kind)),
   });
 }
@@ -246,7 +251,7 @@ function useAnsweredHere(asks: readonly ForYouAskRow[], respond: ForYouViewProps
 /** Whether the system did not tell which programs run, which says why no session could be read. */
 const isRefused = (read: SourceRead<unknown>) => read.status !== 'pending' && read.refused === true;
 
-export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, respond, answers, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
+export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, onDismiss, respond, answers, initialKey = null, onSelect, openFolder, harnessActions }: ForYouViewProps) {
   const t = useTranslations('forYou');
   const tSwitch = useTranslations('vaultSwitch');
   const locale = useLocale();
@@ -262,15 +267,16 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
     const read = reads[source];
     return read.status === 'failed' || (read.status === 'ready' && read.isLate);
   });
+  const isLogUnread = reads.cutOff.status === 'failed';
   const calm = head.count === 0;
   const empty = FOR_YOU_GROUP_ORDER.every((id) => groups[id].length === 0);
 
   // A source still being read may hold rows too, so an empty page waits for it before it says anything.
-  const reading = notReadSources.length === 0 && (['sessions', 'harness', 'vault'] as const).some((source) => reads[source].status === 'pending');
+  const reading = notReadSources.length === 0 && !isLogUnread && (['cutOff', 'sessions', 'harness', 'vault'] as const).some((source) => reads[source].status === 'pending');
   const state = folderState === 'ready' && empty && reading ? 'reading' : folderState;
 
   // A source that could not be read may hold rows, so its line stands alone instead of the calm sentence.
-  const notRead = notReadSources.length ? (
+  const notRead = notReadSources.length || isLogUnread ? (
     <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
       {notReadSources.map((source) => (
         <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
@@ -284,6 +290,7 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
           })}
         </li>
       ))}
+      {isLogUnread ? <li data-source="cutOff" className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">{t('cutOff.notRead')}</li> : null}
     </ul>
   ) : null;
 
@@ -312,6 +319,7 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
             reads={reads}
             nowMs={nowMs}
             onOpen={onOpen}
+            onDismiss={onDismiss}
             onNotNow={notNow}
             onKeep={keepOffered ? keep : undefined}
             keepState={keepState}
@@ -360,6 +368,7 @@ interface PanesProps {
   reads: ForYouSourceReads;
   nowMs: number;
   onOpen: (row: ForYouRow) => void;
+  onDismiss: (row: ForYouCutOffRow) => void;
   onNotNow?: (proposal: HarnessImproveProposal) => void;
   /** Improve's Keep, present only where Improve itself would offer it; else Enter opens Improve. */
   onKeep?: (proposal: HarnessImproveProposal) => void;
@@ -418,20 +427,20 @@ const QUEUE_LEAVE_MS = MOTION.base.duration * 1000;
  * The queue on the canvas and the open item on one sheet that fills the rest of the window, both
  * full height. With nothing waiting the queue gives its width to the sheet, which says so.
  */
-function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead }: PanesProps) {
+function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead }: PanesProps) {
   const t = useTranslations('forYou');
-  const [shown, setShown] = useState({ stopped: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
+  const [shown, setShown] = useState({ stopped: GROUP_PAGE, cutOff: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
   // typed words is never behind "more": quitting asks about them, so they must be found.
   const holdsWords = (row: ForYouRow) => row.kind === 'question' && answers.draftOf(row).trim() !== '';
   const reach = (id: keyof typeof shown) => Math.max(shown[id], groups[id].findLastIndex((row) => forYouRowKey(row) === selected?.key || holdsWords(row)) + 1);
-  const [stopped, questions, kept, harness] = [reach('stopped'), reach('questions'), reach('kept'), reach('harness')];
-  if (stopped > shown.stopped || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ stopped, questions, kept, harness });
+  const [stopped, cutOff, questions, kept, harness] = [reach('stopped'), reach('cutOff'), reach('questions'), reach('kept'), reach('harness')];
+  if (stopped > shown.stopped || cutOff > shown.cutOff || questions > shown.questions || kept > shown.kept || harness > shown.harness) setShown({ stopped, cutOff, questions, kept, harness });
   const drawn: QueueGroup[] = useMemo(() => {
-    const reached = { stopped, questions, kept, harness };
+    const reached = { stopped, cutOff, questions, kept, harness };
     return FOR_YOU_GROUP_ORDER.map((id) => ({ id, rows: groups[id].slice(0, reached[id]), rest: Math.max(0, groups[id].length - reached[id]) }));
-  }, [groups, stopped, questions, kept, harness]);
+  }, [groups, stopped, cutOff, questions, kept, harness]);
   const order = useMemo(() => drawn.flatMap((group) => group.rows), [drawn]);
   const calm = order.length === 0;
   const keys = useMemo(() => order.map(forYouRowKey), [order]);
@@ -522,12 +531,12 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
     answerOnSelect.current = false;
     focusAnswer();
   }, [selectedKey]);
-  const latest = useRef({ keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument });
+  const latest = useRef({ keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onDismiss, onNotNow, onKeep, openDocument: answers.onOpenDocument });
   // Before paint: a key pressed as soon as a row is seen acts on that row, not on the list before it.
   useLayoutEffect(() => {
-    latest.current = { keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onNotNow, onKeep, openDocument: answers.onOpenDocument };
+    latest.current = { keys, selectedIndex, selectedRow, selectNext, finishLast, onOpen, onDismiss, onNotNow, onKeep, openDocument: answers.onOpenDocument };
   });
-  // J/K and Up/Down move, N sets a proposal aside. Enter keeps a proposal, focuses Deny on a request
+  // J/K and Up/Down move, N sets a proposal aside or takes a change without an ending off the list. Enter keeps a proposal, focuses Deny on a request
   // answered here, puts the cursor in a question's answer and opens any other row. No key fires in a
   // field, in an open menu, under a dialog or while an input method is composing.
   useLayoutEffect(() => {
@@ -546,7 +555,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
       const onPage = nowhere || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
       const onText = target?.matches(TEXT_SCROLL) ?? false;
-      const { keys: rowKeys, selectedIndex: index, selectedRow: row, selectNext: goNext, finishLast: finish, onOpen: open, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
+      const { keys: rowKeys, selectedIndex: index, selectedRow: row, selectNext: goNext, finishLast: finish, onOpen: open, onDismiss: dismiss, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
       if (verb === 'open') {
         // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
         if (!row || !(onRow || onText || nowhere)) return;
@@ -562,10 +571,20 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
         else if (row.kind === 'harness' && keep) {
           focusOnSelect.current = true;
           keep(row.proposal);
+        } else if (row.kind === 'cutOff' && cutOffAddress(row) === null) {
+          focusOnSelect.current = true;
+          dismiss(row);
         } else open(row);
         return;
       }
       if (verb === 'notNow') {
+        if (row?.kind === 'cutOff') {
+          event.preventDefault();
+          if (!guard.ready()) return;
+          focusOnSelect.current = true;
+          dismiss(row);
+          return;
+        }
         if (row?.kind !== 'harness' || !setAside) return;
         event.preventDefault();
         focusOnSelect.current = true;
@@ -719,7 +738,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onNotNow, onKeep, keepState
                 )}
               >
                 {item.value ? (
-                  <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} requests={requests} question={question} memoryPath={reads.ledger?.memoryPath ?? null} />
+                  <ForYouStage row={item.value} leaving={leaving} nowMs={nowMs} onOpen={onOpen} onDismiss={onDismiss} onNotNow={onNotNow} onKeep={onKeep} keepState={keepState} requests={requests} question={question} memoryPath={reads.ledger?.memoryPath ?? null} />
                 ) : (
                   <ForYouCalm nowMs={nowMs} working={reads.working} documents={reads.vault.status === 'ready' ? reads.documents : null} ledger={reads.ledger} notRead={notRead} />
                 )}

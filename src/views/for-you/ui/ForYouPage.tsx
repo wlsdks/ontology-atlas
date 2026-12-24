@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
+import { cutOffActs } from '@/shared/lib/acts/cut-off-acts';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
@@ -12,7 +13,7 @@ import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
 import type { InHand } from '../model/answered-rows';
-import { asksQuestion, forYouRowKey, type ForYouRow } from '../model/for-you-row';
+import { asksQuestion, forYouRowKey, type ForYouCutOffRow, type ForYouRow } from '../model/for-you-row';
 import { useAnswers } from '../model/use-answers';
 import { useShownWork } from '../model/use-shown-work';
 import { useLatestPress } from '../model/use-latest-press';
@@ -36,6 +37,8 @@ async function stillWaits(row: ForYouRow, reads: ForYouSourceReads, rootPath: st
       return reads.sessions.status === 'ready' && reads.sessions.rows.some((candidate) => forYouRowKey(candidate) === key);
     case 'harness':
       return reads.harness.status === 'ready' && reads.harness.rows.some((proposal) => proposal.kind === row.proposal.kind);
+    case 'cutOff':
+      return reads.cutOff.status === 'ready' && reads.cutOff.rows.some(({ id, n }) => id === row.cutOff.id && n === row.cutOff.n);
     case 'kept':
     case 'question': {
       if (!rootPath) return false;
@@ -97,6 +100,15 @@ export function ForYouPage() {
     },
     [locale, navigate, press, t, toast],
   );
+  const onDismiss = useCallback(
+    (row: ForYouCutOffRow) => {
+      cutOffActs.dismiss(row.cutOff).catch((error: unknown) => {
+        reportWebviewError('unhandledrejection', error);
+        toast.show(t('cutOff.notDismissed'), 'error');
+      });
+    },
+    [t, toast],
+  );
   const open = useCallback((address: AppAddress) => void navigate(address), [navigate]);
   const answers = useAnswers({
     rootPath,
@@ -135,6 +147,7 @@ export function ForYouPage() {
       nowMs={nowMs}
       folderName={vault.handle?.name ?? null}
       onOpen={onOpen}
+      onDismiss={onDismiss}
       respond={chatWaits.respond}
       answers={answers}
       initialKey={initialKey}

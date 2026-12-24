@@ -9,6 +9,7 @@ import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
 import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
 import { RowGlyph } from './row-glyph';
@@ -59,6 +60,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
         return row.note ?? row.questions[0]?.statement ?? t(row.document === null ? 'kept.unread' : 'kept.nothing');
       case 'question':
         return askedAndWhy(row.statement).asked;
+      case 'cutOff':
+        return cutOffWords(t, row.cutOff).title;
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }
@@ -78,6 +81,9 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'kept':
       case 'question':
         return { text: conceptLineOf(row), mono: false };
+      case 'cutOff':
+        // Its own sentence names it already.
+        return row.cutOff.on && !cutOffWords(t, row.cutOff).isOwn ? { text: row.cutOff.on, mono: true } : null;
       case 'harness':
         return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
@@ -120,7 +126,7 @@ export function QueueGroupSection({
   const t = useTranslations('forYou');
   const locale = useLocale();
   const format = useFormatter();
-  const label = { stopped: 'groupStopped', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
+  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;

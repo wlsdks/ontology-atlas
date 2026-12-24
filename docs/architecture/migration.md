@@ -1250,6 +1250,13 @@ pass the door (S10).
   - Walked once with a feature made for it: an act and its page part take 11 new files, 4 of them words,
     and one line in each of two lists. Two deletes and those two lines take it out, with nothing left.
   - `act_door::FileNow` is not built: no act changes a file of the person's own.
+- 2026-12-24: S10's slice E is built, and S10 with it: Needs you tells the changes without an ending.
+  - `acts_cut_off` is the first composition, since its lines are of every domain. The act log is read at
+    the start, so its lock is held from then on and not from the first press.
+  - Dismiss is a command of `app_shell/`, not an act: it ends a line of the log and changes nothing of the
+    person's, and as an act it would write a line about a line.
+  - An act has words of its own under `cutOff.act.<name>`, and any other gets the general sentence. No
+    sentence says that the change had begun.
 - 2026-12-24: S30, as built. Its change is no act and does not wait for S10.
   - By the narrower I2 above: a server taken off the list can be added again.
   - So the change crosses as the vault's other checked saves do, by a command on the handler list,

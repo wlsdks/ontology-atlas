@@ -6,6 +6,7 @@ import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedSinc
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 import { withCommandReads } from './use-whole-commands';
 
+const cutOff = (id: string, atMs: number) => ({ id, n: 0, act: 'work_status_cleanup', atMs, on: 'feat/x', isOfANewerAtlas: false });
 const ask = (key: string, since: number): ForYouAskRow => ({
   kind: 'ask', key, agent: 'Claude', action: 'execute', target: null, command: null, cwd: null, path: null, answer: 'there', request: null, since, door: { to: '/$locale/topology/' },
 });
@@ -15,9 +16,9 @@ const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => (
 const proposal = { kind: 'longSession', triggerAtMs: 500 } as HarnessImproveProposal;
 
 describe('For you rows', () => {
-  it('puts the longest stopped agent first, then questions by concept, then kept documents, then Harness', () => {
+  it('puts the longest stopped agent first, then changes without an ending, the newest first, then questions by concept, then kept documents, then Harness', () => {
     const groups = forYouGroups({
-      asks: [ask('a', 300), ask('b', 100)],
+      cutOff: [cutOff('o1', 1), cutOff('o2', 2)], asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
       kept: [{ kind: 'kept', slug: 'b/kept', note: null, questions: [], name: null, domain: null, document: null }],
       questions: [
@@ -29,6 +30,7 @@ describe('For you rows', () => {
     });
     expect(FOR_YOU_GROUP_ORDER.map((id) => groups[id].map(forYouRowKey))).toEqual([
       ['ask:b', 'session:w', 'ask:a'],
+      ['cutOff:o2:0', 'cutOff:o1:0'],
       ['question:a/one:First?', 'question:c/two:Earlier?', 'question:c/two:Later?'],
       ['kept:b/kept'],
       ['harness:longSession'],
@@ -42,7 +44,7 @@ describe('For you rows', () => {
       documents: [],
     });
     const groups = forYouGroups({
-      asks: [],
+      cutOff: [], asks: [],
       sessions: [],
       kept: rows.flatMap((row) => (row.kind === 'kept' ? [row] : [])),
       // A reader that also listed a kept document's question still draws one row for that document.
@@ -83,10 +85,10 @@ describe('For you rows', () => {
   });
 
   it('heads the page with every row by kind, and the oldest decision with a start', () => {
-    const groups = forYouGroups({ asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null, document: null }], questions: [], proposals: [] });
+    const groups = forYouGroups({ cutOff: [], asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null, document: null }], questions: [], proposals: [] });
     // A stopped agent says its own wait; a document has no start, so no decision is aged.
-    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, questions: 0, kept: 1, harness: 0, longestMs: null });
-    expect(forYouHead(forYouGroups({ asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
+    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, cutOff: 0, questions: 0, kept: 1, harness: 0, longestMs: null });
+    expect(forYouHead(forYouGroups({ cutOff: [], asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
   });
 
   it('gives a group one start only when two or more rows began on one day', () => {

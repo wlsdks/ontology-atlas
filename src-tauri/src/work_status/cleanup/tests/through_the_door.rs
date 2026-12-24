@@ -5,6 +5,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, OnStep, Performs, Turns};
+use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::test::MockRuntime;
@@ -13,6 +14,8 @@ use tokio::task::JoinHandle;
 
 use super::*;
 use crate::acp::session::AcpSessions;
+use crate::compositions::cut_off_acts::operations::ActsCutOff;
+use crate::compositions::cut_off_acts::reads::Reads;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
 use crate::work_status::cleanup::removal::{Merged, MergedSeen, remove};
@@ -530,6 +533,17 @@ fn a_folder_git_could_not_delete_whole_is_not_told_as_kept() {
     assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
 }
 
+/// What Needs you is told.
+fn cut_off(door: &Door) -> Value {
+    let reads = Reads::through(door.clone());
+    let budget = Budget::of(Duration::from_secs(5));
+    let input = serde_json::from_value(json!({})).unwrap();
+    let Ok(told) = Fetches::<ActsCutOff>::fetch(&reads, input, &budget) else {
+        panic!("the log was not read");
+    };
+    serde_json::to_value(told).unwrap()
+}
+
 const PLANTED: &str = "ATLAS_TEST_CLEANUP_STOPS_IN";
 
 /// What another process of these tests does until it is killed; nothing in an ordinary run.
@@ -583,8 +597,20 @@ fn an_atlas_that_stops_before_git_changed_anything_leaves_a_line_without_an_endi
     fs::remove_file(&hold).unwrap();
 
     assert!(has_arrived, "Git was never asked to remove");
-    let unended = Atlas::over(&data_of(&repo)).door.unended().unwrap();
-    assert_eq!(unended.len(), 1);
+    let next = Atlas::over(&data_of(&repo));
+    let told = cut_off(&next.door);
+    let [one] = told.as_array().unwrap().as_slice() else {
+        panic!("one change without an ending: {told}");
+    };
+    assert_eq!(
+        (&one["act"], &one["on"]),
+        (&json!(REMOVAL), &json!("feat/one"))
+    );
     assert_eq!(line_words(&repo), ["will"]);
+    next.door.seen(one["id"].as_str().unwrap(), 0).unwrap();
+    assert_eq!(cut_off(&next.door), json!([]));
+    drop(next);
+    assert_eq!(cut_off(&Atlas::over(&data_of(&repo)).door), json!([]));
+    assert_eq!(line_words(&repo), ["will", "seen"]);
     assert!(path.join("feat-one.md").exists() && repo.head_of("feat/one").is_some());
 }

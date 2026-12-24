@@ -3,6 +3,7 @@ import { useLocale } from 'use-intl';
 
 import { useHarnessImprove } from '@/entities/harness-improve';
 import { useLocalVaultState } from '@/entities/vault-session';
+import { cutOffActs, type CutOffActs } from '@/shared/lib/acts/cut-off-acts';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { statementKey, useDraftedQuestions } from '@/features/question-answer';
@@ -46,6 +47,8 @@ export interface ForYouSourceReads {
   sessions: SourceRead<ForYouSessionRow>;
   vault: SourceRead<ForYouKeptRow | ForYouQuestionRow>;
   harness: SourceRead<HarnessImproveProposal>;
+  /** Changes of Atlas with no recorded ending. */
+  cutOff: CutOffActs;
   /** The worktree names of the Claude Code sessions working now; `null` while the list is not read. */
   working: readonly string[] | null;
   /** Improve's decisions; `null` until Improve has read. */
@@ -107,6 +110,8 @@ export function useAskRows(rootPath: string | null): readonly ForYouAskRow[] {
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   return useMemo(() => askRowsOf(waits, rootPath), [waits, rootPath]);
 }
+
+export const useCutOffActs = (): CutOffActs => useSyncExternalStore(cutOffActs.subscribe, cutOffActs.read, cutOffActs.read);
 
 /** S1's rows as the page's, each with its document: a kept document's questions are its detail, in line order. */
 export function vaultRowsOf(read: ForYouVaultRows): (ForYouKeptRow | ForYouQuestionRow)[] {
@@ -324,10 +329,11 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const sessions = useSessionRows(rootPath);
   const harness = useHarnessRows(manifest);
+  const cutOff = useCutOffActs();
   const documents = manifest?.contents?.conceptCount ?? null;
   const reads = useMemo<ForYouSourceReads>(
-    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, working: sessions.working, ledger: harness.ledger, documents }),
-    [asks, vault, sessions.read, sessions.working, harness.read, harness.ledger, documents],
+    () => ({ asks, vault, sessions: sessions.read, harness: harness.read, cutOff, working: sessions.working, ledger: harness.ledger, documents }),
+    [asks, vault, sessions.read, sessions.working, harness.read, cutOff, harness.ledger, documents],
   );
   return { reads, rootPath, harnessActions: harness.actions, turns: answers.turns };
 }

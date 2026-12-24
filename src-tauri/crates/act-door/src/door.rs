@@ -90,6 +90,11 @@ impl Door {
         Ok(self.with_log(|log| Ok(log.unended().to_vec()))?)
     }
 
+    /// A person has seen the line [`Door::unended`] names so: it is named no more, by no later start either.
+    pub fn seen(&self, id: &str, n: u64) -> Result<(), Failure> {
+        Ok(self.with_log(|log| log.seen(id, n))?)
+    }
+
     /// From here on no change is begun, and no turn is given. What is in hand goes on: [`Door::drain`]
     /// waits for it.
     pub fn close(&self) {

@@ -190,7 +190,8 @@ names a revision no owner raised and fails.
   its caller names, so the door and the writers of notes can share one deadline.
   [Quitting](#quitting-with-an-act-under-way) says how the app uses the two.
 - **After a crash** a line without an ending means one thing: Atlas has no record of how it ended.
-  `Door::unended` lists such lines, and nothing is repeated.
+  `Door::unended` lists such lines, and nothing is repeated. Needs you tells each of them
+  (`acts_cut_off`), and Dismiss ends its line with `became: "seen"` (`Door::seen`).
 
 **Built by S10, slice B: from the page to the door.** Cleanup and its Put back are asked this way.
 
@@ -243,7 +244,8 @@ caller, a bot or a run, may push, pull or restore: that act is written then, wit
 The door closes first, before the agents are ended, so no act begins meanwhile. Ending the agents writes
 their undo, so the writers of notes close after it. Then both are waited for until one moment, 3 s later
 (N29): an act that takes long never takes the time of a note being saved. What was cut off is in the app
-log, and a change that was cut off keeps its line without an ending, which slice E says to the person.
+log, and a change that was cut off keeps its line without an ending, which the next start tells in Needs
+you.
 
 **A gap: an update in the app on Windows.** The updater plugin ends the process itself
 (`std::process::exit(0)`, 2.14.1), so no exit event comes and none of the above runs: an act or a save in
@@ -530,8 +532,8 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 ```
 
 `id`, `n`, `will` and `became` keep their meaning in every later format, and a line of a newer Atlas is
-kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the first press until
-Atlas quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
+kept as it is. The lock is on `acts.lock`, which nothing replaces, and is held from the start, when Atlas
+reads the log, until it quits. There is no writer task and no inbox: a mutex is enough, as a line costs 3 ms and only a
 person's presses write. A log that cannot be written (`cannot-record`), a disk that cannot lock
 (`cannot-lock-record`) and a second Atlas (`another-atlas`) are three codes, because the person has to do
 something else about each. What the disk answered goes to the app's own log as an error kind and number,
