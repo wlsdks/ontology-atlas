@@ -46,6 +46,8 @@ export interface AcpClientHandlers {
    * outcome, as the protocol requires of a client that sent `session/cancel`.
    */
   cancelRequested?: () => boolean;
+  /** A change was refused because nothing said what it would do; the person saw no card for it. */
+  onUnstatedChangeRefused?: () => void;
   onProtocolNotice?: (message: string) => void;
 }
 
@@ -241,6 +243,8 @@ export function createAcpClient(
              * synthetic `reject_once` the person never made.
              */
             handlers.onProtocolNotice?.('permission-context-missing:mcp-tool-approval');
+            // After Stop every request is refused anyway, so the missing description is not the reason.
+            if (!handlers.cancelRequested?.()) handlers.onUnstatedChangeRefused?.();
             write({ jsonrpc: '2.0', id: message.id, result: cancelledOutcome() });
             return;
           }

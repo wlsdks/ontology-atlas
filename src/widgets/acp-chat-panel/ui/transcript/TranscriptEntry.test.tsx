@@ -87,3 +87,17 @@ describe('an answer that stands in the reader', () => {
     expect(screen.queryByTestId('acp-chat-answer-place')).toBeNull();
   });
 });
+
+describe('a change Atlas refused because the agent did not describe it', () => {
+  it.each([
+    ['ko', '에이전트가 무엇을 바꾸려는지 알려 주지 않아서 Atlas가 변경 요청을 막았어요. 이 요청으로 바뀐 내용은 없어요. 에이전트에게 다시 해 달라고 말해 주세요.'],
+    ['en', 'Atlas refused a change because the agent did not say what it would change. That request changed nothing. Ask the agent to try the change again.'],
+  ] as const)('says in %s what happened, that nothing changed, and what to do', (locale, words) => {
+    const { container } = render(
+      <IntlProvider locale={locale} messages={CATALOGUES[locale]}>
+        <TranscriptEntry event={{ kind: 'notice', id: 'n-1', text: 'unstated-change' }} markdownComponents={{}} live={false} awaiting={false} declined={false} />
+      </IntlProvider>,
+    );
+    expect(container.textContent).toBe(words);
+  });
+});

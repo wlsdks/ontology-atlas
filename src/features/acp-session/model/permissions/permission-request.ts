@@ -21,6 +21,8 @@ export interface AcpPermissionRequest {
    * reading `filePath`, because an edit that moves a file can write a path this list does not hold.
    */
   statedPaths?: readonly string[];
+  /** An edit names files `statedPaths` leaves out, so the card must not say that it named none. */
+  hasUnshownPaths?: true;
   rawInput: Record<string, unknown>;
   reviewKind: 'permission' | 'ontology-write';
   /** Rust's inside-the-folder verdict on `filePath`, computed once before asking; absent means unjudged. */
@@ -94,6 +96,16 @@ function readStatedPaths(toolCall: Record<string, unknown>): string[] {
   return [...new Set(paths)];
 }
 
+/** Whether an edit names a file only where the card does not show it: a dropped `locations` path, or a diff. */
+function namesUnshownPaths(toolCall: Record<string, unknown>, shown: readonly string[]): boolean {
+  if (toolCall.kind !== 'edit' || shown.length > 0) return false;
+  return [toolCall.locations, toolCall.content].flatMap((list) => (Array.isArray(list) ? list : []))
+    .some((entry) => {
+      const { path } = asRecord(entry);
+      return typeof path === 'string' && path.trim() !== '';
+    });
+}
+
 /** A server-side elicitation reaches ACP with no `toolCall.title`; `codex-acp` puts the message in `toolCall.content[]`. */
 function readPermissionTitle(toolCall: Record<string, unknown>): string | null {
   if (typeof toolCall.title === 'string' && toolCall.title.trim()) return toolCall.title;
@@ -114,6 +126,7 @@ export function toPermissionRequest(
 ): AcpPermissionRequest {
   const toolCall = asRecord(params.toolCall);
   const rawInput = correlatedMcpTool?.arguments ?? asRecord(toolCall.rawInput);
+  const statedPaths = readStatedPaths(toolCall);
   const rawOptions = Array.isArray(params.options) ? params.options : [];
   return {
     requestId: typeof requestId === 'string' || typeof requestId === 'number' ? requestId : null,
@@ -127,7 +140,8 @@ export function toPermissionRequest(
     // The policy reads this value, not the title: the title is relative inside the vault and
     // absolute outside, so the policy would flip when the wording changes.
     filePath: readPathArg(rawInput),
-    statedPaths: readStatedPaths(toolCall),
+    statedPaths,
+    ...(namesUnshownPaths(toolCall, statedPaths) ? { hasUnshownPaths: true as const } : {}),
     rawInput,
     reviewKind: 'permission',
     ...(correlatedMcpTool ? { writerCorrelation: { status: 'verified' as const, server: correlatedMcpTool.server,

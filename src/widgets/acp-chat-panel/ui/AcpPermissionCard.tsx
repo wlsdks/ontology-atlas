@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { permissionScope, permissionShapeOf } from '@/features/acp-session';
+import { commandShownOf, permissionScope, permissionShapeOf, titleIsCommand } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
@@ -74,8 +74,10 @@ export function AcpPermissionCard({
   const headlineFieldKey = headline?.fieldKey ? fieldNameKey(headline.fieldKey) : null;
   const targetName = typeof headline?.values.name === 'string' ? headline.values.name : null;
   /* `statedOnly`: the agent's own list of files, shown beside what it calls the request, since a move can write a path the list leaves out. */
-  const { intent, serverConsent, targetPaths, statedOnly, locality, command } = permissionShapeOf(request, vaultPath ?? null);
+  const { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
   const askedSentence = serverConsent ? request.title : null;
+  const commandShown = ontologyWrite ? null : commandShownOf(request);
+  const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
   const scope = permissionScope(request.options);
 
   const allowOnce = request.options.find((o) => o.kind === 'allow_once');
@@ -119,7 +121,7 @@ export function AcpPermissionCard({
           ? { field: headlineFieldKey ? tChange(headlineFieldKey) : headline.fieldKey }
           : {}),
       })
-    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command }));
+    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, statedOnly, command, unstatedFiles }));
   const bodyText = t(
     permissionBodyKey({
       ontologyWrite,
@@ -128,6 +130,7 @@ export function AcpPermissionCard({
       serverConsent,
       locality,
       command,
+      unstatedFiles,
     }),
   );
   const allowEffect = allowEffectOf(changeSet, targetName);
@@ -242,11 +245,19 @@ export function AcpPermissionCard({
                       {path}
                     </p>
                   ))
-                ) : (
+                ) : titleSaysMore || !commandShown ? (
                   <p className="wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">
                     {request.title ?? t('unknownTarget')}
                   </p>
-                )}
+                ) : null}
+                {commandShown ? (
+                  <p
+                    data-testid="acp-permission-command"
+                    className="whitespace-pre-wrap wrap-anywhere font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+                  >
+                    {commandShown}
+                  </p>
+                ) : null}
               </div>
             )}
 
