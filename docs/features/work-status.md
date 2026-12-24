@@ -514,7 +514,10 @@ base's own line), has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), a folder outside the repository folder, an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
-ignored path the main checkout does not also have, ignored, at the same place.
+ignored path the main checkout does not also have, ignored, at the same place. It keeps one
+that holds another worktree or a `.git` at any depth, one with more ignored files than it
+looks through (a million entries), one with a submodule, which Git refuses to remove, and a
+worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that
 was; a repository without `origin` judges from the local base. Every worktree has
 an answer: what is not removed is named with why, the main checkout and one whose
@@ -525,9 +528,10 @@ the plan with **Remove N** and Cancel (Cancel holds the focus); the plan lasts
 ten minutes. Later presses remove at once, one item at a time, oldest last
 commit first, and each step reaches the page as it happens. Cleaning up and Put back
 are acts of the door ([acts](../architecture/acts.md)): before each item Rust writes a line
-(time, branch, head sha, number of worktrees; no path) in `<app data>/acts.log` and its
+(time, branch or the last name of a detached worktree's folder, head sha, number of
+worktrees; no path) in `<app data>/acts.log` and its
 result after, and an item whose line cannot be written is not touched. It reads the item
-again (a change keeps it as `kept.changed`), unlocks a stale lock, runs
+again (a change keeps it as `kept.changed`), once more right before Git deletes it, unlocks a stale lock, runs
 `git worktree remove` without `--force`, and deletes the branch only while it
 still points at the checked sha; no branch on origin is deleted. Rows read
 Waiting, Removing… and Removed · sha; the removing row wears the run-stage
@@ -539,8 +543,8 @@ was removed, or the answer of the press was lost, its row says so and names the 
 look at; the next removal starts from a new plan. An item that was not removed says why.
 At the end the dialog shows the disk space this disk gained, every kept item by name under
 its reason, and **Put back**, which recreates each branch at its sha and each worktree at
-its path. An item comes back whole, or its branch comes back without its folder (something
-stands there now, or Git stopped), and Put back is offered again until every item is
+its path, with the branch's own settings. An item comes back whole, or in part (its folder's
+place is taken, or Git stopped at the folder or the settings), and Put back is offered again until every item is
 whole or the dialog is closed with **Close**. Ignored
 build folders are not put back. Removing a worktree with a 5.1 GB `target`
 took 1.6 s on this Mac. Spec:

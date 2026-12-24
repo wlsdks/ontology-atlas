@@ -161,20 +161,22 @@ describe('CleanupDialog', () => {
   });
 
   it('a row says what became of it, and which folder to look at when Atlas cannot tell', () => {
-    const planned = plan(5);
+    const planned = plan(6);
     let state: CleanupState = { ...IDLE_CLEANUP, phase: 'removing', open: true, plan: planned, rows: rowsOf(planned) };
     state = applyRemoval(state, { n: 0, became: { kind: 'unknown' } }, 1);
     state = applyRemoval(state, { n: 1, became: notDone('cannot-record') }, 1);
     state = applyRemoval(state, { n: 2, became: notDone('cleanup-already-gone') }, 1);
     state = applyRemoval(state, { n: 3, became: { kind: 'done', did: { ...gone().did, left: 'branch' } } }, 1);
-    state = applyRemoval(state, { n: 4, became: { kind: 'unknown' } }, 1);
+    state = applyRemoval(state, { n: 4, became: { kind: 'done', did: { ...gone().did, left: 'folder' } } }, 1);
+    state = applyRemoval(state, { n: 5, became: { kind: 'unknown' } }, 1);
     show({ ...state, phase: 'done' });
     const words = [...screen.getByTestId('cleanup-rows').querySelectorAll('li')].map(row => row.textContent);
     expect(words[0]).toContain('could not tell whether this folder was removed. Look at .claude/worktrees/feat-slice-0');
     expect(words[1]).toContain(enMessages.failures['cannot-record']);
     expect(words[2]).toContain('Already gone');
     expect(words[3]).toContain('Git kept the branch');
-    expect(words[4]).toContain('could not tell whether this branch was removed');
+    expect(words[4]).toContain('Look at .claude/worktrees/feat-slice-4 in your repository and delete');
+    expect(words[5]).toContain('could not tell whether this branch was removed');
     expect(screen.queryByTestId('cleanup-confirm')).toBeNull();
   });
 });

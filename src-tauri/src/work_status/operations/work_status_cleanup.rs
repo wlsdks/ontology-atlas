@@ -91,6 +91,8 @@ pub(crate) enum KeptReason {
     },
     /// A rebase, merge, pick, revert, `am` or bisect is not finished in it, or holds the branch.
     InProgress,
+    /// It has a submodule, and Git refuses to remove such a worktree.
+    Submodule,
     /// Its ignored folders hold more than Atlas looks through, or one could not be read.
     Unchecked,
     /// Only the repository's own config names the filter that writes these, so Put back could not
@@ -135,6 +137,8 @@ pub(crate) enum CleanupLeft {
     Nothing,
     /// The folder went, and Git kept the branch.
     Branch,
+    /// Git could not delete every file: what is left of the folder stands, and so does the branch.
+    Folder,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

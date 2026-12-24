@@ -33,6 +33,10 @@ pub(crate) enum CleanupRestored {
     FolderTaken,
     /// The branch is back, and Git did not make its folder again.
     FolderStopped,
+    /// All of it is back but the branch's own settings, such as what it follows.
+    SettingsStopped,
+    /// Nothing had been removed of it.
+    StillStands,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

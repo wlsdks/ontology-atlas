@@ -25,7 +25,7 @@ const REPOSITORY = '/work/shop';
 const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null }));
 const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: items, kept: [] };
 const removed: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: 10, freeAfterBytes: 20 } };
-const back = (did: 'whole' | 'folder-taken'): PutBack => ({ kind: 'done', did });
+const back = (did: 'whole' | 'settings-stopped'): PutBack => ({ kind: 'done', did });
 const keys = items.map(item => item.key).reverse();
 
 function rust(fakes: ActFakes) {
@@ -89,7 +89,7 @@ describe('the cleanup run', () => {
   });
 
   it('offers Put back again until every row is back whole', async () => {
-    const told: PutBack[][] = [[back('whole'), back('folder-taken')], [back('whole')]];
+    const told: PutBack[][] = [[back('whole'), back('settings-stopped')], [back('whole')]];
     const offers = [keys, [items[0]!.key]];
     rust({
       ...removal(() => [removed, removed]),
@@ -97,7 +97,7 @@ describe('the cleanup run', () => {
     });
     await act(() => pressCleanup(REPOSITORY));
     await act(() => putBackRemoved());
-    expect(statuses()).toEqual(['folderTaken', 'putBack']);
+    expect(statuses()).toEqual(['settingsStopped', 'putBack']);
     expect(canPutBack(shown())).toBe(true);
     await act(() => putBackRemoved());
     expect(statuses()).toEqual(['putBack', 'putBack']);
