@@ -81,20 +81,10 @@ export function arcCrossesBox({ a, c, b: end }: ArcPath, b: Box): boolean {
   return false;
 }
 
-/** Whether any lit line runs through `b`: O(lines × LINE_SAMPLES). */
-export function linesCross(polylines: readonly Float64Array[], b: Box): boolean {
-  for (const pts of polylines) {
-    for (let k = 0; k < LINE_SAMPLES; k += 1) {
-      if (segmentCrossesBox(pts[k * 2]!, pts[k * 2 + 1]!, pts[k * 2 + 2]!, pts[k * 2 + 3]!, b)) return true;
-    }
-  }
-  return false;
-}
-
 /** Air round a filed segment, as a share of a cell, so one that only touches a box is still asked about it. */
 const SEGMENT_AIR = 1e-6;
 
-/** `linesCross` for many boxes asked of the same lines, which are filed once by where each piece runs. O(pieces), then O(pieces near a box). */
+/** Whether any lit line runs through a box, for many boxes asked of the same lines, which are filed once by where each piece runs. O(pieces), then O(pieces near a box). */
 export function lineCrossings(polylines: readonly Float64Array[], cell: number): (b: Box) => boolean {
   const pieces = new Occupancy<Box & { x0: number; y0: number; x1: number; y1: number }>(cell);
   const air = cell * SEGMENT_AIR;

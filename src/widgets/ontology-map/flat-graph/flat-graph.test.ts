@@ -18,7 +18,8 @@ import { cachedGraphAttention, inkUnder, resolveGraphAttention } from "./attenti
 import { capabilityDiscRadiusPx, crowdShare, graphDiscRadiusPx, ORPHAN_ROOM, zoomGrowth } from "./marks";
 import { capabilityLinePaths, lineClearancePx, openedElements } from "./open";
 import { admittedNames, nameBlockClear, nameBlockDraws, nameBlockEnd, selectedDiscRadius } from "./names";
-import { leaderSegment, linePolylines, linesCross, segmentCrossesBox } from "./names/lit-lines";
+import { leaderSegment, linePolylines, segmentCrossesBox } from "./names/lit-lines";
+import { linesCross } from "./names/lit-lines.fixture";
 import { admit } from "./names/admit";
 import { candidates, degreeOf } from "./names/candidates";
 import { type NameInput, type PlacedName } from "./names/placed-name";

@@ -6,7 +6,8 @@ import type { MapConcept, MapRelation } from "@/shared/lib/open-vault/view-layou
 import { layOutFlatGraph } from "../../../../tests/helpers/flat-layout";
 import { mapModelOf } from "../../../../tests/helpers/map-model";
 import type { DialLabels, DialModel, Point } from "../dial/dial-shapes";
-import { lineCrossings, linesCross } from "./names/lit-lines";
+import { lineCrossings } from "./names/lit-lines";
+import { linesCross } from "./names/lit-lines.fixture";
 import { cachedGraphAttention } from "./attention";
 import type { FittedLayout, FlatGraphFrame } from "./flat-graph-shapes";
 import { bowPastHubs, type HubBlock } from "./line-bow";
