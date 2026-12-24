@@ -42,6 +42,76 @@ mod executing_config {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    /// Runs `git status` in `folder` twice and does `between` after the first. The filter planted
+    /// around it, which makes `marker`, runs for `git` alone and for neither of these.
+    fn quiet_after(folder: &Path, marker: &Path, between: impl FnOnce()) {
+        let status = || {
+            let args = ["status".to_string(), "--porcelain".to_string()];
+            let mut invocation = GitInvocation::new(folder, &args);
+            invocation.environment = Some(isolated_environment());
+            run_git(invocation).expect("hardened git runs")
+        };
+        drop(status());
+        assert!(!marker.exists(), "the filter ran at once");
+        between();
+        drop(status());
+        assert!(!marker.exists(), "the filter ran later");
+        plain_git_lenient(folder, &["status", "--porcelain"]);
+        assert!(marker.exists(), "fixture precondition: git runs the filter");
+        std::fs::remove_file(marker).expect("marker");
+    }
+
+    /// A filtered repository whose note is as long as it was, so that `git status` has to read it.
+    fn same_length_note(base: &TempDir, marker: &Path) -> std::path::PathBuf {
+        let repo = clean_filter_repository(base, marker);
+        std::fs::write(repo.join("note.md"), "# two\n").expect("changed note");
+        repo
+    }
+
+    /// `git` looks past a `.git` whose `HEAD` is a link to somewhere else, so its config is not the
+    /// one that counts.
+    #[test]
+    fn a_repository_git_looks_past_does_not_hide_the_filter_of_the_one_around_it() {
+        for is_there_at_first in [true, false] {
+            let base = TempDir::new("looked-past");
+            let marker = base.join("ran");
+            let repo = same_length_note(&base, &marker);
+            let below = repo.join("below");
+            plain_git(&repo, &["init", "-q", "below"]);
+            let hide = || {
+                let head = below.join(".git/HEAD");
+                std::fs::rename(&head, below.join(".git/where")).expect("rename");
+                std::os::unix::fs::symlink("where", head).expect("link");
+            };
+            if is_there_at_first {
+                hide();
+                quiet_after(&below, &marker, || {});
+            } else {
+                quiet_after(&below, &marker, hide);
+            }
+        }
+    }
+
+    #[test]
+    fn a_folder_that_leads_to_another_repository_later_is_read_anew() {
+        let base = TempDir::new("led-elsewhere");
+        let marker = base.join("ran");
+        let repo = same_length_note(&base, &marker);
+        let quiet = new_repository(&base, "quiet");
+        let link = base.join("link");
+        let below = quiet.join("below");
+        std::fs::create_dir(&below).expect("folder");
+        std::os::unix::fs::symlink(&quiet, &link).expect("link");
+        quiet_after(&link, &marker, || {
+            std::fs::remove_file(&link).expect("unlink");
+            std::os::unix::fs::symlink(&repo, &link).expect("link");
+        });
+        quiet_after(&below, &marker, || {
+            std::fs::remove_dir(&below).expect("remove");
+            std::os::unix::fs::symlink(&repo, &below).expect("link");
+        });
+    }
+
     /// A repository whose local config binds a clean filter to `*.md`: every `git` that stages a
     /// matching file runs the filter command.
     fn clean_filter_repository(base: &TempDir, marker: &Path) -> std::path::PathBuf {
