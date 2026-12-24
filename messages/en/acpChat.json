@@ -362,6 +362,14 @@
     "openOnMap": "Follow on the map"
   },
   "trouble": {
+    "mode": {
+      "title": "The agent did not switch to asking first",
+      "hint": "Nothing was sent to it, because it could write without asking you. Press \"Try again\", or press \"New chat\" below to start over."
+    },
+    "modeInNewChat": {
+      "title": "The agent did not switch to asking first",
+      "hint": "This is already a new chat, so starting another is unlikely to help. To go on with this agent, turn off “Ask before every write” in Settings › Agents. It can then write without asking you."
+    },
     "limit": {
       "title": "This agent has hit its usage limit",
       "hint": "Not the app: the agent's own plan is out of room. If \"Details\" names when it resets, press \"Try again\" then; until then pick another agent below and carry on.",
@@ -422,8 +430,8 @@
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
     "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
-    "modeMoved": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first.",
-    "modeMovedServerGate": "The agent moved this conversation into {mode}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
+    "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
+    "modeMovedServerGate": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
     "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
@@ -431,6 +439,15 @@
     "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "appliedWithoutReview": "Applied without review: {target}",
     "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
+    "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
+    "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
+    "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
+    "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
+    "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
+    "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
+    "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
+    "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",
+    "modeNotSetBack": "“Ask before every write” is on, but the agent did not leave {from}. It may write without asking you.",
     "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
     "unstatedChange": "Atlas refused this request because it could not tell what it would change. Ask the agent to check what is there now and try again."
   },

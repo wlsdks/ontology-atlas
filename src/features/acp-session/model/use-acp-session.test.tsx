@@ -46,6 +46,7 @@ const bridge = vi.hoisted(() => ({
   /** The JSON-RPC code `session/list` fails with; null answers an empty list. */
   failList: null as number | null,
   newSessionId: 's-1',
+  tellsModeChanges: false,
   /** What Rust hands a fix session's screen (`acpFixAgentStart`); null when the agent cannot be sandboxed. */
   fixAgentStart: null as null | { sessionMeta: Record<string, unknown> | null; mode: string },
   /** Holds the Rust-owned adapter fetch; null answers at once. */
@@ -67,8 +68,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     });
     return 'fetched';
   },
-  startAcpSession: async () => {
+  startAcpSession: async (runtimeId: string) => {
     bridge.starts += 1;
+    bridge.tellsModeChanges = runtimeId === 'claude-acp';
     // The first call is held — meanwhile a second one gets its chance to enter.
     await new Promise<void>((resolve) => {
       bridge.release = resolve;
@@ -98,6 +100,10 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
         ),
       );
       return;
+    }
+    if (message.method === 'session/set_mode' && bridge.tellsModeChanges) {
+      const { sessionId, modeId } = message.params as { sessionId: string; modeId: string };
+      queueMicrotask(() => bridge.listener?.(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: { sessionUpdate: 'current_mode_update', currentModeId: modeId } } })));
     }
     if (message.method === 'session/list' && bridge.failList !== null) {
       const code = bridge.failList;
@@ -1476,7 +1482,8 @@ describe('the adapter moves the session itself', () => {
     moveTo('plan');
 
     await waitFor(() => expect(result.current.choices.currentModeId).toBe('plan'));
-    expect(result.current.events.some((e) => e.kind === 'notice')).toBe(false);
+    expect(result.current.events.flatMap((e) => (e.kind === 'notice' ? [e.text] : []))).toEqual(['mode-moved-asking']);
+    expect(result.current.diagnostics).toEqual([]);
 
     await act(async () => {
       await result.current.stop();

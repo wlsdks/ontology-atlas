@@ -25,7 +25,7 @@ vi.mock('@/widgets/app-settings-menu', () => ({
 }));
 
 vi.mock('@/features/mcp-connectors', () => ({
-  useVaultConnectors: () => ({ status: 'ready', connectors: [] }),
+  useVaultConnectors: () => ({ status: 'ready', connectors: [], unread: { count: 0, hasSecret: false } }),
   ConnectorsPanel: () => <div data-testid="connectors-panel" />,
 }));
 

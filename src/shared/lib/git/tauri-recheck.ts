@@ -1,5 +1,7 @@
 import { invoke as tauriInvoke, isTauri } from '@tauri-apps/api/core';
 
+import { inTurn } from './repository/turn-wait';
+
 /** The desktop commands of a scheduled recheck (`src-tauri/src/git/recheck.rs`); each is `null` without the bridge. */
 
 function invoke<T>(command: string, args: Record<string, unknown>): Promise<T> | null {
@@ -148,7 +150,7 @@ export async function gitRecheckCommit(input: {
   /** What a person saw of each document; one that is not here, or is so no longer, is left as it is. */
   seen?: readonly SeenPart[];
 }): Promise<RecheckCommitResult | null> {
-  return (await invoke<RecheckCommitResult>('git_recheck_commit', { ...input, documents: [...input.documents] })) ?? null;
+  return (await inTurn(input.vaultPath, 'recheck', async () => invoke<RecheckCommitResult>('git_recheck_commit', { ...input, documents: [...input.documents] }))) ?? null;
 }
 
 export interface RecheckRecovered {
@@ -167,7 +169,7 @@ export async function gitRecheckUndo(input: {
   paths: readonly string[];
   message: string;
 }): Promise<RecheckUndoResult | null> {
-  return (await invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] })) ?? null;
+  return (await inTurn(input.vaultPath, 'recheck', async () => invoke<RecheckUndoResult>('git_recheck_undo', { ...input, paths: [...input.paths] }))) ?? null;
 }
 
 /** The change behind a stale concept: a commit of the repository its code is in, as `git_recheck_causes` reads it. */

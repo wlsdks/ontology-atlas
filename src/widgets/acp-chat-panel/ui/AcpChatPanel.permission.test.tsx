@@ -446,7 +446,7 @@ describe('chat panel: a conversation that left the gate says so', () => {
         'mode-moved',
       );
     });
-    expect(screen.getByText('notice.modeMoved:{"mode":"acceptEdits"}')).toBeInTheDocument();
+    expect(screen.getByText('notice.modeMoved:{"known":"no","from":"","mode":"acceptEdits"}')).toBeInTheDocument();
     // The server-checkpoint promise is not made where the checkpoint is switched off.
     expect(screen.queryByText(/notice\.modeMovedServerGate/)).toBeNull();
     // And `gate-off` keeps its own job rather than being borrowed for this.

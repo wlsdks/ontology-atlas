@@ -35,6 +35,7 @@ describe('canSendDraft', () => {
     stage: chat,
     running: false,
     applying: false,
+    folderBusy: false,
     draft: 'hello',
   };
 
@@ -43,6 +44,7 @@ describe('canSendDraft', () => {
     expect(canSendDraft({ ...idle, draft: '  \n ' })).toBe(false);
     expect(canSendDraft({ ...idle, running: true })).toBe(false);
     expect(canSendDraft({ ...idle, applying: true })).toBe(false);
+    expect(canSendDraft({ ...idle, folderBusy: true })).toBe(false);
   });
 
   it('never sends before consent is given', () => {

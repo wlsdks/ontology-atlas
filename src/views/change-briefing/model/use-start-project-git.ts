@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
+import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { gitErrorMessage, gitInitProject } from '@/shared/lib/git/tauri-git';
 
 /**
@@ -27,5 +28,6 @@ export function useStartProjectGit(vault: string | null, project: string, rechec
     }
   }, [vault, project, key, recheck, running, failureLookup]);
   const error = failure?.key === key ? failure.message : null;
-  return { start, running, error };
+  const wait = useTurnWait(vault);
+  return { start, running, error, behind: running ? (wait?.behind ?? null) : null };
 }

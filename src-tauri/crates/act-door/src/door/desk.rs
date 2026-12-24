@@ -7,7 +7,7 @@ use atlas_contract::DoorCode;
 
 use super::changes::{Ended, OnStep};
 use super::{Door, OfferId};
-use crate::Claim;
+use crate::{Claim, Turn};
 
 #[cfg(test)]
 mod tests;
@@ -15,43 +15,37 @@ mod tests;
 /// How long an offer waits for its press, and an answer for whoever asks for it again.
 const KEPT_FOR: Duration = Duration::from_mins(10);
 
-pub(super) type Run = Box<dyn Fn(&Door, &OnStep) -> Arc<[Ended]> + Send>;
-/// Empty while the press runs.
+pub(super) type Run = Box<dyn Fn(&Door, &Turn, &OnStep) -> Arc<[Ended]> + Send>;
+/// Empty while the press waits for its turn or runs.
 pub(super) type Answer = Arc<OnceLock<Result<Arc<[Ended]>, DoorCode>>>;
 
 pub(super) struct Offer {
     pub act: &'static str,
-    pub claims: Vec<Claim>,
+    pub claims: Arc<[Claim]>,
     pub made_at: Instant,
     pub run: Run,
 }
 
 struct Press {
     act: &'static str,
-    claims: Vec<Claim>,
-    /// Of a running press when it began.
+    /// Of a press without its answer when it was made.
     ended_at: Instant,
     answer: Answer,
 }
 
-#[derive(Default, PartialEq, Eq)]
-enum Entrance {
-    #[default]
-    Open,
-    Closed,
-}
-
 /// What a press finds under its id.
 pub(super) enum Found {
-    Begins(Run, Answer),
+    Begins {
+        offer: Offer,
+        answer: Answer,
+    },
     /// Another caller pressed it first.
     Begun(Answer),
 }
 
-/// The offers and the presses of the last ten minutes, and whether any may still begin.
+/// The offers and the presses of the last ten minutes.
 #[derive(Default)]
 pub(super) struct Desk {
-    entrance: Entrance,
     offers: HashMap<OfferId, Offer>,
     presses: HashMap<OfferId, Press>,
 }
@@ -61,8 +55,9 @@ impl Desk {
         self.offers.insert(id, offer);
     }
 
-    /// Takes every claim of the offer or none. O(presses of the last ten minutes).
-    pub(super) fn begin(
+    /// An offer is taken from the desk by its first press, before that waits for its turn. Whoever
+    /// presses it meanwhile has the answer of the first.
+    pub(super) fn take(
         &mut self,
         act: &'static str,
         id: OfferId,
@@ -72,31 +67,31 @@ impl Desk {
         if let Some(press) = pressed.filter(|press| press.act == act && press.is_kept(now)) {
             return Ok(Found::Begun(Arc::clone(&press.answer)));
         }
-        if let Some(closing) = self.closing() {
-            return Err(closing);
-        }
         let Entry::Occupied(offer) = self.offers.entry(id) else {
             return Err(DoorCode::OfferExpired);
         };
-        if offer.get().act != act || !is_kept(offer.get().made_at, now) {
+        if !offer.get().is_for(act, now) {
             return Err(DoorCode::OfferExpired);
         }
-        let mut running = self.presses.values().filter(|press| press.is_running());
-        if running.any(|press| press.holds_any_of(&offer.get().claims)) {
-            return Err(DoorCode::Busy);
-        }
-        let Offer { claims, run, .. } = offer.remove();
+        let offer = offer.remove();
         let answer = Answer::default();
         self.presses.insert(
             id,
             Press {
                 act,
-                claims,
                 ended_at: now,
                 answer: Arc::clone(&answer),
             },
         );
-        Ok(Found::Begins(run, answer))
+        Ok(Found::Begins { offer, answer })
+    }
+
+    /// Its press got no turn: every caller of it hears why, and a later one may press again.
+    pub(super) fn put_back(&mut self, id: OfferId, offer: Offer, refused: DoorCode) {
+        if let Some(press) = self.presses.remove(&id) {
+            press.answer.get_or_init(|| Err(refused));
+        }
+        self.put(id, offer);
     }
 
     pub(super) fn end(
@@ -109,18 +104,6 @@ impl Desk {
             press.ended_at = now;
             press.answer.get_or_init(|| answer);
         }
-    }
-
-    pub(super) fn is_any_press_running(&self) -> bool {
-        self.presses.values().any(Press::is_running)
-    }
-
-    pub(super) fn close(&mut self) {
-        self.entrance = Entrance::Closed;
-    }
-
-    pub(super) fn closing(&self) -> Option<DoorCode> {
-        (self.entrance == Entrance::Closed).then_some(DoorCode::AppClosing)
     }
 
     /// Hands back the offers that ran out: they hold values of an act, whose drop is code of the act.
@@ -137,6 +120,12 @@ fn is_kept(since: Instant, now: Instant) -> bool {
     now.saturating_duration_since(since) < KEPT_FOR
 }
 
+impl Offer {
+    fn is_for(&self, act: &'static str, now: Instant) -> bool {
+        self.act == act && is_kept(self.made_at, now)
+    }
+}
+
 impl Press {
     fn is_kept(&self, now: Instant) -> bool {
         self.is_running() || is_kept(self.ended_at, now)
@@ -144,10 +133,5 @@ impl Press {
 
     fn is_running(&self) -> bool {
         self.answer.get().is_none()
-    }
-
-    fn holds_any_of(&self, claims: &[Claim]) -> bool {
-        let meets_one = |held: &Claim| claims.iter().any(|claim| held.meets(claim));
-        self.claims.iter().any(meets_one)
     }
 }

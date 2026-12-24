@@ -30,6 +30,9 @@ export function useAskQuestion(): (ask: RunningAsk) => string {
     if (question.kind === 'push') return t('ask.push', { count: question.count, remote: question.remote });
     if (question.kind === 'command') return card('commandTitle');
     if (question.kind === 'outsideAccess') return card('title');
+    const held = question.card;
+    if (held && !held.isWhole) return t('ask.changes', { count: held.changes });
+    if (held && held.files.length > 1) return t('ask.files', { count: held.files.length });
     if (question.action === 'execute') return card('commandTitle');
     if (question.action === 'read') return card('title');
     if (question.action === 'edit' || question.action === 'delete') return card('consentTitle');

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Adds a read, or a small effect on the person's screen, to the app's catalogue: its file, its tests, its line on its domain's list and its
-// types for the page.
+// Adds an operation to the app's catalogue: its file, its tests, its line on its domain's list and its types for
+// the page. What changes something is asked first which of three changes it is, and that one is written.
 //
 //   pnpm operation:new -- --domain=work-status --kind=fetch --name=worktree_notes --summary='…'
 //   pnpm operation:new -- --domain=machine-facts --belongs-to=machine --kind=query --name=… --summary='…'
 //   pnpm operation:new -- --domain=running-board --composition --kind=fetch --name=… --summary='…'
 //   pnpm operation:new -- --domain=desk-lamp --feature --kind=cue --name=lamp_flash --summary='…'
+//   pnpm operation:new -- --domain=git --kind=act --changes=no-way-back|repository|file --name=… --summary='…'
 //   … --dry-run      # list what it would write, and write nothing
 //
 // `--domain` is a service crate, or a module or a composition of the app crate. One that is none of
@@ -26,6 +27,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const TEMPLATES = 'src-tauri/crates/act-door/tests/operation_templates';
 const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
+const APP_ROOT = `${APP}/lib.rs`;
+const CHECKED_SAVE = '@/shared/lib/vault-folder/checked-save';
 const CLIENT = 'src/shared/lib/atlas-client/call.ts';
 const FEATURES = `${APP}/features.rs`;
 const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
@@ -55,9 +58,18 @@ function afterLast(text, pattern, lines, otherwise = pattern) {
   return `${text.slice(0, end)}\n${lines.join('\n')}${text.slice(end)}`;
 }
 
-function checkAsk(root, { domain, kind, name, summary }) {
-  if (kind === 'act') throw new Error('an act needs the act door, which slice S10 brings (docs/architecture/migration.md): until then write it as today, a command of the handler list. A small effect on the person\'s own screen that keeps nothing, as a notification, is a cue');
-  if (!['query', 'fetch', 'cue'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline) or cue (a small effect on the person\'s screen that keeps nothing)');
+/** The three ways to change something (docs/architecture/acts.md, section 4.1), and what each is written as. */
+export const CHANGES = {
+  'no-way-back': 'nothing keeps what it takes: an act, which shows a person exactly what goes, looks again at the press and keeps a line in the log',
+  repository: "it changes a repository, and Git or the change itself keeps what was there: a command that takes the repository's turn",
+  file: "it writes a file of the person's own in the open folder: a checked save, which says which text it replaces",
+};
+const WHICH_CHANGE = `an act is asked first: what becomes of what it changes? Answer with\n${Object.entries(CHANGES).map(([answer, what]) => `  --changes=${answer}\n      ${what}`).join('\n')}\nThe first that fits, from the top. Better than all three is a change that keeps what it takes`;
+
+function checkAsk(root, { domain, kind, changes, name, summary }) {
+  if (!['query', 'fetch', 'cue', 'act'].includes(kind)) throw new Error('--kind must be query (answered from memory at once), fetch (may wait on a disk or a program, within its deadline), cue (a small effect on the person\'s screen that keeps nothing) or act (it changes something)');
+  if (kind === 'act' && !Object.hasOwn(CHANGES, changes ?? '')) throw new Error(WHICH_CHANGE);
+  if (kind !== 'act' && changes !== undefined) throw new Error(`--changes is asked of an act: a ${kind} changes nothing`);
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(domain ?? '')) throw new Error('--domain must be lowercase-kebab, as `work-status`');
   if (!/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/.test(name ?? '')) throw new Error('--name must be snake_case of two words or more, its subject first, as `worktree_notes`');
   if (/_tests?$/.test(name)) throw new Error('--name must not end in _test or _tests, as the file of an operation\'s tests does');
@@ -133,7 +145,9 @@ function firstOfAny(root, at, { registered, isInApp }) {
   const template = templateOf(root, at);
   const own = (text) => (isInApp ? text.replaceAll(/^( *)pub (struct|register)/gm, '$1pub(crate) $2') : text);
   const types = template('generated_types_tests.rs');
-  const type = `${pascal(at.id)}Operations`;
+  const isAct = at.kind === 'act';
+  const type = `${pascal(at.id)}${isAct ? 'Acts' : 'Operations'}`;
+  const joins = isAct ? /^(?:\/\/ eslint-disable.*no act is listed yet\n)?(export interface Acts)(?: extends (.*))? \{\}$/m : /^(export interface Operations)(?: extends (.*))? \{\}$/m;
   const imported = `import type { ${type} } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`;
   return {
     creates: [
@@ -146,13 +160,13 @@ function firstOfAny(root, at, { registered, isInApp }) {
       },
     ],
     edits: [
-      { path: `${APP}/lib.rs`, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
+      { path: APP_ROOT, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
       {
         path: CLIENT,
-        lines: [imported, `export interface Operations extends …, ${type} {}`],
+        lines: [imported, `export interface ${isAct ? 'Acts' : 'Operations'} extends …, ${type} {}`],
         into: (text) => {
-          const joined = text.replace(/^(export interface Operations extends .*) \{\}$/m, `$1, ${type} {}`);
-          if (joined === text) throw new Error(`${CLIENT} has no \`export interface Operations extends … {}\` to join`);
+          const joined = text.replace(joins, (_, head, others) => `${head} extends ${others ? `${others}, ` : ''}${type} {}`);
+          if (joined === text) throw new Error(`${CLIENT} has no \`export interface ${isAct ? 'Acts' : 'Operations'} … {}\` to join`);
           return afterLast(joined, /^import type .*$/gm, [imported]);
         },
       },
@@ -191,7 +205,7 @@ function firstOfComposition(root, at) {
   if (existsSync(path.join(root, list))) first.edits.push(modulesIn(list, [line]));
   else {
     first.creates.push({ path: list, text: `${line}\n` });
-    first.edits.push(modulesIn(`${APP}/lib.rs`, ['mod compositions;']));
+    first.edits.push(modulesIn(APP_ROOT, ['mod compositions;']));
   }
   return first;
 }
@@ -285,6 +299,96 @@ function byFile(edits) {
   return [...files.values()];
 }
 
+/** A change of a repository: a command of a module of the app, since only a command of the app takes a turn. */
+function planTurn({ domain, name, summary, feature: isFeature, composition: isComposition, 'belongs-to': belongsTo }, root) {
+  const { folder, crate } = appModule(domain);
+  const moduleFile = [`${folder}.rs`, `${folder}/mod.rs`].find((file) => existsSync(path.join(root, file)));
+  const goes = 'a change of a repository is a command of the module of the app that owns it';
+  if (isFeature) throw new Error(`${goes}, so it stays when the feature leaves: write it with --domain=<that module>, as git, without --feature, and ask it from the page side of the feature`);
+  if (isComposition || belongsTo || !moduleFile) throw new Error(`${goes}: --domain must be one that is there, as git, and \`${domain}\` is none`);
+  const template = readFileSync(path.join(root, `${TEMPLATES}/new_turn.rs`), 'utf8');
+  const itsTests = `\n#[cfg(test)]\n#[path = "${name}_tests.rs"]\nmod tests;\n`;
+  const handler = `            ${snake(domain)}::${name}::${name},`;
+  const command = `  "${name}",`;
+  const afterHead = (head, line) => (text) => {
+    if (!text.includes(head)) throw new Error(`no \`${head.trim()}\` to add a line to`);
+    return text.replace(head, () => `${head}${line}\n`);
+  };
+  return {
+    creates: [
+      { path: `${folder}/${name}.rs`, text: `${template}${itsTests}`.replaceAll('new_turn', name).replaceAll('new-turn', name.replaceAll('_', '-')).replace('What it answers.', () => summary) },
+      { path: `${folder}/${name}_tests.rs`, text: ['looks_again_once_it_holds_the_turn', 'says_what_it_refuses'].map((rest) => stub(`${name}_tests.rs`, `${name}_${rest}`)).join('\n') },
+    ],
+    edits: byFile([
+      modulesIn(moduleFile, [`pub(crate) mod ${name};`]),
+      { path: APP_ROOT, lines: [handler], into: afterHead('tauri::generate_handler![\n', handler) },
+      { path: LISTS, lines: [command], into: (text) => withCommand(text, command) },
+    ]),
+    generated: [],
+    crate,
+    cargo: ['check'],
+  };
+}
+
+/** The list of commands with one more line, in name order. */
+function withCommand(text, line) {
+  const start = text.search(/^commands = \[$/m);
+  if (start === -1) throw new Error(`${LISTS} has no \`commands = [\` to add a line to`);
+  const lines = text.slice(start, text.indexOf('\n]', start)).split('\n');
+  const at = lines.findIndex((one, index) => index > 0 && one > line);
+  return `${text.slice(0, start)}${lines.toSpliced(at === -1 ? lines.length : at, 0, line).join('\n')}${text.slice(text.indexOf('\n]', start))}`;
+}
+
+/** A save of a person's file: the page side of a feature, through the one door the page writes by. */
+function planSave({ domain, name, summary, feature: isFeature }, root) {
+  if (!isFeature) throw new Error(`a file of the open folder is saved by the page, through \`openToChange\` of ${CHECKED_SAVE}: call it where the screen saves. This writes the draft of a feature, with --feature`);
+  place(root, { domain, feature: true });
+  const file = `src/features/${domain}/model/${name.replaceAll('_', '-')}`;
+  const called = `${pascal(name)[0].toLowerCase()}${pascal(name).slice(1)}`;
+  return {
+    creates: [
+      {
+        path: `${file}.ts`,
+        text: `import { openToChange } from '${CHECKED_SAVE}';
+
+export const FILE = 'name-the-file.md';
+
+/**
+ * ${summary} Call it when the text is shown and keep the answer: its \`write\` replaces exactly that text,
+ * and throws \`ChangedOnDiskError\` once another program wrote the file.
+ */
+export const ${called} = (folder: FileSystemDirectoryHandle) => openToChange(folder, FILE);
+`,
+      },
+      {
+        path: `${file}.test.ts`,
+        text: `import { afterEach, expect, it, vi } from 'vitest';
+
+import { openAppDisk } from '@/tests/helpers/app-disk';
+import { ChangedOnDiskError } from '@/shared/lib/vault-folder/native-vault/changed-on-disk';
+import { FILE, ${called} } from './${name.replaceAll('_', '-')}';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('keeps what another program wrote since the text was shown', async () => {
+  const disk = openAppDisk({ [FILE]: '# Shown' });
+  const shown = await ${called}(disk.folder);
+  disk.write(FILE, '# Theirs');
+  await expect(shown.write('# Mine')).rejects.toBeInstanceOf(ChangedOnDiskError);
+  expect(disk.text(FILE)).toBe('# Theirs');
+});
+
+it('says so to the person, and keeps what they wrote', () => {
+  expect.fail("[R-TEST-13] \`${name.replaceAll('_', '-')}.test.ts\` still holds the scaffold's stub: write it, or say in the pull request why it does not apply");
+});
+`,
+      },
+    ],
+    edits: [],
+    generated: [],
+  };
+}
+
 /**
  * Everything `ask` writes: new files with their text, and the lines added to files that are there.
  * It reads the repository and changes nothing.
@@ -292,8 +396,10 @@ function byFile(edits) {
 export function plan(ask, root = ROOT) {
   const { isMoved } = checkAsk(root, ask);
   const { kind, name, summary } = ask;
+  if (ask.changes === 'repository') return planTurn(ask, root);
+  if (ask.changes === 'file') return planSave(ask, root);
   const at = place(root, ask);
-  const first = at.first?.(root, at) ?? { creates: [], edits: [], generated: [] };
+  const first = at.first?.(root, { ...at, kind }) ?? { creates: [], edits: [], generated: [] };
   const listed = (file) => first.creates.find((one) => one.path === file)?.text ?? readFileSync(path.join(root, file), 'utf8');
   const reader = readerOf(listed(at.list), at);
   const type = pascal(name);
@@ -301,9 +407,9 @@ export function plan(ask, root = ROOT) {
   const itsTests = `\n#[cfg(test)]\n#[path = "${name}_tests.rs"]\nmod tests;\n`;
   const written = {
     path: `${at.operations}/${name}.rs`,
-    text: `${template}${itsTests}`.replaceAll('crate::the_domain::TheDomain', reader.path).replaceAll('TheDomain', reader.type).replaceAll(`New${pascal(kind)}`, type).replaceAll(`new_${kind}`, name).replace('What it answers.', () => rustText(summary)),
+    text: `${template}${itsTests}`.replaceAll('crate::the_domain::TheDomain', reader.path).replaceAll('TheDomain', reader.type).replaceAll(`New${pascal(kind)}`, type).replaceAll(`new_${kind}`, name).replaceAll(`new-${kind}`, name.replaceAll('_', '-')).replace('What it answers.', () => rustText(summary)),
   };
-  const tests = { path: `${at.operations}/${name}_tests.rs`, text: ['answers_what_it_is_asked', 'has_a_test_for_each_failure'].map((rest) => stub(`${name}_tests.rs`, `${name}_${rest}`)).join('\n') };
+  const tests = { path: `${at.operations}/${name}_tests.rs`, text: [kind === 'act' ? 'changes_nothing_that_changed_since_the_offer' : 'answers_what_it_is_asked', 'has_a_test_for_each_failure'].map((rest) => stub(`${name}_tests.rs`, `${name}_${rest}`)).join('\n') };
   const line = `    ${kind} ${name}::${type};`;
   const edits = [{ path: at.list, lines: [line], into: (text) => withOperation(text, line) }];
   // A file this makes is written once, with its lines in it.
@@ -314,7 +420,7 @@ export function plan(ask, root = ROOT) {
     edits: byFile([...edits.filter((edit) => !isMade(edit.path)), ...first.edits]),
     generated: [at.contract ?? `${CONTRACT}/${at.id}.ts`, ...first.generated],
     crate: at.crate,
-    typesTest: ask.feature ? 'features::generated_types_tests' : `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`,
+    cargo: ['test', '--lib', ask.feature ? 'features::generated_types_tests' : `${at.module.replace(/^crate::/, '')}operations::generated_types_tests`],
     isNewCrate: Boolean(first.isNewCrate),
     isMoved,
     type,
@@ -374,12 +480,15 @@ function generate(made) {
     writeFileSync(path.join(ROOT, file), formatted(['--edition', edition], readFileSync(path.join(ROOT, file), 'utf8')));
   }
   const manifest = ['--manifest-path', MANIFEST];
-  cargo(['test', ...manifest, '-p', made.crate, '--lib', made.typesTest], { ATLAS_WRITE_CONTRACT: '1' });
+  if (made.cargo) cargo([made.cargo[0], ...manifest, '-p', made.crate, ...made.cargo.slice(1)], { ATLAS_WRITE_CONTRACT: '1' });
   if (made.isNewCrate) cargo(['test', ...manifest, '-p', 'source-rules', '--test', 'family_boundary', 'the_register'], { ATLAS_WRITE_REGISTER: '1' });
 }
 
 /** What is left to do by hand, in an order in which each step can pass. */
 export function nextSteps(made, ask) {
+  const inOrder = (steps) => steps.map((step, at) => `  ${at + 1}. ${step}`).join('\n');
+  if (ask.changes === 'repository') return inOrder(stepsOfTurn(made, ask));
+  if (ask.changes === 'file') return inOrder(stepsOfSave(made, ask));
   const [operation, tests] = made.creates;
   const moved = [
     `${APP}/lib.rs: take \`${ask.name}\` off \`generate_handler!\`, and delete its \`#[tauri::command]\` function once its body is in the operation.`,
@@ -388,20 +497,42 @@ export function nextSteps(made, ask) {
     'ATLAS_LOWER_LISTS=1 pnpm catalogue:check -- --write takes the command off the lists that only shrink.',
     'pnpm typecheck names each page file that still imports a type you deleted.',
   ];
-  return [
+  const steps = [
     `${operation.path}: the fields it takes and answers, on \`#[wire(…)]\` types${ask.kind === 'fetch' ? ', its deadline, a share of that for each part the answer can do without' : ''}, and its body.${ask.kind === 'fetch' && !ask.feature ? ' A read of one vault or repository takes it as `AskedVault` or `AskedRepository` and names it in `subject`, so one that hangs costs the others nothing.' : ''} A failure of its own is an enum with \`#[lists_codes] impl FailureCode\`, and each code has a sentence in every ${ask.feature ? 'language of its own words, under failures.<code>' : 'messages/<locale>/failures.json'}.`,
-    `${tests.path}: two stubs that fail until you write them.`,
-    ...(ask.kind === 'fetch' ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${ask.kind === 'query' ? 'If it can wait, it is a fetch.' : 'What changes a file, a program or another computer is an act.'}`]),
+    ...(ask.kind === 'act' ? stepsOfAct(ask) : []),
+    `${tests.path}: two stubs that fail until you write them.${ask.kind === 'act' ? ' For the first, offer, change what the offer read, press, and find it as it was: `src-tauri/src/workarounds/fix_worktree/deletion/tests.rs` does so through `Door::with_log_in`.' : ''}`,
+    ...(['fetch', 'act'].includes(ask.kind) ? [] : [`${operation.path}: say in NEVER_WAITS why it never waits. ${ask.kind === 'query' ? 'If it can wait, it is a fetch.' : 'What changes a file, a program or another computer is an act.'}`]),
     ...(made.isMoved ? moved : ['pnpm catalogue:check -- --write']),
     `pnpm rust:test -p ${made.crate} ${ask.name}`,
-  ].map((step, at) => `  ${at + 1}. ${step}`).join('\n');
+  ];
+  return inOrder(steps);
 }
+
+const stepsOfAct = (ask) => [
+  '`Seen` holds every fact the choice rests on, and `look` reads each again from the world, never from the target. `offer` and `look` change nothing, and `perform` waits for nothing without a deadline.',
+  '`claims` names what no other change may touch meanwhile, as `Claim::repository` or `Claim::file`; left out, only two presses of this act wait for each other. `recorded` names what goes by a short name, never by a path a person keeps private.',
+  `src/: \`offer('${ask.name}', …)\` of @/shared/lib/atlas-client/act, show what it answers, then \`press\` that offer. \`unknown\` and a failure are two sentences: only a failure says that nothing was changed.${ask.feature ? '' : ` The first act of a domain that has operations joins the page's map where it is asked: \`declare module '@/shared/lib/atlas-client/call' { interface Acts extends ${pascal(ask.domain)}Acts {} }\`.`}`,
+];
+
+const stepsOfTurn = (made, ask) => [
+  `${made.creates[0].path}: \`change\` looks at the repository again and changes it; whatever it calls is lent \`&Turn\`. Only \`change\` runs Git, by \`hardened_git\`.`,
+  `${made.creates[1].path}: two stubs that fail until you write them.`,
+  `src/: ask with \`invoke('${ask.name}', { vaultPath })\`.`,
+  `${LISTS}: \`${ask.name}\` stands on \`commands\`, a list that otherwise only shrinks. Say in the pull request what keeps what was there before.`,
+  `pnpm rust:test -p ${made.crate} ${ask.name}`,
+];
+
+const stepsOfSave = (made) => [
+  `${made.creates[0].path}: name the file, and pass the folder its caller has open.`,
+  `${made.creates[1].path}: one stub that fails until you write it.`,
+  `pnpm vitest run ${made.creates[1].path}`,
+];
 
 function main(argv) {
   const ask = {};
   for (const arg of argv) {
-    const [, key, value] = /^--(domain|kind|name|summary|belongs-to|composition|feature|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
-    if (!key || ['composition', 'feature', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch|cue --name=<name> --summary='<one sentence.>' [--feature | --belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
+    const [, key, value] = /^--(domain|kind|changes|name|summary|belongs-to|composition|feature|dry-run)(?:=(.*))?$/s.exec(arg) ?? [];
+    if (!key || ['composition', 'feature', 'dry-run'].includes(key) !== (value === undefined)) throw new Error(`unknown argument: ${arg}. Usage: pnpm operation:new -- --domain=<domain> --kind=query|fetch|cue|act [--changes=no-way-back|repository|file] --name=<name> --summary='<one sentence.>' [--feature | --belongs-to=<domain of the architecture> | --composition] [--dry-run]`);
     ask[key] = value ?? true;
   }
   const made = plan(ask);

@@ -159,6 +159,11 @@ mod platform {
         std::fs::metadata(path).map(|metadata| facts_of_metadata(&metadata))
     }
 
+    /// [`facts_at`], of a link itself where one stands.
+    pub(super) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+        std::fs::symlink_metadata(path).map(|metadata| facts_of_metadata(&metadata))
+    }
+
     /// The facts of each path, following links, with one `stat` relative to the folder the path is
     /// in: consecutive paths in one folder (a sorted listing) reuse its open handle, so the kernel
     /// resolves one name per file instead of every folder above it.
@@ -393,6 +398,12 @@ mod platform {
         facts(&file.metadata()?, &file)
     }
 
+    /// [`facts_at`], of a link itself where one stands.
+    pub(super) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+        let file = open_read(path)?;
+        facts(&file.metadata()?, &file)
+    }
+
     pub(super) fn facts_of_paths(paths: &[&Path]) -> Vec<io::Result<FileFacts>> {
         paths.iter().map(|path| facts_at(path)).collect()
     }
@@ -516,6 +527,11 @@ pub fn open_at_real_path(real: &Path) -> io::Result<File> {
 /// The facts of the file at `path`, following a link. On Unix one `stat` and no open.
 pub(crate) fn facts_at(path: &Path) -> io::Result<FileFacts> {
     platform::facts_at(path)
+}
+
+/// [`facts_at`], of a link itself where one stands.
+pub(crate) fn facts_of_name(path: &Path) -> io::Result<FileFacts> {
+    platform::facts_of_name(path)
 }
 
 /// [`facts_at`] for each path, in order; on Unix, consecutive paths in one folder share one open

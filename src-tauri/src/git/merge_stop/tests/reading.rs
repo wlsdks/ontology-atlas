@@ -284,14 +284,24 @@ fn a_file_the_merge_itself_settled_is_no_conflict() {
 #[test]
 fn of_very_many_files_that_came_with_a_merge_some_are_named_and_all_counted() {
     let names: Vec<String> = (0..5_001).map(|at| format!("many/{at:04}.txt")).collect();
-    let mut theirs = vec![Write("a.txt", THEIRS)];
-    theirs.extend(names.iter().map(|name| Write(name, b"new\n")));
-    let sides = Sides {
-        before: &[("a.txt", COMMON)],
-        ours: &[Write("a.txt", OURS)],
-        theirs: &theirs,
+    let planted = Planted::unborn("merge-very-many");
+    planted.two_sides("a.txt");
+    // Into the index alone, so that only the merge writes them all to the disk.
+    let added = |name: &String| {
+        format!(
+            "diff --git a/{name} b/{name}\nnew file mode 100644\n--- /dev/null\n+++ b/{name}\n@@ -0,0 +1 @@\n+new\n"
+        )
     };
-    let answer = stopped(&sides.stop("merge-very-many"));
+    planted.write(
+        ".git/many.patch",
+        names.iter().map(added).collect::<String>(),
+    );
+    planted.git(&["switch", "-q", "side"]);
+    planted.git(&["apply", "--cached", ".git/many.patch"]);
+    planted.git(&["commit", "-qm", "many"]);
+    planted.git(&["switch", "-q", "main"]);
+    assert!(!planted.tries(&["merge", "side"]), "the merge stops");
+    let answer = stopped(&planted);
     assert_eq!(answer["clean"], 5_001);
     assert_eq!(answer["cleanPaths"], json!(names[..5_000]));
 }
@@ -352,7 +362,7 @@ fn a_pull_brings_nothing_over_an_ignored_and_a_new_file() {
     planted.write("made.log", "mine\n");
     planted.write("new.txt", "mine too\n");
     let before = Whole::of(&planted);
-    let answer = json!(crate::git::remote::git_pull(planted.vault()).unwrap());
+    let answer = json!(crate::git::test_support::presses::git_pull(planted.vault()).unwrap());
     assert_eq!(
         answer,
         json!({"ok": false, "inWay": ["made.log", "new.txt"]})

@@ -1,5 +1,5 @@
-use super::version_text::{git_text_at, git_text_before};
 use super::*;
+use crate::git::test_support::presses::git_restore_file;
 
 /// What the page showed when it read `file` as it is now.
 fn shown(file: &std::path::Path) -> RestoreOver {
@@ -230,7 +230,7 @@ fn after_a_restore_no_other_file_differs() {
     scratch.git(&["switch", "-q", "main"]);
     scratch.commit("orders.md", "top of main\n\nmiddle\n\nend\n");
     scratch.git(&["merge", "-q", "--no-ff", "-m", "Merge side", "side"]);
-    let merge = scratch.git(&["rev-parse", "HEAD"]);
+    let before_merge = scratch.git(&["rev-parse", "HEAD~1"]);
     scratch.commit("orders.md", "top of main\n\nlater\n\nend of side\n");
     fs::write(scratch.work.join("staged.md"), "staged by hand\n").unwrap();
     scratch.git(&["add", "staged.md"]);
@@ -238,15 +238,8 @@ fn after_a_restore_no_other_file_differs() {
     fs::write(scratch.work.join("untracked.md"), "untracked\n").unwrap();
     let (before, status) = (files_of(&scratch), scratch.git(&["status", "--porcelain"]));
 
-    let answer = git_text_before(scratch.vault(), "orders.md".into(), merge).unwrap();
-    let answer = serde_json::to_value(answer).unwrap();
-    git_restore_file(
-        scratch.vault(),
-        answer["path"].as_str().unwrap().into(),
-        answer["source"].as_str().unwrap().into(),
-        RestoreOver::ReadAt(answer["readAt"].as_f64().unwrap()),
-    )
-    .unwrap();
+    let over = shown(&scratch.work.join("orders.md"));
+    git_restore_file(scratch.vault(), "orders.md".into(), before_merge, over).unwrap();
 
     let mut expected = before;
     for (name, bytes) in &mut expected {
@@ -261,40 +254,6 @@ fn after_a_restore_no_other_file_differs() {
         .filter(|row| !row.ends_with("orders.md"))
         .collect();
     assert_eq!(others, status.lines().collect::<Vec<_>>());
-}
-
-#[test]
-fn a_discard_answers_every_place_and_gives_back_the_committed_text() {
-    let scratch = crate::git::test_support::Scratch::new("discard-seven");
-    let text = |word: &str| {
-        (1..=7).fold(String::from("# Orders\n"), |text, at| {
-            format!("{text}\n## Part {at}\n\nParagraph {at} says {word}.\n")
-        })
-    };
-    let file = scratch.work.join("orders.md");
-    scratch.commit("orders.md", &text("this"));
-    fs::write(&file, text("that")).unwrap();
-    let answer = git_text_at(scratch.vault(), "orders.md".into(), "HEAD".into()).unwrap();
-    let answer = serde_json::to_value(answer).unwrap();
-    let leaves = &answer["uncommitted"];
-    assert_eq!(leaves["places"], 7);
-    let under: Vec<String> = leaves["passages"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|passage| passage["under"].as_str().unwrap().to_string())
-        .collect();
-    let parts: Vec<String> = (1..=7).map(|at| format!("Part {at}")).collect();
-    assert_eq!(under, parts);
-    git_restore_file(
-        scratch.vault(),
-        "orders.md".into(),
-        answer["source"].as_str().unwrap().into(),
-        RestoreOver::ReadAt(answer["readAt"].as_f64().unwrap()),
-    )
-    .unwrap();
-    assert_eq!(fs::read_to_string(&file).unwrap(), text("this"));
-    assert_eq!(scratch.git(&["status", "--porcelain"]), "");
 }
 
 /// The newest commit that changed a document holds the text the document already has.
@@ -696,7 +655,10 @@ fn a_document_that_cannot_be_read_stops_the_restore() {
     )
     .unwrap();
     let done = git_restore_file(vault, "orders.md".into(), "HEAD".into(), shown(&file)).unwrap();
-    assert!(done.restored);
+    assert!(matches!(
+        done,
+        GitRestoreResult::Done { restored: true, .. }
+    ));
     assert_eq!(fs::read_to_string(&file).unwrap(), committed);
 }
 
@@ -736,7 +698,10 @@ fn restoring_a_document_named_like_a_pattern_leaves_other_documents_alone() {
     let vault = dir.to_string_lossy().into_owned();
     let over = shown(&dir.join(documents[0]));
     let done = git_restore_file(vault, documents[0].into(), "HEAD".into(), over).unwrap();
-    assert!(done.restored);
+    assert!(matches!(
+        done,
+        GitRestoreResult::Done { restored: true, .. }
+    ));
     assert_eq!(
         fs::read_to_string(dir.join(documents[0])).unwrap(),
         committed(documents[0])

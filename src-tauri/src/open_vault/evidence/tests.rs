@@ -52,7 +52,7 @@ fn read(kept: &KeptDates, vault: &Path) -> GitRead {
 #[test]
 fn a_screen_learns_which_notes_fell_behind_their_code() {
     let root = crate::test_folder::TestFolder::canonical("evidence-answer");
-    git(&root, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&root, &[]);
     commit(
         &root,
         1,
@@ -121,7 +121,7 @@ fn moved_code_is_told_of_a_project_too() {
 #[test]
 fn the_answer_about_cited_code_does_not_date_the_notes_that_cite_none() {
     let root = crate::test_folder::TestFolder::canonical("evidence-plain-notes");
-    git(&root, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&root, &[]);
     let plain = "---\ntitle: Plain\n---\n";
     commit(
         &root,
@@ -162,8 +162,8 @@ fn the_answer_about_cited_code_does_not_date_the_notes_that_cite_none() {
 /// A map in one repository and its code in another. After the map: Pay changed, Ship changed in a
 /// comment, Old was deleted, Still stayed and Never was never there.
 fn plant_map_beside_code(map: &Path, code: &Path) {
-    git(map, 0, &["init", "-q", "-b", "main"]);
-    git(code, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(map, &[]);
+    test_git_settings::repository(code, &[]);
     commit(
         code,
         1,
@@ -291,7 +291,7 @@ fn cited_code_is_looked_for_in_the_connected_folder_s_repository() {
 #[test]
 fn a_connected_folder_out_of_reach_leaves_its_concepts_unknown() {
     let map = crate::test_folder::TestFolder::canonical("evidence-unreached");
-    git(&map, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&map, &[]);
     let shop = "---\nkind: project\ntitle: Shop\n---\n";
     commit(&map, 1, &[("docs/shop.md", shop), ("docs/pay.md", PAY)]);
     let vault = map.join("docs");
@@ -341,7 +341,7 @@ fn a_folder_in_no_repository_is_unreadable_unless_no_note_cites_code() {
 #[test]
 fn code_changed_marks_what_the_recheck_line_lists_from_the_same_read() {
     let root = crate::test_folder::TestFolder::canonical("evidence-code-changed");
-    git(&root, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&root, &[]);
     commit(
         &root,
         1,
@@ -431,7 +431,7 @@ fn a_file_in_a_worktree_made_later_has_its_concept_and_keeps_it_once_the_worktre
     let root = crate::test_folder::TestFolder::canonical("file-concepts");
     let repo = root.join("repo");
     std::fs::create_dir_all(&repo).unwrap();
-    git(&repo, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&repo, &[]);
     commit(
         &repo,
         1,
@@ -496,7 +496,7 @@ fn a_folder_in_no_repository_is_its_own_code_folder() {
 /// A repository with a map and the file its one concept names, for worktrees to be made of.
 fn plant_shop(repo: &Path) {
     std::fs::create_dir_all(repo).unwrap();
-    git(repo, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(repo, &[]);
     commit(
         repo,
         1,
@@ -552,7 +552,7 @@ fn a_worktree_folder_used_again_by_another_repository_is_that_one_s() {
     let shop = "---\nkind: project\ntitle: Shop\n---\n";
     commit(&repo, 2, &[("map/projects/shop.md", shop)]);
     std::fs::create_dir_all(&code).unwrap();
-    git(&code, 0, &["init", "-q", "-b", "main"]);
+    test_git_settings::repository(&code, &[]);
     commit(&code, 1, &[("src/pay.ts", "pay(1)\n")]);
     crate::test_git::connect(&repo.join("map"), &[("projects/shop", &code)]);
 

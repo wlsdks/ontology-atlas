@@ -6,10 +6,10 @@
 //! told by the terminal program it runs in: its nearest ancestor whose kernel name is in a closed
 //! list, crossing at most one `login` the person started, which runs as root.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Instant, SystemTime};
 
 use atlas_contract::{Reading, Why};
 #[cfg(test)]
@@ -17,9 +17,8 @@ use machine_facts::Listing;
 use machine_facts::{AgentTool, Known, ProcessFacts, ProcessTable, self_and_ancestors};
 use serde::Serialize;
 
-/// A command runs for seconds and the agent thinks between commands; this keeps the worktree
-/// credited through that pause instead of flickering away.
-const RECENT_GRACE: Duration = Duration::from_secs(90);
+use super::agent_roll::{Agents, Moment, Roll, Seen};
+
 /// launchd on macOS, init on Linux: what starts a background server, never a person's terminal.
 const SYSTEM_LAUNCHER_PID: u32 = 1;
 
@@ -153,49 +152,73 @@ fn is_background_server(agent: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFact
         .is_some_and(|top| top.parent == SYSTEM_LAUNCHER_PID || top.parent == 0)
 }
 
-static RECENT: Mutex<Vec<(AgentProcess, Instant)>> = Mutex::new(Vec::new());
-
-/// Agents at work in `table`, plus folders an agent that still runs worked in within
-/// `RECENT_GRACE`.
-pub(super) fn agents_at_work(table: &ProcessTable, acp_pids: &[u32]) -> Vec<AgentProcess> {
-    let live = credit_to_agents(table, acp_pids);
-    let alive: HashMap<u32, Option<i64>> = table
-        .listing
-        .processes
-        .iter()
+/// The agent programs that run under an Atlas agent session. O(processes × chain length).
+fn agents_under(table: &ProcessTable, acp_pids: &[u32]) -> HashSet<u32> {
+    let by_pid = table.listing.by_pid();
+    let processes = table.listing.processes.iter();
+    processes
         .filter(|fact| fact.tool.is_some())
-        .map(|fact| (fact.pid, fact.started_at))
-        .collect();
-    let Ok(mut recent) = RECENT.lock() else {
-        return live;
-    };
-    remember(&mut recent, live, &alive, Instant::now(), Path::exists)
+        .filter(|fact| {
+            self_and_ancestors(fact, &by_pid).any(|process| acp_pids.contains(&process.pid))
+        })
+        .map(|fact| fact.pid)
+        .collect()
+}
+
+static ROLL: Mutex<Roll> = Mutex::new(Roll::new());
+
+/// The agents outside Atlas after `known`. Only a listing from now moves the roll: an old table
+/// would bring back a program that ended.
+pub(super) fn agents_told(
+    known: Known<Arc<ProcessTable>>,
+    acp_pids_in: impl Fn(&ProcessTable) -> Vec<u32>,
+) -> Known<Agents> {
+    let mut roll = ROLL.lock().unwrap_or_else(PoisonError::into_inner);
+    match known {
+        Known::Yes(table) => {
+            let acp_pids = acp_pids_in(&table);
+            let seen = Seen {
+                at_work: credit_to_agents(&table, &acp_pids),
+                starts: (table.listing.processes.iter())
+                    .map(|fact| (fact.pid, fact.started_at))
+                    .collect(),
+                of_atlas: agents_under(&table, &acp_pids),
+            };
+            let now = Moment {
+                at: Instant::now(),
+                epoch_ms: ::confined_files::epoch_milliseconds(SystemTime::now()),
+            };
+            Known::Yes(roll.after(seen, now, Path::exists))
+        }
+        Known::AsOf(_, why) => Known::AsOf(roll.last_told(), why),
+        Known::Unknown(why) => Known::Unknown(why),
+    }
 }
 
 /// What the board says of the agents. Rows that are not from now are left out: the page holds the
 /// board it last read, with its date.
-pub(super) fn on_the_board(agents: Known<Vec<AgentProcess>>) -> (Vec<AgentProcess>, Reading) {
+pub(super) fn on_the_board(agents: Known<Agents>) -> (Agents, Reading) {
     match agents {
-        Known::Yes(rows) => (rows, Reading::Known),
-        Known::AsOf(_, why) | Known::Unknown(why) => (vec![], Reading::Unknown { why }),
+        Known::Yes(agents) => (agents, Reading::Known),
+        Known::AsOf(_, why) | Known::Unknown(why) => (Agents::default(), Reading::Unknown { why }),
     }
 }
 
 /// The agents to compare with what a reader holds: nothing while they are unknown, since an empty
 /// list would read as every agent gone. A system without a source never has one to compare.
-pub(super) fn to_compare(agents: Known<Vec<AgentProcess>>) -> Option<Vec<AgentProcess>> {
+pub(super) fn to_compare(agents: Known<Agents>) -> Option<Agents> {
     match agents {
-        Known::Yes(rows) | Known::AsOf(rows, _) => Some(rows),
-        Known::Unknown(Why::NoSource) => Some(vec![]),
+        Known::Yes(agents) | Known::AsOf(agents, _) => Some(agents),
+        Known::Unknown(Why::NoSource) => Some(Agents::default()),
         Known::Unknown(_) => None,
     }
 }
 
 /// The agents a list that says `read` may be placed by: those of now, since an old table names one
 /// that ended. A system without a source never has one to name.
-pub(super) fn of_now(agents: Known<Vec<AgentProcess>>) -> Option<Vec<AgentProcess>> {
+pub(super) fn of_now(agents: Known<Agents>) -> Option<Vec<AgentProcess>> {
     match agents {
-        Known::Yes(rows) => Some(rows),
+        Known::Yes(agents) => Some(agents.at_work),
         Known::Unknown(Why::NoSource) => Some(vec![]),
         Known::AsOf(..) | Known::Unknown(_) => None,
     }
@@ -208,31 +231,6 @@ pub(crate) const fn source_reading() -> Reading {
     } else {
         Reading::NO_SOURCE
     }
-}
-
-/// Keeps a remembered folder while it exists, its agent runs with the same start, and it was seen
-/// within `RECENT_GRACE`; refreshes or adds what is live. Returns the union, ordered.
-pub(crate) fn remember(
-    recent: &mut Vec<(AgentProcess, Instant)>,
-    live: Vec<AgentProcess>,
-    alive: &HashMap<u32, Option<i64>>,
-    now: Instant,
-    exists: impl Fn(&Path) -> bool,
-) -> Vec<AgentProcess> {
-    recent.retain(|(process, seen)| {
-        now.duration_since(*seen) < RECENT_GRACE
-            && alive.get(&process.pid) == Some(&process.started_at)
-            && exists(&process.folder)
-    });
-    for process in live {
-        match recent.iter_mut().find(|(known, _)| *known == process) {
-            Some(entry) => entry.1 = now,
-            None => recent.push((process, now)),
-        }
-    }
-    let mut all: Vec<AgentProcess> = recent.iter().map(|(process, _)| process.clone()).collect();
-    all.sort_by(|a, b| (a.pid, &a.folder).cmp(&(b.pid, &b.folder)));
-    all
 }
 
 /// A table a test writes, with no key, no `login` and no session in it.
@@ -252,42 +250,110 @@ pub(crate) fn table_of(processes: impl Into<Vec<ProcessFacts>>) -> ProcessTable 
 mod tests {
     use super::*;
 
-    fn agent() -> AgentProcess {
-        AgentProcess {
+    fn agents() -> Agents {
+        let codex = AgentProcess {
             pid: 40,
             tool: AgentTool::Codex,
             started_at: Some(1),
             folder: "/repo".into(),
             terminal: None,
+        };
+        Agents {
+            at_work: vec![codex],
+            left: vec![],
         }
+    }
+
+    fn codex_in(folder: &Path, runs: &[(u32, u32)]) -> Arc<ProcessTable> {
+        let processes = runs.iter().map(|(pid, parent)| ProcessFacts {
+            pid: *pid,
+            parent: *parent,
+            started_at: Some(i64::from(*pid)),
+            tool: Some(AgentTool::Codex),
+            folder: Some(folder.into()),
+            name: "codex".into(),
+        });
+        Arc::new(table_of(processes.collect::<Vec<_>>()))
+    }
+
+    /// The agents told to work in `folder` and to have left it, by pid.
+    fn told_of(folder: &Path, agents: &Agents) -> (Vec<u32>, Vec<u32>) {
+        let at_work = agents.at_work.iter();
+        let left = agents.left.iter().map(|left| &left.agent);
+        let here = |agent: &&AgentProcess| agent.folder == folder;
+        (
+            at_work.filter(here).map(|agent| agent.pid).collect(),
+            left.filter(here).map(|agent| agent.pid).collect(),
+        )
+    }
+
+    #[test]
+    fn a_table_that_is_not_from_now_ends_no_agent_and_brings_none_back() {
+        let scratch = crate::test_folder::TestFolder::canonical("agents-told");
+        let folder: &Path = &scratch;
+        let (both, one) = (
+            codex_in(folder, &[(90_001, 30), (90_002, 30)]),
+            codex_in(folder, &[(90_001, 30)]),
+        );
+        let told = |known| match agents_told(known, |_| vec![]) {
+            Known::Yes(agents) | Known::AsOf(agents, _) => told_of(folder, &agents),
+            Known::Unknown(why) => panic!("{why:?}"),
+        };
+        assert_eq!(
+            told(Known::Yes(both.clone())),
+            (vec![90_001, 90_002], vec![])
+        );
+        let missed = Known::AsOf(one.clone(), Why::Late);
+        assert_eq!(told(missed), (vec![90_001, 90_002], vec![]));
+        assert_eq!(told(Known::Yes(one)), (vec![90_001], vec![90_002]));
+        let old = Known::AsOf(both, Why::Late);
+        assert_eq!(told(old), (vec![90_001], vec![90_002]));
+    }
+
+    #[test]
+    fn a_program_first_seen_outside_an_atlas_conversation_is_dropped_once_it_is_seen_in_it() {
+        let scratch = crate::test_folder::TestFolder::canonical("agents-of-atlas");
+        let folder: &Path = &scratch;
+        let table = codex_in(folder, &[(90_003, 90_004)]);
+        let told = |acp_pids: Vec<u32>| {
+            let Known::Yes(agents) = agents_told(Known::Yes(table.clone()), |_| acp_pids.clone())
+            else {
+                panic!("the table is from now");
+            };
+            told_of(folder, &agents)
+        };
+        assert_eq!(told(vec![]), (vec![90_003], vec![]));
+        assert_eq!(told(vec![90_003]), (vec![], vec![]));
     }
 
     #[test]
     fn agents_that_are_unknown_are_never_told_as_no_agent_at_work() {
         let unread = [Why::Refused, Why::Late, Why::Failed, Why::Stopped];
         for why in unread {
-            for agents in [Known::Unknown(why), Known::AsOf(vec![agent()], why)] {
-                let (rows, reading) = on_the_board(agents);
+            for agents in [Known::Unknown(why), Known::AsOf(agents(), why)] {
                 assert_eq!(
-                    (rows, reading),
-                    (vec![], Reading::Unknown { why }),
+                    on_the_board(agents),
+                    (Agents::default(), Reading::Unknown { why }),
                     "[R-STATE-6] source `process-list` was not read and answered a list"
                 );
             }
             assert_eq!(to_compare(Known::Unknown(why)), None);
-            let dated = Known::AsOf(vec![agent()], why);
-            assert_eq!(to_compare(dated), Some(vec![agent()]));
-            let dated = Known::AsOf(vec![agent()], why);
+            let dated = Known::AsOf(agents(), why);
+            assert_eq!(to_compare(dated), Some(agents()));
+            let dated = Known::AsOf(agents(), why);
             assert_eq!(
                 of_now(dated),
                 None,
                 "{why:?}: an old table places no session"
             );
         }
-        assert_eq!(to_compare(Known::Unknown(Why::NoSource)), Some(vec![]));
         assert_eq!(
-            on_the_board(Known::Yes(vec![])),
-            (vec![], Reading::Known),
+            to_compare(Known::Unknown(Why::NoSource)),
+            Some(Agents::default())
+        );
+        assert_eq!(
+            on_the_board(Known::Yes(Agents::default())),
+            (Agents::default(), Reading::Known),
             "nobody at work is known"
         );
     }

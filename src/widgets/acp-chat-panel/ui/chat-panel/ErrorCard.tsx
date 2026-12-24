@@ -11,7 +11,7 @@ import { CHAT_ERROR_ACTIONS_CLASS, CHAT_ERROR_RAW_CLASS, ChatErrorCard, ChatErro
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { RETRY_CHIP_CLASS } from './chat-panel-class-names';
+import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import type { ChatT } from './chat-panel-props';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 import { useSignInHolder, type ClaudeSignIn } from './use-claude-sign-in';

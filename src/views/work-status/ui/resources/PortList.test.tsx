@@ -16,7 +16,8 @@ vi.mock('@/shared/lib/work-status/tauri-work-status', () => ({ stopServer: vi.fn
 const stop = vi.mocked(stopServer);
 
 const ROOT = '/sample/repo';
-const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, offer: { id } });
+const server = (pid: number) => ({ pid, startSecond: 41, ports: [3000], sessionPid: 7 });
+const line = (port: number, number: number, id: number): PortLine => ({ key: `${port}:k${number}`, ports: [port], session: sessionOf(number), holder: 'session', tool: 'node', name: null, script: null, processes: 1, folder: `sample-${number}`, startedAtMs: FIXTURE_NOW_MS - 41 * 60_000, memoryBytes: 0.4 * 1024 ** 3, server: server(id) });
 const LINES = [line(3000, 1, 11), line(5173, 2, 12)];
 const list = (lines = LINES, offersStand = true, focusPort: { port: number } | null = null, begunAfterMs: number | null = null) => (
   <IntlProvider locale="en" messages={en}>
@@ -31,7 +32,7 @@ const press = (button: HTMLElement) => {
   fireEvent.pointerDown(button);
   fireEvent.click(button);
 };
-const answers = async (outcome: ServerStop | null) => {
+const answers = async (outcome: ServerStop) => {
   stop.mockResolvedValueOnce(outcome);
   await act(async () => press(yes()));
 };
@@ -50,7 +51,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, offer: null, ...patch });
+const outside = (ports: number[], patch: Partial<PortLine> = {}): PortLine => ({ key: `${ports[0]}:outside`, ports, session: null, holder: 'outside', tool: 'node', name: null, script: null, processes: 1, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 const words = () => screen.getAllByTestId('monitor-port').map(row => row.textContent);
 
 describe('a row', () => {
@@ -138,7 +139,7 @@ describe('a yes to a stop', () => {
     expect(stop).not.toHaveBeenCalled();
   });
 
-  it('is sent once, for the offer the question was drawn from, whatever is listed since', async () => {
+  it('is sent once, for the server the question was drawn from, whatever is listed since', async () => {
     const { rerender } = render(list());
     press(buttons()[0]!);
     rerender(list([line(2000, 1, 30), line(3000, 1, 31), line(5173, 2, 12)]));
@@ -149,16 +150,16 @@ describe('a yes to a stop', () => {
     const button = yes();
     press(button);
     press(button);
-    expect(stop.mock.calls).toEqual([[ROOT, { id: 11 }]]);
+    expect(stop.mock.calls).toEqual([[ROOT, server(11)]]);
     expect(buttons().every(each => (each as HTMLButtonElement).disabled)).toBe(true);
-    await act(async () => settle({ status: 'changed' }));
-    expect(screen.getByTestId('monitor-stop-outcome').dataset.status).toBe('changed');
+    await act(async () => settle({ kind: 'not-stopped', code: 'server-gone' }));
+    expect(screen.getByTestId('monitor-stop-outcome').textContent).toContain('this server had already ended');
   });
 
   it('counts once however often it is given, and not at all for a question that was left', async () => {
     const [asked] = LINES as [PortLine];
-    const drawn = { line: asked, offer: asked.offer!, sessionNumber: 1, step: null, notStopped: false };
-    stop.mockResolvedValue({ status: 'changed' });
+    const drawn = { line: asked, server: asked.server!, sessionNumber: 1, step: null, refused: null };
+    stop.mockResolvedValue({ kind: 'not-stopped', code: 'server-gone' });
     askToStop(ROOT, drawn);
     leaveQuestion();
     await confirmStop(drawn);
@@ -168,25 +169,59 @@ describe('a yes to a stop', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again when nothing was sent, with Cancel focused and the guard anew', async () => {
+  it('asks again when nothing was sent and says why, with Cancel focused and the guard anew', async () => {
     render(list());
     press(buttons()[0]!);
-    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
-    await answers(null);
-    expect(question()!.textContent).toContain('Nothing was stopped on :3000');
-    expect(document.activeElement).toBe(cancel());
-    press(yes());
-    expect(stop).toHaveBeenCalledTimes(1);
+    for (const [index, code] of (['another-atlas', 'cannot-record', 'cannot-lock-record', 'app-closing', 'act-busy', 'atlas-defect'] as const).entries()) {
+      vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+      await answers({ kind: 'not-stopped', code });
+      expect(question()!.textContent).toContain('Nothing was stopped on :3000.');
+      expect(question()!.textContent).toContain(en.failures[code]);
+      expect(document.activeElement).toBe(cancel());
+      press(yes());
+      expect(stop).toHaveBeenCalledTimes(index + 1);
+    }
   });
 });
 
 describe('what a stop answered', () => {
-  it('gives memory back only as a figure that was read', async () => {
-    render(list());
+  const GB = 1024 ** 3;
+  const says = async (outcome: ServerStop) => {
+    render(list([{ ...LINES[0]!, ports: [3000, 24678] }, LINES[1]!]));
     press(buttons()[0]!);
     vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
-    await answers({ status: 'stopped', memoryBytes: null });
-    expect(screen.getByTestId('monitor-stop-outcome').textContent).not.toContain('GB');
+    await answers(outcome);
+    return screen.getByTestId('monitor-stop-outcome').textContent;
+  };
+
+  it.each([
+    [{ kind: 'stopped', memoryBytes: null }, ':3000, :24678 stopped'],
+    [{ kind: 'stopped', memoryBytes: 0.09 * GB }, ':3000, :24678 stopped'],
+    [{ kind: 'stopped', memoryBytes: 0.1 * GB }, ':3000, :24678 stopped · 0.1 GB came back'],
+    [{ kind: 'still-running', ports: [24678] }, 'The server on :24678 is still running. Stop it in the terminal of session 1.'],
+    [{ kind: 'port-closed', memoryBytes: 0.4 * GB }, 'The server closed :3000, :24678 but is still running, with 0.4 GB. If it stays, stop it in the terminal of session 1.'],
+    [{ kind: 'port-closed', memoryBytes: 0.01 * GB }, 'The server closed :3000, :24678 but is still running. If it stays, stop it in the terminal of session 1.'],
+    [{ kind: 'port-held', ports: [3000] }, 'The server stopped, but another program uses :3000.'],
+    [{ kind: 'again', ports: [3000] }, 'Session 1 started :3000 again.'],
+  ] satisfies [ServerStop, string][])('says %j with the ports that are held, and memory only from 0.1 GB', async (outcome, words) => {
+    expect(await says(outcome)).toBe(words);
+  });
+
+  it('asks about no memory it would tell as 0.0 GB', () => {
+    render(list([{ ...LINES[0]!, memoryBytes: 0.03 * GB }]));
+    press(buttons()[0]!);
+    expect(question()!.textContent).not.toContain('GB');
+  });
+
+  it('keeps the row of a server that closed its port once the list has it no more', async () => {
+    const view = render(list());
+    press(buttons()[0]!);
+    vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+    await answers({ kind: 'port-closed', memoryBytes: 0.4 * GB });
+    expect(buttons(), 'a stop of a server without a port is refused').toHaveLength(1);
+    view.rerender(list([LINES[1]!], true, null, Date.now()));
+    expect(screen.getByTestId('monitor-stop-outcome').textContent).toContain('0.4 GB');
+    expect(buttons()).toHaveLength(1);
   });
 });
 
@@ -195,7 +230,7 @@ describe('a stop whose port could not be checked', () => {
     render(list());
     press(buttons()[0]!);
     vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
-    await answers({ status: 'endedUnchecked' });
+    await answers({ kind: 'ended-unchecked' });
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.endedUnchecked.replace('{port}', '3000'));
     expect(buttons()).toHaveLength(1);
   });
@@ -204,7 +239,7 @@ describe('a stop whose port could not be checked', () => {
     const view = render(list());
     press(buttons()[0]!);
     vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
-    await answers({ status: 'sentUnchecked' });
+    await answers({ kind: 'unknown' });
     expect(screen.getByTestId('monitor-stop-outcome').textContent).toBe(en.workStatus.act.devServer.sentUnchecked.replace('{port}', '3000'));
     expect(buttons()).toHaveLength(2);
     view.rerender(list(LINES, true, null, Date.now()));

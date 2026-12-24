@@ -10,20 +10,35 @@ use workaround_count::attribute::ConceptPath;
 
 use crate::coded_error::coded;
 
+/// The concepts of the open folder, as a count tells its places by them.
+pub(crate) struct Concepts {
+    pub(super) paths: Vec<ConceptPath>,
+    /// Each concept's title, by its slug.
+    titles: BTreeMap<String, String>,
+}
+
+impl Concepts {
+    /// The concept as the person sees it.
+    pub(super) fn title_of<'a>(&'a self, slug: &'a str) -> &'a str {
+        self.titles.get(slug).map_or(slug, String::as_str)
+    }
+}
+
 /// One concept as attribution needs it.
 #[derive(Debug, Default)]
 struct Concept {
     kind: String,
+    title: Option<String>,
     path: Option<String>,
     elements: Vec<String>,
 }
 
-/// The concepts' paths in the folder `vault`. A document that cannot be read adds none;
+/// The concepts in the folder `vault`. A document that cannot be read adds none;
 /// a folder that cannot be listed fails.
-pub(super) fn concept_paths(vault: &VaultRoot) -> Result<Vec<ConceptPath>, String> {
+pub(super) fn concepts_of(vault: &VaultRoot) -> Result<Concepts, String> {
     let (loaded, _unreadable) = LoadedVault::load_readable(vault, &DocumentCache::new())
         .map_err(|error| coded("vault-unreadable", error))?;
-    let concepts = loaded
+    let concepts: BTreeMap<String, Concept> = loaded
         .documents()
         .iter()
         .filter_map(|document| {
@@ -33,13 +48,20 @@ pub(super) fn concept_paths(vault: &VaultRoot) -> Result<Vec<ConceptPath>, Strin
                 document.slug().to_string(),
                 Concept {
                     kind: kind.trim().to_string(),
+                    title: frontmatter.text("title").map(str::to_string),
                     path: frontmatter.text("path").and_then(repository_path),
                     elements: frontmatter.list("elements").unwrap_or_default().to_vec(),
                 },
             ))
         })
         .collect();
-    Ok(paths_of(&concepts))
+    Ok(Concepts {
+        paths: paths_of(&concepts),
+        titles: concepts
+            .into_iter()
+            .filter_map(|(slug, concept)| Some((slug, concept.title?)))
+            .collect(),
+    })
 }
 
 /// A `path` as the repository spells it: `/`-separated, relative, without `./`; `None` for one that
@@ -107,6 +129,7 @@ mod tests {
     fn concept(kind: &str, path: Option<&str>, elements: &[&str]) -> Concept {
         Concept {
             kind: kind.to_string(),
+            title: None,
             path: path.map(str::to_string),
             elements: elements.iter().map(|entry| (*entry).to_string()).collect(),
         }

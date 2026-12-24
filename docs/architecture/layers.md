@@ -292,7 +292,7 @@ for it, and its manifest, its member line and its dependency line are three more
 - For C. The same shape already works one level up: the page's layers are held by
   `layer-import-directions` and a same-layer ratchet (`tests/contract/architecture/`), and the
   crates by `family_boundary.rs`. The app crate is the one level with no such test.
-- A transport that may call only `dispatch` is what makes invariant I2 checkable inside the app crate: no
+- A transport that may call only `dispatch` keeps an act (invariant I2) from being reached around the door inside the app crate: no
   transport can reach a domain around the dispatcher.
 
 **The legacy list.** One committed file lists today's 44 modules and their 191 edges. The test fails

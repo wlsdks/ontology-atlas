@@ -4,7 +4,7 @@ import type { FolderContents } from '@/shared/lib/open-vault/open-vault-protocol
 import type { VaultMapSummary } from '@/shared/lib/open-vault/tree-facts-protocol';
 import { contentsOfFolder } from '@/shared/lib/vault-folder/folder-contents';
 
-import { readRepositoryFolderFiles } from '../../scripts/design/look/open-folder-program.mjs';
+import { readRepositoryFolderFiles } from '../../scripts/design/look/folder-files.mjs';
 import { askServeProgram } from '../../scripts/design/look/source-text-program.mjs';
 import { buildMarkdown } from '../../scripts/lib/frontmatter-codec.mjs';
 import { heldFolderThroughRust, type FolderThroughRust } from './held-folder-through-rust';

@@ -5,7 +5,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use super::offers::Offers;
 use super::script_name::script_name;
 use super::{Asked, LoadRead, joined};
 use atlas_contract::Why;
@@ -57,14 +56,13 @@ pub(crate) fn sample(
     mac: &mut FakeMac,
     asked: Asked<'_>,
     previous: Option<&Sample>,
-    offers: &mut Offers,
     now: Instant,
 ) -> Result<(LoadRead, Sample), Why> {
     let table = mac.table()?;
     let earlier = previous.map(|earlier| (&earlier.load, now.duration_since(earlier.at)));
     let (load, reads) = mac.load(table, earlier)?;
     mac.script_reads.extend(reads.arguments);
-    let read = joined(&load, asked, offers, now);
+    let read = joined(&load, asked);
     Ok((read, Sample { load, at: now }))
 }
 

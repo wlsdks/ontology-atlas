@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Number;
 use serde_json::value::RawValue;
 
-use super::ids::{MessageId, ModeId, ToolCallId};
+use super::ids::{ConfigId, ConfigValue, MessageId, ModeId, ToolCallId};
 use super::json::{Json, Meta};
 use super::kinds::{tagged, words};
 use super::lenient;
@@ -24,6 +24,9 @@ tagged! {
         "usage_update" => UsageUpdate(ContextWindow),
         "available_commands_update" => AvailableCommandsUpdate(SlashCommands),
         "current_mode_update" => CurrentModeUpdate(ModeChange),
+        /// Every option again. Some programs tell a move to another mode only here.
+        "config_option_update" => ConfigOptionUpdate(ConfigOptions),
+        "session_info_update" => SessionInfoUpdate(SessionInfo),
     }
 }
 
@@ -256,4 +259,74 @@ pub struct ModeChange {
     #[serde(deserialize_with = "lenient::value")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_mode_id: Option<ModeId>,
+}
+
+/// The settings a program offers of its own, whole: an update, and the answer to
+/// `session/set_config_option`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConfigOptions {
+    #[serde(deserialize_with = "lenient::objects")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_options: Option<Vec<ConfigOption>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigOption {
+    #[serde(deserialize_with = "lenient::word")]
+    pub id: ConfigId,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<ConfigCategory>,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_value: Option<ConfigValue>,
+    #[serde(default, deserialize_with = "lenient::objects")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub options: Option<Vec<ConfigChoice>>,
+}
+
+words! {
+    pub enum ConfigCategory {
+        /// Whether the program asks before it writes.
+        "mode" => Mode,
+        "model" => Model,
+        "model_config" => ModelConfig,
+        "thought_level" => ThoughtLevel,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+pub struct ConfigChoice {
+    #[serde(deserialize_with = "lenient::word")]
+    pub value: ConfigValue,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// The conversation as the program lists it: its title, and when it last changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(any(test, feature = "test-hooks"), derive(Serialize))]
+#[serde(rename_all = "camelCase", default)]
+pub struct SessionInfo {
+    #[serde(deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(deserialize_with = "lenient::value")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
 }

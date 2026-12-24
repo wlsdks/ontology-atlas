@@ -1,7 +1,9 @@
+use crate::git::test_support::presses::a_turn;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use tauri::async_runtime::block_on;
 
 #[cfg(unix)]
 use super::own_config::create_with;
@@ -35,7 +37,7 @@ impl Planted {
     }
 
     fn set_in(&self, folder: &Path, (name, email): (&str, &str)) -> GitIdentitySet {
-        set_identity(&root(folder), &self.surroundings(), name, email).unwrap()
+        set_identity(&a_turn(), &root(folder), &self.surroundings(), name, email).unwrap()
     }
 
     /// Sets it and answers the number of the undo.
@@ -50,7 +52,7 @@ impl Planted {
     }
 
     fn undo(&self, number: u32) -> Result<GitIdentity, String> {
-        undo_identity(&root(&self.work), &self.surroundings(), number)
+        undo_identity(&a_turn(), &root(&self.work), &self.surroundings(), number)
     }
 
     fn add_to_config(&self, text: &str) {
@@ -219,7 +221,7 @@ fn an_undo_is_taken_once_and_only_in_its_own_repository() {
     planted.is_known_as(KIM);
     let number = planted.set(WORK);
     let other = planted.init("other");
-    let elsewhere = undo_identity(&root(&other), &planted.surroundings(), number);
+    let elsewhere = undo_identity(&a_turn(), &root(&other), &planted.surroundings(), number);
     assert_eq!(elsewhere.unwrap_err(), "git-identity-undo-gone");
     assert_eq!(person_of(&planted.identity()), Some(WORK));
     planted.undo(number).unwrap();
@@ -411,7 +413,7 @@ fn a_worktrees_own_settings_and_a_variable_are_named_and_stay() {
     );
     assert_eq!(person_of(&from_variable), Some((KIM.0, "env@x.example")));
     let before = fs::read(&own).unwrap();
-    let set = set_identity(&top, &surroundings, WORK.0, WORK.1).unwrap();
+    let set = set_identity(&a_turn(), &top, &surroundings, WORK.0, WORK.1).unwrap();
     assert!(
         matches!(set, GitIdentitySet::Elsewhere(SettingsElsewhere { file, why: Why::Variable })
             if file == "GIT_AUTHOR_EMAIL")
@@ -539,7 +541,7 @@ fn names_arrive_as_typed_and_unusable_ones_are_refused() {
         (",;", "x@y"),
         ("Kim", ",;"),
     ] {
-        let refused = set_identity(&top, &planted.surroundings(), name, email);
+        let refused = set_identity(&a_turn(), &top, &planted.surroundings(), name, email);
         assert_eq!(refused.unwrap_err(), "git-identity-invalid", "{name:?}");
     }
     assert_eq!(fs::read(planted.config()).unwrap(), before);
@@ -573,7 +575,8 @@ fn settings_that_another_program_is_writing_are_left_alone() {
     fs::write(&lock, "theirs").unwrap();
     let before = fs::read(planted.config()).unwrap();
     let top = root(&planted.work);
-    let refused = set_identity(&top, &planted.surroundings(), WORK.0, WORK.1).unwrap_err();
+    let refused =
+        set_identity(&a_turn(), &top, &planted.surroundings(), WORK.0, WORK.1).unwrap_err();
     assert!(refused.starts_with("git-settings-busy"), "{refused}");
     assert_eq!(fs::read(planted.config()).unwrap(), before);
     assert_eq!(fs::read_to_string(&lock).unwrap(), "theirs");
@@ -646,8 +649,9 @@ fn the_commands_answer_nothing_outside_a_repository() {
     let vault = || folder.to_string_lossy().into_owned();
     assert!(super::git_identity(vault()).unwrap().is_none());
     let set = super::git_identity_set(vault(), "Kim".into(), "kim@x".into());
-    assert!(set.unwrap().is_none());
-    assert!(super::git_identity_undo(vault(), 1).unwrap().is_none());
+    assert!(block_on(set).unwrap().is_none());
+    let undone = super::git_identity_undo(vault(), 1);
+    assert!(block_on(undone).unwrap().is_none());
 }
 
 /// The variables of this process reach Git through the command as they reach it here.
@@ -682,7 +686,7 @@ fn the_git_screens_stubs_serve_the_identities_rust_answers() {
         )
     };
     let press = |surroundings: &Surroundings| {
-        let answer = set_identity(&top, surroundings, WORK.0, WORK.1).unwrap();
+        let answer = set_identity(&a_turn(), &top, surroundings, WORK.0, WORK.1).unwrap();
         let number = match &answer {
             GitIdentitySet::Set { undo, .. } => *undo,
             GitIdentitySet::Elsewhere(_) => 0,

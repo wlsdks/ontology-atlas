@@ -113,6 +113,7 @@ export const RECORD_FILES = {
   vault_agent_heartbeat: ".ontology-atlas/agent-activity.json",
   vault_agent_work: ".ontology-atlas/acp-work.jsonl",
   vault_collections: ".ontology-atlas/library-collections.json",
+  vault_connectors: ".ontology-atlas/connectors.json",
   vault_finished_check: ".ontology-atlas/map-check-result.json",
   vault_rounds_ledger: ".ontology-atlas/rounds-ledger.jsonl",
 };

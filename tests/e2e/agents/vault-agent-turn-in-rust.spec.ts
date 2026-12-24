@@ -8,6 +8,8 @@ import { agentTurnPlayerState, installAgentTurnPlayer, releaseAgentTurn } from "
 import { CODE_CONCEPTS, installCodeReaderRuntime, openConceptOnMap } from "../code-reader-fixture";
 import { HARNESS_VAULT_ROOT } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { FIVE, monitorWorld } from "../monitor-sessions-fixture";
+import { installWorkStatusBridge } from "../work-status-bridge";
 
 /*
  * The agent panel during a recorded turn and after it, in English and Korean, dark: the pictures the
@@ -140,5 +142,89 @@ test.describe("the agent panel draws a recorded turn", () => {
         await capture(page, scenario.name, "after", locale);
       });
     }
+  }
+});
+
+test("a turn left on another screen goes on, and its card is found from Needs you", async ({ page }) => {
+  const turn = recorded("write-held-preview");
+  await installCodeReaderRuntime(page);
+  await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: 5, askBeforeEveryWrite: true });
+  await openConceptOnMap(page, CODE_CONCEPTS.current, "en");
+  await page.getByTestId("map-detail-panel-action-ask-agent").click();
+  await page.getByTestId("agent-scope-accept").click();
+  const input = page.getByTestId("vault-agent-input");
+  await input.fill(turn.question);
+  await input.press("Enter");
+  await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
+
+  await page.getByTestId("app-nav-rail-item-forYou").click();
+  await expect(page.getByTestId("for-you")).toBeVisible();
+  await expect(page.getByTestId("vault-agent-panel")).toHaveCount(0);
+  await releaseAgentTurn(page);
+  const card = page.locator('[data-testid="for-you-row"][data-row-kind="ask"]');
+  await expect(card).toContainText("Anthropic");
+  await card.click();
+  await page.getByTestId("for-you-action").click();
+
+  await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
+  await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+  await expect(page.getByTestId("agent-tool-line")).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("card-on-return.png"), animations: "disabled" });
+  const { requests, cancelled, applied } = await agentTurnPlayerState(page);
+  expect([requests.length, cancelled, applied.length]).toEqual([1, 0, 0]);
+
+  await page.getByTestId("agent-tool-approval-cancel").click();
+  await input.fill("And the refunds?");
+  await page.getByTestId("app-nav-rail-item-forYou").click();
+  await expect(page.getByTestId("for-you")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(input).toHaveValue("And the refunds?");
+  await expect(page.getByTestId("agent-turn")).toHaveCount(1);
+});
+
+test.describe("Monitor", () => {
+  test.use({ colorScheme: "dark", viewport: { width: 1440, height: 900 } });
+
+  for (const locale of ["en", "ko"] as const) {
+    test(`lists the running turn beside the coding agents and stops it, then its card, ${locale}`, async ({ page }) => {
+      const turn = recorded("write-held-preview");
+      const world = monitorWorld(Date.now(), FIVE.slice(0, 2), HARNESS_VAULT_ROOT);
+      await installCodeReaderRuntime(page);
+      await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: 5, askBeforeEveryWrite: true });
+      await installWorkStatusBridge(page, world.rows, world.activity, { over: true, root: HARNESS_VAULT_ROOT, sessions: world.sessions });
+      await openConceptOnMap(page, CODE_CONCEPTS.current, locale);
+      await page.getByTestId("map-detail-panel-action-ask-agent").click();
+      await page.getByTestId("agent-scope-accept").click();
+      const input = page.getByTestId("vault-agent-input");
+      const ask = async () => {
+        await input.fill(turn.question);
+        await input.press("Enter");
+      };
+      const shot = (name: string) => page.screenshot({ path: test.info().outputPath(`${name}-${locale}.png`), animations: "disabled" });
+      const row = page.getByTestId("monitor-row").filter({ hasText: "Anthropic" });
+      await ask();
+      await expect.poll(async () => (await agentTurnPlayerState(page)).holding).toBe(true);
+      await page.getByTestId("app-nav-rail-item-workStatus").click();
+      await expect(page.getByTestId("monitor-row")).toHaveCount(3);
+      await expect(row).toHaveAttribute("data-state", "working");
+      await shot("monitor-running");
+      await row.getByTestId("monitor-stop").click();
+      await expect(row).toHaveCount(0);
+      expect((await agentTurnPlayerState(page)).cancelled).toBe(1);
+
+      await page.getByTestId("app-nav-rail-item-map").click();
+      await ask();
+      await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
+      await page.getByTestId("app-nav-rail-item-workStatus").click();
+      await expect(row).toHaveAttribute("data-group", "needsYou");
+      await expect(row.getByTestId("monitor-stop")).toHaveCount(0);
+      await shot("monitor-card");
+      await page.getByTestId("app-nav-rail-item-forYou").click();
+      await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toContainText("Anthropic");
+      await page.locator('[data-testid="for-you-row"][data-row-kind="ask"]').click();
+      await expect(page.getByTestId("for-you-action")).toBeVisible();
+      await shot("needs-you");
+    });
   }
 });

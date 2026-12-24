@@ -3,6 +3,7 @@ import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-win
 
 import { nativeErrorMessage } from '../desktop-shell/native-error';
 import { failureCodeOf, type FailureLookup } from '../failures/failure-code';
+import { inTurn } from './repository/turn-wait';
 
 /**
  * Typed wrappers over the Tauri commands in `src-tauri/src/git/`, which owns the contract. The
@@ -128,9 +129,9 @@ export async function gitPushOnly(
   setUpstream: boolean,
 ): Promise<GitPushOnlyOutcome | null> {
   const invoke = nativeInvoke();
-  return invoke ? invoke<GitPushOnlyOutcome>('git_push_only', {
+  return invoke ? inTurn(vaultPath, 'push', () => invoke<GitPushOnlyOutcome>('git_push_only', {
     vaultPath, expectedBranch, expectedHead, expectedUpstream, setUpstream,
-  }) : null;
+  })) : null;
 }
 
 /** Rust `GitCommitInfo`. */
@@ -263,7 +264,7 @@ export async function gitProbe(): Promise<GitProbeResult | null> {
 export async function gitInit(vaultPath: string): Promise<GitInitResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitInitResult>('git_init', { vaultPath });
+  return inTurn(vaultPath, 'settings', () => invoke<GitInitResult>('git_init', { vaultPath }));
 }
 
 /**
@@ -276,7 +277,7 @@ export async function gitSetRemote(
 ): Promise<GitSetRemoteResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitSetRemoteResult>('git_set_remote', { vaultPath, url });
+  return inTurn(vaultPath, 'settings', () => invoke<GitSetRemoteResult>('git_set_remote', { vaultPath, url }));
 }
 
 /** Rust `GitDocumentDiffResult`. */
@@ -313,22 +314,32 @@ export async function gitDocumentDiff(
 }
 
 /** Rust `GitRestoreResult`. */
-export interface GitRestoreResult {
-  /** `false` when the document already had the text of `source`. */
-  restored: boolean;
-  /** Whether the document differs from the last commit after the restore. */
-  uncommitted: boolean;
-  path: string;
-  source: string;
-  /** What the document was before: `added` | `modified` | `deleted` | `renamed`, or `null` when it was clean. */
-  previousStatus: string | null;
-}
+export type GitRestoreResult =
+  | {
+      state: 'done';
+      /** `false` when the document already had the text of `source`. */
+      restored: boolean;
+      /** Whether the document differs from the last commit after the restore. */
+      uncommitted: boolean;
+      path: string;
+      source: string;
+      /** What the document was before: `added` | `modified` | `deleted` | `renamed`, or `null` when it was clean. */
+      previousStatus: string | null;
+      /** For `gitPutBack`; `null` when nothing was replaced or it could not be held. */
+      putBack: number | null;
+      /** What stood there went to the Trash. */
+      trashed: boolean;
+      /** The text that was staged stays so, since another Git held the index all the while. */
+      stillStaged: boolean;
+    }
+  /** No room to hold the text, and nothing changed. Asked again with `unheld`, it goes there. */
+  | { state: 'noRoom'; goes: 'trash' | 'lost' };
 
 /** Rust `RestoreOver`: what the page showed of the document whose content goes. */
-export type GitRestoreOver = { readAt: number } | 'deleted' | 'unchanged';
+export type GitRestoreOver = { readAt: number } | { unheld: { readAt: number; goes: 'trash' | 'lost' } } | 'deleted' | 'unchanged';
 
 /** What a restore replaces, from the uncommitted row on screen; none means the document had no change. */
-export function restoreOverOf(shown: GitChangeEntry | undefined): GitRestoreOver {
+export function restoreOverOf(shown: GitChangeEntry | undefined): Exclude<GitRestoreOver, { unheld: unknown }> {
   if (!shown) return 'unchanged';
   return shown.readAt === null ? 'deleted' : { readAt: shown.readAt };
 }
@@ -345,7 +356,7 @@ export async function gitRestoreFile(
 ): Promise<GitRestoreResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return withinAppWriteWindow(vaultPath, () => invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source, over }));
+  return withinAppWriteWindow(vaultPath, () => inTurn(vaultPath, 'file', () => invoke<GitRestoreResult>('git_restore_file', { vaultPath, relativePath, source, over })));
 }
 
 export async function gitStatus(vaultPath: string): Promise<GitStatusResult | null> {
@@ -379,7 +390,7 @@ export async function gitEnclosingRepository(vaultPath: string, projectSlug: str
 export async function gitInitProject(vaultPath: string, projectSlug: string): Promise<GitInitResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug });
+  return inTurn(vaultPath, 'settings', () => invoke<GitInitResult>('git_init_project', { vaultPath, projectSlug }));
 }
 
 export async function gitHistory(
@@ -428,14 +439,14 @@ export async function gitCommitDiff(
 export async function gitPull(vaultPath: string): Promise<GitPullResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return withinAppWriteWindow(vaultPath, () => invoke<GitPullResult>('git_pull', { vaultPath }));
+  return withinAppWriteWindow(vaultPath, () => inTurn(vaultPath, 'pull', () => invoke<GitPullResult>('git_pull', { vaultPath })));
 }
 
 /** The one network call that changes no local file; still only after an explicit click. */
 export async function gitFetch(vaultPath: string): Promise<GitFetchResult | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  return invoke<GitFetchResult>('git_fetch', { vaultPath });
+  return inTurn(vaultPath, 'fetch', () => invoke<GitFetchResult>('git_fetch', { vaultPath }));
 }
 
 /**
