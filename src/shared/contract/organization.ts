@@ -24,9 +24,7 @@ stop: JobStop | null,
  */
 needs: string | null, };
 
-export type AnswerLines = Array<string>;
-
-export type AskedCases = { "kind": "pasted", text: string, } | { "kind": "again", cases: CasesAgain, };
+export type AskedCases = { "kind": "pasted", text: string, } | { "kind": "again", cases: Array<CaseAgain>, };
 
 /**
  * The job that is asked about.
@@ -56,7 +54,11 @@ export type CaseAgain = {
 /**
  * The number it has on the page, which its result comes back with.
  */
-number: number, text: string, };
+number: number, text: string,
+/**
+ * What the person asks of the result of this case alone; nothing of it is kept.
+ */
+note?: string | null, };
 
 /**
  * One case, done.
@@ -78,11 +80,6 @@ used: Array<number>,
  * What the agent thinks may be wrong with following a rule here.
  */
 doubt: string | null, };
-
-/**
- * Cases to do again, each number once, and no more than one request takes.
- */
-export type CasesAgain = Array<CaseAgain>;
 
 /**
  * What each line under a rule is called, in the reader's language.
@@ -114,7 +111,7 @@ questions: Array<JobQuestion>,
 /**
  * Lines that count for nothing.
  */
-refused: Array<RefusedLine>,
+refusedLines: Array<RefusedLine>,
 /**
  * The numbers of the cases that no line did yet. None once the job is stopped or needs more
  * than text.
@@ -126,7 +123,11 @@ export type JobAsk = { "kind": "first", sentence: string, } | { "kind": "cases",
 /**
  * One case, masked.
  */
-export type JobCase = { number: number, text: string, };
+export type JobCase = { number: number, text: string,
+/**
+ * What the person asked of the result of this case alone.
+ */
+note: string | null, };
 
 /**
  * One entry of a job's file.
@@ -144,7 +145,11 @@ day: string,
 /**
  * The earlier entry this one retires.
  */
-replaces: number | null, };
+replaces: number | null,
+/**
+ * The sentence the job was named with: the first entry, or a correction of it.
+ */
+isJobSentence: boolean, };
 
 /**
  * Why a whole file is not read as a job.
@@ -240,9 +245,9 @@ export type NotRead = {
  */
 line: Count,
 /**
- * That line, without `## `.
+ * Its lines as they are.
  */
-heading: string, reason: NotReadReason, };
+text: string, reason: NotReadReason, };
 
 /**
  * Why a section is not read.
@@ -257,7 +262,7 @@ run: string,
 /**
  * Every line of the answer so far, in the order they came.
  */
-lines: AnswerLines, };
+lines: Array<string>, };
 
 export type OrganizationJobCopyInput = { vaultPath: AskedVault, jobPath: string, labels: CopyLabels, };
 

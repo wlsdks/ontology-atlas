@@ -65,6 +65,8 @@ pub struct JobEntry {
     pub day: String,
     /// The earlier entry this one retires.
     pub replaces: Option<u32>,
+    /// The sentence the job was named with: the first entry, or a correction of it.
+    pub is_job_sentence: bool,
 }
 
 /// Why a section is not read.
@@ -94,8 +96,8 @@ pub enum NotReadReason {
 pub struct NotRead {
     /// The line of the file it starts on, from 1.
     pub line: Count,
-    /// That line, without `## `.
-    pub heading: String,
+    /// Its lines as they are.
+    pub text: String,
     pub reason: NotReadReason,
 }
 
@@ -136,6 +138,7 @@ impl RulesFile {
                 typed_by: String::new(),
                 day: String::new(),
                 replaces: None,
+                is_job_sentence: true,
             }],
             title,
             not_read: Vec::new(),
@@ -179,7 +182,7 @@ impl RulesFile {
             } else if !line.trim().is_empty() {
                 self.not_read.push(NotRead {
                     line: line_count(first_line + at),
-                    heading: line.trim().to_string(),
+                    text: line.trim_end().to_string(),
                     reason: NotReadReason::OutsideSection,
                 });
             }
@@ -193,19 +196,34 @@ impl RulesFile {
                 None => Err(NotReadReason::NoNumber),
                 Some((number, _)) if seen.contains(&number) => Err(NotReadReason::NumberUsedTwice),
                 Some((number, about)) => read_section(number, about, &lines, &seen),
-            };
+            }
+            .map(|entry| self.told_as_sentence(entry));
             // A number counts as used even when the rest of its section is not read.
             seen.extend(numbered.map(|(number, _)| number));
             match read {
                 Ok(entry) => self.entries.push(entry),
                 Err(reason) => self.not_read.push(NotRead {
                     line: line_count(line),
-                    heading: heading.to_string(),
+                    text: format!("## {heading}\n{}", lines.join("\n"))
+                        .trim_end()
+                        .to_string(),
                     reason,
                 }),
             }
         }
         self.highest = seen.last().copied().unwrap_or_default();
+    }
+
+    /// `entry`, the next of the file, told whether it is the job's sentence.
+    fn told_as_sentence(&self, entry: JobEntry) -> JobEntry {
+        let corrects_it = |replaced| {
+            let of_it = |held: &JobEntry| held.number == replaced && held.is_job_sentence;
+            self.entries.iter().any(of_it)
+        };
+        JobEntry {
+            is_job_sentence: entry.number == 1 || entry.replaces.is_some_and(corrects_it),
+            ..entry
+        }
     }
 
     /// Every standing entry with who decided and who typed it, in the words of the file, for the
@@ -271,6 +289,7 @@ fn read_section(
             .as_str()
             .to_string(),
         replaces,
+        is_job_sentence: false,
     })
 }
 
@@ -366,6 +385,14 @@ pub struct RulesDocument {
     pub file: RulesFile,
 }
 
+impl RulesDocument {
+    /// Its path, its name, its text and what is to be `written` in its place.
+    fn with(&self, written: (u32, String)) -> (String, String, Option<String>, (u32, String)) {
+        let name = self.file.title.clone();
+        (self.path.clone(), name, Some(self.text.clone()), written)
+    }
+}
+
 /// Every job of a folder, in path order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RulesFolder {
@@ -434,23 +461,40 @@ fn read_text(root: &VaultRoot, path: &str) -> Option<String> {
     String::from_utf8(snapshot.bytes).ok()
 }
 
-/// The job an answer belongs to.
+/// What a person says about a job, in their words.
 #[derive(Debug, Clone, Copy)]
-pub enum TaughtJob<'a> {
-    /// One with a file: its path.
-    Kept(&'a str),
-    /// One nothing is kept of yet: its name and the sentence the person said it in.
-    New { name: &'a str, sentence: &'a str },
-}
-
-/// A person's answer about one job.
-#[derive(Debug, Clone, Copy)]
-pub struct AnswerToKeep<'a> {
-    pub job: TaughtJob<'a>,
+pub struct SaidWords<'a> {
     /// The name of the blank it settles, or what it corrects.
     pub about: &'a str,
     pub question: Option<&'a str>,
     pub words: &'a str,
+}
+
+/// What is to be kept, and of which job.
+#[derive(Debug, Clone, Copy)]
+pub enum ToKeep<'a> {
+    /// A job nothing is kept of yet: its sentence, and the first answer about it when one was given.
+    NewJob {
+        name: &'a str,
+        sentence: &'a str,
+        answer: Option<SaidWords<'a>>,
+    },
+    /// One more answer about the job at `path`.
+    Rule {
+        path: &'a str,
+        answer: SaidWords<'a>,
+    },
+    /// New words for the standing entry `replaces` of the job at `path`, about the same thing.
+    Correction {
+        path: &'a str,
+        replaces: u32,
+        words: &'a str,
+    },
+}
+
+/// Who stands behind an entry, and since when.
+#[derive(Debug, Clone, Copy)]
+pub struct Signature<'a> {
     pub decided_by: &'a str,
     pub typed_by: &'a str,
     pub today: &'a Day,
@@ -469,6 +513,8 @@ pub enum KeepRefusal {
     Words,
     DecidedBy,
     TypedBy,
+    /// The entry to retire does not stand in the job's file.
+    Replaces,
     /// No file is at the job's path.
     NoJob,
     /// The job's file cannot be read as one.
@@ -488,6 +534,7 @@ impl KeepRefusal {
             Self::Words => "words",
             Self::DecidedBy => "decided-by",
             Self::TypedBy => "typed-by",
+            Self::Replaces => "replaces",
             Self::NoJob => "no-job",
             Self::NotReadable => "not-readable",
             Self::NoFreeName => "no-free-name",
@@ -506,50 +553,71 @@ pub struct KeptAnswer {
     pub write: HandWrite,
 }
 
-/// Appends the person's answer to its job's file. A new job's file is made with the job's sentence
-/// as its first entry. Phone numbers and the like are masked in every typed text ([`mask`]).
-/// `taken` says whether anything on disk already has a path.
+/// Keeps a person's words in their job's file, which a new job gets with its sentence as the first
+/// entry. Phone numbers and the like are masked in every typed text ([`mask`]). `taken` says
+/// whether anything on disk already has a path.
 pub fn keep_answer(
     folder: &RulesFolder,
-    answer: &AnswerToKeep<'_>,
+    keep: &ToKeep<'_>,
+    signature: &Signature<'_>,
     taken: impl Fn(&str) -> bool,
 ) -> Result<KeptAnswer, KeepRefusal> {
-    let (path, name, before, text) = match answer.job {
-        TaughtJob::Kept(path) => {
+    let (path, name, before, (number, after)) = match keep {
+        ToKeep::Rule { path, answer } => {
             let held = folder.document(path)?;
-            let text = held.text.as_str();
-            (
-                held.path.clone(),
-                held.file.title.clone(),
-                Some(text),
-                text.to_string(),
-            )
+            let written = append(&held.text, answer, None, signature)?;
+            held.with(written)
         }
-        TaughtJob::New { name, sentence } => {
+        ToKeep::Correction {
+            path,
+            replaces,
+            words,
+        } => {
+            let held = folder.document(path)?;
+            let retired = held
+                .file
+                .standing()
+                .find(|entry| entry.number == *replaces)
+                .ok_or(KeepRefusal::Replaces)?;
+            let answer = SaidWords {
+                about: &retired.about,
+                question: retired.question.as_deref(),
+                words,
+            };
+            held.with(append(&held.text, &answer, Some(*replaces), signature)?)
+        }
+        ToKeep::NewJob {
+            name,
+            sentence,
+            answer,
+        } => {
             let name = free_title(folder, &name_of(name).ok_or(KeepRefusal::Name)?)?;
             let path = free_path(folder, &name, taken)?;
-            let first = AnswerToKeep {
+            let first = SaidWords {
                 about: &name,
                 question: None,
                 words: sentence,
-                ..*answer
             };
-            let (_, text) =
-                append(&empty_file(&name), &first).map_err(|refusal| match refusal {
+            let mut written = append(&empty_file(&name), &first, None, signature).map_err(
+                |refusal| match refusal {
                     KeepRefusal::Words => KeepRefusal::Sentence,
+                    KeepRefusal::About => KeepRefusal::Name,
                     other => other,
-                })?;
-            (path, name, None, text)
+                },
+            )?;
+            if let Some(answer) = answer {
+                written = append(&written.1, answer, None, signature)?;
+            }
+            (path, name, None, written)
         }
     };
-    let (number, after) = append(&text, answer)?;
     Ok(KeptAnswer {
         number,
         name,
         write: HandWrite {
             files: vec![FileWrite {
                 path: path.clone(),
-                before: before.map(str::to_string),
+                before,
                 after: Some(after),
             }],
         },
@@ -632,30 +700,41 @@ fn words_to_keep(typed: &str) -> Option<String> {
     Some(mask(&words_of(typed))).filter(|words| !visible_text(words).is_empty())
 }
 
-/// `text` with `answer` as an entry after it, and that entry's number. Every byte of `text` stays,
+/// `text` with `said` as an entry after it, and that entry's number. Every byte of `text` stays,
 /// and the result is read back.
-fn append(text: &str, answer: &AnswerToKeep<'_>) -> Result<(u32, String), KeepRefusal> {
+fn append(
+    text: &str,
+    said: &SaidWords<'_>,
+    replaces: Option<u32>,
+    signature: &Signature<'_>,
+) -> Result<(u32, String), KeepRefusal> {
     let was = RulesFile::read(text).map_err(|_| KeepRefusal::NotReadable)?;
     let line_of = |typed: &str| Some(mask(&visible_text(typed))).filter(|typed| !typed.is_empty());
     let entry = JobEntry {
         number: was.highest.checked_add(1).ok_or(KeepRefusal::NoFreeName)?,
-        about: name_of(answer.about)
+        about: name_of(said.about)
             .filter(|name| !name.contains("[[") && !name.contains("]]"))
             .ok_or(KeepRefusal::About)?,
-        question: answer.question.and_then(line_of),
-        words: words_to_keep(answer.words).ok_or(KeepRefusal::Words)?,
-        decided_by: line_of(answer.decided_by).ok_or(KeepRefusal::DecidedBy)?,
-        typed_by: line_of(answer.typed_by).ok_or(KeepRefusal::TypedBy)?,
-        day: answer.today.as_str().to_string(),
-        replaces: None,
+        question: said.question.and_then(line_of),
+        words: words_to_keep(said.words).ok_or(KeepRefusal::Words)?,
+        decided_by: line_of(signature.decided_by).ok_or(KeepRefusal::DecidedBy)?,
+        typed_by: line_of(signature.typed_by).ok_or(KeepRefusal::TypedBy)?,
+        day: signature.today.as_str().to_string(),
+        replaces,
+        is_job_sentence: false,
     };
+    let entry = was.told_as_sentence(entry);
     let line_ending = Document::from_text(text).line_ending();
     let mut after = text.to_string();
     if !text.ends_with('\n') {
         after.push_str(line_ending);
     }
     after.push_str(line_ending);
-    after.push_str(&section_text(&entry, &FILE_NAMES).replace('\n', line_ending));
+    let mut section = section_text(&entry, &FILE_NAMES);
+    if let Some(replaced) = entry.replaces {
+        section.push_str(&format!("- {REPLACES}: {replaced}\n"));
+    }
+    after.push_str(&section.replace('\n', line_ending));
     let number = entry.number;
     let mut expected = was;
     expected.entries.push(entry);

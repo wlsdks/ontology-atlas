@@ -1,14 +1,17 @@
 use std::time::Duration;
 
 use atlas_contract::{
-    Budget, Count, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, Text, lists_codes, wire,
+    Budget, Count, FailureClass, FailureCode, Fetch, Fetches, Halt, Operation, Subject, Text,
+    lists_codes, wire,
 };
 use organization_documents::{
     JobCase, JobRequest, KeepRefusal, RulesFile, cases_request, first_request, read_cases,
 };
 use uuid::Uuid;
 
-use crate::organization::jobs::{AskedJob, CasesAgain, JobFailure, Typed, job_at, jobs_of};
+use crate::organization::jobs::{
+    AskedJob, CaseAgain, CasesAgain, JobFailure, Typed, job_at, jobs_of,
+};
 use crate::organization::reads::Reads;
 use crate::vault::asked_vault::AskedVault;
 
@@ -120,20 +123,25 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
     let folder = jobs_of(vault).map_err(RequestFailure::Job)?;
     let (job, asked) = match ask {
         JobAsk::First { sentence } => {
-            let request = first_request(sentence.as_str(), &new_mark())
-                .ok_or(RequestFailure::JobSentence)?;
+            let request =
+                first_request(sentence.as_str(), &new_mark()).ok_or(RequestFailure::JobSentence)?;
             return Ok(JobPrompt::of(request, Vec::new(), 0, ""));
         }
         JobAsk::Cases { job, cases } => (job, cases),
     };
     let unkept;
     let file = match job {
-        AskedJob::Kept { job_path } => &job_at(&folder, job_path).map_err(RequestFailure::Job)?.file,
+        AskedJob::Kept { job_path } => {
+            &job_at(&folder, job_path).map_err(RequestFailure::Job)?.file
+        }
         AskedJob::New { name, sentence } => {
-            unkept = RulesFile::of_sentence(name.as_str(), sentence.as_str()).map_err(|refusal| match refusal {
-                KeepRefusal::Sentence => RequestFailure::JobSentence,
-                _ => RequestFailure::JobName,
-            })?;
+            unkept =
+                RulesFile::of_sentence(name.as_str(), sentence.as_str()).map_err(|refusal| {
+                    match refusal {
+                        KeepRefusal::Sentence => RequestFailure::JobSentence,
+                        _ => RequestFailure::JobName,
+                    }
+                })?;
             &unkept
         }
     };
@@ -143,7 +151,11 @@ fn prompt_for(vault: &AskedVault, ask: &JobAsk) -> Result<JobPrompt, RequestFail
             (read.taken, read.total, read.rest)
         }
         AskedCases::Again { cases } => {
-            let cases = cases.cases();
+            let cases: Vec<_> = cases
+                .as_slice()
+                .iter()
+                .filter_map(CaseAgain::case)
+                .collect();
             let total = cases.len();
             (cases, total, "")
         }

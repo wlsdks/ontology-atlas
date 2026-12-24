@@ -43,7 +43,11 @@ impl Fetch for OrganizationJobCopy {
 }
 
 impl Fetches<OrganizationJobCopy> for Reads {
-    fn fetch(&self, input: OrganizationJobCopyInput, _: &Budget) -> Result<String, Halt<JobFailure>> {
+    fn fetch(
+        &self,
+        input: OrganizationJobCopyInput,
+        _: &Budget,
+    ) -> Result<String, Halt<JobFailure>> {
         let folder = jobs_of(&input.vault_path).map_err(Halt::Refused)?;
         let job = job_at(&folder, &input.job_path).map_err(Halt::Refused)?;
         Ok(job.file.copy_text(&FieldNames {
