@@ -3,6 +3,9 @@
 
 use super::hooks::wait_for;
 use super::*;
+use crate::git::repo::find_repo_root;
+use crate::git::repository_commit::running::Doing;
+use crate::git::test_support::presses::a_turn;
 
 pub(super) fn an_edit_and_a_new_file(label: &str) -> Planted {
     let planted = Planted::with_a_name(label, &[("a.txt", "one\n"), ("b.txt", "one\n")]);
@@ -153,35 +156,34 @@ fn a_second_press_while_one_runs_makes_no_second_commit() {
     let (first, second) = std::thread::scope(|scope| {
         let second = scope.spawn(|| {
             wait_for(&work.join(".git/hook-runs"));
-            let second = press_in(vault, Some("main"), "again", shown.clone());
+            press_in(vault, Some("main"), "again", shown.clone())
+        });
+        scope.spawn(|| {
+            wait_for(&work.join(".git/hook-runs"));
             fs::write(work.join(".git/go-on"), "").unwrap();
-            second
         });
         let first = planted.press(shown.clone());
         (first, second.join().unwrap())
     });
     assert_only_what_was_chosen(&planted, &first, 1);
-    assert_eq!(second["state"], "locked");
+    assert_eq!(second, json!({ "state": "changed", "paths": ["a.txt"] }));
     assert_eq!(planted.git(&["rev-list", "--count", "HEAD"]), "2");
 }
 
-/// Git itself holds a second one back by now, but Stop has to reach the first all the same.
 #[test]
-fn stop_still_ends_the_first_commit_after_a_second_press() {
-    let planted = an_edit_and_a_new_file("commit-twice-stopped");
+fn stop_ends_a_commit_that_still_waits_for_its_turn() {
+    let planted = an_edit_and_a_new_file("commit-stopped-in-line");
     let shown = planted.shown(&["a.txt"]);
-    planted.hook("pre-commit", "touch .git/hook-runs; exec sleep 20");
-    let (work, vault) = (planted.work.as_path(), planted.vault());
-    let first = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            wait_for(&work.join(".git/hook-runs"));
-            let second = press_in(vault.clone(), Some("main"), "again", shown.clone());
-            assert_eq!(second["state"], "locked");
-            assert_eq!(git_commit_stop(vault.clone()), Ok(true));
-        });
-        planted.press(shown.clone())
-    });
-    assert_eq!(first, json!({ "state": "stopped", "stillStaged": [] }));
+    let before = planted.records();
+    let waiting = Running::start(
+        Doing::Commit,
+        find_repo_root(&planted.work).unwrap().unwrap(),
+    );
+    assert_eq!(git_commit_stop(planted.vault()), Ok(true));
+    let written = ("Say what changed", None);
+    let answer = commit_chosen(&a_turn(), &waiting, written, Some("main"), &shown);
+    assert_eq!(answer, Ok(stopped(Vec::new())));
+    assert_eq!(planted.records(), before);
 }
 
 /// The first of two names is known by the time Git fails at the second.

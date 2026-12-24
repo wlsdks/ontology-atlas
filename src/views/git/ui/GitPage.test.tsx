@@ -185,6 +185,23 @@ describe("the bar over both tabs", () => {
     expect(called("git_fetch")).toHaveLength(1);
   });
 
+  it("says at once what a press waits for, and why it gave up, until it is over", async () => {
+    let refuse: (reason: string) => void = () => {};
+    let behind: string | null = "commit";
+    answerWith({
+      git_fetch: () => new Promise((_, reject) => { refuse = reject; }),
+      git_wait: () => ({ waiting: ["fetch"], behind }),
+    });
+    await openPage();
+    await screen.findByTestId("git-fetch");
+    void press("fetch");
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("진행 중인 커밋이 끝나면"));
+    behind = null;
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toContain("워크트리 정리가 끝나면"), { timeout: 3_000 });
+    await act(async () => refuse("act-busy"));
+    await waitFor(() => expect(screen.getByTestId("git-answer").textContent).toBe(koMessages.failures["act-busy"]));
+  });
+
   it("counts what a Pull changed in the reader's language", async () => {
     let behind = 1;
     answerWith({

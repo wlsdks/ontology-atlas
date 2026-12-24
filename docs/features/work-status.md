@@ -231,6 +231,13 @@ count. Past five sessions a row is two lines with a count.
 - **quiet**: no sign for ten minutes (a step, its programs' CPU, or a file change
   when it is alone in its worktree), or the running command's programs gone for
   two minutes. An agent whose steps are not read is not called quiet for its age.
+  One that has not worked in the worktree for 90 seconds, whose program runs on and
+  which left files not committed, is quiet since it was last seen there.
+- **ended**: a whole list of this computer's programs no longer names it and it left
+  files not committed. The row says when it was last seen at work, also when it ended
+  while another page was open, and goes once it is opened or nothing is left to
+  commit. A list that was late or refused ends nobody. Atlas remembers who left in
+  memory, the last 64, since it started.
 - **finished**: it lists the files it left; opening the row makes it idle.
 
 No row moves, enters or grows while the pointer or focus is in the list, and for
@@ -373,7 +380,9 @@ Settings › Monitor has the same switches.
 
 A session list that could not be read says why there: Claude Code was not found
 in the three folders, did not answer within five seconds, ended with an error, or
-printed a form Atlas does not know. Limits: Claude Code only and macOS only; a
+printed a form Atlas does not know. Until a list is read again, each session keeps
+the last thing it said of itself, so one that waits for you still waits: for ten
+minutes at most, and no longer than until it uses a tool. Limits: Claude Code only and macOS only; a
 session missing from the list is not counted or named.
 
 ## Steps and file names

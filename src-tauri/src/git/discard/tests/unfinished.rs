@@ -4,8 +4,9 @@ use std::process::Command;
 
 use super::*;
 use crate::git::discard::last_commit::write;
-use crate::git::held_text::{Act, git_held_text, git_held_texts};
+use crate::git::held_text::{Act, git_held_text};
 use crate::git::repository_files::test_support::start;
+use crate::git::test_support::presses::git_held_texts;
 use crate::verbatim::canonicalize;
 
 const PLANTED: &str = "ATLAS_TEST_ENDS_IN";
@@ -23,9 +24,9 @@ fn ends_in_the_middle() {
         "restored" => (Act::Restore, "HEAD~1"),
         _ => (Act::Discard, "HEAD"),
     };
-    let aside = Aside::take(&work, path, act).unwrap();
+    let aside = Aside::take(&a_turn(), &work, path, act).unwrap();
     if when != "aside" {
-        write(&work, source, path, Some(&aside)).unwrap();
+        write(&a_turn(), &work, source, path, Some(&aside)).unwrap();
     }
     // Drops nothing, as a process that is killed.
     std::process::exit(0);
@@ -200,7 +201,7 @@ fn a_file_there_is_no_room_for_stays_aside_whole() {
 #[test]
 fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
     let planted = repository(&[("a.txt", "one\n")]);
-    let aside = Aside::take(&planted.work, "a.txt", Act::Discard).unwrap();
+    let aside = Aside::take(&a_turn(), &planted.work, "a.txt", Act::Discard).unwrap();
     assert!(Aside::unfinished(&planted.work).is_empty());
     assert!(aside.top().join("a.txt").exists());
     aside.give_back().unwrap();
@@ -212,7 +213,7 @@ fn a_file_that_a_running_atlas_has_aside_is_not_touched() {
 fn another_programs_git_add_takes_nothing_of_a_file_aside() {
     let planted = repository(&[(".env", "TOKEN=\n"), ("plain.txt", "one\n")]);
     for path in [".env", "plain.txt"] {
-        let aside = Aside::take(&planted.work, path, Act::Discard).unwrap();
+        let aside = Aside::take(&a_turn(), &planted.work, path, Act::Discard).unwrap();
         planted.git(&["add", "--all", "--force"]);
         let names = planted.git(&["ls-files"]);
         assert!(!names.contains("atlas"), "{path}: {names}");
@@ -228,7 +229,7 @@ fn a_linked_worktree_has_its_own_files_aside() {
     let planted = repository(&[("a.txt", "one\n")]);
     let linked = planted.beside("linked");
     planted.git(&["worktree", "add", "-q", linked.to_str().unwrap()]);
-    let aside = Aside::take(&linked, "a.txt", Act::Discard).unwrap();
+    let aside = Aside::take(&a_turn(), &linked, "a.txt", Act::Discard).unwrap();
     assert!(!linked.join("a.txt").exists());
     assert!(asides(&planted).is_empty());
     let records = planted.work.join(".git/worktrees/linked");
@@ -479,7 +480,7 @@ mod brought {
     fn a_file_goes_back_through_no_link() {
         let planted = beside_something_private();
         planted.write("notes/a.txt", "mine\n");
-        let aside = Aside::take(&planted.work, "notes/a.txt", Act::Discard).unwrap();
+        let aside = Aside::take(&a_turn(), &planted.work, "notes/a.txt", Act::Discard).unwrap();
         fs::remove_dir(planted.work.join("notes")).unwrap();
         symlink("../private", planted.work.join("notes")).unwrap();
         assert!(aside.give_back().is_err());

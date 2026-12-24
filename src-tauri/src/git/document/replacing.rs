@@ -4,6 +4,7 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use act_door::Turn;
 use serde::{Deserialize, Serialize};
 
 use super::RestoreOver;
@@ -30,6 +31,7 @@ pub enum Unheld {
 
 /// One document and the version that takes its place.
 pub(super) struct Replacing<'a> {
+    pub(super) turn: &'a Turn,
     pub(super) repo_root: &'a Path,
     /// From the top of the repository.
     pub(super) path: &'a str,
@@ -96,7 +98,7 @@ impl Replacing<'_> {
                 Taken::InPlace
             });
         }
-        match Aside::take(self.repo_root, self.path, self.act()) {
+        match Aside::take(self.turn, self.repo_root, self.path, self.act()) {
             // Only now can nobody write it any more, so only now is it the text that was checked.
             Ok(aside) if self.seen.is_still(&aside.standing()) => Ok(Taken::Aside(aside)),
             Ok(aside) => {
@@ -217,12 +219,18 @@ impl Replacing<'_> {
     /// The last commit's entry in the index again, so that the replaced text, put back, meets no
     /// third one there. A file that was new to Git stays named to it.
     fn unstage(&self) -> Result<(), String> {
-        let said = unstage(self.repo_root, Some("HEAD"), &[self.path]).and_then(|()| {
+        let said = unstage(self.turn, self.repo_root, Some("HEAD"), &[self.path]).and_then(|()| {
             if self.staged != Staged::New {
                 return Ok(());
             }
             let add = ["add", "--intent-to-add", "--force", "--", self.path];
-            printed_by_write(self.repo_root, &[&AS_SPELLED[..], &add].concat(), b"").map(|_| ())
+            printed_by_write(
+                self.turn,
+                self.repo_root,
+                &[&AS_SPELLED[..], &add].concat(),
+                b"",
+            )
+            .map(|_| ())
         });
         said.inspect_err(|error| log::warn!("git: a restored document stays staged: {error}"))
     }

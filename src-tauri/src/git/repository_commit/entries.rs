@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use act_door::Turn;
+
 use super::{locked_file, while_locked};
 use crate::coded_error::coded;
 use crate::git::held_files::readable;
@@ -82,10 +84,10 @@ pub(super) fn read(answer: &[u8]) -> Result<Index, String> {
 
 /// Writes `lines` into the person's index, and tries again for a moment while another Git has it.
 /// Entries it does not name keep every mark.
-pub(super) fn put_in_the_index(repo_root: &Path, lines: &[u8]) -> Result<(), String> {
+pub(super) fn put_in_the_index(turn: &Turn, repo_root: &Path, lines: &[u8]) -> Result<(), String> {
     let put = ["update-index", "-z", "--index-info"];
     while_locked(
-        || printed_by_write(repo_root, &put, lines).map(|_| ()),
+        || printed_by_write(turn, repo_root, &put, lines).map(|_| ()),
         |put| put.as_ref().is_err_and(|said| locked_file(said).is_some()),
     )
 }

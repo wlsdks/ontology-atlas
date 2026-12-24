@@ -20,7 +20,7 @@ export interface WorkStatusOperations {
   work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
   /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
   work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
-  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts or ends in one. */
+  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
   work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
   /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
   work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
@@ -51,7 +51,11 @@ export type AgentSessionRow = {
 /**
  * The worktree the session's own folder lies in.
  */
-worktreeId: string, pid: number, state: AgentSessionState,
+worktreeId: string, pid: number,
+/**
+ * None: the list was not read lately, and what it last said of the session no longer stands.
+ */
+state: AgentSessionState | null,
 /**
  * One line of at most 60 characters; never written, logged or sent anywhere but the page.
  * Absent while names are switched off, or when the list gives none.
@@ -363,6 +367,18 @@ export type HandKey = { pid: number, subagent: number | null, };
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
  */
 export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+
+export type LeftAgent = { pid: number, tool: AgentTool,
+/**
+ * Seconds since the epoch.
+ */
+startedAt: number | null,
+/**
+ * Milliseconds since the epoch: when Atlas last saw it at work here, not when it ended.
+ */
+lastHereMs: number, program: LeftAgentProgram, };
+
+export type LeftAgentProgram = "running" | "ended";
 
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load
@@ -890,7 +906,12 @@ acpAgents: Array<AcpAgent>,
 /**
  * Agent programs whose own working folder lies in this worktree and in no deeper one.
  */
-agentProcesses: Array<WorktreeProcess>, };
+agentProcesses: Array<WorktreeProcess>,
+/**
+ * Agent programs that worked here and do so no more, the last to leave first. One that is at
+ * work in another folder is not told, nor one from before Atlas started.
+ */
+leftAgents?: Array<LeftAgent>, };
 
 /**
  * Where a worktree's head stands against the base branch (`main` in most repositories).

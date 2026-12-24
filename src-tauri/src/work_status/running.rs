@@ -10,7 +10,8 @@ use machine_facts::{Known, MachineFacts, ProcessTable};
 
 use crate::acp::session::{AcpSessions, HostedAgent};
 
-use super::agent_processes::{AgentProcess, agents_at_work};
+use super::agent_processes::agents_told;
+use super::agent_roll::Agents;
 #[cfg(not(windows))]
 use super::cleanup::removed::{LastRemoval, last_removal_of};
 use super::load::script_name::script_name;
@@ -67,17 +68,19 @@ impl Running {
         pids_of(&self.hosted_agents())
     }
 
-    /// The agent programs outside Atlas at work now. The caller's thread waits, so it is a
+    /// The agent programs outside Atlas, at work and gone. The caller's thread waits, so it is a
     /// blocking one.
     pub(super) fn agents_outside(
         &self,
         acp_pids: &[u32],
         budget: &Budget,
-    ) -> Result<Known<Vec<AgentProcess>>, Late> {
+    ) -> Result<Known<Agents>, Late> {
         // Read after `acp_pids`, so a session that ends between the two is in one of them.
         let ended = self.agents.ended_lately();
         let table = tauri::async_runtime::block_on(self.machine.processes(budget.left()?));
-        Ok(table.map(|table| agents_at_work(&table, &of_atlas(&table, acp_pids, &ended))))
+        Ok(agents_told(table, |table| {
+            of_atlas(table, acp_pids, &ended)
+        }))
     }
 }
 

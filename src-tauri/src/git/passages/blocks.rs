@@ -1,15 +1,10 @@
 //! A document as the places a reader names: its properties, and the headings, paragraphs, list
 //! items, table rows and code blocks of its body.
 
-use std::borrow::Cow;
-
-use open_folder::DefinitionPlace;
-use serde::Serialize;
 use vault_document::Document;
 use vault_document::frontmatter::entry_parts;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Part {
     Property,
     Heading,
@@ -18,22 +13,17 @@ pub(super) enum Part {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Block<'a> {
+pub(super) struct Block {
     pub(super) part: Part,
-    /// The property's name, or the nearest heading above; `None` before the first heading, and for
-    /// front matter that no property owns.
-    pub(super) under: Option<String>,
+    /// The property's; `None` in the body, and for front matter that no property owns.
+    pub(super) name: Option<String>,
     /// Text a reader sees as one line is one line: a paragraph's line breaks are single spaces.
     /// Code and properties keep theirs.
     pub(super) text: String,
-    /// Prose where the document's definition belongs.
-    pub(super) is_definition: bool,
-    /// As written, to tell a change of line breaks alone.
-    pub(super) written: Cow<'a, str>,
 }
 
 /// The front matter's properties as written, in order. A key written twice is two blocks.
-pub(super) fn properties(document: &Document) -> Vec<Block<'_>> {
+pub(super) fn properties(document: &Document) -> Vec<Block> {
     document
         .written_entries()
         .filter_map(|(key, range)| {
@@ -43,10 +33,8 @@ pub(super) fn properties(document: &Document) -> Vec<Block<'_>> {
             let text = format!("{value}\n{}", below.replace("\r\n", "\n"));
             Some(Block {
                 part: Part::Property,
-                under: Some(key.to_string()),
+                name: Some(key.to_string()),
                 text: text.trim().to_string(),
-                is_definition: false,
-                written: Cow::Borrowed(written),
             })
         })
         .chain(lines_of_no_property(document))
@@ -55,7 +43,7 @@ pub(super) fn properties(document: &Document) -> Vec<Block<'_>> {
 
 /// The front matter that no property owns, as one place without a name: comments, and lines the
 /// vault's reader skips. A restore takes them away as it does any other line.
-fn lines_of_no_property(document: &Document) -> Option<Block<'_>> {
+fn lines_of_no_property(document: &Document) -> Option<Block> {
     let raw = document.raw();
     let front_matter = raw.get(..document.body_range().start)?;
     let mut left = String::new();
@@ -73,18 +61,14 @@ fn lines_of_no_property(document: &Document) -> Option<Block<'_>> {
         .collect();
     (!text.is_empty()).then(|| Block {
         part: Part::Property,
-        under: None,
+        name: None,
         text: text.join("\n"),
-        is_definition: false,
-        written: Cow::Owned(text.join("\n")),
     })
 }
 
-pub(super) fn body_blocks(body: &str) -> Vec<Block<'_>> {
+pub(super) fn body_blocks(body: &str) -> Vec<Block> {
     let mut reader = BodyReader {
         body,
-        under: None,
-        place: DefinitionPlace::default(),
         open: None,
         found: Vec::new(),
     };
@@ -106,10 +90,8 @@ struct OpenBlock<'a> {
 
 struct BodyReader<'a> {
     body: &'a str,
-    under: Option<String>,
-    place: DefinitionPlace,
     open: Option<OpenBlock<'a>>,
-    found: Vec<Block<'a>>,
+    found: Vec<Block>,
 }
 
 impl<'a> BodyReader<'a> {
@@ -127,18 +109,16 @@ impl<'a> BodyReader<'a> {
             return;
         }
         let fence = opening_fence(trimmed);
-        let heading = heading_text(trimmed);
-        let alone = heading.is_some() || trimmed.starts_with('|');
+        let is_heading = is_heading(trimmed);
+        let alone = is_heading || trimmed.starts_with('|');
         if trimmed.is_empty() || alone || fence.is_some() || is_list_item(trimmed) {
             self.close();
         }
         if trimmed.is_empty() {
             return;
         }
-        if let Some(heading) = heading {
-            self.push(Part::Heading, trimmed.to_string(), start..end);
-            self.under = Some(heading.to_string());
-            self.place.read_heading(trimmed);
+        if is_heading {
+            self.push(Part::Heading, trimmed.to_string());
             return;
         }
         match self.open.as_mut() {
@@ -163,16 +143,14 @@ impl<'a> BodyReader<'a> {
                 written.split_whitespace().collect::<Vec<_>>().join(" "),
             )
         };
-        self.push(part, text, open.start..open.end);
+        self.push(part, text);
     }
 
-    fn push(&mut self, part: Part, text: String, written: std::ops::Range<usize>) {
+    fn push(&mut self, part: Part, text: String) {
         self.found.push(Block {
             part,
-            under: self.under.clone(),
+            name: None,
             text,
-            is_definition: part == Part::Text && self.place.is_here(),
-            written: Cow::Borrowed(self.body.get(written).unwrap_or_default()),
         });
     }
 }
@@ -193,11 +171,10 @@ fn opening_fence(trimmed: &str) -> Option<&str> {
     opens.then(|| trimmed.get(..length)).flatten()
 }
 
-fn heading_text(trimmed: &str) -> Option<&str> {
+fn is_heading(trimmed: &str) -> bool {
     let text = trimmed.trim_start_matches('#');
     let level = trimmed.len() - text.len();
-    ((1..=6).contains(&level) && text.starts_with([' ', '\t']))
-        .then(|| text.trim().trim_end_matches('#').trim_end())
+    (1..=6).contains(&level) && text.starts_with([' ', '\t'])
 }
 
 fn is_list_item(trimmed: &str) -> bool {

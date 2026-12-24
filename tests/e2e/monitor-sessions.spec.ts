@@ -209,7 +209,13 @@ test.describe("Monitor's sessions", () => {
     await pointerAway(page);
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await setSamples(page, nowMs, [stays]);
-    await setRows(page, world.rows.map((row) => (row.id === worktreeId ? { ...row, agentProcesses: [] } : row)));
+    const leaves = (program: "running" | "ended") => world.rows.map((row) => (row.id === worktreeId
+      ? { ...row, agentProcesses: [], leftAgents: row.agentProcesses.map(({ pid, tool, startedAt }) => ({ pid, tool, startedAt, lastHereMs: nowMs - 120_000, program })) }
+      : row));
+    await setRows(page, leaves("running"));
+    await expect(rowOf(page, gone.name)).toHaveAttribute("data-state", "quiet", { timeout: 20_000 });
+    await expect(rowOf(page, gone.name)).toContainText("quiet for 2 min");
+    await setRows(page, leaves("ended"));
     await expect(rowOf(page, gone.name)).toHaveAttribute("data-state", "endedWithWork", { timeout: 20_000 });
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
     await expect(opened.locator('[data-file="src/kept.ts"]')).toBeVisible();

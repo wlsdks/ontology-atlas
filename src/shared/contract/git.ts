@@ -2,6 +2,8 @@
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
 export interface GitOperations {
+  /** What of the repository around the open folder waits for its turn to change it, and what has the turn. */
+  git_wait: { kind: 'fetch'; input: GitWaitInput; output: Wait; code: never };
   /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
   last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
 }
@@ -25,6 +27,11 @@ export type ChangedLines = { added: number, removed: number, };
  * How many.
  */
 export type Count = number;
+
+/**
+ * A change of a repository, as the page names it to whoever waits for it.
+ */
+export type Doing = "commit" | "pull" | "push" | "fetch" | "file" | "merge" | "settings" | "recheck";
 
 export type FinishedWork = { sourceRoot: string,
 /**
@@ -57,6 +64,8 @@ filesLeftOut: Count,
  */
 passedOver: Count, };
 
+export type GitWaitInput = { vaultPath: AskedVault, };
+
 export type LastWorkInput = { vaultPath: AskedVault, };
 
 export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": "no-code", passedOver: Count, } | { "kind": "unread", why: UnreadWork, };
@@ -68,3 +77,12 @@ export type LastWorkRead = { "kind": "found", work: FinishedWork, } | { "kind": 
 export type Moment = string;
 
 export type UnreadWork = "no-history" | "history-cut" | "code-unreached" | "unreadable";
+
+/**
+ * What of the repository around `folder` waits for its turn, and what has it.
+ */
+export type Wait = { waiting: Array<Doing>,
+/**
+ * `null` for a change that is not Git's own page's, such as a fix or a cleanup of worktrees.
+ */
+behind: Doing | null, };
