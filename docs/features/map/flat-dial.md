@@ -498,7 +498,8 @@ and the next change turns it from there; reduced motion places everything at onc
 When a save leaves a domain with no free place, so that a new concept overlaps another or
 stands nearer another domain, that domain alone is laid out again once, gliding over `--motion-slow`. It waits until
 no agent's turn runs and the person has not touched the map for 600 ms, and no other
-domain moves (`crowded-settle.ts`).
+domain moves (`crowded-settle.ts`). A save overtaken by the next one before it was drawn still
+counts.
 
 A camera at rest on the whole map stays as it is while the changed map still fits the
 window, and fits it again only when something would leave it, or when so much was removed

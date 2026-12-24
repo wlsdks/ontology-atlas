@@ -329,6 +329,36 @@ describe("useTopologyWorldLifecycle when a save arrives while the map is laid ou
     expect(turnOf(3)).toBeUndefined();
     hook.unmount();
   });
+
+  it("sets out again a domain that a save overtaken by the next one crowded, once the newest map stands", async () => {
+    type Turn = { runningLayout: RunningLayout; settling: ReadonlySet<string> };
+    const graphs = [0, 1].map((k) => {
+      const nodes = ownConcept();
+      builds.worlds.set(nodes, worldOf());
+      if (k === 0) builds.laidOut.add(nodes);
+      return nodes;
+    });
+    builds.dialInputs.length = 0;
+    const worldRef = ref<TopologyWorld | null>(null);
+    const fixed = { ...fixedRefs(worldRef), agentMarksFolder: null, lastInputMsRef: ref(-1e6), pointerMachineRef: ref({ phase: "idle", pressedNodeId: null }) };
+    const edges: never[] = [];
+    const flatPlacedStore = storeOf();
+    const hook = renderHook((live: { nodes: never[] }) => {
+      useTopologyWorldLifecycle({ ...fixed, ...live, dataSourceKey: "lifecycle-crowded-folder", flatPlacedStore, edges, flatLayoutSource: () => new Promise(() => {}) } as unknown as Parameters<typeof useTopologyWorldLifecycle>[0]);
+    }, { initialProps: { nodes: graphs[0]! } });
+    const turnOf = (build: number) => builds.dialInputs[build] as Turn;
+    turn();
+    // The world holds "a" and no "gone": what a later save removed is not set out again.
+    turnOf(0).runningLayout.asked({} as FlatLayoutRequest, Promise.resolve({ outcome: "settled", crowded: ["a", "gone"] } as unknown as FlatLayoutReply), () => {});
+
+    await turnOf(0).runningLayout.ended();
+    hook.rerender({ nodes: graphs[1]! });
+    turn();
+    expect(worldRef.current).toBe(builds.worlds.get(graphs[1]));
+    turn();
+    expect([...(turnOf(2)?.settling ?? [])]).toEqual(["a"]);
+    hook.unmount();
+  });
 });
 
 describe("useTopologyWorldLifecycle when the Flat layout gives no settled picture", () => {

@@ -32,8 +32,12 @@ export interface RunningLayout {
 
 export interface RunningLayouts {
   of(picture: LayoutPicture): RunningLayout;
-  /** The asked layout is on screen, so the drawn map is what pins the next one. */
-  drawn(): void;
+  /**
+   * The asked layout is on screen, so the drawn map is what pins the next one. Answers the domains a
+   * layout overtaken on the way found no free place in: the drawn map stands on its places, and its
+   * own layout, which found those concepts standing, no longer names them.
+   */
+  drawn(): readonly string[];
 }
 
 function samePicture(a: LayoutPicture, b: LayoutPicture): boolean {
@@ -51,6 +55,7 @@ interface Running {
 
 export function createRunningLayouts(): RunningLayouts {
   let running: Running | null = null;
+  let crowded: { folder: string | null; domains: Set<string> } | null = null;
   const runningFor = (picture: LayoutPicture) => (running && samePicture(running.picture, picture) ? running : null);
   return {
     of: (picture) => ({
@@ -69,6 +74,8 @@ export function createRunningLayouts(): RunningLayouts {
           remembered: () => Promise.allSettled([answer]).then(([outcome]) => {
             if (outcome.status !== "fulfilled") return;
             remember(outcome.value);
+            if (crowded?.folder !== picture.folder) crowded = { folder: picture.folder, domains: new Set() };
+            for (const domain of outcome.value.crowded) crowded.domains.add(domain);
             if (outcome.value.outcome === "settled") asked.reply = outcome.value;
           }),
         };
@@ -76,7 +83,11 @@ export function createRunningLayouts(): RunningLayouts {
       },
     }),
     drawn: () => {
+      const folder = running?.picture.folder;
+      const left = crowded?.folder === folder ? [...(crowded?.domains ?? [])] : [];
       running = null;
+      crowded = null;
+      return left;
     },
   };
 }

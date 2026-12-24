@@ -614,7 +614,7 @@ export function useTopologyWorldLifecycle({
       placementStateRef.current = placed.state;
       if (world.dial) applyPlacement(world.dial);
       drawnRef.current = { world, ...drawnLists, structure: expand.structure, labels: dialLabels, arrangeAttempt, held: placed.held, outcome, unfitted: false };
-      runningLayouts.drawn();
+      const crowdedOnTheWay = runningLayouts.drawn().filter((id) => world.nodeById.has(id));
       const previousWorld = worldRef.current;
       // The open folder's world is rebuilt as its files change, an agent's writes among them; a camera
       // still on the old overview follows to the new one once a grown map would spill past the free map.
@@ -699,7 +699,7 @@ export function useTopologyWorldLifecycle({
         // A project's concepts have already faded where they stood (`project-exit.ts`).
         arrivalMotion.arrive(mapChangeOf(previousWorld, world, world.dial.model, (id) => (isLeaving(previousWorld, id) ? null : drawnMarks.get(id) ?? null)), performance.now());
       }
-      crowdedSettle.drew(world.dial?.scene.graph?.crowded ?? [], settling, () => ({
+      crowdedSettle.drew([...(world.dial?.scene.graph?.crowded ?? []), ...crowdedOnTheWay], settling, () => ({
         now: performance.now(),
         turnRuns: agentFolderRef.current !== null && readAgentMarks(agentFolderRef.current).runs.some(({ phase }) => phase === "running"),
         held: inHand() || pointerMachineRef.current.phase !== "idle",
