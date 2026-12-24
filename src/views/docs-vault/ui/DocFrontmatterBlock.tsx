@@ -47,6 +47,8 @@ export interface DocFrontmatterBlockProps {
   resolveRef?: (token: string) => string | null;
   agentActivityStatus?: AgentActivityStatus | null;
   selfEditTimestamps?: ReadonlyMap<string, number>;
+  /** Whether the app itself was writing this document then (`wroteInApp`): a Git act, an undo. */
+  wroteInAppAt?: (slug: string, atMs: number) => boolean;
   /** The page asked for the form that gives a document its kind: the sheet opens on it. */
   choosingKind?: boolean;
 }
@@ -77,6 +79,7 @@ export function DocFrontmatterBlock({
   resolveRef,
   agentActivityStatus = null,
   selfEditTimestamps,
+  wroteInAppAt,
   choosingKind = false,
 }: DocFrontmatterBlockProps) {
   const t = useTranslations("docsVault.frontmatterBlock");
@@ -118,6 +121,7 @@ export function DocFrontmatterBlock({
     doc: { slug: doc.slug, mtime: doc.mtime },
     baselineMtime: openedMtime,
     selfEditTimestamps: resolvedSelfEditTimestamps,
+    wroteInAppAt,
   });
   const currentKind = formatValue(doc.frontmatter?.kind);
   const editing = patching || (choosingKind && !currentKind);

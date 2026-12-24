@@ -31,18 +31,20 @@ function isAbout({ concept, files }: Heartbeat, doc: { slug: string; path: strin
 }
 
 /**
- * True only when `doc.mtime` moved from `baselineMtime` and no self-write explains it
+ * True only when `doc.mtime` moved from `baselineMtime` and nothing this app wrote explains it
  * (`hasUnaccountedMtimeChange`, the topology panel's rule).
  */
 export function hasDocMtimeConflict(params: {
   doc: { slug: string; mtime?: number };
   baselineMtime: number | undefined;
   selfEditTimestamps: ReadonlyMap<string, number>;
+  wroteInAppAt?: ((slug: string, atMs: number) => boolean) | undefined;
 }): boolean {
-  const { doc, baselineMtime, selfEditTimestamps } = params;
+  const { doc, baselineMtime, selfEditTimestamps, wroteInAppAt } = params;
   return hasUnaccountedMtimeChange({
     baseline: baselineMtime,
     current: doc.mtime,
     selfEditAtMs: selfEditTimestamps.get(doc.slug) ?? null,
+    wroteInAppAt: (atMs) => wroteInAppAt?.(doc.slug, atMs) ?? false,
   });
 }

@@ -1,4 +1,5 @@
 import { nativeInvoke } from "@/shared/lib/desktop-shell/native-invoke";
+import { withinAppWriteWindow } from "@/shared/lib/edit-provenance/app-write-windows";
 
 import type { GitNoTick } from "./changes";
 import type { GitShownFile } from "./commit";
@@ -74,12 +75,12 @@ export async function gitDiscard(
   vaultPath: string,
   asked: GitShownFile & { held: boolean; instead: "trash" | null },
 ): Promise<GitDiscardAnswer | null> {
-  return (await nativeInvoke()?.<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked })) ?? null;
+  return withinAppWriteWindow(vaultPath, async () => (await nativeInvoke()?.<GitDiscardAnswer | null>("git_discard", { vaultPath, ...asked })) ?? null);
 }
 
 /** The number of an act puts all its files back, that of a file only itself. */
 export async function gitPutBack(vaultPath: string, putBack: number): Promise<GitPutBackAnswer | null> {
-  return (await nativeInvoke()?.<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack })) ?? null;
+  return withinAppWriteWindow(vaultPath, async () => (await nativeInvoke()?.<GitPutBackAnswer | null>("git_put_back", { vaultPath, putBack })) ?? null);
 }
 
 /** What can be put back, the latest act first. Asking also returns a file that an unexpected end of the app left aside. */
