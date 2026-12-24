@@ -1,6 +1,6 @@
 //! A folder that grows one save at a time under an open map, as an agent writes it.
 
-use super::saves::{discs, sent, settling};
+use super::saves::{Open, discs, sent, settling};
 use super::*;
 
 /// The longest side of what a layout draws.
@@ -146,4 +146,42 @@ fn a_new_capability_stands_by_its_domain_among_many_projects() {
         );
         assert_eq!(now.crowded, [""; 0], "{domain}");
     }
+}
+
+/// A concept that comes in no domain keeps off every project's mark, as it does off its domains.
+#[test]
+fn a_loose_concept_stands_on_no_project() {
+    let mut over = Vec::new();
+    let mut saves = 0;
+    for projects in 1..=3 {
+        for domains in [0, 1, 2, 3, 5] {
+            for capabilities in [0, 1, 4] {
+                let names = ["a", "b", "c"];
+                let sizes: Vec<_> = (names.into_iter().take(projects))
+                    .map(|name| (name, vec![capabilities; domains]))
+                    .collect();
+                for loose in [0, 1, 6] {
+                    let mut open = Open::new(&sizes, loose, false);
+                    let mut layout = drawn(&open.folder, None);
+                    for _ in 0..6 {
+                        saves += 1;
+                        let id = open.id("loose");
+                        open.folder.model.orphan_ids.push(id.clone());
+                        layout = drawn(&open.folder, Some(&sent(&layout)));
+                        let stands = places(&layout);
+                        let mark = 16.0 * units_per_px(&open.folder, &layout).max(1.0);
+                        for (name, _) in &sizes {
+                            let gap = away(stands[id.as_str()], stands[name]);
+                            if gap < mark + TOKENS.orphan_pitch / 2.0 {
+                                over.push(format!(
+                                    "{sizes:?} and {loose} loose: {id} {gap:.0} of {mark:.0}"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(over, [""; 0], "of {saves} saves");
 }

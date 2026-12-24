@@ -669,6 +669,11 @@ impl Grounds<'_> {
         let mut placed = Vec::with_capacity(ids.len());
         if !ids.is_empty() {
             let pitch = tokens.orphan_pitch;
+            let marks = (pieces.iter().zip(self.parts)).filter_map(|((_, at), part)| {
+                let mark = Self::mark(part, frame)?;
+                let disc = (mark.bottom_px * scale.names).max(tokens.domain_clearance / 2.0);
+                Some((*at, disc))
+            });
             let taken: Vec<(Point, f64)> = (pieces.iter())
                 .flat_map(|(piece, by)| {
                     let reach: HashMap<&str, f64> = (piece.layout.clusters.iter())
@@ -683,6 +688,7 @@ impl Grounds<'_> {
                         .map(|c| (shifted(c.centre, *by), tokens.domain_clearance / 2.0));
                     items.chain(domains).collect::<Vec<_>>()
                 })
+                .chain(marks)
                 .collect();
             if let Some(places) = beside_the_loose(&ids, loose, &taken, pitch, self.stop) {
                 for &at in &places {
