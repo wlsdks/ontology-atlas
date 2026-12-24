@@ -221,7 +221,8 @@ describe('an answer', () => {
     expect(first.signal.aborted).toBe(false);
     expect(isQueued(work(), work().cases[0]!)).toBe(true);
     expect(waitsForRedo(work(), work().cases[0]!)).toBe(false);
-    expect(progressOf(work())).toEqual({ done: 2, of: 5 });
+    // Four cases, however often one is done: the one that waits again is not done.
+    expect(progressOf(work())).toEqual({ done: 1, of: 4 });
     // One that was on its way was made without the answer, so its turn comes too.
     first.say({ questions: [question('Tax')], cases: [result(3, '[[Tax]]', ['Tax']), result(4, 'd')] });
     await waitFor(() => expect(work().cases[3]!.result).not.toBeNull());
@@ -233,6 +234,32 @@ describe('an answer', () => {
     await waitFor(() => expect(work()).toMatchObject({ run: null, left: [], failed: false }));
     expect(work().cases.map(({ result }) => result?.text)).toEqual(['A', 'b', 'C', 'd']);
     expect(turns).toHaveLength(2);
+  });
+
+  it('counts each case of a run once, also through a redo on top of a redo, a stop and going on', async () => {
+    const { folder, work, turn } = await tried();
+    const progress = () => progressOf(work());
+    const wrong = () => folder.keep(work().id, { kind: 'wrong', caseId: 1, about: 'Corrected', words: 'shorter' }, 'Owner');
+    expect(progress()).toBeNull();
+    await wrong();
+    const redo = await turn(1);
+    expect(progress()).toEqual({ done: 0, of: 2 });
+    redo.say({ rules: [1, 2], cases: [result(1, 'A')] });
+    await waitFor(() => expect(progress()).toEqual({ done: 1, of: 2 }));
+    await wrong();
+    expect(progress()).toEqual({ done: 0, of: 2 });
+    redo.say({ rules: [1, 2], cases: [result(2, 'B')] });
+    redo.end();
+    const second = await turn(2);
+    expect(numbersOf(second)).toEqual([1, 2]);
+    expect(progress()).toEqual({ done: 0, of: 2 });
+    second.say({ rules: [1, 2, 3], cases: [result(1, 'AA')] });
+    await waitFor(() => expect(progress()).toEqual({ done: 1, of: 2 }));
+    folder.stop(work().id);
+    expect(progress()).toBeNull();
+    void folder.goOn(work().id);
+    await turn(3);
+    expect(progress()).toEqual({ done: 0, of: 1 });
   });
 
   it('waits for its redo when the run is stopped first, and one press does that case alone', async () => {

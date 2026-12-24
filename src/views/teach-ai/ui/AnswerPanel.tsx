@@ -31,13 +31,15 @@ export interface AnswerPanelProps {
   children?: ReactNode;
   /** The panel's other presses, after those that keep. */
   more?: ReactNode;
+  /** A press that keeps nothing, at the end of the last line. */
+  aside?: ReactNode;
   /** False until the page has settled: a returning page keeps its scroll. */
   mayScroll: RefObject<boolean>;
 }
 
 /** Where a person writes a rule, in its place on the page: a question's answer, a correction. */
 export function AnswerPanel({
-  subject, title, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more, mayScroll,
+  subject, title, placeholder, words, onWords, signs, who, onWho, onKeep, onDiffers, standing, onCancel, children, more, aside, mayScroll,
 }: AnswerPanelProps) {
   const t = useTranslations('teachAi');
   const box = useRef<HTMLDivElement>(null);
@@ -148,21 +150,26 @@ export function AnswerPanel({
         {onDiffers ? <Button size="sm" variant="outline" onClick={differs}>{t('ask.differs')}</Button> : null}
         {more}
         {onCancel ? <Button size="sm" variant="ghost" onClick={onCancel}>{t('cancel')}</Button> : null}
-        {signs === null ? null : (
-          <span className={cn(TERTIARY, 'ml-auto flex min-w-0 items-center gap-2')}>
-            {named === null ? <span className="min-w-0 truncate">{t('ask.decidedBy', { name: signs })}</span> : null}
-            <button
-              ref={change}
-              type="button"
-              onClick={() => (named === null ? setOther({ subject, name: signs }) : keepName())}
-              className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), '-my-2 min-w-0 truncate')}
-              data-testid="teach-change-name"
-            >
-              {named === null ? t('ask.change') : t('ask.keepName', { name: signs })}
-            </button>
-          </span>
-        )}
       </div>
+      {signs === null && !aside ? null : (
+        <div className="flex min-w-0 items-center justify-between gap-4">
+          {signs === null ? null : (
+            <p className={cn(TERTIARY, 'flex min-w-0 items-center gap-2')}>
+              {named === null ? <span className="min-w-0 truncate">{t('ask.decidedBy', { name: signs })}</span> : null}
+              <button
+                ref={change}
+                type="button"
+                onClick={() => (named === null ? setOther({ subject, name: signs }) : keepName())}
+                className={cn(controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' }), '-my-2', named === null ? 'flex-none' : 'min-w-0 truncate')}
+                data-testid="teach-change-name"
+              >
+                {named === null ? t('ask.change') : t('ask.keepName', { name: signs })}
+              </button>
+            </p>
+          )}
+          {aside}
+        </div>
+      )}
     </div>
   );
 }

@@ -82,7 +82,7 @@ export function FirstScreen({ folder, first, agent }: { folder: TeachFolder; fir
             <div className="flex min-w-0 flex-wrap gap-2">
               {EXAMPLES.map((example) => <Button key={example} size="sm" variant="outline" onClick={() => pick(t(`first.${example}`))}>{t(`first.${example}`)}</Button>)}
             </div>
-          ) : <p className={cn(TERTIARY, 'min-w-0 tabular-nums')}>{run ? <RunSeconds run={run} message="first.working" /> : sent}</p>}
+          ) : <p className={cn(TERTIARY, 'min-w-0 tabular-nums')}>{run ? <RunSeconds run={run} /> : sent}</p>}
           {run ? <StopButton onStop={() => folder.stopFirst()} />
             : agent.state === 'missing' ? <ConnectAgent />
               : (

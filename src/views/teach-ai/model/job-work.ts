@@ -55,9 +55,8 @@ export interface WorkRun {
   startedAt: number;
   /** The agent program's first download, in megabytes. */
   downloadedMb: number | null;
-  /** The cases it does, with those that joined it, and how many of them it did. */
-  of: number;
-  done: number;
+  /** The cases it does, with those that joined it, each once. */
+  cases: readonly number[];
   /** What waits its turn, in order. */
   queue: readonly ToDo[];
   /** The job's first run, which makes its cases up. */
@@ -248,8 +247,15 @@ export const waitsForRedo = (work: JobWork, one: TaughtCase) =>
 /** The made-up cases a first run answers. */
 export const MADE_UP_CASES = 4;
 
-/** How far a run is; `null` while none goes. */
-export const progressOf = ({ run }: JobWork) => run && { done: run.done, of: run.of };
+export type Progress = { done: number; of: number };
+
+/** How many of its cases a run is through; `null` while none goes. One that waits to be done again is not done. */
+export function progressOf({ run, cases }: Pick<JobWork, 'run' | 'cases'>): Progress | null {
+  if (!run) return null;
+  const waiting = new Set(run.queue.map(({ id }) => id));
+  const through = cases.filter((one) => run.cases.includes(one.id) && !one.redoing && !waiting.has(one.id));
+  return { done: through.length, of: run.cases.length };
+}
 
 /** Whether a blank of the result still holds nothing. */
 export const hasOpenBlank = (work: JobWork, one: TaughtCase) =>

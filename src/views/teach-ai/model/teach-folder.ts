@@ -24,7 +24,7 @@ interface Batch {
   said: number;
 }
 
-const newRun = (startedAt: number, of: number, over: Partial<WorkRun> = {}): WorkRun => ({ startedAt, downloadedMb: null, of, done: 0, queue: [], isFirst: false, ...over });
+const newRun = (startedAt: number, cases: readonly number[], over: Partial<WorkRun> = {}): WorkRun => ({ startedAt, downloadedMb: null, cases, queue: [], isFirst: false, ...over });
 
 /** The most of a program's own lines kept with a failed run: the last ones say why it ended. */
 const LINES_KEPT = 40;
@@ -264,7 +264,7 @@ export class TeachFolder {
     if (!sentence || !runtimeId || this.state.first.run) return;
     const controller = this.start(null);
     const { signal } = controller;
-    this.set({ first: { text: this.state.first.text, trouble: null, run: newRun(this.calls.now(), MADE_UP_CASES, { isFirst: true }) } });
+    this.set({ first: { text: this.state.first.text, trouble: null, run: newRun(this.calls.now(), Array.from({ length: MADE_UP_CASES }, (_, at) => at + 1), { isFirst: true }) } });
     const over = (trouble: JobTrouble | null) => {
       this.stopRun(null);
       this.set({ first: { ...this.state.first, run: null, trouble } });
@@ -388,7 +388,6 @@ export class TeachFolder {
         next = withResult(next, result.number, result, answer);
         const one = next.cases.find((other) => other.id === result.number)!;
         if (since.some((touch) => isTouched(one, touch))) stale.push(one.id);
-        if (next.run) next = { ...next, run: { ...next.run, done: next.run.done + 1 } };
       }
       // Its turn is still to come, whatever just arrived of it.
       next = { ...next, left: joined(next.left, next.run?.queue.map((todo) => todo.id) ?? []) };
@@ -428,11 +427,11 @@ export class TeachFolder {
       const waiting = new Map(run.queue.map((one) => [one.id, one]));
       // A case that waits already keeps its place, and what the person asked of it.
       for (const one of todo) waiting.set(one.id, one.single ? one : waiting.get(one.id) ?? one);
-      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...waiting.values()], of: run.of + waiting.size - run.queue.length } }));
+      this.update(id, (now) => ({ ...now, left, run: { ...run, queue: [...waiting.values()], cases: joined(run.cases, todo.map((one) => one.id)) } }));
       return;
     }
     const { signal } = this.start(id);
-    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), todo.length, { queue: todo }) }));
+    this.update(id, (now) => ({ ...now, left, failed: false, run: newRun(this.calls.now(), todo.map((one) => one.id), { queue: todo }) }));
     await this.workOff(id, signal, null);
   }
 

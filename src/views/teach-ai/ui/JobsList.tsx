@@ -7,7 +7,7 @@ import { ROW, RowList } from '@/shared/ui/controls/row-list';
 import { Input } from '@/shared/ui/fields/input';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { MADE_UP_CASES, progressOf, type JobWork } from '../model/job-work';
+import { MADE_UP_CASES, progressOf, type JobWork, type Progress } from '../model/job-work';
 import { TERTIARY } from './teach-parts';
 
 /** With more jobs than this, a field narrows them. */
@@ -38,7 +38,7 @@ export function JobsList({ works, open, begun, isBegunOpen, onOpen, onOpenBegun 
 }
 
 /** A job and, while it works out of sight, how many of its cases are done: figures that stand still when a run hangs. */
-function JobRow({ name, isOpen, run, onOpen }: { name: string; isOpen: boolean; run: { done: number; of: number } | null; onOpen: () => void }) {
+function JobRow({ name, isOpen, run, onOpen }: { name: string; isOpen: boolean; run: Progress | null; onOpen: () => void }) {
   const t = useTranslations('teachAi');
   const atWork = isOpen ? null : run;
   return (

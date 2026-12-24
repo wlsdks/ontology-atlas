@@ -22,6 +22,8 @@ import { LINES_ID, RunStatus } from './RunStatus';
 import { useRunFailure } from './use-run-failure';
 
 const PAGE = 'atlas-scroll-quiet relative flex min-h-0 flex-1 overflow-y-auto bg-[color:var(--color-canvas)]';
+/** Under the last row, so it scrolls clear of a notice at the foot of the window. */
+const ROOM_FOR_A_NOTICE = 'pb-24 lg:pb-24';
 const MAIN = 'flex min-h-full min-w-0 flex-1 flex-col self-start text-[color:var(--color-text-primary)]';
 
 /**
@@ -122,10 +124,11 @@ function TeachFolderPage({ rootPath, folderStamp }: { rootPath: string; folderSt
             </RowDisclosure>
           </div>
         ) : null}
-        <div className={cn(PAGE_FRAME, shown === 'job' ? 'pb-16' : PAGE_STAGE_FILL)}>
+        <div className={cn(PAGE_FRAME, shown === 'job' ? ROOM_FOR_A_NOTICE : PAGE_STAGE_FILL)}>
           {isListed ? (
             <div className={cn('grid min-w-0 grid-cols-[13rem_minmax(0,1fr)] gap-x-12', shown !== 'job' && 'flex-1')}>
-              <div className="flex min-w-0 flex-col gap-3">
+              {/* The first screen's content starts 8px higher than a job's; the list stands still between them. */}
+              <div className={cn('flex min-w-0 flex-col gap-3', shown !== 'job' && 'pt-2')}>
                 <JobsList
                   works={works ?? []}
                   open={isFirst ? null : open}

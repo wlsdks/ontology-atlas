@@ -98,7 +98,7 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
             {...sign(draftKey(question))}
             onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, decidedBy)}
             onDiffers={(words, decidedBy, typed) => keep(work.id, { kind: 'answer', words, settled: 'differs', typed }, decidedBy)}
-            more={<CopyQuestion key={shown.key} question={shown.question} />}
+            aside={<CopyQuestion key={shown.key} question={shown.question} />}
             mayScroll={mayScroll}
           >
             {unsettled ? <p className="break-words text-label leading-label text-[color:var(--color-text-secondary)]" data-testid="teach-unsettled">{t('ask.unsettled', { name: blankLabel(shown.about) })}</p> : null}
@@ -124,7 +124,7 @@ function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep
   return (
     <li data-testid="teach-result" className={cn(TWO_PARTS, 'group/row motion-row-in border-b border-[color:var(--color-divider)] py-3 last:border-b-0', !work.madeUp && 'px-2')}>
       <p title={isLong ? one.text : undefined} className="line-clamp-6 self-start whitespace-pre-line break-words text-body leading-body text-[color:var(--color-text-tertiary)]">{one.text}</p>
-      <div className={cn('flex min-w-0 items-start gap-2', isEmpty && 'hidden')}>
+      <div className={cn('flex min-w-0 items-start gap-6', isEmpty && 'hidden')}>
         <div className="min-w-0 flex-1">
           {one.result?.doubt ? (
             // Read before the text is copied, and no part of it.
@@ -231,7 +231,7 @@ function CopyQuestion({ question }: { question: string }) {
   const t = useTranslations('teachAi');
   const { state, copy } = useCopyFeedback(COPIED_MS);
   return (
-    <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => void copy(question)}>
+    <Button size="xs" variant="ghost" className="-my-1 -mr-3 flex-none gap-1.5" onClick={() => void copy(question)}>
       <Copy size={ICON_SIZE.sm} aria-hidden />
       <span aria-live="polite">{t(state === 'copied' ? 'results.copied' : 'ask.copy')}</span>
     </Button>
