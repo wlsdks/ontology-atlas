@@ -46,10 +46,11 @@ const SETUP_STEP = /^(?:Set up job|Set ?up |Checkout\b|Install |Enable Corepack|
 
 /**
  * Steps that only read other jobs' results: `Required checks` (`Require every lane`, the one context
- * `main`'s protection requires) and the `Unit · Contract` and Windows aggregates. A job that failed
- * there failed because a lane did, so it does not vote; the lanes it read do.
+ * `main`'s protection requires), the `Unit · Contract` and Windows aggregates, and `Require impact
+ * plan`, with which a lane starts. A job that failed there failed because another did, so it does not
+ * vote; the jobs it read do.
  */
-const AGGREGATE_STEP = /^Require every /;
+const AGGREGATE_STEP = /^Require (?:every |impact plan$)/;
 
 /** Whether `job` only read other jobs' results and stopped there. */
 export const readsOtherJobs = (job) => job.stopped_steps?.length > 0 && job.stopped_steps.every((step) => AGGREGATE_STEP.test(step));

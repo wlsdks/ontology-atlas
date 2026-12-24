@@ -31,7 +31,7 @@ export const MAIN_RUN_CHECKS = [
     workflow: 'checks.yml',
     events: ['push'],
     name: 'post-merge Checks run',
-    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a newer run is green',
+    red: 'nothing merges until it is repaired (`pnpm pr:land <n> --repairs-main`) or a run started after it failed is green',
     idle: null,
     holdsMerges: true,
   },
@@ -92,6 +92,44 @@ export function unrunJobs({ jobs, idleJobs = [] }) {
   if (red.length === 0 || !red.every(neverAcquiredRunner)) return null;
   const idle = new Set(idleJobs);
   return red.map((job) => job.name).filter((name) => !idle.has(name));
+}
+
+/**
+ * The run that says whether `main` holds merges, among push `rows`, newest first. A red run counts
+ * until its own rerun passes or a push run created after its first attempt ended does: a run created
+ * earlier may have planned only its own difference, and a later failed rerun undoes no repair. Red
+ * is a job that failed on any attempt, or was cut off; not one that no runner took or that a person
+ * cancelled (`cancelledByPerson`), nor one that only read others. Without a red run it is the newest
+ * one with a verdict, and `null` when none has one that can be read.
+ */
+export function holdingRun({ rows, jobsOf, cancelledByPerson }) {
+  const liftedAfter = (end) => rows.some((row) => row.conclusion === 'success' && Date.parse(row.createdAt) > end);
+  let verdict = null;
+  let unread = null;
+  for (const row of rows) {
+    if (row.conclusion === 'success') {
+      verdict ??= row;
+      continue;
+    }
+    const rerun = row.attempt > 1;
+    if (!rerun && (!row.conclusion || liftedAfter(Date.parse(row.updatedAt)))) continue;
+    const jobs = jobsOf(row.databaseId, { everyAttempt: rerun });
+    if (!jobs) {
+      unread ??= row;
+      continue;
+    }
+    if (rerun && liftedAfter(Math.max(...jobs.filter((job) => job.run_attempt === 1).map((job) => Date.parse(job.completed_at))))) continue;
+    const failed = jobs.filter((job) => job.status === 'completed' && !['success', 'skipped'].includes(job.conclusion)
+      && !neverAcquiredRunner(job) && !readsOtherJobs(job) && !(job.conclusion === 'cancelled' && cancelledByPerson(job.id)));
+    const ended = row.conclusion && row.conclusion !== 'cancelled';
+    // A run that failed with no job to show for it could not start its workflow file.
+    if (failed.length > 0 || (ended && !jobs.some(neverAcquiredRunner))) {
+      return { ...row, conclusion: 'failure', failedJobs: [...new Set(failed.map((job) => job.name))], ...(row.conclusion ? {} : { rerunning: true }) };
+    }
+    if (ended) verdict ??= row;
+  }
+  if (!unread) return verdict;
+  return unread.conclusion && unread.conclusion !== 'cancelled' ? unread : null;
 }
 
 /**
@@ -156,14 +194,15 @@ export function fullBrowserRunKind(conclusion, artifactNames) {
 }
 
 /**
- * What holds every merge: `red`, each check on main whose newest finished push run failed for more
- * than want of a runner, with the jobs that failed, and `unread`, the names of those with no verdict
- * that could be read.
+ * What holds every merge: `red`, each check on main with a red run nothing has lifted
+ * (`holdingRun`), with the jobs that failed, and `unread`, the names of those with no verdict that
+ * could be read. `green` when every check passed.
  */
 export function redOnMain(deps) {
-  const found = { red: [], unread: [] };
+  const found = { red: [], unread: [], green: true };
   for (const check of MAIN_RUN_CHECKS.filter((row) => row.holdsMerges)) {
     const run = readCheckRun(deps, check);
+    found.green &&= run?.conclusion === 'success';
     if (!run || (run.conclusion === 'failure' && !run.unrunJobs && !run.failedJobs)) found.unread.push(check.name);
     else if (run.failedJobs) found.red.push({ ...run, name: check.name });
   }
@@ -185,7 +224,7 @@ export function mainHealthWarnings(deps) {
 
 /** One reader for every check on main, limited to the events whose runs speak for it. */
 function readCheckRun(deps, check) {
-  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun), macosDebt: Boolean(check.macosDebt) }) ?? null;
+  return deps.gh.readMainRun?.(check.workflow, check.events, { fullBrowser: Boolean(check.wholeBrowserRun), planJob: check.planJob, macosRun: Boolean(check.macosRun), macosDebt: Boolean(check.macosDebt), holdsMerges: Boolean(check.holdsMerges) }) ?? null;
 }
 
 /** How old main's newest whole browser run may grow before a landing starts one: GitHub may skip a nightly schedule. */

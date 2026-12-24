@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -10,6 +10,7 @@ import { REQUIRED_CONTEXTS, DRAFT_ROLLUP, UNACQUIRED_CHECK, UNACQUIRED_RUN_ID, U
 import { component, fakeWorld, ready, called } from '../lib/landing/pr-land/fake-github.mjs';
 import { fastGates, runFastChecks } from '../lib/landing/pr-land/fast-checks.mjs';
 import { createGithub } from '../lib/landing/pr-land/github-cli.mjs';
+import { createGit } from '../lib/landing/pr-land/landing-deps.mjs';
 import { runSharedTests, sharedTestCommands, sharedTestPlan } from '../lib/landing/pr-land/shared-tests.mjs';
 import { runPrLand } from './pr-land.mjs';
 
@@ -34,7 +35,7 @@ describe('pnpm pr:land <n>', () => {
     assert.equal(called(world, 'markReady').length, 1);
     assert.deepEqual(called(world, 'mergePr'), [['mergePr', 26, { sha: component(26).headRefOid, title: 'feat: change 26 (#26)' }]]);
     assert.equal(called(world, 'sharedTests').length, 0, 'its head contains main, so its own run tested the tree that lands');
-    assert.deepEqual(called(world, 'deleteBranch'), [['deleteBranch', 'feat/change-26']]);
+    assert.deepEqual(called(world, 'deleteBranch'), [['deleteBranch', 'feat/change-26', component(26).headRefOid]]);
     assert.deepEqual(called(world, 'clearLanded'), [['clearLanded', 'feat/change-26']]);
   });
 
@@ -200,6 +201,32 @@ describe('pnpm pr:land <n>', () => {
       });
     }
 
+    it('refuses when main turned red while the shared tests ran', () => {
+      let red = false;
+      const world = fakeWorld({
+        prs: [ready(55)], mainMoves: () => ['src/elsewhere.ts'],
+        mainRun: () => (red ? { ...RED, failedJobs: ['MCP'] } : { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' }),
+        sharedTests: () => ((red = true), { state: 'passed', detail: 'ok' }),
+      });
+      assert.equal(land(world, ['55']), 1);
+      assert.match(said(world), /ERROR PR #55 is green, but main is red/);
+      assert.deepEqual(merged(world), []);
+    });
+
+    it('merges what main alone fails the same way here only while all its runs on GitHub are green', () => {
+      for (const [run, code, why] of [
+        [{ conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' }, 0, /main alone fails pnpm exec vitest the same way on this computer while its own runs on GitHub are green, so that does not hold PR #55/],
+        [{ ...RED, unrunJobs: ['MCP'] }, 1, /ERROR PR #55 was not judged: main alone already fails pnpm exec vitest on this computer/],
+      ]) {
+        const world = redMain('checks.yml', run);
+        world.deps.git.isAncestor = () => false;
+        world.deps.sharedTests = () => ({ state: 'passed', detail: 'ok', failsOnMain: ['pnpm exec vitest'] });
+        assert.equal(land(world, ['55']), code);
+        assert.match(said(world), why);
+        assert.deepEqual(merged(world), code === 0 ? [55] : []);
+      }
+    });
+
     it('merges when only jobs no runner took made it red, or when it cannot be read, which it says', () => {
       const unrun = redMain('checks.yml', { ...RED, unrunJobs: ['MCP'] });
       assert.equal(land(unrun, ['55']), 0);
@@ -256,9 +283,15 @@ describe('pnpm pr:land <n>', () => {
     });
 
     it('is not waited for once --allow-failing names the lane', () => {
-      const world = fakeWorld({ prs: [component(43)], ownRuns: queuedFor(Number.POSITIVE_INFINITY) });
-      assert.equal(land(world, ['43', '--allow-failing=Test Rust on Windows']), 0);
-      assert.deepEqual(merged(world), [43]);
+      const going = (name) => ({ name, status: 'queued', conclusion: null, runner_name: '', steps: 0 });
+      const landWith = (runJobs) => {
+        const world = fakeWorld({ prs: [component(43)], ownRuns: queuedFor(Number.POSITIVE_INFINITY), runJobs });
+        world.deps.gh.listRunJobs = () => runJobs();
+        return [land(world, ['43', '--allow-failing=Test Rust on Windows', '--timeout-minutes=5']), merged(world)];
+      };
+      assert.deepEqual(landWith(() => [going('Test Rust on Windows')]), [0, [43]]);
+      // Another job of that run, or jobs that cannot be read, may still fail.
+      for (const jobs of [[going('Test Rust on Windows'), going('Lint Rust on Windows')], [], null]) assert.deepEqual(landWith(() => jobs), [1, []]);
     });
   });
 
@@ -763,11 +796,50 @@ describe('the tests a head behind main shares with main', () => {
       assert.match(failed.detail, /exit 1/);
       const apart = { repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'] };
       assert.deepEqual([runSharedTests({ ...apart, contractCommands: CONTRACTS_PASS })].map(({ state, count }) => [state, count]), [['passed', 0]]);
-      const broke = runSharedTests({ ...apart, contractCommands: [['node', ['-e', "process.exit(require('node:fs').readFileSync('scripts/b.mjs', 'utf8').includes('3') ? 1 : 0)"]]] });
+      const broke = runSharedTests({ ...apart, contractCommands: [['node', ['-e', "const read = (file) => require('node:fs').readFileSync(file, 'utf8'); process.exit(read('scripts/a.mjs').includes('2') && read('scripts/b.mjs').includes('3') ? 1 : 0)"]]] });
       assert.equal(broke.state, 'failed', 'a contract that reads the merged tree from disk fails it, though nothing imports it');
       assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1, 'every trial worktree is removed');
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('blames only what fails twice and differs from what main alone fails here', () => {
+    const { root, commit } = setup();
+    try {
+      const main = commit('next', 'main', 'scripts/b.mjs', 'export const b = 3;\n');
+      const head = commit('feature', 'main', 'scripts/a.mjs', 'export const a = 2;\n');
+      const lines = [];
+      const run = (script) => runSharedTests({ repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'], contractCommands: [['node', ['-e', script]], ['node', ['-e', 'console.log(1)']]], log: (line) => lines.push(line) });
+      const flag = JSON.stringify(join(root, 'node_modules/once'));
+      assert.deepEqual([run(`const fs = require('node:fs'); if (!fs.existsSync(${flag})) { fs.writeFileSync(${flag}, ''); process.exit(1); }`)].map(({ state, failsOnMain }) => [state, failsOnMain]), [['passed', []]]);
+      assert.ok(lines.some((line) => /passed the second time, so it is unsteady/.test(line)));
+
+      const local = run("console.log('✓ fine ' + Date.now()); console.error(process.cwd() + ' has no fonts (' + process.pid % 9 + 'ms)'); process.exit(1)");
+      assert.deepEqual([local.state, local.failsOnMain.length, local.detail], ['passed', 1, 'every other command exited 0']);
+
+      const worse = run("console.error('violations: ' + require('node:fs').readFileSync('scripts/a.mjs', 'utf8')); process.exit(1)");
+      assert.equal(worse.state, 'failed');
+      assert.match(worse.detail, /exit 1; main alone fails it here too, but not with the same words/);
+      assert.equal(run('process.exit(1)').state, 'failed', 'a failure without a word cannot be compared');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("clears the folder a killed landing left, and not one of a landing that still runs", () => {
+    const { root, commit } = setup();
+    const { pid: ended } = spawnSync(process.execPath, ['-e', '']);
+    const [left, going] = [ended, process.pid].map((pid) => mkdtempSync(join(tmpdir(), `atlas-trial-merge-${pid}-`)));
+    try {
+      const main = commit('next', 'main', 'scripts/b.mjs', 'export const b = 3;\n');
+      const head = commit('feature', 'main', 'scripts/a.mjs', 'export const a = 2;\n');
+      execFileSync('git', ['worktree', 'add', '-q', '--detach', join(left, 'tree'), main], { cwd: root });
+      assert.equal(runSharedTests({ repo: root, main, head, prFiles: ['scripts/c.mjs'], mainFiles: ['scripts/b.mjs'], contractCommands: CONTRACTS_PASS }).state, 'passed');
+      assert.deepEqual([left, going].map((folder) => existsSync(folder)), [false, true]);
+      assert.equal(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' }).trim().split('\n').length, 1);
+    } finally {
+      for (const folder of [root, left, going]) rmSync(folder, { recursive: true, force: true });
     }
   });
 
@@ -779,11 +851,11 @@ describe('the tests a head behind main shares with main', () => {
     const plan = sharedTestPlan({ reach, nodeTests, prFiles: ['src/a.ts'], mainFiles: ['scripts/m.mjs'] });
     assert.deepEqual(plan, { unit: ['src/ab.test.ts'], node: ['scripts/n.test.mjs'] });
     const lines = (shared) => sharedTestCommands(shared).map(([program, args]) => [program, ...args].join(' '));
-    const always = ['node scripts/docs-vault/build-docs-vault.mjs', 'node scripts/i18n/build-messages.mjs', 'pnpm exec vitest run tests/contract'];
+    const always = ['pnpm exec vitest run tests/contract'];
     assert.deepEqual(lines(plan), [...always, 'pnpm exec vitest run src/ab.test.ts', 'node --test scripts/n.test.mjs']);
     assert.deepEqual(lines({ unit: [], node: [] }), always);
     const typed = sharedTestCommands({ unit: [], node: [], typecheck: true }).map(([program, args]) => [program, ...args].join(' '));
-    assert.deepEqual(typed.slice(3), ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json'].map((project) => `pnpm exec tsc -p ${project} --incremental false`));
+    assert.deepEqual(typed.slice(1), ['tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.test.json'].map((project) => `pnpm exec tsc -p ${project} --incremental false`));
   });
 
   describe('the type check on the trial merge', () => {
@@ -983,6 +1055,36 @@ describe('the fast checks before a landing spends CI', () => {
       const head = commit('builds', main, { 'other.mjs': "import { spawnSync } from 'node:child_process';\nconst run = spawnSync('cargo', ['--version'], { encoding: 'utf8' });\nprocess.exit(run.status === 1 && /build no Rust/.test(run.stderr) ? 0 : 1);\n" });
       assert.deepEqual([check(head).state, check(head).state], ['passed', 'reused']);
     }));
+  });
+});
+
+describe('the branch on GitHub after its merge', () => {
+  it('goes only while it ends at the merged commit, and is named when a push arrived meanwhile', () => {
+    const root = mkdtempSync(join(tmpdir(), 'pr-land-branch-'));
+    const git = (...args) => execFileSync('git', args, { cwd: join(root, 'clone'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    try {
+      execFileSync('git', ['init', '-q', '--bare', join(root, 'origin')]);
+      execFileSync('git', ['clone', '-q', join(root, 'origin'), join(root, 'clone')], { stdio: 'ignore' });
+      const commit = (name) => (git('commit', '-q', '--allow-empty', '-m', name), git('rev-parse', 'HEAD'));
+      const merged = commit('merged');
+      git('push', '-q', 'origin', 'HEAD:refs/heads/feat/x', 'HEAD:refs/heads/feat/y');
+      const later = commit('later');
+      git('push', '-q', 'origin', 'HEAD:refs/heads/feat/y');
+      const { deleteBranch } = createGit(join(root, 'clone'));
+      assert.equal(deleteBranch('feat/x', merged), null);
+      assert.equal(deleteBranch('feat/x', merged), null, 'GitHub may have deleted it already');
+      assert.equal(deleteBranch('feat/y', merged), `a push moved it to ${later.slice(0, 9)}, which is not merged`);
+      assert.equal(git('ls-remote', 'origin'), `${later}\trefs/heads/feat/y`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('is named in the log when it stays', () => {
+    const world = fakeWorld({ prs: [ready(58)] });
+    world.deps.git.deleteBranch = () => 'a push moved it to fffffffff, which is not merged';
+    assert.equal(land(world, ['58']), 0);
+    assert.match(said(world), /kept feat\/change-58 on GitHub: a push moved it to fffffffff/);
   });
 });
 

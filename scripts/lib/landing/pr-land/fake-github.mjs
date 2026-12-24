@@ -69,7 +69,6 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
     readRequiredContexts: () => ({ contexts: REQUIRED_CONTEXTS, failure: null }),
     readMainRun: (...args) => (mainRun ? mainRun(...args) : { conclusion: 'success', createdAt: new Date(clock).toISOString(), url: 'https://x/green' }),
     comment: call('comment', (number, body) => pulls.get(number).comments.push({ body })),
-    deleteBranch: call('deleteBranch', () => true),
     mergePr: call('mergePr', (number) => {
       pulls.get(number).state = 'MERGED';
       return { ok: true, detail: '{"merged":true}' };
@@ -103,6 +102,7 @@ export function fakeWorld({ prs = [], ownCi = () => green(), onOwnCiRead = () =>
   const git = {
     fetch: () => true,
     prune: () => true,
+    deleteBranch: call('deleteBranch', () => null),
     revParse: () => mainHead(),
     hasCommit: () => true,
     mergeTreeClean: (main, sha) => !mainConflicts.has(byHead(sha)?.number),

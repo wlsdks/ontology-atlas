@@ -10,8 +10,8 @@ import { createGithub, ghRun } from './github-cli.mjs';
 import { appendLanding } from './landing-log.mjs';
 import { runSharedTests } from './shared-tests.mjs';
 
-/** The local Git side of `deps`. Reads only, apart from `fetch`. */
-function createGit(cwd) {
+/** The local Git side of `deps`. Reads only, apart from `fetch` and `deleteBranch`. */
+export function createGit(cwd) {
   const git = makeGit(cwd);
   const lines = (text) => text.split('\n').filter(Boolean);
   return {
@@ -34,6 +34,15 @@ function createGit(cwd) {
     diffNames: (from, to) => {
       const result = git.try('diff', '--name-only', '--no-renames', from, to);
       return result.status === 0 ? lines(result.stdout) : null;
+    },
+    /** Deletes a branch on GitHub that still ends at `sha`: `null`, or why it stayed. */
+    deleteBranch: (branch, sha) => {
+      if (git.try('push', '--quiet', `--force-with-lease=refs/heads/${branch}:${sha}`, 'origin', '--delete', `refs/heads/${branch}`).status === 0) return null;
+      const left = git.try('ls-remote', 'origin', `refs/heads/${branch}`);
+      if (left.status !== 0) return 'GitHub did not answer';
+      if (left.stdout === '') return null;
+      const tip = left.stdout.slice(0, 40);
+      return tip === sha ? 'GitHub refused to delete it' : `a push moved it to ${tip.slice(0, 9)}, which is not merged`;
     },
     isAncestor: (ancestor, descendant) => git.try('merge-base', '--is-ancestor', ancestor, descendant).status === 0,
   };

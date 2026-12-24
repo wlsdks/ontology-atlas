@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 
 import { IDLE_JOBS_TITLE, jobsOfIdleNotice } from '../../../ci/rust-impact.mjs';
 import { FAILING_SPEC_TITLE } from '../../../ci/run-playwright-ci.mjs';
-import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, macosDebt as newestMacosDebt, unrunJobs } from './main-health.mjs';
+import { NO_FULL_RUN, NO_RUN, WHOLE_RUN_TITLE, fullBrowserRunKind, holdingRun, macosDebt as newestMacosDebt, unrunJobs } from './main-health.mjs';
 import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 
 const MAIN_FULL_RUN_CANDIDATES = 5;
@@ -110,7 +110,7 @@ export function createGithub(slug, run = ghRun) {
    */
   const listRunJobs = (runId, { everyAttempt = false } = {}) => {
     const jobs = read(['api', `repos/${slug}/actions/runs/${runId}/jobs?filter=${everyAttempt ? 'all' : 'latest'}&per_page=100`,
-      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, created_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
+      '--jq', 'if .total_count > (.jobs | length) then null else [.jobs[] | {id, name, status, conclusion, runner_name, run_attempt, created_at, completed_at, steps: ((.steps // []) | length), stopped_steps: [(.steps // [])[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name]}] end']);
     return Array.isArray(jobs.value) ? jobs.value : null;
   };
   /**
@@ -133,6 +133,12 @@ export function createGithub(slug, run = ghRun) {
     return { ...red, failedJobs: failed.map((job) => job.name) };
   };
 
+  /** Whether a person cancelled the run of this job; a job cut off by its time limit or a lost runner says otherwise. */
+  const cancelledByPerson = (jobId) => {
+    const messages = read(['api', `repos/${slug}/check-runs/${jobId}/annotations`, '--jq', '[.[].message]']).value;
+    return Array.isArray(messages) && messages.some((message) => /^The run was canceled by @/.test(message));
+  };
+
   /**
    * Whether an hourly run ended `cancelled` because a job that was running reached its time limit.
    * Nothing cancels a running hourly run; one still waiting gives way to the next and ran no step.
@@ -153,9 +159,10 @@ export function createGithub(slug, run = ghRun) {
      * cancelled, so the verdict can sit behind a cancelled one. With `fullBrowser`, a run counts
      * only by what its shards uploaded (`fullBrowserRunKind`), and a red one carries the spec files
      * its shards annotated as failing. Any other red run carries the jobs it never ran (`withUnrunJobs`). With
-     * `macosDebt`, it is the newest push run whose macOS jobs still wait for a pass.
+     * `macosDebt`, it is the newest push run whose macOS jobs still wait for a pass; with
+     * `holdsMerges`, the run that says whether main holds merges (`holdingRun`).
      */
-    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false, macosDebt = false } = {}) => {
+    readMainRun: (workflow, events, { fullBrowser = false, planJob = null, macosRun = false, macosDebt = false, holdsMerges = false } = {}) => {
       // `gh run list` filters by one event at most, so several are read unfiltered and kept here.
       const eventFilter = events.length === 1 ? ['--event', events[0]] : [];
       // A release dispatches its whole browser run on its tag, whose commit was main's head, so the
@@ -166,7 +173,7 @@ export function createGithub(slug, run = ghRun) {
         // Several events are filtered here too, and pushes crowd a short page. Merges come minutes
         // apart, so the newest finished push can stand behind many unfinished ones.
         '--limit', fullBrowser || events.length > 1 ? '100' : '30',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,url,databaseId,event'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -176,6 +183,10 @@ export function createGithub(slug, run = ghRun) {
         return null;
       }
       if (macosDebt) return newestMacosDebt({ rows, jobsOf: listRunJobs });
+      if (holdsMerges) {
+        const run = holdingRun({ rows, jobsOf: listRunJobs, cancelledByPerson });
+        return !run || run.conclusion === 'success' || run.failedJobs ? run : withUnrunJobs({ ...run, conclusion: 'failure' }, planJob);
+      }
       if (!fullBrowser) {
         const newest = rows.find((row) => row.conclusion && (row.conclusion !== 'cancelled' || (macosRun && wasCutOff(row)))) ?? null;
         if (macosRun && !newest) return { conclusion: NO_RUN };
@@ -214,7 +225,6 @@ export function createGithub(slug, run = ghRun) {
       return newest ? { conclusion: NO_FULL_RUN, createdAt: newest.createdAt, url: newest.url, examined } : null;
     },
     comment: (number, body) => ok(['pr', 'comment', String(number), '--body', body]),
-    deleteBranch: (branch) => ok(['api', '-X', 'DELETE', `repos/${slug}/git/refs/heads/${branch}`]),
     /** Merge exactly the head CI measured, with a merge commit, which keeps the original history. */
     mergePr: (number, { sha, title }) => {
       const result = run(['api', '-X', 'PUT', `repos/${slug}/pulls/${number}/merge`, '-f', 'merge_method=merge', '-f', `sha=${sha}`, '-f', `commit_title=${title}`], { allowFailure: true });

@@ -10,21 +10,22 @@ const MERGE_RETRY_SECONDS = 10;
 
 const short = (sha) => String(sha).slice(0, 9);
 
-/** `main` failed a check a push there runs: nothing merges but the repair. */
-function heldByRedMain({ pr, deps, args }) {
+/** `main` failed a check a push there runs: nothing merges but the repair. `again` leaves out what the first read said. */
+function heldByRedMain({ pr, deps, args, again = false }) {
   const { red, unread } = redOnMain(deps);
-  for (const name of unread) deps.error(`warning: the ${name} on main could not be read; merging without its verdict`);
+  if (!again) for (const name of unread) deps.error(`warning: the ${name} on main could not be read; merging without its verdict`);
   if (red.length === 0) return false;
-  const lines = red.map(({ name, url, failedJobs }) => `the ${name} failed: ${failedJobs.join(', ') || 'no job ran'} ${url}`);
+  const lines = red.map(({ name, url, failedJobs, rerunning }) => `the ${name} failed${rerunning ? ' and is being rerun' : ''}: ${failedJobs.join(', ') || 'no job ran'} ${url}`);
   if (args.repairsMain) {
-    deps.log(`main is red (${lines.join('; ')}); merging PR #${pr.number} as its repair`);
+    if (!again) deps.log(`main is red (${lines.join('; ')}); merging PR #${pr.number} as its repair`);
     return false;
   }
   deps.error(`PR #${pr.number} is green, but main is red, so nothing merges until it is repaired:`);
   for (const line of lines) deps.error(`  ${line}`);
-  deps.error('  `pnpm pr:land <number> --repairs-main` merges the pull request that repairs it. When the runner failed');
-  deps.error(`  and not the code, \`${red.map(({ databaseId }) => `gh run rerun ${databaseId} --failed`).join(' && ')}\` runs it again. Once main's`);
-  deps.error(`  newest run is green, \`pnpm pr:land ${pr.number}\` again: its own run still counts.`);
+  deps.error('  `pnpm pr:land <number> --repairs-main` merges the pull request that repairs it.');
+  const ended = red.filter(({ rerunning }) => !rerunning);
+  if (ended.length > 0) deps.error(`  When the runner failed and not the code, \`${ended.map(({ databaseId }) => `gh run rerun ${databaseId} --failed`).join(' && ')}\` runs it again.`);
+  deps.error(`  Once that run, or one of a later merge, is green, \`pnpm pr:land ${pr.number}\` again: its own run still counts.`);
   return true;
 }
 
@@ -71,6 +72,14 @@ function refusedOnMain({ pr, deps }) {
     return `was not judged on the trial merge with main: ${tests.detail}\n`
       + `  Put that right here and \`pnpm pr:land ${number}\` again, or merge origin/main into the branch and push,\n`
       + '  so that its own run tests the tree that lands.';
+  }
+  if (tests.failsOnMain?.length > 0) {
+    const them = tests.failsOnMain.join(', ');
+    if (!redOnMain(deps).green) {
+      return `was not judged: main alone already fails ${them} on this computer, and its own runs on GitHub are not all green to say that main is sound.\n`
+        + `  Repair main or this computer, then \`pnpm pr:land ${number}\` again.`;
+    }
+    log(`main alone fails ${them} the same way on this computer while its own runs on GitHub are green, so that does not hold PR #${number}`);
   }
   git.fetch(['main']);
   const now = git.revParse('origin/main');
@@ -124,6 +133,8 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
     log(`PR #${pr.number} changed since its run was read; reading its own CI again`);
     return { state: 'changed', pr: fresh };
   }
+  // `main` may have turned red since.
+  if (heldByRedMain({ pr, deps, args, again: true })) return { state: 'refused' };
   const merged = mergeHead({ pr: fresh, deps });
   if (merged.state === 'refused') return refused(merged.why);
   if (merged.state === 'changed') return merged;
@@ -132,7 +143,8 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
     log(`PR #${pr.number}: ${macosUncheckedNote(other.unchecked)}`);
     gh.comment(pr.number, macosUncheckedNote(other.unchecked));
   }
-  gh.deleteBranch(fresh.headRefName);
+  const kept = deps.git.deleteBranch(fresh.headRefName, fresh.headRefOid);
+  if (kept) log(`kept ${fresh.headRefName} on GitHub: ${kept}`);
   startWholeRunIfDue(deps);
   startMacosRunIfDue(deps);
   deps.git.prune();

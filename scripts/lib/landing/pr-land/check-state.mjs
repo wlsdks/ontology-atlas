@@ -182,16 +182,17 @@ export function readBrokenRuns({ pr, deps, runs = deps.gh.listWorkflowRuns(pr.he
  * `other` with every unfinished workflow run of the head read as running. Right after a rerun the
  * rollup lists none of its requeued jobs, so it reads clear while the run says `queued`; and CodeQL
  * reports `NEUTRAL`, which passes, until every language is analysed. A run list that cannot be read
- * may hold such a run. With `--allow-failing` none is awaited, since the accepted lane may be going. A run held open only by the macOS jobs `other` leaves to main does not count;
- * one a runner just took, which the rollup shows some seconds late, does.
+ * may hold such a run. A run does not count when each of its unfinished jobs is named by
+ * `--allow-failing` or is a macOS job `other` leaves to main; one of those a runner just took, which
+ * the rollup shows some seconds late, does.
  */
 function withUnfinishedRuns({ other, allowFailing, runs, jobsOf }) {
-  if (allowFailing.length > 0) return other;
-  const heldByMacos = (run) => {
-    const jobs = other.unchecked ? jobsOf(run.id) ?? [] : [];
-    return jobs.length > 0 && jobs.every((job) => job.status === 'completed' || (other.unchecked.includes(job.name) && !job.runner_name));
+  const isLeftOpen = (run) => {
+    if (allowFailing.length === 0 && !other.unchecked) return false;
+    const going = (jobsOf(run.id) ?? []).filter((job) => job.status !== 'completed');
+    return going.length > 0 && going.every((job) => allowFailing.includes(job.name) || (other.unchecked?.includes(job.name) && !job.runner_name));
   };
-  const running = runs ? runs.filter((run) => run.status !== 'completed' && !heldByMacos(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
+  const running = runs ? runs.filter((run) => run.status !== 'completed' && !isLeftOpen(run)).map((run) => run.name) : ['workflow runs GitHub did not list'];
   return running.length > 0 ? { ...other, state: 'running', running } : other;
 }
 

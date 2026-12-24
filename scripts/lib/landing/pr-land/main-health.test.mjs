@@ -306,30 +306,75 @@ describe('a post-merge run whose red is jobs no runner took', () => {
 describe('what holds every merge', () => {
   const AGGREGATE = { id: 9, name: 'Required checks', status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 1, stopped_steps: ['Require every lane'] };
   const failed = (name) => ({ id: 8, name, status: 'completed', conclusion: 'failure', runner_name: 'r', steps: 9, stopped_steps: ['Run the tests'] });
-  const row = (databaseId, conclusion) => ({ databaseId, conclusion, createdAt: '2026-12-24T10:00:00Z', url: `https://x/${databaseId}`, event: 'push' });
-  /** `redOnMain` over these Checks pushes, newest first, with a green Windows workflow. */
-  const read = (rows, jobs) => redOnMain({
+  const at = (minute) => `2026-12-24T10:${String(minute).padStart(2, '0')}:00Z`;
+  /** A push run created at minute `from` and last changed at `to`. */
+  const row = (databaseId, conclusion, from = databaseId * 5, to = from + 4, attempt = 1) => ({ databaseId, conclusion, createdAt: at(from), updatedAt: at(to), attempt, url: `https://x/${databaseId}`, event: 'push' });
+  const onAttempt = (run_attempt, completed, listed) => ({ ...listed, run_attempt, completed_at: at(completed) });
+  /** `redOnMain` over these Checks pushes, newest first, with a green Windows workflow; `jobs` by run id, or for every run. */
+  const read = (rows, jobs, { annotations = {} } = {}) => redOnMain({
     gh: createGithub('owner/repo', (args) => {
       if (args[0] === 'run') return JSON.stringify(args.includes('checks.yml') ? rows : [row(1, 'success')]);
-      return /\/jobs/.test(args[1]) ? JSON.stringify(jobs) : '[]';
+      const [, kind, id] = /\/(runs|check-runs)\/(\d+)\/(?:jobs|annotations)/.exec(args[1]);
+      if (kind === 'check-runs') return JSON.stringify(annotations[id] ?? []);
+      const listed = Array.isArray(jobs) || jobs === null ? jobs : jobs[id] ?? null;
+      const newest = Math.max(...(listed ?? []).map((job) => job.run_attempt ?? 1));
+      return JSON.stringify(/filter=all/.test(args[1]) ? listed : listed?.filter((job) => (job.run_attempt ?? 1) === newest) ?? null);
     }),
   });
+  const holds = (...input) => read(...input).red.map(({ databaseId, failedJobs }) => [databaseId, ...failedJobs]);
 
-  it('is the newest finished push run, with the lanes that failed and not the aggregate over them', () => {
-    const { red, unread } = read([row(7, ''), row(6, 'cancelled'), row(5, 'failure'), row(4, 'success')], [failed('MCP'), AGGREGATE]);
+  it('is a finished push run, with the lanes that failed and not the aggregate over them', () => {
+    const { red, unread, green } = read([row(7, ''), row(5, 'failure'), row(4, 'success')], [failed('MCP'), AGGREGATE]);
     assert.deepEqual(red.map(({ name, url, failedJobs }) => [name, url, failedJobs]), [['post-merge Checks run', 'https://x/5', ['MCP']]]);
-    assert.deepEqual(unread, []);
-    assert.deepEqual(read([row(6, 'success'), row(5, 'failure')], [failed('MCP')]), { red: [], unread: [] }, 'a newer green run lifts it');
+    assert.deepEqual([unread, green], [[], false]);
+    assert.equal(read([row(4, 'success')], []).green, true);
   });
 
-  it('is not a run red only for want of a runner, though its aggregate failed for it', () => {
-    assert.deepEqual(read([row(5, 'failure')], [job(8, 'MCP', 'cancelled', 0), AGGREGATE]), { red: [], unread: [] });
-    assert.deepEqual(read([row(5, 'failure')], [job(8, 'MCP', 'cancelled', 0), failed('Unit'), AGGREGATE]).red[0].failedJobs, ['Unit']);
+  it('is lifted by a green push run created after it ended, and by none created before, however new', () => {
+    const red = row(3, 'failure', 10, 20);
+    assert.deepEqual(holds([row(4, 'success', 21), red], [failed('MCP')]), []);
+    assert.deepEqual(holds([row(5, 'success', 19), row(4, 'success', 11), red], [failed('MCP')]), [[3, 'MCP']], 'both may have planned their own difference alone');
+  });
+
+  it('stays red while it is run again, though an older run is green, and while the rerun has no better end', () => {
+    const jobs = [onAttempt(1, 20, failed('MCP')), onAttempt(1, 20, AGGREGATE)];
+    const queued = { ...onAttempt(2, 0, failed('MCP')), status: 'queued', conclusion: null };
+    const { red } = read([row(3, '', 10, 30, 2), row(2, 'success', 5)], [...jobs, queued]);
+    assert.deepEqual(red.map(({ databaseId, failedJobs, rerunning }) => [databaseId, failedJobs, rerunning]), [[3, ['MCP'], true]]);
+    const untaken = onAttempt(2, 40, job(8, 'MCP', 'cancelled', 0));
+    assert.deepEqual(holds([row(3, 'failure', 10, 40, 2)], [...jobs, untaken]), [[3, 'MCP']], 'no runner took its rerun');
+    assert.deepEqual(holds([row(3, 'success', 10, 40, 2)], jobs), [], 'its own rerun passed');
+    assert.deepEqual(holds([row(3, '', 10, 30, 2), row(2, 'success', 5)], [onAttempt(1, 20, job(8, 'MCP', 'cancelled', 0)), queued]), [], 'it was red only for want of a runner');
+  });
+
+  it('does not come back when its rerun fails after a repair landed', () => {
+    const jobs = [onAttempt(1, 20, failed('MCP')), onAttempt(2, 40, failed('MCP'))];
+    for (const conclusion of ['failure', '']) assert.deepEqual(holds([row(4, 'success', 25), row(3, conclusion, 10, 40, 2)], jobs), []);
+    assert.deepEqual(holds([row(4, 'success', 19), row(3, 'failure', 10, 40, 2)], jobs), [[3, 'MCP']]);
+  });
+
+  it('is a run cut off by a time limit, or cancelled after a job failed, but not one a person cancelled', () => {
+    const rows = [row(3, 'cancelled'), row(2, 'success')];
+    const cut = { ...job(8, 'Lint Rust on Windows', 'cancelled', 9), stopped_steps: ['Lint'] };
+    assert.deepEqual(holds(rows, [cut]), [[3, 'Lint Rust on Windows']]);
+    const byPerson = { annotations: { 8: ['The run was canceled by @someone.', 'The operation was canceled.'] } };
+    assert.deepEqual(holds(rows, [cut], byPerson), []);
+    assert.deepEqual(holds(rows, [cut, { ...failed('MCP'), id: 7 }], byPerson), [[3, 'MCP']]);
+    assert.deepEqual(read([rows[0]], [cut], byPerson), { red: [], unread: ['post-merge Checks run'], green: false });
+  });
+
+  it('is not a run red only for want of a runner, though what reads its jobs failed for it', () => {
+    const untaken = (name) => job(8, name, 'cancelled', 0);
+    const noPlan = { ...failed('MCP'), stopped_steps: ['Require impact plan'] };
+    for (const jobs of [[untaken('MCP'), AGGREGATE], [untaken('Check impact plan'), noPlan, AGGREGATE]]) {
+      assert.deepEqual(read([row(5, 'failure')], jobs), { red: [], unread: [], green: false });
+    }
+    assert.deepEqual(holds([row(5, 'failure')], [untaken('MCP'), failed('Unit'), AGGREGATE]), [[5, 'Unit']]);
   });
 
   it('is a run GitHub could not start, and is unread while the runs or their jobs cannot be read', () => {
-    assert.deepEqual(read([row(5, 'startup_failure')], []).red[0].failedJobs, []);
-    assert.deepEqual(read([row(5, 'failure')], null).unread, ['post-merge Checks run']);
+    assert.deepEqual(holds([row(5, 'startup_failure')], []), [[5]]);
+    for (const conclusion of ['failure', 'cancelled']) assert.deepEqual(read([row(5, conclusion), row(4, 'success')], null).unread, ['post-merge Checks run']);
     assert.deepEqual(read([row(5, '')], []).unread, ['post-merge Checks run']);
   });
 });
@@ -357,7 +402,7 @@ test('an unreadable run list starts nothing, and a due run is dispatched once', 
 
 describe('a merge whose macOS jobs did not pass', () => {
   const at = (minute) => `2026-12-24T${String(6 + Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}:00Z`;
-  const run = (databaseId, event, conclusion, minute) => ({ conclusion, createdAt: at(minute), url: `https://x/${databaseId}`, databaseId, event });
+  const run = (databaseId, event, conclusion, minute) => ({ conclusion, createdAt: at(minute), updatedAt: at(minute + 10), url: `https://x/${databaseId}`, databaseId, event });
   const macos = (conclusion, steps) => [job(1, 'Test Rust on macOS', conclusion, steps), job(2, 'Lint Rust on macOS', 'success', 9), job(3, 'Test Rust on Windows', 'success', 9)];
   /** What main:health says of these Windows runs, newest first; `jobs` by run id, a run without any being unreadable. */
   const said = (rows, jobs) => {

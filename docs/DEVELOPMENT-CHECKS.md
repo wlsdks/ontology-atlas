@@ -382,10 +382,20 @@ or a failure there goes back with the command to run. When `main` moves
 meanwhile, it asks once more only whether the merge is clean, and says so. Two
 landings may do all this at the same time.
 
-While the newest finished `Checks` or Windows run of a push to `main` is red, it
-merges nothing and names the run and the failed job. `--repairs-main` merges the
-repair; a newer green run, or a green rerun, lifts it. A run red only because no
-machine took a job does not count, and one that cannot be read is a warning.
+A shared test that fails runs once more. When it fails again and `main` alone
+fails it with the same words on this computer, the pull request merges only
+while `main`'s own runs on GitHub are all green, and the log says so.
+
+While a `Checks` or Windows run of a push to `main` is red, it merges nothing
+and names the run and the failed job; it asks once more right before the merge.
+`--repairs-main` merges the repair. The red is lifted by its own green rerun, or
+by a green run of a push made after its first attempt ended: one made earlier
+may have checked only its own difference. A run cut off by a time limit is red,
+and so is one being rerun. One that only lacked a machine, or that a person
+cancelled before a job failed, does not count, and one that cannot be read is a
+warning.
+
+The branch on GitHub is deleted only while it ends at the merged commit.
 
 When every other check is green and no attempt of a macOS Rust job ever got a
 runner, the landing waits 10 minutes from the later of the last green one and
@@ -604,7 +614,7 @@ What each contributor command answers, sorted by command.
 | `pnpm perf:vault-index -- --files=10000 --files=50000 --shape=key --shape=all --check` | The installed app's search index on generated vaults: build, reopen, one-file update, ranked search, size and peak memory against their limits; a few minutes |
 | `pnpm persona:ask -- --image=<png>[,<png>] [--persona=<id,...>\|all] [--ask=<question>] [--model=sonnet] [--budget=0.5] [--out=<dir>]` | Asks the persona panel of `docs/design/persona-panel.md` about screen images: one fresh headless `claude -p` per card, given only its card, the images and the panel's five questions, in a scratch folder outside the repository, with only `Read`. Prints each persona's answers and cost; `--out` also writes them to that folder. The product-designer runs it on its mockups and on the built captures; the answers are evidence about first contact, never the owner's verdict. About $0.03 and 15 s a persona with Sonnet (2026-12-20) |
 | `pnpm pr:ci <n>` | Mark a finished draft ready so its CI runs before `pnpm pr:land`, once the fast checks pass on the trial merge |
-| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While `main`'s newest Checks or Windows run is red only `--repairs-main` merges. A macOS job no runner takes holds it 10 minutes. While `main`'s newest whole browser run is red it names the failing specs and still merges |
+| `pnpm pr:land <n>` | Merge a pull request on its own CI run, then remove its local branch and worktree or name why they stay. Before it starts that run, `pnpm knip` and the plan's quick `node --test` lanes run on the trial merge (about 20 s, 45 s at most), and a failure refuses that pull request alone. A head behind `main` merges once every contract and the tests reaching both sides pass on the trial merge, run here; a conflict or a failure there refuses it. No pull request waits for another. While a Checks or Windows run on `main` is red and not lifted only `--repairs-main` merges. A macOS job no runner takes holds it 10 minutes. While `main`'s newest whole browser run is red it names the failing specs and still merges |
 | `pnpm record:collation` | Writes `src-tauri/crates/answer-format/tests/fixtures/order-<language>.json`: names in the order `Intl.Collator` gives them per app language, which `tests/ko_collation_parity.rs` asks of the Rust collators. |
 | `pnpm record:folder-views:timing-input -- <count> <file>` | Writes a generated folder of `<count>` notes as the input of `cargo run --release -p folder-views --example list_timing -- <file>`. |
 | `pnpm research:check [-- <file>...]` | The files of `docs/research/` (or a draft) against their rules: every source with its terms, none read against them, quotations short and recorded; `pnpm docs:meta` runs it too |
