@@ -14,6 +14,9 @@ import {
 } from "./source-discovery-rules";
 import type { DiscoverySkipReason } from "../../src/shared/lib/vault-folder/native-vault/source-discovery-protocol";
 import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-folder/native-vault/note-vault-protocol";
+import type { ActivityLog, SentLog } from "../../src/shared/contract/vault";
+import type { Failed } from "../../src/shared/lib/atlas-client/call";
+import type { OperationFakes } from "../helpers/fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -1006,7 +1009,25 @@ export async function installDesktopRailRuntime(
         });
       };
 
+      /** One log of a vault, read by the app's own Rust code from the file this page holds. */
+      const readLog = async <Log>(command: keyof OperationFakes, vaultPath: string, path: string, whenAbsent: Log): Promise<Log | { refused: Failed<"vault-root-not-granted" | "vault-missing"> }> => {
+        if ((input.ungrantedFolders ?? []).includes(vaultPath)) return { refused: { code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } } };
+        const vault = servedAt(vaultPath);
+        if (!vault) return { refused: { code: "vault-missing", class: "outside", retry: { kind: "ask" } } };
+        if (!(path in vault.files)) return whenAbsent;
+        const answered = await (window as unknown as { __readSourceText: ReadSourceText }).__readSourceText({ command, content: vault.files[path] });
+        return ("ok" in answered ? answered.ok : { refused: answered.error }) as Log;
+      };
+      const operations: OperationFakes = {
+        vault_activity_log: ({ vaultPath }) => readLog<ActivityLog>("vault_activity_log", vaultPath, ".ontology-atlas/activity.jsonl", { kind: "absent" }),
+        vault_sent_log: ({ vaultPath }) => readLog<SentLog>("vault_sent_log", vaultPath, AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }),
+      };
+
       const answer = (command: string, args: Record<string, unknown>): Promise<unknown> | null => {
+        if (Object.hasOwn(operations, command)) {
+          return (operations as Record<string, (input: unknown) => Promise<object>>)[command]!(args)
+            .then((said) => ("refused" in said ? Promise.reject(said.refused) : slow(said)));
+        }
         /** The folder a command works in; `null` when it names one that is not served (strict mode). */
         const target: Folder | null =
           folders.get(folderRootOf(args)) ?? (strictRoots && typeof args.rootPath === "string" ? null : (folders.get(root) as Folder));
@@ -1225,18 +1246,6 @@ export async function installDesktopRailRuntime(
               });
               return "ok" in answered ? slow(answered.ok) : Promise.reject(answered.error);
             });
-          }
-          case "vault_activity_log":
-          case "vault_sent_log": {
-            const vaultPath = String(args.vaultPath);
-            if ((input.ungrantedFolders ?? []).includes(vaultPath)) return Promise.reject({ code: "vault-root-not-granted", class: "not-allowed", retry: { kind: "never" } });
-            const vault = servedAt(vaultPath);
-            if (!vault) return Promise.reject({ code: "vault-missing", class: "outside", retry: { kind: "ask" } });
-            const [path, whenAbsent] = command === "vault_sent_log" ? [AUDIT, { rows: [], total: 0, newer: 0, damaged: 0 }] : [".ontology-atlas/activity.jsonl", { kind: "absent" }];
-            if (!(path in vault.files)) return slow(whenAbsent);
-            return (window as unknown as { __readSourceText: ReadSourceText })
-              .__readSourceText({ command, content: vault.files[path] })
-              .then((answered) => ("ok" in answered ? slow(answered.ok) : Promise.reject(answered.error)));
           }
           // The native answer for a vault that never saved a constellation is `null`
           // (`read_library_collections` returns `Ok(None)` for an absent sidecar or file).
