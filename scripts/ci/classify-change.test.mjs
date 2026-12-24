@@ -221,7 +221,10 @@ test('only an exhaustive run builds the release program to measure its size', ()
 test('a command that starts cargo says so, and only such a one', () => {
   const full = buildImpactPlan({ forceFull: true }).lanes;
   assert.equal(usesCargo(full.gates.commands), true);
-  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the differential program');
+  assert.equal(usesCargo(full.mcp.commands), true, 'a full run builds the release program to measure it');
+  const goldens = buildImpactPlan({ files: ['src-tauri/crates/mcp-server/src/main.rs'] }).lanes.mcp.commands;
+  assert.ok(goldens.some((command) => command.endsWith('pnpm mcp:differential')));
+  assert.equal(usesCargo(goldens), false, 'the plan job hands the machine the program the goldens judge');
   assert.equal(usesCargo(['pnpm notice:check']), true, 'cargo metadata needs the toolchain');
   assert.equal(usesCargo(FULL_LANE_COMMANDS.unit), false);
   assert.equal(usesCargo(buildImpactPlan({ files: ['docs/DEVELOPMENT-CHECKS.md'] }).lanes.gates.commands), false);
@@ -234,7 +237,7 @@ test('a small change takes one machine, and a larger one no machine that saves t
   assert.ok(whole.length > 1, 'the whole suite is several machines of work; an empty weights file plans one');
   assert.deepEqual(whole.map(({ part }) => part), whole.map((_, at) => `${at + 1}/${whole.length}`));
   assert.ok(machines({ files: ['src-tauri/crates/map-layout/src/fit.rs'] }).length <= whole.length);
-  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the goldens start cargo, the tests do not');
+  assert.deepEqual(whole.map(({ rust }) => rust), whole.map((_, at) => at < 2), 'the gates and the size of the release program start cargo, the tests do not');
   const gatesAlone = buildImpactPlan({ forceFull: true });
   Object.assign(gatesAlone.lanes, { gates: { ...gatesAlone.lanes.gates, commands: [...gatesAlone.lanes.gates.commands, ...gatesAlone.lanes.gates.commands] }, unit: { ...gatesAlone.lanes.unit, mode: 'skip' }, mcp: { ...gatesAlone.lanes.mcp, commands: [] }, perf: { ...gatesAlone.lanes.perf, mode: 'skip' } });
   assert.equal(machinesFor(gatesAlone).length, 1, 'a second machine does not shorten a lane that cannot be shared');

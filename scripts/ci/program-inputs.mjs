@@ -18,23 +18,24 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { serverBuildInputs } from '../../mcp/src/index.js';
 import { lockReachesProgram, programDigest, readsWholeLock, unnamedReads } from '../lib/packaging/program-inputs.mjs';
 import { SITE_DATA_CARGO_BUILD, siteDataBuildInputs, siteDataInputsDigest, siteDataProgramPath } from '../packaging/build-site-data.mjs';
-import { CARGO_PACKAGE, cargoProgramPath, hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
+import { CARGO_PACKAGE, hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
+import { builtMcpProgram, goldensProgram } from './build-helper-programs.mjs';
 
-/** What `build-mcp-binary.mjs --skip-verify` runs to build and place the program. */
-const MCP_BUILD_SCRIPTS = Object.freeze([
-  'scripts/packaging/build-mcp-binary.mjs',
-  'scripts/packaging/rust-mcp-program.mjs',
-  'scripts/packaging/replace-placed-program.mjs',
-  'scripts/lib/packaging/mcp-binary.mjs',
-]);
+/** What builds and places the programs in CI, beside `build-site-data.mjs`. */
+const HELPER_BUILD = fileURLToPath(new URL('./build-helper-programs.mjs', import.meta.url));
+/** What it imports to build and place the MCP program. */
+const MCP_BUILD_SCRIPTS = Object.freeze(['scripts/packaging/rust-mcp-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs']);
 
 /**
  * Each program: where it is placed, where Cargo leaves it, its input files and its digest. `cargo`
  * is the command that built it, for a program with a build script that reads the whole lock file.
+ * `twin` is the same crate built with one more feature, from the same files and cached beside it, so
+ * the two are recorded and refused together.
  */
 export const PROGRAMS = Object.freeze({
   'site-data': {
@@ -42,16 +43,17 @@ export const PROGRAMS = Object.freeze({
     built: (root) => siteDataProgramPath(root),
     cargo: SITE_DATA_CARGO_BUILD,
     files: siteDataBuildInputs,
-    digest: siteDataInputsDigest,
+    digest: (root) => siteDataInputsDigest(root, [HELPER_BUILD]),
   },
   [CARGO_PACKAGE]: {
     placed: (root) => sidecarPath(root, hostProgramTriple()),
-    built: (root) => cargoProgramPath(root, hostProgramTriple()),
+    built: builtMcpProgram,
+    twin: goldensProgram,
     files: serverBuildInputs,
     digest: (root) => programDigest(root, {
       crate: CARGO_PACKAGE,
       files: serverBuildInputs(root),
-      scripts: MCP_BUILD_SCRIPTS.map((script) => path.join(root, script)),
+      scripts: [HELPER_BUILD, ...MCP_BUILD_SCRIPTS.map((script) => path.join(root, script))],
     }),
   },
 });
@@ -66,33 +68,39 @@ function cargoMessages(root, cargo) {
   return stdout;
 }
 
-/** Writes the digest beside the built program, or throws naming what the digest leaves out. */
+/** Writes the digest beside the built program and its twin, or throws naming what the digest leaves out. */
 export function recordInputs(root, program, { messages = cargoMessages } = {}) {
-  const { placed, built, cargo, files, digest } = PROGRAMS[program];
-  if (!existsSync(placed(root))) throw new Error(`${path.relative(root, placed(root))} is not built`);
-  const dependencyList = readFileSync(`${built(root).replace(/\.exe$/, '')}.d`, 'utf8');
-  const unnamed = unnamedReads(root, { dependencyList, files: files(root) });
-  if (unnamed.length > 0) {
-    throw new Error(`${program} is built from ${unnamed.join(', ')}, which its cache key leaves out: a later change there would hand out this program`);
+  const { placed, built, twin, cargo, files, digest } = PROGRAMS[program];
+  const programs = [{ placed: placed(root), built: built(root) }, ...(twin ? [{ placed: twin(root), built: twin(root) }] : [])];
+  for (const each of programs) {
+    if (!existsSync(each.placed)) throw new Error(`${path.relative(root, each.placed)} is not built`);
+    const dependencyList = readFileSync(`${each.built.replace(/\.exe$/, '')}.d`, 'utf8');
+    const unnamed = unnamedReads(root, { dependencyList, files: files(root) });
+    if (unnamed.length > 0) {
+      throw new Error(`${program} is built from ${unnamed.join(', ')}, which its cache key leaves out: a later change there would hand out this program`);
+    }
+    if (readsWholeLock(root, dependencyList)) {
+      const reaches = cargo
+        ? lockReachesProgram(root, { messages: messages(root, cargo), bytes: readFileSync(each.built) })
+        : 'a build script reads all of src-tauri/Cargo.lock';
+      if (reaches) throw new Error(`${reaches}, and its cache key takes in only the packages ${program} links`);
+    }
   }
-  if (readsWholeLock(root, dependencyList)) {
-    const reaches = cargo
-      ? lockReachesProgram(root, { messages: messages(root, cargo), bytes: readFileSync(built(root)) })
-      : 'a build script reads all of src-tauri/Cargo.lock';
-    if (reaches) throw new Error(`${reaches}, and its cache key takes in only the packages ${program} links`);
-  }
-  writeFileSync(recordOf(placed(root)), `${digest(root)}\n`);
+  for (const each of programs) writeFileSync(recordOf(each.placed), `${digest(root)}\n`);
 }
 
-/** Why the placed program must not be handed on, or null when this checkout builds the same one. */
+/** Why the placed program or its twin must not be handed on, or null when this checkout builds the same. */
 export function inputsRefusal(root, program) {
-  const { placed, digest } = PROGRAMS[program];
-  const name = path.relative(root, placed(root));
-  if (!existsSync(placed(root))) return `${name} is missing`;
-  if (!existsSync(recordOf(placed(root)))) return `${name} does not say what it was built from`;
-  const recorded = readFileSync(recordOf(placed(root)), 'utf8').trim();
+  const { placed, twin, digest } = PROGRAMS[program];
   const current = digest(root);
-  return recorded === current ? null : `${name} was built from other sources (${recorded.slice(0, 12)}, this checkout is ${current.slice(0, 12)})`;
+  for (const each of [placed(root), ...(twin ? [twin(root)] : [])]) {
+    const name = path.relative(root, each);
+    if (!existsSync(each)) return `${name} is missing`;
+    if (!existsSync(recordOf(each))) return `${name} does not say what it was built from`;
+    const recorded = readFileSync(recordOf(each), 'utf8').trim();
+    if (recorded !== current) return `${name} was built from other sources (${recorded.slice(0, 12)}, this checkout is ${current.slice(0, 12)})`;
+  }
+  return null;
 }
 
 function main(argv) {

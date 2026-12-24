@@ -41,10 +41,13 @@ export const PROGRAM_SIZE_COMMAND = 'cargo build --release --locked -p mcp-serve
 /** Gates that read the Rust workspace with `cargo metadata`, beside each other (`CONCURRENT_COMMANDS`). */
 const CARGO_METADATA_GATES = ['pnpm licenses:check', 'pnpm notice:check'];
 
-/** Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust cache first. */
+/**
+ * Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust
+ * cache first. `pnpm mcp:differential:build` starts none there: the machine is handed that program.
+ */
 export function usesCargo(commands) {
   return commands.some((command) => CARGO_METADATA_GATES.includes(command) ||
-    command.split('&&').some((part) => /^\s*(?:cargo |pnpm mcp:differential:build\b)/.test(part)));
+    command.split('&&').some((part) => /^\s*cargo /.test(part)));
 }
 
 export const FULL_LANE_COMMANDS = Object.freeze({
@@ -820,12 +823,14 @@ const WAIT_SAVED_PER_SECOND = 1.5;
 
 /**
  * The seconds of the long commands in lanes of their own (run 51599705608; the gates still ran beside
- * each other there). The other 55 average 1.7 s.
+ * each other there). The other 55 average 1.7 s. The comparison with the goldens took 105 s there with
+ * the build of its program, which a machine is now handed; the build was 64% of that command in four
+ * runs of 24 December 2026 (51630701521, 51628728134, 51627026422, 51624945110), so 38 s are left.
  */
 export const COMMAND_SECONDS = Object.freeze({
   'pnpm lint': 133,
   [PROGRAM_SIZE_COMMAND]: 117,
-  'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 105,
+  'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 38,
   'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules': 46,
   'pnpm test:perf': 38,
   'pnpm test:desktop:check': 33,
