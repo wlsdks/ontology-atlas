@@ -96,7 +96,7 @@ no box round it. The rows fall into groups:
   an element it uses has its own row, so a change of a shared part does not list every concept that uses
   it. A concept without a `path:` is judged by its elements. A file a commit moved is followed to where it
   stands now (`src-tauri/crates/source-scan/src/moved_files.rs`): one that only moved lists nothing, one
-  that changed under any of its names is named by its path now, and the pane says the path the document still has. A folder
+  that changed under any of its names is named by its path now, and the opened row says the path the document still has. A folder
   is not followed. A part that cites a missing file stands with the missing files,
   whatever else it cites changed, and is settled one at a time. A part stands under **Tidy-ups**,
   where a whole group is settled at once, only when every commit since its document was last checked,
@@ -118,8 +118,19 @@ exists; a result it cannot read says so and never that nothing is due. Outside G
 compares nothing, it offers none. Each group draws 40 rows and adds 40 at a press, which moves focus to
 the first one added; the section's total counts each concept once across all groups.
 
-Each row names the concept and offers **Open document** (the Documents view) and **Show on map**
-(the map focused on that concept with its compact panel). The pane's one filled press answers the row:
+A row whose code moved opens in the list (`ui/recheck/RowChangesBody.tsx`): every commit that touched a file it
+cites since its document was last checked, five and then the rest, and the lines each of those files changed
+from the commit it is compared from to `HEAD`, spacing ignored (`git_recheck_diffs`), under every name the file
+had. 24 lines show, starting at the first change outside the imports, and the rest at a press; of several files
+the first stands open. A file that may hold a secret, one with no line of its own changed, a binary one and one
+Git could not read each say so, and a change past 1,000 lines says that it is cut. The chosen row is open when
+the page opens and after each press; a row opened before stays open, and a second press on the chosen one
+closes it. Only open rows are read.
+
+The pane beside the list holds what the document says, **Open document** (the Documents view), **Show on map**
+(the map focused on that concept with its compact panel), and the missing file's path where there is one. Its one
+filled press waits until the chosen row's lines are read, or could not be. In the first tier a row offers its own
+press only while it is chosen. The filled press answers the row:
 **Decide in the document** where a question is open, **Still right** everywhere else.
 
 - **Decide in the document** opens the document and writes nothing. No press here removes a question: it stays

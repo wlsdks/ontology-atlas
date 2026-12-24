@@ -29,9 +29,10 @@ for (const locale of FIT_LOCALES) {
     const row = page.getByTestId("recheck-row");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Pay an invoice");
-    await expect(row).not.toContainText("src/pay.ts");
-    await expect(page.getByTestId("recheck-pane-path")).toHaveText(PAY.path);
-    await expect(row).toContainText("charge a card in two steps");
+    const changes = row.getByTestId("recheck-changes");
+    await expect(changes.getByTestId("recheck-commit")).toContainText("charge a card in two steps");
+    await expect(changes.getByTestId("recheck-changed-path")).toHaveText(PAY.path);
+    await expect(changes.getByTestId("recheck-lines")).toContainText("reserve();");
     await expectToFit(page, '[data-testid="recheck-section"]', `one part to recheck in ${locale}`);
 
     const before = await page.evaluate(() => (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles["capabilities/pay.md"]);
@@ -98,9 +99,11 @@ for (const locale of FIT_LOCALES) {
     await navigateInApp(page, `/${locale}/changes/`);
     const pane = page.getByTestId("recheck-pane");
     await expect(page.getByTestId("recheck-row")).toHaveCount(1, { timeout: 30_000 });
-    await expect(pane.getByTestId("recheck-pane-path")).toHaveText(PAY.path);
-    await expect(pane).toContainText("charge a card in two steps");
-    await expect(pane).toContainText("d".repeat(8));
+    const changes = page.getByTestId("recheck-row").getByTestId("recheck-changes");
+    await expect(changes.getByTestId("recheck-changed-path")).toHaveText(PAY.path);
+    await expect(changes).toContainText("charge a card in two steps");
+    await expect(changes).toContainText("d".repeat(8));
+    await expect(changes.getByTestId("recheck-lines")).toContainText("capture();");
     await expectToFit(page, '[data-testid="recheck-section"]', `a changed document with moved code in ${locale}`);
 
     await pane.getByTestId("recheck-pane-check").click();

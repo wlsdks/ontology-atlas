@@ -175,3 +175,10 @@ inside the tiers; (5) the cause's diff inside a row's side pane.
 - 2026-12-23: A second review: the page asks again instead of keeping an answer. A settled part stays
   away while the readings leave it out, or Git says the branch holds its mark; a part listed
   at a commit the branch does not hold is not marked; a press that has to ask Git first marks nothing.
+- 2026-12-24: Later (5) is built, in the list and not in the pane. On an open source repository the
+  page told one commit's title for a concept that 21 commits had changed, and no line of code, so
+  nothing on it could answer the question it asks. The lines need the list's width; the pane keeps
+  what the document says beside them, which is the comparison a person makes. The press waits for
+  the lines, and a row nobody chose offers none in the first tier. Known limits: the preview starts
+  at the first change of the file, not at the lines the document cites, and the pane shows only the
+  definition, not the rule in the document's body.

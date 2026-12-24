@@ -49,6 +49,7 @@ struct GitRead {
 enum GitEvidence {
     States,
     StaleNotes,
+    MovedCode,
 }
 
 /// One folder at one revision: which concept holds a file, and the code folders files lie in.
@@ -98,6 +99,7 @@ pub(crate) async fn open_vault_evidence_states(
         }
         EvidenceQuestion::States => GitEvidence::States,
         EvidenceQuestion::StaleNotes => GitEvidence::StaleNotes,
+        EvidenceQuestion::MovedCode => GitEvidence::MovedCode,
     };
     let Some(read) = read_git(&webview, &folders, at, look).await? else {
         return Ok(EvidenceReply::HistoryMoving);
@@ -424,7 +426,7 @@ fn code_changed(
 fn evidence(kept: &KeptDates, read: &GitRead, question: &GitEvidence) -> EvidenceReply {
     let citing = match question {
         GitEvidence::States if !read.citing.cite_code() => return EvidenceReply::NoPaths,
-        GitEvidence::States => &read.citing,
+        GitEvidence::States | GitEvidence::MovedCode => &read.citing,
         GitEvidence::StaleNotes => &read.rechecked,
     };
     let Some(history) = &read.history else {
@@ -432,7 +434,9 @@ fn evidence(kept: &KeptDates, read: &GitRead, question: &GitEvidence) -> Evidenc
     };
     let unchanged = history.unchanged(kept, citing.moved_pairs(&history.facts));
     match question {
-        GitEvidence::StaleNotes => citing.stale_notes(&history.facts, &unchanged),
+        GitEvidence::StaleNotes | GitEvidence::MovedCode => {
+            citing.stale_notes(&history.facts, &unchanged)
+        }
         GitEvidence::States => citing.states(&history.facts, &unchanged),
     }
 }

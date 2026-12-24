@@ -1,13 +1,13 @@
 import { useGitAnswer, type GitQuestion } from '@/features/vault-ontology';
 import type { StaleNote } from '@/shared/lib/open-vault/evidence-protocol';
-import { staleNotesOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
+import { movedCodeOfOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
 
 type StaleNotes = ReadonlyMap<string, StaleNote>;
 
 const STALE_NOTES: GitQuestion<StaleNotes> = {
-  key: 'stale-notes',
+  key: 'moved-code',
   async ask(at, look) {
-    const reply = await staleNotesOfOpenVault(at, look);
+    const reply = await movedCodeOfOpenVault(at, look);
     if (reply.answer === 'history-moving') return 'moving';
     if (reply.answer !== 'stale-notes') return 'unreadable';
     return { value: new Map(reply.notes.map((note) => [note.slug, note])) };

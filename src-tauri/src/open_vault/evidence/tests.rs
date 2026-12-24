@@ -97,6 +97,27 @@ fn a_screen_learns_which_notes_fell_behind_their_code() {
     assert_eq!(notes[0].path, "pay.md");
 }
 
+/// The page lists a project whose README moved, though no scheduled recheck takes one.
+#[test]
+fn moved_code_is_told_of_a_project_too() {
+    let root = crate::test_folder::TestFolder::canonical("evidence-moved-code");
+    git(&root, 0, &["init", "-q", "-b", "main"]);
+    commit(&root, 1, &[("README.md", "# Shop\n")]);
+    let shop = "---\nkind: project\ntitle: Shop\npath: README.md\n---\n";
+    commit(&root, 2, &[("docs/shop.md", shop)]);
+    commit(&root, 3, &[("README.md", "# The shop\n")]);
+    let kept = KeptDates::default();
+    let read = read(&kept, &root.join("docs"));
+    let slugs = |question| {
+        let EvidenceReply::StaleNotes { notes } = evidence(&kept, &read, &question) else {
+            panic!("stale notes");
+        };
+        notes.into_iter().map(|note| note.slug).collect::<Vec<_>>()
+    };
+    assert_eq!(slugs(GitEvidence::MovedCode), ["shop"]);
+    assert!(slugs(GitEvidence::StaleNotes).is_empty());
+}
+
 /// A folder of thousands of plain notes must not hold back what the map says of its few concepts.
 #[test]
 fn the_answer_about_cited_code_does_not_date_the_notes_that_cite_none() {
