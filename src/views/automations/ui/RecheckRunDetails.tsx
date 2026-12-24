@@ -34,6 +34,7 @@ interface RecheckLine {
 export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord) => RecheckLine {
   const t = useTranslations('automations.recheck');
   const tRun = useTranslations('automations');
+  const tPress = useTranslations('changeBriefing.recheck');
   const gitHold = useGitHoldSentence();
   const failureSentence = useFailureSentence();
   return (entry, recheck) => {
@@ -43,7 +44,12 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
       return { text: t('commitHeldGit', { reason: gitHold(hold?.detail) }), warning: true };
     }
     if (recheck.error === 'commit-rewritten') {
-      return { text: t('commitRewritten', { files: (recheck.rewritten ?? []).join(', ') }), warning: true };
+      const { rewritten = [], diskDiffers = [] } = recheck;
+      const lines = [
+        rewritten.length > 0 ? t('commitRewritten', { files: rewritten.join(', ') }) : null,
+        diskDiffers.length > 0 ? tPress('diskDiffers', { names: diskDiffers.join(', ') }) : null,
+      ];
+      return { text: lines.filter(Boolean).join(' '), warning: true };
     }
     if (recheck.hold) {
       const detail = recheck.hold.detail;

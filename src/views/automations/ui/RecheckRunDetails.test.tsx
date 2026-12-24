@@ -117,10 +117,22 @@ describe('a recheck run', () => {
   });
 });
 
+function Lead({ recheck }: { recheck: RecheckRecord }) {
+  return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
+}
+
+it('says of a document saved after Git read it only that file and commit differ', () => {
+  const [pay, ship] = ['capabilities/pay.md', 'capabilities/ship.md'];
+  const commitHolds = enMessages.automations.recheck.commitRewritten.replace('{files}', pay);
+  const fileDiffers = enMessages.changeBriefing.recheck.diskDiffers.replace('{names}', ship);
+  const saved = { ...RECHECK, error: 'commit-rewritten' as const, diskDiffers: [ship] };
+  const { rerender } = render(withIntl(<Lead recheck={{ ...saved, rewritten: [pay] }} />));
+  expect(screen.getByTestId('lead').textContent).toBe(`${commitHolds} ${fileDiffers}`);
+  rerender(withIntl(<Lead recheck={saved} />));
+  expect(screen.getByTestId('lead').textContent).toBe(fileDiffers);
+});
+
 describe('a recheck Git holds back, on a Korean screen', () => {
-  function Lead({ recheck }: { recheck: RecheckRecord }) {
-    return <p data-testid="lead">{useRecheckLead()(RUN, recheck).text}</p>;
-  }
 
   it.each([
     ['no commit yet', 'git-no-commit'],

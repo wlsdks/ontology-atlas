@@ -190,8 +190,11 @@ describe("a recheck run", () => {
   });
 
   it("reports a commit of a document someone saved meanwhile as failed, names it and keeps the commit to undo", async () => {
-    const result = await runRecheckPass(input(ports({ commit: vi.fn(async () => committed({ written: ["capabilities/pay.md"], rewritten: ["capabilities/pay.md"] })) })));
-    expect(result).toMatchObject({ outcome: "failed", recheck: { error: "commit-rewritten", rewritten: ["capabilities/pay.md"], commit: "b".repeat(40) } });
+    const [pay, ship] = ["capabilities/pay.md", "capabilities/ship.md"];
+    // Git had already read `ship` when it was saved, so the commit holds what Atlas wrote of it.
+    const commit = vi.fn(async () => committed({ written: [pay, ship], rewritten: [pay, ship], diskDiffers: [ship] }));
+    const result = await runRecheckPass(input(ports({ commit })));
+    expect(result).toMatchObject({ outcome: "failed", recheck: { error: "commit-rewritten", rewritten: [pay], diskDiffers: [ship], commit: "b".repeat(40) } });
   });
 
   it("counts a cut file as read only after a source read of it under the repository's root", async () => {
