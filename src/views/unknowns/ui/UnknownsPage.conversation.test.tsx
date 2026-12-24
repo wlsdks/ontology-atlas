@@ -29,8 +29,10 @@ vi.mock('@/widgets/acp-chat-panel/ui/AcpChatPanelBody', async (original) => {
 });
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...(await original<typeof import('@tauri-apps/api/core')>()),
-  invoke: async (command: string) =>
-    command === 'recorded_unknowns' ? { rows: disk.rows, documentsRead: 2, documentsUnreadable: 0 } : null,
+  invoke: async (command: string) => {
+    if (command === 'recorded_unknowns') return { rows: disk.rows, documentsRead: 2, documentsUnreadable: 0 };
+    return command === 'vault_agent_write' ? { kind: 'asks' } : null;
+  },
   isTauri: () => true,
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-document-answers', () => ({
