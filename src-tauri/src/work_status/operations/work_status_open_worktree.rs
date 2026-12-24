@@ -52,7 +52,8 @@ impl Fetches<WorkStatusOpenWorktree> for Running {
         budget: &Budget,
     ) -> Result<Option<OpenWorktree>, Halt<Infallible>> {
         let vault = input.vault_path.granted().ok();
-        let Some(top) = vault.and_then(|vault| crate::git::top_without_git(&vault.into_path())) else {
+        let Some(top) = vault.and_then(|vault| crate::git::top_without_git(&vault.into_path()))
+        else {
             return Ok(None);
         };
         let listed = worktree_folders(&top);
