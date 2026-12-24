@@ -92,7 +92,8 @@ describe('useReviewMark', () => {
     expect(disk).toMatch(/^\uFEFF---\n/);
     expect(disk).not.toBe(`\uFEFF${text}`);
     await pressUndo();
-    await waitFor(() => expect(disk).toBe(`\uFEFF${text}`));
+    await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk).toBe(`\uFEFF${text}`);
   });
 
   it('takes its message away with the screen it was pressed on, and no sooner', async () => {
@@ -141,7 +142,8 @@ describe('useReviewMark', () => {
     await act(() => result.current.release(doc()));
     expect(disk).not.toContain('Who decides');
     await pressUndo();
-    await waitFor(() => expect(disk).toBe(ASKED));
+    await waitFor(() => expect(result.current.marks).toEqual({}));
+    expect(disk).toBe(ASKED);
   });
 
   it('keeps its Undo when the save gives the note its first uid and binds the review to it', async () => {
