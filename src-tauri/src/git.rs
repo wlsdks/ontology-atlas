@@ -1,6 +1,7 @@
 // Git writes stay vault-scoped; bound evidence reads require the recorded source
 // binding and its source grant. Network operations run only on request.
 
+mod asked_vault;
 pub(crate) mod base_line;
 pub(crate) mod briefing;
 mod changes;
@@ -14,7 +15,9 @@ mod held_files;
 pub(crate) mod history;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
+pub(crate) mod operations;
 pub(crate) mod passages;
+pub(crate) mod reads;
 pub(crate) mod recheck;
 pub(crate) mod releases;
 pub(crate) mod remote;
