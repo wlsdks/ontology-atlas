@@ -144,7 +144,7 @@ export function VariableFields({
                   {inKeychain ? <Chip onClick={() => void onUpsert(connector)}>{t('exposedDrop')}</Chip> : null}
                 </div>
               ) : null}
-              {!inKeychain && !entry.exposed && entry.secretName ? (
+              {!inKeychain && !entry.exposed && entry.secretName && !entry.value ? (
                 /* No box: the writer refuses a new literal under this name. */
                 <p
                   data-testid={`${testIdPrefix}-item-variable-refused`}
@@ -153,7 +153,7 @@ export function VariableFields({
                   {t('valueNotInFile')}
                 </p>
               ) : null}
-              {!inKeychain && !entry.exposed && !entry.secretName ? (
+              {!inKeychain && !entry.exposed && (!entry.secretName || entry.value) ? (
                 <Input
                   label={entry.name}
                   size="md"

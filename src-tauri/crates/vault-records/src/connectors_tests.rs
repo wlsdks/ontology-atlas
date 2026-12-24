@@ -115,6 +115,41 @@ fn the_names_taken_for_a_credential_are_the_ones_the_page_took() {
     }
 }
 
+/// The page kept these from the agent and a save took their value out of the file.
+#[test]
+fn a_value_that_is_no_secret_is_told_and_its_server_starts() {
+    for (name, value) in [
+        ("MAX_TOKENS", "4096"),
+        ("TOKENIZER", "o200k"),
+        ("MONKEY", "see"),
+        ("TOKEN_FILE", "/run/token"),
+        ("AUTH", "none"),
+        ("PASS", "1"),
+        ("COOKIE", "off"),
+    ] {
+        let env = json!([{ "name": name, "value": value }]);
+        let (rows, ..) = ready(&json!([server_with(&env)]));
+        let one = &rows[0].server.env[0];
+        assert!(!one.has_plain_secret && !one.is_exposed, "{name}");
+        assert_eq!(one.value.as_deref(), Some(value), "{name}");
+        assert_eq!(one.shown.as_deref(), Some(value), "{name}");
+    }
+}
+
+/// `{"NAME": "value"}` is how other tools write it.
+#[test]
+fn variables_in_a_form_that_is_not_read_do_not_read_as_none() {
+    for list in ["env", "headers"] {
+        let mut row = server_with(&json!([]));
+        row[list] = json!({});
+        assert_eq!(ready(&json!([row])).0.len(), 1);
+        row[list] = json!({ "GH_PAT": "planted" });
+        let (rows, unread, wire) = ready(&json!([row]));
+        assert!(rows.is_empty() && unread.count == 1 && unread.has_secret);
+        assert!(!wire.contains("planted"));
+    }
+}
+
 #[test]
 fn a_token_typed_by_hand_is_in_nothing_that_is_told() {
     const PLANTED: &str = "ntn_planted_by_hand";

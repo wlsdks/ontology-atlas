@@ -40,14 +40,108 @@ pub fn is_secret_name(name: &str) -> bool {
         )
 }
 
-/// Whether a variable or a header an MCP server is given under this name is a secret. Broader than
-/// [`is_secret_name`], since such a name is never a word of prose: one name too many costs a step in
-/// the keychain, one too few leaves a live token in a file that syncs.
+/// Whether a variable or a header an MCP server is given under this name holds a secret, by the words
+/// of the name. A name whose last word says that it is about a secret (`TOKEN_FILE`) holds none.
 pub fn is_secret_variable(name: &str) -> bool {
-    is_secret_name(name) || names_a_credential(name)
+    has_secret_word(&words_of(name))
 }
 
-/// The names whose value Atlas never took from a vault's file.
+/// The same of a value too: `AUTH=none` and `MAX_TOKENS=4096` hold no secret.
+pub fn is_secret_value(name: &str, value: &str) -> bool {
+    const PLAIN: [&str; 12] = [
+        "0", "1", "true", "false", "on", "off", "yes", "no", "none", "null", "enabled", "disabled",
+    ];
+    if PLAIN.iter().any(|word| word.eq_ignore_ascii_case(value)) {
+        return false;
+    }
+    let words = words_of(name);
+    let may_count = words.last().is_some_and(|word| word == "TOKENS");
+    has_secret_word(&words) || (may_count && !is_plain_number(value))
+}
+
+/// `apiKey_2` is `API`, `KEY`.
+fn words_of(name: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut before = ' ';
+    for letter in name.chars() {
+        let begins = letter.is_ascii_uppercase() && before.is_ascii_lowercase();
+        if begins || !letter.is_ascii_alphanumeric() {
+            words.push(String::new());
+        }
+        if let (true, Some(word)) = (letter.is_ascii_alphanumeric(), words.last_mut()) {
+            word.push(letter.to_ascii_uppercase());
+        }
+        before = letter;
+    }
+    let without_number = |word: String| {
+        word.trim_end_matches(|c: char| c.is_ascii_digit())
+            .to_owned()
+    };
+    words
+        .into_iter()
+        .map(without_number)
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+fn has_secret_word(words: &[String]) -> bool {
+    /// Also at the end of a longer word: `GITHUBTOKEN`.
+    const ENDINGS: [&str; 14] = [
+        "TOKEN",
+        "SECRET",
+        "SECRETS",
+        "PASSWORD",
+        "PASSWORDS",
+        "PASSWD",
+        "PASSPHRASE",
+        "CREDENTIAL",
+        "CREDENTIALS",
+        "APIKEY",
+        "APIKEYS",
+        "SECRETKEY",
+        "PRIVATEKEY",
+        "ACCESSKEY",
+    ];
+    const ANYWHERE: [&str; 5] = ["KEY", "BEARER", "AUTHORIZATION", "COOKIE", "COOKIES"];
+    const LAST: [&str; 3] = ["AUTH", "PASS", "KEYS"];
+    /// Too short to say it alone: `PWD` is the folder a program runs in.
+    const LAST_OF_MORE: [&str; 2] = ["PAT", "PWD"];
+    const ABOUT: [&str; 20] = [
+        "FILE",
+        "PATH",
+        "DIR",
+        "NAME",
+        "TYPE",
+        "URL",
+        "URI",
+        "HOST",
+        "PORT",
+        "ENDPOINT",
+        "ISSUER",
+        "LIMIT",
+        "COUNT",
+        "SIZE",
+        "LENGTH",
+        "TTL",
+        "TIMEOUT",
+        "EXPIRY",
+        "ALGORITHM",
+        "PREFIX",
+    ];
+    let Some((last, others)) = words.split_last() else {
+        return false;
+    };
+    let (is, ends) = (
+        |list: &[&str], word: &String| list.contains(&word.as_str()),
+        |word: &String| ENDINGS.iter().any(|end| word.ends_with(end)),
+    );
+    !is(&ABOUT, last)
+        && (words.iter().any(|word| ends(word) || is(&ANYWHERE, word))
+            || is(&LAST, last)
+            || (!others.is_empty() && is(&LAST_OF_MORE, last)))
+}
+
+/// The names whose value Atlas never took from a vault's file, some of them no secret's.
 pub fn names_a_credential(name: &str) -> bool {
     const PARTS: [&str; 11] = [
         "token",
@@ -119,6 +213,9 @@ const TOKEN_PREFIXES: &[&str] = &[
     "sk_test_",
     "sk-",
     "npm_",
+    "ntn_",
+    "lin_api_",
+    "secret_",
     "AKIA",
     "AIza",
 ];
@@ -288,8 +385,11 @@ struct Span {
 fn token_shaped(bytes: &[u8], at: usize, name: &str) -> Option<Span> {
     let has_prefix = TOKEN_PREFIXES
         .iter()
-        .find_map(|prefix| name.strip_prefix(prefix))
-        .is_some_and(|tail| tail.len() >= TOKEN_MIN_TAIL);
+        .find_map(|prefix| Some((*prefix, name.strip_prefix(prefix)?)))
+        .is_some_and(|(prefix, tail)| {
+            // `secret_rotation_handler` is a name.
+            tail.len() >= TOKEN_MIN_TAIL && (prefix != "secret_" || !tail.contains(['_', '-']))
+        });
     let (from, to) = if has_prefix {
         (at, at + name.len())
     } else {
@@ -838,21 +938,75 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_variables_name_is_judged_more_broadly_than_a_word_of_prose() {
+    fn a_variables_name_is_judged_by_its_words() {
         for name in [
             "GH_PAT",
             "COOKIE",
             "DB_PASS",
             "KEY_ID",
-            "MY_TOKENS",
             "bearer",
+            "X-Api-Key",
+            "apiKey",
+            "accessToken",
+            "GITHUBTOKEN",
+            "TOKEN_2",
+            "API_KEYS",
+            "X-Auth",
+            "OLD_DB_PWD",
+            "AWS_SECRET_ACCESS_KEY",
         ] {
             assert!(is_secret_variable(name), "{name}");
         }
-        for name in ["PATH", "NODE_ENV", "DATABASE_URL", "COMPASS"] {
+        for name in [
+            "PATH",
+            "PWD",
+            "PAT",
+            "NODE_ENV",
+            "DATABASE_URL",
+            "COMPASS",
+            "TOKENIZER",
+            "MONKEY",
+            "TOKEN_FILE",
+            "MAX_TOKENS",
+            "KEYBOARD",
+            "SECRETARY",
+            "AUTH_MODE",
+            "KEY_PATH",
+            "",
+        ] {
             assert!(!is_secret_variable(name), "{name}");
         }
         assert!(!is_secret_name("tokens") && !is_secret_name("key"));
+    }
+
+    #[test]
+    fn a_plain_word_or_a_count_under_a_secrets_name_is_no_secret() {
+        for (name, value) in [
+            ("AUTH", "none"),
+            ("PASS", "1"),
+            ("COOKIE", "Off"),
+            ("MAX_TOKENS", "4096"),
+        ] {
+            assert!(!is_secret_value(name, value), "{name}");
+        }
+        for (name, value) in [
+            ("PASS", "1234"),
+            ("MY_TOKENS", "ab,cd"),
+            ("AUTH", "nonesuch"),
+        ] {
+            assert!(is_secret_value(name, value), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_token_is_known_by_its_prefix() {
+        for prefix in ["ntn_", "secret_", "lin_api_"] {
+            assert!(
+                holds_secret(&format!("{prefix}{}", "a1".repeat(12))),
+                "{prefix}"
+            );
+        }
+        assert!(!holds_secret("run secret_rotation_handler_task"));
     }
 
     #[test]

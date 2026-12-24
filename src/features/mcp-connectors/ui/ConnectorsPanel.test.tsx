@@ -1327,6 +1327,16 @@ describe('a connector a shared folder switched on, in the app', () => {
     expect(vault.files.get('.ontology-atlas/connectors.json')).toBe(seed);
   });
 
+  it('shows a plain word under a secret\'s name, without a warning', async () => {
+    const vault = fakeConnectorsVault(seeded({ ...stdioRecord, env: [{ name: 'AUTH', value: 'none' }] }));
+    draw(<Panel handle={vault.handle} />);
+    await screen.findByTestId('connectors-item');
+    expect(screen.queryByTestId('connectors-item-exposed')).toBeNull();
+    openDetail();
+    expect(await screen.findByTestId('connectors-item-variable-value')).toHaveValue('none');
+    expect(screen.queryByTestId('connectors-item-variable-refused')).toBeNull();
+  });
+
   describe('a tick on a screen that is no longer true', () => {
     const typed = { ...stdioRecord, env: [{ name: 'GH_PAT', value: 'the-old-one' }] };
     const ref = 'connector:c1:GH_PAT';

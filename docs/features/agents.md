@@ -368,7 +368,9 @@ vault server.
   such as `NOTION_TOKEN` its server stays off until the token is in the keychain. Under one
   Atlas did not take for a secret before (`GH_PAT`, `DB_PASS`, a password in an address), the
   server goes on working, the row warns, and the tick in its settings moves the value into the
-  keychain. A secret in the arguments or the address is only warned of.
+  keychain. A secret in the arguments or the address is only warned of. A name is judged by its
+  words, and a plain word or a count is no secret: `TOKEN_FILE`, `MAX_TOKENS=4096` and
+  `AUTH=none` are ordinary values.
 - **What Allow would start is not hidden.** The consent card shows command, arguments and
   address whole. Of a variable's value it masks only the secret; a value is hidden whole
   when its name says it is a secret or it is too long to take apart. The card names what it
@@ -378,7 +380,8 @@ vault server.
   changed since is refused, the row then shows what it is now, and the keychain is left as it
   was. A value never moves over one the keychain already holds. Two rows with one id are
   both kept off, since neither the keychain nor this Mac's consent can tell them apart; one of
-  them can be removed. Rows this Atlas cannot read are counted, not passed over.
+  them can be removed. Rows this Atlas cannot read, such as one whose `env` is an
+  object, are counted, not passed over.
 - **The folder's switch is not this Mac's consent.** A folder can arrive switched on (a
   clone, a synced drive, a pull), so in the app a connector attaches only when the folder
   has it on **and** this Mac allowed it exactly as it now reads: its name, command and
