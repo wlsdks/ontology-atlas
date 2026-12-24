@@ -776,7 +776,10 @@ fn forget_folder(root_path: &str, staying_root_paths: Vec<String>) -> Result<(),
     // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
     let change = super::grants::forget_recorded_root(&root, &staying)?;
     if change.is_none() && !is_granted {
-        return Err("folder-permission-not-found".into());
+        return Err(crate::coded_error::coded(
+            "folder-permission-not-found",
+            "no recorded folder grants it",
+        ));
     }
     if let Err(why) = delete_traces(&root, crate::harness_improve::runtime::forget) {
         if let Some(change) = &change {
@@ -1067,7 +1070,8 @@ mod tests {
         let climbed = granted.join("..").join(other.file_name().unwrap());
         for unlisted in [&*other, &*stray, &climbed] {
             let answer = forget_folder(&unlisted.to_string_lossy(), Vec::new());
-            assert_eq!(answer, Err("folder-permission-not-found".into()));
+            let same = "folder-permission-not-found: no recorded folder grants it";
+            assert_eq!(answer, Err(same.into()));
         }
         for unlisted in [&other, &stray] {
             assert_eq!(

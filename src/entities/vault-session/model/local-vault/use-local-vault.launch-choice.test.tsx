@@ -304,7 +304,7 @@ describe('taking a folder off the list', () => {
   });
 
   it('takes the row off but says so when no permission of the folder is found', async () => {
-    forgetVaultIndex.mockRejectedValueOnce('folder-permission-not-found');
+    forgetVaultIndex.mockRejectedValueOnce('folder-permission-not-found: no recorded folder grants it');
     const hook = renderHook(() => useLocalVaultInternal());
     await waitFor(() => expect(hook.result.current.status).not.toBe('restoring'));
     await act(async () => {
