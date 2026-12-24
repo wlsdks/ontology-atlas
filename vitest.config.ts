@@ -132,6 +132,7 @@ const domUnitFiles = [
   'src/views/home/model/map-canvas/use-spotlight-fit-transition.test.ts',
   'src/views/home/model/map-readouts/use-held-flag.test.ts',
   'src/views/home/model/project-source/use-unbound-project-source.test.ts',
+  'src/views/home/model/route-state/use-map-view-sync.test.ts',
   'src/views/home/model/trail/session-trail-store.test.ts',
   'src/views/home/model/trail/use-footprint-trail.test.ts',
   'src/views/home/model/use-map-waits-for-folder.test.ts',

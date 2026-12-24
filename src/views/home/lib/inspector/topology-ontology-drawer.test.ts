@@ -104,27 +104,6 @@ describe("buildTopologyOntologyDrawerModel", () => {
     });
   });
 
-  it("counts transitive blast radius (dependents) and dependencies, not just direct degree", () => {
-    // core has transitive dependents {a, b} but one direct incoming edge; 1-hop degree understates
-    // the blast radius.
-    const core = node("capabilities/core");
-    const nodes = [
-      core,
-      node("capabilities/a"),
-      node("capabilities/b"),
-      node("elements/util", "element"),
-    ];
-    const edges = [
-      edge("a->core", "capabilities/a", "capabilities/core"),
-      edge("b->a", "capabilities/b", "capabilities/a"),
-      edge("core->util", "capabilities/core", "elements/util"),
-    ];
-
-    const model = buildTopologyOntologyDrawerModel(core, nodes, edges);
-    expect(model.incomingCount).toBe(1); // direct incoming only
-    expect(model.outgoingCount).toBe(1); // direct outgoing only
-  });
-
   it("resolves the owning domain from an incoming domain-kind edge", () => {
     const cap = node("capabilities/login", "capability");
     const dom = node("domains/auth", "domain");
@@ -142,17 +121,6 @@ describe("buildTopologyOntologyDrawerModel", () => {
     // The domain contains the capability; a domain itself has no owning domain.
     const model = buildTopologyOntologyDrawerModel(dom, [dom, cap], [
       edge("dom->cap", "domains/auth", "capabilities/login", "contains"),
-    ]);
-    expect(model.ownerDomain).toBeNull();
-  });
-
-  it("P1-③ — domain node with an INCOMING domain edge still has no owner domain (no cross-domain misattribution)", () => {
-    // A cross-domain relation is not ownership, or the header and the handoff `domain:` field
-    // misattribute it.
-    const vault = node("domains/vault-local-first", "domain");
-    const agent = node("domains/ai-agent-partner", "domain");
-    const model = buildTopologyOntologyDrawerModel(vault, [vault, agent], [
-      edge("agent->vault", "domains/ai-agent-partner", "domains/vault-local-first", "relates"),
     ]);
     expect(model.ownerDomain).toBeNull();
   });

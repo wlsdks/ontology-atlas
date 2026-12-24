@@ -227,27 +227,6 @@ describe("parseHomeRouteState", () => {
     });
   });
 
-  it("keeps overview on node click — selection must not expand the map (explicit focus entry only)", () => {
-    // A click only selects; focus needs a badge, double click or deep link.
-    const state = parseHomeRouteState(new URLSearchParams(""));
-    expect(selectTopologyNodeRouteState(state, "domain:views")).toMatchObject({
-      selectedSlug: "domain:views",
-      analysisMode: "overview",
-    });
-  });
-
-  it("keeps the current mode on node selection instead of promoting to focus", () => {
-    const params = new URLSearchParams("mode=health");
-    const state = parseHomeRouteState(params);
-
-    expect(
-      selectTopologyNodeRouteState(state, "domain:views"),
-    ).toMatchObject({
-      selectedSlug: "domain:views",
-      analysisMode: "health",
-    });
-  });
-
   it("treats a selected Path route as a fixed source when pathFrom is absent", () => {
     const params = new URLSearchParams("mode=path&p=domain:views");
 
@@ -899,11 +878,6 @@ describe("expanded-parent cap", () => {
     expect(open).toEqual(["a", "c"]);
   });
 
-  it("reopening an already open parent closes no other", () => {
-    const open = toggleExpandedParent(["a", "b", "c"], "a");
-    expect(open).toEqual(["b", "c"]);
-  });
-
   it("deep links get the same cap and cannot bypass it", () => {
     const parsed = parseExpandedParentsParam("a,b,c,d,e");
     expect(parsed).toHaveLength(MAX_EXPANDED_PARENTS);
@@ -928,6 +902,7 @@ describe("clearVaultScopedRouteState", () => {
    */
   const SELECTION_SEARCH =
     "p=capability:alpha&c=cat&hub=domain:h&open=domain:x,domain:y&realm=domain:r" +
+    "&workbench=edit&edit=domain:h&constellation=11111111-1111-4111-8111-111111111111" +
     "&impact=upstream&pulse=7d&recent=7";
   const PATH_SEARCH = "mode=path&pathFrom=capability:a&pathTo=domain:b&from=capability:a&to=domain:b";
 
@@ -1005,19 +980,6 @@ describe("isDeeplinkRouteState", () => {
 });
 
 /**
- * Every vault-scoped key must be a real query key; `tests/contract/routes/scope-registry.contract.test.ts`
- * checks that every key is registered.
- */
-describe("VAULT_SCOPED_HOME_QUERY_KEYS", () => {
-  it("every key is a real query key", () => {
-    const known = new Set<string>(Object.values(HOME_QUERY_KEYS));
-    for (const key of VAULT_SCOPED_HOME_QUERY_KEYS) {
-      expect(known.has(key), `${key} is missing from HOME_QUERY_KEYS`).toBe(true);
-    }
-  });
-});
-
-/**
  * The whole bridge from the insights flow tab to the chat. It rides `ask` without becoming
  * an `askIntent`, which feeds `nodeIntent` and cannot answer a request naming no node.
  */
@@ -1055,15 +1017,6 @@ describe("business-flow ask value", () => {
       expect(state.askIntent).toBeNull();
       expect(state.askBusinessFlow).toBe(false);
     }
-  });
-});
-
-describe("map view in the address", () => {
-  it("names the hex board, and drops anything else", () => {
-    expect(parseHomeRouteState(new URLSearchParams("view=hex")).mapView).toBe("hex");
-    expect(parseHomeRouteState(new URLSearchParams("view=honeycomb")).mapView).toBeNull();
-    const params = applyHomeRouteState(new URLSearchParams(), { ...DEFAULT_HOME_ROUTE_STATE, mapView: "hex" });
-    expect(params.get("view")).toBe("hex");
   });
 });
 

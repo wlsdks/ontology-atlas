@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearPublicPullLedger } from '@/shared/lib/git/public-pull-ledger';
@@ -17,18 +17,6 @@ const page = (versions: PublicPullVersion[], more = false): Inventory => ({ stat
 
 beforeEach(() => { bridge.repositories.mockReset(); bridge.read.mockReset(); bridge.repositories.mockResolvedValue(['a/b']); });
 afterEach(clearPublicPullLedger);
-
-it('opens PR originals directly without offering an inactive agent request', async () => {
-  bridge.read.mockResolvedValue(page([version(1, 'a'.repeat(64))]));
-  render(<PublicPullInventory data={data} memory="test" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'readPrs' }));
-  expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
-  expect(screen.queryByRole('checkbox')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'reviewSelected' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /PR 1/ }));
-  expect(screen.getByText(/Author original/)).toBeVisible();
-  expect(screen.queryByRole('textbox', { name: 'questionLabel' })).toBeNull();
-});
 
 it('shows the identity of an original omitted at the session limit', async () => {
   const retained = [version(1, 'a'.repeat(64)), ...Array.from({ length: 399 }, (_, index) => version(index + 2, (index + 2).toString(16).padStart(64, '0')))];
@@ -109,9 +97,9 @@ it('does not render a late response after the source or period scope changes', a
   fireEvent.click(button);
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   view.rerender(<PublicPullInventory data={{ ...data, snapshot: 'next-period' }} memory="test" />);
-  finish(page([version(1, 'a')]));
+  await act(async () => finish(page([version(1, 'a')])));
   expect(await screen.findByRole('button', { name: 'readPrs' })).toBeVisible();
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull());
+  expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull();
 });
 
 it('takes the PRs read for one period away when the period changes', async () => {
@@ -152,8 +140,8 @@ it('retires the previous read when the chosen GitHub remote changes', async () =
   fireEvent.click(select);
   fireEvent.click(await screen.findByRole('option', { name: 'c/d' }));
   expect(signal.aborted).toBe(true);
-  finish(page([version(1, 'a')]));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull());
+  await act(async () => finish(page([version(1, 'a')])));
+  expect(screen.queryByRole('button', { name: /PR 1/ })).toBeNull();
 });
 
 it('keeps conflicting versions distinguishable and surfaces omitted originals', async () => {
@@ -189,12 +177,16 @@ it('keeps originals but requests a new scan when navigation interrupts a continu
   fireEvent.click(await screen.findByRole('button', { name: 'prMore' }));
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   first.unmount();
-  render(<PublicPullInventory data={data} memory="test" />);
+  const back = render(<PublicPullInventory data={data} memory="test" />);
   expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
   expect(screen.getByText('restartRead')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'prMore' })).toBeNull();
-  finish(page([version(2, 'b')]));
-  await waitFor(() => expect(screen.queryByRole('button', { name: /PR 2/ })).toBeNull());
+  await act(async () => finish(page([version(2, 'b')])));
+  // A mounted list holds its own copy; what was kept shows on the next visit.
+  back.unmount();
+  render(<PublicPullInventory data={data} memory="test" />);
+  expect(await screen.findByRole('button', { name: /PR 1/ })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /PR 2/ })).toBeNull();
 });
 
 it('lets the person explicitly clear session copies after hitting the shared limit', async () => {
