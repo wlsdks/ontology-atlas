@@ -7,8 +7,9 @@ import path from 'node:path';
 
 import { stageWindowsReleaseAssets, windowsInstallerName } from './stage-windows-release-assets.mjs';
 
-test('stages one NSIS installer under a deterministic public name with SHA-256', () => {
+test('stages one NSIS installer under a deterministic public name with SHA-256', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-windows-stage-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bundleDir = path.join(root, 'bundle');
   const nsisDir = path.join(bundleDir, 'nsis');
   const outDir = path.join(root, 'release-upload');
@@ -29,8 +30,9 @@ test('stages one NSIS installer under a deterministic public name with SHA-256',
   );
 });
 
-test('stages the exact installer bytes that were hashed even if the source changes', () => {
+test('stages the exact installer bytes that were hashed even if the source changes', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-windows-stage-swap-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bundleDir = path.join(root, 'bundle');
   const nsisDir = path.join(bundleDir, 'nsis');
   const outDir = path.join(root, 'release-upload');
@@ -68,11 +70,11 @@ test('stages the exact installer bytes that were hashed even if the source chang
   assert.deepEqual(fs.readFileSync(sourcePath), replacementBytes, 'fixture did not swap the source');
   assert.deepEqual(stagedBytes, originalBytes);
   assert.equal(checksum, `${stagedSha}  ${publicName}\n`);
-  fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('fails closed when the NSIS output is missing or ambiguous', () => {
+test('fails closed when the NSIS output is missing or ambiguous', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-windows-stage-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const bundleDir = path.join(root, 'bundle');
   const nsisDir = path.join(bundleDir, 'nsis');
   fs.mkdirSync(nsisDir, { recursive: true });
