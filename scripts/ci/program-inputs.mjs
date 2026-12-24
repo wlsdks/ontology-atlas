@@ -3,7 +3,7 @@
  * Names, records and checks what a cached Rust program is built from, for the CI jobs that build one
  * program for a whole run (the plan job of `checks.yml`).
  *
- *   node scripts/ci/program-inputs.mjs digest --program=site-data|mcp-server
+ *   node scripts/ci/program-inputs.mjs digest --program=site-data|mcp-server|source-rules
  *       prints the digest of everything the program is built from (`programDigest`), its cache key
  *   node scripts/ci/program-inputs.mjs record --program=...
  *       after a build: compares what Cargo read with what the digest names, then writes the digest to
@@ -25,17 +25,20 @@ import { lockReachesProgram, programDigest, readsWholeLock, unnamedReads } from 
 import { SITE_DATA_CARGO_BUILD, siteDataBuildInputs, siteDataInputsDigest, siteDataProgramPath } from '../packaging/build-site-data.mjs';
 import { CARGO_PACKAGE, hostProgramTriple, sidecarPath } from '../packaging/rust-mcp-program.mjs';
 import { builtMcpProgram, goldensProgram } from './build-helper-programs.mjs';
+import { SOURCE_RULES, sourceRuleInputs, sourceRulePrograms } from './source-rules.mjs';
 
 /** What builds and places the programs in CI, beside `build-site-data.mjs`. */
 const HELPER_BUILD = fileURLToPath(new URL('./build-helper-programs.mjs', import.meta.url));
-/** What it imports to build and place the MCP program. */
+/** What builds and places the tests of `source-rules`. */
+const SOURCE_RULES_BUILD = fileURLToPath(new URL('./source-rules.mjs', import.meta.url));
+/** What `build-helper-programs.mjs` imports to build and place the MCP program. */
 const MCP_BUILD_SCRIPTS = Object.freeze(['scripts/packaging/rust-mcp-program.mjs', 'scripts/lib/packaging/mcp-binary.mjs']);
 
 /**
  * Each program: where it is placed, where Cargo leaves it, its input files and its digest. `cargo`
  * is the command that built it, for a program with a build script that reads the whole lock file.
- * `twin` is the same crate built with one more feature, from the same files and cached beside it, so
- * the two are recorded and refused together.
+ * `twins` are further programs of the same files, cached beside it (the same crate with one more
+ * feature, the other tests of a crate), so they are recorded and refused together.
  */
 export const PROGRAMS = Object.freeze({
   'site-data': {
@@ -48,13 +51,20 @@ export const PROGRAMS = Object.freeze({
   [CARGO_PACKAGE]: {
     placed: (root) => sidecarPath(root, hostProgramTriple()),
     built: builtMcpProgram,
-    twin: goldensProgram,
+    twins: (root) => [goldensProgram(root)],
     files: serverBuildInputs,
     digest: (root) => programDigest(root, {
       crate: CARGO_PACKAGE,
       files: serverBuildInputs(root),
       scripts: [HELPER_BUILD, ...MCP_BUILD_SCRIPTS.map((script) => path.join(root, script))],
     }),
+  },
+  [SOURCE_RULES]: {
+    placed: (root) => sourceRulePrograms(root)[0],
+    built: (root) => sourceRulePrograms(root)[0],
+    twins: (root) => sourceRulePrograms(root).slice(1),
+    files: sourceRuleInputs,
+    digest: (root) => programDigest(root, { crate: SOURCE_RULES, files: sourceRuleInputs(root), scripts: [SOURCE_RULES_BUILD] }),
   },
 });
 
@@ -68,10 +78,10 @@ function cargoMessages(root, cargo) {
   return stdout;
 }
 
-/** Writes the digest beside the built program and its twin, or throws naming what the digest leaves out. */
+/** Writes the digest beside the built program and its twins, or throws naming what the digest leaves out. */
 export function recordInputs(root, program, { messages = cargoMessages } = {}) {
-  const { placed, built, twin, cargo, files, digest } = PROGRAMS[program];
-  const programs = [{ placed: placed(root), built: built(root) }, ...(twin ? [{ placed: twin(root), built: twin(root) }] : [])];
+  const { placed, built, twins, cargo, files, digest } = PROGRAMS[program];
+  const programs = [{ placed: placed(root), built: built(root) }, ...(twins?.(root) ?? []).map((twin) => ({ placed: twin, built: twin }))];
   for (const each of programs) {
     if (!existsSync(each.placed)) throw new Error(`${path.relative(root, each.placed)} is not built`);
     const dependencyList = readFileSync(`${each.built.replace(/\.exe$/, '')}.d`, 'utf8');
@@ -89,11 +99,11 @@ export function recordInputs(root, program, { messages = cargoMessages } = {}) {
   for (const each of programs) writeFileSync(recordOf(each.placed), `${digest(root)}\n`);
 }
 
-/** Why the placed program or its twin must not be handed on, or null when this checkout builds the same. */
+/** Why the placed program or a twin must not be handed on, or null when this checkout builds the same. */
 export function inputsRefusal(root, program) {
-  const { placed, twin, digest } = PROGRAMS[program];
+  const { placed, twins, digest } = PROGRAMS[program];
   const current = digest(root);
-  for (const each of [placed(root), ...(twin ? [twin(root)] : [])]) {
+  for (const each of [placed(root), ...(twins?.(root) ?? [])]) {
     const name = path.relative(root, each);
     if (!existsSync(each)) return `${name} is missing`;
     if (!existsSync(recordOf(each))) return `${name} does not say what it was built from`;

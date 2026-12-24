@@ -210,7 +210,7 @@ stake.
 *Held by.* The type: `End` is a closed enum chosen in `Start`, and the function that signals takes
 a `ProcessKey`, never an integer, or the uncollected `Child`, whose number is its own until it is
 waited for. Clippy `disallowed-methods` for `libc::kill` and `killpg` and `rustix`'s own outside
-`machine-calls`, and `act-door/tests/structure_rules.rs` for the code of every system. `Child::kill`
+`machine-calls`, and `source-rules/tests/structure_rules.rs` for the code of every system. `Child::kill`
 stays allowed: the standard library sends nothing once the child is collected. The test of each row uses a scripted program that ignores TERM.
 
 ## 8. Across the joints

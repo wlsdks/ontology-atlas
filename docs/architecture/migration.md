@@ -23,7 +23,7 @@ The paths and line numbers of this file, and of every file in this package, are 
 `06a843d95d`, where the branch `integration/deps-and-idioms-2026-12-21` landed (#4879), with
 `chore/rust-latest-idioms` and `chore/dead-code` in it, and the fix #4883 (`7b27888588`). #4879's
 last commits also changed `src/views/change-briefing/model/use-period-narrative.ts` and the
-`confined-files` boundary test (`src-tauri/crates/confined-files/tests/family_boundary.rs`); no
+`source-rules` boundary test (`src-tauri/crates/source-rules/tests/family_boundary.rs`); no
 slice's claim depends on either. What the base brings for this plan:
 
 | It brings | So this plan |
@@ -386,7 +386,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S31. The app crate's modules stand in one order** |
 |---|---|
 | Does | moves what a module borrowed from one above it to where its meaning is, and passes the rest in from the root, until no module reaches itself; adds T23, which refuses a cycle by its shortest path |
-| Owns | `src-tauri/src/lib.rs`, the modules at each cut edge, `act-door/tests/structure_rules/module_cycles.rs` |
+| Owns | `src-tauri/src/lib.rs`, the modules at each cut edge, `source-rules/tests/structure_rules/module_cycles.rs` |
 | Needs | nothing; it goes before S06, so that a family can leave the app crate without the others |
 | Keeps | every command, wire answer and the words of every log line; the lines of a moved file carry its new module as their target |
 | Fails today | T23 on the tree: 19 modules stand in one cycle, the shortest `acp -> connectors -> acp` |
@@ -811,7 +811,7 @@ pass the door (S10).
   own formats with no case of T22: one waits for S10, eight for S28, and 29 belonged to no slice.
   They get one of their own, with the consent files and the undo store first, because only those
   lose what a person cannot get back. Until then each stands in `NO_CASE_YET` of
-  `act-door/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.
+  `source-rules/tests/app_files_inventory/newer_cases.rs`, whose counts only fall.
 - 2026-12-24: the design review of S04 part 2 (Running's twelve reads in the catalogue) settled these.
   - A command, its wrapper and its line on the handler list go in the commit that adds its
     operation. The first version kept all twelve beside the catalogue, where nothing could reach

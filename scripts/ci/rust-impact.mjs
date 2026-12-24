@@ -267,7 +267,7 @@ export function repositoryPathOf(literal) {
 
 /** A Rust file that climbs from its package to the checkout, so a plain literal in it can be a repository path. */
 const findsCheckout = (text) =>
-  /\brepository_root\(/.test(text) || (text.includes('CARGO_MANIFEST_DIR') && /"\/?\.\.(?:\/\.\.)*\/?"/.test(text));
+  /\b(?:repository_root|source_rules::checkout)\(/.test(text) || (text.includes('CARGO_MANIFEST_DIR') && /"\/?\.\.(?:\/\.\.)*\/?"/.test(text));
 const CLIMBS = /^\/?(?:\.\.\/)+/;
 const TEST_FILE = /(?:^|\/)tests\/|(?:^|[/_])tests\.rs$/;
 
@@ -321,7 +321,7 @@ const covers = (read, file) => {
   const folders = file.split('/');
   return read.split('/').every((part, at) => part === folders[at] || (part.startsWith('{') && folders[at] !== undefined));
 };
-const BOUNDARY_PACKAGE = 'confined-files';
+const BOUNDARY_PACKAGE = 'source-rules';
 
 /**
  * The packages a changed file selects: `{ every: reason }`, or `{ crates }` with, for a file only

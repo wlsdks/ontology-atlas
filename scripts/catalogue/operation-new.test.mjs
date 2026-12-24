@@ -150,7 +150,7 @@ describe('the scaffold', () => {
     for (const line of ['\nact-door = {', '\nserde = {', '\n[dev-dependencies]\n', '\n\n[lints]\n']) once(manifest, line);
     const root = 'src-tauri/crates/desk-care/src/lib.rs';
     for (const line of ['\nmod owner;', '\nmod operations;', '\npub use operations::register;', '\npub use reads::Reads;']) once(root, line);
-    once('src-tauri/crates/confined-files/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
+    once('src-tauri/crates/source-rules/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
     once('src-tauri/Cargo.toml', '\ndesk-care = { path = "crates/desk-care" }');
     once('src-tauri/src/lib.rs', '\n    desk_care::register(catalogue, &desk_care::Reads);\n}');
   });

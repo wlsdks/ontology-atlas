@@ -24,7 +24,7 @@
 #                 file from this build's for all of them
 #
 # A temporary beside its target, and the copy a damaged file is set aside as, belong to the target's
-# line. Held by `crates/act-door/tests/app_files_inventory.rs`, and for the page's files by
+# line. Held by `crates/source-rules/tests/app_files_inventory.rs`, and for the page's files by
 # `tests/contract/architecture/page-written-records.contract.test.ts`.
 
 [[file]]

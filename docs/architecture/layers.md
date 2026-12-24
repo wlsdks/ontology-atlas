@@ -32,7 +32,7 @@ Record `4ad7e639` and its test stay as they are.
 
 - Every workspace crate states a kind and a domain in its manifest, and the register in
   `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/confined-files/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+  `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   program; a service crate never depends on a service crate; a rule crate depends on a rule crate

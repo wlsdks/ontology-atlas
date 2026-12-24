@@ -19,6 +19,7 @@ import { readDurations } from './vitest-weights.mjs';
 import { knownAgainst } from '../lib/ci/known-against-base.mjs';
 import { importClosure, readTestReach } from '../lib/import-graph/test-reach.mjs';
 import { filesNamedBy, packageScriptFiles } from '../lib/ci/package-script-files.mjs';
+import { needsNoCargo } from '../lib/ci/source-rules-command.mjs';
 import { CATALOGUE_CHECK_COMMAND, RUST_LINT_COMMAND, RUST_PLAN_RULES_COMMAND, WINDOWS_RUST_LINT_COMMAND, isRustCrateTestCommand } from '../lib/check-rules/desktop.mjs';
 
 import { PLANNED_PATHS } from '../lib/check-rules/ci.mjs';
@@ -44,11 +45,12 @@ const CARGO_METADATA_GATES = ['pnpm licenses:check', 'pnpm notice:check'];
 
 /**
  * Whether one of `commands` starts cargo, so its machine installs the toolchain and restores the Rust
- * cache first. `pnpm mcp:differential:build` starts none there: the machine is handed that program.
+ * cache first. `pnpm mcp:differential:build` starts none there: the machine is handed that program, and
+ * the programs of the tests that only read source (`needsNoCargo`).
  */
 export function usesCargo(commands) {
-  return commands.some((command) => CARGO_METADATA_GATES.includes(command) ||
-    command.split('&&').some((part) => /^\s*cargo /.test(part)));
+  return commands.some((command) => !needsNoCargo(command) && (CARGO_METADATA_GATES.includes(command) ||
+    command.split('&&').some((part) => /^\s*cargo /.test(part))));
 }
 
 export const FULL_LANE_COMMANDS = Object.freeze({
@@ -119,7 +121,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'pnpm architecture:check',
     // A full plan can carry Rust too, so the files the app writes, its operations and its module
     // graph are held here as they are in a plan of the changed paths.
-    'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules',
+    'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules',
     'pnpm test:catalogue',
     'pnpm docs:move -- --check',
   ]),
@@ -829,12 +831,14 @@ const WAIT_SAVED_PER_SECOND = 1.5;
  * each other there). The other 55 average 1.7 s. The comparison with the goldens took 105 s there with
  * the build of its program, which a machine is now handed; the build was 64% of that command in four
  * runs of 24 December 2026 (51630701521, 51628728134, 51627026422, 51624945110), so 38 s are left.
+ * The structure tests run from a handed program too: 16 s was their running time without optimisation in
+ * three runs of the same day (51639086008, 51638832173, 51637518916); compiling them took 32 to 38 s.
  */
 export const COMMAND_SECONDS = Object.freeze({
   'pnpm lint': 133,
   [PROGRAM_SIZE_COMMAND]: 117,
   'pnpm mcp:differential:build && pnpm test:mcp:differential && pnpm mcp:differential': 38,
-  'cargo test --manifest-path src-tauri/Cargo.toml -p act-door --test app_files_inventory --test structure_rules': 46,
+  'cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test app_files_inventory --test structure_rules': 16,
   'pnpm test:perf': 38,
   'pnpm test:desktop:check': 33,
   'pnpm typecheck': 32,

@@ -531,7 +531,7 @@ each new caller would need its own copy.
 answered in section 2. The repository already refuses a function by lint outside its one allowed
 place (`src-tauri/clippy.toml` refuses each network send outside the calls that say why they may) and
 already proves with a planted bypass that a write cannot skip its check
-(`confined-files/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
+(`source-rules/tests/family_boundary.rs:835-911`, `mcp-server/src/dispatch.rs:236`). SOURCE runtime S23: a
 host interface whose methods each name an operation, refuse unknown fields and log every change
 under the caller's identity, with its reference generated from the schemas. Atlas's gap is the one
 section 1 measures: no command knows its caller, and a change can be made with no log line. SOURCE runtime S25, S34: a state

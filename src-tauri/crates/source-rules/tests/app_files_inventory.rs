@@ -49,7 +49,7 @@ mod shipped_source;
 mod write_calls;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use file_list::{Line, Place};
 use other_writers::{NAMED_ONLY, NO_APP_FILE, PASSES_ON};
@@ -61,7 +61,7 @@ const UNLISTED: &str = "[R-PERS-1] this path is not in app-files.toml: add its l
 const FILES_AT_LEAST: usize = 1_000;
 
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    source_rules::checkout().join("src-tauri")
 }
 
 /// What the writers of one name call, and the file names they spell.

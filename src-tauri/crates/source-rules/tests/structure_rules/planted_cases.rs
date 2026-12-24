@@ -143,13 +143,12 @@ fn what_is_answered_at_once_names_nothing_that_waits() {
 
 #[test]
 fn the_reason_a_template_leaves_open_is_written_before_it_passes() {
-    let templates = [
-        include_str!("../operation_templates/new_query.rs"),
-        include_str!("../operation_templates/new_cue.rs"),
-    ];
-    for template in templates {
+    let folder =
+        source_rules::checkout().join("src-tauri/crates/act-door/tests/operation_templates");
+    for template in ["new_query.rs", "new_cue.rs"] {
+        let template = std::fs::read_to_string(folder.join(template)).expect("a template");
         let left = "ontology_atlas::shelf::operations::new_one";
-        let offences = found(LISTED, GOOD, &[(left, template)]);
+        let offences = found(LISTED, GOOD, &[(left, template.as_str())]);
         assert!(
             offences
                 .iter()
