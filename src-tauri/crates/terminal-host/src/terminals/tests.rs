@@ -638,6 +638,11 @@ fn first_of(message: &str) -> ClaudeStart {
     ClaudeStart::First { session, message }
 }
 
+fn spare_of_none() -> ClaudeStart {
+    let (session, spare) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    ClaudeStart::ContinueOrSpare { session, spare }
+}
+
 fn continued(session: Uuid, message: &str) -> ClaudeStart {
     let message = message.to_string();
     ClaudeStart::Continue { session, message }
@@ -724,7 +729,6 @@ fn a_continued_session_that_never_began_begins_with_its_message_and_only_then() 
     }
 }
 
-/// Starts of the stand-in, one line each with its arguments.
 #[test]
 fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
     for shell in ["/bin/zsh", "/bin/bash"] {
@@ -784,9 +788,166 @@ fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
     }
 }
 
+/// Starts of the stand-in, one line each with its arguments.
 fn starts(desk: &Desk) -> Vec<String> {
     let written = fs::read_to_string(desk.work().join("starts")).unwrap_or_default();
     written.lines().map(String::from).collect()
+}
+
+/// `known` holds the conversations there are, and each is refused as often as its file says.
+const KNOWS_ITS_CONVERSATIONS: &str = r#"#!/bin/bash
+echo "$1 $2 $#" >> starts
+if [ "$1" = --resume ]; then
+  [ -e "known-$2" ] && [ ! -e "refused-$2" ] || exit 1
+else
+  [ ! -e "known-$2" ] || exit 1
+  touch "known-$2"
+fi
+echo "at $2"
+read -r typed
+exit "${typed:-0}"
+"#;
+
+#[test]
+fn a_spare_begins_only_where_the_conversation_is_refused_at_once_and_never_before_it() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        desk.program("claude", KNOWS_ITS_CONVERSATIONS);
+        let (session, spare) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let refused = desk.work().join(format!("refused-{session}"));
+        fs::write(desk.work().join(format!("known-{session}")), "").unwrap();
+        fs::write(&refused, "").unwrap();
+        let goes_on = |at: Uuid, began_anew: bool, leaves: &str, starts_of: &[(&str, Uuid)]| {
+            let _ = fs::remove_file(desk.work().join("starts"));
+            let start = ClaudeStart::ContinueOrSpare { session, spare };
+            let id = desk.open(Program::Claude(start));
+            let screen = desk.watch(&id);
+            screen.wait_for(&format!("at {at}"));
+            desk.terminals.write(&id, "\u{1a}").unwrap();
+            screen.wait_for("ready> ");
+            desk.run(&id, "exit");
+            until(
+                "it to run on",
+                || desk.listed(&id).agent == Some(Agent::Running),
+                || screen.text(),
+            );
+            desk.run(&id, leaves);
+            let status = leaves.parse().unwrap();
+            until(
+                "its end",
+                || desk.listed(&id).agent == Some(Agent::Left(status)),
+                || screen.text(),
+            );
+            let listed = desk.listed(&id);
+            let told = (listed.is_spare, listed.began_anew);
+            assert_eq!(told, (at == spare, began_anew), "{shell}");
+            let expected: Vec<String> = starts_of
+                .iter()
+                .map(|(how, id)| format!("{how} {id} 2"))
+                .collect();
+            assert_eq!(starts(&desk), expected, "{shell}");
+            desk.terminals.end(&id).unwrap();
+        };
+        let (on, begin) = ("--resume", "--session-id");
+        goes_on(
+            spare,
+            true,
+            "0",
+            &[(on, session), (on, spare), (begin, spare)],
+        );
+        goes_on(spare, false, "0", &[(on, session), (on, spare)]);
+        fs::remove_file(&refused).unwrap();
+        goes_on(session, false, "3", &[(on, session)]);
+    }
+}
+
+/// `SECONDS` is the shell's own count, so the person's function can say that an hour went by.
+#[test]
+fn a_person_s_own_claude_that_leaves_with_one_after_an_hour_begins_nothing() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        add_to_startup_files(
+            &desk,
+            "claude() { echo \"$1\" >> starts; SECONDS=$((SECONDS + 3600)); return 1; }\n",
+        );
+        let id = desk.open(Program::Claude(spare_of_none()));
+        let screen = desk.watch(&id);
+        until(
+            "its end",
+            || desk.listed(&id).agent == Some(Agent::Left(1)),
+            || screen.text(),
+        );
+        assert_eq!(starts(&desk), ["--resume"], "{shell}");
+        assert!(!desk.listed(&id).is_spare);
+    }
+}
+
+#[test]
+fn only_a_shell_that_knows_no_claude_leaves_with_127() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for (own, status) in [("", 127), ("claude() { return 127; }\n", 126)] {
+            let desk = Desk::with(shell);
+            add_to_startup_files(&desk, &format!("PATH=/usr/bin:/bin\n{own}"));
+            let id = desk.open(Program::Claude(first_of("M")));
+            let screen = desk.watch(&id);
+            until(
+                "its end",
+                || matches!(desk.listed(&id).agent, Some(Agent::Left(_))),
+                || screen.text(),
+            );
+            assert_eq!(desk.listed(&id).agent, Some(Agent::Left(status)), "{shell}");
+        }
+    }
+}
+
+#[test]
+fn a_claude_that_ran_and_left_with_127_is_not_told_as_missing_after_a_pause_either() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        desk.program("claude", KNOWS_ITS_CONVERSATIONS);
+        let id = desk.open(Program::Claude(first_of("")));
+        let screen = desk.watch(&id);
+        screen.wait_for("at 0");
+        desk.terminals.write(&id, "\u{1a}").unwrap();
+        screen.wait_for("ready> ");
+        desk.run(&id, "exit");
+        let agent = || desk.listed(&id).agent;
+        until(
+            "it to run on",
+            || agent() == Some(Agent::Running),
+            || screen.text(),
+        );
+        desk.run(&id, "127");
+        until(
+            "its end",
+            || matches!(agent(), Some(Agent::Left(_))),
+            || screen.text(),
+        );
+        assert_eq!(agent(), Some(Agent::Left(126)), "{shell}");
+    }
+}
+
+/// zsh lets the person count `SECONDS` in fractions.
+#[test]
+fn the_spare_is_reached_where_seconds_have_fractions() {
+    let desk = Desk::with("/bin/zsh");
+    add_to_startup_files(&desk, "typeset -F SECONDS\n");
+    desk.program("claude", KNOWS_ITS_CONVERSATIONS);
+    let (session, spare) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    let id = desk.open(Program::Claude(ClaudeStart::ContinueOrSpare {
+        session,
+        spare,
+    }));
+    let screen = desk.watch(&id);
+    until(
+        "the spare, or its end",
+        || {
+            screen.text().contains(&format!("at {spare}"))
+                || matches!(desk.listed(&id).agent, Some(Agent::Left(_)))
+        },
+        || screen.text(),
+    );
+    assert!(desk.listed(&id).is_spare, "{}", screen.text());
 }
 
 #[test]
@@ -985,9 +1146,10 @@ fn claude_code_can_be_paused_each_time_whichever_way_it_was_started() {
             ("first", first_of("M")),
             ("resumed", continued(Uuid::nil(), "M")),
             ("begun anew", continued(Uuid::nil(), "M")),
+            ("a spare begun", spare_of_none()),
         ] {
             let desk = Desk::with(shell);
-            let refuses = if way == "begun anew" { "exit 1" } else { ":" };
+            let refuses = if way.contains("begun") { "exit 1" } else { ":" };
             desk.program(
                 "claude",
                 &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {refuses}\necho \"$1\" >> starts\nn=0\ntrap 'n=$((n+1)); echo back $n' CONT\necho at work\nwhile [ $n -lt 3 ]; do sleep 0.05; done\nexit 7\n"),
