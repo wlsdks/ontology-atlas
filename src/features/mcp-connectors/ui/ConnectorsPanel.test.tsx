@@ -61,7 +61,7 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
       if (bridge.deleteRejects) throw new Error('keychain locked');
       bridge.secretDeletes.push(secretRef);
       bridge.stored.delete(secretRef);
-      window.dispatchEvent(new Event('ontology-atlas:connector-secret-change'));
+      window.dispatchEvent(new CustomEvent('ontology-atlas:connector-secret-change', { detail: secretRef }));
       return { secretRef, stored: false, last4: null };
     },
     connectorSecretSet: async (secretRef: string, secret: string) => {
@@ -69,7 +69,7 @@ vi.mock('@/shared/lib/connectors/tauri-connector-secrets', async () => {
       bridge.stored.set(secretRef, secret.slice(-4));
       // The real bridge announces this so another mounted panel re-asks the keychain; the stand-in
       // announces it too, or the test would measure a screen the product never renders.
-      window.dispatchEvent(new Event('ontology-atlas:connector-secret-change'));
+      window.dispatchEvent(new CustomEvent('ontology-atlas:connector-secret-change', { detail: secretRef }));
       return { secretRef, stored: true, last4: secret.slice(-4) };
     },
   };

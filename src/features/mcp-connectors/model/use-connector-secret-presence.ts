@@ -40,27 +40,36 @@ export function useConnectorSecretPresence(
 
   useEffect(() => {
     const references = key.split('\u0000').filter(Boolean);
-    let round = 0;
-    const ask = () => {
-      const asked = (round += 1);
-      for (const reference of references) {
-        // An answer to an older question may be from before the token was saved or deleted.
-        const keep = (answer: KeychainAnswer) => {
-          if (asked === round) setHeld((now) => (now.key === key ? { key, answers: new Map(now.answers).set(reference, answer) } : now));
-        };
-        // A read that failed counts as missing, as Rust already answers for a locked keychain.
-        const answered = connectorSecretStatus(reference)
-          .then((status): KeychainAnswer => (status?.stored === true ? 'stored' : 'missing'), (): KeychainAnswer => 'missing');
-        void answered.then(keep);
-        void withTimeout(answered, KEYCHAIN_ANSWER_LIMIT_MS).catch(() => keep('late'));
-      }
+    const change = (edit: (answers: Map<string, KeychainAnswer>) => void) => setHeld((now) => {
+      if (now.key !== key) return now;
+      const answers = new Map(now.answers);
+      edit(answers);
+      return { key, answers };
+    });
+    const newestQuestion = new Map<string, symbol>();
+    const ask = (reference: string) => {
+      const question = Symbol(reference);
+      newestQuestion.set(reference, question);
+      // An answer to an older question may be from before the token was saved or deleted.
+      const keep = (answer: KeychainAnswer) => {
+        if (newestQuestion.get(reference) === question) change((answers) => answers.set(reference, answer));
+      };
+      // A read that failed counts as missing, as Rust already answers for a locked keychain.
+      const answered = connectorSecretStatus(reference)
+        .then((status): KeychainAnswer => (status?.stored === true ? 'stored' : 'missing'), (): KeychainAnswer => 'missing');
+      void answered.then(keep);
+      void withTimeout(answered, KEYCHAIN_ANSWER_LIMIT_MS).catch(() => keep('late'));
     };
-    ask();
-    // A token saved from another panel changes what this one says; only the re-ask moment is
-    // shared, the keychain stays the source of truth.
-    const stop = subscribeConnectorSecretChange(ask);
+    references.forEach(ask);
+    // A token saved or deleted from any panel makes what was said of it out of date, and of no other;
+    // the keychain stays the source of truth.
+    const stop = subscribeConnectorSecretChange((reference) => {
+      if (!newestQuestion.has(reference)) return;
+      change((answers) => answers.delete(reference));
+      ask(reference);
+    });
     return () => {
-      round = 0;
+      newestQuestion.clear();
       stop();
     };
   }, [key]);
