@@ -291,6 +291,7 @@ export function ConnectorsPanel({
         registeredNames={registeredNames}
         keychain={keychain}
         isOnHere={store.isOnHere}
+        allowedHere={store.allowedHere}
         waitingHere={store.waitingHere}
         changedSinceAllowed={store.changedSinceAllowed}
         onToggle={(connector, enabled) => void sayIfRefused(store.setEnabled(connector, enabled))}
@@ -337,7 +338,9 @@ export function ConnectorsPanel({
         on={detail ? store.isOnHere(detail) : false}
         keychain={keychain}
         onClose={() => setDetailPlace(null)}
+        isAllowed={detail ? store.allowedHere(detail) : false}
         isShown={store.isShown}
+        placesNamed={store.placesNamed}
         onUpsert={(connector) => sayIfRefused(store.upsert(connector))}
         /* Remove asks first, naming the irreversible half (`forgetSecrets` cannot be undone); the detail dialog closes as the confirmation opens, since stacked modals are forbidden. */
         onRemove={(connector) => {
@@ -349,18 +352,16 @@ export function ConnectorsPanel({
 
       <RemoveConfirmDialog
         connector={pending}
-        forgetsTokens={store.connectors.filter(({ id }) => id === pending?.id).length === 1}
+        others={store.connectors.filter((connector) => connector !== pending)}
         onCancel={() => setPending(null)}
         onConfirm={(connector) => {
           setPending(null);
           /* The opener's dialog closed and its row is leaving, so `removedTick` puts focus on "Add a connector" instead of `main#main`. */
           setRemovedTick((tick) => tick + 1);
           void sayIfRefused(store.remove(connector)).then(async (result) => {
-            // The tokens go only with their row, and not while another row of the same id names them.
             if (result?.status !== 'saved') return;
             setRemovalAnnouncement(t('removedAnnouncement', { name: connector.name }));
-            if (result.connectors.some(({ id }) => id === connector.id)) return;
-            const kept = await forgetSecrets(connector.id, [...connector.env, ...connector.headers]);
+            const kept = await forgetSecrets(connector.id, [...connector.env, ...connector.headers], store.placesNamed);
             // A token the keychain kept is said, not left on the machine unsaid.
             if (kept.length > 0) toast.show(t('secretsKeptToast', { name: connector.name }), 'warning');
           });

@@ -123,7 +123,6 @@ fn a_saved_server_keeps_what_else_its_row_holds() {
         name: "NOTION_TOKEN".into(),
         secret_ref: Some("connector:c1:NOTION_TOKEN".into()),
         value: None,
-        shown: None,
         has_plain_secret: false,
         is_exposed: false,
         is_secret_name: true,

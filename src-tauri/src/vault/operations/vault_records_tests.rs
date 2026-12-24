@@ -140,8 +140,8 @@ fn a_token_typed_into_the_connectors_file_never_reaches_the_page() {
     let whole = json!({ "version": 1, "connectors": [row] }).to_string();
     let told = told_of("connectors.json", &whole, CONNECTORS);
     let held = json!({
-        "name": "NOTION_TOKEN", "secretRef": null, "value": null, "shown": null,
-        "hasPlainSecret": true, "isExposed": false, "isSecretName": true,
+        "name": "NOTION_TOKEN", "secretRef": null, "value": null, "hasPlainSecret": true,
+        "isExposed": false, "isSecretName": true,
     });
     assert_eq!(told["rows"][0]["server"]["env"][0], held);
     let cut = whole.trim_end_matches('}');

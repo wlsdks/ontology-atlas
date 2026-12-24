@@ -364,24 +364,26 @@ vault server.
 - **The list lives in the folder**, at `.ontology-atlas/connectors.json`, which carries
   its own ignore rule. **Atlas writes no token there**: a credential's variable holds a
   keychain reference, and the writer refuses a new literal, by its name or by its shape.
-- **A secret somebody typed into the file is said, never shown** (2026-12-24). Under a name
+- **A secret somebody typed into the file is said, and shown only when asked** (2026-12-24). Under a name
   such as `NOTION_TOKEN` its server stays off until the token is in the keychain. Under one
   Atlas did not take for a secret before (`GH_PAT`, `DB_PASS`, a password in an address), the
   server goes on working, the row warns, and the tick in its settings moves the value into the
   keychain. A secret in the arguments or the address is only warned of. A name is judged by its
   words, and a plain word or a count is no secret: `TOKEN_FILE`, `MAX_TOKENS=4096` and
   `AUTH=none` are ordinary values.
-- **What Allow would start is not hidden.** The consent card shows command, arguments and
-  address whole. Of a variable's value it masks only the secret; a value is hidden whole
-  when its name says it is a secret or it is too long to take apart. The card names what it
-  hides, says that a hidden part can still change what runs, and says when a character does
-  not show on screen.
+- **Nothing that is hidden can be allowed.** The card shows command, arguments, address and
+  every value whole; a value that looks like a secret is hidden whole behind "Show", and
+  until it is shown neither Allow nor the switch can be pressed. One press shows all of the
+  server's, until its row changes. A character that does not show on screen has a mark, and a
+  long value a box that scrolls and its length. The same holds before a value moves into the
+  keychain, where nobody can read it any more.
 - **A change is made on what the screen showed.** Saving or removing a server that somebody
   changed since is refused, the row then shows what it is now, and the keychain is left as it
-  was. A value never moves over one the keychain already holds. Two rows with one id are
-  both kept off, since neither the keychain nor this Mac's consent can tell them apart; one of
-  them can be removed. Rows this Atlas cannot read, such as one whose `env` is an
-  object, are counted, not passed over.
+  was. A value never moves over one the keychain already holds, and a token is deleted only
+  once no row of the file names it. A server with one name twice in a list is not edited here.
+  Two rows with one id are both kept off, since neither the keychain nor this Mac's consent
+  can tell them apart; one of them can be removed. Rows this Atlas cannot read, such as one
+  whose `env` is an object, are counted, not passed over.
 - **The folder's switch is not this Mac's consent.** A folder can arrive switched on (a
   clone, a synced drive, a pull), so in the app a connector attaches only when the folder
   has it on **and** this Mac allowed it exactly as it now reads: its name, command and
