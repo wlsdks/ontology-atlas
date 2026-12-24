@@ -445,3 +445,25 @@ failure-code union per operation, `Moment`, `Subject`, `read_with`, and the appe
   - Failures: `sent-log-changed`, `sent-log-unreadable`, and those of the vault. The three sentences of the
     page are as they were.
   - The path constant is in `src/shared/lib/llm-connection/sent-log.ts`, as the chat names the file too.
+- 2026-12-24: S28e, as built. Where this and the text above differ, this holds.
+  - The format is as designed. The two lines of a run keep their `run` and get no `id`; the end of a run is
+    written whole, in one append, where it was a line and then its outcome.
+  - An end whose request is in no line above is counted as a line that does not read, not passed over: the
+    end does not say where the request went, but something left. An end whose row is no longer kept adds
+    nothing, and of two ends of one request the first holds. To tell the three apart the fold keeps a hash
+    and a state for each request with an id, a few bytes each, where it kept the ids of open runs.
+  - The lock is asked for until a time is up, with a growing pause: two seconds before a send, fifteen for
+    an end, since a sent request's answer is lost when its end cannot be written. The older 13 ms was for a
+    lock held through a send. Release 2.17.13 still holds it so, and an end can wait for that build's request.
+    The app's own list of reserved logs is gone: the file's lock excludes two writers of one process too.
+    That list also hid that macOS can answer one of two callers creating the log at once that there is no
+    such file, so the first two requests of a folder could lose one; the open is now tried again.
+  - A part of a line that a full disk let in is taken back, the one cut the writer makes, of its own bytes
+    under its own lock: release 2.17.13 appends to whatever the file ends with. A power cut in the middle of
+    an append still leaves such a part, and that release would lose its next line to it, as it did before.
+  - `tests/contract/security/sent-log-older-reader.contract.test.ts` reads the shared fixture with that
+    release's own reader, kept word for word.
+  - A build of S28d without S28e counts every end as a damaged line. No release has S28d yet, so the two
+    ship together.
+  - One agent turn at a time still sends on a folder (`VaultSend` in `llm/agent_turn/outbound.rs`). The log
+    no longer needs that.

@@ -830,6 +830,8 @@ pass the door (S10).
   newer format, and the Models screen says the number, and that of the damaged ones.
   The writer adds to the reserved line instead of writing it again, and a cut last line no longer
   swallows the next record, so S28e has only the closing line of its own.
+- 2026-12-24: S28e, as built, is in the same Revisions; the format is in
+  [its decision](../records/decisions/2026-12-24-sent-request-ends-in-its-own-line-96f0f206-bf8e-4d7c-b00e-16fe5c1d0da2.md).
 - 2026-12-24: S05e, as built. The rules stand in `structure_rules`, not in a contract test, because
   the reader of shipped code and the shrinking lists are there. The tree held 69 `mod.rs`, 111
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
