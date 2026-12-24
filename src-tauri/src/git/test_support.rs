@@ -57,6 +57,19 @@ impl Scratch {
         self.git(&["config", "core.hooksPath", &hooks.to_string_lossy()]);
     }
 
+    /// Until the guard drops, Atlas runs a program that does `first` and is then the real Git.
+    #[cfg(unix)]
+    pub(super) fn with_git(&self, first: &str) -> super::stand_in::Guard {
+        let folder = self.work.with_file_name("stand-in-git");
+        fs::create_dir_all(&folder).unwrap();
+        let real_path = std::env::var("PATH").unwrap();
+        crate::test_program::write_stand_in(
+            &folder.join("git"),
+            &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
+        );
+        super::stand_in::install(&folder, std::time::Duration::from_secs(60))
+    }
+
     /// The locks a `git` that ended without cleaning up left in `.git`.
     #[cfg(unix)]
     pub(super) fn locks(&self) -> Vec<String> {

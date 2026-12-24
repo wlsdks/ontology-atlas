@@ -297,7 +297,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const named = (keys: readonly string[]) => rowsBy(keys).map((row) => row.name);
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
-        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), alsoCommitted: outcome.alsoCommitted, listed, scope, place };
+        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place };
         const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
@@ -328,8 +328,8 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const press = desk.read().presses[id];
       if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
-      if (outcome.kind === 'refused') {
-        tell(desk, id, { kind: 'undo-refused', detail: outcome.detail });
+      if (outcome.kind !== 'undone') {
+        tell(desk, id, outcome.kind === 'held' ? { ...outcome, kind: 'undo-held' } : { ...outcome, kind: 'undo-refused' });
         return;
       }
       const undone = new Set(outcome.keys);

@@ -122,17 +122,10 @@ impl Pair {
         assert_eq!(answer["upstream"], "origin/main", "{answer}");
     }
 
-    /// From here on Atlas runs a program that does `first` and is then the real Git.
+    /// As [`Scratch::with_git`].
     #[cfg(unix)]
     fn with_git(&self, first: &str) -> crate::git::stand_in::Guard {
-        let folder = self.here().with_file_name("stand-in-git");
-        fs::create_dir_all(&folder).unwrap();
-        let real_path = std::env::var("PATH").unwrap();
-        crate::test_program::write_stand_in(
-            &folder.join("git"),
-            &format!("{first}\nPATH='{real_path}' exec git \"$@\""),
-        );
-        crate::git::stand_in::install(&folder, std::time::Duration::from_secs(60))
+        self.scratch.with_git(first)
     }
 
     /// Git before 2.38, which has no `merge-tree --write-tree`.

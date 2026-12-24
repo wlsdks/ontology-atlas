@@ -21,7 +21,7 @@
 
 use std::path::{Component, Path};
 
-use crate::argv::{subcommand_at, subcommand_of};
+use crate::argv::{OWN_COMMIT, subcommand_at, subcommand_of};
 use crate::named_programs::End;
 
 /// These only compare files, so a filter that does not run passes the content on.
@@ -167,8 +167,7 @@ fn below<S: AsRef<str>>(cwd: &Path, args: &[S]) -> Option<Vec<String>> {
     // The run's own `--work-tree` or `-c core.worktree` names another top.
     let before = args.iter().take(subcommand_at(args).unwrap_or(args.len()));
     let mut before = before.map(AsRef::as_ref);
-    let is_top = cwd.join(".git").exists()
-        && before.all(|word| ["-c", "user.useConfigOnly=true"].contains(&word));
+    let is_top = cwd.join(".git").exists() && before.all(|word| OWN_COMMIT.contains(&word));
     let fits = paths.iter().map(|path| path.len() + 3).sum::<usize>() <= VALUE_LIMIT;
     let known = is_top && fits && !paths.is_empty() && paths.iter().all(is_plain);
     known.then(|| {
@@ -298,6 +297,7 @@ fn process(stores: &Stores) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::argv::as_own_run;
 
     #[test]
     fn only_a_run_known_to_store_less_may_do_more_than_fail() {
@@ -326,6 +326,7 @@ mod tests {
                 vec!["commit", "-m", "x", "--", "a/", "b"],
                 below(&["a", "b"]),
             ),
+            (as_own_run(&["commit", "-m", "x", "--", "a"]), below(&["a"])),
             (
                 vec!["-c", "user.useConfigOnly=true", "commit", "--", "a"],
                 below(&["a"]),

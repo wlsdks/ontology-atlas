@@ -189,6 +189,11 @@ pub(super) fn replaces_a_filter(repo_root: &Path) -> Result<bool, String> {
     hardened_git::replaces_a_filter(repo_root, app_environment()).map_err(refused)
 }
 
+/// Whether commits here are signed, but not one Atlas makes by itself.
+pub(super) fn would_go_unsigned(repo_root: &Path) -> Result<bool, String> {
+    hardened_git::own_commit_goes_unsigned(repo_root, app_environment()).map_err(refused)
+}
+
 /// Refuses when there are any of these documents, before a command changes something of its own or
 /// says something else about them. The run that would store or write one is refused as well.
 pub(super) fn refuse_filtered(documents: &[String]) -> Result<(), String> {
@@ -343,7 +348,7 @@ impl LocalRun {
 /// One `git` that reaches no remote, with all it printed, ended past the time `kind` may take.
 /// `Err` only when it could not run, was refused or was ended. A commit made here is one Atlas makes
 /// by itself, over files an agent may have written: it runs no hook and no signing program of the
-/// repository (`hardened_git::as_own_run`).
+/// repository, and none without a name and an email is made (`hardened_git::as_own_run`).
 pub(crate) fn run_local(cwd: &Path, kind: LocalRun, args: &[&str]) -> Result<GitOutput, String> {
     run_local_with(cwd, kind, args, None, None)
 }
@@ -462,8 +467,9 @@ fn run_with_network(cwd: &Path, args: &[&str]) -> Result<GitOutput, String> {
         .map_err(|failed| failed.into_code(args, "git-network-timeout"))
 }
 
-/// A local command that may run the user's hooks (a commit) and so may never return: on Unix
-/// it runs in its own process group, and on expiry the group is ended with every hook it started.
+/// A local command that may start the person's hooks or the program they sign with (a commit) and so
+/// may never return: on Unix it runs in its own process group, and on expiry the group is ended with
+/// every program it started.
 pub(super) fn run_git_with_deadline(
     cwd: &Path,
     args: &[&str],

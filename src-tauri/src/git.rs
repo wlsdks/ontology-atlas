@@ -18,6 +18,7 @@ pub(crate) mod identity;
 pub(crate) mod incoming;
 pub(crate) mod kept_dates;
 pub(crate) mod merge_stop;
+mod own_commit;
 pub(crate) mod passages;
 pub(crate) mod recheck;
 pub(crate) mod releases;
@@ -40,6 +41,7 @@ pub(crate) mod test_support;
 mod tests;
 mod unseen_edits;
 
+pub(crate) use own_commit::{NO_IDENTITY, has_identity};
 pub(crate) use repo::{find_repo_root, trusted_root};
 #[cfg(unix)]
 pub(crate) use runner::CONDITIONAL_SETTINGS;

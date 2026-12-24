@@ -317,6 +317,7 @@ fn a_name_that_starts_no_program_is_never_refused() {
 mod planted_programs {
     use super::*;
     use hardened_git::repository_network_program;
+    use std::collections::BTreeSet;
     use std::os::unix::fs::PermissionsExt;
     use support::commit_note;
 
@@ -675,6 +676,71 @@ mod planted_programs {
         let committed = hardened(&repo, &["commit", "-qm", "two", "--", "note.md"]);
         assert!(committed.success(), "{}", committed.stderr_text());
         assert!(marker.exists(), "the snapshot commit runs the hook");
+    }
+
+    /// The person's own config names these for every repository. No hook starts on a commit nobody
+    /// pressed for, and the program they sign with still does.
+    #[test]
+    fn a_commit_atlas_makes_itself_starts_no_hook_the_persons_own_config_names() {
+        let base = TempDir::new("own-commit-hooks");
+        let repo = new_repository(&base, "repo");
+        commit_note(&repo);
+        let (own, ran, signer) = (base.join("own.cfg"), base.join("RAN"), base.join("sign"));
+        let body = "cat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho signature";
+        let program = format!("#!/bin/sh\necho sign >> '{}'\n{body}\n", ran.display());
+        std::fs::write(&signer, program).expect("signer");
+        std::fs::set_permissions(&signer, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let file = own.to_str().expect("utf8");
+        let name_a_hook = |name: &str| {
+            let command = format!("echo hook >> '{}'", ran.display());
+            let setting = |last: &str| format!("hook.{name}.{last}");
+            plain_git(
+                &repo,
+                &["config", "--file", file, &setting("command"), &command],
+            );
+            for event in ["prepare-commit-msg", "post-commit", "post-index-change"] {
+                plain_git(
+                    &repo,
+                    &["config", "--file", file, "--add", &setting("event"), event],
+                );
+            }
+        };
+        name_a_hook("Every Commit");
+        let signer = signer.to_str().expect("utf8");
+        plain_git(&repo, &["config", "--file", file, "gpg.program", signer]);
+        plain_git(&repo, &["config", "commit.gpgsign", "true"]);
+        let mut environment = isolated_environment();
+        environment.retain(|(name, _)| name != "GIT_CONFIG_GLOBAL");
+        environment.push(("GIT_CONFIG_GLOBAL".into(), own.clone().into_os_string()));
+        let started = |args: &[&str]| {
+            std::fs::write(repo.join("note.md"), format!("{args:?}\n")).expect("edit");
+            let _ = std::fs::remove_file(&ran);
+            try_hardened(&repo, args, environment.clone()).map(|made| {
+                assert!(made.success(), "{}", made.stderr_text());
+                let lines = std::fs::read_to_string(&ran).unwrap_or_default();
+                // The shell hands a hook's arguments to the last word of its command.
+                let names = lines.lines().filter_map(|line| line.split(' ').next());
+                names.map(str::to_string).collect::<BTreeSet<_>>()
+            })
+        };
+        let commit = ["commit", "-qm", "two", "--", "note.md"];
+        let of_atlas = hardened_git::as_own_run(&commit);
+
+        assert_eq!(
+            started(&of_atlas).expect("runs"),
+            ["sign".to_string()].into()
+        );
+
+        if git_is_at_least(2, 54) {
+            let both = ["hook".to_string(), "sign".to_string()].into();
+            assert_eq!(started(&commit).expect("runs"), both, "a person's commit");
+        }
+        name_a_hook("a=b");
+        let refused = started(&of_atlas).expect_err("`-c` cannot spell the name");
+        assert!(matches!(
+            refused,
+            GitRunError::Hardening(HardeningError::ProgramNameUnspeakable)
+        ));
     }
 
     /// `git` starts the helper of `x::<address>` as `git remote-x`; with no such program installed

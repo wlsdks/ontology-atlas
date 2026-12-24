@@ -190,9 +190,12 @@ not commit, since its sandbox closes Git's folders. When the check is
 prepared, Atlas ends the fix's conversations, their background jobs with them,
 commits the fix's ordinary files and links on its branch (none over 10 MB,
 50 MB in all), never following a link, and reads the fix only from that
-commit. No hook of the repository runs for it, and it is unsigned where its
-own settings name the signing program; the person's own signing stays. A
-change to an agent's or a tool's settings (`.claude/`, `.codex/`, `.agents/`,
+commit. No Git hook runs for it, the person's or the repository's, and it is
+unsigned where the repository's settings name the signing program; the
+person's own signing stays. Where Git has no name or email for the commit,
+Atlas invents none: a fix does not start (`git-identity-missing`), and one
+already made waits uncommitted until both are set. A change to an agent's or
+a tool's settings (`.claude/`, `.codex/`, `.agents/`,
 `.mcp.json`, `.cursor/`, `.vscode/`, `.idea/`, `.envrc`, `.gitmodules`,
 `.gitattributes`, `.githooks/`, `.husky/`, in any letter case), a repository
 inside the fix and a name that is not UTF-8 are left out of the commit; the

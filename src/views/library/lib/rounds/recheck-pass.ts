@@ -229,7 +229,10 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     if (committed.rewritten.length > 0) {
       // The commit stays for the person to read and undo; Atlas never rewrites history.
       record.error = "commit-rewritten";
-      record.rewritten = committed.rewritten;
+      const differs = committed.diskDiffers ?? [];
+      const rewritten = committed.rewritten.filter((path) => !differs.includes(path));
+      if (rewritten.length > 0) record.rewritten = rewritten;
+      if (differs.length > 0) record.diskDiffers = differs;
       return finish("failed", { ...toolFacts, checked });
     }
     return finish("rechecked", { ...toolFacts, checked });

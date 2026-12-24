@@ -73,6 +73,13 @@ fn commit(vault: &Vault, pass: &str, head: &str, documents: Vec<RecheckDocument>
     .unwrap()
 }
 
+fn git_hold_of(detail: &str) -> RecheckHold {
+    RecheckHold {
+        reason: "git",
+        detail: detail.into(),
+    }
+}
+
 fn journal_is_empty(vault: &Vault) -> bool {
     !vault.journal.as_ref().unwrap().exists()
 }
@@ -232,22 +239,16 @@ fn a_moved_head_changes_no_document() {
     );
 }
 
-#[cfg(unix)]
-fn refusing_hook(scratch: &Scratch) {
-    use std::os::unix::fs::PermissionsExt;
-    let hooks = scratch.work.join(".hooks");
-    fs::create_dir_all(&hooks).unwrap();
-    let hook = hooks.join("pre-commit");
-    fs::write(&hook, "#!/bin/sh\necho 'hook says no' >&2\nexit 1\n").unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-    scratch.git(&["config", "core.hooksPath", ".hooks"]);
+/// From here on Git refuses every commit, as while another Git holds the index.
+fn refuse_commits(scratch: &Scratch) -> PathBuf {
+    let lock = scratch.work.join(".git/index.lock");
+    fs::write(&lock, "").unwrap();
+    lock
 }
 
-#[cfg(unix)]
 #[test]
 fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
     let (scratch, vault) = vault_in_repository("recheck-refused");
-    refusing_hook(&scratch);
     let status_before = scratch.git(&["status", "--porcelain"]);
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let opened = journaled(&scratch, &vault);
@@ -262,11 +263,14 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
             document("capabilities/pay.md", "pay"),
             document("capabilities/refund.md", "refund"),
         ],
-        || fs::write(&refund, "a person typed this meanwhile\n").unwrap(),
+        || {
+            fs::write(&refund, "a person typed this meanwhile\n").unwrap();
+            refuse_commits(&scratch);
+        },
     )
     .unwrap();
     assert_eq!(result.outcome, "refused");
-    assert!(result.detail.unwrap().contains("hook says no"));
+    assert!(result.detail.unwrap().contains("index.lock"));
     assert_eq!(result.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(result.left, vec!["capabilities/refund.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
@@ -285,6 +289,7 @@ fn a_refused_commit_puts_back_what_atlas_wrote_and_leaves_a_persons_edit() {
         ),
         MARKED.replace("Pay", "pay")
     );
+    fs::remove_file(scratch.work.join(".git/index.lock")).unwrap();
     fs::write(&refund, STALE.replace("Pay", "refund")).unwrap();
     fs::remove_dir_all(scratch.work.join("docs/.ontology-atlas")).unwrap();
     assert_eq!(scratch.git(&["status", "--porcelain"]), status_before);
@@ -772,10 +777,13 @@ fn an_undo_is_held_on_the_default_branch() {
         "docs: undo a recheck".into(),
     )
     .unwrap();
-    assert_eq!(undo.outcome, "refused");
+    assert_eq!(undo.outcome, "held");
     assert_eq!(
-        undo.detail.as_deref(),
-        Some("main is the remote's default branch")
+        undo.hold,
+        Some(RecheckHold {
+            reason: "branch",
+            detail: "main".into()
+        })
     );
     assert_eq!(
         read(&scratch, "docs/capabilities/pay.md"),
@@ -783,12 +791,10 @@ fn an_undo_is_held_on_the_default_branch() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn a_refused_undo_puts_back_what_it_changed_and_leaves_a_persons_edit() {
     let (scratch, vault) = vault_in_repository("recheck-undo-refused");
     let run = committed_run(&scratch, &vault);
-    refusing_hook(&scratch);
     let opened = open_vault(&vault).unwrap();
     let refund = scratch.work.join("docs/capabilities/refund.md");
     let undo = undo_run(
@@ -799,11 +805,14 @@ fn a_refused_undo_puts_back_what_it_changed_and_leaves_a_persons_edit() {
             "capabilities/refund.md".into(),
         ],
         "docs: undo a recheck",
-        || fs::write(&refund, "a person typed this meanwhile\n").unwrap(),
+        || {
+            fs::write(&refund, "a person typed this meanwhile\n").unwrap();
+            refuse_commits(&scratch);
+        },
     )
     .unwrap();
     assert_eq!(undo.outcome, "refused");
-    assert!(undo.detail.unwrap().contains("hook says no"));
+    assert!(undo.detail.unwrap().contains("index.lock"));
     assert_eq!(undo.skipped, vec!["capabilities/refund.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), run);
     assert_eq!(
@@ -923,25 +932,73 @@ fn a_document_keeps_its_file_mode_through_a_run() {
     );
 }
 
-#[cfg(unix)]
-fn hook(scratch: &Scratch, body: &str) {
-    use std::os::unix::fs::PermissionsExt;
+/// Nobody pressed for the commit of a schedule, so nothing of the repository starts in it: no hook
+/// adds a file, a word of the message or a line of a document. A commit by hand starts them.
+#[test]
+fn a_run_and_its_undo_start_no_hook_and_commit_nothing_a_hook_would_add() {
+    let (scratch, vault) = vault_in_repository("recheck-no-hook");
+    scratch.commit("pay.ts", "pay(1);\n");
+    fs::write(scratch.work.join("pay.ts"), "unfinished\n").unwrap();
     let hooks = scratch.work.join(".hooks");
     fs::create_dir_all(&hooks).unwrap();
-    let hook = hooks.join("pre-commit");
-    fs::write(&hook, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    for (name, body) in [
+        ("pre-commit", "git add -u"),
+        ("prepare-commit-msg", "echo Ticket >> \"$1\""),
+        ("commit-msg", "exit 1"),
+        ("post-commit", ""),
+        ("post-index-change", ""),
+    ] {
+        let hook = hooks.join(name);
+        fs::write(&hook, format!("#!/bin/sh\necho {name} >> ../ran\n{body}\n")).unwrap();
+        // Without this Git skips a hook, whatever Atlas does; Windows has no such mark.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
     scratch.git(&["config", "core.hooksPath", ".hooks"]);
+    let ran = scratch.work.join("../ran");
+    let head = scratch.git(&["rev-parse", "HEAD"]);
+    let opened = journaled(&scratch, &vault);
+
+    let pay = || vec![document("capabilities/pay.md", "pay")];
+    let result = commit(&opened, "pass-14", &head, pay());
+    assert_eq!(result.outcome, "committed", "{result:?}");
+    assert!(result.rewritten.is_empty() && result.disk_differs.is_empty());
+    let holds = |subject: &str| {
+        let shown = scratch.git(&["show", "--format=%B", "--name-only", "HEAD"]);
+        let lines: Vec<_> = shown.lines().filter(|line| !line.is_empty()).collect();
+        assert_eq!(lines, [subject, "docs/capabilities/pay.md"]);
+    };
+    holds("docs: recheck concepts against the code");
+    let undo = undo_run(
+        &opened,
+        &result.commit.unwrap(),
+        result.written,
+        "docs: undo",
+        || {},
+    )
+    .unwrap();
+    assert_eq!(undo.outcome, "undone", "{undo:?}");
+    holds("docs: undo");
+    assert_eq!(read(&scratch, "pay.ts"), "unfinished\n");
+    assert_eq!(scratch.git(&["diff", "--name-only"]), "pay.ts");
+    assert!(!ran.exists(), "{}", fs::read_to_string(&ran).unwrap());
+
+    let by_hand = std::process::Command::new("git")
+        .args(["commit", "-qam", "by hand"])
+        .current_dir(&scratch.work)
+        .output()
+        .unwrap();
+    assert!(!by_hand.status.success(), "the hook refuses it");
+    assert!(fs::read_to_string(&ran).unwrap().contains("commit-msg"));
 }
 
-#[cfg(unix)]
+/// A person saves a document while Atlas commits it, so their text is in the commit.
 #[test]
-fn a_hook_that_rewrites_a_document_is_named_and_its_commit_left_to_undo() {
-    let (scratch, vault) = vault_in_repository("recheck-hook-rewrites");
-    hook(
-        &scratch,
-        "printf 'formatted\\n' >> docs/capabilities/pay.md && git add docs/capabilities/pay.md",
-    );
+fn a_document_saved_while_it_is_committed_is_named_and_its_commit_left_to_undo() {
+    let (scratch, vault) = vault_in_repository("recheck-saved-meanwhile");
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let opened = journaled(&scratch, &vault);
     let documents = || {
@@ -950,10 +1007,23 @@ fn a_hook_that_rewrites_a_document_is_named_and_its_commit_left_to_undo() {
             document("capabilities/refund.md", "refund"),
         ]
     };
-    let result = commit(&opened, "pass-11", &head, documents());
+    let pay = scratch.work.join("docs/capabilities/pay.md");
+    let result = commit_documents(
+        &opened,
+        "round-1",
+        "pass-11",
+        &head,
+        "docs: mark",
+        documents(),
+        || {
+            let marked = fs::read_to_string(&pay).unwrap();
+            fs::write(&pay, format!("{marked}typed meanwhile\n")).unwrap();
+        },
+    )
+    .unwrap();
     assert_eq!(result.outcome, "committed");
     assert_eq!(result.rewritten, vec!["capabilities/pay.md".to_string()]);
-    assert!(result.disk_differs.is_empty() && result.also_committed.is_empty());
+    assert!(result.disk_differs.is_empty());
     assert_eq!(scratch.git(&["rev-parse", "HEAD~1"]), head);
     assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
     let undo = undo_run(
@@ -967,62 +1037,94 @@ fn a_hook_that_rewrites_a_document_is_named_and_its_commit_left_to_undo() {
     assert_eq!(undo.outcome, "undone");
     assert_eq!(undo.undone.len(), 2);
     assert_eq!(scratch.git(&["status", "--porcelain", "--", "docs"]), "");
-    let [mut pay, _] = <[RecheckDocument; 2]>::try_from(documents()).ok().unwrap();
-    pay.before = read(&scratch, "docs/capabilities/pay.md");
-    pay.after = format!("{}again\n", pay.before);
     let head = scratch.git(&["rev-parse", "HEAD"]);
     assert_eq!(
-        commit(&opened, "pass-12", &head, vec![pay]).outcome,
+        commit(&opened, "pass-12", &head, documents()).outcome,
         "committed"
     );
 }
 
+/// The person staged one edit of the document and typed another as Git ended.
 #[cfg(unix)]
 #[test]
 fn a_document_that_differs_from_what_was_committed_is_named_and_keeps_what_is_staged() {
-    let (scratch, vault) = vault_in_repository("recheck-hook-disk-differs");
-    hook(
-        &scratch,
-        "printf 'staged\n' >> docs/capabilities/pay.md && git add docs/capabilities/pay.md && printf 'later\n' >> docs/capabilities/pay.md",
-    );
+    let (scratch, vault) = vault_in_repository("recheck-disk-differs");
     let head = scratch.git(&["rev-parse", "HEAD"]);
+    let opened = journaled(&scratch, &vault);
+    let pay = scratch.work.join("docs/capabilities/pay.md");
+    let git = std::env::var("PATH").unwrap();
+    let _git = scratch.with_git(&format!(
+        "case \" $* \" in *' --only '*)\n\
+         PATH='{git}'; git \"$@\"; ended=$?\n\
+         echo staged >> '{pay}'; git -C '{work}' add docs; echo later >> '{pay}'\n\
+         exit $ended;; esac",
+        pay = pay.display(),
+        work = scratch.work.display(),
+    ));
     let result = commit(
-        &journaled(&scratch, &vault),
+        &opened,
         "pass-13",
         &head,
         vec![document("capabilities/pay.md", "pay")],
     );
+    assert_eq!(result.outcome, "committed", "{result:?}");
     assert_eq!(result.rewritten, ["capabilities/pay.md"]);
     assert_eq!(result.disk_differs, ["capabilities/pay.md"]);
     assert!(read(&scratch, "docs/capabilities/pay.md").ends_with("staged\nlater\n"));
-    assert!(
-        scratch
-            .git(&["diff", "--cached", "--name-only"])
-            .contains("pay.md"),
-        "the index is left as it was"
-    );
+    let staged = scratch.git(&["show", ":docs/capabilities/pay.md"]);
+    assert!(staged.ends_with("staged"), "{staged}");
 }
 
-#[cfg(unix)]
+/// Each is said before the agent's turn, and again when the settings change during it.
 #[test]
-fn files_a_hook_adds_to_the_commit_are_named_and_no_document_is_blamed() {
-    let (scratch, vault) = vault_in_repository("recheck-hook-adds-files");
-    fs::write(scratch.work.join("pay.ts"), "pay(1);\n").unwrap();
-    scratch.git(&["add", "pay.ts"]);
-    scratch.git(&["commit", "-qm", "code"]);
-    fs::write(scratch.work.join("pay.ts"), "unfinished\n").unwrap();
-    hook(&scratch, "git add -u");
-    let head = scratch.git(&["rev-parse", "HEAD"]);
-    let result = commit(
-        &journaled(&scratch, &vault),
-        "pass-14",
-        &head,
-        vec![document("capabilities/pay.md", "pay")],
-    );
-    assert_eq!(result.outcome, "committed");
-    assert!(result.rewritten.is_empty());
-    assert_eq!(result.also_committed, ["pay.ts"]);
-    assert_eq!(read(&scratch, "pay.ts"), "unfinished\n");
+fn settings_that_leave_a_commit_without_a_name_or_a_signature_hold_a_run_and_its_undo() {
+    let (scratch, vault) = vault_in_repository("recheck-settings-hold");
+    let run = committed_run(&scratch, &vault);
+    let opened = journaled(&scratch, &vault);
+    let hold = || git_recheck_state(vault.clone()).unwrap().hold;
+    let ship = || vec![document("capabilities/ship.md", "ship")];
+    let is_held = |why: &str| {
+        let because = || Some(git_hold_of(why));
+        assert_eq!(hold(), because());
+        let result = commit(&opened, "pass-20", &run, ship());
+        assert_eq!((result.outcome, result.hold), ("held", because()));
+        let undo = git_recheck_undo(
+            vault.clone(),
+            run.clone(),
+            vec!["capabilities/pay.md".into()],
+            "docs: undo".into(),
+        )
+        .unwrap();
+        assert_eq!((undo.outcome, undo.hold), ("held", because()));
+        assert_eq!(scratch.git(&["rev-parse", "HEAD"]), run);
+        assert_eq!(scratch.git(&["status", "--porcelain"]), "");
+    };
+
+    for missing in ["user.name", "user.email"] {
+        let value = scratch.git(&["config", missing]);
+        scratch.git(&["config", "--unset", missing]);
+        // The repository may not have Git make one up either.
+        scratch.git(&["config", "user.useConfigOnly", "false"]);
+        is_held(IDENTITY_HOLD);
+        scratch.git(&["config", missing, &value]);
+        assert_eq!(hold(), None);
+    }
+
+    scratch.git(&["config", "gpg.program", "./sign"]);
+    assert_eq!(hold(), None, "nothing is signed here");
+    scratch.git(&["config", "commit.gpgsign", "true"]);
+    is_held(SIGNER_HOLD);
+    scratch.git(&["config", "--unset", "gpg.program"]);
+    assert_eq!(hold(), None, "the person's own program signs");
+    scratch.git(&["config", "commit.gpgsign", "false"]);
+
+    let result = commit_with(&opened, &run, "ship", || {
+        scratch.git(&["config", "--unset", "user.email"]);
+    })
+    .unwrap();
+    assert_eq!(result.hold, Some(git_hold_of(IDENTITY_HOLD)));
+    assert_eq!(result.restored, ["capabilities/ship.md"]);
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), run);
 }
 
 /// Runs `during` once the documents are written and before they are committed.
@@ -1100,23 +1202,30 @@ fn a_run_that_ends_early_gives_up_its_turn() {
     assert!(opened.try_turn().is_some());
 }
 
+/// The program the person signs with, which their own config names, waits for a hand on a key.
 #[cfg(unix)]
 #[test]
 fn a_commit_past_its_deadline_is_stopped_and_put_back() {
     let (scratch, vault) = vault_in_repository("recheck-deadline");
-    let marker = scratch.work.join("../hook-finished");
-    let hook_pid = scratch.work.join("../hook-pid");
-    hook(
-        &scratch,
+    let marker = scratch.work.join("../signer-finished");
+    let signer_pid = scratch.work.join("../signer-pid");
+    let signer = scratch.work.join("../sign");
+    crate::test_program::write_stand_in(
+        &signer,
         &format!(
             "echo $$ > '{}'\nsleep 5\ntouch '{}'",
-            hook_pid.display(),
+            signer_pid.display(),
             marker.display()
         ),
     );
+    let own = scratch.work.join("../own.cfg");
+    let (own, signer) = (own.to_str().unwrap(), signer.to_str().unwrap());
+    scratch.git(&["config", "--file", own, "gpg.program", signer]);
+    scratch.git(&["config", "commit.gpgsign", "true"]);
+    let _git = scratch.with_git(&format!("export GIT_CONFIG_GLOBAL='{own}'"));
     let head = scratch.git(&["rev-parse", "HEAD"]);
     let mut opened = journaled(&scratch, &vault);
-    opened.commit_deadline = Duration::from_millis(500);
+    opened.commit_deadline = Duration::from_secs(2);
     let result = commit(
         &opened,
         "pass-12",
@@ -1127,10 +1236,10 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
     assert!(result.detail.unwrap().contains("did not finish"));
     assert_eq!(result.restored, vec!["capabilities/pay.md".to_string()]);
     assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
-    // Only the hook's shell can touch the marker, after its sleep: once that shell is gone, the
+    // Only the signer's shell can touch the marker, after its sleep: once that shell is gone, the
     // marker never appears. A pid file that is missing or empty means the shell was stopped before
     // its first line.
-    let shell = fs::read_to_string(&hook_pid)
+    let shell = fs::read_to_string(&signer_pid)
         .ok()
         .and_then(|text| text.trim().parse::<u32>().ok());
     if let Some(shell) = shell {
@@ -1138,12 +1247,12 @@ fn a_commit_past_its_deadline_is_stopped_and_put_back() {
         while machine_calls::signal::process_is_signallable(shell) {
             assert!(
                 std::time::Instant::now() < deadline,
-                "the hook outlived its commit"
+                "the signer outlived its commit"
             );
             std::thread::sleep(Duration::from_millis(10));
         }
     }
-    assert!(!marker.exists(), "the hook was stopped with the commit");
+    assert!(!marker.exists(), "the signer was stopped with the commit");
 }
 
 #[test]
@@ -1335,8 +1444,8 @@ fn a_document_only_the_repository_filters_holds_the_run_and_its_undo_before_any_
         || {},
     )
     .unwrap();
-    assert_eq!(undone.outcome, "refused", "{undone:?}");
-    assert_eq!(undone.detail.as_deref(), Some(FILTER_HOLD));
+    assert_eq!(undone.outcome, "held", "{undone:?}");
+    assert_eq!(undone.hold, Some(git_hold_of(FILTER_HOLD)));
 
     let marked = |path: &str, text: &str| RecheckDocument {
         path: path.into(),
@@ -1480,11 +1589,16 @@ fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() 
         scratch.git(&["cat-file", "blob", "HEAD:plan.key"]),
         "uif qmbo"
     );
-    fs::File::options()
-        .append(true)
-        .open(scratch.work.join("plan.key"))
-        .and_then(|file| file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60)))
-        .unwrap();
+    let touched = || {
+        fs::File::options()
+            .append(true)
+            .open(scratch.work.join("plan.key"))
+            .and_then(|file| {
+                file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60))
+            })
+            .unwrap();
+    };
+    touched();
     assume_unchanged(&scratch, "docs/capabilities/pay.md");
 
     let named = git_uncommitted_paths(
@@ -1503,10 +1617,23 @@ fn a_run_beside_a_filtered_file_goes_on_past_a_document_git_assumes_unchanged() 
         vec![document("capabilities/pay.md", "pay")],
     );
     assert_eq!(result.outcome, "committed", "{result:?}");
+    touched();
+    let undo = git_recheck_undo(
+        vault,
+        result.commit.unwrap(),
+        result.written,
+        "docs: undo".into(),
+    )
+    .unwrap();
+    assert_eq!(undo.outcome, "undone", "{undo:?}");
+    assert_eq!(
+        scratch.git(&["cat-file", "blob", "HEAD:plan.key"]),
+        "uif qmbo"
+    );
 }
 
 #[test]
-fn a_document_whose_name_the_disk_keeps_decomposed_is_no_file_a_hook_added() {
+fn a_document_whose_name_the_disk_keeps_decomposed_is_committed_and_undone() {
     let (scratch, vault) = vault_in_repository("recheck-decomposed-name");
     let name = "capabilities/\u{1100}\u{1167}\u{11af}\u{110c}\u{1166}.md";
     fs::write(
@@ -1520,7 +1647,6 @@ fn a_document_whose_name_the_disk_keeps_decomposed_is_no_file_a_hook_added() {
     let opened = journaled(&scratch, &vault);
     let result = commit(&opened, "pass-1", &head, vec![document(name, "pay")]);
     assert_eq!(result.outcome, "committed");
-    assert_eq!(result.also_committed, Vec::<String>::new());
     let undo = undo_run(
         &opened,
         &result.commit.unwrap(),

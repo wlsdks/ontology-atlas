@@ -36,12 +36,12 @@ mod without_a_start;
 mod working_tree;
 
 pub use argv::{as_own_run, subcommand_of, with_diff_family_guard};
-pub use config_overrides::repository_network_program;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
 pub use config_overrides::{
     discover_config_overrides_with_limit, read_nested_repositories_with_limit,
 };
+pub use config_overrides::{own_commit_goes_unsigned, repository_network_program};
 pub use environment::{environment_with_search_path, git_env};
 pub use history_state::HistoryState;
 pub use named_programs::only_answers_yes;
@@ -70,7 +70,8 @@ pub enum HardeningError {
     ConfigUnreadable,
     /// The config names a program by a name `git -c` cannot spell (it holds `=`, or bytes that are
     /// no text), so it cannot be turned off and no `git` runs. In the repository's config such a
-    /// name stops every run, in the person's own only a look at a merge.
+    /// name stops every run; in the person's own a driver's stops a look at a merge, and a hook's a
+    /// commit Atlas makes by itself.
     #[error("git config names a program that cannot be turned off")]
     ProgramNameUnspeakable,
     /// The repositories inside this one could not all be read: too many, too slow, or one `git`

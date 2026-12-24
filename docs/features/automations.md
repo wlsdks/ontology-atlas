@@ -174,10 +174,14 @@ slugs by outcome in the body) while `HEAD` is still the start commit. Atlas neve
 document is dated by the first commit at which it held its present bytes, so the mark's
 commit makes the concept current and a revert or restore makes it stale again. "Out of date"
 and "cannot tell" change nothing and keep the concept stale. A reply Atlas cannot read, a
-moved `HEAD`, Stop, or no ready agent changes no document. When Git refuses the commit (a
-hook or signing), Atlas puts back each document that still holds what it wrote, names one a
-person changed since, keeps the new text under `.ontology-atlas/undone/<run>/`, and holds the
-schedule's clock runs until a **Run now** commits. A run interrupted between writing and
+moved `HEAD`, Stop, or no ready agent changes no document. The commit and its undo are Atlas's
+own, so neither starts a Git hook, the person's or the repository's, nor a signing program only
+the repository names. Where Git has no name or email for the commit, or commits are signed and
+the repository names the program, the run is held before any agent turn and the page says what
+is missing. When Git refuses the commit (the person's signing program, for example), Atlas puts
+back each document that still holds what it wrote, names one a person changed since, keeps the
+new text under `.ontology-atlas/undone/<run>/`, and holds the schedule's clock runs until a
+**Run now** commits. A run interrupted between writing and
 committing is put back the next time the folder opens. The run history states what the run
 sent, what waits and what it skipped; **View results** opens a centred dialog listing each
 concept by outcome with its reason and the files sent, **Undo this concept** and **Undo this

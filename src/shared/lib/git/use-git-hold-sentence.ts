@@ -15,6 +15,8 @@ const HOLDS = {
   'bisect in progress': 'git-bisect-open',
   'not a Git repository': 'git-not-a-repository',
   "a filter only this repository's own config names": 'git-repository-filter',
+  "a signing program this repository's own config names": 'git-repository-signer',
+  'no name or email for commits': 'git-identity-missing',
 } as const;
 
 const isKnown = (detail: string): detail is keyof typeof HOLDS => Object.hasOwn(HOLDS, detail);
