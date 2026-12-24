@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::agent_processes::AgentProcess;
+use super::agent_roll::Agents;
 use super::git_read::read_admin_file;
 use super::worktrees::lock::{parse_lock_reason, process_start};
 
@@ -13,9 +14,10 @@ const REPOSITORY_FILES: &[&str] = &["HEAD", "config", "logs/HEAD", "packed-refs"
 /// fetch only `origin/<base>`'s.
 const REMOTE_HEAD_PREFIX: &str = "ref: refs/remotes/origin/";
 
-/// `repository_stamp`, and which agent works in which worktree folder. Reads no content beyond the
+/// `repository_stamp`, and which agent works in which worktree folder
+/// or left it, and how. Reads no content beyond the
 /// `.git` pointer, `origin/HEAD`, the lock reasons and each record's `gitdir`.
-pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Option<String> {
+pub(super) fn admin_fingerprint(root: &Path, agents: &Agents) -> Option<String> {
     let common = common_dir(root)?;
     let mut folders: Vec<PathBuf> = vec![root.to_path_buf()];
     for id in &worktree_ids(&common) {
@@ -30,21 +32,24 @@ pub(super) fn admin_fingerprint(root: &Path, processes: &[AgentProcess]) -> Opti
             }),
         );
     }
-    let mut placed: Vec<(u32, &PathBuf)> = processes
-        .iter()
-        .filter_map(|process| {
-            let worktree = folders
-                .iter()
-                .filter(|folder| process.folder.starts_with(folder))
-                .max_by_key(|folder| folder.components().count())?;
-            Some((process.pid, worktree))
-        })
+    let worktree_of = |agent: &AgentProcess| {
+        folders
+            .iter()
+            .filter(|folder| agent.folder.starts_with(folder))
+            .max_by_key(|folder| folder.components().count())
+    };
+    let mut placed: Vec<(u32, &PathBuf)> = (agents.at_work.iter())
+        .filter_map(|agent| Some((agent.pid, worktree_of(agent)?)))
         .collect();
     placed.sort();
     placed.dedup();
+    let left: Vec<_> = (agents.left.iter())
+        .filter_map(|left| Some((left, worktree_of(&left.agent)?)))
+        .collect();
     let mut hasher = DefaultHasher::new();
     repository_stamp(&common).hash(&mut hasher);
     placed.hash(&mut hasher);
+    left.hash(&mut hasher);
     Some(format!("{:016x}", hasher.finish()))
 }
 
