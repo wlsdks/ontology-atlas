@@ -316,3 +316,108 @@ fn a_hosted_edit_waits_when_no_undo_copies_its_file() {
         }
     );
 }
+
+/// A build that stopped at one of its own steps would wait on a card nobody watches.
+#[test]
+fn every_step_of_a_map_build_applies_in_both_shapes_a_hosted_agent_sends() {
+    let root = "/code";
+    let slug = "capabilities/refund";
+    let steps = [
+        ("analyze_repo_structure", json!({ "rootPath": root })),
+        (
+            "analyze_repo_structure",
+            json!({ "rootPath": root, "sourceReads": [{ "path": "src/refund.ts", "symbol": "refund" }] }),
+        ),
+        ("infer_imports", json!({ "rootPath": "/code/src" })),
+        (
+            "add_concepts",
+            json!({ "concepts": [
+                { "slug": "domains/billing", "kind": "domain", "title": "Billing" },
+                { "slug": slug, "kind": "capability", "title": "Refund" },
+            ] }),
+        ),
+        (
+            "add_relations",
+            json!({ "relations": [{ "from": slug, "to": "domains/billing", "type": "depends_on" }] }),
+        ),
+        (
+            "patch_concept",
+            json!({ "slug": slug, "body": "What a refund is." }),
+        ),
+        (
+            "patch_concept",
+            json!({ "slug": slug, "frontmatter": { "dependencies": null } }),
+        ),
+        (
+            "remove_relation",
+            json!({ "from": slug, "to": "domains/billing", "confirm": true }),
+        ),
+        (
+            "remove_relation",
+            json!({ "from": slug, "to": "a", "replaceWith": "b", "confirm": true }),
+        ),
+        (
+            "rename_concept",
+            json!({ "oldSlug": slug, "newSlug": "capabilities/refunds", "confirm": true }),
+        ),
+        (
+            "rename_concept",
+            json!({ "oldSlug": slug, "newKind": "element", "domain": "domains/billing", "confirm": true }),
+        ),
+        ("validate_vault", json!({})),
+        (
+            "connect_project_source",
+            json!({ "projectSlug": "project" }),
+        ),
+        (
+            "connect_project_source",
+            json!({ "projectSlug": "project", "rootPath": root, "confirm": true }),
+        ),
+        (
+            "disconnect_project_source",
+            json!({ "projectSlug": "project", "confirm": true }),
+        ),
+        (
+            "finalize_project_meaning",
+            json!({ "projectSlug": "project", "answers": [] }),
+        ),
+    ];
+    let opened = OpenedFolders::new("/code/atlas", Some(root));
+    let ask = |tool: &str, given: &Value, kind, name_is| {
+        let given = arguments(given);
+        let name = format!("mcp__atlas-vault__{tool}");
+        HostedRequest {
+            tool: Some(&name),
+            kind: Some(kind),
+            name_is,
+            review: match tool {
+                "analyze_repo_structure" | "infer_imports" | "validate_vault" => Review::Permission,
+                _ => Review::OntologyWrite,
+            },
+            ..removal(&given, TurnRemovals::Counted { so_far: 0 })
+        }
+        .verdict(&opened, |_| Copies::NotEvery)
+    };
+    for (kind, name_is) in [("other", ToolName::Stated), ("execute", ToolName::Verified)] {
+        for (tool, given) in &steps {
+            assert_eq!(
+                ask(tool, given, kind, name_is),
+                HostedVerdict::Applies {
+                    target: (*tool).to_string(),
+                    removes: None,
+                },
+                "{tool} {given} as {kind}"
+            );
+        }
+        let forced = json!({ "slug": slug, "confirm": true, "force": true });
+        assert_eq!(
+            ask("delete_concept", &forced, kind, name_is),
+            HostedVerdict::Asks
+        );
+        let outside = json!({ "rootPath": "/Users/me" });
+        assert_eq!(
+            ask("analyze_repo_structure", &outside, kind, name_is),
+            HostedVerdict::Asks
+        );
+    }
+}
