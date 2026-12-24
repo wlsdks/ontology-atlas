@@ -23,8 +23,9 @@ planning job was building at the same moment. The test machines also copied the 
   One fails for a broken note. The other names notes whose code changed, on the run and in
   `pnpm checks:changed`; it used to write a comment, and nothing here may write to a pull request now.
 - The test machines copy every commit, but old file contents only for the commit the change is compared
-  with, in one request. Git fetches any other old content when something asks for it, so an answer is
-  complete or an error, never shorter.
+  with, in one request. Git fetches any other old content when something asks for it. An answer is
+  complete or Git ends with an error; the page dates of a site build leave a date out on such an
+  error, and the website itself is built from a full copy.
 - The formatting job copies the Rust folder alone.
 - A stored helper program is found by a key made from all it is built from. The settings of our
   development builds were in that key, though no stored program uses them, so they no longer are.

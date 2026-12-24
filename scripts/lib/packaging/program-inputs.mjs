@@ -34,7 +34,8 @@ const APP_TABLE = /^\s*\[\[?\s*(?:package|lib|bin|example|test|bench|features|li
 const WORKSPACE_WIDE_KEY = /^\s*(?:edition|resolver)\b/;
 /** The profiles no cached program is built with. */
 const DEVELOPMENT_PROFILE = /^\s*\[\s*profile\s*\.\s*(?:dev|test)\s*[.\]]/;
-const INHERITS_DEVELOPMENT = /^\s*inherits\s*=\s*["'](?:dev|test)["']/m;
+/** Every way TOML can write it; a match that is none only costs a build. */
+const INHERITS_DEVELOPMENT = /\binherits["']?\s*=\s*["'](?:dev|test)["']/;
 
 /**
  * The workspace manifest without the app's own tables and the development profiles, which stay while

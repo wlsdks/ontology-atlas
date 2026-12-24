@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import {
   computeVaultFreshnessDrift,
   readVaultDocs,
+  oneLine,
   staleNodeLines,
 } from "../lib/vault/vault-freshness-drift.mjs";
 
@@ -128,8 +129,8 @@ if (!payload.hasDrift) {
 
 console.log(`[vault-freshness] ${payload.staleNodes.length} node(s) may go stale:\n`);
 for (const node of payload.staleNodes) {
-  console.log(`  ${node.kind.padEnd(11)} ${node.slug}`);
-  for (const file of node.matchedFiles) console.log(`    - ${file}`);
+  console.log(oneLine(`  ${node.kind.padEnd(11)} ${node.slug}`));
+  for (const file of node.matchedFiles) console.log(oneLine(`    - ${file}`));
 }
 console.log(`\nfix: update the node's .md in this change if its text is no longer true — nothing blocks the change.`);
 if (process.env.GITHUB_ACTIONS === "true") {

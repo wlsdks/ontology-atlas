@@ -27,8 +27,8 @@ export function isShallowRepository(rootDir) {
  */
 export function gitLastCommitDays(rootDir, scopeDir) {
   const days = new Map();
-  // How many commits touched each path — a document's `revision`. Counted in the
-  // same pass as the dates, so no field is ever hand-bumped.
+  // The commits that touched each path, by their place in the log — a document's `revision` counts
+  // them. Read in the same pass as the dates, so no field is ever hand-bumped.
   const commits = new Map();
   const dirty = new Set();
   try {
@@ -48,15 +48,18 @@ export function gitLastCommitDays(rootDir, scopeDir) {
       maxBuffer: 64 * 1024 * 1024,
     });
     let currentDay = null;
+    let commit = 0;
     for (const line of log.split('\n')) {
       if (line.startsWith('\x01')) {
         currentDay = line.slice(1).trim();
+        commit += 1;
         continue;
       }
       const file = line.trim();
       if (!file || !currentDay) continue;
       if (!days.has(file)) days.set(file, currentDay);
-      commits.set(file, (commits.get(file) ?? 0) + 1);
+      if (!commits.has(file)) commits.set(file, new Set());
+      commits.get(file).add(commit);
     }
     const status = execSync(`git status --porcelain -- "${scope}"`, {
       cwd: rootDir,
@@ -78,18 +81,19 @@ export function gitLastCommitDays(rootDir, scopeDir) {
  * A document's revision: the commits that touched its path, plus those that touched
  * the path it had before a move (`docs/.moved.json`), plus one while it has
  * uncommitted edits — so the number a pre-commit build writes is the number the
- * commit then makes true. Git is the counter; two branches never edit one line.
+ * commit then makes true. The commit of the move touched both paths and counts once. Git is the
+ * counter; two branches never edit one line.
  */
 export function documentRevision(relPath, { commits, dirty }, movedFrom = {}) {
-  let count = commits.get(relPath) ?? 0;
+  const touched = new Set(commits.get(relPath));
   let former = movedFrom[relPath];
   const seen = new Set([relPath]);
   while (former && !seen.has(former)) {
     seen.add(former);
-    count += commits.get(former) ?? 0;
+    for (const commit of commits.get(former) ?? []) touched.add(commit);
     former = movedFrom[former];
   }
-  return count + (dirty.has(relPath) ? 1 : 0);
+  return touched.size + (dirty.has(relPath) ? 1 : 0);
 }
 
 /**

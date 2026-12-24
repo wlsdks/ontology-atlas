@@ -164,8 +164,10 @@ test('a development profile is left out while no profile inherits it, and every 
   const release = '\n[profile.release.build-override]\nopt-level = 2\n\n[profile.devices]\nstrip = true\n';
   assert.equal(workspaceManifest(`${MANIFEST}${development}${release}`), workspaceManifest(`${MANIFEST}${release}`));
   for (const kept of ['opt-level = 2', 'strip = true']) assert.ok(workspaceManifest(`${MANIFEST}${release}`).includes(kept), kept);
-  const inheriting = `${MANIFEST}inherits = "dev"\n${development}`;
-  for (const kept of ['opt-level = 1', 'opt-level = 3', 'debug = 0', 'debug = 2']) assert.ok(workspaceManifest(inheriting).includes(kept), kept);
+  for (const spelling of ['inherits = "dev"', '"inherits" = \'test\'', '[profile]\nlocal = { inherits = "dev" }', '[profile]\nlocal.inherits = "dev"']) {
+    const inheriting = `${MANIFEST}${spelling}\n${development}`;
+    for (const kept of ['opt-level = 1', 'opt-level = 3', 'debug = 0', 'debug = 2']) assert.ok(workspaceManifest(inheriting).includes(kept), `${spelling}: ${kept}`);
+  }
 });
 
 test('what Cargo read and the digest leaves out is named, and nothing else is', () => {

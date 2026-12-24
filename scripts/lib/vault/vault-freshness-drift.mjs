@@ -152,7 +152,15 @@ export function readVaultDocs(vaultDir, repoRoot) {
     });
 }
 
+/**
+ * `text` kept to one line: a name or a field of a note is whoever wrote it, and a line of its own that
+ * starts with `::` is a command to GitHub's runner.
+ */
+export function oneLine(text) {
+  return String(text).replace(/[\p{Cc}\u2028\u2029]/gu, "?");
+}
+
 /** One line per node that may go stale: the file to edit and what changed under it. */
 export function staleNodeLines(staleNodes) {
-  return staleNodes.map(({ file, matchedFiles: [first, ...more] }) => `${file} (${first}${more.length > 0 ? ` and ${more.length} more` : ""})`);
+  return staleNodes.map(({ file, matchedFiles: [first, ...more] }) => oneLine(`${file} (${first}${more.length > 0 ? ` and ${more.length} more` : ""})`));
 }

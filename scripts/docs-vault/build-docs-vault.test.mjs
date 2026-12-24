@@ -289,7 +289,7 @@ test('virtual ledger keeps its public slug, hides record fragments, and takes th
 
 test('a revision counts commits on the path and on the path it had before a move, plus pending edits', () => {
   const history = {
-    commits: new Map([['docs/area/new.md', 1], ['docs/OLD.md', 4]]),
+    commits: new Map([['docs/area/new.md', new Set([1])], ['docs/OLD.md', new Set([2, 3, 4, 5])]]),
     dirty: new Set(),
   };
   assert.equal(documentRevision('docs/area/new.md', history, { 'docs/area/new.md': 'docs/OLD.md' }), 5);
@@ -320,7 +320,8 @@ test('a clone without old file contents dates and counts a moved and edited docu
     git('clone', '-q', '--filter=blob:none', pathToFileURL(full).href, partial);
     process.env.GIT_NO_LAZY_FETCH = '1';
     const [here, there] = [full, partial].map((clone) => gitLastCommitDays(clone, path.join(clone, 'docs')));
-    assert.equal(here.commits.get('docs/area/new.md'), 1);
+    assert.equal(documentRevision('docs/area/new.md', here), 1);
+    assert.equal(documentRevision('docs/area/new.md', here, { 'docs/area/new.md': 'docs/OLD.md' }), 2, 'the commit of the move counts once');
     assert.deepEqual(there, here);
   } finally {
     if (lazy === undefined) delete process.env.GIT_NO_LAZY_FETCH;

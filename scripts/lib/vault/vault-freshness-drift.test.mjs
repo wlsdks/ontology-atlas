@@ -102,3 +102,8 @@ test("staleNodeLines — names the file to edit and what changed under it", () =
     "docs/ontology/elements/token.md (src/token.ts)",
   ]);
 });
+
+test("staleNodeLines — a name cannot start a line, which GitHub's runner would read as a command", () => {
+  const [line] = staleNodeLines([{ file: "docs/x\r::error::a\n::stop-commands::b.md", matchedFiles: ["src/\u2028::warning::c.ts"] }]);
+  assert.equal(line, "docs/x?::error::a?::stop-commands::b.md (src/?::warning::c.ts)");
+});
