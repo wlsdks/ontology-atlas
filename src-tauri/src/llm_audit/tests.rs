@@ -329,7 +329,13 @@ fn a_line_the_disk_has_no_room_for_leaves_the_log_as_it_was() {
     let vault = temp_vault("no-room");
     let path = vault.join("log");
     fs::write(&path, "whole\n").unwrap();
-    let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
+    // As the log is opened: Windows shortens no file opened only to append.
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+    file.seek(SeekFrom::End(0)).unwrap();
     let error = add_or_leave(&mut file, |file| {
         file.write_all(b"half a li")?;
         Err(std::io::Error::other("no room"))
