@@ -14,6 +14,10 @@ domain = "hosted-sessions"
 [lib]
 doctest = false
 
+[features]
+# Terminals in a throwaway home, for the tests of another crate.
+test-hooks = []
+
 [dependencies]
 # A session's id is one by its type, so no text reaches the shell's line with it; the app already
 # links this version.

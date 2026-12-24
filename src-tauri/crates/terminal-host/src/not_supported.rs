@@ -1,3 +1,6 @@
+#[cfg(any(test, feature = "test-hooks"))]
+use std::path::Path;
+
 use crate::{Listed, Opening, Page, Refusal, Size};
 
 /// The terminals of a system Atlas runs none on.
@@ -5,6 +8,11 @@ use crate::{Listed, Opening, Page, Refusal, Size};
 pub struct Terminals(());
 
 impl Terminals {
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub fn for_account(_name: &str, _home: &Path, _shell: &Path) -> Self {
+        Self::default()
+    }
+
     pub fn open(&self, _opening: Opening) -> Result<String, Refusal> {
         Err(Refusal::NotSupportedHere)
     }
@@ -29,7 +37,7 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn end(&self, _id: &str) -> Result<usize, Refusal> {
+    pub fn end(&self, _id: &str) -> Result<Option<usize>, Refusal> {
         Err(Refusal::NotSupportedHere)
     }
 
@@ -39,7 +47,7 @@ impl Terminals {
 
     pub fn detach_pages(&self) {}
 
-    pub fn end_all(&self) -> usize {
-        0
+    pub fn end_all(&self) -> Option<usize> {
+        Some(0)
     }
 }

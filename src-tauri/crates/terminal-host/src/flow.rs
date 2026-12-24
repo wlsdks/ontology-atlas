@@ -5,8 +5,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::agent_marks::AgentMarks;
 use crate::history::History;
-use crate::{Page, Refusal, Size};
+use crate::{Agent, Page, Refusal, Size};
 
 /// A page that has this much to draw is sent no more until it says what it drew.
 pub(crate) const MOST_UNCONFIRMED: usize = 256 * 1024;
@@ -35,6 +36,8 @@ pub(crate) struct Flow {
     input: VecDeque<u8>,
     size: Option<Size>,
     program: Life,
+    /// None for a plain shell.
+    marks: Option<AgentMarks>,
     /// Nobody will ask for this terminal again.
     is_dismissed: bool,
 }
@@ -86,6 +89,17 @@ pub(crate) struct Turn {
 }
 
 impl Flow {
+    pub(crate) fn with(marks: Option<AgentMarks>) -> Self {
+        Self {
+            marks,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn agent(&self) -> Option<Agent> {
+        self.marks.as_ref().map(AgentMarks::agent)
+    }
+
     /// Returns the number that names this attach to [`Self::leave`].
     pub(crate) fn show_on(&mut self, page: Page, now: Instant) -> u32 {
         self.attach_count = self.attach_count.wrapping_add(1);
@@ -153,6 +167,9 @@ impl Flow {
 
     pub(crate) fn has_closed(&mut self) {
         self.program = Life::Closed;
+        if let Some(marks) = &mut self.marks {
+            self.history.add(&marks.rest());
+        }
         self.forget_input();
     }
 
@@ -161,7 +178,10 @@ impl Flow {
     }
 
     pub(crate) fn drew(&mut self, bytes: &[u8]) {
-        self.history.add(bytes);
+        match &mut self.marks {
+            Some(marks) => self.history.add(&marks.take_from(bytes)),
+            None => self.history.add(bytes),
+        }
     }
 
     pub(crate) fn input(&self) -> &[u8] {

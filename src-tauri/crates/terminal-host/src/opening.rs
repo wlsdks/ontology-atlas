@@ -32,8 +32,10 @@ pub enum Program {
 pub enum ClaudeStart {
     /// A new conversation under `session`. An empty `message` opens Claude Code and sends nothing.
     First { session: Uuid, message: String },
-    /// The conversation `session`. Where Claude Code never began it, as after a No to "Trust this
-    /// folder?", it begins now with `message`.
+    /// The conversation `session`. Where Claude Code refuses it, because it never began, as after a
+    /// No to "Trust this folder?", it begins now with `message`. A caller that knows it began passes
+    /// an empty one: Claude Code refuses a conversation whose record was deleted as well, and an old
+    /// request would run again.
     Continue { session: Uuid, message: String },
 }
 
@@ -60,11 +62,29 @@ pub enum State {
     Ended,
 }
 
+/// How the Claude Code that Atlas's line started stands, not one the person starts later in the same
+/// shell. After [`State::Ended`] it keeps its last value. A hostile program in the terminal could
+/// forge it: it may change words or refuse a press, and never start, send or end anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Agent {
+    /// The line has not begun: the person's startup files run, or they kept it from running for
+    /// good. No Claude Code was started and no message was passed.
+    Starting,
+    /// It may still be asking whether to trust the folder, before any conversation.
+    Running,
+    /// The person pressed Ctrl+Z and is in a shell beside it.
+    Paused,
+    /// The person is in their shell. The status is 127 where that shell has no Claude Code.
+    Left(u8),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     pub id: String,
     pub kind: Kind,
     pub state: State,
+    /// None for a plain shell.
+    pub agent: Option<Agent>,
 }
 
 /// Where a terminal's output goes: bytes to draw, then once an empty message for its end. `false`

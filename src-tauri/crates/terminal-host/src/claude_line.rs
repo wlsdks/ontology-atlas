@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use crate::account::SYSTEM_SHELL;
+use crate::agent_marks::AgentMarks;
 use crate::opening::{ClaudeStart, Refusal};
 
 const FIRST_MESSAGE: &str = "ATLAS_FIRST";
@@ -13,19 +14,21 @@ const FIRST_MESSAGE: &str = "ATLAS_FIRST";
 /// message is Claude Code's argument, beside all that the person's shell exports.
 const LONGEST_MESSAGE: usize = 512 * 1024;
 
-/// What follows Claude Code, which left with `$left`, in the same terminal. When it ends the person
-/// is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are the two
-/// stops), and a line given to a shell runs on after a pause, so that shell says how to go back and
-/// `fg` takes them there. `SHLVL` starts anew, or a prompt that shows it would count this line's shell.
-const AFTERWARDS: &str = r#"while [ $left -eq 145 ] || [ $left -eq 146 ]; do printf '\n%s\n' 'Claude Code is paused. Type exit to go back to it.'; SHLVL=0 "$SHELL" -l; fg; left=$?; done; SHLVL=0 "$SHELL" -l"#;
-
 pub(crate) struct ClaudeLine {
     pub(crate) shell: PathBuf,
     pub(crate) line: String,
     pub(crate) variable: Option<(&'static str, OsString)>,
 }
 
-pub(crate) fn claude_line(account_shell: &Path, start: ClaudeStart) -> Result<ClaudeLine, Refusal> {
+/// The options a startup file set hold in the line too, so an ended Claude Code must not end the
+/// shell, and Ctrl+C while it loads must not end the line.
+const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
+
+pub(crate) fn claude_line(
+    account_shell: &Path,
+    start: ClaudeStart,
+    marks: &AgentMarks,
+) -> Result<ClaudeLine, Refusal> {
     let (session, message, continues) = match start {
         ClaudeStart::First { session, message } => (session, message, false),
         ClaudeStart::Continue { session, message } => (session, message, true),
@@ -36,26 +39,40 @@ pub(crate) fn claude_line(account_shell: &Path, start: ClaudeStart) -> Result<Cl
     let has_message = !message.trim().is_empty();
     let mut anew = format!("claude --session-id {session}");
     if has_message {
-        anew.push_str(" -- \"$first\"");
+        anew.push_str(" -- \"$1\"");
     }
     let claude = if continues {
-        // Claude Code itself knows whether the conversation exists. A pause is no failure.
-        format!(
-            "claude --resume {session}; left=$?; case $left in 0|145|146) ;; *) {anew}; left=$?;; esac"
-        )
+        // 1 is Claude Code's own refusal. One that was paused, stopped or killed had begun.
+        format!("claude --resume {session}; left=$?; if [ $left -eq 1 ]; then {anew}; left=$?; fi")
     } else {
         format!("{anew}; left=$?")
     };
     let taken = if has_message {
-        format!("first=${FIRST_MESSAGE}; unset {FIRST_MESSAGE}; ")
+        // No option of a shell exports a positional parameter to all it starts.
+        format!("set -- \"${FIRST_MESSAGE}\"; unset {FIRST_MESSAGE}; ")
     } else {
         String::new()
     };
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
-        line: format!("{taken}{claude}; {AFTERWARDS}"),
+        line: format!(
+            "{BEFORE}; {}; {taken}{claude}; {}",
+            marks.runs(),
+            afterwards(marks)
+        ),
         variable: has_message.then(|| (FIRST_MESSAGE, message.into())),
     })
+}
+
+/// What follows Claude Code, which left with `$left`, in the same terminal. When it ends the person
+/// is in their own shell, as when they start it themselves. Ctrl+Z pauses it (145 and 146 are the two
+/// stops), and a line given to a shell runs on after a pause, so that shell says how to go back and
+/// `fg` takes them there. `SHLVL` starts anew, or a prompt that shows it would count this line's shell.
+fn afterwards(marks: &AgentMarks) -> String {
+    let (runs, left) = (marks.runs(), marks.left());
+    format!(
+        r#"while {left}; [ $left -eq 145 ] || [ $left -eq 146 ]; do printf '\n%s\n' 'Claude Code is paused. Type exit to go back to it.'; SHLVL=0 "$SHELL" -l; {runs}; fg; left=$?; done; SHLVL=0 "$SHELL" -l"#
+    )
 }
 
 /// The person's own shell when it reads the line, so what their files say of `claude` holds.
@@ -76,31 +93,38 @@ mod tests {
 
     use super::*;
 
-    fn first(message: &str) -> Result<ClaudeLine, Refusal> {
-        let start = ClaudeStart::First {
-            session: Uuid::nil(),
-            message: message.into(),
-        };
-        claude_line(Path::new("/bin/zsh"), start)
+    fn told(start: ClaudeStart) -> Result<(ClaudeLine, String), Refusal> {
+        let marks = AgentMarks::new();
+        let told = claude_line(Path::new("/bin/zsh"), start, &marks)?;
+        let own = told
+            .line
+            .strip_prefix(&format!("{BEFORE}; {}; ", marks.runs()));
+        let own = own.and_then(|own| own.strip_suffix(&afterwards(&marks)));
+        let own = own.expect("it stands between the two").to_string();
+        Ok((told, own))
     }
 
-    fn going_on(message: &str) -> ClaudeLine {
-        let start = ClaudeStart::Continue {
-            session: Uuid::nil(),
-            message: message.into(),
-        };
-        claude_line(Path::new("/bin/zsh"), start).unwrap()
+    /// The line, and the part of it that is its own.
+    fn first(message: &str) -> Result<(ClaudeLine, String), Refusal> {
+        let (session, message) = (Uuid::nil(), message.into());
+        told(ClaudeStart::First { session, message })
+    }
+
+    fn going_on(message: &str) -> (ClaudeLine, String) {
+        let (session, message) = (Uuid::nil(), message.into());
+        told(ClaudeStart::Continue { session, message }).unwrap()
     }
 
     #[test]
     fn the_message_is_in_the_variable_and_never_in_the_line() {
-        let told = first("\"; touch /tmp/x; echo $(id) `id`").unwrap();
-        let started = format!(
-            "first=$ATLAS_FIRST; unset ATLAS_FIRST; claude --session-id {} -- \"$first\"; ",
-            Uuid::nil()
+        let (told, own) = first("\"; touch /tmp/x; echo $(id) `id`").unwrap();
+        assert_eq!(
+            own,
+            format!(
+                "set -- \"$ATLAS_FIRST\"; unset ATLAS_FIRST; claude --session-id {} -- \"$1\"; left=$?; ",
+                Uuid::nil()
+            )
         );
-        assert!(told.line.starts_with(&started), "{}", told.line);
-        assert!(!told.line.contains("touch"));
         assert_eq!(
             told.variable.unwrap().1,
             "\"; touch /tmp/x; echo $(id) `id`"
@@ -109,31 +133,18 @@ mod tests {
 
     #[test]
     fn an_empty_message_is_left_out() {
-        let empty = first(" \n").unwrap();
-        assert!(
-            empty
-                .line
-                .starts_with(&format!("claude --session-id {}; ", Uuid::nil()))
-        );
-        assert!(empty.variable.is_none());
-        let on = going_on("");
-        assert!(
-            on.line
-                .starts_with(&format!("claude --resume {}; ", Uuid::nil()))
-        );
-        assert!(on.variable.is_none() && !on.line.contains("$first"));
+        for (told, _) in [first(" \n").unwrap(), going_on("")] {
+            assert!(told.variable.is_none());
+            assert!(!told.line.contains("$1") && !told.line.contains(FIRST_MESSAGE));
+        }
     }
 
     #[test]
-    fn a_continued_session_carries_the_message_only_for_a_conversation_that_never_began() {
-        let on = going_on("$(id)");
-        let (resumed, anew) = on.line.split_once("; left=$?; ").unwrap();
-        assert!(resumed.ends_with(&format!("claude --resume {}", Uuid::nil())));
-        assert!(anew.contains(&format!(
-            "claude --session-id {} -- \"$first\"",
-            Uuid::nil()
-        )));
-        assert!(!on.line.contains("$(id)"));
+    fn a_continued_session_carries_the_message_only_into_a_new_beginning() {
+        let (on, own) = going_on("$(id)");
+        let (resumed, anew) = own.split_once("; if ").unwrap();
+        assert!(resumed.ends_with(&format!("claude --resume {}; left=$?", Uuid::nil())));
+        assert!(anew.contains(&format!("claude --session-id {} -- \"$1\"", Uuid::nil())));
         assert_eq!(on.variable.unwrap().1, "$(id)");
     }
 

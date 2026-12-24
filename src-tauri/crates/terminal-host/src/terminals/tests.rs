@@ -9,8 +9,8 @@ use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
 use super::*;
-use crate::ClaudeStart;
 use crate::history::HELD;
+use crate::{Agent, ClaudeStart};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -93,9 +93,13 @@ impl Desk {
         self.terminals.write(id, &format!("{line}\r")).unwrap();
     }
 
-    fn state(&self, id: &str) -> State {
+    fn listed(&self, id: &str) -> Listed {
         let listed = self.terminals.list().unwrap();
-        listed.iter().find(|one| one.id == id).unwrap().state
+        listed.into_iter().find(|one| one.id == id).unwrap()
+    }
+
+    fn state(&self, id: &str) -> State {
+        self.listed(id).state
     }
 }
 
@@ -228,6 +232,31 @@ fn a_new_size_reaches_the_program_and_a_folded_pane_changes_none() {
 }
 
 #[test]
+fn a_new_size_is_never_lost_to_the_output_that_comes_with_it() {
+    let desk = Desk::with("/bin/zsh");
+    let (id, screen) = desk.shell();
+    for cols in 100..130 {
+        // A page that comes says its size while it is sent what was held for it.
+        let screen = desk.watch(&id);
+        desk.terminals.resize(&id, Size { cols, rows: 31 }).unwrap();
+        thread::sleep(Duration::from_millis(20));
+        desk.run(&id, "stty size");
+        screen.wait_for(&format!("31 {cols}\r\n"));
+    }
+    drop(screen);
+    let screen = desk.watch(&id);
+    desk.run(
+        &id,
+        "for i in {1..3000}; do echo $i; sleep 0.0005; done; stty size",
+    );
+    screen.wait_for("\n50\r\n");
+    desk.terminals
+        .resize(&id, Size { cols: 99, rows: 33 })
+        .unwrap();
+    screen.wait_for("\n3000\r\n33 99\r\n");
+}
+
+#[test]
 fn an_end_is_told_once_to_each_page_and_typing_after_it_is_refused() {
     let desk = Desk::with("/bin/zsh");
     let (id, screen) = desk.shell();
@@ -248,7 +277,11 @@ fn an_end_is_told_once_to_each_page_and_typing_after_it_is_refused() {
         "the last output is still there"
     );
     assert_eq!(later.ends(), 1);
-    assert_eq!(desk.terminals.end(&id).unwrap(), 0, "it ended by itself");
+    assert_eq!(
+        desk.terminals.end(&id).unwrap(),
+        Some(0),
+        "it ended by itself"
+    );
     // What a person left running past their shell goes on, as in their own terminal.
     assert!(runs(left));
     let _ = std::process::Command::new("/bin/kill")
@@ -383,18 +416,57 @@ fn an_end_takes_the_server_the_terminal_started_with_it() {
     desk.run(&id, "nohup sleep 63 >/dev/null 2>&1 & echo deaf=$!");
     let started = ["plain", "orphan", "apart", "deaf"].map(|name| told_pid(&screen, name));
     assert!(started.iter().all(|pid| runs(*pid)));
-    assert_eq!(desk.terminals.end(&id).unwrap(), 0);
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
     let left: Vec<u32> = started.into_iter().filter(|pid| runs(*pid)).collect();
     assert!(left.is_empty(), "{left:?} of {started:?} still run");
     screen.wait_for_the_end();
     assert_eq!(desk.state(&id), State::Ended);
     assert!(runs(beside), "another terminal's program ended too");
-    assert_eq!(desk.terminals.end_all(), 0);
+    assert_eq!(desk.terminals.end_all(), Some(0));
     assert!(!runs(beside));
     assert!(matches!(
         desk.try_open(Program::Shell),
         Err(Refusal::TooMany)
     ));
+}
+
+/// Who would be signalled is written down and nobody is: a wrong answer would reach a terminal of
+/// whoever runs the tests.
+#[test]
+fn a_closed_terminal_s_number_names_no_program_of_the_one_that_has_it_next() {
+    let desk = Desk::with("/bin/zsh");
+    let (id, _) = desk.shell();
+    let ours = desk.terminals.find(&id).unwrap();
+    let number = ours.side.upgrade().unwrap().device;
+    // It runs on and lets go of its terminal, whose number is then free.
+    desk.run(&id, "exec sleep 60 </dev/null >/dev/null 2>&1");
+    let is_closed = || ours.carried.flow().life() == Life::Closed;
+    until("closed terminal", is_closed, String::new);
+    let theirs = Desk::with("/bin/zsh");
+    let has_it = |other: &Arc<Terminal>| {
+        let side = other.side.upgrade();
+        side.is_some_and(|side| side.device == number)
+    };
+    for _ in 0..MOST_TERMINALS {
+        theirs.shell();
+        if theirs.terminals.held().terminals.iter().any(has_it) {
+            break;
+        }
+    }
+    let taken = theirs.terminals.held().terminals.iter().any(has_it);
+    let mut signalled = Vec::new();
+    let mut ending = Ending::default();
+    find_what_runs_in(&[&ours], &mut ending).unwrap();
+    ending
+        .signal(&KernelProcesses, |key| signalled.push(key.pid()))
+        .unwrap();
+    let root = ours.root.pid();
+    let _ = std::process::Command::new("/bin/kill")
+        .arg(root.to_string())
+        .status();
+    until("the end of ours", || ours.has_ended(), String::new);
+    println!("the number was taken by the next terminal: {taken}");
+    assert_eq!(signalled, [root]);
 }
 
 #[test]
@@ -407,7 +479,7 @@ fn a_program_that_will_not_end_is_counted_and_never_killed() {
     );
     let stays = told_pid(&screen, "stays");
     let asked = Instant::now();
-    assert_eq!(desk.terminals.end(&id).unwrap(), 1);
+    assert_eq!(desk.terminals.end(&id).unwrap(), Some(1));
     assert!(asked.elapsed() < Duration::from_secs(3));
     assert!(runs(stays));
     let _ = std::process::Command::new("/bin/kill")
@@ -437,6 +509,28 @@ fn twelve_run_at_once_and_an_ended_one_makes_room() {
 }
 
 #[test]
+fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
+    let desk = Desk::with("/bin/zsh");
+    let terminals = Terminals::for_account("sam", &desk.account.home, Path::new("/bin/zsh"));
+    let folder = desk.work();
+    let size = Size { cols: 80, rows: 24 };
+    let program = Program::Shell;
+    let id = terminals
+        .open(Opening {
+            folder,
+            size,
+            program,
+        })
+        .unwrap();
+    let screen = Screen::default();
+    terminals.attach(&id, screen.page(&terminals, &id)).unwrap();
+    screen.wait_for("ready> ");
+    terminals.write(&id, "echo \"$USER at $HOME.\"\r").unwrap();
+    screen.wait_for(&format!("sam at {}.\r", desk.account.home.display()));
+    terminals.end_all();
+}
+
+#[test]
 fn what_cannot_start_says_so_and_takes_no_place() {
     let mut desk = Desk::with("/bin/zsh");
     let opening = |folder: &str| Opening {
@@ -461,6 +555,11 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         desk.terminals.write("no-such-id", ""),
         Err(Refusal::Unknown)
     ));
+}
+
+fn first_of(message: &str) -> ClaudeStart {
+    let (session, message) = (Uuid::nil(), message.to_string());
+    ClaudeStart::First { session, message }
 }
 
 fn continued(session: Uuid, message: &str) -> ClaudeStart {
@@ -549,40 +648,210 @@ fn a_continued_session_that_never_began_begins_with_its_message_and_only_then() 
     }
 }
 
+/// Starts of the stand-in, one line each with its arguments.
+fn starts(desk: &Desk) -> Vec<String> {
+    let written = fs::read_to_string(desk.work().join("starts")).unwrap_or_default();
+    written.lines().map(String::from).collect()
+}
+
 #[test]
-fn a_paused_claude_code_comes_back_when_the_shell_beside_it_is_left() {
+fn only_claude_code_s_own_refusal_begins_a_continued_session_anew() {
     for shell in ["/bin/zsh", "/bin/bash"] {
+        for (leaves, count) in [
+            ("exit 1", 2),
+            ("exit 0", 1),
+            ("exit 130", 1),
+            ("exit 143", 1),
+            ("kill -INT $$", 1),
+            ("kill -TERM $$", 1),
+            ("kill -KILL $$", 1),
+        ] {
+            let desk = Desk::with(shell);
+            let script = format!(
+                "#!/bin/sh\necho \"$1\" >> starts\n[ \"$1\" = --resume ] && {{ {leaves}; }}\nexit 0\n"
+            );
+            desk.program("claude", &script);
+            let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+            let screen = desk.watch(&id);
+            screen.wait_for("ready> ");
+            assert_eq!(starts(&desk).len(), count, "{shell} {leaves}");
+            assert_eq!(desk.state(&id), State::Running);
+        }
+    }
+}
+
+#[test]
+fn an_end_begins_no_session_anew() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for leaves in ["exit 1", "sleep 0.3; exit 1"] {
+            let desk = Desk::with(shell);
+            let script = format!(
+                "#!/bin/bash\necho \"$1\" >> starts\ntrap '{leaves}' TERM HUP\necho up\nwhile :; do sleep 0.05; done\n"
+            );
+            desk.program("claude", &script);
+            let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+            desk.watch(&id).wait_for("up");
+            desk.terminals.end(&id).unwrap();
+            thread::sleep(Duration::from_millis(500));
+            assert_eq!(starts(&desk), ["--resume"], "{shell} {leaves}");
+        }
+    }
+}
+
+#[test]
+fn ctrl_c_while_claude_code_loads_leaves_the_person_in_their_shell() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for start in [first_of("M"), continued(Uuid::nil(), "M")] {
+            let desk = Desk::with(shell);
+            desk.program(
+                "claude",
+                "#!/bin/sh\necho \"$1\" >> starts\necho loading\nsleep 5\n",
+            );
+            let id = desk.open(Program::Claude(start));
+            let screen = desk.watch(&id);
+            screen.wait_for("loading");
+            desk.terminals.write(&id, "\u{3}").unwrap();
+            screen.wait_for("ready> ");
+            desk.run(&id, "echo st''ill here");
+            screen.wait_for("still here");
+            assert_eq!(starts(&desk).len(), 1, "{shell}");
+        }
+    }
+}
+
+#[test]
+fn what_a_startup_file_sets_neither_ends_the_terminal_nor_shows_the_message_around() {
+    for (shell, setting) in [
+        ("/bin/zsh", "setopt all_export"),
+        ("/bin/bash", "set -a"),
+        ("/bin/zsh", "setopt err_exit"),
+        ("/bin/bash", "set -e"),
+        ("/bin/zsh", "setopt err_return"),
+        ("/bin/zsh", "set -u"),
+        ("/bin/bash", "set -u"),
+        ("/bin/zsh", "typeset -r first=x"),
+        ("/bin/bash", "readonly first=x"),
+        ("/bin/zsh", "trap '' HUP TERM"),
+        ("/bin/zsh", "claude() { command claude \"$@\"; }"),
+    ] {
         let desk = Desk::with(shell);
         desk.program(
             "claude",
-            "#!/bin/sh\necho at work\nkill -STOP $$\necho back again\n",
+            "#!/bin/sh\necho \"told: $4\"\nenv | grep -q WORDS && echo sho''wn\nexit 1\n",
         );
-        let session = Uuid::new_v4();
-        let id = desk.open(Program::Claude(continued(session, "")));
+        add_to_startup_files(&desk, setting);
+        let id = desk.open(Program::Claude(first_of("WORDS")));
         let screen = desk.watch(&id);
-        screen.wait_for("Type exit to go back to it.");
-        screen.wait_for("ready> ");
-        assert!(!screen.text().contains("back again"));
-        desk.run(&id, "exit");
-        screen.wait_for("back again");
-        desk.run(&id, "echo st''ill here");
-        screen.wait_for("still here");
+        let is_settled = || screen.text().contains("ready> ") || screen.ends() > 0;
+        until("a settled terminal", is_settled, || screen.text());
+        assert_eq!(screen.ends(), 0, "{setting} ended the terminal");
+        let text = screen.text();
+        assert!(
+            text.contains("told: WORDS") && !text.contains("shown"),
+            "{setting}: {text}"
+        );
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(desk.state(&id), State::Running, "{setting}");
+    }
+}
+
+/// Adds `line` to what the person's shell reads as it starts.
+fn add_to_startup_files(desk: &Desk, line: &str) {
+    for file in [".zshrc", ".bash_profile"] {
+        let path = desk.account.home.join(file);
+        let text = fs::read_to_string(&path).unwrap() + line + "\n";
+        fs::write(&path, text).unwrap();
+    }
+}
+
+#[test]
+fn a_line_that_a_startup_file_kept_from_running_is_told_from_one_that_ran() {
+    let hands_over = "PS1='other> ' exec /bin/bash --norc";
+    for (shell, setting, prompt, agent) in [
+        ("/bin/zsh", hands_over, "other> ", Agent::Starting),
+        ("/bin/bash", hands_over, "other> ", Agent::Starting),
+        ("/bin/zsh", "", "ready> ", Agent::Left(0)),
+    ] {
+        let desk = Desk::with(shell);
+        desk.program("claude", STAND_IN);
+        add_to_startup_files(&desk, setting);
+        let id = desk.open(Program::Claude(first_of("M")));
+        let screen = desk.watch(&id);
+        screen.wait_for(prompt);
+        assert_eq!(desk.listed(&id).agent, Some(agent), "{shell} {setting}");
+        let forged = Uuid::nil();
+        desk.run(
+            &id,
+            &format!("printf '\\033]7337;{forged};runs\\007dr''awn'"),
+        );
+        screen.wait_for("drawn");
+        assert_eq!(desk.listed(&id).agent, Some(agent), "another's mark");
+    }
+    let desk = Desk::with("/bin/zsh");
+    let (id, _) = desk.shell();
+    assert_eq!(desk.listed(&id).agent, None);
+}
+
+#[test]
+fn ctrl_c_in_a_slow_startup_file_is_told_from_a_line_that_ran() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        desk.program("claude", STAND_IN);
+        add_to_startup_files(&desk, "echo slow; sleep 2");
+        let id = desk.open(Program::Claude(first_of("M")));
+        let screen = desk.watch(&id);
+        screen.wait_for("slow");
+        let is_starting = || desk.listed(&id).agent == Some(Agent::Starting);
+        assert!(is_starting(), "{shell}");
+        desk.terminals.write(&id, "\u{3}").unwrap();
+        let is_settled = || screen.ends() > 0 || !is_starting();
+        until("a settled line", is_settled, || screen.text());
+        thread::sleep(Duration::from_millis(300));
+        let has_run = screen.text().contains("started with");
+        println!("{shell}: Ctrl+C in a startup file, and the line ran: {has_run}");
+        assert_eq!(is_starting(), !has_run, "{}", screen.text());
+    }
+}
+
+#[test]
+fn a_paused_claude_code_comes_back_when_the_shell_beside_it_is_left() {
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        for stops in ["STOP", "TSTP"] {
+            let desk = Desk::with(shell);
+            let script = format!(
+                "#!/bin/sh\necho at work\nkill -{stops} $$\necho back again\nsleep 1\nexit 7\n"
+            );
+            desk.program("claude", &script);
+            let id = desk.open(Program::Claude(continued(Uuid::nil(), "")));
+            let screen = desk.watch(&id);
+            let agent = || desk.listed(&id).agent.unwrap();
+            screen.wait_for("at work");
+            screen.wait_for("Type exit to go back to it.");
+            screen.wait_for("ready> ");
+            assert_eq!(agent(), Agent::Paused, "{shell}");
+            assert!(!screen.text().contains("back again"));
+            desk.run(&id, "exit");
+            screen.wait_for("back again");
+            assert_eq!(agent(), Agent::Running, "{shell}");
+            until("its end", || agent() == Agent::Left(7), || screen.text());
+            desk.run(&id, "echo st''ill here");
+            screen.wait_for("still here");
+            assert!(!screen.text().contains("7337"), "a mark reached the page");
+        }
     }
 }
 
 #[test]
 fn a_missing_claude_code_leaves_its_reason_and_a_shell() {
-    let desk = Desk::with("/bin/zsh");
-    fs::write(
-        desk.account.home.join(".zshrc"),
-        "PATH=/usr/bin:/bin; PROMPT='ready> '\n",
-    )
-    .unwrap();
-    let session = Uuid::new_v4();
-    let id = desk.open(Program::Claude(continued(session, "")));
-    let screen = desk.watch(&id);
-    screen.wait_for("command not found: claude");
-    screen.wait_for("ready> ");
+    for shell in ["/bin/zsh", "/bin/bash"] {
+        let desk = Desk::with(shell);
+        add_to_startup_files(&desk, "PATH=/usr/bin:/bin");
+        let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+        let screen = desk.watch(&id);
+        screen.wait_for("command not found");
+        screen.wait_for("ready> ");
+        assert_eq!(desk.listed(&id).agent, Some(Agent::Left(127)), "{shell}");
+    }
 }
 
 mod one_at_a_time_tests {
@@ -612,7 +881,7 @@ mod one_at_a_time_tests {
                 let id = desk.open(Program::Shell);
                 let screen = desk.watch(&id);
                 until("a prompt", || !screen.text().is_empty(), String::new);
-                assert_eq!(desk.terminals.end(&id).unwrap(), 0);
+                assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
             }
         };
         open_and_end(20);
@@ -664,6 +933,51 @@ mod one_at_a_time_tests {
             "an answer, median, 95th of 100 and longest: alone {alone:?}; beside {rounds} rounds of 300,000 lines in {took:?} {beside:?}"
         );
         assert!(beside.0 < Duration::from_millis(50), "{beside:?}");
+    }
+
+    fn processor_time() -> Duration {
+        let spent = rustix::time::clock_gettime(rustix::time::ClockId::ProcessCPUTime);
+        Duration::new(
+            spent.tv_sec.cast_unsigned(),
+            u32::try_from(spent.tv_nsec).unwrap(),
+        )
+    }
+
+    #[test]
+    fn what_nobody_takes_is_waited_for_without_work() {
+        for (what, line) in [
+            (
+                "a page that is full, and typed text nobody reads",
+                "stty raw -echo; yes",
+            ),
+            (
+                "the same, and the program has gone",
+                "stty raw -echo; (sleep 1; kill -9 $$) & yes",
+            ),
+        ] {
+            let desk = Desk::with("/bin/zsh");
+            let (id, _) = desk.shell();
+            let sent = Arc::new(Mutex::new(0));
+            let counted = Arc::clone(&sent);
+            let page: Page = Arc::new(move |bytes| {
+                *counted.lock().unwrap() += bytes.len();
+                true
+            });
+            desk.terminals.attach(&id, page).unwrap();
+            desk.run(&id, line);
+            until(
+                "a full page",
+                || *sent.lock().unwrap() >= 256 * 1024,
+                String::new,
+            );
+            desk.terminals.write(&id, &"y".repeat(100_000)).unwrap();
+            thread::sleep(Duration::from_millis(1100));
+            let before = processor_time();
+            thread::sleep(Duration::from_millis(500));
+            let worked = processor_time().saturating_sub(before);
+            println!("{what}: {worked:?} of processor time in 0.5 s");
+            assert!(worked < Duration::from_millis(20), "{what}: {worked:?}");
+        }
     }
 
     #[test]
