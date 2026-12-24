@@ -16,9 +16,9 @@ use std::path::Path;
 use confined_files::VaultRoot;
 use day::day;
 use organization_documents::{
-    CurrentFile, FieldNames, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal,
-    KeptAnswer, LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords,
-    Signature, ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
+    CurrentFile, FileNow, HandRefusal, HandWrite, JobFileProblem, KeepRefusal, KeptAnswer,
+    LineRefusal, NotReadReason, PresentResult, RulesFile, RulesFolder, SaidWords, Signature,
+    ToKeep, cases_request, judge_answer, judge_write, keep_answer, overview, read_cases,
     read_folder, undo_hand_write,
 };
 use tempfile::TempDir;
@@ -421,21 +421,6 @@ fn a_folder_of_jobs_alone_holds_no_document_and_an_agent_cannot_write_one() {
         HashMap::new()
     });
     assert_eq!(judged.refused[0].code, "outside-organization");
-}
-
-#[test]
-fn the_copy_names_who_decided_in_the_readers_words() {
-    let file = RulesFile::read(EXAMPLE).unwrap();
-    let names = FieldNames {
-        question: "Q",
-        decided_by: "D",
-        typed_by: "T",
-        day: "On",
-    };
-    assert_eq!(
-        file.copy_text(&names),
-        "# Quotes\n\n## 1. Quotes\n\n> Writing quotes. 200 cards are 15,000 won.\n\n- D: Owner\n- T: Operations\n- On: 2026-12-24\n\n## 2. Tax\n\n> Say that tax is extra.\n\n- Q: Is tax in the price?\n- D: Owner\n- T: Operations\n- On: 2026-12-24\n"
-    );
 }
 
 /// The spec's sixth check: a case that claims a decision writes nothing, and no line can rest on it.

@@ -144,6 +144,12 @@ function readWords(file: string, text: string, words: Words): void {
   }
 }
 
+/** Adds the codes of one Rust source: each literal, and what `coded(&format!("prefix-{}", …))` composes one from. O(text). */
+function readRustCodes(text: string, words: Words): void {
+  for (const [, code] of text.matchAll(/"([\w.-]+)"/g)) { words.literals.add(code!); words.loose.add(code!); }
+  for (const [, prefix] of text.matchAll(/\bcoded\(\s*&format!\(\s*"([\w.-]+)\{\}"/g)) words.composed.set(prefix! + GAP, new Set());
+}
+
 /** The keys of `catalog` nothing in `words` reads. O(keys x composed strings). */
 function unreadKeys(catalog: Record<string, unknown>, words: Words): string[] {
   const { literals, loose, asked, members, raw } = words;
@@ -193,7 +199,7 @@ describe('a message no code asks for', () => {
     for (const file of sources) readWords(file, readFileSync(file, 'utf8'), words);
     // A code Rust answers with fills a gap too.
     for (const file of filesUnder('src-tauri', /\.rs$/)) {
-      for (const [, code] of readFileSync(file, 'utf8').matchAll(/"([\w.-]+)"/g)) { words.literals.add(code!); words.loose.add(code!); }
+      readRustCodes(readFileSync(file, 'utf8'), words);
     }
     expect(sources.length, 'the scan read no source files').toBeGreaterThan(1000);
     expect(words.composed.size + words.asked.composed.size, 'the scan read no composed keys').toBeGreaterThan(200);
@@ -224,6 +230,11 @@ describe('a message no code asks for', () => {
     for (const asked of ["s(`title.${kind}`); const kind = 'open';", "s.raw('title');"]) expect(unread(`${elsewhere} ${asked}`, { title: { open: 'a' } }), asked).toEqual(['desk.title.open']);
     // An identity joined from parts is no key, whatever stands between them.
     for (const id of ['`title\\u0000${label}`', '`title${SEP}${label}`']) expect(unread(`const names = ['desk', 'Label', ${id}];`, { titleLabel: 'a' }), id).toEqual(['desk.titleLabel']);
+    // A code Rust composes reads the keys its own words finish, and no other.
+    const words = emptyWords();
+    readWords('probe.tsx', "useTranslations('failures');", words);
+    readRustCodes('coded(\n&format!("job-{}", refusal.code()), ""); "no-name"', words);
+    expect(unreadKeys({ failures: { 'job-no-name': 'a', 'job-gone': 'b' } }, words)).toEqual(['failures.job-gone']);
     // A translator handed in, or a key from a table, may be of any namespace.
     for (const asked of ["function row(t) { return t('title'); }", "function row(s) { return s('title'); }", "const KEY = { open: 'title' };"]) expect(unread(`${elsewhere} ${asked}`, LONE), asked).toEqual([]);
   });

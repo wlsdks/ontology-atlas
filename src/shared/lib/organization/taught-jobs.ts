@@ -3,44 +3,18 @@
  * for them. Every rule is Rust's (`src-tauri/crates/organization-documents`): the page sends what was
  * typed, hands a prompt to the agent program, and shows what the answer's lines are read as.
  */
-import type { AskedCases, AskedJob, CopyLabels, JobAsk } from '@/shared/contract/organization';
+import type { AskedCases, AskedJob, JobAsk } from '@/shared/contract/organization';
 import { call } from '@/shared/lib/atlas-client/call';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { getTauriInvoke } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-import { rawFailure, withOneRetry } from './hand-write-failure';
-
-export type {
-  AboutJob,
-  AskedCases,
-  AskedJob,
-  CaseResult,
-  CopyLabels,
-  JobAnswer,
-  JobCase,
-  JobEntry,
-  JobList,
-  JobPrompt,
-  JobQuestion,
-  JobRules,
-  JobStop,
-  ListedJob,
-  RefusedLine,
-  ResultBlank,
-} from '@/shared/contract/organization';
+import { withOneRetry } from './hand-write-failure';
 
 /** The jobs of the folder, by file name. Which one was used last is the page's to remember. */
 export const taughtJobs = (vaultPath: string) => call('organization_jobs', { vaultPath });
 
 /** One job, with the rules that stand. */
 export const taughtJob = (vaultPath: string, jobPath: string) => call('organization_job', { vaultPath, jobPath });
-
-/** One job as text to paste. Its fields are called what `labels` says, in the reader's language. */
-export const taughtJobCopy = (
-  vaultPath: string,
-  jobPath: string,
-  labels: CopyLabels,
-) => call('organization_job_copy', { vaultPath, jobPath, labels });
 
 const requestOf = (vaultPath: string, ask: JobAsk) => call('organization_job_request', { vaultPath, ask });
 
@@ -101,33 +75,11 @@ export interface KeptJobAnswer {
 }
 
 /**
- * Keeps what a person said in the job's file on the day `today`, and makes the file of a new job. `null` outside the app. Rejects with a code `jobKeepFailureOf` reads.
+ * Keeps what a person said in the job's file on the day `today`, and makes the file of a new job. `null` outside the app.
+ * Rejects with a code; `useKnownFailure` reads its sentence from the `failures` messages.
  */
 export async function keepJobAnswer(rootPath: string, keep: JobAnswerToKeep, today: string): Promise<KeptJobAnswer | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return withOneRetry(() => invoke<KeptJobAnswer>('organization_keep_job_answer', { rootPath, keep, today }));
-}
-
-const KEEP_FAILURES = [
-  'organization-job-name',
-  'organization-job-sentence',
-  'organization-job-about',
-  'organization-job-words',
-  'organization-job-decided-by',
-  'organization-job-typed-by',
-  'organization-job-replaces',
-  'organization-job-no-job',
-  'organization-job-not-readable',
-  'organization-job-no-free-name',
-  'organization-job-read-back',
-  'organization-file-changed',
-] as const;
-
-export type JobKeepFailure = (typeof KEEP_FAILURES)[number];
-
-/** The code an answer was not kept with; `null` for any other failure, such as a full disk. */
-export function jobKeepFailureOf(error: unknown): JobKeepFailure | null {
-  const raw = rawFailure(error);
-  return KEEP_FAILURES.find((code) => raw === code || raw.startsWith(`${code}:`)) ?? null;
 }

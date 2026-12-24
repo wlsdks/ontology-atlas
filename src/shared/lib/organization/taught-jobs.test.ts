@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { invokeOf } from '../../../../tests/helpers/fake-operations';
 
-import { jobCasesRequest, jobKeepFailureOf, keepJobAnswer, readJobAnswer, taughtJobs, type JobAnswerToKeep } from './taught-jobs';
+import { jobCasesRequest, keepJobAnswer, readJobAnswer, taughtJobs, type JobAnswerToKeep } from './taught-jobs';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));
 
@@ -60,13 +60,5 @@ describe('keeping an answer', () => {
     vi.mocked(invoke).mockClear().mockRejectedValue('organization-job-replaces');
     await expect(keepJobAnswer('/v', KEEP, '2026-12-24')).rejects.toBe('organization-job-replaces');
     expect(invoke).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads a refusal by its whole code and nothing from another failure', () => {
-    expect(jobKeepFailureOf('organization-job-name')).toBe('organization-job-name');
-    expect(jobKeepFailureOf('organization-file-changed: p')).toBe('organization-file-changed');
-    expect(jobKeepFailureOf(new Error('organization-job-words'))).toBe('organization-job-words');
-    expect(jobKeepFailureOf('organization-job-names')).toBeNull();
-    expect(jobKeepFailureOf('disk full')).toBeNull();
   });
 });
