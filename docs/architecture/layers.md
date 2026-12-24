@@ -288,11 +288,20 @@ src-tauri/src/
 - A transport that may call only `dispatch` is what makes invariant I2 checkable inside the app crate: no
   transport can reach a domain around the dispatcher.
 
-**The legacy list.** One committed file lists today's 51 modules and their 223 edges. The test fails
+**The legacy list.** One committed file lists today's 51 modules and their 196 edges. The test fails
 on a new edge, and on a listed edge that no longer exists until its line is
 removed, as the rule-edge list does today (VERIFIED `family_boundary.rs:938-940`). A new top-level
 module that is none of the four places fails with "a new domain starts as a crate: see
 `pnpm operation:new`". This is ratchet R11.
+
+The graph is acyclic, and T23 refuses a cycle by its shortest path. From the bottom the modules stand
+so: the leaves (`home`, `blocking`, `system_calls` and their kind); `confined_files`, `secrets`,
+`llm_audit`, `agent_setup` and `app_shell`; `llm`; `vault`; what reads or keeps beside a vault
+(`harness_source`, `agent_undo`, `connectors`, `source_text`, the archives); `code_reader` and
+`harness_improve`; `git`; `project_source`, `workarounds` and `vault_agent_tools`; `library` and
+`gray_area`; `acp`; `work_status`; `open_vault`; `automations` and `organization`. What a lower one
+needs of a higher one the root passes in: the grants' way to find a repository, who hears of a changed
+folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
 
 **Would make us switch.** The ratchet blocking a fix that needs one new legacy edge more than once a
 month. Then that family's move is pulled forward; the ratchet is not loosened.

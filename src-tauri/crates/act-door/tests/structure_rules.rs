@@ -1,7 +1,7 @@
 //! What keeps the catalogue and the app crate in shape, read from the Rust the app ships
 //! (`docs/architecture/ai-extension.md` 6, `docs/architecture/quality-and-budgets.md` 4 and 6):
-//! T1 to T4, T6 and I3 of every operation, T16 to T18 and T20 of the app crate, R-LIFE-6 of every shipped
-//! crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
+//! T1 to T4, T6 and I3 of every operation, T16 to T18, T20 and T23 of the app crate, R-LIFE-6 of every
+//! shipped crate, which types cross without `#[wire(…)]` (R-SER-1), and the ratchets R1, R4 and R11,
 //! whose lists are `src-tauri/shrinking-lists.toml`. And over every crate, its tests included, the
 //! rules on names, lints, features and variables (`tree_names.rs`, `tree_switches.rs`).
 //!
@@ -26,6 +26,8 @@ mod inputs;
 mod machine_reads;
 #[path = "structure_rules/marks.rs"]
 mod marks;
+#[path = "structure_rules/module_cycles.rs"]
+mod module_cycles;
 #[path = "app_files_inventory/names_in_use.rs"]
 mod names_in_use;
 #[path = "structure_rules/operations.rs"]
@@ -128,6 +130,7 @@ fn every_operation_is_listed_and_named_and_the_app_crate_only_shrinks() {
     app.now.spelled_before_the_rules = before_the_rules;
     offences.extend(unread);
     offences.extend(app.misplaced);
+    offences.extend(module_cycles::offence(&app.now.edges));
     offences.extend(machine_reads::offences(&source.modules));
     app.now.unowned_reads = machine_reads::unowned_reads(&source.modules);
     app.now.waits = waits::left(&source.modules);

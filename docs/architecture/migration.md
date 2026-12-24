@@ -1,15 +1,15 @@
 ---
-title: "Migration: the planned order, thirty slices, each shippable alone"
+title: "Migration: the planned order, thirty-one slices, each shippable alone"
 doc_type: architecture
 status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Migration: the planned order, thirty slices, each shippable alone
+# Migration: the planned order, thirty-one slices, each shippable alone
 
 **In one minute.** This is the plan the refactor follows, slice by slice. The target is reached in
-thirty slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
+thirty-one slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
 its merge, names the paths it owns and what it deletes, says what happens on Linux and Windows, and
 has an acceptance test that fails on today's code and passes after. Six are small fixes of defects
 found in today's code and need no new structure (S01 to S03, S25 to S27). The rest build the structure in the order its parts are first needed: the
@@ -77,7 +77,7 @@ and is already split as far as it can ship.
           │
      ┌────┴───────────────┬───────────────────────┐
      ▼                    ▼                       ▼
- S05 S06 S07 S08 S09   S10 S11 S12 S13        S14 S15 S16 S17 S18
+ S05 S31 S06 to S09    S10 S11 S12 S13        S14 S15 S16 S17 S18
  facts, in this order  the door and acts      the turn engine
      │                    │ (S11 needs S05,       │ (S16 and S17
      │                    │  S12 needs S07)       │  need S10)
@@ -93,7 +93,7 @@ and is already split as far as it can ship.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
 cross-edges shown; every slice's own Needs row is the full list. Inside the facts track the order is fixed: S05 makes the first owner and its
-lanes (its five parts are in section 3), S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
+lanes (its five parts are in section 3), S31 unties the app crate's modules, S06 adds leases to those lanes, S07 and S09 add owners, S08 brings their signals to the page.
 A fact is declared a query only once it has an owner and a signal, for the facts track in S08;
 before that it is a fetch, so no query ever answers from an owner that does not exist yet (T8), and
 no page asks one again on a timer to learn whether it has read anything. The keeper is not on the path to bots: a run is correct from S19, and S20 and S21
@@ -358,6 +358,18 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
 | Size | S |
+
+| | **S31. The app crate's modules stand in one order** |
+|---|---|
+| Does | moves what a module borrowed from one above it to where its meaning is, and passes the rest in from the root, until no module reaches itself; adds T23, which refuses a cycle by its shortest path |
+| Owns | `src-tauri/src/lib.rs`, the modules at each cut edge, `act-door/tests/structure_rules/module_cycles.rs` |
+| Needs | nothing; it goes before S06, so that a family can leave the app crate without the others |
+| Keeps | every command, wire answer and log line |
+| Fails today | T23 on the tree: 19 modules stand in one cycle, the shortest `acp -> connectors -> acp` |
+| Rollback | revert |
+| Deletes | 23 of 219 module edges, and nothing a person can see |
+| On Linux, Windows | the same on all three |
+| Size | M |
 
 | | **S06. Leases** |
 |---|---|
@@ -819,3 +831,14 @@ pass the door (S10).
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
   module's name: no source says whether `vault-edit/tests/whole_keys.rs` asks about one module, and
   about 750 files under `src/` hold tests in another of the four placements.
+- 2026-12-24: S31, a new slice, as built. The review of the architecture found the app crate's modules
+  tied in one knot, so no family could leave it alone.
+  - Before: 219 edges, 19 modules in one cycle, 14 mutual pairs. After: 196 edges, none, none. No edge
+    is new, and no two modules were merged to hide one.
+  - Most edges went by moving a thing down: where a program is found (`machine-calls`), which project
+    a vault was opened for, a binding's meaning and the place of the undo stores (`vault`). Six files
+    that answer for the folder a window holds moved from `vault` up to `open_vault`.
+  - The root passes in what runs rather than what is: Git's lookup for the grants, the listener of the
+    folder watcher, the Improve history to forget, the end of a fix's chat, the smoke test's grant and
+    what a panic may not quote. `llm::folder_side::FolderSide` is the one trait: a turn takes the
+    folder and seven answers of its tools, and tests give it a stand-in child.
