@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::app_crate::{self, Lists};
 use crate::front_doors;
+use crate::linked_crates;
 use crate::planted_cases::only;
 use crate::shipped_source::planted;
 use crate::tree_names::{self, File, Offender, planted_file};
@@ -326,4 +327,17 @@ fn a_command_named_past_a_front_door_is_refused() {
     assert_eq!(of("src/lib.rs", by_the_root), NONE);
     let through_the_door = "use crate::git::find_repo_root; use crate::vault::vectors::commands;";
     assert_eq!(of("src/acp.rs", through_the_door), NONE);
+}
+
+#[test]
+fn a_linked_crate_that_nothing_names_is_refused() {
+    let linked = ["lamp-light".to_string()].into();
+    let lit = planted_file("src/lamp.rs", "fn on() { lamp_light::shine() }");
+    assert_eq!(linked_crates::offences(&linked, &[lit]), NONE);
+    let in_a_comment = planted_file("src/lamp.rs", "/// By lamp_light.\nfn on() {}");
+    let elsewhere = planted_file("crates/lamp/src/lib.rs", "use lamp_light::shine;");
+    only(
+        &linked_crates::offences(&linked, &[in_a_comment, elsewhere]),
+        "[T25] nothing in `src/` names the crate `lamp-light`: take it out of",
+    );
 }

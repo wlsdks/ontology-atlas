@@ -10,7 +10,22 @@ use crate::shipped_source::{Module, listed_operations};
 use crate::words;
 
 /// Each kind of operation with the word its line starts with.
-const KINDS: [(&str, &str); 2] = [("Query", "query"), ("Fetch", "fetch")];
+const KINDS: [(&str, &str); 3] = [("Query", "query"), ("Fetch", "fetch"), ("Cue", "cue")];
+/// What a file that is answered at once does not name: each can wait, and a cue changes none of them.
+const CAN_WAIT: [&str; 12] = [
+    "fs",
+    "net",
+    "process",
+    "thread",
+    "tokio",
+    "reqwest",
+    "block_on",
+    "blocking",
+    "confined_files",
+    "machine_calls",
+    "hardened_git",
+    "child_process",
+];
 /// Budget Q36.
 const SUMMARY_BYTES: usize = 160;
 /// A read is named for what it returns.
@@ -96,6 +111,7 @@ pub fn offences(
     for operation in &operations {
         offences.extend(name_offences(operation, kept));
     }
+    offences.extend(waiting(&operations, modules));
     offences.extend(shared_names(&operations));
     offences.extend(names_typed_by_hand(&operations, modules));
     let names = operations.into_iter().filter_map(|one| one.name);
@@ -307,6 +323,29 @@ pub fn naming_fault(name: &str) -> Option<String> {
             "`{name}` is one word: name its subject first, then what it returns"
         ))
     }
+}
+
+/// T8: a query or a cue whose file names what can wait. What its reader does is not seen.
+fn waiting(operations: &[Operation], modules: &[Module]) -> Vec<String> {
+    let is_answered_at_once = |one: &&Operation| one.kinds.iter().any(|kind| *kind != "fetch");
+    let mut offences = Vec::new();
+    for operation in operations.iter().filter(is_answered_at_once) {
+        let own = modules.iter().filter(|one| one.path == operation.module);
+        let named: BTreeSet<String> = own
+            .flat_map(|module| words::of(module).paths)
+            .flatten()
+            .filter(|part| CAN_WAIT.contains(&part.as_str()))
+            .collect();
+        if !named.is_empty() {
+            offences.push(format!(
+                "[T8] `{}` names `{}` and is answered on the thread that draws the window: a read \
+                 that can wait is a `Fetch`, and what changes a file or a program is an act",
+                operation.type_name,
+                named.into_iter().collect::<Vec<_>>().join("`, `")
+            ));
+        }
+    }
+    offences
 }
 
 fn shared_names(operations: &[Operation]) -> Vec<String> {

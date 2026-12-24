@@ -101,6 +101,27 @@ fn a_file_holds_one_operation_of_one_kind() {
 }
 
 #[test]
+fn what_is_answered_at_once_names_nothing_that_waits() {
+    let as_kind = |kind: &str, more: &str| {
+        let list = LISTED.replace("fetch", kind);
+        let trait_name = if kind == "cue" { "Cue" } else { "Query" };
+        let file = GOOD.replace("impl Fetch for", &format!("impl {trait_name} for"));
+        found(&list, &format!("{file}{more}"), &[])
+    };
+    let writes = "fn keep() { std::fs::write(\"shelf\", \"\"); }";
+    for kind in ["query", "cue"] {
+        assert_eq!(as_kind(kind, ""), Vec::<String>::new());
+        only(&as_kind(kind, writes), "[T8] `ShelfBook` names `fs`");
+        only(
+            &as_kind(kind, "use tokio::process::Command;"),
+            "[T8] `ShelfBook` names `process`, `tokio`",
+        );
+    }
+    let read = found(LISTED, &format!("{GOOD}{writes}"), &[]);
+    assert!(read.is_empty(), "a fetch may: {read:#?}");
+}
+
+#[test]
 fn a_name_is_one_operations_in_lower_snake_case_with_a_short_summary() {
     let elsewhere = "ontology_atlas::desk::operations::shelf_book";
     let shared = found(LISTED, GOOD, &[(elsewhere, GOOD)]);
@@ -166,6 +187,38 @@ fn a_name_typed_by_hand_elsewhere_is_named() {
     }
     let in_words = "fn ask() { say(\"the shelf_book is gone\"); }";
     assert!(found(LISTED, GOOD, &[("ontology_atlas::desk", in_words)]).is_empty());
+}
+
+#[test]
+fn a_feature_uses_the_app_and_no_other_feature_and_nothing_uses_it() {
+    let root = "";
+    let vault = ("vault", "pub(crate) fn root() {}");
+    let lamp = |text: &str| {
+        app(
+            root,
+            &[vault, ("features", ""), ("features::lamp::light", text)],
+        )
+    };
+    let fine = lamp("use super::Needs; use crate::features::lamp::Lamp; use crate::vault::root;");
+    assert_eq!(fine.misplaced, Vec::<String>::new());
+    assert!(fine.now.edges.is_empty(), "{:?}", fine.now.edges);
+    for other in [
+        "use super::super::clock::Clock;",
+        "use crate::features::clock::Clock;",
+    ] {
+        only(
+            &lamp(other).misplaced,
+            "[T18] `ontology_atlas::features::lamp::light` names the feature `clock`",
+        );
+    }
+    let used = app(
+        root,
+        &[
+            ("features", ""),
+            ("vault", "use crate::features::register;"),
+        ],
+    );
+    assert!(used.now.edges.contains("vault -> features"));
 }
 
 /// An app crate of a root and the modules given.
