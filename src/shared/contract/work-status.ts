@@ -32,6 +32,13 @@ export interface WorkStatusOperations {
   work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
 }
 
+export interface WorkStatusActs {
+  /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
+  work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'ungranted' | 'ungranted-newer' | 'unreadable' };
+  /** Makes the branches and worktrees again that one press of the cleanup removed. */
+  work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'ungranted' | 'ungranted-newer' | 'unreadable' };
+}
+
 export type AcpAgent = { pid: number,
 /**
  * None for an agent this list has no name for.
@@ -155,6 +162,11 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
+/**
+ * A size in bytes; its field ends in `Bytes`.
+ */
+export type ByteSize = number;
+
 export type ChangedFile = {
 /**
  * Relative to the worktree, in Git's `/` spelling.
@@ -168,6 +180,52 @@ changedAt: number | null,
  * In no commit yet.
  */
 isNew: boolean, };
+
+export type CleanupItem = {
+/**
+ * `branch:<name>`, `worktree:<id>`, or `listed:<n>` for a worktree that is never a candidate.
+ */
+key: string, branch: string | null, sha: string,
+/**
+ * The worktree's folder name; `null` for a branch without one.
+ */
+worktree: string | null,
+/**
+ * The worktree's folder from the repository's top; `null` too for one outside it, which is
+ * never removed.
+ */
+place: string | null, lastCommitAt: Moment | null, };
+
+export type CleanupKept = { item: CleanupItem, reason: KeptReason, };
+
+export type CleanupLeft = "nothing" | "branch";
+
+/**
+ * The press goes through `remove` from first to last, so a step's `n` is a place in it.
+ */
+export type CleanupPlan = { baseBranch: string, fetch: FetchState,
+/**
+ * When the fetch the plan was judged from ended.
+ */
+fetchedAt: Moment | null,
+/**
+ * Oldest last commit first.
+ */
+remove: Array<CleanupItem>, kept: Array<CleanupKept>, };
+
+export type CleanupPutBack = {
+/**
+ * The removal's item keys in the order they are made again: the last removed comes first.
+ */
+keys: Array<string>, };
+
+/**
+ * The disk's free bytes stand around the change of this one target; what the press gained is the
+ * last `freeAfterBytes` minus the first `freeBeforeBytes`.
+ */
+export type CleanupRemoved = { left: CleanupLeft, freeBeforeBytes: ByteSize | null, freeAfterBytes: ByteSize | null, };
+
+export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped";
 
 export type CommandLineRead = { line: StepLine, push: PushTarget | null,
 /**
@@ -187,6 +245,8 @@ subject: string,
  * Seconds since the epoch.
  */
 at: number | null, };
+
+export type FetchState = "fetched" | "failed" | "no-remote";
 
 export type FieldFolder = {
 /**
@@ -291,6 +351,11 @@ worktrees: { [key in string]: WorktreePulse }, };
  * One hand: a session's lead (no `subagent`) or a subagent by its number.
  */
 export type HandKey = { pid: number, subagent: number | null, };
+
+/**
+ * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
+ */
+export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
 /**
  * What a load ask answers when it is answered at all: a sample, or that this system has no load
@@ -609,6 +674,14 @@ readSerial?: number | null,
  * every 5 s; any other ask drops them.
  */
 steps: boolean, };
+
+export type WorkStatusCleanupInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusCleanupPutBackInput = {
+/**
+ * The offer the removal was pressed on.
+ */
+removal: string, };
 
 export type WorkStatusCommandLineInput = { command: string, };
 

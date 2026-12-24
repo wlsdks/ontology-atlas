@@ -40,6 +40,9 @@ pub(crate) struct CleanupItem {
     pub(crate) sha: String,
     /// The worktree's folder name; `null` for a branch without one.
     pub(crate) worktree: Option<String>,
+    /// The worktree's folder from the repository's top; `null` too for one outside it, which is
+    /// never removed.
+    pub(crate) place: Option<String>,
     pub(crate) last_commit_at: Option<Moment>,
 }
 

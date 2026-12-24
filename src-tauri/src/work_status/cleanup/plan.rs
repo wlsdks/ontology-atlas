@@ -4,8 +4,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-
 use super::super::git_read::read_first_line;
 use super::super::worktrees::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use super::super::worktrees::{
@@ -28,13 +26,11 @@ const SHELL_NAMES: &[&str] = &[
 /// A parent chain longer than this is not followed.
 const MAX_ANCESTORS: usize = 64;
 
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct FetchOutcome {
-    #[serde(serialize_with = "super::old_spelling::fetch_state")]
-    pub(crate) state: FetchState,
+#[derive(Debug, Clone, Copy)]
+pub(super) struct FetchOutcome {
+    pub(super) state: FetchState,
     /// Milliseconds since the epoch of the fetch the plan judged from, when known.
-    pub(crate) at: Option<u64>,
+    pub(super) at: Option<u64>,
 }
 
 /// The checks that keep an item. Tests switch one off to prove it is the one that holds.
@@ -709,6 +705,32 @@ fn listed(kind: KeptReason, mut paths: Vec<String>) -> KeptReason {
 }
 
 /// The plan: every candidate, those to remove oldest last commit first.
+/// Fetches, then judges. The fetch only ever adds to what `origin/<base>` holds, so a failed
+/// one keeps more, never less.
+pub(super) fn fetch_and_plan(
+    root: &Path,
+    holders: Option<Vec<Holder>>,
+) -> Result<Plan, &'static str> {
+    let fetch = if !has_origin(root) {
+        FetchOutcome {
+            state: FetchState::NoRemote,
+            at: None,
+        }
+    } else if crate::git::fetch_prune_origin(root) == Ok(true) {
+        FetchOutcome {
+            state: FetchState::Fetched,
+            at: last_fetch_at(root),
+        }
+    } else {
+        FetchOutcome {
+            state: FetchState::Failed,
+            at: last_fetch_at(root),
+        }
+    };
+    let census = Census::read(root, holders, fetch.state)?;
+    Ok(plan(root, &census, fetch))
+}
+
 pub(super) fn plan(root: &Path, census: &Census, fetch: FetchOutcome) -> Plan {
     let mut remove = Vec::new();
     let mut kept = Vec::new();

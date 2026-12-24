@@ -189,14 +189,6 @@ newer_case = "a_newer_recheck_journal_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
-path = "workshop-cleanup.log"
-owner = "ontology_atlas::work_status::cleanup::act_log"
-written_by = ["ActLog::trim", "ActLog::write"]
-kind = "log"
-cap = "1,000 lines, cut once past 256 KiB"
-
-[[file]]
-place = "app-data"
 path = "acts.log"
 owner = "act_door::act_log"
 written_by = ["ActLog::take"]

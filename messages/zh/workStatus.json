@@ -229,7 +229,10 @@
       "gone": "已不存在",
       "branchOnly": "仅分支",
       "puttingBack": "正在放回…",
-      "putBack": "已放回"
+      "putBack": "已放回",
+      "branchLeft": "文件夹已删除，但 Git 保留了分支。删除分支之前请先确认。",
+      "unknown": "Atlas 无法判断此文件夹是否已删除。请查看仓库中的 {place}，然后再清理一次。",
+      "unknownBranch": "Atlas 无法判断此分支是否已删除。请在终端运行 git branch 查看，然后再清理一次。"
     },
     "freed": "释放了约 {size} 的磁盘空间",
     "kept": {
@@ -260,10 +263,15 @@
       "button": "放回",
       "note": "「放回」会重建分支和文件夹。node_modules、target 等构建文件夹会在下次安装或构建时回来。",
       "done": "已放回 {count} 个",
-      "partly": "未能放回：现在已有名为 {name} 的分支或文件夹。"
+      "partly": "未能放回：现在已有名为 {name} 的分支或文件夹。",
+      "folderTaken": "分支已恢复，但文件夹没有：{place} 处现在有别的内容。请移走后再放回一次。",
+      "folderStopped": "分支已恢复，但 Git 没能重建文件夹。请再放回一次，或在终端运行 git worktree add 查看原因。",
+      "unknown": "Atlas 无法判断它是否已放回。请查看仓库中的 {place}。",
+      "unknownBranch": "Atlas 无法判断此分支是否已放回。请在终端运行 git branch 查看。"
     },
     "header": {
-      "running": "正在清理 · {done} / {total}"
+      "running": "正在清理 · {done} / {total}",
+      "done": "清理结果 · {count} 个"
     },
     "cancel": "取消",
     "failed": "Atlas 无法读取此仓库的工作树。请再清理一次。"

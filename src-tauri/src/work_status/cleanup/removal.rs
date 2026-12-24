@@ -4,10 +4,12 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Budget, ByteSize, Halt, Moment};
 
 use super::grant::{RepositoryRefused, repository, still_granted};
+use super::holders;
 use super::now::{BranchNow, WorktreeNow, free_bytes};
-use super::plan::{Census, Item, Plan, Verdict, WorktreeTarget, recheck, upstream_of};
+use super::plan::{
+    Census, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, recheck, upstream_of,
+};
 use super::removed::Removed;
-use super::{fetch_and_plan, holders};
 use crate::git::{Changed, changed};
 use crate::work_status::operations::{
     CleanupFailure, CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState,
@@ -34,12 +36,16 @@ pub(crate) struct MergedSeen {
     upstream: Option<(String, String)>,
 }
 
-fn item_shown(item: &Item) -> CleanupItem {
+fn item_shown(root: &Path, item: &Item) -> CleanupItem {
     CleanupItem {
         key: item.key.clone(),
         branch: item.branch.clone(),
         sha: item.sha.clone(),
         worktree: item.worktree.as_ref().map(WorktreeTarget::folder_name),
+        place: item.worktree.as_ref().and_then(|worktree| {
+            let inside = worktree.path.strip_prefix(root).ok()?;
+            Some(inside.to_string_lossy().into_owned())
+        }),
         last_commit_at: item
             .last_commit_at
             .and_then(|seconds| Moment::at_epoch_ms(seconds.checked_mul(1_000)?)),
@@ -47,17 +53,18 @@ fn item_shown(item: &Item) -> CleanupItem {
 }
 
 fn plan_shown(plan: &Plan) -> CleanupPlan {
+    let shown = |item| item_shown(&plan.root, item);
     let fetched_at = plan.fetch.at.and_then(|at| i64::try_from(at).ok());
     CleanupPlan {
         base_branch: plan.base_branch.clone(),
         fetch: plan.fetch.state,
         fetched_at: fetched_at.and_then(Moment::at_epoch_ms),
-        remove: plan.remove.iter().map(item_shown).collect(),
+        remove: plan.remove.iter().map(shown).collect(),
         kept: plan
             .kept
             .iter()
             .map(|(item, reason)| CleanupKept {
-                item: item_shown(item),
+                item: shown(item),
                 reason: reason.clone(),
             })
             .collect(),
@@ -195,7 +202,7 @@ impl Performs<WorkStatusCleanup> for Running {
     }
 }
 
-fn remove_worktree(root: &Path, worktree: &WorktreeTarget) -> Became<(), ()> {
+pub(super) fn remove_worktree(root: &Path, worktree: &WorktreeTarget) -> Became<(), ()> {
     let path = worktree.arg();
     if worktree.stale_lock
         && !matches!(

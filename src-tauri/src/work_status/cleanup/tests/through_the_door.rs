@@ -15,7 +15,7 @@ use super::*;
 use crate::acp::session::AcpSessions;
 use crate::transports::page::tests::MINT;
 use crate::vault::EnforcedScope;
-use crate::work_status::cleanup::removal::Merged;
+use crate::work_status::cleanup::removal::{Merged, remove_worktree};
 use crate::work_status::operations::{CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPutBack};
 use crate::work_status::running::Running as Domain;
 
@@ -24,7 +24,7 @@ const PUT_BACK: &str = "work_status_cleanup_put_back";
 
 type Told = Result<Value, &'static str>;
 
-struct Atlas {
+pub(super) struct Atlas {
     catalogue: Catalogue,
     door: Door,
     domain: Domain,
@@ -33,7 +33,7 @@ struct Atlas {
 }
 
 impl Atlas {
-    fn over(data: &Path) -> Self {
+    pub(super) fn over(data: &Path) -> Self {
         let app = tauri::test::mock_app();
         app.manage(AcpSessions::default());
         let domain = Domain::of(app.handle());
@@ -66,7 +66,7 @@ impl Atlas {
         Ok(serde_json::from_str(&answer.into_string()).unwrap())
     }
 
-    fn removal_of(&self, repo: &Repo) -> Value {
+    pub(super) fn removal_of(&self, repo: &Repo) -> Value {
         self.offer(REMOVAL, &json!({ "repositoryPath": repo.main }))
             .unwrap()
     }
@@ -92,7 +92,7 @@ impl Atlas {
         self.pool.block_on(press).unwrap()
     }
 
-    fn ends(&self, offer: &Value) -> Vec<String> {
+    pub(super) fn ends(&self, offer: &Value) -> Vec<String> {
         let all = self.pressed(offer).unwrap();
         all.as_array().unwrap().iter().map(end_of).collect()
     }
@@ -136,6 +136,12 @@ fn what_a_press_removes_one_press_puts_back() {
 
     let removal = atlas.removal_of(&repo);
     assert_eq!(removal["shown"]["remove"].as_array().unwrap().len(), 2);
+    let shown = removal["shown"]["remove"].as_array().unwrap();
+    assert!(
+        shown
+            .iter()
+            .any(|item| item["place"] == ".claude/worktrees/feat-one")
+    );
     assert_eq!(removal["shown"]["kept"][0]["reason"]["kind"], "main");
     assert_eq!(atlas.ends(&removal), ["nothing", "nothing"]);
     assert!(!path.exists());
@@ -201,6 +207,64 @@ fn what_changed_between_the_offer_and_the_press_is_not_removed() {
             Err("cleanup-nothing-to-put-back")
         );
     }
+}
+
+/// As in the plan's own test, everything but the safe two stands after the press.
+#[test]
+fn a_press_removes_only_the_two_safe_ones_of_the_planted() {
+    let planted = plant_rule_three();
+    let repo = &planted.repo;
+    let atlas = Atlas::over(&data_of(repo));
+    assert_eq!(atlas.ends(&atlas.removal_of(repo)), ["nothing", "nothing"]);
+    assert_eq!(repo.head_of("feat/stale-lock"), None);
+    assert_eq!(repo.head_of("feat/branch-only"), None);
+    let worktrees = repo.main.join(".claude/worktrees");
+    assert!(!worktrees.join("feat-stale-lock").exists());
+    for kept in ["sleep", "shell", "env", "notes", "dirty"] {
+        assert!(repo.head_of(&format!("feat/{kept}")).is_some(), "{kept}");
+        assert!(worktrees.join(format!("feat-{kept}")).exists(), "{kept}");
+    }
+    assert!(repo.head_of("review/never-moved").is_some());
+    assert!(worktrees.join("feat-notes/notes/idea.md").exists());
+}
+
+#[test]
+fn a_program_that_starts_in_one_worktree_keeps_that_one_and_the_rest_go() {
+    let repo = Repo::new("door-process");
+    let all = ["feat/a1", "feat/a2", "feat/a3"].map(|branch| repo.merged_worktree(branch));
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    let _running = Running::sleep_in(&all[1]);
+    let mut ends = atlas.ends(&removal);
+    ends.sort();
+    assert_eq!(ends, ["cleanup-changed", "nothing", "nothing"]);
+    assert_eq!(all.map(|path| path.exists()), [false, true, false]);
+}
+
+#[test]
+fn a_press_that_cannot_write_its_line_removes_nothing() {
+    let repo = Repo::new("door-log-first");
+    let path = repo.merged_worktree("feat/one");
+    fs::write(data_of(&repo), "not a folder").unwrap();
+    let atlas = Atlas::over(&data_of(&repo));
+    let refused = atlas.pressed(&atlas.removal_of(&repo)).unwrap_err();
+    assert!(refused.starts_with("cannot-"), "{refused}");
+    assert!(path.exists() && repo.head_of("feat/one").is_some());
+}
+
+#[test]
+fn a_removal_ended_on_the_way_is_unknown() {
+    let repo = Repo::new("door-cut");
+    let path = repo.merged_worktree("feat/one");
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    let worktree = plan.remove[0].worktree.as_ref().unwrap();
+    let stand_ins = repo.dir.join("stand-ins");
+    fs::create_dir(&stand_ins).unwrap();
+    crate::test_git::stand_in::git_that_never_finishes(&stand_ins, "remove");
+    let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(3));
+    let became = remove_worktree(&repo.main, worktree);
+    assert_eq!(became, act_door::Became::Unknown);
+    assert!(path.exists());
 }
 
 #[test]

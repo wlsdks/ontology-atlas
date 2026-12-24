@@ -20,23 +20,13 @@ pub(super) use work_status_cleanup_put_back::{CleanupPutBackFailure, WorkStatusC
 pub(crate) use work_status_fingerprint::{WorkStatusFingerprint, WorkStatusFingerprintInput};
 pub(crate) use work_status_read::{WorkStatusRead, WorkStatusReadInput};
 
-/// No caller asks by these two yet: they are not in the list below.
-#[cfg_attr(
-    not(any(test, windows)),
-    expect(dead_code, reason = "the commands of the cleanup are still asked")
-)]
-mod work_status_cleanup;
-#[cfg_attr(
-    not(any(test, windows)),
-    expect(dead_code, reason = "the commands of the cleanup are still asked")
-)]
-mod work_status_cleanup_put_back;
-
 act_door::operations! {
     pub(crate) register for Running;
     fetch work_status_activity::WorkStatusActivity;
     fetch work_status_activity_stamps::WorkStatusActivityStamps;
     fetch work_status_agent_sessions::WorkStatusAgentSessions;
+    act work_status_cleanup::WorkStatusCleanup;
+    act work_status_cleanup_put_back::WorkStatusCleanupPutBack;
     fetch work_status_command_line::WorkStatusCommandLine;
     fetch work_status_field::WorkStatusField;
     fetch work_status_field_lights::WorkStatusFieldLights;
