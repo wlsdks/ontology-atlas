@@ -4,6 +4,7 @@ import { NO_PRESSURE, nextPressure, type LoadPressure } from '@/shared/lib/work-
 import { closedAt, EMPTY_LOAD_HISTORY, withLoadSample, type LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 import { readLoad, setLoadRead, type LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { createSwitchedRead } from '@/shared/lib/work-status/late-read';
 import { HIDDEN_KEEP_MS } from '@/shared/lib/work-status/use-agent-sessions';
 
 /** One sample in this long while the screen is visible and load is on, counted from the last answer. */
@@ -41,7 +42,7 @@ type LastSample = Omit<WorktreeLoadState, 'history'> & { root: string | null };
 const NOT_ASKED: LastSample = { root: null, status: 'pending', sample: null, namesGone: false, pressure: NO_PRESSURE, judgement: FIRST_JUDGEMENT };
 const NO_PIDS: readonly number[] = [];
 /** A sample that did not arrive, said as Rust says one it could not read. */
-const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null };
+const FAILED_SAMPLE: LoadRead = { status: 'failed', sessions: {}, mac: null, ports: null, outsidePrograms: null };
 
 /** Beside the page, so the record outlives a visit elsewhere; one repository's at a time. */
 let kept: { root: string | null; history: LoadHistory } = { root: null, history: EMPTY_LOAD_HISTORY };
@@ -96,8 +97,10 @@ export function useWorktreeLoad(
     let cancelled = false;
     /** Starting or sampling: two samples never run together. */
     let busy = false;
-    /** Rust last heard "on" from this screen; hiding tells it "off". */
-    let toldOn = false;
+    /** Rust refuses a sample while it holds "off", which hiding tells it. */
+    const load = createSwitchedRead(() => setLoadRead(true), LOAD_SAMPLE_MS);
+    /** Whether a sample is shown, which a late one leaves as it is. */
+    let isSampled = false;
     let sentPids: readonly number[] = NO_PIDS;
     let timer: CancelDelay | undefined;
     let forgetting: CancelDelay | undefined;
@@ -106,26 +109,21 @@ export function useWorktreeLoad(
     const sample = async () => {
       timer = undefined;
       if (!visible() || cancelled) return;
-      let answer: Awaited<ReturnType<typeof readLoad>>;
-      try {
-        if (!toldOn) {
-          // Rust refuses a sample while it holds "off", so it hears "on" first.
-          toldOn = true;
-          await setLoadRead(true);
-          if (!visible() || cancelled) return;
-        }
+      const reply = await load.ask(async () => {
+        if (!visible() || cancelled) return 'unwanted';
         const { pids, stepStartsMs: starts } = asked.current;
         sentPids = pids;
-        answer = await readLoad(root, pids, starts);
-      } catch {
-        // Telling Rust "on" or the sample failed: this sample failed, and the next tells "on" again.
-        toldOn = false;
-        answer = FAILED_SAMPLE;
+        return readLoad(root, pids, starts);
+      });
+      if (cancelled || !visible() || reply.kind === 'unwanted') return;
+      if (reply.kind === 'late' && isSampled) {
+        timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
+        return;
       }
-      if (cancelled || !visible()) return;
+      const answer = reply.kind === 'ok' ? reply.value : FAILED_SAMPLE;
+      // The sample failed, or Rust holds load off or runs another one: the next ask tells it "on" again.
+      if (reply.kind === 'failed' || answer === null) load.tellAgain();
       if (answer === null) {
-        // Rust holds load off or runs another sample: ask again after telling it "on".
-        toldOn = false;
         timer = pollAgain(() => void run(sample), LOAD_SAMPLE_MS);
         return;
       }
@@ -134,6 +132,7 @@ export function useWorktreeLoad(
         return;
       }
       const read = answer;
+      isSampled = read.status === 'read';
       const atMs = Date.now();
       asked.current.onSample?.({ read, pids: sentPids, atMs });
       recordHistory(root, history => withLoadSample(history, read, atMs));
@@ -164,7 +163,7 @@ export function useWorktreeLoad(
       if (!visible()) {
         timer?.();
         timer = undefined;
-        toldOn = false;
+        load.tellAgain();
         void setLoadRead(false);
         recordHistory(root, history => closedAt(history, Date.now()));
         forgetting ??= deadline(forgetNames, HIDDEN_KEEP_MS);

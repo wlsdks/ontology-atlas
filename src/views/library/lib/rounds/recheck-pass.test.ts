@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { RoundPassEntry } from "@/entities/library-round";
-import { RECHECK_MAX_SENT_BYTES, leftBefore, recheckBasis, type RecheckCandidate } from "@/features/library-rounds";
+import { RECHECK_MAX_SENT_BYTES, recheckBasis, type RecheckCandidate } from "@/features/library-rounds";
 import type { RecheckCommitResult, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
 
 import { buildRecheckPassEntry, refusedLastCommit, runRecheckPass, type RecheckPassPorts, type RecheckTurn } from "./recheck-pass";
@@ -165,7 +165,7 @@ describe("a recheck run", () => {
     expect(secondResult.recheck.commit).toBe("b".repeat(40));
   });
 
-  it("does not send a concept again with the same document and diff after its mark was undone", () => {
+  it("does not send a concept again with the same document and diff after its mark was undone", async () => {
     const pay = candidate("capabilities/pay", "2026-01-01T00:00:00Z");
     const run: RoundPassEntry = {
       v: 1, id: "p1", roundId: "r1", kind: "recheck", startedAt: "", endedAt: "", outcome: "rechecked", checked: 1, stale: [], written: [pay.path],
@@ -173,8 +173,12 @@ describe("a recheck run", () => {
       recheck: { commit: "b".repeat(40), concepts: [{ slug: pay.slug, path: pay.path, outcome: "accurate", files: ["src/pay.ts"], basis: pay.basis }], sentBytes: 1, waiting: 0, skippedUncommitted: 0, ignored: 0 },
     };
     const undo: RoundPassEntry = { ...run, id: "u1", written: [pay.path], recheck: { concepts: [], sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, undoOf: "p1", undone: [pay.path] } };
-    expect(leftBefore([run], "r1").get(pay.slug)).toBeUndefined();
-    expect(leftBefore([run, undo], "r1").get(pay.slug)).toBe(pay.basis);
+    const marked = ports({}, [pay]);
+    await runRecheckPass(input(marked, { previous: [run] }));
+    expect(marked.agentTurn).toHaveBeenCalledTimes(1);
+    const undone = ports({}, [pay]);
+    await runRecheckPass(input(undone, { previous: [run, undo] }));
+    expect(undone.agentTurn).not.toHaveBeenCalled();
   });
 
   it("holds the commit when Git cannot commit once the agent has answered, and records no mark", async () => {

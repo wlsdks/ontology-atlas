@@ -184,3 +184,27 @@ pub(crate) fn connect(vault: &std::path::Path, folders: &[(&str, &std::path::Pat
     let text = serde_json::json!({ "contractVersion": 1, "bindings": bindings });
     std::fs::write(record, text.to_string()).unwrap();
 }
+
+/// The one file that holds a commit of a repository, moved aside for a pipe Git waits on for ever,
+/// as a dead disk or another program could leave it.
+#[cfg(unix)]
+pub(crate) struct PlantedPipe {
+    object: PathBuf,
+    kept: PathBuf,
+}
+
+#[cfg(unix)]
+impl PlantedPipe {
+    pub(crate) fn over(checkout: &std::path::Path, commit: &str) -> Self {
+        let (folder, name) = commit.split_at(2);
+        let object = checkout.join(".git/objects").join(folder).join(name);
+        let kept = object.with_extension("kept");
+        fs::rename(&object, &kept).unwrap();
+        crate::directory_handles::make_fifo(&object);
+        Self { object, kept }
+    }
+
+    pub(crate) fn lift(self) {
+        fs::rename(&self.kept, &self.object).unwrap();
+    }
+}

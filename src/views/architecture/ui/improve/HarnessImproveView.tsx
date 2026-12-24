@@ -104,8 +104,10 @@ function StatusStrip({ state, inBar = false, t }: { state: HarnessImproveState; 
     if (kind === 'checking' || kind === 'paused') return t(`status.${kind}`, { done, total });
     if (kind === 'unsupported') return t('windows.body');
     if (kind === 'off' && state.status.offReason === 'newerSettings') return t('status.offNewerSettings');
+    if (kind === 'off' && state.status.offReason === 'newerHistory') return t('status.offNewerHistory');
     if (kind === 'off' && state.status.offReason === 'consentNotSaved') return t('status.offConsentNotSaved');
     if (kind === 'off' && state.status.offReason === 'damagedSettings') return t('status.offDamagedSettings');
+    if (kind === 'off' && state.status.offReason === 'unreadSettings') return t('status.offUnreadSettings');
     return t(`status.${kind}`);
   })();
   const after = finished
@@ -220,7 +222,7 @@ function ImproveBody({
   const restore = (kind: HarnessImproveKind) => void run(() => actions.restore(kind).catch(refusedPress));
   const chooseFolder = (id: string) => void run(() => actions.chooseMemoryFolder(id).catch(refusedPress));
 
-  if (state.status.kind === 'unsupported') {
+  if (state.status.kind === 'unsupported' || state.status.offReason === 'newerHistory') {
     return (
       <HarnessPanes columns="single">
         <HarnessListPane className="gap-4">

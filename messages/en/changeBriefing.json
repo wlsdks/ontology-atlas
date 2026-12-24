@@ -130,6 +130,7 @@
   "sourceUnavailable": "Cannot read the connected code folder. Check its connection and folder permission, then try again.",
   "noSource": "No code folder is connected to this ontology folder. Choose a Git repository and its commits appear grouped by capability.",
   "sourceUngranted": "Atlas has no permission to read the connected code folder. Choose the same folder again to grant it.",
+  "sourceUngrantedNewer": "A newer Atlas wrote the list of code folders you chose, so this Atlas keeps it as it is. Choose the same folder to read it until you quit Atlas.",
   "openProjects": "Open Domains",
   "retry": "Try again",
   "gitRefused": "Git could not read this repository. Run git status in its folder to see why, then read it again.",

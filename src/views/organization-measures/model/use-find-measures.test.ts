@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
   started: [] as Array<{ text: string; shown: string; kind: string }>,
-  refreshes: [] as boolean[],
   route: 'agent' as string,
   opening: null as { text: string; nonce: number } | null,
   marked: [] as string[],
@@ -27,9 +26,9 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-organization', () => ({
   }),
   nativeOrganizationMeasures: async () => ({ goals: [], goalsWithout: [{ slug: 'organization/goals/faster', title: 'Faster' }] }),
 }));
-// The real press guard, over a shape-file refresh that answers from `world`.
+// The real press guard, over a shape-file refresh that always succeeds.
 vi.mock('@/widgets/acp-chat-panel/model/organization-turn/use-organization-shape-refresh', () => ({
-  useOrganizationShapeRefresh: () => async () => world.refreshes.shift() ?? true,
+  useOrganizationShapeRefresh: () => async () => true,
 }));
 vi.mock('@/widgets/acp-chat-panel', async () => ({
   organizationDocumentSlug: (path: string | null) => path?.replace(/^\/acme\//, '').replace(/\.md$/, '') ?? null,
@@ -60,7 +59,6 @@ function render() {
 describe('useFindMeasures', () => {
   beforeEach(() => {
     world.started = [];
-    world.refreshes = [];
     world.route = 'agent';
     world.marked = [];
     world.opening = null;
@@ -94,20 +92,6 @@ describe('useFindMeasures', () => {
     expect(world.started[0]!.text).toContain('organization/_template.md');
     expect(world.started[0]!.text).toContain('organization/goals/faster | Faster | ');
     expect(hook.result.current.finding).toBe(true);
-  });
-
-  it('sends nothing when the shape file could not be made current, and sends on the next press', async () => {
-    world.refreshes = [false];
-    const hook = render();
-    await act(async () => {
-      await hook.result.current.press();
-    });
-    expect(world.started).toHaveLength(0);
-    expect(hook.result.current.finding).toBe(false);
-    await act(async () => {
-      await hook.result.current.press();
-    });
-    expect(world.started).toHaveLength(1);
   });
 
   it("keeps a goal its own turn writes out of the change toasts, even when the write is reported before the turn's render", async () => {

@@ -17,19 +17,16 @@ mod trail;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-
 use super::parse::SessionKey;
 use super::plain_text::PlainText;
+use super::session_facts::{SessionFacts, SubagentsRead, SubagentsStatus};
 use super::worktree_of;
 use crate::work_status::step_trail::{HandKey, KnownHand};
 use file_read::FileRead;
 use records::Record;
-use subagents::{MetaSays, Subagent, SubagentRun, in_order, listed_ids, transcript_path};
-use trail::AgentSteps;
+use subagents::{MetaSays, Subagent, in_order, listed_ids, transcript_path};
 
 pub(crate) use homes::config_homes;
-use steps::ToolUseStep;
 
 /// Subagent ids a session's notifications ended, kept so each is never read again.
 const ENDED_CAP: usize = 4096;
@@ -63,73 +60,6 @@ fn still_kept(left_at_ms: &mut Option<i64>, is_target: bool, now_ms: i64) -> boo
     now_ms - *left_at_ms.get_or_insert(now_ms) < KEPT_AFTER_LEAVING_MS
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) enum SubagentsStatus {
-    Read,
-    /// The session's own file was not found, or not in a listed worktree's name.
-    Unknown,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct SubagentsRead {
-    status: SubagentsStatus,
-    running: Vec<SubagentRun>,
-    /// Subagents whose files are in a form Atlas does not know.
-    unknown: usize,
-}
-
-/// What a row shows of its session's files.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct SessionFacts {
-    /// The model of the session's latest assistant record, at most 40 characters.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) model: Option<PlainText>,
-    /// Tool uses per 20 s in the last hour, oldest first; only steps that had one.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) tool_uses: Vec<ToolUseStep>,
-    pub(crate) subagents: SubagentsRead,
-    /// The session's last steps; absent while the steps read is off.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) steps: Option<AgentSteps>,
-}
-
-impl SessionFacts {
-    /// The facts as a stepless ask gets them: no steps, no subagent task or steps. What is held
-    /// stays as it is.
-    pub(crate) fn without_steps(&self) -> Self {
-        Self {
-            model: self.model.clone(),
-            tool_uses: self.tool_uses.clone(),
-            subagents: SubagentsRead {
-                status: self.subagents.status,
-                running: self
-                    .subagents
-                    .running
-                    .iter()
-                    .map(SubagentRun::without_steps)
-                    .collect(),
-                unknown: self.subagents.unknown,
-            },
-            steps: None,
-        }
-    }
-
-    fn unknown() -> Self {
-        Self {
-            model: None,
-            tool_uses: vec![],
-            subagents: SubagentsRead {
-                status: SubagentsStatus::Unknown,
-                running: vec![],
-                unknown: 0,
-            },
-            steps: None,
-        }
-    }
-}
-
 /// A listed session joined to a worktree: whose files to read.
 pub(crate) struct Target<'a> {
     pub(crate) key: &'a SessionKey,
@@ -143,8 +73,8 @@ pub(crate) struct Target<'a> {
 #[derive(Default)]
 pub(crate) struct Follower {
     sessions: HashMap<SessionKey, Followed>,
-    /// The person switched the steps read off: no tool name, input or result is read.
-    steps_off: bool,
+    /// Otherwise no tool name, input or result is read.
+    reads_steps: bool,
 }
 
 impl Follower {
@@ -162,7 +92,7 @@ impl Follower {
             still_kept(&mut followed.left_at_ms, keys.contains(key), now_ms)
         });
         let mut changed = false;
-        let steps = !self.steps_off;
+        let steps = self.reads_steps;
         for target in targets {
             let followed = self.sessions.entry(target.key.clone()).or_default();
             changed |= followed.read(target, homes, worktrees, &Reading { now_ms, steps });
@@ -198,10 +128,10 @@ impl Follower {
     /// starts from each file's last 256 KiB: with the read on it finds the steps there, and with
     /// it off nothing read with steps stays in memory. Whether the choice changed.
     pub(crate) fn set_steps(&mut self, on: bool) -> bool {
-        if self.steps_off != on {
+        if self.reads_steps == on {
             return false;
         }
-        self.steps_off = !on;
+        self.reads_steps = on;
         self.sessions.clear();
         true
     }
@@ -347,7 +277,7 @@ impl Followed {
                 let facts = SessionFacts {
                     model: file.model.clone(),
                     tool_uses: file.file.tool_uses.read(reading.now_ms),
-                    subagents: found.read(&self.subagents, &self.numbers, reading),
+                    subagents: Some(found.read(&self.subagents, &self.numbers, reading)),
                     steps: reading.steps.then(|| file.file.trail.steps(true)),
                 };
                 self.running = found.running;

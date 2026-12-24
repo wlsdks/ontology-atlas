@@ -54,7 +54,7 @@ lead hears only verdicts; the owner hears only questions about intent.
     and asked the owner 18 `AskUserQuestion`s.
   - 16 of 25,390 permission prompts reached the owner.
 - Incident, 2026-12-19 (the lead's report):
-  - An implementer was building in the shared checkout `/Users/stark/dev/ontology-atlas`. At 18:35
+  - An implementer was building in the shared main checkout. At 18:35
     another session switched that folder to `main`. The implementer did not notice and committed
     its feature onto local `main`.
   - The independent code-reviewer caught the split: the feature branch held the spec and the

@@ -123,8 +123,8 @@ async function start() {
 
 function replacementCard() {
   mocks.card = { proposal: {
-    id: 'compile-1', status: 'pending', snapshotRequested: false,
-    changes: [{ id: 'page-1', tool: 'propose_wiki_page', summary: 'update records', selected: true,
+    id: 'compile-1',
+    changes: [{ id: 'page-1', summary: 'update records',
       expectedMtime: 4242,
       files: [{ path: 'wiki/records.md', kind: 'modify', before: 'old human note', after: 'revised human note' }],
     }],
@@ -183,7 +183,7 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
     replacementCard();
     const proposal = mocks.card.proposal as { changes: Array<Record<string, unknown>> };
     proposal.changes.push({
-      id: 'page-2', tool: 'propose_wiki_page', summary: 'update second', selected: true,
+      id: 'page-2', summary: 'update second',
       expectedMtime: 4242,
       files: [{ path: 'wiki/second.md', kind: 'modify', before: 'old second note', after: 'revised second note' }],
     });
@@ -201,9 +201,8 @@ describe('local Compile reads and applies the same current Wiki snapshot', () =>
   it('retains confirmed saved pages and reload failure when a later write fails', async () => {
     setPage('old human note');
     replacementCard();
-    const target = mocks.card.proposal as { readNodesThisTurn?: string[]; changes: Array<Record<string, unknown>> };
-    target.readNodesThisTurn = ['wiki/records'];
-    target.changes.push({ id: 'page-2', tool: 'propose_wiki_page', summary: 'new page', selected: true,
+    const target = mocks.card.proposal as { changes: Array<Record<string, unknown>> };
+    target.changes.push({ id: 'page-2', summary: 'new page',
       files: [{ path: 'wiki/new.md', kind: 'create', before: null, after: 'new page' }] });
     mocks.createDoc.mockRejectedValueOnce(new Error('disk full'));
     mocks.refresh.mockRejectedValueOnce(new Error('cannot reload'));

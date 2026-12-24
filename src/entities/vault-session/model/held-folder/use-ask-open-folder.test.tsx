@@ -40,7 +40,7 @@ describe('useAskOpenFolder', () => {
       const answer = result.current(async () => {
         throw codedFailure('stale-revision');
       });
-      const settled = expect(answer).rejects.toMatchObject({});
+      const settled = expect(answer).rejects.toMatchObject({ code: 'stale-revision' });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(2_000);
       });

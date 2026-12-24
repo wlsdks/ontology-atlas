@@ -7,7 +7,7 @@ import en from '../../../../messages/en.json';
 import type { RoundRecord } from '@/entities/library-round';
 import type { ServiceList } from '@/features/library-rounds';
 
-import { answerAskedClose } from '@/shared/lib/navigation/unsaved-text';
+import { answerAskedClose, askedClose } from '@/shared/lib/navigation/unsaved-text';
 
 import { AutomationBuilder, type AutomationBuilderProps } from './AutomationBuilder';
 
@@ -139,11 +139,13 @@ describe('AutomationBuilder', () => {
     expect(screen.getByTestId('automation-save')).toBeDisabled();
   });
 
-  it('stays open on Escape while a Hangul syllable is still composing', () => {
+  it('neither closes nor asks to drop the words when Escape ends a Hangul syllable still composing', () => {
     const props = renderBuilder();
     const name = screen.getByTestId('automation-name');
     fireEvent.change(name, { target: { value: '주간 점' } });
     fireEvent.keyDown(name, { key: 'Escape', isComposing: true, keyCode: 229 });
+    // Unsaved words make any Escape ask first, so the question is what a missed composition raises.
+    expect(askedClose()).toBeNull();
     expect(props.onClose).not.toHaveBeenCalled();
     expect(name).toHaveValue('주간 점');
   });

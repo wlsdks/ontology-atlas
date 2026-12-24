@@ -2,9 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { meaningTransitionTextDigest } from '@/shared/lib/meaning-transition/tauri-meaning-transition';
 import { buildProposalBinding } from '@/entities/knowledge-graph';
+import { sessionWorkReceipt } from '@/tests/helpers/session-work-receipt';
 import { askTextCommand } from '@/tests/helpers/text-commands';
 
 import type { TaskMeaningDecision } from './use-task-meaning-review';
@@ -101,17 +101,6 @@ async function decision(): Promise<TaskMeaningDecision> {
   } as unknown as TaskMeaningDecision;
 }
 
-function receipt(result: AcpWorkReceipt['result'] = 'completed'): AcpWorkReceipt {
-  return {
-    v: 1, id: 'receipt-1', at: '2026-09-14T08:00:01.000Z', updatedAt: '2026-09-14T08:00:02.000Z',
-    agent: 'Codex', request: 'Change refund policy', tool: 'patch_concept', decision: 'allowed', result,
-    items: [{ target: 'capabilities/refund', operation: 'patch', relation: null, fields: ['description'] }],
-    origin: { vaultId: '/vault', sessionGeneration: 3, sessionId: 'session-1', userEventId: 'user-1', requestId: 7, toolCallId: 'tool-1' },
-    writerCorrelation: { status: 'verified', server: 'ontology-atlas', tool: 'patch_concept', toolCall: 'structured-mcp', approval: 'structured-mcp',
-      terminal: result === 'not-run' ? 'not-observed' : result },
-  };
-}
-
 beforeEach(() => {
   vi.clearAllMocks(); native.enabled = true;
   native.append.mockResolvedValue({ status: 'archived', fileName: 'transition.md', created: true });
@@ -138,8 +127,9 @@ describe('useMeaningTransitionCapture', () => {
   it('does not invent a decision from an ACP receipt when no meaning action was recorded', async () => {
     const capture = context();
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
-    act(() => hook.result.current.recordReceipt(receipt()));
-    await Promise.resolve();
+    // Every save the receipt starts settles inside this act, so one with no decision to end would show as failed.
+    await act(async () => { hook.result.current.recordReceipt(sessionWorkReceipt()); });
+    expect(hook.result.current.terminalSaveFailed).toBe(false);
     expect(native.append).not.toHaveBeenCalled();
   });
 
@@ -175,7 +165,7 @@ describe('useMeaningTransitionCapture', () => {
     const capture = context(read);
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     await act(async () => { await hook.result.current.saveDecision!(await decision()); });
-    act(() => hook.result.current.recordReceipt(receipt()));
+    act(() => hook.result.current.recordReceipt(sessionWorkReceipt()));
     await waitFor(() => expect(native.append).toHaveBeenCalledTimes(2));
     expect(read).toHaveBeenCalledTimes(4); // size and bytes for each of two fresh File observations.
     expect(native.append.mock.calls[1]![0].record).toMatchObject({ phase: 'terminal', outcome: 'accepted_complete', rowEvidence: [{ readback: 'matched' }] });
@@ -192,7 +182,7 @@ describe('useMeaningTransitionCapture', () => {
     const capture = context();
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     await act(async () => { await hook.result.current.saveDecision!(await decision()); });
-    act(() => hook.result.current.recordReceipt(receipt()));
+    act(() => hook.result.current.recordReceipt(sessionWorkReceipt()));
     await waitFor(() => expect(native.append).toHaveBeenCalledTimes(2));
     const terminal = native.append.mock.calls[1]![0].record;
     expect(terminal).toMatchObject({ phase: 'terminal', outcome: 'accepted_complete',
@@ -210,7 +200,7 @@ describe('useMeaningTransitionCapture', () => {
     const capture = context(read);
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     await act(async () => { await hook.result.current.saveDecision!(await decision()); });
-    act(() => hook.result.current.recordReceipt(receipt()));
+    act(() => hook.result.current.recordReceipt(sessionWorkReceipt()));
     await waitFor(() => expect(native.append).toHaveBeenCalledTimes(2));
     expect(native.append.mock.calls[1]![0].record).toMatchObject({ phase: 'terminal', outcome: 'accepted_partial', rowEvidence: [{ readback: expectedReadback }] });
   });
@@ -220,7 +210,7 @@ describe('useMeaningTransitionCapture', () => {
     const hook = renderHook(() => useMeaningTransitionCapture({ context: capture, vaultRoot: '/vault', runtimeId: 'codex' }));
     await act(async () => { await hook.result.current.saveDecision!(await decision()); });
     native.append.mockRejectedValueOnce(new Error('terminal archive failed'));
-    act(() => hook.result.current.recordReceipt(receipt()));
+    act(() => hook.result.current.recordReceipt(sessionWorkReceipt()));
     await waitFor(() => expect(hook.result.current.terminalSaveFailed).toBe(true));
     expect(native.append.mock.calls[0]![0].record.phase).toBe('decision');
   });

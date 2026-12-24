@@ -425,11 +425,8 @@ fn head_of(repository: &Repository, scope: &RepoPath) -> Result<Option<CommitId>
 /// User and system time of this process and of the children it has waited for.
 #[cfg(target_os = "macos")]
 fn cpu_time() -> Duration {
-    use crate::system_calls::macos::{host::timebase, processes::resource_usage_v2};
-    let Some(usage) = libc::pid_t::try_from(std::process::id())
-        .ok()
-        .and_then(resource_usage_v2)
-    else {
+    use machine_calls::macos::{host::timebase, processes::resource_usage_v2};
+    let Some(usage) = resource_usage_v2(std::process::id()) else {
         return Duration::ZERO;
     };
     let units = [
