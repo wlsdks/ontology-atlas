@@ -9,6 +9,7 @@ import { clearArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory
 import { addressOf, renderScreenInRouter } from "@/tests/helpers/app-router";
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
 import { GitPage } from "./GitPage";
 
 const native = vi.hoisted(() => ({ available: true, invoke: vi.fn(), watchers: [] as Array<(event: { payload: unknown }) => void> }));
@@ -346,6 +347,18 @@ describe("a branch and its remote", () => {
     await waitFor(() => expect(screen.getByTestId("git-push")).toHaveAttribute("aria-disabled", "true"));
     await press(kind);
     await waitFor(() => expect(screen.getByTestId("git-push")).not.toHaveAttribute("aria-disabled"));
+  });
+
+  it("reads again when history moves elsewhere, with the window never left", async () => {
+    let ahead = 0;
+    answerWith({ git_status: () => ({ ...TRACKING, ahead }) });
+    await openPage();
+    await press("push");
+    expect(told()).toHaveTextContent(koMessages.atlasGit.bar.wait.nothingToPush);
+    const reads = called("git_status").length;
+    ahead = 1;
+    await act(async () => void lookAtGitAgain());
+    await waitFor(() => expect(called("git_status").length).toBeGreaterThan(reads));
   });
 
   it("asks for no pull once a terminal sent the refused commit", async () => {
