@@ -18,6 +18,7 @@ What these files are and how to write one: [README.md](README.md).
 - [A check fails only for the change itself](checks/a-check-fails-only-for-the-change-itself.md): expected: the 12 red runs these two rules caused in 4.5 days no longer happen; not measured yet (2026-12-24)
 - [A change that only edits comments runs no tests](checks/a-comment-change-runs-no-tests.md): one branch's check went from 7,284 s to 193 s (2026-10-09)
 - [A documentation commit copies only what its check reads](checks/a-commit-copies-only-what-its-check-reads.md): the commit check went from 8.7-12.7 s to 3.0-6.1 s (2026-12-22)
+- [A contract test parses only the files that can matter](checks/a-contract-parses-only-what-can-matter.md): all 271 contract test files take 62 s of processor time in place of 93 (2026-12-25)
 - [A Rust crate reruns only for the files it reads](checks/a-crate-reruns-for-the-files-it-reads.md): after a local commit of page code alone, 619 summed test seconds no longer rerun in 643 of 679 commits (2026-12-22)
 - [Development builds keep line numbers and leave out what only a debugger reads](checks/a-debug-build-keeps-lines-not-types.md): one build leaves 2,545 MB in place of 3,187 (2026-12-19)
 - [A cache for test code was tried and dropped after one day](checks/a-disk-cache-for-test-code-was-dropped.md): about 4 % less waiting, against runs that broke each other (2026-12-12, no longer in use)
