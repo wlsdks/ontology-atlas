@@ -819,3 +819,10 @@ pass the door (S10).
   `#[allow]`, 8 named events and 23 golden switches. R-TEST-10 judges only a `tests/` file with a
   module's name: no source says whether `vault-edit/tests/whole_keys.rs` asks about one module, and
   about 750 files under `src/` hold tests in another of the four placements.
+- 2026-12-24: S29 part 2, as built. The last two rows of its table and the two older faults have
+  their tests, and the S29 list of `NO_CASE_YET` is gone. The source briefing's `llm-audit.jsonl`
+  moves to S28's list, as S28d and S28e change that log.
+  - Newer lines have no cap in `map-analysis.jsonl` and `acp-work.jsonl`: an older build cannot tell
+    which of them may go.
+  - A folder chosen again during a turn keeps that turn's undo alone. What the person asked to be
+    deleted before it, earlier turns and other conversations, still goes when the turn ends.

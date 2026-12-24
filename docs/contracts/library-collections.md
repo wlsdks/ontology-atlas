@@ -32,7 +32,8 @@ Sources and wiki pages likewise use exact paths without title, basename, or fuzz
 folder, item, and ontology identity values are lowercase UUIDv4 strings.
 
 Malformed data and unknown schema versions are read as unavailable and preserved byte for byte until
-the person reloads or repairs them. Saves compare the content observed at load with the current file
+the person reloads or repairs them. A file whose schema number is larger was written by a newer
+Atlas: both screens say so and offer no change, and the native writer refuses to replace it. Saves compare the content observed at load with the current file
 before atomic replacement in the desktop app. Native writes serialize Atlas operations in-process,
 compare exact bytes, and publish by atomic replacement, but external editors do not share that
 process lock and can race after comparison.

@@ -441,6 +441,7 @@ written_by = ["MapAnalysisRecorder::record"]
 kind = "log"
 format = 1
 format_field = "v"
+newer_case = "a_newer_map_analysis_line_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -483,6 +484,7 @@ kind = "record"
 format = "ontology-atlas/library-collections/v1"
 format_field = "schema"
 cap = "1 MiB"
+newer_case = "a_newer_library_collections_file_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -493,6 +495,7 @@ kind = "record"
 format = "atlas-analysis/v1"
 format_field = "analysis_schema"
 cap = "2,000,000 bytes"
+newer_case = "a_newer_analysis_record_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -503,6 +506,7 @@ kind = "record"
 format = "atlas-meaning-transition/v2"
 format_field = "schema"
 cap = "1,000,000 bytes"
+newer_case = "a_newer_meaning_transition_record_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -511,6 +515,7 @@ owner = "ontology_atlas::meaning_transition_archive::append"
 written_by = ["append_bundle_after_artifacts"]
 kind = "record"
 cap = "1,000,000 bytes"
+newer_case = "a_newer_meaning_transition_artifact_is_kept_as_it_is"
 
 [[file]]
 place = "vault"
@@ -589,7 +594,8 @@ owner = "src/shared/lib/meaning-transition/acp-work-receipt.ts"
 kind = "log"
 format = 1
 format_field = "v"
-cap = "200 lines"
+cap = "200 lines of this format, and every newer one"
+newer_case = "a_newer_acp_work_line_is_kept_as_it_is"
 
 [[file]]
 place = "cache"

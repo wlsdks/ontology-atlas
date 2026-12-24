@@ -130,6 +130,13 @@ store of a folder removed during a turn goes when that turn ends, however it end
 the turn leaves it. When the person chose the folder again before that end, that turn keeps its undo
 and the rest of the store goes.
 
+**The vault's own files follow the same kinds.** The page writes `library-collections.json` and
+`acp-work.jsonl` whole, so the one writer of the open folder refuses, with `written-by-newer-atlas`,
+a text that would replace a newer set file or leave out a newer line (`vault/newer_sidecars.rs`). The
+fold of `map-analysis.jsonl` keeps every newer line, whatever its caps. The records under `analyses/`
+and `meaning-transitions/` are made once and never replaced; a newer one is refused as such on read.
+An artifact names no format: its name is the digest of its bytes, so other bytes there are refused.
+
 A later format of the undo scan moves the format of `open-turn.json` with it. An older build tells
 what a turn cut short changed from both, and would else compare that turn with its own older scan.
 
