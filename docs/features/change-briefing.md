@@ -15,7 +15,9 @@ code folder's rail it stands between Monitor and Git. With a folder open it has 
 mark as not verified) and **Merged**, the merged digest for a connected source repository, without
 reading each commit in another Git application. To review and Unverified read the folder, so only
 Merged asks for a repository. It opens on the tab chosen last for this folder; with none, on To
-review, or on Merged when To review lists nothing. `/changes/?view=unverified` opens Unverified and
+review when a last work changed code or something is to recheck, and on Merged when there is neither
+(`model/use-opening-tab.ts`). Until that is known no tab is selected, and the tab never changes under
+the person once the page has drawn one. `/changes/?view=unverified` opens Unverified and
 counts as that choice; pressing a tab drops the parameter. Without a folder it is the Merged
 history alone, with no tabs. The Git destination remains scoped to vault documents and
 checkpoints; files not committed yet stay there.
@@ -57,18 +59,25 @@ counted in the sentence under the title. With several connected code folders the
 
 - The files a concept on the map cites come first, by the concept's name, then the files none cites,
   five before Show more. A concept of any kind cites a file by its own `path:`, or by the nearest folder
-  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). CSS, shell and SQL files
+  over it (`src-tauri/crates/folder-answers/src/evidence/file_concepts.rs`). The sentence counts both;
+  when a work changed more files than are listed, it counts only those listed and says so. CSS, shell and SQL files
   are not counted as code (`names_written_code` in `src-tauri/crates/repository-survey`).
 - A row opens its changed lines under itself and leaves the other rows as they are, so nothing above
   the press moves. The first cited file starts open. What is open, and the scroll, stand on return; a
   newer work starts afresh.
+- A long change is previewed from its first change outside the imports, two lines above it
+  (`model/patch-lines.ts`); Show more gives the whole of it in order. A file whose name may hold a
+  secret says its lines are withheld, with no Retry.
 - The pane beside the files is the one of the list below, with Still true, when that list holds the
-  concept; otherwise it tells what the document says and opens the document or the map.
+  concept; otherwise it tells what the document says and opens the document or the map. Beside a work
+  its note says that the press confirms every change since the document was last checked.
+- A link at the end of the header line counts the older places in the list below and goes to it.
 - The read goes back over at most 200 works and lists at most 400 files, the most changed first, and
   says how many more there are. It writes nothing, asks no network and runs no program the repository
   names.
 - Outside Git the section is absent. When Git or the connected code folder cannot be read, one line
-  says so, and the list below stands as it does without the section.
+  says so, and the list below stands as it does without the section. A clone cut at the work says that
+  the earlier commits are missing instead of listing the whole repository.
 
 ## To review
 

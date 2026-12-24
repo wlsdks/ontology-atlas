@@ -16,13 +16,23 @@ const nodes = [{ id: 'capability:refund', title: 'Refund', kind: 'capability', p
 const row = { reason: 'stale', nodeId: 'capability:refund', docSlug: 'capabilities/refund', name: 'Refund' };
 const settled = { scope: 'row:capability:refund', names: ['Refund'], rows: [{}], listed: [row], rewritten: [], diskDiffers: [], alsoCommitted: [], place: { groupKey: 'g', tier: 'first', title: 'A change', meta: '' } } as unknown as ScopedPress;
 
+const pane = (board: RecheckBoard) => render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
+  <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: ['capability:refund'] }} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
+</LocalVaultProvider></IntlProvider>);
+
+it('says that a press beside one work confirms every change since the last check, and tells no change as its cause', () => {
+  const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map([['capability:refund', { path: 'src/refund.ts', gone: false, changedAt: '2026-12-01T00:00:00Z', documentChangedAt: null, commit: 'c1', source: { root: '/code', connected: false, reached: true, cited: true }, docSlug: 'capabilities/refund' }]]) });
+  pane({ triage: triageRecheck(recheck, new Map(), 'en'), presses: {}, busy: new Set(), awaiting: new Set(), notices: {}, areaOf: () => null, uncheckOf: () => null, canWrite: true, hold: null, steady: true } as unknown as RecheckBoard);
+  expect(screen.getByRole('button', { name: /still right/ })).toBeEnabled();
+  expect(screen.getByText('Confirms every code change since this document was last checked, not only this work. Adds one line to the document and commits it.')).toBeVisible();
+  expect(screen.queryByTestId('recheck-pane-path')).toBeNull();
+});
+
 it('takes back a Still true pressed here from here, once the concept has left the list below', () => {
   const undo = vi.fn();
   const recheck = buildRecheck({ locale: 'en', nodes, reviewRows: [], stalePaths: new Map() });
   const board = { triage: triageRecheck(recheck, new Map(), 'en'), presses: { p1: settled }, busy: new Set(), notices: {}, undo } as unknown as RecheckBoard;
-  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><LocalVaultProvider>
-    <LastWorkPane file={{ path: 'src/refund.ts', lines: null, concepts: ['capability:refund'] }} nodes={new Map(nodes.map((node) => [node.id, node]))} board={board} />
-  </LocalVaultProvider></IntlProvider>);
+  pane(board);
   expect(screen.getByRole('heading', { name: 'Refund' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(undo).toHaveBeenCalledWith('p1');

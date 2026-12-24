@@ -26,7 +26,7 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
     isChosen={reading.chosen === file.path} isOpen={reading.open.includes(file.path)} onPress={() => onPress(file.path)} />);
   return <div className="min-w-0 overflow-hidden rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
     {files.cited.length > 0 ? <FileGroup title={t('citedHeader')} count={files.cited.length} testId="last-work-cited">{rowsOf(files.cited)}</FileGroup> : null}
-    {files.uncited.length > 0 ? <FileGroup title={t('uncitedHeader')} count={files.uncited.length} testId="last-work-uncited">
+    {files.uncited.length > 0 ? <FileGroup title={t('uncitedHeader')} note={t('uncitedNote')} count={files.uncited.length} testId="last-work-uncited">
       {rowsOf(uncited)}
       {undrawn > 0 ? <li className={DIVIDED}>
         <RowButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid="last-work-more" className="min-h-9 px-3 text-label" onClick={onShowAll}>{t('moreFiles', { count: undrawn })}</RowButton>
@@ -36,13 +36,14 @@ export function LastWorkFiles({ work, files, reading, nameOf, onPress, onShowAll
   </div>;
 }
 
-function FileGroup({ title, count, testId, children }: { title: string; count: number; testId: string; children: ReactNode }) {
+function FileGroup({ title, note, count, testId, children }: { title: string; note?: string; count: number; testId: string; children: ReactNode }) {
   const headingId = useId();
   return <section aria-labelledby={headingId} data-testid={testId} className={DIVIDED}>
     <div className="flex min-h-10 items-center justify-between gap-3 px-3">
       <h3 id={headingId} className="text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{title}</h3>
       <span className="font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]">{count}</span>
     </div>
+    {note ? <p className="px-3 pb-2.5 text-label text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{note}</p> : null}
     <ul className="border-t border-[color:var(--color-border-soft)]">{children}</ul>
   </section>;
 }

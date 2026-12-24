@@ -75,3 +75,7 @@ One section, one command and one bridge. Removing them returns the page to today
   `concepts-of` names none when two concepts cite one file. Several files may stand open at once, since
   closing one above a press would move the list. Generated files are passed over with documents, tests
   and data. With several connected code folders the newest work is shown.
+- 2026-12-24: after review. With no tab chosen, Review opens on To review when a last work exists, even
+  with nothing to recheck (narrows decision 11505f44). The pane beside a work no longer repeats the
+  changed code, and its note says the press covers every change since the last check. A preview starts
+  past the imports. A cut history, a withheld file and a new empty file each say so.

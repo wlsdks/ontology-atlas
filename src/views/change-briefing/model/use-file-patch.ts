@@ -17,7 +17,7 @@ export function useFilePatch({ sourceRoot, head, base, tip }: FinishedWork, path
     if (isKept) return undefined;
     let isLeft = false;
     const settle = (patch: ChangeBriefingPatch) => {
-      if (patch.status === 'measured' || patch.status === 'binary') writeArrivalMemory(key, patch);
+      if (patch.status !== 'unavailable' && patch.status !== 'stale') writeArrivalMemory(key, patch);
       if (!isLeft) setRead({ key, asked, patch });
     };
     gitSourceBriefingPatch(sourceRoot, head, base, tip, path).then((patch) => settle(patch ?? UNREAD), () => settle(UNREAD));
