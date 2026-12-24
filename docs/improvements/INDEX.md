@@ -57,6 +57,7 @@ What these files are and how to write one: [README.md](README.md).
 - [The map's names are checked in every window](checks/map-names-are-checked-in-every-window.md): stopped 3 of 13 past defects it was tried on; found two live defects on its first run (2026-12-19)
 - [CI no longer builds for tests in comments that do not exist](checks/no-build-for-tests-in-comments.md): 48 to 66 s less in each Windows and macOS test job (2026-12-19)
 - [A program built in one worktree is used by the others](checks/one-agent-program-for-all-worktrees.md): a copy of the repository gets its program in 0.28 s, where a build took 33 s (2026-12-12)
+- [One build of the app serves every selection of crates](checks/one-build-of-the-app.md): testing the app beside another crate builds in 10 s of processor time instead of 177 (2026-12-24)
 - [One look across a whole kind of defect beats a general check](checks/one-look-across-a-kind-beats-a-general-check.md): general checks stopped 5 of 28 past defects, none of 9 kept aside; the look itself found five live ones (2026-12-19)
 - [One run every four hours checks Windows, macOS and the app on Linux](checks/one-whole-run-checks-windows-and-macos.md): estimated from past runs: a pull request from 71 machine minutes to 26; measured: one whole run took 69; no full day is measured yet (2026-12-24)
 - [Windows and macOS test only the Rust code a change can reach](checks/only-affected-rust-crates-are-tested.md): not measured after; before it, Windows alone cost 1,160 machine minutes in 39 hours (2026-12-11)
