@@ -117,4 +117,14 @@ describe("useSelectedDocumentLoss", () => {
     expect(view.result.current).toMatchObject({ keptNode: REFUND, documentLost: true, documentGone: true });
     expect(show).not.toHaveBeenCalled();
   });
+
+  it("keeps the page of a document deleted outside after this app deleted it and undid that", () => {
+    const { view } = open([], REFUND.id);
+    act(() => void view.result.current.expectRemoval("capabilities/refund"));
+    view.rerender({ found: null, typing: false });
+    expect(view.result.current.keptNode).toBeNull();
+    view.rerender({ found: REFUND, typing: false });
+    view.rerender({ found: null, typing: false });
+    expect(view.result.current).toMatchObject({ keptNode: REFUND, documentGone: true });
+  });
 });

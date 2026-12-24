@@ -252,11 +252,15 @@ const offering = new Set<string>();
 const waiting = new Map<string, () => void>();
 
 /** The newest act a notice offered to take back. It outlives the notice, and goes when the offer is withdrawn or pressed. */
-let newestUndo: { box: string; press: () => void } | null = null;
+let newestUndo: { offer: string; box: string; press: () => void } | null = null;
 
-function withdrawUndo(box: string): void {
-  if (newestUndo?.box === box) newestUndo = null;
+/** `notice`: the offer or the box; a notice that faded has only its offer left. */
+function withdrawUndo(notice: string): void {
+  if (newestUndo?.offer === notice || newestUndo?.box === notice) newestUndo = null;
 }
+
+/** The box whose Undo is the newest one offered, on screen or faded. */
+export const newestUndoBox = (): string | null => newestUndo?.box ?? null;
 
 /** Presses the newest Undo a notice offered, as its button would; `false` when there is none. */
 export function pressNewestUndo(): boolean {
@@ -270,6 +274,11 @@ export function pressNewestUndo(): boolean {
 /** A box that starts to leave no longer stands for its notice. */
 function left(box: string): void {
   for (const [notice, id] of standing) if (id === box) standing.delete(notice);
+  stopOffering(box);
+}
+
+/** The news that waited is said once no box offers an act. */
+function stopOffering(box: string): void {
   if (!offering.delete(box) || offering.size > 0) return;
   const news = [...waiting.values()];
   waiting.clear();
@@ -354,10 +363,10 @@ export function useToast(): ToastApi {
       const replaced = standing.get(notice);
       const id = replaced ?? `notice-${(boxes += 1)}`;
       standing.set(notice, id);
-      if (action && !metadata?.waits) offering.add(id);
-      else offering.delete(id);
-      if (action?.undoes) newestUndo = { box: id, press: action.onClick };
-      else withdrawUndo(id);
+      const isOffer = action !== undefined && !metadata?.waits;
+      if (isOffer) offering.add(id);
+      if (action?.undoes) newestUndo = { offer: notice, box: id, press: action.onClick };
+      else withdrawUndo(notice);
       const options = {
         id,
         // sonner keeps what the box held before unless it is told otherwise.
@@ -393,11 +402,13 @@ export function useToast(): ToastApi {
         default:
           sonnerToast.success(message, options);
       }
+      if (!isOffer) stopOffering(id);
       return id;
     },
     dismiss: (id?: string) => {
       if (id !== undefined) {
         waiting.delete(id);
+        withdrawUndo(id);
         return takeDown(standing.get(id) ?? id);
       }
       standing.clear();

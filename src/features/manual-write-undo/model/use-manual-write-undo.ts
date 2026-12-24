@@ -3,7 +3,7 @@ import type { LocalVaultActions, LocalVaultState } from "@/entities/vault-sessio
 import { folderPathOnDisk } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { hasUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { readStrictUtf8Text, withoutByteOrderMark } from "@/shared/lib/vault-folder/strict-utf8-text";
-import { useToast } from "@/shared/ui";
+import { newestUndoBox, pressNewestUndo, useToast } from "@/shared/ui";
 import { documentNotice } from "@/shared/ui/toast/document-notice";
 import { useCallback, useEffect, useRef } from "react";
 import { deadline } from "@/shared/lib/scheduling/delays";
@@ -227,6 +227,7 @@ export function useManualWriteUndo({
 
   const runManualWrite = useCallback((request: ManualWriteRequest) => trackHandEdit(writeAndOfferUndo(request)), [writeAndOfferUndo]);
 
+  /** Takes back the newest act a notice offered to undo; a hand edit through this screen, which shows the folder now. */
   const undoLastManualWrite = useCallback(() => {
     if (handEditOnItsWay()) {
       // Pressed for the edit on its way: one that fails says so itself, and nothing older goes in its place.
@@ -236,6 +237,7 @@ export function useManualWriteUndo({
       });
       return true;
     }
+    if (newestUndoBox() !== kept.undoToastId && pressNewestUndo()) return true;
     if (!kept.write) {
       toast.show(t("manualWrite.undoNone"), "info");
       return false;

@@ -73,7 +73,10 @@ export function useWordsOverFile<F extends object>(file: F, isSaving = false) {
     backToMine: () => setHeld(backToOwnWords),
     /** Lets go of the words: the form shows the document again. */
     reset: () => setHeld(heldFrom(file)),
-    /** The document holds `values` now, in the writer's spelling; words put aside are in no document yet and stay. */
-    saved: () => setHeld((current) => ({ ...current, opened: current.values })),
+    /**
+     * The document holds `written` now, in the writer's spelling. Words typed since, or put aside, are in
+     * no document yet and stay.
+     */
+    saved: (written: F) => setHeld((current) => ({ ...current, opened: written })),
   };
 }

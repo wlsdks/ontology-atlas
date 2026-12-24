@@ -307,7 +307,7 @@ export function ProjectForm({
       const position = projectPlacement({ mode, initialProject, allProjects, category });
       const input = formValuesToProjectInput(data, position);
       await onSubmit(input, { behavior: submitBehavior });
-      words.saved();
+      words.saved(values);
       if (submitBehavior === "stay") {
         setSaveNotice(
           mode === "create"

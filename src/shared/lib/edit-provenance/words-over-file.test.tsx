@@ -33,7 +33,18 @@ it('says nothing about its own words landing, or about the writer spelling them 
   act(() => form.result.current.set({ description: 'Mine. ' }));
   form.rerender({ file: { name: 'Payment', description: 'Mine.' }, isSaving: true });
   expect(form.result.current.clashes).toEqual([]);
-  act(() => form.result.current.saved());
+  act(() => form.result.current.saved(form.result.current.values));
   form.rerender({ file: { name: 'Payment', description: 'Mine.' }, isSaving: false });
   expect(form.result.current).toMatchObject({ values: { description: 'Mine.' }, isDirty: false, clashes: [] });
+});
+
+it('keeps what was typed while a save was on its way, and still calls it unsaved', () => {
+  const form = formOver('Payment', 'Takes money.');
+  act(() => form.result.current.set({ description: 'Mine.' }));
+  const written = form.result.current.values;
+  form.rerender({ file: { name: 'Payment', description: 'Takes money.' }, isSaving: true });
+  act(() => form.result.current.set({ description: 'Mine. And more.' }));
+  act(() => form.result.current.saved(written));
+  form.rerender({ file: { name: 'Payment', description: 'Mine.' }, isSaving: false });
+  expect(form.result.current).toMatchObject({ values: { description: 'Mine. And more.' }, isDirty: true, clashes: [] });
 });

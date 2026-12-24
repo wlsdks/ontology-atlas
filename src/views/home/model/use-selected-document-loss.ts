@@ -62,6 +62,7 @@ export function useSelectedDocumentLoss({ selectedSlug, found, folder, draftScop
   const lost = sameConcept && ready && documentOf(found) === null;
   const moved = useMemo(() => (lost && shown.doc ? movedDocument(shown.doc, documents) : null), [documents, lost, shown]);
   const pageKept = lost && shown.node.id === openPage && !moved && removing !== shownDocument && docAt(shownDocument) === undefined;
+  if (removing !== null && !sameConcept) setRemoving(null);
   // Adjusted during render, so no frame draws a panel without the text it held.
   if (found && selectedSlug && documentOf(found) !== null) {
     if (!sameConcept || shown.node !== found) setShown({ slug: selectedSlug, folder, node: found, doc: docAt(documentOf(found)) });

@@ -16,7 +16,7 @@ export { CloseButton } from './controls/close-button';
 export { controlClass } from './control-class';
 export { LiveAnnouncer } from './status/live-announcer';
 export { InfoHint } from './hints/info-hint';
-export { pressNewestUndo, ToastProvider, useOffersLeaveWith, useToast, useToastAnchor } from './toast/toast';
+export { newestUndoBox, pressNewestUndo, ToastProvider, useOffersLeaveWith, useToast, useToastAnchor } from './toast/toast';
 export { EmptyState } from './status/empty-state';
 export { FeatureStage, FeatureStagePulse, type FeatureStageMotion } from './status/feature-stage';
 export { WaitStage } from './status/wait-stage';

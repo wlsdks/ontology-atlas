@@ -150,3 +150,29 @@ it('presses the newest Undo from the keyboard once, also when its notice was clo
   expect(pressNewestUndo()).toBe(false);
   expect(older).not.toHaveBeenCalled();
 });
+
+it('presses no Undo that was withdrawn after its notice had gone', async () => {
+  render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  const undo = vi.fn();
+  act(() => void api.show('Reviewed', 'success', { label: 'Undo', onClick: undo, undoes: true }, { offer: 'review:a' }));
+  const box = (await screen.findByText('Reviewed')).closest('li')!;
+  fireEvent.click(within(box).getByRole('button', { name: 'Close notification' }));
+  await waitFor(() => expect(screen.queryByText('Reviewed')).toBeNull());
+  act(() => api.dismiss('review:a'));
+  expect(pressNewestUndo()).toBe(false);
+  expect(undo).not.toHaveBeenCalled();
+});
+
+it('says the news that waited when the notice before it stops offering anything', async () => {
+  render(app('/a'));
+  const api = renderHook(() => useToast()).result.current;
+  act(() => {
+    api.show('Saved', 'success', { label: 'Undo', onClick: () => {} }, { offer: 'document:a' });
+    api.show('Changed outside: B', 'info', undefined, { offer: 'document:b', waits: true });
+  });
+  await screen.findByText('Saved');
+  act(() => void api.show('Not saved', 'error', undefined, { offer: 'document:a' }));
+  expect(await screen.findByText('Changed outside: B')).toBeTruthy();
+  expect(screen.getByText('Not saved')).toBeTruthy();
+});

@@ -101,7 +101,7 @@ export function InlineEditable({
     setSaving(true);
     try {
       await onSave(next, value);
-      if (words.isAside) words.saved();
+      if (words.isAside) words.saved(words.values);
       else {
         releaseUnsaved();
         setEditing(false);

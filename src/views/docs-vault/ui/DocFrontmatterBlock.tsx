@@ -234,7 +234,7 @@ export function DocFrontmatterBlock({
       if (Object.keys(patch).length > 0) {
         await onPatch(patch);
       }
-      if (words.isAside) words.saved();
+      if (words.isAside) words.saved(words.values);
       else closeForm();
     } catch (caughtError) {
       setError(

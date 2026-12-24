@@ -236,7 +236,7 @@ export function ProjectQuickEditPanel({
         message,
         write: () => patchProject(project.slug, nextPatch),
       });
-      words.saved();
+      words.saved(words.values);
       // The page behind already shows the new words, so the drawer goes and the way back stays.
       if (!words.isAside) setOpen(false);
       if (!wrote) toast.show(message, "success");
