@@ -170,7 +170,7 @@ test("a set gives the place back when it is let go, and when it is deleted while
   for (const at of [3, 4]) await page.getByTestId("constellation-member-picker").getByRole("checkbox").nth(at).check({ force: true });
   await page.getByRole("button", { name: words.save, exact: true }).click();
   const chip = page.getByTestId("saved-constellation-active");
-  const setRow = page.getByTestId("saved-constellations-list").getByRole("button", { name: /^반품/ });
+  const setRow = page.getByTestId("saved-constellations-list").getByRole("button", { name: /^반품, / });
   await expect(chip.or(setRow).first()).toBeVisible();
   if (!(await chip.isVisible())) await setRow.click();
   await expect(chip).toBeVisible();
@@ -184,7 +184,7 @@ test("a set gives the place back when it is let go, and when it is deleted while
   await expect(chip).toBeVisible();
   await waitForMapStill(page);
   await openList();
-  await page.getByRole("button", { name: words.edit, exact: true }).click();
+  await page.getByRole("button", { name: words.editNamed.replace("{name}", "반품"), exact: true }).click();
   await page.getByRole("button", { name: words.delete, exact: true }).click();
   await expect(chip).toHaveCount(0);
   await waitForMapStill(page);
