@@ -4,10 +4,14 @@ import { useTranslations } from 'use-intl';
 import { editorHoldsText } from '@/entities/docs-vault';
 import { handRefusalOf } from '@/shared/lib/organization/hand-write-failure';
 import { keepLastWrite, lastWriteKept, undoOnce, useLastWrite } from '@/shared/lib/organization/last-hand-write';
+import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 import { useToast } from '@/shared/ui';
 
 import type { KeptWrite, TeachFolder, ToKeep } from './teach-folder';
+
+/** The press that opens the rules of the job on screen. */
+export const RULES_PRESS_ID = 'teach-rules-press';
 
 /**
  * Keeping what a person said and taking the last of it back, each saying what became of it: a kept
@@ -19,6 +23,14 @@ export function useKeepRules(folder: TeachFolder) {
   const knownFailure = useKnownFailure();
   const lastKey = `${folder.rootPath}:teach-last-write`;
   const last = useLastWrite<KeptWrite>(lastKey);
+
+  const intent = useFocusIntent();
+  /** The line or the toast that held the focus is gone: it goes to the rules' own press, unless a question took it. */
+  const settleFocus = useCallback(() => intent.step(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest('[inert]')) document.getElementById(RULES_PRESS_ID)?.focus({ preventScroll: true });
+    return true;
+  }), [intent]);
 
   const undo = useCallback((write: KeptWrite) => undoOnce(write.receipt, async () => {
     toast.dismiss(lastKey);
@@ -33,34 +45,51 @@ export function useKeepRules(folder: TeachFolder) {
       const isOver = handRefusalOf(error)?.code === 'changed-since';
       if (isOver) forget();
       toast.show(t(isOver ? 'undo.changedSince' : 'undo.failed'), 'error', undefined, { description: knownFailure(error) });
+      settleFocus();
       return isOver;
     }
     forget();
     toast.show(t('undo.done'), 'success');
+    settleFocus();
     return true;
-  }), [folder, knownFailure, lastKey, t, toast]);
+  }), [folder, knownFailure, lastKey, settleFocus, t, toast]);
 
-  /** Whether it was kept; the words stay in their field when it was not. */
-  const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<boolean> => {
+  const whyNot = useCallback((key: 'keepFailed' | 'saveFailed', error: unknown) => t(key, { reason: knownFailure(error) ?? '' }).trim(), [knownFailure, t]);
+
+  /** `null` once it was kept, else why not: the words stay in their field, and that is said beside them. */
+  const keep = useCallback(async (workId: string, said: ToKeep, decidedBy: string): Promise<string | null> => {
     try {
       const write = await folder.keep(workId, said, decidedBy);
       if (write) {
         keepLastWrite(lastKey, write);
         toast.show(t(said.kind === 'sentence' ? 'undo.keptJob' : 'undo.kept'), 'success', { label: t('undo.press'), onClick: () => void undo(write) }, { offer: lastKey });
       }
-      return true;
+      // The press that kept a whole job goes with it.
+      if (said.kind === 'sentence') settleFocus();
+      return null;
     } catch (error) {
-      toast.show(t('keepFailed'), 'error', undefined, { description: knownFailure(error) });
-      return false;
+      return whyNot(said.kind === 'sentence' ? 'saveFailed' : 'keepFailed', error);
     }
-  }, [folder, knownFailure, lastKey, t, toast, undo]);
+  }, [folder, lastKey, settleFocus, t, toast, undo, whyNot]);
+
+  /** Writes the file of a job whose file went; `null` once it stands, else why not. */
+  const writeAgain = useCallback(async (workId: string): Promise<string | null> => {
+    try {
+      await folder.writeAgain(workId);
+      settleFocus();
+      return null;
+    } catch (error) {
+      return whyNot('saveFailed', error);
+    }
+  }, [folder, settleFocus, whyNot]);
 
   const letGo = useCallback(() => {
     keepLastWrite(lastKey, null);
     toast.dismiss(lastKey);
-  }, [lastKey, toast]);
+    settleFocus();
+  }, [lastKey, settleFocus, toast]);
 
-  return { keep, undo, letGo, last };
+  return { keep, writeAgain, undo, letGo, last };
 }
 
 export type KeepRules = ReturnType<typeof useKeepRules>;

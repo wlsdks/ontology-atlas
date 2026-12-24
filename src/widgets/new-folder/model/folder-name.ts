@@ -5,9 +5,9 @@ import type { NewFolderPlacedKind } from './use-new-folder';
 /** Where a home folder is made, as the user sees it: the folder `ensureDefaultVaultParentDir` returns (`vault::location`). */
 export const HOME_PARENT_LABEL = DEFAULT_VAULT_PARENT_LABEL;
 
-/** The names a new folder starts from: a customer's organization is not the person's own ontology. */
+/** The names a new folder starts from. */
 export const DEFAULT_FOLDER_NAME: Record<NewFolderPlacedKind, string> = {
-  organization: 'customer-organization',
+  organization: 'my-work',
   empty: 'my-ontology',
 };
 

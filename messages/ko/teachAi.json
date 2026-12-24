@@ -6,7 +6,9 @@
     "label": "업무",
     "add": "업무 추가",
     "find": "업무 찾기",
-    "notRead": "읽지 못한 업무 파일 {count}개"
+    "notRead": "읽지 못한 업무 파일 {count}개",
+    "atWork": "{job}, {of}건 중 {done}건 했어요",
+    "progress": "{of}건 중 {done}건"
   },
   "first": {
     "question": "어떤 업무를 가르칠까요?",
@@ -36,7 +38,7 @@
     "tried": "AI가 지어낸 사례 {count}건으로 해 봤어요",
     "nothingLeft": "더 물어볼 것이 없어요. 실제 일을 넣어 보세요.",
     "useReal": "실제 사례 넣기",
-    "keep": "업무로 남기기"
+    "keep": "업무 저장"
   },
   "rules": {
     "count": "정한 규칙 {count}",
@@ -44,9 +46,24 @@
     "correct": "고치기",
     "correctOne": "고치기: {words}",
     "signed": "{name}, {day}",
-    "signedByTwo": "정한 사람 {decided}, 적은 사람 {typed}",
+    "signedByTwo": "정한 사람: {decided}, 적은 사람: {typed}, {day}",
     "notRead": "읽지 못한 부분 {count}",
-    "notReadPart": "이 부분은 읽지 못해서 쓰지 않아요."
+    "gone": "저장된 파일이 없어졌어요",
+    "openFile": "파일 열기",
+    "aboveFirst": "첫 제목 위의 글",
+    "notReadWhy": {
+      "outside-section": "어느 규칙에도 들지 않는 글이라서 쓰지 않아요.",
+      "no-number": "제목이 번호로 시작하지 않아서 쓰지 않아요.",
+      "number-used-twice": "같은 번호가 위에 있어서 쓰지 않아요.",
+      "unknown-line": "답이 > 로 시작하지 않거나 모르는 줄이 있어서 쓰지 않아요.",
+      "field-twice": "같은 항목이 두 번 적혀 있어서 쓰지 않아요.",
+      "field-missing": "정한 사람, 적은 사람, 날짜 가운데 빠진 것이 있어서 쓰지 않아요.",
+      "no-words": "적힌 답이 없어서 쓰지 않아요.",
+      "day": "날짜를 읽을 수 없어서 쓰지 않아요.",
+      "replaces": "바꾸려는 규칙의 번호가 위에 없어서 쓰지 않아요."
+    },
+    "notSaved": "아직 저장하지 않은 업무",
+    "saveAgain": "다시 저장"
   },
   "ask": {
     "left": "답할 질문 {count}",
@@ -56,8 +73,9 @@
     "keep": "규칙으로 남기기",
     "differs": "그때그때 달라요",
     "copy": "질문 복사",
-    "decidedBy": "정한 사람 {name}",
-    "change": "바꾸기"
+    "decidedBy": "정한 사람: {name}",
+    "change": "바꾸기",
+    "keepName": "{name} 그대로"
   },
   "wrong": {
     "press": "이건 아니에요",
@@ -68,9 +86,11 @@
   },
   "case": {
     "label": "사례",
-    "placeholder": "받은 글이나 메모를 그대로 붙여넣으세요. 여러 건이면 사이를 한 줄 비워 주세요.",
+    "placeholder": "받은 글이나 메모를 그대로 붙여넣으세요",
     "run": "맡기기",
-    "runMany": "{count}건 맡기기"
+    "split": "빈 줄이 있는 글",
+    "one": "한 건",
+    "many": "{count}건으로 나누기"
   },
   "results": {
     "heading": "결과 {count}",
@@ -79,7 +99,15 @@
     "copy": "복사",
     "copyWithBlanks": "빈칸째 복사",
     "copied": "복사됨",
-    "doubt": "AI가 걱정하는 점: {doubt}"
+    "doubt": "확인할 점",
+    "redo": "답 넣어 다시 쓰기",
+    "fillInReal": "실제 사례에서 채워요",
+    "notDecided": "아직 안 정함",
+    "differs": "그때그때 다름",
+    "fillIn": "직접 채우기",
+    "writing": "쓰는 중",
+    "waiting": "기다리는 중",
+    "earlier": "앞서 맡긴 결과 {count}"
   },
   "held": {
     "rule": "정한 규칙에 없는 답을 근거로 써서 결과를 보여 주지 않아요.",
@@ -87,15 +115,16 @@
     "shape": "답의 모양이 맞지 않아 결과를 보여 주지 않아요."
   },
   "run": {
-    "working": "{seconds}초째 하고 있어요. 중지해도 나온 결과는 남아요.",
+    "working": "{of}건 중 {done}건 했어요, {seconds}초째",
     "started": "하고 있어요",
     "ended": "끝났어요",
     "failed": "{agent}에서 답을 받지 못했어요. 나온 결과는 그대로 있어요.",
-    "goOn": "남은 {count}건 이어서 하기"
+    "goOn": "남은 {count}건 이어서 하기",
+    "workingOne": "쓰는 중, {seconds}초째"
   },
   "undo": {
     "kept": "규칙으로 남겼어요",
-    "keptJob": "업무로 남겼어요",
+    "keptJob": "업무를 저장했어요",
     "press": "되돌리기",
     "last": "마지막으로 남긴 말",
     "close": "닫기",
@@ -103,5 +132,6 @@
     "changedSince": "그 뒤에 파일이 바뀌어서 아무것도 되돌리지 않았어요.",
     "failed": "되돌리지 못했어요. 아무것도 바꾸지 않았어요."
   },
-  "keepFailed": "남기지 못했어요. 적은 말은 그대로 있어요."
+  "keepFailed": "남기지 못했어요. 적은 말은 그대로 있어요. {reason}",
+  "saveFailed": "저장하지 못했어요. {reason}"
 }

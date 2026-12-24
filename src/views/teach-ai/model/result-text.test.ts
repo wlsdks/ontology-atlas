@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blankKey, copiedText, countCases, resultLines } from './result-text';
+import { isBehindLabel, blankKey, copiedText, countCases, resultLines } from './result-text';
 
 const changed = (now: string, was: string) => resultLines(now, was).flat().filter((piece) => piece.changed).map((piece) => piece.text.trim());
 
@@ -8,7 +8,12 @@ describe('the words of a result that an earlier one did not have', () => {
   it('are the new ones only, not a blank and not what moved along', () => {
     expect(changed('Cards: 15,000\nTax: included\n[[shop name]]', 'Cards: 15,000\nTax: [[tax]]\n[[shop]]')).toEqual(['included']);
     expect(changed('a b c', 'a b c')).toEqual([]);
-    expect(changed('one two three', 'three one')).toEqual(['two', 'three']);
+    expect(changed('one two three four five six', 'three one four five six')).toEqual(['two', 'three']);
+  });
+
+  it('are only the new figures once more than a third is written anew', () => {
+    expect(changed('Thanks for coming back. Total: 28,000', 'Hello. The sum is 31,500')).toEqual(['28,000']);
+    expect(changed('We ask 31,500 for it', 'Hello. The sum is 31,500.')).toEqual([]);
   });
 
   it('are words in a language written without spaces too', () => {
@@ -27,6 +32,17 @@ it('knows one blank by its name however it is written', () => {
 
 it('copies what stands in a blank, and its name where nothing does', () => {
   expect(copiedText('[[Name]]: [[due_day]]', (key) => (key === 'name' ? 'Kim' : null))).toBe('Kim: [due day]');
+});
+
+it.each([
+  ['Delivery: ', '', true],
+  ['\uD560\uC778:', '', true],
+  ['Regulars (', ') get 10%', true],
+  ['Price:', ', tax included', true],
+  ['Hello ', '', false],
+  ['Fee: ', ' won', false],
+])('a blank behind "%s" and before "%s" is named by its label: %s', (before, after, is) => {
+  expect(isBehindLabel(before, after)).toBe(is);
 });
 
 it('counts cases by the empty lines between them', () => {

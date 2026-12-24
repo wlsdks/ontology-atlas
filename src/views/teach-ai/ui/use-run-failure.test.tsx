@@ -1,0 +1,31 @@
+import type { ReactNode } from 'react';
+import { renderHook } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { IntlProvider } from 'use-intl';
+
+import messages from '../../../../messages/ko.json';
+import { useRunFailure } from './use-run-failure';
+
+const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="ko" messages={messages}>{children}</IntlProvider>;
+const read = (runtimeId: string, error: string, lines: string[] = []) =>
+  renderHook(useRunFailure, { wrapper }).result.current({ refusal: null, noAnswer: { runtimeId, error, lines } }, 'no answer');
+const said = messages.acpChat.trouble;
+
+describe('what a run without an answer says', () => {
+  it.each([
+    ['claude-acp', 'usage limit reached, resets 3pm', said.limit.title, null],
+    ['claude-acp', 'authentication_failed', said.auth.titleClaude, { kind: 'signIn', runtimeId: 'claude-acp' }],
+    ['codex-acp', 'Authentication required', said.auth.title, { kind: 'setUp', runtimeId: 'codex-acp' }],
+    ['claude-acp', 'fetch failed: ENOTFOUND', said.network.title, null],
+    ['codex-acp', 'spawn npx ENOENT', said.launch.title, { kind: 'setUp', runtimeId: 'codex-acp' }],
+    ['claude-acp', 'something else', 'no answer', null],
+  ])('%s: %s', (runtimeId, error, sentence, repair) => {
+    expect(read(runtimeId, error, ['a line'])).toEqual({ sentence, repair, raw: `${error}\na line` });
+  });
+
+  it('has nothing to open when the program said nothing, and hides the mark of a program that ended', () => {
+    expect(read('claude-acp', '').raw).toBeNull();
+    expect(read('claude-acp', 'agent-exited').raw).toBeNull();
+    expect(read('claude-acp', 'agent-exited', ['panic']).raw).toBe('panic');
+  });
+});

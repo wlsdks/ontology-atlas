@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { docsVaultAddress, isDocumentShown } from '@/entities/docs-vault';
+import { docsVaultAddress, isDocumentFollowed, isDocumentShown } from '@/entities/docs-vault';
 import { useOntologyKindLabel } from '@/entities/ontology-class';
 import { wroteInApp, wroteInAppSince } from '@/shared/lib/edit-provenance/app-write-windows';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -115,9 +115,9 @@ export function VaultDiffToaster() {
     const alreadyReported = consumeReportedConflicts(
       new Map(modified.map((slug) => [slug, currentMap.get(slug) ?? null])),
     );
-    const externalAdded = added.filter((slug) => observedSlugs.has(slug) && !selfWritten.has(slug));
+    const externalAdded = added.filter((slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !isDocumentFollowed(slug));
     const externalModified = modified.filter(
-      (slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !alreadyReported.has(slug),
+      (slug) => observedSlugs.has(slug) && !selfWritten.has(slug) && !alreadyReported.has(slug) && !isDocumentFollowed(slug),
     );
 
     // A rename or merge looks like "deleted + added" in the manifest; the tool name knows the intent, so only `delete_concept`

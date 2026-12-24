@@ -4,9 +4,9 @@ import { notifyPreferenceChange, subscribeToPreferenceChange } from './preferenc
 import { parseStoredJson, readStoredText, writeStoredJson } from './preference-storage/browser-storage';
 
 /**
- * Who signs the answers a person gives on Teach the AI, and which jobs they used last, per folder, on
- * this computer. One JSON object keyed by the folder's root path, as the person's seat is kept
- * (`organization-seat-preference.ts`); the folder itself says neither, so a teammate's copy inherits
+ * Who signs the answers a person gives on Teach the AI, which jobs they used last, and in which a text
+ * with blank lines is several cases, per folder, on this computer. One JSON object keyed by the folder's root path, as the person's seat is kept
+ * (`organization-seat-preference.ts`); the folder itself says none of it, so a teammate's copy inherits
  * nothing.
  */
 const KEY = 'ontology-atlas:taught-jobs:v1';
@@ -16,12 +16,16 @@ export interface TaughtJobPreference {
   signs: string | null;
   /** The jobs' paths in the folder, last used first, composed. */
   used: readonly string[];
+  /** The composed paths of the jobs whose texts are cut at blank lines. */
+  split: readonly string[];
 }
 
-const NONE: TaughtJobPreference = Object.freeze({ signs: null, used: Object.freeze([]) as readonly string[] });
+const NONE: TaughtJobPreference = Object.freeze({ signs: null, used: Object.freeze([]) as readonly string[], split: Object.freeze([]) as readonly string[] });
 
 /** A path as it is compared: a file name may arrive decomposed. */
 export const composedPath = (path: string) => path.normalize('NFC');
+
+const paths = (value: unknown) => (Array.isArray(value) ? value.filter((path): path is string => typeof path === 'string') : []);
 
 function readAll(raw: string | null): Readonly<Record<string, TaughtJobPreference>> {
   const parsed = raw === null ? null : parseStoredJson(raw);
@@ -29,10 +33,11 @@ function readAll(raw: string | null): Readonly<Record<string, TaughtJobPreferenc
   const kept: Record<string, TaughtJobPreference> = {};
   for (const [root, value] of Object.entries(parsed as Record<string, unknown>)) {
     if (!value || typeof value !== 'object') continue;
-    const { signs, used } = value as Record<string, unknown>;
+    const { signs, used, split } = value as Record<string, unknown>;
     kept[root] = {
       signs: typeof signs === 'string' && signs.trim() ? signs : null,
-      used: Array.isArray(used) ? used.filter((path): path is string => typeof path === 'string') : [],
+      used: paths(used),
+      split: paths(split),
     };
   }
   return kept;
@@ -65,6 +70,13 @@ export function noteJobUsed(rootPath: string, jobPath: string): void {
   const { used } = readTaughtJobPreference(rootPath);
   if (used[0] === path) return;
   write(rootPath, { used: [path, ...used.filter((other) => other !== path)] });
+}
+
+/** Whether a text with blank lines is several cases of the job at `jobPath`. */
+export function noteJobSplit(rootPath: string, jobPath: string, isSplit: boolean): void {
+  const path = composedPath(jobPath);
+  const others = readTaughtJobPreference(rootPath).split.filter((other) => other !== path);
+  write(rootPath, { split: isSplit ? [...others, path] : others });
 }
 
 /** The name that signs in the folder at `rootPath`, or `null`. */

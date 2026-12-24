@@ -1,17 +1,19 @@
 import type { RefObject } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { docsVaultAddress } from '@/entities/docs-vault';
 import type { JobEntry, NotRead } from '@/shared/contract/organization';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { Button, RowDisclosure } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { draftKey, WHO, type JobWork } from '../model/job-work';
+import { draftKey, slugOfJob, whoKey, type JobWork } from '../model/job-work';
 import type { KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel } from './AnswerPanel';
-import { BODY, TERTIARY, TWO_PARTS } from './teach-parts';
+import { ASKING_PRESS, BODY, ROW_PRESS, TERTIARY, TWO_PARTS } from './teach-parts';
 import type { ChangeWork } from './change-work';
 import { useSignedLine } from './use-rule-words';
 
@@ -44,14 +46,14 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
         };
         return (
           <li key={rule.number} className="border-b border-[color:var(--color-divider)] last:border-b-0">
-            <div className={cn(TWO_PARTS, 'px-2 py-2')}>
+            <div className={cn(TWO_PARTS, 'group/row px-2 py-2')}>
               <p className="break-words text-body leading-body text-[color:var(--color-text-tertiary)]">
                 {rule.isJobSentence ? t('rules.first') : rule.question ?? t('wrong.press')}
               </p>
               <div className="flex min-w-0 items-baseline justify-between gap-6">
                 <span className={cn(BODY, 'min-w-0 whitespace-pre-line break-words')}>{rule.words}</span>
                 <span className="flex flex-none items-baseline gap-1">
-                  {by ? <span title={by.day} className={cn(TERTIARY, 'tabular-nums')}>{by.line}</span> : null}
+                  {by ? <span className={cn(TERTIARY, 'tabular-nums')}>{by.line}</span> : null}
                   <Button
                     ref={focus.target(`correct:${rule.number}`)}
                     size="xs"
@@ -59,7 +61,7 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
                     aria-label={t('rules.correctOne', { words: rule.words })}
                     aria-expanded={isOpen}
                     onClick={() => (isOpen ? close() : correct(rule))}
-                    className="-my-1 -mr-2 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]"
+                    className={cn(ROW_PRESS, '-my-1 -mr-2')}
                   >
                     {t('rules.correct')}
                   </Button>
@@ -73,13 +75,12 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
                 placeholder={t('ask.placeholder')}
                 words={work.drafts[draftKey(panel)] ?? rule.words}
                 onWords={(words) => change((now) => ({ ...now, drafts: { ...now.drafts, [draftKey(panel)]: words } }))}
-                unchanged={rule.words}
+                standing={{ words: rule.words, decidedBy: rule.decidedBy }}
                 signs={signs}
-                unsigned={unkept}
-                who={work.drafts[WHO] ?? null}
-                onWho={(who) => change((now) => ({ ...now, drafts: { ...now.drafts, [WHO]: who ?? '' } }))}
-                onKeep={(words, decidedBy) => keep(work.id, { kind: 'correct', rule, words, settled: { words } }, decidedBy)}
-                onDiffers={rule.question === null ? undefined : (words, decidedBy) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs' }, decidedBy)}
+                who={work.drafts[whoKey(draftKey(panel))] ?? ''}
+                onWho={(who) => change((now) => ({ ...now, drafts: { ...now.drafts, [whoKey(draftKey(panel))]: who } }))}
+                onKeep={(words, decidedBy) => keep(work.id, { kind: 'correct', rule, words, settled: { words }, typed: words }, decidedBy)}
+                onDiffers={rule.question === null ? undefined : (words, decidedBy, typed) => keep(work.id, { kind: 'correct', rule, words, settled: 'differs', typed }, decidedBy)}
                 onCancel={close}
                 mayScroll={mayScroll}
               />
@@ -87,19 +88,38 @@ export function RulesList({ work, signs, change, keep, mayScroll }: {
           </li>
         );
       })}
-      {(work.rules?.notRead ?? []).map((part) => <UnreadPart key={String(part.line)} part={part} />)}
+      {(work.rules?.notRead ?? []).map((part) => <UnreadPart key={String(part.line)} part={part} jobPath={work.jobPath} />)}
     </ol>
   );
 }
 
-function UnreadPart({ part }: { part: NotRead }) {
+/** What the heading of an unread part is about: `## 7. Delivery fee` without its number. */
+const headingOf = (part: NotRead) => (part.text.split('\n', 1)[0] ?? '').replace(/^##\s*(?:\d+\.\s+)?/u, '').trim();
+
+/** A part of the file that counts as no rule: what it is about, why, and the way to the file. */
+function UnreadPart({ part, jobPath }: { part: NotRead; jobPath: string | null }) {
   const t = useTranslations('teachAi');
+  const navigate = useNavigate({ from: '/$locale' });
   return (
-    <li className="flex min-w-0 items-start gap-2 px-2 pt-3" data-testid="teach-unread-part">
-      <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-status-warning)]" />
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className={BODY}>{t('rules.notReadPart')}</p>
-        <p className="whitespace-pre-wrap break-words font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{part.text}</p>
+    <li className={cn(TWO_PARTS, 'border-b border-[color:var(--color-divider)] px-2 py-2 last:border-b-0')} data-testid="teach-unread-part">
+      <p className="break-words text-body leading-body text-[color:var(--color-text-tertiary)]">
+        {(part.reason === 'outside-section' ? '' : headingOf(part)) || t('rules.aboveFirst')}
+      </p>
+      <div className="flex min-w-0 items-start justify-between gap-6">
+        <p className="flex min-w-0 items-start gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+          <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 flex-none text-[color:var(--color-status-warning)]" />
+          <span className="min-w-0 break-words">{t(`rules.notReadWhy.${part.reason}`)}</span>
+        </p>
+        {jobPath ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => void navigate(docsVaultAddress({ slug: slugOfJob(jobPath) }))}
+            className={cn(ASKING_PRESS, '-my-1 -mr-2 flex-none')}
+          >
+            {t('rules.openFile')}
+          </Button>
+        ) : null}
       </div>
     </li>
   );

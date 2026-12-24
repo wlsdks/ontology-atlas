@@ -6,7 +6,9 @@
     "label": "仕事",
     "add": "仕事を追加",
     "find": "仕事を探す",
-    "notRead": "読めなかった仕事のファイル{count}件"
+    "notRead": "読めなかった仕事のファイル{count}件",
+    "atWork": "{job}、{of}件中{done}件完了",
+    "progress": "{of}件中{done}件"
   },
   "first": {
     "question": "どの仕事を教えますか？",
@@ -36,7 +38,7 @@
     "tried": "AIが作った例{count}件で試しました",
     "nothingLeft": "もう聞くことはありません。実際の仕事を入れてみてください。",
     "useReal": "実際の例を入れる",
-    "keep": "仕事として残す"
+    "keep": "仕事を保存"
   },
   "rules": {
     "count": "決めたルール{count}件",
@@ -44,9 +46,24 @@
     "correct": "直す",
     "correctOne": "直す：{words}",
     "signed": "{name}、{day}",
-    "signedByTwo": "決めた人：{decided}、書いた人：{typed}",
+    "signedByTwo": "決めた人：{decided}、書いた人：{typed}、{day}",
     "notRead": "読めなかった部分{count}か所",
-    "notReadPart": "この部分は読めなかったため、使いません。"
+    "gone": "保存したファイルがなくなりました",
+    "openFile": "ファイルを開く",
+    "aboveFirst": "最初の見出しより上の文",
+    "notReadWhy": {
+      "outside-section": "どのルールにも入らない文なので使いません。",
+      "no-number": "見出しが番号で始まっていないので使いません。",
+      "number-used-twice": "同じ番号が上にあるので使いません。",
+      "unknown-line": "答えが>で始まっていないか、読めない行があるので使いません。",
+      "field-twice": "同じ項目が2回書かれているので使いません。",
+      "field-missing": "決めた人、書いた人、日付のどれかが抜けているので使いません。",
+      "no-words": "答えが書かれていないので使いません。",
+      "day": "日付を読めないので使いません。",
+      "replaces": "置き換えるルールの番号が上にないので使いません。"
+    },
+    "notSaved": "まだ保存していない仕事",
+    "saveAgain": "もう一度保存"
   },
   "ask": {
     "left": "答える質問{count}件",
@@ -57,7 +74,8 @@
     "differs": "その都度違います",
     "copy": "質問をコピー",
     "decidedBy": "決めた人：{name}",
-    "change": "変える"
+    "change": "変える",
+    "keepName": "{name}のまま"
   },
   "wrong": {
     "press": "これは違います",
@@ -68,9 +86,11 @@
   },
   "case": {
     "label": "例",
-    "placeholder": "受け取った文やメモをそのまま貼り付けてください。複数あるときは、間を1行空けてください。",
+    "placeholder": "受け取った文やメモをそのまま貼り付けてください",
     "run": "任せる",
-    "runMany": "{count}件を任せる"
+    "split": "空行のある文",
+    "one": "1件",
+    "many": "{count}件に分ける"
   },
   "results": {
     "heading": "結果{count}件",
@@ -79,7 +99,15 @@
     "copy": "コピー",
     "copyWithBlanks": "空欄ごとコピー",
     "copied": "コピーしました",
-    "doubt": "AIの懸念：{doubt}"
+    "doubt": "確認する点",
+    "redo": "答えを入れて書き直す",
+    "fillInReal": "実際の事例で埋めます",
+    "notDecided": "未定",
+    "differs": "その都度違う",
+    "fillIn": "自分で入力",
+    "writing": "書いています",
+    "waiting": "順番待ち",
+    "earlier": "以前に任せた結果{count}件"
   },
   "held": {
     "rule": "決めたルールにない答えを根拠にしたため、結果を表示しません。",
@@ -87,15 +115,16 @@
     "shape": "答えの形が正しくないため、結果を表示しません。"
   },
   "run": {
-    "working": "{seconds}秒経過。停止しても出た結果は残ります。",
+    "working": "{of}件中{done}件が終わりました。{seconds}秒経過",
     "started": "作業しています",
     "ended": "終わりました",
     "failed": "{agent}から答えが届きませんでした。出た結果はそのままです。",
-    "goOn": "残り{count}件を続ける"
+    "goOn": "残り{count}件を続ける",
+    "workingOne": "書いています。{seconds}秒経過"
   },
   "undo": {
     "kept": "ルールとして残しました",
-    "keptJob": "仕事として残しました",
+    "keptJob": "仕事を保存しました",
     "press": "元に戻す",
     "last": "最後に残した言葉",
     "close": "閉じる",
@@ -103,5 +132,6 @@
     "changedSince": "その後ファイルが変わったため、何も戻していません。",
     "failed": "元に戻せませんでした。何も変えていません。"
   },
-  "keepFailed": "残せませんでした。入力した文はそのままです。"
+  "keepFailed": "残せませんでした。入力した文はそのままです。{reason}",
+  "saveFailed": "保存できませんでした。{reason}"
 }

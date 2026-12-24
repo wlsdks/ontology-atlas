@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Plug, Square, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -32,10 +32,36 @@ export function Trouble({ children }: { children: ReactNode }) {
   );
 }
 
+/** A press that waits on its row, `group/row`: quiet until the pointer is on the row or the keyboard on the press. */
+export const ROW_PRESS =
+  'text-[color:var(--color-text-tertiary)] group-hover/row:text-[color:var(--color-text-secondary)] focus-visible:text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] group-hover/row:hover:text-[color:var(--color-text-primary)]';
+/** One that asks for something. */
+export const ASKING_PRESS = 'text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]';
+
+/** Why nothing was kept, whole, where the person pressed keep. */
+export function KeepFailure({ why }: { why: string }) {
+  return (
+    <p role="alert" data-testid="teach-keep-failed" className={cn(BODY, 'motion-swap-in flex items-start gap-2')}>
+      <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-1 flex-none text-[color:var(--color-status-danger)]" />
+      <span className="min-w-0 break-words">{why}</span>
+    </p>
+  );
+}
+
+/** A second press of what began the run lands here: it stands where that press stood. */
+const STOP_DEAF_MS = 600;
+
 export function StopButton({ onStop }: { onStop: () => void }) {
   const t = useTranslations('teachAi');
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
+  const press = () => {
+    if (performance.now() - shownAt.current >= STOP_DEAF_MS) onStop();
+  };
   return (
-    <Button size="sm" variant="outline" className="flex-none gap-1.5" onClick={onStop} data-testid="teach-stop">
+    <Button size="sm" variant="outline" className="flex-none gap-1.5" onClick={press} data-testid="teach-stop">
       <Square size={ICON_SIZE.sm} aria-hidden />
       {t('stop')}
     </Button>

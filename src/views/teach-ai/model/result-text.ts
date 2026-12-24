@@ -32,8 +32,21 @@ const isSame = (a: Piece, b: Piece) => a.text.trim() === b.text.trim();
 /** Past this many comparisons the words between the common start and end all count as changed. */
 const COMPARISONS_MAX = 1_000_000;
 
-/** Marks the words of `now` that `was` did not have, by their longest common run in order. */
+/** Past this share of new words, marks would say no more than "it is written anew". */
+const NEW_WORDS_MAX = 1 / 3;
+const figuresIn = (text: string) => text.match(/\p{Nd}(?:[\p{Nd}.,:]*\p{Nd})?/gu) ?? [];
+
+/** Marks the words of `now` that `was` did not have; of a text written anew, only its new figures. */
 function marked(now: Piece[], was: Piece[]): Piece[] {
+  const pieces = compared(now, was);
+  const words = pieces.filter((piece) => piece.blank === null && piece.text.trim());
+  if (words.filter((piece) => piece.changed).length <= words.length * NEW_WORDS_MAX) return pieces;
+  const known = new Set(was.flatMap((piece) => figuresIn(piece.text)));
+  return pieces.map((piece) => ({ ...piece, changed: piece.changed && figuresIn(piece.text).some((figure) => !known.has(figure)) }));
+}
+
+/** By their longest common run in order. */
+function compared(now: Piece[], was: Piece[]): Piece[] {
   let start = 0;
   while (start < now.length && start < was.length && isSame(now[start]!, was[start]!)) start += 1;
   let end = 0;
@@ -74,6 +87,9 @@ export function resultLines(text: string, was: string | null): Piece[][] {
   }
   return lines;
 }
+
+/** Whether the words before a blank already name it, as in `Delivery: ` or `Regulars (`: there it says how it stands, not its name again. */
+export const isBehindLabel = (before: string, after: string) => /[:：(（]\s*$/u.test(before) && /^\s*([).,）。、，]|$)/u.test(after);
 
 /** The result as it is read, for the clipboard: `wordsIn` says what stands in a blank, or `null` for `[name]`. */
 export const copiedText = (text: string, wordsIn: (key: string) => string | null) =>

@@ -6,7 +6,9 @@
     "label": "Jobs",
     "add": "Add a job",
     "find": "Find a job",
-    "notRead": "{count, plural, one {# job file could not be read} other {# job files could not be read}}"
+    "notRead": "{count, plural, one {# job file could not be read} other {# job files could not be read}}",
+    "atWork": "{job}, {done} of {of} done",
+    "progress": "{done} of {of}"
   },
   "first": {
     "question": "Which job should it learn?",
@@ -22,11 +24,11 @@
     "refused": "This job is not given to an AI. {reason} {instead}",
     "needs": "This job needs {thing}. Paste its text, or teach another job.",
     "failed": "No answer came from {agent}. Your text is kept.",
-    "sent": "Sent to {agent}. ID and card numbers are masked.",
-    "sentAndKept": "Sent to {agent}, which keeps the conversation on this computer. ID and card numbers are masked."
+    "sent": "Goes to {agent}. ID and card numbers are masked.",
+    "sentAndKept": "Goes to {agent}, which keeps the conversation on this computer. ID and card numbers are masked."
   },
-  "sent": "Sent to {agent}. Phone, e-mail, ID, card and account numbers are masked. Remove names yourself.",
-  "sentAndKept": "Sent to {agent}, which keeps the conversation on this computer. Numbers and e-mail are masked. Remove names yourself.",
+  "sent": "Goes to {agent}. Phone, e-mail, ID, card and account numbers are masked. Remove names yourself.",
+  "sentAndKept": "Goes to {agent}, which keeps the conversation on this computer. Numbers and e-mail are masked. Remove names yourself.",
   "downloading": "Downloading the agent, {mb} MB so far.",
   "stop": "Stop",
   "tryAgain": "Try again",
@@ -36,7 +38,7 @@
     "tried": "{count, plural, one {Tried on # case the AI made up} other {Tried on # cases the AI made up}}",
     "nothingLeft": "Nothing left to ask. Put in a real case.",
     "useReal": "Use real cases",
-    "keep": "Keep this job"
+    "keep": "Save job"
   },
   "rules": {
     "count": "Rules {count}",
@@ -44,9 +46,24 @@
     "correct": "Correct",
     "correctOne": "Correct: {words}",
     "signed": "{name}, {day}",
-    "signedByTwo": "Decided by {decided}, typed by {typed}",
+    "signedByTwo": "Decided by {decided}, typed by {typed}, {day}",
     "notRead": "{count, plural, one {# part could not be read} other {# parts could not be read}}",
-    "notReadPart": "This part could not be read, so it is not used."
+    "gone": "The saved file is gone",
+    "openFile": "Open the file",
+    "aboveFirst": "Text above the first heading",
+    "notReadWhy": {
+      "outside-section": "Not used: it belongs to no rule.",
+      "no-number": "Not used: its heading does not start with a number.",
+      "number-used-twice": "Not used: its number is already used above.",
+      "unknown-line": "Not used: the answer does not start with >, or a line is not known.",
+      "field-twice": "Not used: the same field is written twice.",
+      "field-missing": "Not used: who decided, who typed it or the day is missing.",
+      "no-words": "Not used: no answer is written.",
+      "day": "Not used: its day cannot be read.",
+      "replaces": "Not used: the rule it replaces is not above it."
+    },
+    "notSaved": "Job not saved yet",
+    "saveAgain": "Save again"
   },
   "ask": {
     "left": "Questions to answer {count}",
@@ -57,7 +74,8 @@
     "differs": "It differs each time",
     "copy": "Copy the question",
     "decidedBy": "Decided by {name}",
-    "change": "Change"
+    "change": "Change",
+    "keepName": "Keep {name}"
   },
   "wrong": {
     "press": "Not like this",
@@ -68,9 +86,11 @@
   },
   "case": {
     "label": "Cases",
-    "placeholder": "Paste what you received, or your notes. Leave a blank line between cases.",
+    "placeholder": "Paste what you received, or your notes",
     "run": "Run",
-    "runMany": "Run {count}"
+    "split": "Text with blank lines",
+    "one": "One case",
+    "many": "Split into {count}"
   },
   "results": {
     "heading": "Results {count}",
@@ -79,7 +99,15 @@
     "copy": "Copy",
     "copyWithBlanks": "Copy with blanks",
     "copied": "Copied",
-    "doubt": "The AI has a doubt: {doubt}"
+    "doubt": "Check this",
+    "redo": "Rewrite with the answer",
+    "fillInReal": "Filled in a real case",
+    "notDecided": "Not decided yet",
+    "differs": "Differs each time",
+    "fillIn": "Fill in",
+    "writing": "Writing",
+    "waiting": "Waiting",
+    "earlier": "Earlier results {count}"
   },
   "held": {
     "rule": "Not shown: it relied on an answer nobody gave.",
@@ -87,15 +115,16 @@
     "shape": "Not shown: the answer came in the wrong shape."
   },
   "run": {
-    "working": "Working, {seconds} s. Results so far stay if you stop.",
+    "working": "{done} of {of} done, {seconds} s",
     "started": "Working",
     "ended": "Finished",
     "failed": "No answer came from {agent}. Results so far are kept.",
-    "goOn": "Continue the other {count}"
+    "goOn": "Continue the other {count}",
+    "workingOne": "Writing, {seconds} s"
   },
   "undo": {
     "kept": "Kept as a rule",
-    "keptJob": "Job kept",
+    "keptJob": "Job saved",
     "press": "Undo",
     "last": "Last kept",
     "close": "Close",
@@ -103,5 +132,6 @@
     "changedSince": "The file changed since, so nothing was undone.",
     "failed": "It could not be undone, and nothing was changed."
   },
-  "keepFailed": "It was not kept. Your text is still here."
+  "keepFailed": "It was not kept. Your text is still here. {reason}",
+  "saveFailed": "It was not saved. {reason}"
 }

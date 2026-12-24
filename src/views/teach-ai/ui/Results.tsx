@@ -9,13 +9,13 @@ import { useFocusIntent, type FocusIntent } from '@/shared/lib/focus-intent/use-
 import { Button, RowDisclosure } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { askedAt, draftKey, hasOpenBlank, listedCases, WHO, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
+import { askedAt, draftKey, hasOpenBlank, isQueued, waitsForRedo, whoKey, wordsInBlank, type JobWork, type TaughtCase } from '../model/job-work';
 import { copiedText } from '../model/result-text';
 import type { KeepRules } from '../model/use-keep-rules';
 import { AnswerPanel } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
 import { ResultWords } from './ResultWords';
-import { TERTIARY, TWO_PARTS } from './teach-parts';
+import { ASKING_PRESS, ROW_PRESS, TERTIARY, TWO_PARTS } from './teach-parts';
 import { useSignedLine } from './use-rule-words';
 
 const COPIED_MS = 2000;
@@ -31,26 +31,32 @@ interface RowProps {
   change: ChangeWork;
   keep: KeepRules['keep'];
   onRedo: (caseId: number, note: string | null) => void;
+  /** Does again a case whose answer is not in its result yet. */
+  onRedoWaiting: (caseId: number) => void;
+  /** Its press is not the latest: a question opens in its own row. */
+  isEarlier: boolean;
   mayScroll: RefObject<boolean>;
 }
 
-/** Every case with its result, made-up ones in a dashed box of their own. */
-export function Results(props: RowProps) {
+/** Cases with their results, made-up ones in a dashed box of their own. */
+export function Results({ cases, isEarlier = false, ...props }: Omit<RowProps, 'isEarlier'> & { cases: readonly TaughtCase[]; isEarlier?: boolean }) {
   const t = useTranslations('teachAi');
   const focus = useFocusIntent();
   const { work } = props;
-  const cases = listedCases(work);
+  const id = isEarlier ? 'teach-results-earlier' : 'teach-results';
+  // The agent does not say which case it is on; it does them in order.
+  const writing = cases.find((one) => one.redoing && one.result === null)?.id;
   return (
-    <section aria-labelledby="teach-results" className="@container flex min-w-0 flex-col">
-      <h3 id="teach-results" className="sr-only">{t('results.heading', { count: cases.length })}</h3>
-      <ul aria-label={t('results.label')} data-testid="teach-results" className={cn('flex min-w-0 flex-col', work.madeUp && 'rounded-card border border-dashed border-[color:var(--color-border-strong)] px-5')}>
-        {cases.map((one) => <ResultRow key={one.id} one={one} focus={focus} {...props} />)}
+    <section aria-labelledby={id} className="@container flex min-w-0 flex-col">
+      <h3 id={id} className="sr-only">{t(isEarlier ? 'results.earlier' : 'results.heading', { count: cases.length })}</h3>
+      <ul aria-label={t('results.label')} data-testid={id} className={cn('flex min-w-0 flex-col', work.madeUp && 'rounded-card border border-dashed border-[color:var(--color-border-strong)] px-5')}>
+        {cases.map((one) => <ResultRow key={one.id} one={one} isWriting={one.id === writing} isEarlier={isEarlier} focus={focus} {...props} />)}
       </ul>
     </section>
   );
 }
 
-function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }: RowProps & { one: TaughtCase; focus: FocusIntent }) {
+function ResultRow({ one, isWriting, isEarlier, focus, work, signs, change, keep, onRedo, onRedoWaiting, mayScroll }: RowProps & { one: TaughtCase; isWriting: boolean; focus: FocusIntent }) {
   const t = useTranslations('teachAi');
   const signed = useSignedLine();
   const { state: copied, copy } = useCopyFeedback(COPIED_MS);
@@ -63,7 +69,7 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
   const isWrong = work.panel?.kind === 'wrong' && work.panel.caseId === one.id;
   const wrong = { kind: 'wrong', caseId: one.id } as const;
   const setDraft = (key: string, words: string) => change((now) => ({ ...now, drafts: { ...now.drafts, [key]: words } }));
-  const sign = { signs, who: work.drafts[WHO] ?? null, onWho: (who: string | null) => setDraft(WHO, who ?? '') };
+  const sign = (key: string) => ({ signs, who: work.drafts[whoKey(key)] ?? '', onWho: (who: string) => setDraft(whoKey(key), who) });
   const closeWrong = () => {
     change((now) => ({ ...now, panel: null }));
     focus.focus(`wrong:${one.id}`);
@@ -84,9 +90,9 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
             placeholder={t('ask.placeholder')}
             words={work.drafts[draftKey(question)] ?? ''}
             onWords={(words) => setDraft(draftKey(question), words)}
-            {...sign}
-            onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words } }, decidedBy)}
-            onDiffers={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: 'differs' }, decidedBy)}
+            {...sign(draftKey(question))}
+            onKeep={(words, decidedBy) => keep(work.id, { kind: 'answer', words, settled: { words }, typed: words }, decidedBy)}
+            onDiffers={(words, decidedBy, typed) => keep(work.id, { kind: 'answer', words, settled: 'differs', typed }, decidedBy)}
             more={<CopyQuestion key={shown.key} question={shown.question} />}
             mayScroll={mayScroll}
           >
@@ -107,18 +113,27 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
   );
 
   const waits = hasOpenBlank(work, one);
+  // Nothing yet, and nothing to say of it: its text stands alone.
+  const isEmpty = one.result === null && one.held === null && !isWriting;
   return (
-    <li data-testid="teach-result" className={cn(TWO_PARTS, 'motion-row-in border-b border-[color:var(--color-divider)] py-3 last:border-b-0', !work.madeUp && 'px-2')}>
+    <li data-testid="teach-result" className={cn(TWO_PARTS, 'group/row motion-row-in border-b border-[color:var(--color-divider)] py-3 last:border-b-0', !work.madeUp && 'px-2')}>
       <p title={isLong ? one.text : undefined} className="line-clamp-6 self-start whitespace-pre-line break-words text-body leading-body text-[color:var(--color-text-tertiary)]">{one.text}</p>
-      <div className="flex min-w-0 items-start gap-6">
+      <div className={cn('flex min-w-0 items-start gap-6', isEmpty && 'hidden')}>
         <div className="min-w-0 flex-1">
+          {one.result?.doubt ? (
+            // Read before the text is copied, and no part of it.
+            <p className="flex items-start gap-1.5 pb-2 text-label leading-label text-[color:var(--color-text-secondary)]" data-testid="teach-doubt">
+              <TriangleAlert size={ICON_SIZE.sm} role="img" aria-label={t('results.doubt')} className="mt-0.5 flex-none text-[color:var(--color-status-warning)]" />
+              <span className="min-w-0 break-words">{one.result.doubt}</span>
+            </p>
+          ) : null}
           {one.result ? (
             <ResultWords
               work={work}
               one={one}
               at={shown?.key ?? null}
               panel={askPanel}
-              onAsk={(waiting) => change((now) => ({ ...now, panel: null, asked: askedAt(now, waiting) ?? now.asked }))}
+              onAsk={(waiting) => change((now) => ({ ...now, panel: null, asked: isEarlier ? { ...waiting, caseId: one.id } : askedAt(now, waiting) ?? now.asked }))}
               onFill={(key, words) => change((now) => ({
                 ...now,
                 cases: now.cases.map((other) => {
@@ -128,19 +143,15 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
                 }),
               }))}
             />
+          ) : one.held === null ? (
+            isWriting ? <p className={cn(TERTIARY, 'motion-swap-in leading-body')} data-testid="teach-writing">{t('results.writing')}</p> : null
           ) : (
             <p className="flex min-w-0 flex-wrap items-center gap-3 text-body leading-body text-[color:var(--color-text-secondary)]">
-              <span className="min-w-0">{t(`held.${HELD[one.held ?? 'shape']}`)}</span>
-              {one.redoing ? <span className={TERTIARY}>{t('results.rewriting')}</span>
+              <span className="min-w-0">{t(`held.${HELD[one.held]}`)}</span>
+              {one.redoing || isQueued(work, one) ? <span className={TERTIARY}>{t(one.redoing ? 'results.rewriting' : 'results.waiting')}</span>
                 : <Button size="xs" variant="outline" onClick={() => onRedo(one.id, null)}>{t('tryAgain')}</Button>}
             </p>
           )}
-          {one.result?.doubt ? (
-            <p className={cn(TERTIARY, 'flex items-start gap-1.5 pt-2')}>
-              <TriangleAlert size={ICON_SIZE.sm} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-status-warning)]" />
-              <span className="min-w-0 break-words">{t('results.doubt', { doubt: one.result.doubt })}</span>
-            </p>
-          ) : null}
           <RowDisclosure open={isWrong} id={`teach-wrong-${one.id}`} className="pt-3">
             <AnswerPanel
               subject={`wrong:${one.id}`}
@@ -148,8 +159,8 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
               placeholder={t('wrong.placeholder')}
               words={work.drafts[draftKey(wrong)] ?? ''}
               onWords={(words) => setDraft(draftKey(wrong), words)}
-              {...sign}
-              onKeep={(words, decidedBy) => keep(work.id, { kind: 'wrong', about: t('wrong.about'), words }, decidedBy)}
+              {...sign(draftKey(wrong))}
+              onKeep={(words, decidedBy) => keep(work.id, { kind: 'wrong', caseId: one.id, about: t('wrong.about'), words }, decidedBy)}
               onCancel={closeWrong}
               more={<Button size="sm" variant="outline" onClick={() => {
                 onRedo(one.id, work.drafts[draftKey(wrong)] ?? null);
@@ -161,14 +172,18 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
         </div>
         {one.result ? (
           <div className="-my-1 flex h-7 flex-none items-center gap-1">
-            {one.redoing ? <span className={TERTIARY}>{t('results.rewriting')}</span> : (
+            {one.redoing || isQueued(work, one) ? <span className={cn(TERTIARY, !work.madeUp && 'px-3')}>{t(one.redoing ? 'results.rewriting' : 'results.waiting')}</span> : waitsForRedo(work, one) ? (
+              <Button size="xs" variant="ghost" onClick={() => onRedoWaiting(one.id)} className={cn(ASKING_PRESS, work.madeUp && '-mr-3')} data-testid="teach-redo">
+                {t('results.redo')}
+              </Button>
+            ) : (
               <Button
                 ref={focus.target(`wrong:${one.id}`)}
                 size="xs"
                 variant="ghost"
                 aria-expanded={isWrong}
                 onClick={() => (isWrong ? closeWrong() : change((now) => ({ ...now, panel: wrong })))}
-                className={cn('text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]', work.madeUp && '-mr-3')}
+                className={cn(ROW_PRESS, work.madeUp && '-mr-3')}
               >
                 {t('wrong.press')}
               </Button>
@@ -185,7 +200,7 @@ function ResultRow({ one, focus, work, signs, change, keep, onRedo, mayScroll }:
                   variant={waits ? 'ghost' : 'outline'}
                   disabled={one.redoing}
                   onClick={() => void copy(copiedText(one.result!.text, (key) => wordsInBlank(work, one, key)))}
-                  className={cn('col-start-1 row-start-1 gap-1.5', waits && '-mr-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}
+                  className={cn('col-start-1 row-start-1 gap-1.5', waits && ASKING_PRESS)}
                   data-testid="teach-copy"
                 >
                   <Copy size={ICON_SIZE.sm} aria-hidden />
