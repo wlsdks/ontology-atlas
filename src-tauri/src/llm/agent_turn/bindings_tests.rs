@@ -25,6 +25,11 @@ fn declaration<T: TS>(config: &Config) -> String {
     )
 }
 
+/// A type only its neighbours in the file name.
+fn local_declaration<T: TS>(config: &Config) -> String {
+    format!("{}{}\n", T::docs().unwrap_or_default(), T::decl(config))
+}
+
 fn generated_bindings() -> String {
     let config = Config::new();
     [
@@ -47,7 +52,7 @@ fn generated_bindings() -> String {
         declaration::<NoticeCode>(&config),
         declaration::<TurnErrorCode>(&config),
         declaration::<ToolArgs>(&config),
-        declaration::<AgentTurnEventBody>(&config),
+        local_declaration::<AgentTurnEventBody>(&config),
         declaration::<AgentTurnEvent>(&config),
         format!(
             "/** Requests an ordinary turn may send, the closing one included. */\nexport const AGENT_ROUND_CAP = {AGENT_ROUND_CAP};\n"

@@ -100,7 +100,7 @@ export type ToolArgs = unknown;
 /**
  * One step of a turn, Rust to the panel, in order; the last is `done`, `cancelled` or `error`.
  */
-export type AgentTurnEventBody = { "kind": "undoOpened", unavailable: string | null, } | { "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
+type AgentTurnEventBody = { "kind": "undoOpened", unavailable: string | null, } | { "kind": "sent", roundsUsed: number, sentChars: number, auditCount: number, } | { "kind": "text", paragraphs: Array<CitedParagraph>, grounding: Grounding,
 /**
  * Every slug read this turn so far.
  */
