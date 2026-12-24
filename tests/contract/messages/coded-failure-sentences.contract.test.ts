@@ -222,9 +222,33 @@ function messageExists(locale: string, key: string): boolean {
 /** The code of each failure the page makes itself, beside its `call`. */
 const CLIENT = 'src/shared/lib/atlas-client/call.ts';
 
+const CONTRACTS = contractFiles(ROOT);
+const FEATURES = 'src/features/';
+
+/** The codes of a feature that can leave whole stand with their sentence in its own words, so they leave with it. */
+function untoldByFeatures(contracts: typeof CONTRACTS, wordsOf: (folder: string, locale: string) => Record<string, Record<string, unknown> | undefined>): string[] {
+  return contracts.filter(({ file }) => file.startsWith(FEATURES)).flatMap(({ file, operations }) => {
+    const codes = new Set(operations.flatMap((operation) => operation.codes as string[]));
+    const folder = path.posix.dirname(file);
+    return locales.flatMap((locale) => {
+      const told = wordsOf(folder, locale).failures ?? {};
+      return [
+        ...[...codes].filter((code) => typeof told[code] !== 'string').map((code) => `[R-ERR-12] code \`${code}\` of ${file} has no sentence in ${locale}: add \`failures.${code}\` to ${folder}/messages/${locale}/`),
+        ...Object.keys(told).filter((code) => !codes.has(code)).map((code) => `[R-PAGE-6] \`failures.${code}\` in ${folder}/messages/${locale}/ is the code of no failure: delete it`),
+      ];
+    });
+  });
+}
+
+function wordsOfFeature(folder: string, locale: string) {
+  const own = path.join(ROOT, folder, 'messages', locale);
+  const [file] = existsSync(own) ? readdirSync(own) : [];
+  return file ? JSON.parse(readFileSync(path.join(own, file), 'utf8')) : {};
+}
+
 /** What can answer an ask of the catalogue: the codes of each operation, of the door before any of them, and of the page. */
 function catalogueCodes(): [code: string, where: string][] {
-  const files = contractFiles(ROOT);
+  const files = CONTRACTS.filter(({ file }) => !file.startsWith(FEATURES));
   const operations = files.flatMap((file) => file.operations);
   return [
     ...operations.flatMap(({ name, codes }) => codes.map((code: string): [string, string] => [code, `the operation ${name}`])),
@@ -292,6 +316,15 @@ describe('every coded failure reaches a person in their language', () => {
         locales.filter((locale) => catalogues.get(locale)![code] === undefined).map((locale) => `[R-ERR-12] code \`${code}\` of ${files.join(', ')} has no sentence in ${locale}: add \`failures.${code}\` to messages/${locale}/failures.json`),
       );
     expect(missing, `${OWN_SENTENCE_RULE} The list is ${LIST}.`).toEqual([]);
+  });
+
+  it('gives each code of a feature a sentence in its own words', () => {
+    expect(untoldByFeatures(CONTRACTS, wordsOfFeature)).toEqual([]);
+    const lamp = [{ file: 'src/features/planted-lamp/contract.ts', operations: [{ codes: ['lamp-is-out'] }] }] as unknown as typeof CONTRACTS;
+    expect(untoldByFeatures(lamp, (_, locale) => (locale === 'en' ? { failures: { 'lamp-is-lost': 'The lamp is lost.' } } : { failures: { 'lamp-is-out': 'x' } }))).toEqual([
+      expect.stringMatching(/^\[R-ERR-12\] code `lamp-is-out` .* no sentence in en/),
+      expect.stringMatching(/^\[R-PAGE-6\] `failures\.lamp-is-lost`/),
+    ]);
   });
 
   it('lists a family only by a literal prefix that some minted codes have, and none of them twice', () => {

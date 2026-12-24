@@ -4,12 +4,12 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import type { Feature } from '@/shared/lib/features/define-feature';
+import type { Feature } from '@/shared/lib/features/feature';
 import { onOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
 
 import { FeatureSettings } from './FeatureSettings';
 
-const listed = vi.hoisted(() => ({ features: [] as Feature[] }));
+const listed = vi.hoisted(() => ({ features: [] as Feature<string>[] }));
 vi.mock('@/features/listed', () => ({ get FEATURES() { return listed.features; } }));
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/failures/report-webview-error', () => ({ reportWebviewError: report }));

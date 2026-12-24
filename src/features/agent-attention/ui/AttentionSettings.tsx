@@ -24,6 +24,7 @@ export function AttentionSettings() {
   const tAttention = useTranslations('agentAttention.settings');
   const changed = useChangedSettingIds(SWITCHES).length > 0;
   const readiness = useAttentionReadiness();
+  const tFailure = useTranslations('agentAttention.failures');
   const tNotice = useTranslations('agentAttention.notice');
   const [test, setTest] = useState<AttentionTestResult | 'sending' | null>(null);
   const platform = readiness.state.kind === 'ready' ? readiness.state.readiness.platform : 'macos';
@@ -43,7 +44,7 @@ export function AttentionSettings() {
 
   const testCaption =
     test === 'sent' ? tAttention('testSent', { platform })
-      : test === 'blocked' ? tAttention('testBlocked', { platform })
+      : test === 'blocked' ? tFailure('attention-refused', { platform })
         : test === 'nothing' ? tAttention('testNothing', { dock: dockLabel })
           : test === 'unavailable' || absent ? tAttention('appOnly')
             : tAttention('testCaption', { platform });

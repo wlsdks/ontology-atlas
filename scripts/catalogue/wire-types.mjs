@@ -22,7 +22,9 @@ const holdsLiteral = (node) => ts.isTypeLiteralNode(node) || Boolean(ts.forEachC
 
 /** The files of `texts` that Rust writes: by their head, and by the text of a Rust file that names them. */
 export function generatedFiles(texts, rust) {
-  return new Set([...texts].filter(([file, text]) => text.startsWith('// Generated from ') && rust.some((source) => source.includes(`${file}"`))).map(([file]) => file));
+  // One Rust test writes the file of every feature, so it names the folder by a blank.
+  const named = (file) => [file, file.replace(/^(src\/features\/)[^/]+(\/contract\.ts)$/, '$1{}$2')];
+  return new Set([...texts].filter(([file, text]) => text.startsWith('// Generated from ') && rust.some((source) => named(file).some((name) => source.includes(`${name}"`)))).map(([file]) => file));
 }
 
 /** The page's shipped source as one program, with the compiler options the app is built with. */

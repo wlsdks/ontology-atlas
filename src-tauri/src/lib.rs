@@ -20,7 +20,6 @@ use tauri::{Manager, RunEvent};
 use test_git_settings as _;
 
 mod acp;
-mod agent_attention;
 mod agent_files;
 mod agent_setup;
 mod agent_undo;
@@ -36,6 +35,7 @@ mod confined_files;
 mod connectors;
 #[cfg(unix)]
 mod directory_handles;
+mod features;
 mod git;
 mod gray_area;
 mod harness_conflicts;
@@ -120,6 +120,7 @@ fn register_operations<R: tauri::Runtime>(
 ) {
     work_status::operations::register(catalogue, &work_status::running::Running::of(app));
     vault::operations::register(catalogue, &vault::reads::Reads);
+    features::register(app, catalogue);
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -231,8 +232,6 @@ pub fn run() {
         }));
         // Right after single-instance, so a second link press routes the existing window.
         builder = builder.plugin(tauri_plugin_deep_link::init());
-        // Reached from Rust only; registered without its page script (`agent_attention.rs`).
-        builder = builder.plugin(agent_attention::notification_plugin());
     }
 
     // Read-only diagnostic, independent of the verifier.
@@ -752,10 +751,6 @@ pub fn run() {
             work_status::cleanup::work_status_cleanup_run,
             work_status::cleanup::work_status_cleanup_put_back,
             work_status::cleanup::work_status_cleanup_close,
-            agent_attention::attention_readiness,
-            agent_attention::attention_notify,
-            agent_attention::attention_request,
-            agent_attention::attention_window_focused,
         ]))
         .build(context)
         .expect("error while building ontology-atlas desktop app");

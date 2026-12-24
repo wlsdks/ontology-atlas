@@ -13,9 +13,10 @@ const source = (entry, project, include = ALL_ISSUES, extras = {}) => ({ entry, 
 export const SCOPE_CONFIGS = Object.freeze({
   frontend: Object.freeze({
     cwd: '.',
+    // A feature's generated `contract.ts` joins the types of `call` by itself, so no file need import it.
     runtime: source(
       ['app/styles/*.css', 'vitest.config.ts', 'vitest.setup.ts', 'playwright.config.ts', 'src/app/old-folder-cleanup.ts', 'src/app/app-route-tree.gen.ts', 'scripts/web/site/*.{ts,tsx}'],
-      ['app/**/*.css', 'src/**/*.{ts,tsx}', 'scripts/web/site/*.{ts,tsx}', 'scripts/vite/*.ts', '!**/*.{test,spec}.{ts,tsx}', '!**/*.fixture.ts', '!src/entities/docs-vault/data/**'],
+      ['app/**/*.css', 'src/**/*.{ts,tsx}', 'scripts/web/site/*.{ts,tsx}', 'scripts/vite/*.ts', '!**/*.{test,spec}.{ts,tsx}', '!**/*.fixture.ts', '!src/entities/docs-vault/data/**', '!src/features/*/contract.ts'],
       ALL_ISSUES,
       // The Node.js plugin would make every `*.test.ts` and `test-*.ts` an entry, so an export only tests
       // call would count as used; product code here must be reached from a product entry.

@@ -3,11 +3,11 @@ import { lazy } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { workRuns } from '@/features/work-run';
-import type { Feature } from '@/shared/lib/features/define-feature';
+import type { Feature } from '@/shared/lib/features/feature';
 
 import { FeatureSeats } from './FeatureSeats';
 
-const listed = vi.hoisted(() => ({ features: [] as Feature[] }));
+const listed = vi.hoisted(() => ({ features: [] as Feature<string>[] }));
 vi.mock('@/features/listed', () => ({ get FEATURES() { return listed.features; } }));
 const report = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/failures/report-webview-error', () => ({ reportWebviewError: report }));

@@ -1,21 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { invokeOf, type OperationFakes } from '../../../../tests/helpers/fake-operations';
+import type { Readiness } from '../contract';
 import { sendAttentionTest } from './use-attention-readiness';
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 
 const COPY = { title: 'Atlas can reach you', body: 'This is how.' };
+const REFUSED = { refused: { code: 'attention-refused', class: 'outside', retry: { kind: 'never' } } } as const;
 const BOTH = { systemNotification: true, dock: true };
 
-function answer(readiness: unknown, overrides: Record<string, () => unknown> = {}) {
+function answer(readiness: Readiness, overrides: OperationFakes = {}) {
   tauri.isTauri.mockReturnValue(true);
-  tauri.invoke.mockImplementation((command: string) => {
-    const override = overrides[command];
-    if (override) return Promise.resolve().then(override);
-    if (command === 'attention_readiness') return Promise.resolve(readiness);
-    return Promise.resolve(null);
-  });
+  tauri.invoke.mockImplementation(invokeOf({
+    attention_readiness: () => readiness,
+    attention_notify: () => null,
+    attention_request: () => null,
+    ...overrides,
+  }));
 }
 
 const commands = () => tauri.invoke.mock.calls.map(([command]) => command);
@@ -37,7 +40,7 @@ describe('sendAttentionTest', () => {
     expect(await sendAttentionTest(BOTH, COPY)).toBe('sent');
     expect(commands()).toEqual(['attention_readiness', 'attention_notify', 'attention_request']);
     expect(tauri.invoke).toHaveBeenCalledWith('attention_notify', COPY);
-    expect(tauri.invoke).toHaveBeenCalledWith('attention_request', { waiting: false });
+    expect(tauri.invoke).toHaveBeenCalledWith('attention_request', { isWaiting: false });
   });
 
   it('still asks the Dock when the notification part did not load, and says so when nothing else is on', async () => {
@@ -49,8 +52,8 @@ describe('sendAttentionTest', () => {
     expect(commands()).toEqual(['attention_readiness']);
   });
 
-  it('reports a refusal instead of throwing when the call fails', async () => {
-    answer({ platform: 'windows', notifications: 'available' }, { attention_notify: () => { throw new Error('plugin missing'); } });
+  it('reports a refusal', async () => {
+    answer({ platform: 'windows', notifications: 'available' }, { attention_notify: () => REFUSED });
     expect(await sendAttentionTest(BOTH, COPY)).toBe('blocked');
   });
 

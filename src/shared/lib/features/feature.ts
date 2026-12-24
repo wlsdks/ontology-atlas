@@ -24,7 +24,7 @@ type OwnRow<Id extends string> = FeatureRow<Id> & Pick<SettingsCatalogEntry, 'pr
  * What the app reads of a feature that stands in one folder: `src/features/<folder>/feature.ts` exports one,
  * and `src/features/listed/list.ts` names it. A place no listed feature needs is not here.
  */
-export interface Feature<Id extends string = string> {
+export interface Feature<Id extends string> {
   /** Its export name in the list, its message namespace, and `atlas.feature.<id>.`, the start of its stored keys. */
   readonly id: Id;
   /**
@@ -37,9 +37,4 @@ export interface Feature<Id extends string = string> {
     | { readonly rows: readonly OnOffRow<Id>[]; readonly group?: undefined }
     | { readonly rows: readonly (OnOffRow<Id> | OwnRow<Id>)[]; readonly group: ComponentType }
   );
-}
-
-/** Keeps the id's literal type, so a row may name only the feature's own words. */
-export function defineFeature<const Id extends string>(feature: Feature<NoInfer<Id>> & { readonly id: Id }): Feature<Id> {
-  return feature;
 }

@@ -46,7 +46,6 @@
     "testAction": "Send a test",
     "testSending": "Sending…",
     "testSent": "{platform, select, windows {Sent. If no banner appeared, allow Atlas in Settings › System › Notifications.} linux {Sent. If no banner appeared, check your desktop's notification settings.} other {Sent. If no banner appeared, allow Atlas in System Settings › Notifications.}}",
-    "testBlocked": "{platform, select, windows {Windows did not accept it. Allow Atlas in Settings › System › Notifications.} linux {Your desktop did not accept it. Check its notification settings.} other {macOS did not accept it. Allow Atlas in System Settings › Notifications.}}",
     "testNothing": "System notification and {dock} are both off, so there is nothing to send.",
     "appOnly": "Only the installed app can reach you outside its window."
   },
@@ -54,5 +53,8 @@
     "moments": "notification, alert, background, waiting, permission, finished, failed, error",
     "delivery": "notification, alert, sound, banner, dock, bounce, taskbar, flash, background",
     "test": "notification, alert, test, try, sound, dock"
+  },
+  "failures": {
+    "attention-refused": "{platform, select, windows {Windows did not accept it. Allow Atlas in Settings › System › Notifications.} linux {Your desktop did not accept it. Check its notification settings.} other {macOS did not accept it. Allow Atlas in System Settings › Notifications.}}"
   }
 }

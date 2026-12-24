@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { FEATURES } from '@/features/listed';
-import type { Feature, OnOffRow } from '@/shared/lib/features/define-feature';
+import type { Feature, OnOffRow } from '@/shared/lib/features/feature';
 import type { SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 import { Button } from '@/shared/ui/controls/button';
 import { FeaturePart } from '@/shared/ui/features/feature-part';
@@ -17,7 +17,7 @@ function Arriving({ onArrive }: { onArrive: () => void }) {
   return <span hidden {...{ [SETTINGS_ARRIVING_ATTRIBUTE]: '' }} />;
 }
 
-function NotShown({ rows, onRetry }: { rows: NonNullable<Feature['settings']>['rows']; onRetry: () => void }) {
+function NotShown({ rows, onRetry }: { rows: NonNullable<Feature<string>['settings']>['rows']; onRetry: () => void }) {
   const t = useTranslations();
   const sheet = useTranslations('settingsSheet');
   return (
